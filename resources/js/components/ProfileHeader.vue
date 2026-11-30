@@ -7,6 +7,7 @@ import FollowListModal from '@/components/FollowListModal.vue'
 import IconButton from '@/components/IconButton.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import RichText from '@/components/RichText.vue'
+import { usePortfolioLink } from '@/composables/usePortfolio'
 import type { Account } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
 
@@ -25,6 +26,7 @@ const props = withDefaults(
 )
 
 const menuOpen = ref(false)
+const portfolio = usePortfolioLink(() => props.account)
 const followList = ref<FollowListKind | null>(null)
 
 const hasBio = computed(() => !!(props.account.note?.trim() || props.account.note_text?.trim()))
@@ -56,6 +58,7 @@ const secondary =
           <FollowButton :account="account" variant="pill" />
           <RouterLink to="/messages" :class="secondary">Message</RouterLink>
         </template>
+        <a v-if="portfolio.data.value" :href="portfolio.data.value" :class="secondary">Portfolio</a>
         <div class="relative">
           <IconButton
             icon="ellipsis-horizontal"
@@ -127,12 +130,13 @@ const secondary =
         {{ stat.label }}
       </component>
     </div>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center justify-center gap-2">
       <RouterLink v-if="isSelf" to="/settings" :class="secondary">Edit profile</RouterLink>
       <template v-else-if="canFollow">
         <FollowButton :account="account" variant="pill" />
         <RouterLink to="/messages" :class="secondary">Message</RouterLink>
       </template>
+      <a v-if="portfolio.data.value" :href="portfolio.data.value" :class="secondary">Portfolio</a>
       <div class="relative">
         <IconButton
           icon="ellipsis-horizontal"
