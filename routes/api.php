@@ -393,15 +393,15 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('settings', [CollectionsController::class, 'settings'])->middleware($middleware);
             Route::put('settings', [CollectionsController::class, 'updateSettings'])->middleware($middleware);
             Route::post('/', [CollectionsController::class, 'store'])->middleware($middleware);
-            Route::get('{id}', [CollectionsController::class, 'show'])->middleware($middleware)->whereNumber('id');
+            Route::get('{id}', [CollectionsController::class, 'show'])->whereNumber('id');
             Route::match(['put', 'patch'], '{id}', [CollectionsController::class, 'update'])->middleware($middleware)->whereNumber('id');
             Route::delete('{id}', [CollectionsController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
-            Route::get('{id}/items', [CollectionsController::class, 'items'])->middleware($middleware)->whereNumber('id');
+            Route::get('{id}/items', [CollectionsController::class, 'items'])->whereNumber('id');
             Route::post('{id}/items', [CollectionsController::class, 'addItems'])->middleware($middleware)->whereNumber('id');
             Route::delete('{id}/items/{statusId}', [CollectionsController::class, 'removeItem'])->middleware($middleware)->whereNumber(['id', 'statusId']);
         });
 
-        Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->middleware($middleware)->whereNumber('id');
+        Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->whereNumber('id');
 
         Route::prefix('settings')->middleware($middleware)->group(function () {
             Route::get('account', [SettingsAccountController::class, 'show']);
