@@ -1,0 +1,133 @@
+<script setup lang="ts">
+import { computed, h, ref, type FunctionalComponent, type VNodeChild } from 'vue'
+import { RouterLink } from 'vue-router'
+import { useReadMore } from '@/composables/useReadMore'
+import { useRichText } from '@/composables/useRichText'
+import { truncateRich, type RichMark, type RichMention, type RichNode, type RichTag } from '@/utils/richText'
+
+const props = withDefaults(
+  defineProps<{
+    html?: string | null
+    text?: string | null
+    mentions?: RichMention[] | null
+    tags?: RichTag[] | null
+    maxLines?: number
+    moreLabel?: string
+    lessLabel?: string
+    linkClass?: string
+    tag?: string
+  }>(),
+  {
+    html: null,
+    text: null,
+    mentions: null,
+    tags: null,
+    maxLines: 0,
+    moreLabel: 'more',
+    lessLabel: '',
+    linkClass: 'text-accent hover:underline',
+    tag: 'p',
+  },
+)
+
+const expanded = defineModel<boolean>('expanded', { default: false })
+
+const MARK_TAGS: Record<RichMark, string> = {
+  strong: 'strong',
+  em: 'em',
+  u: 'u',
+  s: 's',
+  code: 'code',
+}
+
+const box = ref<HTMLElement | null>(null)
+const content = ref<HTMLElement | null>(null)
+const ruler = ref<HTMLElement | null>(null)
+
+const { nodes } = useRichText(() => ({
+  html: props.html,
+  text: props.text,
+  mentions: props.mentions,
+  tags: props.tags,
+}))
+
+const { limit, isClamped, isTruncated, expand, collapse } = useReadMore({
+  box,
+  content,
+  ruler,
+  source: nodes,
+  maxLines: () => props.maxLines,
+  expanded,
+})
+
+const visible = computed(() => (isClamped.value ? truncateRich(nodes.value, limit.value) : nodes.value))
+const showMore = computed(() => isClamped.value && isTruncated.value && Number.isFinite(limit.value))
+const showLess = computed(() => !!props.lessLabel && props.maxLines > 0 && expanded.value && isTruncated.value)
+const clampStyle = computed(() => (isClamped.value ? { maxHeight: `calc(${props.maxLines} * 1lh)` } : undefined))
+
+function render(list: RichNode[], linkClass: string): VNodeChild[] {
+  return list.map((node, index) => {
+    if (node.type === 'text') {
+      return node.text
+    }
+    if (node.type === 'break') {
+      return h('br', { key: index })
+    }
+    if (node.type === 'mark') {
+      return h(
+        MARK_TAGS[node.mark],
+        { key: index, class: node.mark === 'code' ? 'rounded-sm bg-tile px-1 font-mono text-[0.92em]' : undefined },
+        render(node.children, linkClass),
+      )
+    }
+    if (node.to) {
+      return h(RouterLink, { key: index, to: node.to, class: linkClass }, () => node.text)
+    }
+    return h(
+      'a',
+      { key: index, href: node.href, target: '_blank', rel: 'nofollow noopener noreferrer', class: linkClass },
+      node.text,
+    )
+  })
+}
+
+const RichNodes: FunctionalComponent<{ nodes: RichNode[]; linkClass: string }> = (input) =>
+  render(input.nodes, input.linkClass)
+
+RichNodes.props = ['nodes', 'linkClass']
+
+const toggle = 'ml-1 font-semibold text-mute hover:text-ink'
+</script>
+
+<template>
+  <component
+    :is="tag"
+    v-if="nodes.length > 0 || $slots.prefix"
+    ref="box"
+    class="relative min-w-0 wrap-anywhere"
+    :class="isClamped ? 'overflow-hidden' : ''"
+    :style="clampStyle"
+  >
+    <template v-if="$slots.prefix">
+      <slot name="prefix" />
+      {{ ' ' }}
+    </template>
+    <span ref="content"><RichNodes :nodes="visible" :link-class="linkClass" /></span>
+    <template v-if="showMore">
+      <span aria-hidden="true">…</span>
+      <button type="button" :class="toggle" aria-expanded="false" @click="expand">{{ moreLabel }}</button>
+    </template>
+    <button v-else-if="showLess" type="button" :class="toggle" aria-expanded="true" @click="collapse">
+      {{ lessLabel }}
+    </button>
+    <span
+      v-if="maxLines > 0"
+      ref="ruler"
+      aria-hidden="true"
+      class="pointer-events-none invisible absolute top-0 left-0 whitespace-nowrap"
+    >
+      <span>…</span>
+      <span class="ml-1 font-semibold">{{ moreLabel }}</span>
+    </span>
+  </component>
+</template>
