@@ -15,6 +15,7 @@ declare module 'vue-router' {
     title?: string
     wide?: boolean
     guestLanding?: boolean
+    guestStandalone?: boolean
     full?: boolean
   }
 }
