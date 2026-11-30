@@ -4,6 +4,7 @@ import ActionBar from '@/components/ActionBar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import CommentItem from '@/components/CommentItem.vue'
+import EditedLabel from '@/components/EditedLabel.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
@@ -138,9 +139,10 @@ defineExpose({ focusComposer })
         <p v-if="status.favourites_count > 0" class="font-semibold">
           {{ pluralize(status.favourites_count, 'like', 'likes') }}
         </p>
-        <time :datetime="status.created_at" class="mt-1 text-micro text-mute uppercase">
-          {{ timeAgo(status.created_at, 'long') }}
-        </time>
+        <p class="mt-1 flex flex-wrap items-center gap-1.5 text-micro text-mute uppercase">
+          <time :datetime="status.created_at">{{ timeAgo(status.created_at, 'long') }}</time>
+          <EditedLabel :status="status" />
+        </p>
       </div>
 
       <form
