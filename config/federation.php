@@ -28,7 +28,8 @@ return [
                 'driver' => 'log',
             ],
             'failure_threshold' => env('AP_DELIVERY_FAILURE_THRESHOLD', 5),
-            'max_backoff' => env('AP_DELIVERY_MAX_BACKOFF', 604800),
+            'max_backoff' => env('AP_DELIVERY_MAX_BACKOFF', 86400),
+            'fail_after_days' => env('AP_DELIVERY_FAIL_AFTER_DAYS', 7),
         ],
 
         'ingest' => [
@@ -36,6 +37,20 @@ return [
         ],
 
         'authorized_fetch' => env('AUTHORIZED_FETCH', false),
+
+        'http_signatures' => [
+            'format' => env('AP_HTTP_SIGNATURE_FORMAT', 'cavage'),
+            'algorithm' => env('AP_HTTP_SIGNATURE_ALGORITHM', 'rsa-v1_5-sha256'),
+            'fallback' => env('AP_HTTP_SIGNATURE_FALLBACK', true),
+            'fallback_statuses' => env('AP_HTTP_SIGNATURE_FALLBACK_STATUSES', '400,401'),
+            'remember_days' => env('AP_HTTP_SIGNATURE_REMEMBER_DAYS', 30),
+            'learn_inbound' => env('AP_HTTP_SIGNATURE_LEARN_INBOUND', true),
+            'accepted_algorithms' => env('AP_HTTP_SIGNATURE_ACCEPTED_ALGORITHMS', 'rsa-v1_5-sha256,rsa-pss-sha512,ecdsa-p256-sha256,ecdsa-p384-sha384,ed25519,ml-dsa-44,ml-dsa-65,ml-dsa-87'),
+            'max_age' => env('AP_HTTP_SIGNATURE_MAX_AGE', 43200),
+            'clock_skew' => env('AP_HTTP_SIGNATURE_CLOCK_SKEW', 3600),
+            'generate_keys' => env('AP_HTTP_SIGNATURE_GENERATE_KEYS', true),
+            'openssl_bin' => env('AP_HTTP_SIGNATURE_OPENSSL_BIN', 'openssl'),
+        ],
 
         /*
          * FEP-8fcf: Followers collection synchronization across servers

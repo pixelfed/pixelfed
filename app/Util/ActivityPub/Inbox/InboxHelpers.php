@@ -5,6 +5,7 @@ namespace App\Util\ActivityPub\Inbox;
 use App\Models\Notification;
 use App\Models\Profile;
 use App\Services\AccountService;
+use App\Services\ActorKeyService;
 use App\Services\UserFilterService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
@@ -25,35 +26,38 @@ trait InboxHelpers
         return Helpers::profileFetch($actorUrl);
     }
 
+    public function objectId(mixed $value): ?string
+    {
+        if (is_array($value) && array_is_list($value)) {
+            $value = $value[0] ?? null;
+        }
+
+        if (is_array($value)) {
+            $value = $value['id'] ?? null;
+        }
+
+        return is_string($value) && trim($value) !== '' ? $value : null;
+    }
+
     /**
      * The known profile that owns the key this request was signed with.
      * The inbox validators already verified the signature against that key.
      */
     public function signingProfile(): ?Profile
     {
-        $signature = $this->headers['signature'] ?? null;
+        $signature = is_array($this->headers) ? HttpSignature::inspect($this->headers) : null;
 
-        if (is_array($signature)) {
-            $signature = $signature[0] ?? null;
-        }
-
-        if (! is_string($signature) || $signature === '') {
+        if ($signature === null) {
             return null;
         }
 
-        $data = HttpSignature::parseSignatureHeader($signature);
-
-        if (isset($data['error']) || empty($data['keyId'])) {
-            return null;
-        }
-
-        $keyId = Helpers::validateUrl($data['keyId']);
+        $keyId = Helpers::validateUrl($signature->keyId);
 
         if (! $keyId) {
             return null;
         }
 
-        return Profile::whereKeyId($keyId)->first();
+        return ActorKeyService::profileForKeyId($keyId);
     }
 
     /**

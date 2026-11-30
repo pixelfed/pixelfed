@@ -14,13 +14,21 @@ use Throwable;
 
 class RegistrationBlockService
 {
-    public const string CACHE_KEY = 'pf:registration-blocks:rules:v1';
+    public const string CACHE_KEY = 'pf:registration-blocks:rules:v2';
 
-    public const array TYPES = ['ip', 'email', 'email_domain', 'username'];
+    public const array TYPES = ['ip', 'email', 'email_domain', 'username', 'asn', 'country'];
+
+    public const array EXACT_TYPES = ['ip', 'asn', 'country'];
+
+    public const array NETWORK_TYPES = ['asn', 'country'];
+
+    public const array LOGIN_TYPES = ['ip', 'asn', 'country'];
 
     public const array MATCH_TYPES = ['exact', 'wildcard', 'regex'];
 
     public const string IP_MESSAGE = 'Sign ups are not available from your network.';
+
+    public const string LOGIN_MESSAGE = 'Signing in is not available from your network.';
 
     public const string EMAIL_MESSAGE = 'This email address can not be used to sign up.';
 
@@ -31,7 +39,7 @@ class RegistrationBlockService
     private const array GMAIL_DOMAINS = ['gmail.com', 'googlemail.com'];
 
     /**
-     * @return array<int, array{id: int, type: string, match_type: string, pattern: string, expires_at: int|null}>
+     * @return array<int, array{id: int, type: string, match_type: string, pattern: string, expires_at: int|null, block_logins: bool}>
      */
     public static function rules(): array
     {
@@ -39,13 +47,14 @@ class RegistrationBlockService
             return RegistrationBlock::query()
                 ->enforced()
                 ->orderBy('id')
-                ->get(['id', 'type', 'match_type', 'pattern', 'expires_at'])
+                ->get(['id', 'type', 'match_type', 'pattern', 'expires_at', 'block_logins'])
                 ->map(fn (RegistrationBlock $rule): array => [
                     'id' => (int) $rule->id,
                     'type' => (string) $rule->type,
                     'match_type' => (string) $rule->match_type,
                     'pattern' => (string) $rule->pattern,
                     'expires_at' => $rule->expires_at?->getTimestamp(),
+                    'block_logins' => (bool) $rule->block_logins,
                 ])
                 ->values()
                 ->all();
@@ -55,6 +64,40 @@ class RegistrationBlockService
     public static function flush(): void
     {
         Cache::forget(self::CACHE_KEY);
+    }
+
+    public static function loginRules(): array
+    {
+        return array_values(array_filter(
+            self::rules(),
+            fn (array $rule): bool => ($rule['block_logins'] ?? false) && in_array($rule['type'], self::LOGIN_TYPES, true)
+        ));
+    }
+
+    public static function loginCheck(?string $ip, ?User $user = null, bool $record = true): ?array
+    {
+        if ($ip === null || $ip === '' || ($user !== null && $user->is_admin)) {
+            return null;
+        }
+
+        $rules = self::loginRules();
+
+        if (! count($rules)) {
+            return null;
+        }
+
+        $match = self::find($rules, ip: $ip);
+
+        if ($match && $record) {
+            self::recordHit($match['id']);
+        }
+
+        return $match;
+    }
+
+    public static function loginBlocked(?string $ip, ?User $user = null, bool $record = true): bool
+    {
+        return self::loginCheck($ip, $user, $record) !== null;
     }
 
     public static function ipBlocked(?string $ip, bool $record = true): bool
@@ -100,9 +143,10 @@ class RegistrationBlockService
      * @param  array<int, array{id: int, type: string, match_type: string, pattern: string, expires_at?: int|null}>  $rules
      * @return array{id: int, type: string, match_type: string, pattern: string, expires_at: int|null}|null
      */
-    public static function find(array $rules, ?string $ip = null, ?string $email = null, ?string $username = null): ?array
+    public static function find(array $rules, ?string $ip = null, ?string $email = null, ?string $username = null, ?array $network = null): ?array
     {
         $now = time();
+        $networkResolved = $network !== null;
         $ip = is_string($ip) && $ip !== '' ? trim($ip) : null;
         $emails = is_string($email) && $email !== '' ? self::emailVariants($email) : [];
         $domain = count($emails) ? Str::afterLast($emails[0], '@') : null;
@@ -114,6 +158,11 @@ class RegistrationBlockService
                 continue;
             }
 
+            if (! $networkResolved && in_array($rule['type'], self::NETWORK_TYPES, true)) {
+                $network = $ip !== null ? IpDataService::signupNetwork($ip) : null;
+                $networkResolved = true;
+            }
+
             $hit = match ($rule['type']) {
                 'ip' => $ip !== null && self::ipMatches($ip, $rule['pattern']),
                 'email' => $rule['match_type'] === 'exact'
@@ -121,6 +170,8 @@ class RegistrationBlockService
                     : self::anyMatches($emails, $rule['match_type'], $rule['pattern']),
                 'email_domain' => $domain !== null && self::domainMatches($domain, $rule['match_type'], $rule['pattern']),
                 'username' => self::anyMatches($usernames, $rule['match_type'], $rule['pattern']),
+                'asn' => isset($network['asn']) && (string) $network['asn'] === $rule['pattern'],
+                'country' => isset($network['country']) && strtoupper((string) $network['country']) === $rule['pattern'],
                 default => false,
             };
 
@@ -278,6 +329,14 @@ class RegistrationBlockService
             return self::isValidIpOrCidr($pattern) ? null : 'Enter an IP address or CIDR range, like 203.0.113.7 or 203.0.113.0/24.';
         }
 
+        if ($type === 'asn') {
+            return self::normalizeAsn($pattern) !== null ? null : 'Enter an ASN like AS14061 or 14061.';
+        }
+
+        if ($type === 'country') {
+            return preg_match('/^[A-Za-z]{2}$/', $pattern) ? null : 'Enter a two letter country code like VN.';
+        }
+
         if (! in_array($matchType, self::MATCH_TYPES, true)) {
             return 'Unknown match type.';
         }
@@ -311,6 +370,16 @@ class RegistrationBlockService
     {
         $pattern = trim($pattern);
 
+        if ($type === 'asn') {
+            $asn = self::normalizeAsn($pattern);
+
+            return $asn !== null ? (string) $asn : $pattern;
+        }
+
+        if ($type === 'country') {
+            return strtoupper($pattern);
+        }
+
         if ($type === 'ip' || $matchType === 'regex') {
             return $pattern;
         }
@@ -331,9 +400,10 @@ class RegistrationBlockService
         string $pattern,
         ?string $note = null,
         ?CarbonInterface $expiresAt = null,
-        ?int $createdBy = null
+        ?int $createdBy = null,
+        ?bool $blockLogins = null
     ): RegistrationBlock {
-        $matchType = $type === 'ip' ? 'exact' : $matchType;
+        $matchType = in_array($type, self::EXACT_TYPES, true) ? 'exact' : $matchType;
 
         $error = self::validatePattern($type, $matchType, $pattern);
         if ($error !== null) {
@@ -353,6 +423,8 @@ class RegistrationBlockService
         $block->expires_at = $expiresAt;
         $block->note = $note ?? $block->note;
         $block->created_by = $block->created_by ?? $createdBy;
+        $block->block_logins = in_array($type, self::LOGIN_TYPES, true)
+            && ($blockLogins ?? (bool) $block->block_logins);
         $block->save();
 
         return $block;
@@ -385,6 +457,23 @@ class RegistrationBlockService
             'd' => now()->addDays($amount),
             default => now()->addWeeks($amount),
         };
+    }
+
+    public static function normalizeAsn(string $value): ?int
+    {
+        $value = trim($value);
+
+        if (stripos($value, 'as') === 0) {
+            $value = trim(substr($value, 2));
+        }
+
+        if ($value === '' || ! ctype_digit($value) || strlen($value) > 10) {
+            return null;
+        }
+
+        $asn = (int) $value;
+
+        return $asn >= 1 && $asn <= 4294967295 ? $asn : null;
     }
 
     public static function isValidIpOrCidr(string $value): bool

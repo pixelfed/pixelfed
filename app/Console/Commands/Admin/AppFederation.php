@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands\Admin;
 
+use App\Models\ActorKey;
 use App\Models\ConfigCache;
 use App\Models\Instance;
 use App\Models\InstanceActor;
@@ -12,6 +13,9 @@ use App\Services\DeliveryHostService;
 use App\Services\InstanceService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
+use App\Util\ActivityPub\Signatures\SignatureFormat;
+use App\Util\ActivityPub\Signatures\SignatureNegotiator;
+use App\Util\ActivityPub\Signatures\VerificationKey;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
@@ -886,9 +890,71 @@ class AppFederation extends Command
             $this->skipped('Profile signature round trip', 'no usable local profile, pass --user=');
         } else {
             $this->profileRoundTrip($profile);
+            $this->rfc9421RoundTrip($profile);
         }
 
         $this->instanceActorRoundTrip();
+    }
+
+    protected function rfc9421RoundTrip(Profile $profile): void
+    {
+        $algorithm = SignatureNegotiator::algorithm();
+        $label = 'RFC 9421 POST signature round trip as @'.$profile->username.' ('.$algorithm->value.')';
+
+        if (! $algorithm->isSupported()) {
+            $this->problem($label, $algorithm->value.' is not supported by this PHP/OpenSSL build', 'ML-DSA needs PHP linked against OpenSSL 3.5 or newer.');
+
+            return;
+        }
+
+        $url = 'https://federation-check.invalid/inbox';
+        $payload = json_encode([
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $profile->permalink('#status-federation-'.Str::random(8)),
+            'type' => 'Like',
+            'actor' => $profile->permalink(),
+            'object' => 'https://federation-check.invalid/objects/1',
+        ], JSON_UNESCAPED_SLASHES);
+
+        $signed = $this->parseCurlHeaders(HttpSignature::sign($profile, $url, $payload, [
+            'Content-Type' => self::AP_ACCEPT_TYPES[1],
+            'User-Agent' => $this->userAgent(),
+        ], SignatureFormat::Rfc9421));
+
+        $signature = HttpSignature::inspect($signed);
+
+        if ($signature === null || ! $signature->isRfc9421()) {
+            $this->problem($label, 'HttpSignature::sign() did not produce Signature-Input and Signature headers');
+
+            return;
+        }
+
+        $actorKey = ActorKey::where('key_id', $signature->keyId)->where('profile_id', $profile->id)->first();
+        $key = $actorKey?->verificationKey()
+            ?? ($signature->keyId === $profile->keyId() ? new VerificationKey($signature->keyId, (string) $profile->public_key) : null);
+
+        if ($key === null) {
+            $this->problem($label, 'signed with '.$signature->keyId.', which is not a published key of this account');
+
+            return;
+        }
+
+        if (! HttpSignature::verifyRequest($key, $signature, $signed, 'post', $url, $payload)) {
+            $this->problem($label, 'signature does not verify against the published key '.$signature->keyId);
+
+            return;
+        }
+
+        $used = $signature->algorithm ?? 'unknown';
+        $detail = 'keyid '.$signature->keyId.', alg '.$used.', covers '.implode(' ', $signature->covered);
+
+        if ($used !== $algorithm->value) {
+            $this->caution($label, $detail, 'Signed with the RSA main key because no '.$algorithm->value.' key exists yet. Run php artisan app:signing-keys generate --all --instance --algorithm='.$algorithm->value);
+
+            return;
+        }
+
+        $this->pass($label, $detail);
     }
 
     protected function profileRoundTrip(Profile $profile): void
@@ -916,7 +982,7 @@ class AppFederation extends Command
         $signed = $this->parseCurlHeaders(HttpSignature::sign($profile, $url, $payload, [
             'Content-Type' => self::AP_ACCEPT_TYPES[1],
             'User-Agent' => $this->userAgent(),
-        ]));
+        ], SignatureFormat::Cavage));
 
         if ($signed === []) {
             $this->problem($label, 'HttpSignature::sign() returned no headers');
@@ -991,7 +1057,8 @@ class AppFederation extends Command
             'https://federation-check.invalid/users/check?page=1',
             false,
             ['Accept' => $accept],
-            'get'
+            'get',
+            SignatureFormat::Cavage
         );
 
         $signature = $this->parseSignature($signed['Signature'] ?? '');
@@ -1312,11 +1379,23 @@ class AppFederation extends Command
             return;
         }
 
+        if (! Schema::hasColumn('instances', 'delivery_failed_at')) {
+            $this->problem(
+                'instances.delivery_failed_at column is missing',
+                'hosts that stay down are never marked failed',
+                'php artisan migrate'
+            );
+
+            return;
+        }
+
         $total = Instance::count();
         $banned = Instance::whereBanned(true)->count();
         $failing = Instance::where('delivery_failures', '>', 0)->count();
+        $failed = Instance::whereNotNull('delivery_failed_at')->count();
 
-        $backedOff = Instance::where('delivery_timeout', true)
+        $backedOff = Instance::whereNull('delivery_failed_at')
+            ->where('delivery_timeout', true)
             ->where('delivery_next_after', '>', now())
             ->count();
 
@@ -1327,7 +1406,15 @@ class AppFederation extends Command
         } else {
             $this->note(
                 'Hosts with delivery failures',
-                number_format($failing).' failing, '.number_format($backedOff).' currently skipped (backoff)'
+                number_format($failing).' failing, '.number_format($backedOff).' currently skipped (open), '.number_format($failed).' failed'
+            );
+        }
+
+        if ($total > 0 && $failed / $total >= 0.25 && $failed >= 20) {
+            $this->caution(
+                round($failed / $total * 100).'% of known hosts are marked failed',
+                null,
+                'If this server could not reach the network for a week, clear them with php artisan app:delivery-hosts reset-failed'
             );
         }
 
@@ -1344,7 +1431,7 @@ class AppFederation extends Command
         $worst = Instance::where('delivery_failures', '>', 0)
             ->orderByDesc('delivery_failures')
             ->limit(15)
-            ->get(['domain', 'software', 'delivery_failures', 'delivery_timeout', 'delivery_next_after']);
+            ->get(['domain', 'software', 'delivery_failures', 'delivery_timeout', 'delivery_next_after', 'delivery_down_since', 'delivery_failed_at']);
 
         if ($worst->isNotEmpty()) {
             $profiles = Profile::whereIn('domain', $worst->pluck('domain'))
@@ -1354,19 +1441,23 @@ class AppFederation extends Command
 
             $this->renderTable(
                 'failing_hosts',
-                ['Host', 'Software', 'Failures', 'Skipped until', 'Known profiles'],
+                ['Host', 'Software', 'State', 'Failures', 'Down since', 'Skipped until', 'Known profiles'],
                 $worst->map(fn (Instance $instance): array => [
                     $instance->domain,
                     $instance->software ?? '-',
+                    DeliveryHostService::state($instance),
                     $instance->delivery_failures,
-                    $instance->delivery_timeout && $instance->delivery_next_after?->isFuture()
-                        ? $instance->delivery_next_after->toDateTimeString().' ('.$instance->delivery_next_after->diffForHumans().')'
-                        : '-',
+                    $instance->delivery_down_since?->toDateTimeString() ?? '-',
+                    $instance->delivery_failed_at
+                        ? 'failed '.$instance->delivery_failed_at->diffForHumans()
+                        : ($instance->delivery_timeout && $instance->delivery_next_after?->isFuture()
+                            ? $instance->delivery_next_after->toDateTimeString().' ('.$instance->delivery_next_after->diffForHumans().')'
+                            : '-'),
                     $profiles[$instance->domain] ?? 0,
                 ])->all()
             );
 
-            $this->note('Clear a host manually', 'App\Services\DeliveryHostService::reset("example.com") in tinker');
+            $this->note('Clear a host manually', 'php artisan app:delivery-hosts reset example.com');
         }
 
         $this->checkAudience();
@@ -1682,8 +1773,10 @@ class AppFederation extends Command
         if (DeliveryHostService::isUnavailable($host)) {
             $this->caution(
                 'Deliveries to '.$host.' are currently skipped',
-                'in backoff until '.($instance?->delivery_next_after?->toDateTimeString() ?? 'unknown'),
-                'Clear it with App\Services\DeliveryHostService::reset("'.$host.'") once the host is healthy.'
+                $instance?->delivery_failed_at
+                    ? 'marked failed '.$instance->delivery_failed_at->toDateTimeString().', down since '.($instance->delivery_down_since?->toDateTimeString() ?? 'unknown')
+                    : 'in backoff until '.($instance?->delivery_next_after?->toDateTimeString() ?? 'unknown'),
+                'Clear it with php artisan app:delivery-hosts reset '.$host.' once the host is healthy.'
             );
         }
 

@@ -429,22 +429,14 @@ class FollowersSyncService
         $headers = array_change_key_case($headers, CASE_LOWER);
 
         $raw = self::singleHeaderValue($headers[strtolower(self::HEADER)] ?? null);
-        $signature = self::singleHeaderValue($headers['signature'] ?? null);
+        $signature = HttpSignature::inspect($headers);
 
         if ($raw === null || $signature === null) {
             return;
         }
 
-        $signatureData = HttpSignature::parseSignatureHeader($signature);
-
-        if (isset($signatureData['error']) || ! isset($signatureData['keyId'], $signatureData['headers'])) {
-            return;
-        }
-
         // The FEP only considers a *signed* Collection-Synchronization header.
-        $signed = preg_split('/\s+/', strtolower(trim($signatureData['headers']))) ?: [];
-
-        if (! in_array(strtolower(self::HEADER), $signed, true)) {
+        if (! $signature->covers(self::HEADER)) {
             return;
         }
 
@@ -458,15 +450,13 @@ class FollowersSyncService
          * The sender is whoever signed the request, not payload.actor: the
          * user inbox only requires both to share a host.
          */
-        $keyId = Helpers::validateUrl($signatureData['keyId']);
+        $keyId = Helpers::validateUrl($signature->keyId);
 
         if (! $keyId) {
             return;
         }
 
-        $sender = Profile::whereKeyId($keyId)
-            ->whereNotNull('domain')
-            ->first();
+        $sender = ActorKeyService::profileForKeyId($keyId, true);
 
         if (! $sender || $sender->status !== null) {
             return;

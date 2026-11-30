@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminIpDataController;
 use App\Http\Controllers\Admin\AdminRegistrationBlockController;
 use App\Http\Controllers\Admin\AdminUserInviteController;
 use App\Http\Controllers\AdminController;
@@ -66,6 +67,7 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::post('users/modlogs/{id}/delete', [AdminController::class, 'userModLogDelete']);
     Route::get('users/delete/{id}', [AdminController::class, 'userDelete']);
     Route::post('users/delete/{id}', [AdminController::class, 'userDeleteProcess']);
+    Route::post('users/block-delete/{id}', [AdminController::class, 'userBlockDeleteProcess'])->whereNumber('id');
     Route::post('users/moderation/update', [AdminController::class, 'userModerate']);
     Route::get('users/invites', [AdminUserInviteController::class, 'index'])->name('admin.users.invites.index');
     Route::get('users/invites/create', [AdminUserInviteController::class, 'create'])->name('admin.users.invites.create');
@@ -139,7 +141,13 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::get('registration-blocks/export', [AdminRegistrationBlockController::class, 'export'])->name('admin.registration-blocks.export');
     Route::post('registration-blocks/import', [AdminRegistrationBlockController::class, 'import'])->name('admin.registration-blocks.import');
     Route::post('registration-blocks/{id}/toggle', [AdminRegistrationBlockController::class, 'toggle'])->whereNumber('id');
+    Route::post('registration-blocks/{id}/logins', [AdminRegistrationBlockController::class, 'toggleLogins'])->whereNumber('id');
     Route::delete('registration-blocks/{id}', [AdminRegistrationBlockController::class, 'destroy'])->whereNumber('id');
+
+    Route::get('ip-data', [AdminIpDataController::class, 'index'])->name('admin.ip-data');
+    Route::post('ip-data/upload', [AdminIpDataController::class, 'upload'])->name('admin.ip-data.upload');
+    Route::get('ip-data/status', [AdminIpDataController::class, 'status'])->name('admin.ip-data.status');
+    Route::post('ip-data/{id}/cancel', [AdminIpDataController::class, 'cancel'])->whereNumber('id');
 
     Route::redirect('curated-onboarding/', 'curated-onboarding/home');
     Route::get('curated-onboarding/home', [AdminCuratedRegisterController::class, 'index'])->name('admin.curated-onboarding');
@@ -179,6 +187,7 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
         Route::post('instances/create', [AdminController::class, 'postInstanceCreateNewApi']);
         Route::post('instances/delete', [AdminController::class, 'postInstanceDeleteApi']);
         Route::post('instances/refresh-stats', [AdminController::class, 'postInstanceRefreshStatsApi']);
+        Route::post('instances/delivery-reset', [AdminController::class, 'postInstanceDeliveryResetApi']);
         Route::get('instances/download-backup', [AdminController::class, 'downloadBackup']);
         Route::post('instances/import-data', [AdminController::class, 'importBackup']);
         Route::get('reports/moderated-profiles', [AdminController::class, 'getModeratedProfiles']);
@@ -191,8 +200,12 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
         Route::get('reports/all', [AdminController::class, 'reportsApiAll']);
         Route::get('reports/remote', [AdminController::class, 'reportsApiRemote']);
         Route::post('reports/remote/handle', [AdminController::class, 'reportsApiRemoteHandle']);
+        Route::post('reports/remote/delete-account', [AdminController::class, 'reportsApiRemoteDeleteAccount']);
         Route::get('reports/get/{id}', [AdminController::class, 'reportsApiGet']);
         Route::post('reports/handle', [AdminController::class, 'reportsApiHandle']);
+        Route::post('reports/close-by-reporter', [AdminController::class, 'reportsApiCloseByReporter']);
+        Route::get('reports/cleanup', [AdminController::class, 'reportsApiCleanupPreview']);
+        Route::post('reports/cleanup', [AdminController::class, 'reportsApiCleanup']);
         Route::get('reports/spam/all', [AdminController::class, 'reportsApiSpamAll']);
         Route::get('reports/spam/get/{id}', [AdminController::class, 'reportsApiSpamGet']);
         Route::post('reports/spam/handle', [AdminController::class, 'reportsApiSpamHandle']);

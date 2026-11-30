@@ -2,7 +2,7 @@ FROM serversideup/php:8.5-frankenphp AS ffmpeg
 
 # ffmpeg version to compile, change with [--build-arg FFMPEG_VERSION="9.0.2"]
 # renovate: datasource=github-tags depName=FFmpeg/FFmpeg extractVersion=^n(?<version>\d+\.\d+(\.\d+)?)$
-ARG FFMPEG_VERSION=9.0.2
+ARG FFMPEG_VERSION=9.1
 ARG FFMPEG_URL=https://ffmpeg.org/releases
 
 USER root
@@ -81,7 +81,7 @@ FROM serversideup/php:8.5-frankenphp AS vips
 
 # libvips version to compile, change with [--build-arg VIPS_VERSION="8.18.6"]
 # renovate: datasource=github-releases depName=libvips packageName=libvips/libvips
-ARG VIPS_VERSION=8.18.7
+ARG VIPS_VERSION=8.18.8
 ARG VIPS_URL=https://github.com/libvips/libvips/releases/download
 ARG VIPS_SHA256=5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94
 

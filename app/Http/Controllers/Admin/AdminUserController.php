@@ -8,11 +8,17 @@ use App\Models\ModLog;
 use App\Models\Profile;
 use App\Models\User;
 use App\Services\AccountService;
+use App\Services\IpDataService;
 use App\Services\ModLogService;
 use App\Services\RegistrationBlockService;
+use App\Util\Database\DatabaseDriver;
+use App\Util\Lexer\Autolink;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
+use Stevebauman\Purify\Facades\Purify;
 
 trait AdminUserController
 {
@@ -51,16 +57,18 @@ trait AdminUserController
             'query' => $queryString,
         ];
 
-        $users = User::select('id', 'username', 'status', 'profile_id', 'is_admin', 'email', 'app_register_ip')
+        $users = User::select('id', 'username', 'status', 'profile_id', 'is_admin', 'email', 'app_register_ip', 'signup_country', 'signup_asn')
             ->orderBy($col, $dir)
             ->when($search, function ($q, $search) {
-                return $q->where('username', 'like', "%{$search}%");
+                return $this->usersApplySearch($q, $search);
             })
             ->when($offset > 0, function ($q) use ($offset, $limit) {
                 return $q->offset($offset * $limit);
             })
             ->when($trashed, function ($q) {
-                return $q->where('status', 'deleted')->orWhereNotNull('delete_after');
+                return $q->where(function ($w) {
+                    $w->where('status', 'deleted')->orWhereNotNull('delete_after');
+                });
             }, function ($q) {
                 return $q->whereNull('status')->whereNull('delete_after');
             })
@@ -72,7 +80,68 @@ trait AdminUserController
                 return $u;
             });
 
-        return view('admin.users.home', ['users' => $users, 'pagination' => $pagination, 'search' => $search, 'col' => $col, 'dir' => $dir, 'limit' => $limit, 'trashed' => $trashed]);
+        $ipDataAvailable = IpDataService::available();
+        $lookups = $ipDataAvailable ? IpDataService::lookupMany($users->pluck('app_register_ip')->filter()->all()) : [];
+        $networks = $users->mapWithKeys(fn ($u) => [
+            $u->id => ($u->app_register_ip ? ($lookups[$u->app_register_ip] ?? null) : null)
+                ?? IpDataService::fromStamp($u->signup_country, $u->signup_asn !== null ? (int) $u->signup_asn : null, $u->app_register_ip),
+        ])->all();
+
+        return view('admin.users.home', [
+            'users' => $users,
+            'pagination' => $pagination,
+            'search' => $search,
+            'col' => $col,
+            'dir' => $dir,
+            'limit' => $limit,
+            'trashed' => $trashed,
+            'networks' => $networks,
+            'ipDataAvailable' => $ipDataAvailable,
+        ]);
+    }
+
+    protected function usersApplySearch(Builder $query, string $search): Builder
+    {
+        if (preg_match('/^(asn|country|ip):\s*(\S+)$/i', trim($search), $m)) {
+            $value = trim($m[2]);
+
+            return match (strtolower($m[1])) {
+                'asn' => $query->where('signup_asn', RegistrationBlockService::normalizeAsn($value) ?? 0),
+                'country' => $query->where('signup_country', strtoupper(substr($value, 0, 2))),
+                default => $query->where('app_register_ip', $value),
+            };
+        }
+
+        $field = null;
+
+        foreach (['bio', 'website'] as $prefix) {
+            if (stripos($search, $prefix.':') === 0) {
+                $field = $prefix;
+                break;
+            }
+        }
+
+        if (! $field) {
+            return $query->where('username', 'like', "%{$search}%");
+        }
+
+        $term = trim(substr($search, strlen($field) + 1));
+        $hasWildcard = str_contains($term, '*');
+        $pattern = strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_', '*' => '%']);
+
+        if ($field === 'bio' && ! $hasWildcard) {
+            $pattern = '%'.$pattern.'%';
+        }
+
+        $operator = DatabaseDriver::isPgsql() ? 'ILIKE' : 'LIKE';
+
+        return $query->whereExists(function ($sub) use ($field, $operator, $pattern) {
+            $sub->selectRaw('1')
+                ->from('profiles')
+                ->whereColumn('profiles.id', 'users.profile_id')
+                ->whereNull('profiles.domain')
+                ->whereRaw("profiles.{$field} {$operator} ? ESCAPE '!'", [$pattern]);
+        });
     }
 
     public function userShow(Request $request, $id)
@@ -82,11 +151,26 @@ trait AdminUserController
         $signupIpBlock = $user->app_register_ip
             ? RegistrationBlockService::check(ip: $user->app_register_ip, record: false)
             : null;
+        $sameIp = $user->app_register_ip
+            ? User::query()
+                ->where('app_register_ip', $user->app_register_ip)
+                ->where('id', '!=', $user->id)
+                ->orderByDesc('id')
+                ->limit(10)
+                ->get(['id', 'username', 'status', 'delete_after', 'profile_id', 'created_at'])
+            : collect();
+        $sameIpCount = $sameIp->count() < 10
+            ? $sameIp->count()
+            : User::query()->where('app_register_ip', $user->app_register_ip)->where('id', '!=', $user->id)->count();
 
         return view('admin.users.show', [
             'user' => $user,
             'profile' => $profile,
             'signupIpBlock' => $signupIpBlock,
+            'network' => IpDataService::forUser($user),
+            'ipDataAvailable' => IpDataService::available(),
+            'sameIp' => $sameIp,
+            'sameIpCount' => $sameIpCount,
         ]);
     }
 
@@ -129,7 +213,9 @@ trait AdminUserController
         }
         if ($request->input('bio') != $profile->bio) {
             $fields['bio'] = ['old' => $user->bio, 'new' => $request->input('bio')];
-            $profile->bio = $request->input('bio');
+            $profile->bio = $request->filled('bio')
+                ? Autolink::create()->autolink(strip_tags(Purify::clean($request->input('bio'))))
+                : null;
             $changed = true;
         }
         if ($request->input('website') != $profile->website) {
@@ -259,6 +345,40 @@ trait AdminUserController
             abort_if($user->id < $mid, 403);
         }
 
+        $this->userMarkForDeletion($request->user(), $user, $profile);
+
+        $msg = "Successfully deleted {$user->username}!";
+        $request->session()->flash('status', $msg);
+
+        return redirect('/i/admin/users/list');
+    }
+
+    public function userBlockDeleteProcess(Request $request, $id): JsonResponse
+    {
+        if (! config('pixelfed.account_deletion')) {
+            return response()->json(['error' => 'Account deletion is disabled on this server.'], 422);
+        }
+
+        $user = User::findOrFail($id);
+        $profile = $user->profile;
+
+        if (! $profile) {
+            return response()->json(['error' => 'This account has no profile.'], 422);
+        }
+
+        if ($error = $this->blockAndDeleteError($user, $profile)) {
+            return response()->json(['error' => $error], 422);
+        }
+
+        $result = RegistrationBlockService::blockAccount($user, true, $request->user()->id);
+        $this->logBlockAndDelete($request->user(), $user, $result, true);
+        $this->userMarkForDeletion($request->user(), $user, $profile);
+
+        return response()->json($result);
+    }
+
+    protected function userMarkForDeletion(User $admin, User $user, Profile $profile): void
+    {
         $ts = now()->addMonth();
         $user->status = 'delete';
         $profile->status = 'delete';
@@ -271,18 +391,13 @@ trait AdminUserController
             ->objectUid($user->id)
             ->objectId($user->id)
             ->objectType('App\User::class')
-            ->user($request->user())
+            ->user($admin)
             ->action('admin.user.delete')
             ->accessLevel('admin')
             ->save();
 
         Cache::forget('profiles:private');
         DeleteAccountPipeline::dispatch($user);
-
-        $msg = "Successfully deleted {$user->username}!";
-        $request->session()->flash('status', $msg);
-
-        return redirect('/i/admin/users/list');
     }
 
     public function userModerate(Request $request)

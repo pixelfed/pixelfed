@@ -48,7 +48,7 @@ it('rejects an unsigned inbox post with a 401', function (string $endpoint) {
     Queue::assertNotPushed(InboxWorker::class);
 })->with(['/f/inbox', '/users/{username}/inbox']);
 
-it('rejects an RFC 9421 signed inbox post with a 401 so senders can fall back', function (string $endpoint) {
+it('rejects an RFC 9421 signed inbox post without a created parameter', function (string $endpoint) {
     inboxRejectionPost($this, $endpoint, [
         'Date' => now()->toRfc7231String(),
         'Signature-Input' => 'sig1=("@method" "@target-uri" "content-digest");keyid="https://remote.example/users/alice#main-key";alg="rsa-v1_5-sha256"',

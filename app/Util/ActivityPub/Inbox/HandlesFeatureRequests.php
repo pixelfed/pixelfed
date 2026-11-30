@@ -3,6 +3,7 @@
 namespace App\Util\ActivityPub\Inbox;
 
 use App\Models\Profile;
+use App\Services\ActorKeyService;
 use App\Services\FeaturedCollectionService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
@@ -116,29 +117,19 @@ trait HandlesFeatureRequests
 
     protected function featureRequestSigner(): ?Profile
     {
-        $signature = $this->headers['signature'] ?? null;
+        $signature = is_array($this->headers) ? HttpSignature::inspect($this->headers) : null;
 
-        if (is_array($signature)) {
-            $signature = $signature[0] ?? null;
-        }
-
-        if (! is_string($signature) || $signature === '') {
+        if ($signature === null) {
             return null;
         }
 
-        $data = HttpSignature::parseSignatureHeader($signature);
-
-        if (isset($data['error']) || empty($data['keyId'])) {
-            return null;
-        }
-
-        $keyId = Helpers::validateUrl($data['keyId']);
+        $keyId = Helpers::validateUrl($signature->keyId);
 
         if (! $keyId) {
             return null;
         }
 
-        return Profile::whereKeyId($keyId)->first();
+        return ActorKeyService::profileForKeyId($keyId);
     }
 
     /**

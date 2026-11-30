@@ -36,6 +36,7 @@ use App\Observers\UserFilterObserver;
 use App\Observers\UserObserver;
 use App\Policies\CustomFilterPolicy;
 use App\Services\AccountService;
+use App\Services\RemoteActorRefresher;
 use App\Services\UserOidcService;
 use App\Util\Localization\EmptyStrippingFileLoader;
 use Illuminate\Auth\Events\Failed;
@@ -154,6 +155,19 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('app-registration-confirm', function (Request $request) {
+            $email = $request->input('email');
+
+            $emailKey = is_string($email) && trim($email) !== ''
+                ? hash('sha256', strtolower(trim($email)))
+                : 'missing';
+
+            return [
+                Limit::perHour(20)->by('app-registration-confirm:ip:'.$request->ip()),
+                Limit::perHour(10)->by('app-registration-confirm:email:'.$emailKey),
+            ];
+        });
+
         RateLimiter::for('app-code-resend', function (Request $request) {
             return Limit::perHour(10)->by($request->ip());
         });
@@ -235,6 +249,8 @@ class AppServiceProvider extends ServiceProvider
     {
         Passport::ignoreRoutes();
         Pulse::ignoreRoutes();
+
+        $this->app->scoped(RemoteActorRefresher::class);
 
         $this->app->bind(UserOidcService::class, function () {
             return UserOidcService::build();
