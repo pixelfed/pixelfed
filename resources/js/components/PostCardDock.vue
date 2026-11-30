@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
+import RichText from '@/components/RichText.vue'
 import { usePostModal } from '@/composables/usePostModal'
 import type { Status } from '@/types/pixelfed'
 import { timeAgo } from '@/utils/format'
@@ -42,9 +43,15 @@ const profile = computed(() => ({ name: 'profile', params: { username: post.valu
       <ActionBar :status="post" variant="dock" @comment="open(status, siblings)" />
     </div>
 
-    <p v-if="post.content_text" class="text-body-lg text-pretty break-words whitespace-pre-line text-ink-soft">
-      {{ post.content_text }}
-    </p>
+    <RichText
+      v-if="post.content || post.content_text"
+      :html="post.content"
+      :text="post.content_text"
+      :mentions="post.mentions"
+      :tags="post.tags"
+      :max-lines="3"
+      class="text-body-lg text-ink-soft"
+    />
 
     <p v-if="status.reblog" class="flex items-center gap-1.5 text-caption text-mute">
       <AppIcon name="sync" :size="14" />
