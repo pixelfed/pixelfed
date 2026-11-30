@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1Dot2\Settings\PasswordController as SettingsPassw
 use App\Http\Controllers\Api\V1Dot2\Settings\PortfolioController as SettingsPortfolioController;
 use App\Http\Controllers\Api\V1Dot2\Settings\PrivacyController as SettingsPrivacyController;
 use App\Http\Controllers\Api\V1Dot2\Settings\SecurityController as SettingsSecurityController;
+use App\Http\Controllers\Api\V1Dot2\SitePagesController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\AppRegisterController;
 use App\Http\Controllers\CollectionController;
@@ -411,6 +412,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('{username}/posts', [PortfolioApiController::class, 'posts'])->where('username', '[A-Za-z0-9_.-]+');
             Route::get('{username}/posts/{id}', [PortfolioApiController::class, 'post'])->where('username', '[A-Za-z0-9_.-]+')->whereNumber('id');
         });
+
+        Route::get('site/pages/{page}', [SitePagesController::class, 'show'])->where('page', 'terms|privacy|community-guidelines|legal-notice');
 
         Route::prefix('settings')->middleware($middleware)->group(function () {
             Route::get('account', [SettingsAccountController::class, 'show']);
