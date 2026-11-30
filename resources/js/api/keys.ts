@@ -38,4 +38,5 @@ export const keys = {
   places: (query: string) => [...keys.all, 'places', query] as const,
   settings: (section: string) => [...keys.all, 'settings', section] as const,
   settingsList: (section: string, ...parts: string[]) => [...keys.settings(section), 'list', ...parts] as const,
+  portfolioLink: (username: string) => [...keys.all, 'portfolio-link', username] as const,
 }
