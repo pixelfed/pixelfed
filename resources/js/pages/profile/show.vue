@@ -78,7 +78,12 @@ useInfiniteScroll(sentinel, () => {
     <div class="flex flex-col" :class="active === 'dock' ? 'gap-4' : ''">
       <ProfileTabs v-model="tab" />
 
-      <CollectionList v-if="tab === 'collections'" :account-id="account.data.value.id" :variant="active" />
+      <CollectionList
+        v-if="tab === 'collections'"
+        :account-id="account.data.value.id"
+        :variant="active"
+        :is-self="isSelf"
+      />
 
       <template v-else>
         <div
