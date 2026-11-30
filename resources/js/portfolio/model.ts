@@ -1,0 +1,83 @@
+import type {
+  PortfolioAccount,
+  PortfolioCover,
+  PortfolioDisplaySettings,
+  PortfolioGallery,
+  PortfolioPost,
+  PortfolioUrls,
+} from './types'
+
+export interface PortfolioViewModel {
+  account: PortfolioAccount
+  settings: PortfolioDisplaySettings
+  galleries: PortfolioGallery[]
+  cover: PortfolioCover | null
+  urls: PortfolioUrls
+  galleryId: string | null
+  posts: PortfolioPost[]
+  loading: boolean
+  done: boolean
+  interactive: boolean
+}
+
+export interface PortfolioLink {
+  key: 'profile' | 'website' | 'rss'
+  label: string
+  href: string
+}
+
+export function displayTitle(model: Pick<PortfolioViewModel, 'account' | 'settings'>): string {
+  return model.settings.title || model.account.display_name || model.account.username
+}
+
+export function displayTagline(model: Pick<PortfolioViewModel, 'account' | 'settings'>): string | null {
+  if (model.settings.tagline) {
+    return model.settings.tagline
+  }
+  return model.settings.show_bio ? model.account.bio : null
+}
+
+export function displayBio(model: Pick<PortfolioViewModel, 'account' | 'settings'>): string | null {
+  return model.settings.show_bio && model.settings.tagline ? model.account.bio : null
+}
+
+export function displayAvatar(model: Pick<PortfolioViewModel, 'account' | 'settings'>): string | null {
+  return model.settings.show_avatar ? model.account.avatar : null
+}
+
+export function portfolioLinks(model: Pick<PortfolioViewModel, 'account' | 'settings' | 'urls'>): PortfolioLink[] {
+  const links: PortfolioLink[] = []
+  if (model.settings.show_profile_button && model.urls.profile) {
+    links.push({ key: 'profile', label: 'Profile', href: model.urls.profile })
+  }
+  if (model.settings.show_website && model.account.website) {
+    links.push({ key: 'website', label: 'Website', href: model.account.website })
+  }
+  if (model.settings.rss_enabled && model.settings.show_rss_button && model.urls.rss) {
+    links.push({ key: 'rss', label: 'RSS', href: model.urls.rss })
+  }
+  return links
+}
+
+export function activeGallery(model: Pick<PortfolioViewModel, 'galleries' | 'galleryId'>): PortfolioGallery | null {
+  return model.galleryId ? (model.galleries.find((gallery) => gallery.id === model.galleryId) ?? null) : null
+}
+
+export function coverImage(model: Pick<PortfolioViewModel, 'cover' | 'posts'>): string | null {
+  if (model.cover) {
+    return model.cover.url
+  }
+  const first = model.posts.find((post) => !post.sensitive && post.media[0]?.type === 'image')
+  return first?.media[0]?.url ?? null
+}
+
+export function hostOf(url: string | null | undefined): string {
+  if (!url) {
+    return ''
+  }
+  try {
+    return new URL(url).host
+  } catch {
+    return ''
+  }
+}
