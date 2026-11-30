@@ -61,6 +61,16 @@ export function formatDate(input: string | number | Date | null | undefined): st
   return Number.isFinite(date.getTime()) ? dateFormat.format(date) : ''
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+export function formatDateTime(input: string | number | Date | null | undefined): string {
+  if (input == null) {
+    return ''
+  }
+  const date = input instanceof Date ? input : new Date(input)
+  return Number.isFinite(date.getTime()) ? dateTimeFormat.format(date) : ''
+}
+
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB']
 
 export function formatBytes(bytes: number | null | undefined): string {
