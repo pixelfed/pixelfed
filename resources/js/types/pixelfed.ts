@@ -114,6 +114,9 @@ export interface Instance {
   description?: string | null
   thumbnail?: string | null
   registrations?: boolean
+  approval_required?: boolean
+  email?: string | null
+  contact_account?: Account | null
   stats?: {
     user_count: number
     status_count: number
@@ -223,7 +226,15 @@ export interface SiteConfig {
   features: {
     stories: boolean
     video: boolean
+    mobile_apis?: boolean
+    import?: {
+      instagram?: boolean
+    }
     [key: string]: any
   }
+  activitypub?: {
+    enabled: boolean
+  }
+  show_legal_notice_link?: boolean
   [key: string]: any
 }
