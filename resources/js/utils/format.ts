@@ -50,3 +50,25 @@ export function formatCount(value: number | null | undefined): string {
 export function pluralize(count: number, one: string, many: string): string {
   return `${formatCount(count)} ${count === 1 ? one : many}`
 }
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+
+export function formatDate(input: string | number | Date | null | undefined): string {
+  if (input == null) {
+    return ''
+  }
+  const date = input instanceof Date ? input : new Date(input)
+  return Number.isFinite(date.getTime()) ? dateFormat.format(date) : ''
+}
+
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB']
+
+export function formatBytes(bytes: number | null | undefined): string {
+  let value = Math.max(0, bytes ?? 0)
+  let unit = 0
+  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
+    value /= 1024
+    unit++
+  }
+  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${BYTE_UNITS[unit]}`
+}
