@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EditedLabel from '@/components/EditedLabel.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import RichText from '@/components/RichText.vue'
@@ -39,6 +40,7 @@ const profile = computed(() => ({ name: 'profile', params: { username: post.valu
         <PostLink :status="status" :siblings="siblings" class="shrink-0 text-small text-mute">
           <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'short') }}</time>
         </PostLink>
+        <EditedLabel :status="post" class="-ml-1 shrink-0 text-small text-mute" />
       </div>
       <ActionBar :status="post" variant="dock" @comment="open(status, siblings)" />
     </div>
