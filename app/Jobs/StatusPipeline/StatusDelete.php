@@ -14,6 +14,7 @@ use App\Models\Media;
 use App\Models\MediaTag;
 use App\Models\Mention;
 use App\Models\Notification;
+use App\Models\PortfolioItem;
 use App\Models\Profile;
 use App\Models\QuoteAuthorization;
 use App\Models\Report;
@@ -200,6 +201,7 @@ class StatusDelete implements ShouldQueue
                 $col->delete();
             });
         CollectionItemRemoval::whereStatusId($status->id)->delete();
+        PortfolioItem::whereStatusId($status->id)->delete();
 
         $dmIds = DirectMessage::whereStatusId($status->id)->pluck('id');
         if ($dmIds->isNotEmpty()) {
