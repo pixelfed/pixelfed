@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import RichText from '@/components/RichText.vue'
 import { useFavourite } from '@/composables/useStatusActions'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
@@ -36,12 +37,20 @@ const expanded = ref(false)
     </RouterLink>
 
     <div class="flex min-w-0 flex-1 flex-col gap-1">
-      <p class="leading-[1.45] break-words whitespace-pre-line">
-        <RouterLink :to="{ name: 'profile', params: { username: comment.account.acct } }" class="font-semibold">
-          {{ comment.account.acct }}
-        </RouterLink>
-        {{ comment.content_text }}
-      </p>
+      <RichText
+        :html="comment.content"
+        :text="comment.content_text"
+        :mentions="comment.mentions"
+        :tags="comment.tags"
+        :max-lines="6"
+        class="leading-[1.45]"
+      >
+        <template #prefix>
+          <RouterLink :to="{ name: 'profile', params: { username: comment.account.acct } }" class="font-semibold">
+            {{ comment.account.acct }}
+          </RouterLink>
+        </template>
+      </RichText>
       <div class="flex gap-3.5 text-caption text-mute">
         <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
         <span v-if="comment.favourites_count > 0">{{ pluralize(comment.favourites_count, 'like', 'likes') }}</span>
