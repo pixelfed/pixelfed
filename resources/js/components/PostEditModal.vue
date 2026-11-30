@@ -1,0 +1,221 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import Avatar from '@/components/Avatar.vue'
+import FormField from '@/components/FormField.vue'
+import IconButton from '@/components/IconButton.vue'
+import ModalShell from '@/components/ModalShell.vue'
+import PlacePicker from '@/components/PlacePicker.vue'
+import PostEditMedia from '@/components/PostEditMedia.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import SwitchRow from '@/components/SwitchRow.vue'
+import { usePostEditor, useStatusHistory } from '@/composables/usePostEditor'
+import { useSiteConfig } from '@/composables/useSiteConfig'
+import { getErrorMessage } from '@/lib/http'
+import type { Status } from '@/types/pixelfed'
+import { inputClass, primaryButton, secondaryButton, textareaClass } from '@/utils/form'
+import { MAX_EDITS, SPOILER_LIMIT } from '@/utils/statuses'
+
+const props = defineProps<{
+  status: Status
+}>()
+
+const emit = defineEmits<{
+  close: []
+}>()
+
+const editor = usePostEditor(props.status)
+const { state, loadError, caption, sensitive, spoiler, place, media, selected, selectedIndex, dirty, hasMedia } = editor
+const { load, save } = editor
+const { limits } = useSiteConfig()
+const history = useStatusHistory(
+  () => props.status.id,
+  () => !!props.status.edited_at,
+)
+
+const confirmDiscard = ref(false)
+
+onMounted(load)
+
+const editsLeft = computed(() => {
+  const rows = history.data.value?.length ?? 0
+  return rows === 0 ? MAX_EDITS - 1 : Math.max(0, MAX_EDITS - rows)
+})
+const captionTooLong = computed(() => caption.value.length > limits.value.captionLength)
+const spoilerTooLong = computed(() => sensitive.value && spoiler.value.length > SPOILER_LIMIT)
+const altTooLong = computed(() => media.value.some((item) => item.description.length > limits.value.altTextLength))
+const needsCaption = computed(() => media.value.length === 0 && !caption.value.trim())
+const canSave = computed(
+  () =>
+    dirty.value &&
+    editsLeft.value > 0 &&
+    !captionTooLong.value &&
+    !spoilerTooLong.value &&
+    !altTooLong.value &&
+    !needsCaption.value &&
+    !save.isPending.value,
+)
+const failure = computed(() => (save.isError.value ? getErrorMessage(save.error.value) : ''))
+const hint = computed(() => {
+  if (editsLeft.value <= 0) {
+    return "This post can't be edited again."
+  }
+  if (needsCaption.value) {
+    return 'Add a caption to save.'
+  }
+  if (altTooLong.value) {
+    return 'Shorten the alt text to save.'
+  }
+  if (editsLeft.value <= 3) {
+    return `${editsLeft.value} ${editsLeft.value === 1 ? 'edit' : 'edits'} left on this post.`
+  }
+  return ''
+})
+const altLabel = computed(() =>
+  selected.value
+    ? `Alt text for ${selected.value.kind === 'video' ? 'video' : 'photo'} ${selectedIndex.value + 1}`
+    : '',
+)
+
+function requestClose() {
+  if (save.isPending.value) {
+    return
+  }
+  if (dirty.value) {
+    confirmDiscard.value = true
+    return
+  }
+  emit('close')
+}
+
+function submit() {
+  if (!canSave.value) {
+    return
+  }
+  save.mutate(undefined, {
+    onSuccess: () => emit('close'),
+  })
+}
+</script>
+
+<template>
+  <ModalShell
+    label="Edit post"
+    :panel="hasMedia ? 'w-full max-w-[1040px]' : 'w-full max-w-[600px]'"
+    @close="requestClose"
+  >
+    <form class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface" @submit.prevent="submit">
+      <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
+        <h2 class="truncate font-display text-title-sm">Edit post</h2>
+        <IconButton icon="close" label="Close" @click="requestClose" />
+      </header>
+
+      <div v-if="state === 'loading'" class="flex min-h-80 items-center justify-center text-mute" role="status">
+        Loading post
+      </div>
+
+      <div
+        v-else-if="state === 'error'"
+        class="flex min-h-80 flex-col items-center justify-center gap-4 p-7 text-center"
+      >
+        <p class="text-mute" role="alert">{{ loadError }}</p>
+        <button type="button" :class="secondaryButton" @click="load">Try again</button>
+      </div>
+
+      <div v-else class="flex min-h-0 flex-wrap overflow-y-auto">
+        <div v-if="hasMedia" class="flex min-w-0 flex-[1_1_480px] flex-col p-5">
+          <PostEditMedia :editor="editor" />
+        </div>
+
+        <div
+          class="flex min-w-0 flex-[1_1_360px] flex-col px-7 pt-5 pb-2"
+          :class="hasMedia ? 'border-line lg:border-l' : ''"
+        >
+          <div class="flex flex-col gap-1.5 pb-4">
+            <div class="flex min-h-touch items-center gap-2.5">
+              <Avatar :src="status.account.avatar" :name="status.account.username" :size="32" />
+              <span class="truncate text-[15px] font-semibold">{{ status.account.username }}</span>
+            </div>
+            <label for="edit-caption" class="sr-only">Caption</label>
+            <textarea
+              id="edit-caption"
+              v-model="caption"
+              rows="5"
+              placeholder="Write a caption"
+              class="block w-full resize-none bg-transparent text-[16px] leading-[1.45] outline-none placeholder:text-mute"
+            />
+            <span class="self-end text-caption" :class="captionTooLong ? 'text-like' : 'text-mute'">
+              {{ caption.length }} / {{ limits.captionLength }}
+            </span>
+          </div>
+
+          <div v-if="selected" class="border-t border-line py-4">
+            <FormField
+              :label="altLabel"
+              for="edit-alt"
+              :count="selected.description.length"
+              :max="limits.altTextLength"
+            >
+              <textarea
+                id="edit-alt"
+                v-model="selected.description"
+                rows="2"
+                placeholder="Describe this for people who can't see it"
+                :class="textareaClass"
+              />
+            </FormField>
+          </div>
+
+          <div class="border-t border-line">
+            <PlacePicker v-model="place" />
+          </div>
+
+          <div class="flex flex-col border-t border-line">
+            <SwitchRow v-model="sensitive" label="Sensitive content" hint="Hide this post behind a warning." />
+            <div v-if="sensitive" class="pb-4">
+              <FormField label="Content warning" for="edit-spoiler" :count="spoiler.length" :max="SPOILER_LIMIT">
+                <input
+                  id="edit-spoiler"
+                  v-model="spoiler"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Optional, shown over the hidden post"
+                  :class="inputClass"
+                />
+              </FormField>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer
+        v-if="state === 'ready'"
+        class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5"
+      >
+        <span
+          v-if="failure || hint"
+          class="mr-auto text-caption"
+          :class="failure ? 'text-like' : 'text-mute'"
+          :role="failure ? 'alert' : 'status'"
+        >
+          {{ failure || hint }}
+        </span>
+        <button type="button" :class="secondaryButton" :disabled="save.isPending.value" @click="requestClose">
+          Cancel
+        </button>
+        <button type="submit" :class="primaryButton" :disabled="!canSave">
+          {{ save.isPending.value ? 'Saving' : 'Save' }}
+        </button>
+      </footer>
+    </form>
+  </ModalShell>
+
+  <ConfirmModal
+    v-if="confirmDiscard"
+    title="Discard changes?"
+    body="Your edits to this post won't be saved."
+    confirm-label="Discard"
+    tone="danger"
+    @confirm="emit('close')"
+    @close="confirmDiscard = false"
+  />
+</template>
