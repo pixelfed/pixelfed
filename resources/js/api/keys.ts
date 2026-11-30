@@ -17,6 +17,7 @@ export const keys = {
   landingPosts: () => [...keys.all, 'landing-posts'] as const,
   contexts: () => [...keys.all, 'context'] as const,
   statusContext: (id: string) => [...keys.contexts(), id] as const,
+  statusHistory: (id: string) => [...keys.all, 'status-history', id] as const,
   relationships: () => [...keys.all, 'relationship'] as const,
   relationship: (id: string) => [...keys.relationships(), id] as const,
   tag: (name: string) => [...keys.all, 'tag', name] as const,
