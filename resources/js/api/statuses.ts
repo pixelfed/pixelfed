@@ -1,5 +1,19 @@
-import { getJson, postJson } from '@/lib/http'
-import type { Status, StatusContext } from '@/types/pixelfed'
+import { getJson, postJson, putJson } from '@/lib/http'
+import type { Status, StatusContext, StatusRevision } from '@/types/pixelfed'
+
+export interface StatusLocation {
+  id: string | number
+  name: string
+  country: string | null
+}
+
+export interface StatusUpdateInput {
+  status: string
+  spoiler_text: string
+  sensitive: boolean
+  media_ids?: string[]
+  location: StatusLocation | null
+}
 
 function action(id: string, name: string): Promise<Status> {
   return postJson<Status>(`/api/v1/statuses/${id}/${name}?_pe=1`)
@@ -22,4 +36,12 @@ export function fetchContext(id: string): Promise<StatusContext> {
 
 export function postReply(id: string, status: string): Promise<Status> {
   return postJson<Status>('/api/v1/statuses?_pe=1', { status, in_reply_to_id: id })
+}
+
+export function updateStatus(id: string, input: StatusUpdateInput): Promise<Status> {
+  return putJson<Status>(`/api/v1/statuses/${id}`, input)
+}
+
+export function fetchStatusHistory(id: string): Promise<StatusRevision[]> {
+  return getJson<StatusRevision[]>(`/api/v1/statuses/${id}/history`)
 }
