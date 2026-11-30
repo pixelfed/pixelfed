@@ -1,0 +1,142 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { VISIBILITIES } from '@/api/compose'
+import ComposeDetails from '@/components/ComposeDetails.vue'
+import ComposeDropzone from '@/components/ComposeDropzone.vue'
+import ComposeMedia from '@/components/ComposeMedia.vue'
+import IconButton from '@/components/IconButton.vue'
+import { useCompose } from '@/composables/useCompose'
+import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
+import { getErrorMessage } from '@/lib/http'
+import type { Status } from '@/types/pixelfed'
+
+const props = withDefaults(
+  defineProps<{
+    variant?: 'modal' | 'page'
+  }>(),
+  {
+    variant: 'modal',
+  },
+)
+
+const emit = defineEmits<{
+  close: []
+  done: [status: Status]
+}>()
+
+const { user } = useSession()
+const { limits } = useSiteConfig()
+const { draft, notice, isEmpty, isUploading, hasFailed, addFiles, reset, publish } = useCompose()
+
+const isModal = computed(() => props.variant === 'modal')
+const audience = computed(() => VISIBILITIES.find((option) => option.value === draft.visibility)?.label ?? '')
+const tooLong = computed(() => draft.caption.length > limits.value.captionLength)
+const canShare = computed(
+  () => !isEmpty.value && !isUploading.value && !hasFailed.value && !tooLong.value && !publish.isPending.value,
+)
+const failure = computed(() => (publish.isError.value ? getErrorMessage(publish.error.value) : ''))
+const status = computed(() => {
+  if (isUploading.value) {
+    return 'Uploading'
+  }
+  if (hasFailed.value) {
+    return 'Remove or retry the failed upload to share.'
+  }
+  return `Posting to ${audience.value} as ${user.value?.username ?? ''}`
+})
+
+function onFiles(files: File[]) {
+  addFiles(files, limits.value.albumLimit, limits.value.mimeTypes)
+}
+
+function share() {
+  if (!canShare.value) {
+    return
+  }
+  publish.mutate(undefined, {
+    onSuccess: (created) => emit('done', created),
+  })
+}
+
+function discard() {
+  reset()
+  publish.reset()
+}
+
+const primary =
+  'inline-flex h-touch items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-bg disabled:opacity-40'
+const secondary =
+  'inline-flex h-touch items-center justify-center rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold'
+</script>
+
+<template>
+  <div v-if="isModal" class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
+    <header class="flex h-16 shrink-0 items-center justify-between border-b border-line pr-3 pl-7">
+      <h2 class="font-display text-title-sm">New post</h2>
+      <IconButton icon="close" label="Close" @click="emit('close')" />
+    </header>
+
+    <div v-if="isEmpty" class="flex flex-col gap-3 p-5">
+      <ComposeDropzone :limit="limits.albumLimit" :accept="limits.mimeTypes" @files="onFiles" />
+      <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
+    </div>
+
+    <template v-else>
+      <div class="flex min-h-0 flex-wrap overflow-y-auto">
+        <div class="flex min-w-0 flex-[1_1_480px] flex-col gap-3 p-5">
+          <ComposeMedia :limit="limits.albumLimit" :accept="limits.mimeTypes" variant="rail" @files="onFiles" />
+          <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
+        </div>
+        <div class="min-w-0 flex-[1_1_360px] border-line px-7 pt-5 lg:border-l">
+          <ComposeDetails :caption-limit="limits.captionLength" :alt-limit="limits.altTextLength" />
+        </div>
+      </div>
+
+      <footer class="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-line px-7 py-3.5">
+        <button
+          type="button"
+          class="mr-auto min-h-touch text-small font-semibold text-mute hover:text-ink"
+          @click="discard"
+        >
+          Discard
+        </button>
+        <span class="text-caption" :class="failure || hasFailed ? 'text-like' : 'text-mute'" role="status">
+          {{ failure || status }}
+        </span>
+        <button type="button" :class="[primary, 'px-7']" :disabled="!canShare" @click="share">
+          {{ publish.isPending.value ? 'Sharing' : 'Share' }}
+        </button>
+      </footer>
+    </template>
+  </div>
+
+  <div v-else-if="isEmpty" class="mx-auto flex w-full max-w-[600px] flex-col gap-3">
+    <ComposeDropzone :limit="limits.albumLimit" :accept="limits.mimeTypes" @files="onFiles" />
+    <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
+  </div>
+
+  <div v-else class="flex w-full flex-wrap items-start gap-x-12 gap-y-8">
+    <div class="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
+      <ComposeMedia :limit="limits.albumLimit" :accept="limits.mimeTypes" variant="dock" @files="onFiles" />
+      <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
+    </div>
+
+    <div class="flex min-w-0 flex-[1_1_360px] flex-col">
+      <ComposeDetails :caption-limit="limits.captionLength" :alt-limit="limits.altTextLength" />
+      <p
+        class="border-t border-line pt-4 text-caption"
+        :class="failure || hasFailed ? 'text-like' : 'text-mute'"
+        role="status"
+      >
+        {{ failure || status }}
+      </p>
+      <div class="flex items-center justify-between gap-4 pt-4">
+        <button type="button" :class="secondary" @click="discard">Discard</button>
+        <button type="button" :class="[primary, 'px-8']" :disabled="!canShare" @click="share">
+          {{ publish.isPending.value ? 'Sharing' : 'Share' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
