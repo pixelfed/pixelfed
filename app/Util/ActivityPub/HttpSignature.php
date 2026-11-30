@@ -4,6 +4,15 @@ namespace App\Util\ActivityPub;
 
 use App\Models\InstanceActor;
 use App\Models\Profile;
+use App\Services\ActorKeyService;
+use App\Util\ActivityPub\Signatures\ContentDigest;
+use App\Util\ActivityPub\Signatures\ParsedSignature;
+use App\Util\ActivityPub\Signatures\Rfc9421;
+use App\Util\ActivityPub\Signatures\SignatureFormat;
+use App\Util\ActivityPub\Signatures\SignatureNegotiator;
+use App\Util\ActivityPub\Signatures\SigningKey;
+use App\Util\ActivityPub\Signatures\VerificationKey;
+use Carbon\Carbon;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Support\Facades\Artisan;
@@ -33,6 +42,15 @@ class HttpSignature
         'post',
     ];
 
+    private const array RFC9421_UNSIGNED_HEADERS = [
+        'user-agent',
+        'accept',
+        'accept-encoding',
+        'content-length',
+        'host',
+        'date',
+    ];
+
     /**
      * Sign a request using a local Pixelfed profile.
      *
@@ -54,26 +72,100 @@ class HttpSignature
         Profile $profile,
         string $url,
         mixed $body = false,
-        array $addlHeaders = []
+        array $addlHeaders = [],
+        ?SignatureFormat $format = null
     ): array {
         if (empty($profile->private_key)) {
             return [];
         }
 
+        $format ??= SignatureNegotiator::preferred($url);
+
         try {
-            $headers = self::signRequest(
-                privateKey: $profile->private_key,
-                keyId: $profile->keyId(),
+            $key = ActorKeyService::signingKey($profile, $format);
+
+            if ($key === null) {
+                return [];
+            }
+
+            $headers = self::signWith(
+                key: $key,
+                format: $format,
+                method: 'post',
                 url: $url,
                 body: $body,
-                addlHeaders: $addlHeaders,
-                method: 'post'
+                addlHeaders: $addlHeaders
             );
         } catch (Throwable) {
             return [];
         }
 
         return self::_headersToCurlArray($headers);
+    }
+
+    public static function signWithDigest(
+        Profile $profile,
+        string $url,
+        string $digest,
+        array $addlHeaders = [],
+        string $method = 'post',
+        ?SignatureFormat $format = null
+    ): array {
+        if ($digest === '') {
+            throw new RuntimeException(
+                'Digest is missing.'
+            );
+        }
+
+        $format ??= SignatureNegotiator::preferred($url);
+        $key = ActorKeyService::signingKey($profile, $format);
+
+        if ($key === null) {
+            throw new RuntimeException(
+                'Private key is missing.'
+            );
+        }
+
+        return self::signWith(
+            key: $key,
+            format: $format,
+            method: $method,
+            url: $url,
+            body: false,
+            addlHeaders: $addlHeaders,
+            digest: $digest
+        );
+    }
+
+    public static function signWith(
+        SigningKey $key,
+        SignatureFormat $format,
+        string $method,
+        string $url,
+        mixed $body = false,
+        array $addlHeaders = [],
+        ?string $digest = null
+    ): array {
+        if ($format === SignatureFormat::Rfc9421) {
+            return self::signRfc9421Request(
+                key: $key,
+                url: $url,
+                body: $body,
+                addlHeaders: $addlHeaders,
+                method: $method,
+                digest: $digest
+            );
+        }
+
+        return self::signRequest(
+            privateKey: $key->privateKey,
+            keyId: $key->keyId,
+            url: $url,
+            body: $body,
+            addlHeaders: $addlHeaders,
+            method: $method,
+            digest: $digest
+        );
     }
 
     /**
@@ -174,15 +266,18 @@ class HttpSignature
         string $url,
         mixed $body = false,
         array $addlHeaders = [],
-        string $method = 'post'
+        string $method = 'post',
+        ?SignatureFormat $format = null
     ): array {
-        return self::signRequest(
-            privateKey: self::instanceActorPrivateKey(),
-            keyId: self::instanceActorKeyId(),
+        $format ??= SignatureNegotiator::preferred($url);
+
+        return self::signWith(
+            key: ActorKeyService::instanceSigningKey($format),
+            format: $format,
+            method: $method,
             url: $url,
             body: $body,
-            addlHeaders: $addlHeaders,
-            method: $method
+            addlHeaders: $addlHeaders
         );
     }
 
@@ -198,7 +293,8 @@ class HttpSignature
         string $url,
         string $digest,
         array $addlHeaders = [],
-        string $method = 'post'
+        string $method = 'post',
+        ?SignatureFormat $format = null
     ): array {
         if ($digest === '') {
             throw new RuntimeException(
@@ -206,13 +302,15 @@ class HttpSignature
             );
         }
 
-        return self::signRequest(
-            privateKey: self::instanceActorPrivateKey(),
-            keyId: self::instanceActorKeyId(),
+        $format ??= SignatureNegotiator::preferred($url);
+
+        return self::signWith(
+            key: ActorKeyService::instanceSigningKey($format),
+            format: $format,
+            method: $method,
             url: $url,
             body: false,
             addlHeaders: $addlHeaders,
-            method: $method,
             digest: $digest
         );
     }
@@ -228,6 +326,174 @@ class HttpSignature
         return filter_var($signatureData['keyId'] ?? null, FILTER_VALIDATE_URL) !== false
             && trim($signatureData['headers'] ?? '') !== ''
             && trim($signatureData['signature'] ?? '') !== '';
+    }
+
+    public static function present(array $headers): bool
+    {
+        if (Rfc9421::present($headers)) {
+            return true;
+        }
+
+        return self::headerValue($headers, 'signature') !== null;
+    }
+
+    public static function inspect(array $headers): ?ParsedSignature
+    {
+        if (Rfc9421::present($headers)) {
+            return Rfc9421::inspect($headers);
+        }
+
+        $signature = self::headerValue($headers, 'signature');
+
+        if ($signature === null) {
+            return null;
+        }
+
+        $data = self::extractSignatureParameters($signature);
+        $keyId = $data['keyId'] ?? null;
+        $signed = trim($data['headers'] ?? '');
+        $value = trim($data['signature'] ?? '');
+
+        if (! is_string($keyId) || filter_var($keyId, FILTER_VALIDATE_URL) === false || $signed === '' || $value === '') {
+            return null;
+        }
+
+        $decoded = base64_decode($value, true);
+
+        if ($decoded === false || $decoded === '') {
+            return null;
+        }
+
+        return new ParsedSignature(
+            format: SignatureFormat::Cavage,
+            keyId: $keyId,
+            covered: array_values(array_filter(preg_split('/\s+/', strtolower($signed)) ?: [])),
+            algorithm: isset($data['algorithm']) ? strtolower($data['algorithm']) : null,
+            signature: $decoded,
+            parameters: $data,
+        );
+    }
+
+    public static function acceptsEnvelope(array $headers): bool
+    {
+        $signature = self::inspect($headers);
+
+        if ($signature === null) {
+            return false;
+        }
+
+        if ($signature->format === SignatureFormat::Cavage) {
+            return self::headerValue($headers, 'date') !== null;
+        }
+
+        return filter_var($signature->keyId, FILTER_VALIDATE_URL) !== false
+            && Rfc9421::coversTarget($signature)
+            && Rfc9421::withinTimeWindow($signature, [
+                'max_age' => SignatureNegotiator::maxAge(),
+                'skew' => SignatureNegotiator::clockSkew(),
+            ]);
+    }
+
+    public static function isFresh(ParsedSignature $signature, array $headers, int $maxAge = 86400): bool
+    {
+        if ($signature->format === SignatureFormat::Rfc9421) {
+            return Rfc9421::withinTimeWindow($signature, [
+                'max_age' => $maxAge,
+                'skew' => max($maxAge, SignatureNegotiator::clockSkew()),
+                'check_expires' => false,
+            ]);
+        }
+
+        $date = self::headerValue($headers, 'date');
+
+        if ($date === null) {
+            return false;
+        }
+
+        try {
+            $parsed = Carbon::parse($date);
+        } catch (Throwable) {
+            return false;
+        }
+
+        return $parsed->gt(now()->subSeconds($maxAge))
+            && $parsed->lt(now()->addSeconds($maxAge));
+    }
+
+    public static function verifyRequest(
+        VerificationKey $key,
+        ParsedSignature $signature,
+        array $headers,
+        string $method,
+        string $target,
+        ?string $body,
+        array $options = []
+    ): bool {
+        if ($signature->format === SignatureFormat::Cavage) {
+            $publicKey = openssl_pkey_get_public($key->publicKey);
+
+            if ($publicKey === false) {
+                return false;
+            }
+
+            try {
+                [$verified] = self::verify(
+                    $publicKey,
+                    $signature->parameters,
+                    $headers,
+                    $target,
+                    (string) $body,
+                    $method
+                );
+            } catch (Throwable) {
+                return false;
+            }
+
+            return $verified === 1;
+        }
+
+        if (str_starts_with($target, '/')) {
+            $target = rtrim((string) config('app.url'), '/').$target;
+        }
+
+        try {
+            return Rfc9421::verify(
+                $signature,
+                $key,
+                $method,
+                $target,
+                $headers,
+                $body,
+                $options + [
+                    'accepted' => SignatureNegotiator::acceptedAlgorithms(),
+                    'max_age' => SignatureNegotiator::maxAge(),
+                    'skew' => SignatureNegotiator::clockSkew(),
+                ]
+            );
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    public static function headerValue(array $headers, string $name): ?string
+    {
+        $name = strtolower($name);
+
+        foreach ($headers as $header => $value) {
+            if (! is_string($header) || strtolower($header) !== $name) {
+                continue;
+            }
+
+            if (is_array($value)) {
+                $value = $value[0] ?? null;
+            }
+
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -568,6 +834,71 @@ class HttpSignature
         return $headers;
     }
 
+    private static function signRfc9421Request(
+        SigningKey $key,
+        string $url,
+        mixed $body = false,
+        array $addlHeaders = [],
+        string $method = 'post',
+        ?string $digest = null
+    ): array {
+        $method = self::normalizeMethod($method);
+
+        if (
+            $digest === null &&
+            self::hasBody($body)
+        ) {
+            $digest = self::_digest($body);
+        }
+
+        $parts = self::parseUrl($url);
+        $date = new DateTimeImmutable(
+            'now',
+            new DateTimeZone('UTC')
+        );
+
+        $headers = [
+            'Host' => self::hostFromParts($parts),
+            'Date' => $date->format('D, d M Y H:i:s \G\M\T'),
+        ];
+
+        if ($digest !== null && $digest !== '') {
+            $headers['Content-Digest'] = ContentDigest::fromSha256($digest);
+        }
+
+        $headers = self::mergeAdditionalHeaders(
+            $headers,
+            $addlHeaders,
+            ['content-digest', 'signature-input']
+        );
+
+        $components = ['@method', '@target-uri'];
+
+        if (isset($headers['Content-Digest'])) {
+            $components[] = 'content-digest';
+        }
+
+        foreach (array_keys($headers) as $name) {
+            $lower = strtolower($name);
+
+            if (
+                $lower !== 'content-digest' &&
+                ! in_array($lower, self::RFC9421_UNSIGNED_HEADERS, true)
+            ) {
+                $components[] = $lower;
+            }
+        }
+
+        return $headers + Rfc9421::sign(
+            $key,
+            $method,
+            $url,
+            $headers,
+            $components,
+            ['created' => $date->getTimestamp()]
+        );
+    }
+
     /**
      * Build the base headers used for signing.
      *
@@ -673,7 +1004,8 @@ class HttpSignature
      */
     private static function mergeAdditionalHeaders(
         array $headers,
-        array $additional
+        array $additional,
+        array $alsoProtected = []
     ): array {
         $protected = [
             '(request-target)',
@@ -681,6 +1013,7 @@ class HttpSignature
             'date',
             'digest',
             'signature',
+            ...$alsoProtected,
         ];
 
         $existing = [];
@@ -952,7 +1285,7 @@ class HttpSignature
             $body !== null;
     }
 
-    private static function instanceActorKeyId(): string
+    public static function instanceActorKeyId(): string
     {
         return rtrim(
             (string) config('app.url'),
@@ -960,7 +1293,7 @@ class HttpSignature
         ).'/i/actor#main-key';
     }
 
-    private static function instanceActorPrivateKey(): string
+    public static function instanceActorPrivateKey(): string
     {
         return Cache::rememberForever(
             InstanceActor::PKI_PRIVATE,

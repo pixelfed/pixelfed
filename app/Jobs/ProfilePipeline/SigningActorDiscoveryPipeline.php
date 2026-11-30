@@ -3,6 +3,7 @@
 namespace App\Jobs\ProfilePipeline;
 
 use App\Models\Profile;
+use App\Services\ActorKeyService;
 use App\Services\InstanceService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Bus\Queueable;
@@ -67,9 +68,7 @@ class SigningActorDiscoveryPipeline implements ShouldQueue
             return;
         }
 
-        $known = Profile::whereKeyId($keyId)
-            ->whereNotNull('domain')
-            ->first();
+        $known = ActorKeyService::profileForKeyId($keyId, true);
 
         if ($known) {
             if ($known->remote_url) {
@@ -92,6 +91,12 @@ class SigningActorDiscoveryPipeline implements ShouldQueue
             ! $actorUrl
             || strtolower((string) parse_url($actorUrl, PHP_URL_HOST)) !== $host
         ) {
+            return;
+        }
+
+        if (Profile::whereRemoteUrl($actorUrl)->whereNotNull('domain')->exists()) {
+            Helpers::profileUpdateOrCreate($actorUrl);
+
             return;
         }
 

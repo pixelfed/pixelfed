@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
+use App\Util\ActivityPub\Signatures\SignatureFormat;
+use App\Util\ActivityPub\Signatures\SignatureNegotiator;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
@@ -120,50 +122,36 @@ class ActivityPubFetchService
                 return self::failed(true);
             }
 
-            $headers = self::signedHeaders($currentUrl);
+            $format = SignatureNegotiator::preferred($currentUrl);
+            $res = null;
 
-            try {
-                $res = Http::withOptions([
-                    'allow_redirects' => false,
+            for ($attempt = 0; $attempt < 2; $attempt++) {
+                try {
+                    $res = self::send($currentUrl, $host, $port, $ips, self::signedHeaders($currentUrl, $format));
+                } catch (RequestException $e) {
+                    $fallback = $attempt === 0 ? SignatureNegotiator::fallback($format, $e->response->status()) : null;
 
-                    'curl' => [
-                        CURLOPT_RESOLVE => [
-                            self::buildResolveEntry(
-                                $host,
-                                $port,
-                                $ips
-                            ),
-                        ],
+                    if ($fallback !== null) {
+                        $format = $fallback;
 
-                        CURLOPT_FRESH_CONNECT => true,
-                        CURLOPT_FORBID_REUSE => true,
-                    ],
+                        continue;
+                    }
 
-                    'on_headers' => function (ResponseInterface $response) {
-                        $length = $response->getHeaderLine('Content-Length');
+                    return self::failed(self::isTransientStatus($e->response->status()));
+                } catch (ConnectionException $e) {
+                    return self::failed(true);
+                } catch (\Throwable $e) {
+                    return self::failed(false);
+                }
 
-                        if (
-                            $length !== '' &&
-                            ctype_digit($length) &&
-                            (int) $length > self::MAX_RESPONSE_SIZE
-                        ) {
-                            throw new \RuntimeException(
-                                'ActivityPub response exceeds maximum size'
-                            );
-                        }
-                    },
-                ])
-                    ->withHeaders($headers)
-                    ->timeout(15)
-                    ->connectTimeout(5)
-                    ->retry(2, 250)
-                    ->get($currentUrl);
-            } catch (RequestException $e) {
-                // retry() throws once its attempts are used up
-                return self::failed(self::isTransientStatus($e->response->status()));
-            } catch (ConnectionException $e) {
-                return self::failed(true);
-            } catch (\Throwable $e) {
+                if ($attempt > 0 && $res->successful()) {
+                    SignatureNegotiator::remember($currentUrl, $format);
+                }
+
+                break;
+            }
+
+            if ($res === null) {
                 return self::failed(false);
             }
 
@@ -224,7 +212,51 @@ class ActivityPubFetchService
 
     }
 
-    private static function signedHeaders(string $url): array
+    private static function send(string $url, string $host, int $port, array $ips, array $headers)
+    {
+        return Http::withOptions([
+            'allow_redirects' => false,
+
+            'curl' => [
+                CURLOPT_RESOLVE => [
+                    self::buildResolveEntry(
+                        $host,
+                        $port,
+                        $ips
+                    ),
+                ],
+
+                CURLOPT_FRESH_CONNECT => true,
+                CURLOPT_FORBID_REUSE => true,
+            ],
+
+            'on_headers' => function (ResponseInterface $response) {
+                $length = $response->getHeaderLine('Content-Length');
+
+                if (
+                    $length !== '' &&
+                    ctype_digit($length) &&
+                    (int) $length > self::MAX_RESPONSE_SIZE
+                ) {
+                    throw new \RuntimeException(
+                        'ActivityPub response exceeds maximum size'
+                    );
+                }
+            },
+        ])
+            ->withHeaders($headers)
+            ->timeout(15)
+            ->connectTimeout(5)
+            ->retry(
+                2,
+                250,
+                fn ($exception) => ! $exception instanceof RequestException
+                    || self::isTransientStatus($exception->response->status())
+            )
+            ->get($url);
+    }
+
+    private static function signedHeaders(string $url, ?SignatureFormat $format = null): array
     {
         $baseHeaders = [
             'Accept' => 'application/activity+json',
@@ -234,7 +266,8 @@ class ActivityPubFetchService
             $url,
             false,
             $baseHeaders,
-            'get'
+            'get',
+            $format
         );
 
         $headers['Accept'] = 'application/activity+json';

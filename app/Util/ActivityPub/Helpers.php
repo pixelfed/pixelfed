@@ -18,6 +18,7 @@ use App\Services\Account\AccountStatService;
 use App\Services\AccountService;
 use App\Services\ActivityPubDeliveryService;
 use App\Services\ActivityPubFetchService;
+use App\Services\ActorKeyService;
 use App\Services\CollectionService;
 use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\DomainService;
@@ -2453,6 +2454,8 @@ class Helpers
                 $data
             );
         }
+
+        ActorKeyService::syncRemote($profile, $res);
 
         self::handleProfileAvatar($profile);
 
