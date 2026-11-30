@@ -29,9 +29,10 @@ const menuOpen = ref(false)
 const composer = useComposeModal()
 
 const profilePath = computed(() => (user.value ? `/@${user.value.username}` : '/login'))
+const composeOpen = computed(() => composer.isOpen.value)
 
 function isActive(path: string): boolean {
-  return path === '/' ? route.path === '/' : route.path.startsWith(path)
+  return composeOpen.value ? false : path === '/' ? route.path === '/' : route.path.startsWith(path)
 }
 </script>
 
@@ -56,11 +57,26 @@ function isActive(path: string): boolean {
       type="button"
       aria-label="Compose"
       aria-haspopup="dialog"
-      class="flex size-nav-item items-center justify-center rounded-2xl hover:bg-tile"
-      :class="composer.isOpen.value ? 'bg-tile' : ''"
+      :aria-expanded="composeOpen"
+      class="group relative isolate flex size-nav-item items-center justify-center overflow-hidden rounded-2xl"
       @click="composer.open()"
     >
-      <AppIcon :name="composer.isOpen.value ? 'camera' : 'camera-outline'" :size="26" />
+      <span
+        aria-hidden="true"
+        class="absolute -inset-1/2 -z-20 bg-[conic-gradient(#0066cc,#7a5cff,#ff4f8b,#ff9f1c,#1fbf9f,#0066cc)]"
+        :class="composeOpen ? 'motion-safe:animate-spin' : 'motion-safe:group-hover:animate-spin'"
+        :style="{ animationDuration: composeOpen ? '2.4s' : '6s' }"
+      />
+      <span
+        aria-hidden="true"
+        class="absolute -z-10 transition-[inset,border-radius,background-color] duration-200 motion-reduce:transition-none"
+        :class="
+          composeOpen
+            ? 'inset-[3px] rounded-[13px] bg-tile'
+            : 'inset-0.5 rounded-[14px] bg-bg group-hover:inset-[3px] group-hover:rounded-[13px]'
+        "
+      />
+      <AppIcon name="camera-outline" :size="26" />
     </button>
 
     <RouterLink
