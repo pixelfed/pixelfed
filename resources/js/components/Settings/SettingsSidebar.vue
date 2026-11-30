@@ -16,6 +16,7 @@ const SECTIONS: { label: SettingsPageKey; to: RouteLocationRaw }[] = [
   { label: 'Security', to: { name: 'settingsSecurity' } },
   { label: 'Notifications', to: { name: 'settingsNotifications' } },
   { label: 'Media', to: { name: 'settingsMedia' } },
+  { label: 'Portfolio', to: { name: 'settingsPortfolio' } },
   { label: 'Filters', to: { name: 'settingsFilters' } },
   { label: 'Timelines', to: { name: 'settingsTimelines' } },
   { label: 'Relationships', to: { name: 'settingsRelationships' } },
