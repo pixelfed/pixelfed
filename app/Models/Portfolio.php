@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\AccountService;
+use App\Services\PortfolioService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -74,14 +75,19 @@ class Portfolio extends Model
         ];
     }
 
+    public function items()
+    {
+        return $this->hasMany(PortfolioItem::class)->orderBy('position');
+    }
+
     public function url($suffix = '')
     {
-        $account = AccountService::get($this->profile_id);
+        $account = AccountService::get($this->profile_id, true);
         if (! $account) {
             return null;
         }
 
-        return 'https://'.config('portfolio.domain').config('portfolio.path').'/'.$account['username'].$suffix;
+        return PortfolioService::url($account['username'], $suffix);
     }
 
     public function permalink($suffix = ''): string
