@@ -24,6 +24,7 @@ use App\Models\Story;
 use App\Models\StoryView;
 use App\Models\UserFilter;
 use App\Services\AccountService;
+use App\Services\ActorKeyService;
 use App\Services\DirectMessageService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -164,6 +165,8 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
         Report::whereProfileId($pid)->orWhere('reported_profile_id', $pid)->forceDelete();
 
         // Delete profile
+        ActorKeyService::forgetRemote($pid);
+
         Profile::findOrFail($profile->id)->delete();
 
         return 1;

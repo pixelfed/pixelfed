@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ActorKeyService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -44,6 +45,11 @@ class InstanceActor extends Model
     }
 
     public function getActor(): array
+    {
+        return ActorKeyService::decorateActor($this->baseActor(), null);
+    }
+
+    protected function baseActor(): array
     {
         return [
             '@context' => [

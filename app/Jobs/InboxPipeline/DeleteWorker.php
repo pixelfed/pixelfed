@@ -5,6 +5,7 @@ namespace App\Jobs\InboxPipeline;
 use App\Jobs\DeletePipeline\DeleteRemoteProfilePipeline;
 use App\Jobs\InboxPipeline\Concerns\MatchesActorUrl;
 use App\Models\Profile;
+use App\Services\ActorKeyService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
 use Illuminate\Bus\Queueable;
@@ -71,8 +72,8 @@ class DeleteWorker implements ShouldQueue
 
         $payload = json_decode($payload, true, 8);
 
-        if (! isset($headers['signature']) || ! isset($headers['date'])) {
-            Log::info('DeleteWorker: Missing signature or date in headers, skipping job');
+        if (! is_array($headers) || ! HttpSignature::present($headers)) {
+            Log::info('DeleteWorker: Missing signature in headers, skipping job');
 
             return;
         }
@@ -131,30 +132,21 @@ class DeleteWorker implements ShouldQueue
     {
         $body = $this->payload;
         $bodyDecoded = $payload;
-        $signature = is_array($headers['signature']) ? $headers['signature'][0] : $headers['signature'];
-        $date = is_array($headers['date']) ? $headers['date'][0] : $headers['date'];
+        if (! is_array($headers) || ! HttpSignature::present($headers)) {
+            return false;
+        }
+        $signature = HttpSignature::inspect($headers);
         if (! $signature) {
             return false;
         }
-        if (! $date) {
-            return false;
-        }
-        if (
-            ! now()->parse($date)->gt(now()->subDays(1)) ||
-            ! now()->parse($date)->lt(now()->addDays(1))
-        ) {
+        if (! HttpSignature::isFresh($signature, $headers, 86400)) {
             return false;
         }
         if (! isset($bodyDecoded['id'], $bodyDecoded['actor'])) {
             return false;
         }
-        $signatureData = HttpSignature::parseSignatureHeader($signature);
 
-        if (! isset($signatureData['keyId'], $signatureData['signature'], $signatureData['headers']) || isset($signatureData['error'])) {
-            return false;
-        }
-
-        $keyId = Helpers::validateUrl($signatureData['keyId']);
+        $keyId = Helpers::validateUrl($signature->keyId);
         $id = Helpers::validateUrl($bodyDecoded['id']);
         $claimedActor = self::actorUrl($bodyDecoded['actor']);
         $claimedActor = $claimedActor ? Helpers::validateUrl($claimedActor) : null;
@@ -187,7 +179,7 @@ class DeleteWorker implements ShouldQueue
         ) {
             return false;
         }
-        $signer = Profile::whereKeyId($keyId)->first();
+        $signer = ActorKeyService::profileForKeyId($keyId);
         if (! $signer) {
             $signer = Helpers::profileFirstOrNew($claimedActor);
         }
@@ -197,15 +189,15 @@ class DeleteWorker implements ShouldQueue
         if (! self::sameActorUrl($signer->remote_url, $claimedActor)) {
             return false;
         }
-        $pkey = openssl_pkey_get_public($signer->public_key);
-        if (! $pkey) {
+        $key = ActorKeyService::verificationKey($signer, $keyId);
+        if (! $key) {
             return false;
         }
-        [$verified, $headers] = HttpSignature::verify($pkey, $signatureData, $headers, $this->inboxPath, $body);
-        if ($verified == 1) {
-            return true;
-        }
 
-        return false;
+        return HttpSignature::verifyRequest($key, $signature, $headers, 'post', $this->inboxPath, $body, [
+            'max_age' => 86400,
+            'skew' => 86400,
+            'check_expires' => false,
+        ]);
     }
 }

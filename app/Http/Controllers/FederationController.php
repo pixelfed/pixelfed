@@ -255,13 +255,7 @@ class FederationController extends Controller
 
     protected function hasParsableSignature(Request $request): bool
     {
-        $signature = $request->header('signature');
-
-        if (! $signature || ! $request->header('date')) {
-            return false;
-        }
-
-        return HttpSignature::hasSignatureParameters($signature);
+        return HttpSignature::acceptsEnvelope($request->headers->all());
     }
 
     public function sharedInbox(Request $request): void

@@ -8,6 +8,8 @@ use App\Models\Instance;
 use App\Models\Profile;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
+use App\Util\ActivityPub\Signatures\SignatureFormat;
+use App\Util\ActivityPub\Signatures\SignatureNegotiator;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\Pool;
@@ -287,9 +289,12 @@ class AccountDeleteFederationService
             }
 
             try {
+                $format = SignatureNegotiator::preferred($destination['url']);
+
                 $requests[$inbox] = [
                     'url' => $destination['url'],
-                    'headers' => $this->signedHeaders($profile, $prepared, $destination['url']),
+                    'headers' => $this->signedHeaders($profile, $prepared, $destination['url'], $format),
+                    'format' => $format,
                 ];
             } catch (Throwable $e) {
                 $result['invalid'][$inbox] = $e->getMessage();
@@ -302,23 +307,44 @@ class AccountDeleteFederationService
 
         $payload = $prepared['payload'];
 
-        $responses = Http::pool(
-            function (Pool $pool) use ($requests, $payload) {
-                foreach ($requests as $inbox => $request) {
-                    // Http::pool requests inherit nothing, so the signed
-                    // User-Agent and Accept have to be set on each one or
-                    // Guzzle sends its own and the signature stops matching.
-                    $pool->as($inbox)
-                        ->timeout(self::TIMEOUT)
-                        ->connectTimeout(self::CONNECT_TIMEOUT)
-                        ->withOptions(['allow_redirects' => false])
-                        ->withHeaders($request['headers'])
-                        ->withBody($payload, self::CONTENT_TYPE)
-                        ->post($request['url']);
+        $concurrency = max(1, $concurrency ?? self::concurrency());
+        $responses = $this->pool($requests, $payload, $concurrency);
+        $retries = [];
+
+        foreach ($requests as $inbox => $request) {
+            $response = $responses[$inbox] ?? null;
+            $fallback = $response instanceof Response
+                ? SignatureNegotiator::fallback($request['format'], $response->status())
+                : null;
+
+            if ($fallback === null) {
+                continue;
+            }
+
+            try {
+                $retries[$inbox] = [
+                    'url' => $request['url'],
+                    'headers' => $this->signedHeaders($profile, $prepared, $request['url'], $fallback),
+                    'format' => $fallback,
+                ];
+            } catch (Throwable) {
+                continue;
+            }
+        }
+
+        if ($retries !== []) {
+            foreach ($this->pool($retries, $payload, $concurrency) as $inbox => $response) {
+                if (! $response instanceof Response || ! isset($retries[$inbox])) {
+                    continue;
                 }
-            },
-            max(1, $concurrency ?? self::concurrency())
-        );
+
+                $responses[$inbox] = $response;
+
+                if ($response->successful()) {
+                    SignatureNegotiator::remember($retries[$inbox]['url'], $retries[$inbox]['format']);
+                }
+            }
+        }
 
         $hostFailures = [];
         $hostSuccesses = [];
@@ -421,18 +447,31 @@ class AccountDeleteFederationService
      *
      * @throws RuntimeException
      */
-    public function signedHeaders(Profile $profile, array $prepared, string $url): array
+    public function signedHeaders(Profile $profile, array $prepared, string $url, ?SignatureFormat $format = null): array
     {
-        $headers = HttpSignature::signRawWithDigest(
-            (string) $profile->private_key,
-            $prepared['key_id'],
-            $url,
-            $prepared['digest'],
-            [
-                'User-Agent' => 'Pixelfed ('.config('app.url').')',
-                'Accept' => self::ACCEPT,
-            ]
-        );
+        $format ??= SignatureNegotiator::preferred($url);
+
+        $additionalHeaders = [
+            'User-Agent' => 'Pixelfed ('.config('app.url').')',
+            'Accept' => self::ACCEPT,
+        ];
+
+        $headers = $format === SignatureFormat::Rfc9421
+            ? HttpSignature::signWithDigest(
+                $profile,
+                $url,
+                $prepared['digest'],
+                $additionalHeaders,
+                'post',
+                SignatureFormat::Rfc9421
+            )
+            : HttpSignature::signRawWithDigest(
+                (string) $profile->private_key,
+                $prepared['key_id'],
+                $url,
+                $prepared['digest'],
+                $additionalHeaders
+            );
 
         if (! isset($headers['Signature'])) {
             throw new RuntimeException('Signing produced no Signature header.');
@@ -442,6 +481,24 @@ class AccountDeleteFederationService
         $headers['Content-Length'] = (string) $prepared['length'];
 
         return $headers;
+    }
+
+    private function pool(array $requests, string $payload, int $concurrency): array
+    {
+        return Http::pool(
+            function (Pool $pool) use ($requests, $payload) {
+                foreach ($requests as $inbox => $request) {
+                    $pool->as($inbox)
+                        ->timeout(self::TIMEOUT)
+                        ->connectTimeout(self::CONNECT_TIMEOUT)
+                        ->withOptions(['allow_redirects' => false])
+                        ->withHeaders($request['headers'])
+                        ->withBody($payload, self::CONTENT_TYPE)
+                        ->post($request['url']);
+                }
+            },
+            $concurrency
+        );
     }
 
     public static function isRetryableStatus(int $status): bool

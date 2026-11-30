@@ -4,6 +4,7 @@ namespace App\Jobs\ProfilePipeline;
 
 use App\Jobs\AvatarPipeline\RemoteAvatarFetchFromUrl;
 use App\Models\Profile;
+use App\Services\ActorKeyService;
 use App\Services\CollectionService;
 use App\Services\SanitizeService;
 use App\Util\Lexer\Autolink;
@@ -79,6 +80,8 @@ class HandleUpdateActivity implements ShouldQueue
         if ($profile->isDirty()) {
             $profile->save();
         }
+
+        ActorKeyService::syncRemote($profile, $object);
 
         $iconUrl = $object['icon']['url'] ?? null;
         if (is_string($iconUrl) && $iconUrl !== '') {

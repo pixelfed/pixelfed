@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands\Admin;
 
+use App\Models\ActorKey;
 use App\Models\ConfigCache;
 use App\Models\Instance;
 use App\Models\InstanceActor;
@@ -12,6 +13,9 @@ use App\Services\DeliveryHostService;
 use App\Services\InstanceService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
+use App\Util\ActivityPub\Signatures\SignatureFormat;
+use App\Util\ActivityPub\Signatures\SignatureNegotiator;
+use App\Util\ActivityPub\Signatures\VerificationKey;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
@@ -886,9 +890,71 @@ class AppFederation extends Command
             $this->skipped('Profile signature round trip', 'no usable local profile, pass --user=');
         } else {
             $this->profileRoundTrip($profile);
+            $this->rfc9421RoundTrip($profile);
         }
 
         $this->instanceActorRoundTrip();
+    }
+
+    protected function rfc9421RoundTrip(Profile $profile): void
+    {
+        $algorithm = SignatureNegotiator::algorithm();
+        $label = 'RFC 9421 POST signature round trip as @'.$profile->username.' ('.$algorithm->value.')';
+
+        if (! $algorithm->isSupported()) {
+            $this->problem($label, $algorithm->value.' is not supported by this PHP/OpenSSL build', 'ML-DSA needs PHP linked against OpenSSL 3.5 or newer.');
+
+            return;
+        }
+
+        $url = 'https://federation-check.invalid/inbox';
+        $payload = json_encode([
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $profile->permalink('#status-federation-'.Str::random(8)),
+            'type' => 'Like',
+            'actor' => $profile->permalink(),
+            'object' => 'https://federation-check.invalid/objects/1',
+        ], JSON_UNESCAPED_SLASHES);
+
+        $signed = $this->parseCurlHeaders(HttpSignature::sign($profile, $url, $payload, [
+            'Content-Type' => self::AP_ACCEPT_TYPES[1],
+            'User-Agent' => $this->userAgent(),
+        ], SignatureFormat::Rfc9421));
+
+        $signature = HttpSignature::inspect($signed);
+
+        if ($signature === null || ! $signature->isRfc9421()) {
+            $this->problem($label, 'HttpSignature::sign() did not produce Signature-Input and Signature headers');
+
+            return;
+        }
+
+        $actorKey = ActorKey::where('key_id', $signature->keyId)->where('profile_id', $profile->id)->first();
+        $key = $actorKey?->verificationKey()
+            ?? ($signature->keyId === $profile->keyId() ? new VerificationKey($signature->keyId, (string) $profile->public_key) : null);
+
+        if ($key === null) {
+            $this->problem($label, 'signed with '.$signature->keyId.', which is not a published key of this account');
+
+            return;
+        }
+
+        if (! HttpSignature::verifyRequest($key, $signature, $signed, 'post', $url, $payload)) {
+            $this->problem($label, 'signature does not verify against the published key '.$signature->keyId);
+
+            return;
+        }
+
+        $used = $signature->algorithm ?? 'unknown';
+        $detail = 'keyid '.$signature->keyId.', alg '.$used.', covers '.implode(' ', $signature->covered);
+
+        if ($used !== $algorithm->value) {
+            $this->caution($label, $detail, 'Signed with the RSA main key because no '.$algorithm->value.' key exists yet. Run php artisan app:signing-keys generate --all --instance --algorithm='.$algorithm->value);
+
+            return;
+        }
+
+        $this->pass($label, $detail);
     }
 
     protected function profileRoundTrip(Profile $profile): void
@@ -916,7 +982,7 @@ class AppFederation extends Command
         $signed = $this->parseCurlHeaders(HttpSignature::sign($profile, $url, $payload, [
             'Content-Type' => self::AP_ACCEPT_TYPES[1],
             'User-Agent' => $this->userAgent(),
-        ]));
+        ], SignatureFormat::Cavage));
 
         if ($signed === []) {
             $this->problem($label, 'HttpSignature::sign() returned no headers');
@@ -991,7 +1057,8 @@ class AppFederation extends Command
             'https://federation-check.invalid/users/check?page=1',
             false,
             ['Accept' => $accept],
-            'get'
+            'get',
+            SignatureFormat::Cavage
         );
 
         $signature = $this->parseSignature($signed['Signature'] ?? '');
