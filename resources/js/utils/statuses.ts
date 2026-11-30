@@ -1,0 +1,31 @@
+import type { Status } from '@/types/pixelfed'
+
+export const EDITABLE_TYPES = ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album']
+
+export const EDITABLE_VISIBILITIES = ['public', 'unlisted', 'private']
+
+export const SPOILER_LIMIT = 140
+
+export function canEdit(status: Status, viewerId: string | null | undefined): boolean {
+  if (!viewerId || status.reblog || status.account.id !== viewerId || status.local === false) {
+    return false
+  }
+  if (status.visibility && !EDITABLE_VISIBILITIES.includes(status.visibility)) {
+    return false
+  }
+  return !status.pf_type || EDITABLE_TYPES.includes(status.pf_type)
+}
+
+export function decodeEntities(value: string | null | undefined): string {
+  if (!value) {
+    return ''
+  }
+  if (!value.includes('&')) {
+    return value
+  }
+  const area = document.createElement('textarea')
+  area.innerHTML = value
+  return area.value
+}
+
+export const MAX_EDITS = 10
