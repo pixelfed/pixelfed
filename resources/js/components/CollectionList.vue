@@ -1,23 +1,36 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
 import CollectionCard from '@/components/CollectionCard.vue'
+import CollectionEditor from '@/components/CollectionEditor.vue'
 import { useAccountCollections } from '@/composables/useCollections'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
+import type { Collection } from '@/types/pixelfed'
 
 const props = withDefaults(
   defineProps<{
     accountId: string
     variant?: 'rail' | 'dock'
+    isSelf?: boolean
   }>(),
   {
     variant: 'rail',
+    isSelf: false,
   },
 )
 
+const router = useRouter()
 const sentinel = ref<HTMLElement | null>(null)
+const creating = ref(false)
 const query = useAccountCollections(() => props.accountId)
 
-const collections = computed(() => query.data.value?.pages.flat() ?? [])
+const collections = computed(() => query.data.value?.pages.flatMap((page) => page.data) ?? [])
+
+function onCreated(collection: Collection) {
+  creating.value = false
+  router.push({ name: 'collection', params: { id: collection.id } })
+}
 
 useInfiniteScroll(sentinel, () => {
   if (query.hasNextPage.value && !query.isFetchingNextPage.value) {
@@ -37,7 +50,7 @@ useInfiniteScroll(sentinel, () => {
 
   <p v-else-if="query.isError.value" class="py-10 text-center text-mute">Collections did not load.</p>
 
-  <p v-else-if="collections.length === 0" class="py-10 text-center text-mute">No collections yet.</p>
+  <p v-else-if="collections.length === 0 && !isSelf" class="py-10 text-center text-mute">No collections yet.</p>
 
   <div
     v-else
@@ -48,6 +61,38 @@ useInfiniteScroll(sentinel, () => {
         : 'grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] gap-y-7'
     "
   >
+    <button
+      v-if="isSelf && variant === 'dock'"
+      type="button"
+      class="col-span-full flex min-h-[72px] items-center gap-3.5 rounded-tile border-[1.5px] border-dashed border-edge px-4 text-left hover:border-ink"
+      @click="creating = true"
+    >
+      <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-tile">
+        <AppIcon name="add" :size="22" />
+      </span>
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <span class="text-body-lg font-semibold">New collection</span>
+        <span class="text-caption text-mute">Group posts you love</span>
+      </span>
+    </button>
+
+    <button
+      v-else-if="isSelf"
+      type="button"
+      class="group flex min-w-0 flex-col gap-2.5 text-left"
+      @click="creating = true"
+    >
+      <span
+        class="flex aspect-square items-center justify-center rounded-md border-[1.5px] border-dashed border-edge text-mute group-hover:border-ink group-hover:text-ink"
+      >
+        <AppIcon name="add" :size="36" />
+      </span>
+      <span class="flex min-w-0 flex-col gap-0.5 px-0.5">
+        <span class="truncate text-[15px] font-semibold">New collection</span>
+        <span class="text-caption text-mute">Group posts you love</span>
+      </span>
+    </button>
+
     <CollectionCard
       v-for="collection in collections"
       :key="collection.id"
@@ -57,4 +102,6 @@ useInfiniteScroll(sentinel, () => {
   </div>
 
   <div ref="sentinel" class="h-px" />
+
+  <CollectionEditor v-if="creating" @close="creating = false" @saved="onCreated" />
 </template>
