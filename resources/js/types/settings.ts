@@ -8,6 +8,7 @@ export type SettingsPageKey =
   | 'Security'
   | 'Notifications'
   | 'Media'
+  | 'Portfolio'
   | 'Filters'
   | 'Timelines'
   | 'Relationships'
