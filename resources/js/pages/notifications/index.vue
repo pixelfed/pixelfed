@@ -1,0 +1,131 @@
+<script setup lang="ts">
+import { computed, ref, watchEffect } from 'vue'
+import type { NotificationFilter } from '@/api/notifications'
+import AppIcon from '@/components/AppIcon.vue'
+import AvatarPair from '@/components/AvatarPair.vue'
+import FollowRequestsModal from '@/components/FollowRequestsModal.vue'
+import NotificationRow from '@/components/NotificationRow.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
+import { seedFollowState } from '@/composables/useFollow'
+import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
+import { useLayout } from '@/composables/useLayout'
+import { useFollowRequests, useNotifications } from '@/composables/useNotifications'
+import { formatCount } from '@/utils/format'
+import { groupNotifications } from '@/utils/notifications'
+
+const FILTERS: { key: NotificationFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'mentions', label: 'Mentions' },
+  { key: 'follows', label: 'Follows' },
+]
+
+const { active } = useLayout()
+
+const filter = ref<NotificationFilter>('all')
+const sentinel = ref<HTMLElement | null>(null)
+const requestsOpen = ref(false)
+
+const notifications = useNotifications(filter)
+const followRequests = useFollowRequests()
+
+const items = computed(() => notifications.data.value?.pages.flatMap((page) => page.data) ?? [])
+const sections = computed(() => groupNotifications(items.value))
+const requests = computed(() => followRequests.data.value ?? [])
+const requestSummary = computed(() => {
+  const [first, ...rest] = requests.value
+  if (!first) {
+    return ''
+  }
+  if (rest.length === 0) {
+    return first.acct
+  }
+  return `${first.acct} and ${formatCount(rest.length)} ${rest.length === 1 ? 'other' : 'others'}`
+})
+
+watchEffect(() => {
+  for (const item of items.value) {
+    if (item.type === 'follow' && item.account) {
+      seedFollowState(item.account.id, item.relationship)
+    }
+  }
+})
+
+useInfiniteScroll(sentinel, () => {
+  if (notifications.hasNextPage.value && !notifications.isFetchingNextPage.value) {
+    notifications.fetchNextPage()
+  }
+})
+</script>
+
+<template>
+  <div class="mx-auto flex w-full flex-col" :class="active === 'dock' ? 'max-w-[680px]' : 'max-w-[600px]'">
+    <header v-if="active !== 'dock'" class="flex h-16 items-center">
+      <h1 class="font-display text-title">Notifications</h1>
+    </header>
+
+    <SegmentedTabs
+      v-model="filter"
+      :options="FILTERS"
+      label="Notification type"
+      :variant="active === 'dock' ? 'pill' : 'underline'"
+    />
+
+    <button
+      v-if="requests.length > 0"
+      type="button"
+      class="mt-2 flex items-center gap-3.5 border-b border-line py-1.5 text-left"
+      :class="active === 'dock' ? 'min-h-[72px]' : 'min-h-[60px]'"
+      @click="requestsOpen = true"
+    >
+      <AvatarPair :accounts="requests" :size="active === 'dock' ? 52 : 44" />
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="font-semibold" :class="active === 'dock' ? 'text-[15px]' : ''">Follow requests</span>
+        <span class="truncate text-caption text-mute">{{ requestSummary }}</span>
+      </span>
+      <span class="flex items-center gap-1.5 text-mute">
+        <span
+          class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-accent px-[7px] text-caption font-semibold text-on-accent"
+        >
+          {{ formatCount(requests.length) }}
+        </span>
+        <AppIcon name="chevron-forward" :size="18" />
+      </span>
+    </button>
+
+    <div
+      v-if="notifications.isPending.value"
+      class="flex animate-pulse flex-col gap-4 pt-8 motion-reduce:animate-none"
+      aria-hidden="true"
+    >
+      <div v-for="n in 5" :key="n" class="flex items-center gap-3.5">
+        <span class="size-11 rounded-full bg-tile" />
+        <span class="h-3.5 flex-1 rounded-full bg-tile" />
+        <span class="size-11 rounded-md bg-tile" />
+      </div>
+    </div>
+
+    <div v-else-if="notifications.isError.value" class="flex flex-col items-start gap-3 py-10">
+      <p class="text-mute">Notifications did not load.</p>
+      <button
+        type="button"
+        class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+        @click="notifications.refetch()"
+      >
+        Try again
+      </button>
+    </div>
+
+    <p v-else-if="sections.length === 0" class="py-10 text-mute">
+      {{ filter === 'all' ? 'Nothing here yet.' : 'Nothing matches this filter yet.' }}
+    </p>
+
+    <section v-for="section in sections" v-else :key="section.key" :aria-label="section.label" class="flex flex-col">
+      <h2 class="pt-6 pb-1.5 text-[16px] font-semibold">{{ section.label }}</h2>
+      <NotificationRow v-for="entry in section.entries" :key="entry.key" :entry="entry" :variant="active" />
+    </section>
+
+    <div ref="sentinel" class="h-px" />
+  </div>
+
+  <FollowRequestsModal v-if="requestsOpen" :requests="requests" @close="requestsOpen = false" />
+</template>
