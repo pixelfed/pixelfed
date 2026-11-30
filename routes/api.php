@@ -11,6 +11,17 @@ use App\Http\Controllers\Api\V1\Admin\RegistrationBlocksController;
 use App\Http\Controllers\Api\V1\DomainBlockController;
 use App\Http\Controllers\Api\V1\TagsController;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
+use App\Http\Controllers\Api\V1Dot2\Settings\AccessibilityController as SettingsAccessibilityController;
+use App\Http\Controllers\Api\V1Dot2\Settings\AccountController as SettingsAccountController;
+use App\Http\Controllers\Api\V1Dot2\Settings\AliasesController as SettingsAliasesController;
+use App\Http\Controllers\Api\V1Dot2\Settings\EmailController as SettingsEmailController;
+use App\Http\Controllers\Api\V1Dot2\Settings\ExportController as SettingsExportController;
+use App\Http\Controllers\Api\V1Dot2\Settings\MediaController as SettingsMediaController;
+use App\Http\Controllers\Api\V1Dot2\Settings\MigrationController as SettingsMigrationController;
+use App\Http\Controllers\Api\V1Dot2\Settings\NotificationsController as SettingsNotificationsController;
+use App\Http\Controllers\Api\V1Dot2\Settings\PasswordController as SettingsPasswordController;
+use App\Http\Controllers\Api\V1Dot2\Settings\PrivacyController as SettingsPrivacyController;
+use App\Http\Controllers\Api\V1Dot2\Settings\SecurityController as SettingsSecurityController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\AppRegisterController;
 use App\Http\Controllers\CollectionController;
@@ -391,6 +402,54 @@ Route::prefix('api')->group(function () use ($middleware) {
         });
 
         Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->middleware($middleware)->whereNumber('id');
+
+        Route::prefix('settings')->middleware($middleware)->group(function () {
+            Route::get('account', [SettingsAccountController::class, 'show']);
+            Route::put('account', [SettingsAccountController::class, 'update']);
+            Route::post('account/deactivate', [SettingsAccountController::class, 'deactivate'])->middleware('throttle:5,60');
+            Route::post('account/delete', [SettingsAccountController::class, 'destroy'])->middleware('throttle:5,60');
+
+            Route::get('email', [SettingsEmailController::class, 'show']);
+            Route::put('email', [SettingsEmailController::class, 'update'])->middleware('throttle:3,10');
+            Route::post('email/resend', [SettingsEmailController::class, 'resend'])->middleware('throttle:3,10');
+
+            Route::post('password', [SettingsPasswordController::class, 'update'])->middleware('throttle:5,10');
+
+            Route::get('privacy', [SettingsPrivacyController::class, 'show']);
+            Route::put('privacy', [SettingsPrivacyController::class, 'update']);
+            Route::post('privacy/private', [SettingsPrivacyController::class, 'makePrivateAccount'])->middleware('throttle:10,60');
+            Route::get('privacy/featured', [SettingsPrivacyController::class, 'featured']);
+            Route::delete('privacy/featured/{id}', [SettingsPrivacyController::class, 'removeFeatured'])->whereNumber('id');
+            Route::get('privacy/quotes', [SettingsPrivacyController::class, 'quotes']);
+            Route::delete('privacy/quotes/{id}', [SettingsPrivacyController::class, 'revokeQuote'])->whereNumber('id');
+
+            Route::get('security', [SettingsSecurityController::class, 'show']);
+            Route::get('security/activity', [SettingsSecurityController::class, 'activity']);
+            Route::post('security/two-factor/setup', [SettingsSecurityController::class, 'twoFactorSetup'])->middleware('throttle:10,10');
+            Route::post('security/two-factor/confirm', [SettingsSecurityController::class, 'twoFactorConfirm'])->middleware('throttle:10,10');
+            Route::post('security/two-factor/recovery-codes', [SettingsSecurityController::class, 'recoveryCodes'])->middleware('throttle:10,10');
+            Route::delete('security/two-factor', [SettingsSecurityController::class, 'twoFactorDisable'])->middleware('throttle:10,10');
+
+            Route::get('notifications', [SettingsNotificationsController::class, 'show']);
+            Route::put('notifications', [SettingsNotificationsController::class, 'update']);
+
+            Route::get('media', [SettingsMediaController::class, 'show']);
+            Route::put('media', [SettingsMediaController::class, 'update']);
+
+            Route::get('accessibility', [SettingsAccessibilityController::class, 'show']);
+            Route::put('accessibility', [SettingsAccessibilityController::class, 'update']);
+
+            Route::get('aliases', [SettingsAliasesController::class, 'index']);
+            Route::post('aliases', [SettingsAliasesController::class, 'store'])->middleware('throttle:10,60');
+            Route::delete('aliases/{id}', [SettingsAliasesController::class, 'destroy'])->whereNumber('id');
+
+            Route::get('migration', [SettingsMigrationController::class, 'show']);
+            Route::post('migration', [SettingsMigrationController::class, 'store'])->middleware('throttle:5,60');
+
+            Route::post('export/{type}', [SettingsExportController::class, 'download'])
+                ->whereIn('type', SettingsExportController::TYPES)
+                ->middleware('throttle:20,60');
+        });
 
         Route::get('statuses/{id}/collections', [CollectionsController::class, 'statusCollections'])->middleware($middleware)->whereNumber('id');
         Route::post('statuses/{id}/collections', [CollectionsController::class, 'updateStatusCollections'])->middleware($middleware)->whereNumber('id');
