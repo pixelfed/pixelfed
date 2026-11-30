@@ -33,7 +33,7 @@ const logout = useLogout()
 
     <!-- TODO: replace with FooterLinks -->
     <nav aria-label="Footer" class="mt-2 flex flex-wrap gap-x-3.5 gap-y-1.5 text-caption text-mute">
-      <a href="/site/about">About</a>
+      <RouterLink :to="{ name: 'about' }">About</RouterLink>
       <a href="/site/help">Help</a>
       <a href="/site/terms">Terms</a>
       <a href="/site/privacy">Privacy</a>
