@@ -35,6 +35,7 @@ export function useSiteConfig() {
   })
 
   return {
+    config: query.data,
     limits,
     isLoading: query.isLoading,
   }
