@@ -2,22 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\ManagesCachedPages;
-use App\Models\Page;
 use App\Models\Profile;
 use App\Services\FollowerService;
+use App\Services\SitePageService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\Localization\Localization;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class SiteController extends Controller
 {
-    use ManagesCachedPages;
-
     public function home(Request $request)
     {
         if ($request->user() !== null) {
@@ -67,36 +63,19 @@ class SiteController extends Controller
         return view('site.language');
     }
 
-    public function communityGuidelines(Request $request)
+    public function communityGuidelines(): View
     {
-        // Cache only the page payload and render the view per request, so the
-        // layout/footer (config version/domain, canonical url, csrf token) is
-        // evaluated on every request rather than baked into a cached HTML blob.
-        Cache::remember('site:help:community-guidelines', now()->addDays(120), function () {
-            return $this->cachedPage('/site/kb/community-guidelines');
-        });
-
-        $page = Page::whereSlug('/site/kb/community-guidelines')->whereActive(true)->first();
-
-        return view('site.help.community-guidelines', ['page' => $page])->render();
+        return view('webui');
     }
 
-    public function privacy(Request $request)
+    public function privacy(): View
     {
-        $page = Cache::remember('site:privacy', now()->addDays(120), function () {
-            return $this->cachedPage('/site/privacy');
-        });
-
-        return view('site.privacy', ['page' => $page])->render();
+        return view('webui');
     }
 
-    public function terms(Request $request)
+    public function terms(): View
     {
-        $page = Cache::remember('site:terms', now()->addDays(120), function () {
-            return $this->cachedPage('/site/terms');
-        });
-
-        return view('site.terms', ['page' => $page])->render();
+        return view('webui');
     }
 
     public function redirectUrl(Request $request): View
@@ -162,14 +141,11 @@ class SiteController extends Controller
         return redirect($url);
     }
 
-    public function legalNotice(Request $request)
+    public function legalNotice(): View
     {
-        $page = Cache::remember('site:legal-notice', now()->addDays(120), function () {
-            return $this->cachedPage('/site/legal-notice');
-        });
-        abort_if(! $page, 404);
+        abort_unless(SitePageService::get('legal-notice'), 404);
 
-        return view('site.legal-notice', ['page' => $page])->render();
+        return view('webui');
     }
 
     public function curatedOnboarding(Request $request): RedirectResponse|View
