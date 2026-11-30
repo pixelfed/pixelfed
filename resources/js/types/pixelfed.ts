@@ -58,7 +58,17 @@ export interface Status {
   place?: Place | null
   mentions?: Account[]
   tags?: Hashtag[]
+  edited_at?: string | null
   [key: string]: any
+}
+
+export interface StatusRevision {
+  content: string
+  spoiler_text: string | null
+  sensitive: boolean
+  created_at: string
+  account: Account
+  media_attachments: MediaAttachment[]
 }
 
 export interface Place {
