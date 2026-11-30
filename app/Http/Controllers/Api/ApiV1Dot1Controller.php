@@ -338,7 +338,8 @@ class ApiV1Dot1Controller extends Controller
         ]);
 
         $revokeOthers = $request->boolean('revoke_other_sessions');
-        $currentId = $request->user()->token()->id;
+        $currentToken = $request->user()->token();
+        $currentId = $currentToken instanceof Token ? $currentToken->id : null;
 
         $user->password = bcrypt($request->input('new_password'));
         $user->save();
@@ -346,7 +347,7 @@ class ApiV1Dot1Controller extends Controller
         $revoked = 0;
         if ($revokeOthers) {
             $ids = $user->tokens()
-                ->whereKeyNot($currentId)
+                ->when($currentId, fn ($query) => $query->whereKeyNot($currentId))
                 ->where('revoked', false)
                 ->pluck('id');
 
