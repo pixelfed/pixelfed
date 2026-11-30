@@ -1,0 +1,237 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { RANGES, type DiscoverRange } from '@/api/discover'
+import AccountCard from '@/components/AccountCard.vue'
+import AccountRow from '@/components/AccountRow.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import FollowButton from '@/components/FollowButton.vue'
+import PostGrid from '@/components/PostGrid.vue'
+import SearchField from '@/components/SearchField.vue'
+import { useSearch, useTrending } from '@/composables/useDiscover'
+import { useLayout } from '@/composables/useLayout'
+import { useSession } from '@/composables/useSession'
+import { useSuggestedAccounts } from '@/composables/useSuggestedAccounts'
+import { pluralize } from '@/utils/format'
+
+type Filter = 'all' | 'accounts' | 'hashtags' | 'posts'
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'accounts', label: 'Accounts' },
+  { key: 'hashtags', label: 'Hashtags' },
+  { key: 'posts', label: 'Posts' },
+]
+
+const route = useRoute()
+const router = useRouter()
+const { active } = useLayout()
+const { user } = useSession()
+
+const text = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const query = ref(text.value.trim())
+const filter = ref<Filter>('all')
+const range = ref<DiscoverRange>('daily')
+
+let timer: ReturnType<typeof setTimeout> | undefined
+
+watch(text, (value) => {
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    query.value = value.trim()
+    router.replace({ query: query.value ? { q: query.value } : {} })
+  }, 250)
+})
+
+watch(
+  () => route.query.q,
+  (value) => {
+    const next = typeof value === 'string' ? value : ''
+    if (next !== query.value) {
+      text.value = next
+      query.value = next.trim()
+    }
+  },
+)
+
+const isDock = computed(() => active.value === 'dock')
+const searching = computed(() => query.value.length > 0)
+
+const results = useSearch(query)
+const popular = useSuggestedAccounts()
+const trending = useTrending(
+  range,
+  computed(() => !searching.value),
+)
+
+const accounts = computed(() => results.data.value?.accounts ?? [])
+const hashtags = computed(() => results.data.value?.hashtags ?? [])
+const statuses = computed(() => results.data.value?.statuses ?? [])
+const popularAccounts = computed(() =>
+  (popular.data.value ?? []).filter((account) => account.id !== user.value?.id).slice(0, 5),
+)
+const empty = computed(
+  () => !results.isPending.value && !accounts.value.length && !hashtags.value.length && !statuses.value.length,
+)
+
+function show(section: Exclude<Filter, 'all'>): boolean {
+  return filter.value === 'all' || filter.value === section
+}
+
+function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[] {
+  return filter.value === section ? items : items.slice(0, max)
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-9" :class="isDock ? '' : 'pt-7'">
+    <div class="w-full" :class="isDock ? 'mx-auto max-w-[680px]' : ''">
+      <SearchField v-model="text" />
+    </div>
+
+    <template v-if="!searching">
+      <section v-if="popularAccounts.length" aria-label="Popular accounts" class="flex flex-col gap-4">
+        <h2 class="font-display text-title">Popular accounts</h2>
+        <div class="flex flex-wrap gap-3">
+          <AccountCard v-for="account in popularAccounts" :key="account.id" :account="account" />
+        </div>
+      </section>
+
+      <section aria-label="Trending posts" class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <h2 class="font-display text-title">Trending</h2>
+          <div role="tablist" aria-label="Range" class="flex gap-6">
+            <button
+              v-for="option in RANGES"
+              :key="option.value"
+              type="button"
+              role="tab"
+              :aria-selected="range === option.value"
+              class="h-touch text-[15px]"
+              :class="range === option.value ? 'font-semibold' : 'font-medium text-mute'"
+              @click="range = option.value"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="trending.isPending.value"
+          class="grid animate-pulse grid-cols-3 gap-1 motion-reduce:animate-none"
+          aria-hidden="true"
+        >
+          <span v-for="n in 6" :key="n" class="aspect-square rounded-md bg-tile" />
+        </div>
+        <p v-else-if="trending.isError.value" class="py-10 text-mute">Trending posts did not load.</p>
+        <p v-else-if="!trending.data.value?.length" class="py-10 text-mute">Nothing is trending yet.</p>
+        <PostGrid v-else :statuses="trending.data.value" :variant="isDock ? 'masonry' : 'square'" :feature="!isDock" />
+      </section>
+    </template>
+
+    <div v-else class="flex w-full flex-col gap-7" :class="isDock ? 'mx-auto max-w-[680px]' : ''">
+      <div role="tablist" aria-label="Result type" class="-mt-7 flex gap-6 border-b border-line">
+        <button
+          v-for="option in FILTERS"
+          :key="option.key"
+          type="button"
+          role="tab"
+          :aria-selected="filter === option.key"
+          class="h-touch text-[15px]"
+          :class="
+            filter === option.key ? 'font-semibold shadow-[inset_0_-2px_0_var(--color-ink)]' : 'font-medium text-mute'
+          "
+          @click="filter = option.key"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+
+      <p v-if="results.isPending.value" class="text-mute">Searching.</p>
+      <p v-else-if="results.isError.value" class="text-mute">Search did not load.</p>
+      <p v-else-if="empty" class="text-mute">No results for “{{ query }}”.</p>
+
+      <template v-else>
+        <div class="flex flex-col gap-7" :class="isDock || filter !== 'all' ? '' : 'sm:flex-row sm:gap-16'">
+          <section
+            v-if="show('accounts') && accounts.length"
+            aria-label="Accounts"
+            class="flex min-w-0 flex-1 flex-col"
+          >
+            <div class="flex min-h-touch items-center justify-between">
+              <h2 class="font-display text-title">Accounts</h2>
+              <button
+                v-if="filter === 'all' && accounts.length > 3"
+                type="button"
+                class="min-h-touch text-small font-semibold text-accent"
+                @click="filter = 'accounts'"
+              >
+                See all
+              </button>
+            </div>
+            <AccountRow
+              v-for="account in limit(accounts, 'accounts', 3)"
+              :key="account.id"
+              :name="account.acct"
+              :avatar="account.avatar"
+              :sub="pluralize(account.followers_count, 'follower', 'followers')"
+              :to="{ name: 'profile', params: { username: account.acct } }"
+              :size="44"
+            >
+              <FollowButton v-if="account.id !== user?.id" :account="account" variant="text" />
+            </AccountRow>
+          </section>
+
+          <section
+            v-if="show('hashtags') && hashtags.length"
+            aria-label="Hashtags"
+            class="flex min-w-0 flex-1 flex-col"
+          >
+            <div class="flex min-h-touch items-center justify-between">
+              <h2 class="font-display text-title">Hashtags</h2>
+              <button
+                v-if="filter === 'all' && hashtags.length > 3"
+                type="button"
+                class="min-h-touch text-small font-semibold text-accent"
+                @click="filter = 'hashtags'"
+              >
+                See all
+              </button>
+            </div>
+            <RouterLink
+              v-for="tag in limit(hashtags, 'hashtags', 3)"
+              :key="tag.name"
+              :to="{ name: 'tag', params: { name: tag.name } }"
+              class="flex min-h-[60px] items-center gap-3"
+            >
+              <span class="flex size-touch shrink-0 items-center justify-center rounded-full bg-tile">
+                <AppIcon name="pricetag-outline" :size="20" />
+              </span>
+              <span class="flex min-w-0 flex-col">
+                <span class="truncate font-semibold">#{{ tag.name }}</span>
+                <span v-if="tag.count != null" class="text-caption text-mute">
+                  {{ pluralize(tag.count, 'post', 'posts') }}
+                </span>
+              </span>
+            </RouterLink>
+          </section>
+        </div>
+
+        <section v-if="show('posts') && statuses.length" aria-label="Posts" class="flex flex-col gap-2">
+          <div class="flex min-h-touch items-center justify-between">
+            <h2 class="font-display text-title">Posts</h2>
+            <button
+              v-if="filter === 'all' && statuses.length > 6"
+              type="button"
+              class="min-h-touch text-small font-semibold text-accent"
+              @click="filter = 'posts'"
+            >
+              See all
+            </button>
+          </div>
+          <PostGrid :statuses="limit(statuses, 'posts', 6)" variant="square" />
+        </section>
+      </template>
+    </div>
+  </div>
+</template>
