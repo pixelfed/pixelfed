@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import RichText from '@/components/RichText.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
 import { useStartConversation } from '@/composables/useDirect'
 import { useInstance } from '@/composables/useInstance'
 import { useSession } from '@/composables/useSession'
@@ -110,8 +111,6 @@ const features = computed<Feature[]>(() => {
 
   return list
 })
-
-const legalNotice = computed(() => !!config.value?.show_legal_notice_link)
 
 function plainText(raw: string | null | undefined): string {
   if (!raw) {
@@ -224,7 +223,7 @@ const heading = 'font-display text-[28px] leading-[1.15] font-bold tracking-[-0.
           <h2 :class="heading">Server rules</h2>
           <p class="text-mute">
             Everyone here agrees to these. The
-            <a href="/site/terms" class="text-accent hover:underline">Terms of use</a>
+            <RouterLink :to="{ name: 'terms' }" class="text-accent hover:underline">Terms of use</RouterLink>
             cover the details.
           </p>
         </div>
@@ -260,14 +259,7 @@ const heading = 'font-display text-[28px] leading-[1.15] font-bold tracking-[-0.
         </ul>
       </section>
 
-      <footer class="flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-line pt-5 text-small text-mute">
-        <a href="/site/terms" class="hover:text-ink">Terms of use</a>
-        <a href="/site/privacy" class="hover:text-ink">Privacy policy</a>
-        <a href="/site/kb/community-guidelines" class="hover:text-ink">Community guidelines</a>
-        <a href="/site/help" class="hover:text-ink">Help</a>
-        <a v-if="legalNotice" href="/site/legal-notice" class="hover:text-ink">Legal notice</a>
-        <a href="https://pixelfed.org" rel="noopener" class="hover:text-ink">Powered by Pixelfed</a>
-      </footer>
+      <SiteFooter />
     </template>
   </div>
 </template>
