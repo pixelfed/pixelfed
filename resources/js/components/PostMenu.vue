@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AddToCollectionModal from '@/components/AddToCollectionModal.vue'
+import CollectedByModal from '@/components/CollectedByModal.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import IconButton from '@/components/IconButton.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import { useSession } from '@/composables/useSession'
 import type { Status } from '@/types/pixelfed'
+import { canCollect } from '@/utils/collections'
 
 const props = withDefaults(
   defineProps<{
@@ -24,9 +27,12 @@ const { user } = useSession()
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const copied = ref(false)
 const reporting = ref(false)
+const collecting = ref(false)
+const collectedBy = ref(false)
 
 const post = computed(() => props.status.reblog ?? props.status)
 const isSelf = computed(() => user.value?.id === post.value.account.id)
+const collectable = computed(() => canCollect(post.value, user.value?.id))
 const postRoute = computed(() => ({
   name: 'post',
   params: { username: post.value.account.acct, id: post.value.id },
@@ -65,10 +71,17 @@ async function copyLink() {
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}
     </DropdownItem>
+    <DropdownItem v-if="collectable" icon="albums-outline" @select="collecting = true">Add to collection</DropdownItem>
+    <DropdownItem v-if="isSelf && collectable" icon="people-outline" @select="collectedBy = true">
+      Collections with this post
+    </DropdownItem>
     <DropdownItem v-if="user && !isSelf" icon="flag-outline" tone="danger" divided @select="reporting = true">
       Report
     </DropdownItem>
   </DropdownMenu>
+
+  <AddToCollectionModal v-if="collecting" :status="post" @close="collecting = false" />
+  <CollectedByModal v-if="collectedBy" :status="post" @close="collectedBy = false" />
 
   <ReportModal
     v-if="reporting"
