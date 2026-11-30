@@ -5,10 +5,12 @@ import CollectedByModal from '@/components/CollectedByModal.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import IconButton from '@/components/IconButton.vue'
+import PostEditModal from '@/components/PostEditModal.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import { useSession } from '@/composables/useSession'
 import type { Status } from '@/types/pixelfed'
 import { canCollect } from '@/utils/collections'
+import { canEdit } from '@/utils/statuses'
 
 const props = withDefaults(
   defineProps<{
@@ -29,10 +31,12 @@ const copied = ref(false)
 const reporting = ref(false)
 const collecting = ref(false)
 const collectedBy = ref(false)
+const editing = ref(false)
 
 const post = computed(() => props.status.reblog ?? props.status)
 const isSelf = computed(() => user.value?.id === post.value.account.id)
 const collectable = computed(() => canCollect(post.value, user.value?.id))
+const editable = computed(() => canEdit(post.value, user.value?.id))
 const postRoute = computed(() => ({
   name: 'post',
   params: { username: post.value.account.acct, id: post.value.id },
@@ -71,6 +75,7 @@ async function copyLink() {
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}
     </DropdownItem>
+    <DropdownItem v-if="editable" icon="create-outline" @select="editing = true">Edit</DropdownItem>
     <DropdownItem v-if="collectable" icon="albums-outline" @select="collecting = true">Add to collection</DropdownItem>
     <DropdownItem v-if="isSelf && collectable" icon="people-outline" @select="collectedBy = true">
       Collections with this post
@@ -80,6 +85,7 @@ async function copyLink() {
     </DropdownItem>
   </DropdownMenu>
 
+  <PostEditModal v-if="editing" :status="post" @close="editing = false" />
   <AddToCollectionModal v-if="collecting" :status="post" @close="collecting = false" />
   <CollectedByModal v-if="collectedBy" :status="post" @close="collectedBy = false" />
 
