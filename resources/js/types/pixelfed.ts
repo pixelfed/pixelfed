@@ -126,6 +126,16 @@ export interface Instance {
   [key: string]: any
 }
 
+export type SitePageKey = 'terms' | 'privacy' | 'community-guidelines' | 'legal-notice'
+
+export interface SitePage {
+  page: SitePageKey
+  title: string
+  content: string
+  custom: boolean
+  updated_at: string | null
+}
+
 export interface StatusContext {
   ancestors: Status[]
   descendants: Status[]
