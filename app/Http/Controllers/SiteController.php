@@ -5,9 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\ManagesCachedPages;
 use App\Models\Page;
 use App\Models\Profile;
-use App\Models\User;
 use App\Services\FollowerService;
-use App\Services\StatusService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\Localization\Localization;
 use Illuminate\Contracts\View\View;
@@ -59,20 +57,9 @@ class SiteController extends Controller
         return redirect(route('site.language'));
     }
 
-    public function about()
+    public function about(): View
     {
-        // Scope the cache key by locale: the rendered view contains many
-        // translated site.* strings, so a single shared key would let one
-        // locale's render be served to visitors of other locales.
-        $cacheKey = 'site.about_v2:'.app()->getLocale();
-
-        return Cache::remember($cacheKey, now()->addMinutes(15), function () {
-            $user_count = number_format(User::count());
-            $post_count = number_format(StatusService::totalLocalStatuses());
-            $rules = config_cache('app.rules') ? json_decode(config_cache('app.rules'), true) : null;
-
-            return view('site.about', ['rules' => $rules, 'user_count' => $user_count, 'post_count' => $post_count])->render();
-        });
+        return view('webui');
     }
 
     public function language(): View
