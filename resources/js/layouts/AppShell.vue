@@ -16,6 +16,7 @@ import { useSession } from '@/composables/useSession'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
 import LandingPage from '@/pages/LandingPage.vue'
 import DockLayout from './DockLayout.vue'
+import GuestLayout from './GuestLayout.vue'
 import RailLayout from './RailLayout.vue'
 
 const route = useRoute()
@@ -33,10 +34,15 @@ const view = computed<RouteLocationNormalizedLoaded>(() =>
 const wide = computed(() => !!view.value.meta.wide)
 const full = computed(() => !!view.value.meta.full)
 const showLanding = computed(() => !!view.value.meta.guestLanding && !user.value)
+const showGuest = computed(() => !!view.value.meta.guestStandalone && !user.value)
 </script>
 
 <template>
   <LandingPage v-if="showLanding" />
+
+  <GuestLayout v-else-if="showGuest">
+    <RouterView :route="view" />
+  </GuestLayout>
 
   <RailLayout v-else-if="active === 'rail'" :wide="wide" :full="full">
     <template #nav>
