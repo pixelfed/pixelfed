@@ -162,7 +162,7 @@ class ActorKeyService
                 ->map(fn (ActorKey $key) => [
                     'id' => $key->key_id,
                     'algorithm' => $key->algorithm,
-                    'publicKeyMultibase' => $key->public_key_multibase ?: KeyMaterial::toMultibase((string) $key->public_key),
+                    'publicKeyMultibase' => KeyMaterial::toMultibase((string) $key->public_key),
                 ])
                 ->filter(fn (array $key) => is_string($key['publicKeyMultibase']) && $key['publicKeyMultibase'] !== '')
                 ->values()
