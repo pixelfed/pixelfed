@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import markUrl from '@/assets/pixelfed-mark.png'
+import { useInstance } from '@/composables/useInstance'
+
+const instance = useInstance()
+
+const canRegister = computed(() => instance.data.value?.registrations !== false)
+
+const small = 'inline-flex h-touch items-center justify-center rounded-full px-[18px] text-[15px] font-semibold'
+</script>
+
+<template>
+  <header
+    class="mx-auto flex min-h-[72px] w-full max-w-[75rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6"
+  >
+    <RouterLink
+      to="/"
+      class="flex min-h-touch items-center gap-2.5 font-display text-[21px] font-bold tracking-[-0.03em]"
+    >
+      <img :src="markUrl" alt="" class="size-7 dark:invert" />
+      <span class="max-[420px]:sr-only">Pixelfed</span>
+    </RouterLink>
+    <nav aria-label="Account" class="flex items-center gap-2">
+      <RouterLink :to="{ name: 'login' }" :class="[small, 'border-[1.5px] border-ink']">Log in</RouterLink>
+      <a v-if="canRegister" href="/register" :class="[small, 'bg-ink text-bg']">Create account</a>
+    </nav>
+  </header>
+</template>
