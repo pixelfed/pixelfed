@@ -125,19 +125,51 @@ export interface Tag {
   count?: number
 }
 
+export type CollectionVisibility = 'public' | 'private' | 'draft'
+
+export type CollectionSort = 'oldest' | 'recent'
+
+export interface CollectionThumbnail {
+  status_id: string
+  type: string | null
+  url: string | null
+  preview_url: string | null
+  blurhash: string | null
+}
+
 export interface Collection {
   id: string
-  pid: string
-  visibility: string
   title: string | null
   description: string | null
-  thumb: string
+  visibility: CollectionVisibility
+  sort: CollectionSort
+  sensitive: boolean
+  post_count: number
+  max_posts: number
+  thumbnail: CollectionThumbnail | null
   url: string
-  updated_at: string | null
+  is_owner: boolean
+  account: Account
   published_at: string | null
-  avatar?: string
-  username?: string
-  post_count?: number
+  created_at: string | null
+  updated_at: string | null
+  contains?: boolean
+  removed_by_author?: boolean
+}
+
+export interface CollectionItem {
+  id: string
+  added_at: string | null
+  status: Status
+}
+
+export interface CursorPage<T> {
+  data: T[]
+  meta: {
+    next_cursor: string | null
+    prev_cursor?: string | null
+    [key: string]: unknown
+  }
 }
 
 export type NotificationType =
