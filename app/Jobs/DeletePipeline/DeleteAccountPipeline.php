@@ -27,6 +27,7 @@ use App\Models\OauthClient;
 use App\Models\Poll;
 use App\Models\PollVote;
 use App\Models\Portfolio;
+use App\Models\PortfolioItem;
 use App\Models\Profile;
 use App\Models\ProfileAlias;
 use App\Models\ProfileMigration;
@@ -167,6 +168,7 @@ class DeleteAccountPipeline implements ShouldQueue
 
         Poll::whereProfileId($id)->delete();
 
+        PortfolioItem::whereIn('portfolio_id', Portfolio::whereProfileId($id)->pluck('id'))->delete();
         Portfolio::whereProfileId($id)->delete();
 
         ImportPost::whereProfileId($id)->delete();
