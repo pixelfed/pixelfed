@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EditedLabel from '@/components/EditedLabel.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
@@ -77,8 +78,11 @@ const replies = computed(() => post.value.reply_count ?? 0)
       {{ replies === 1 ? 'View 1 comment' : `View all ${pluralize(replies, 'comment', 'comments')}` }}
     </PostLink>
 
-    <PostLink :status="status" :siblings="siblings" class="mt-1.5 text-micro text-mute uppercase">
-      <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'long') }}</time>
-    </PostLink>
+    <p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-micro text-mute uppercase">
+      <PostLink :status="status" :siblings="siblings">
+        <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'long') }}</time>
+      </PostLink>
+      <EditedLabel :status="post" />
+    </p>
   </article>
 </template>
