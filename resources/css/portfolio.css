@@ -1,0 +1,11 @@
+@import "tailwindcss" source("../js/portfolio");
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter-tight";
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    min-height: 100%;
+  }
+}
