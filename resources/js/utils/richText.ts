@@ -1,0 +1,536 @@
+import type { RouteLocationRaw } from 'vue-router'
+import { appConfig } from '@/lib/config'
+
+export type RichMark = 'strong' | 'em' | 'u' | 's' | 'code'
+export type RichLinkKind = 'mention' | 'hashtag' | 'internal' | 'external'
+
+export interface RichText {
+  type: 'text'
+  text: string
+}
+
+export interface RichBreak {
+  type: 'break'
+}
+
+export interface RichMarked {
+  type: 'mark'
+  mark: RichMark
+  children: RichNode[]
+}
+
+export interface RichLink {
+  type: 'link'
+  kind: RichLinkKind
+  text: string
+  to?: RouteLocationRaw
+  href?: string
+}
+
+export type RichNode = RichText | RichBreak | RichMarked | RichLink
+
+export interface RichMention {
+  acct: string
+  username: string
+  url?: string
+}
+
+export interface RichTag {
+  name: string
+  url?: string
+}
+
+export interface RichSource {
+  html?: string | null
+  text?: string | null
+  mentions?: RichMention[] | null
+  tags?: RichTag[] | null
+}
+
+interface Gap {
+  type: 'gap'
+  size: number
+}
+
+type Draft = RichNode | Gap
+
+const URL_DISPLAY_LENGTH = 32
+const MAX_BREAKS = 2
+
+const SKIPPED = new Set([
+  'SCRIPT',
+  'STYLE',
+  'TEMPLATE',
+  'NOSCRIPT',
+  'IFRAME',
+  'OBJECT',
+  'EMBED',
+  'SVG',
+  'MATH',
+  'HEAD',
+  'TITLE',
+  'AUDIO',
+  'VIDEO',
+  'PICTURE',
+  'CANVAS',
+  'FORM',
+  'INPUT',
+  'BUTTON',
+  'SELECT',
+  'TEXTAREA',
+])
+
+const MARKS: Record<string, RichMark> = {
+  B: 'strong',
+  STRONG: 'strong',
+  I: 'em',
+  EM: 'em',
+  U: 'u',
+  S: 's',
+  DEL: 's',
+  STRIKE: 's',
+  CODE: 'code',
+}
+
+const BLOCK_GAPS: Record<string, number> = {
+  P: 2,
+  BLOCKQUOTE: 2,
+  PRE: 2,
+  UL: 2,
+  OL: 2,
+  H1: 2,
+  H2: 2,
+  H3: 2,
+  H4: 2,
+  H5: 2,
+  H6: 2,
+  DIV: 1,
+  LI: 1,
+  SECTION: 1,
+  ARTICLE: 1,
+  HEADER: 1,
+  FOOTER: 1,
+  TABLE: 1,
+  TR: 1,
+  HR: 1,
+}
+
+const TEXT_PATTERN =
+  /(https?:\/\/[^\s<>"']+)|(?<![\w@/.])@([\w.-]+(?:@[\w-]+(?:\.[\w-]+)+)?)|(?<![\p{L}\p{N}_&/])#([\p{L}\p{N}_]+)/gu
+
+function profileRoute(acct: string): RouteLocationRaw {
+  return { name: 'profile', params: { username: acct } }
+}
+
+function tagRoute(name: string): RouteLocationRaw {
+  return { name: 'tag', params: { name } }
+}
+
+function parseUrl(href: string): URL | null {
+  try {
+    const url = new URL(href, `https://${appConfig.domain}`)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url : null
+  } catch {
+    return null
+  }
+}
+
+function sameUrl(a: string | undefined, b: URL): boolean {
+  if (!a) {
+    return false
+  }
+  const other = parseUrl(a)
+  const trim = (path: string) => path.replace(/\/+$/, '')
+  return !!other && other.host === b.host && trim(other.pathname) === trim(b.pathname)
+}
+
+function isLocal(host: string): boolean {
+  return host.toLowerCase() === appConfig.domain.toLowerCase()
+}
+
+function localAcct(username: string, host: string): string {
+  return isLocal(host) ? username : `${username}@${host.toLowerCase()}`
+}
+
+function lastSegment(url: URL): string {
+  const segment = url.pathname.split('/').filter(Boolean).at(-1) ?? ''
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
+
+function resolveAcct(text: string, url: URL, mentions: RichMention[]): string {
+  const known = mentions.find((mention) => sameUrl(mention.url, url))
+  if (known) {
+    return known.acct
+  }
+
+  const handle = text.startsWith('@') ? text.slice(1) : lastSegment(url).replace(/^@/, '')
+  const [username, host] = handle.split('@')
+  if (host) {
+    return localAcct(username, host)
+  }
+
+  const byName = mentions.find(
+    (mention) =>
+      mention.username.toLowerCase() === username.toLowerCase() &&
+      (isLocal(url.host) ? !mention.acct.includes('@') : mention.acct.toLowerCase().endsWith(`@${url.host}`)),
+  )
+  return byName ? byName.acct : localAcct(username, url.host)
+}
+
+function localRoute(url: URL): RouteLocationRaw | null {
+  const base = appConfig.base.replace(/\/+$/, '')
+  const path = base && url.pathname.startsWith(`${base}/`) ? url.pathname.slice(base.length) : url.pathname
+  const parts = path
+    .split('/')
+    .filter(Boolean)
+    .map((part) => {
+      try {
+        return decodeURIComponent(part)
+      } catch {
+        return part
+      }
+    })
+
+  if (parts.length === 3 && parts[0] === 'p') {
+    return { name: 'post', params: { username: parts[1], id: parts[2] } }
+  }
+  if (parts.length === 2 && parts[0] === 'c') {
+    return { name: 'collection', params: { id: parts[1] } }
+  }
+  if (parts.length === 2 && parts[0] === 'tags') {
+    return tagRoute(parts[1])
+  }
+  if (parts.length === 3 && parts[0] === 'discover' && parts[1] === 'tags') {
+    return tagRoute(parts[2])
+  }
+  if (parts.length === 1 && parts[0].startsWith('@')) {
+    return profileRoute(parts[0].slice(1))
+  }
+  return null
+}
+
+function displayUrl(text: string): string {
+  if (!/^https?:\/\//i.test(text)) {
+    return text
+  }
+  const short = text
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/$/, '')
+  return short.length > URL_DISPLAY_LENGTH ? `${short.slice(0, URL_DISPLAY_LENGTH)}…` : short
+}
+
+function squash(text: string): string {
+  return text.replace(/\s+/g, ' ')
+}
+
+function anchorText(node: Node): string {
+  let out = ''
+  node.childNodes.forEach((child) => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      out += child.textContent ?? ''
+    } else if (child instanceof Element && !SKIPPED.has(child.tagName)) {
+      if (child.classList.contains('invisible')) {
+        return
+      }
+      out += anchorText(child)
+      if (child.classList.contains('ellipsis')) {
+        out += '…'
+      }
+    }
+  })
+  return out
+}
+
+function linkFromAnchor(anchor: Element, source: RichSource): Draft[] {
+  const text = squash(anchorText(anchor)).trim()
+  if (!text) {
+    return []
+  }
+
+  const url = parseUrl(anchor.getAttribute('href') ?? '')
+  if (!url) {
+    return [{ type: 'text', text }]
+  }
+
+  const mentions = source.mentions ?? []
+  const tags = source.tags ?? []
+  const classes = anchor.classList
+  const rel = (anchor.getAttribute('rel') ?? '').split(/\s+/)
+
+  const isTag =
+    classes.contains('hashtag') ||
+    rel.includes('tag') ||
+    (text.startsWith('#') && tags.some((tag) => sameUrl(tag.url, url)))
+  if (isTag) {
+    const name = text.startsWith('#') ? text.slice(1) : lastSegment(url)
+    return name ? [{ type: 'link', kind: 'hashtag', text, to: tagRoute(name) }] : [{ type: 'text', text }]
+  }
+
+  const isMention =
+    classes.contains('mention') ||
+    mentions.some((mention) => sameUrl(mention.url, url)) ||
+    (text.startsWith('@') && classes.contains('u-url'))
+  if (isMention) {
+    const acct = resolveAcct(text, url, mentions)
+    return acct ? [{ type: 'link', kind: 'mention', text, to: profileRoute(acct) }] : [{ type: 'text', text }]
+  }
+
+  const route = isLocal(url.host) ? localRoute(url) : null
+  if (route) {
+    return [{ type: 'link', kind: 'internal', text: displayUrl(text), to: route }]
+  }
+
+  return [{ type: 'link', kind: 'external', text: displayUrl(text), href: url.href }]
+}
+
+function walk(parent: Node, source: RichSource, out: Draft[]) {
+  parent.childNodes.forEach((child) => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      const text = squash(child.textContent ?? '')
+      if (text) {
+        out.push({ type: 'text', text })
+      }
+      return
+    }
+
+    if (!(child instanceof Element) || SKIPPED.has(child.tagName)) {
+      return
+    }
+
+    const tag = child.tagName
+
+    if (tag === 'BR') {
+      out.push({ type: 'break' })
+    } else if (tag === 'IMG') {
+      const alt = child.getAttribute('alt')?.trim()
+      if (alt) {
+        out.push({ type: 'text', text: alt })
+      }
+    } else if (tag === 'A') {
+      out.push(...linkFromAnchor(child, source))
+    } else if (MARKS[tag]) {
+      const children: Draft[] = []
+      walk(child, source, children)
+      const clean = finish(children, false)
+      if (clean.length > 0) {
+        out.push({ type: 'mark', mark: MARKS[tag], children: clean })
+      }
+    } else if (BLOCK_GAPS[tag]) {
+      const size = BLOCK_GAPS[tag]
+      out.push({ type: 'gap', size })
+      if (tag === 'LI') {
+        out.push({ type: 'text', text: '• ' })
+      }
+      walk(child, source, out)
+      out.push({ type: 'gap', size })
+    } else {
+      walk(child, source, out)
+    }
+  })
+}
+
+function finish(drafts: Draft[], trimEdges = true): RichNode[] {
+  const out: RichNode[] = []
+  let breaks = 0
+  let gap = 0
+
+  const flush = () => {
+    const count = Math.min(MAX_BREAKS, Math.max(breaks, gap))
+    if (out.length > 0 || !trimEdges) {
+      for (let i = 0; i < count; i++) {
+        out.push({ type: 'break' })
+      }
+    }
+    breaks = 0
+    gap = 0
+  }
+
+  for (const node of drafts) {
+    if (node.type === 'break') {
+      breaks += 1
+      continue
+    }
+    if (node.type === 'gap') {
+      gap = Math.max(gap, node.size)
+      continue
+    }
+
+    const pending = breaks > 0 || gap > 0
+    if (node.type === 'text') {
+      const atLineStart = pending || out.length === 0
+      const text = atLineStart ? node.text.replace(/^ +/, '') : node.text
+      if (!text) {
+        continue
+      }
+      if (pending) {
+        flush()
+      }
+      const previous = out.at(-1)
+      if (previous?.type === 'text') {
+        previous.text += text
+      } else {
+        out.push({ type: 'text', text })
+      }
+      continue
+    }
+
+    if (pending) {
+      flush()
+    }
+    out.push(node)
+  }
+
+  if (!trimEdges) {
+    flush()
+  }
+
+  const last = out.at(-1)
+  if (trimEdges && last?.type === 'text') {
+    last.text = last.text.replace(/ +$/, '')
+    if (!last.text) {
+      out.pop()
+    }
+  }
+
+  return out
+}
+
+export function parseHtml(html: string, source: RichSource = {}): RichNode[] {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const drafts: Draft[] = []
+  walk(doc.body, source, drafts)
+  return finish(drafts)
+}
+
+function trimUrl(raw: string): string {
+  let url = raw
+  while (url.length > 0) {
+    const last = url.at(-1) as string
+    if ('.,;:!?\'"'.includes(last) || (last === ')' && !url.includes('('))) {
+      url = url.slice(0, -1)
+    } else {
+      break
+    }
+  }
+  return url
+}
+
+function linkifyLine(line: string, out: Draft[]) {
+  let cursor = 0
+
+  for (const match of line.matchAll(TEXT_PATTERN)) {
+    const index = match.index ?? 0
+    let token = match[0]
+    let node: RichNode | null = null
+
+    if (match[1]) {
+      token = trimUrl(match[1])
+      const url = parseUrl(token)
+      if (url) {
+        const route = isLocal(url.host) ? localRoute(url) : null
+        node = route
+          ? { type: 'link', kind: 'internal', text: displayUrl(token), to: route }
+          : { type: 'link', kind: 'external', text: displayUrl(token), href: url.href }
+      }
+    } else if (match[2]) {
+      const handle = match[2].replace(/[.-]+$/, '')
+      token = `@${handle}`
+      const [username, host] = handle.split('@')
+      if (username) {
+        node = {
+          type: 'link',
+          kind: 'mention',
+          text: token,
+          to: profileRoute(host ? localAcct(username, host) : username),
+        }
+      }
+    } else if (match[3] && !/^\d+$/.test(match[3])) {
+      node = { type: 'link', kind: 'hashtag', text: token, to: tagRoute(match[3]) }
+    }
+
+    if (!node) {
+      continue
+    }
+    if (index > cursor) {
+      out.push({ type: 'text', text: line.slice(cursor, index) })
+    }
+    out.push(node)
+    cursor = index + token.length
+  }
+
+  if (cursor < line.length) {
+    out.push({ type: 'text', text: line.slice(cursor) })
+  }
+}
+
+export function parseText(text: string): RichNode[] {
+  const drafts: Draft[] = []
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (index > 0) {
+      drafts.push({ type: 'break' })
+    }
+    linkifyLine(line.replace(/[^\S\n]+/g, ' '), drafts)
+  })
+  return finish(drafts)
+}
+
+export function parseRich(source: RichSource): RichNode[] {
+  const html = source.html?.trim()
+  if (html) {
+    return parseHtml(html, source)
+  }
+  const text = source.text?.trim()
+  return text ? parseText(text) : []
+}
+
+export function richLength(nodes: RichNode[]): number {
+  let total = 0
+  for (const node of nodes) {
+    if (node.type === 'text' || node.type === 'link') {
+      total += node.text.length
+    } else if (node.type === 'mark') {
+      total += richLength(node.children)
+    }
+  }
+  return total
+}
+
+function take(nodes: RichNode[], budget: { left: number }): RichNode[] {
+  const out: RichNode[] = []
+
+  for (const node of nodes) {
+    if (budget.left <= 0) {
+      break
+    }
+    if (node.type === 'break') {
+      out.push(node)
+    } else if (node.type === 'mark') {
+      const children = take(node.children, budget)
+      if (children.length > 0) {
+        out.push({ ...node, children })
+      }
+    } else {
+      const text = node.text.slice(0, budget.left)
+      budget.left -= text.length
+      out.push({ ...node, text })
+    }
+  }
+
+  while (out.at(-1)?.type === 'break') {
+    out.pop()
+  }
+
+  return out
+}
+
+export function truncateRich(nodes: RichNode[], count: number): RichNode[] {
+  if (!Number.isFinite(count)) {
+    return nodes
+  }
+  return take(nodes, { left: Math.max(0, Math.floor(count)) })
+}
