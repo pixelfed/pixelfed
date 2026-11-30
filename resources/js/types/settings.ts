@@ -1,0 +1,246 @@
+import type { Account, Status } from '@/types/pixelfed'
+
+export type SettingsPageKey =
+  | 'Account'
+  | 'Email'
+  | 'Password'
+  | 'Privacy'
+  | 'Security'
+  | 'Notifications'
+  | 'Media'
+  | 'Filters'
+  | 'Timelines'
+  | 'Relationships'
+  | 'Accessibility'
+  | 'Applications'
+  | 'Import'
+  | 'Export'
+
+export type InteractionPolicy = 'everyone' | 'followers' | 'nobody'
+
+export type PrivateMode = 'keep-all' | 'mutual-only' | 'only-followers' | 'remove-all'
+
+export interface LanguageOption {
+  code: string
+  name: string
+  native_name: string
+}
+
+export interface AccountSettings {
+  username: string
+  pronouns: string[]
+  pronoun_options: string[]
+  pronoun_limit: number
+  language: string
+  languages: LanguageOption[]
+  has_custom_avatar: boolean
+  storage: { used: number; limit: number; percent: number } | null
+  aliases_enabled: boolean
+  migration_enabled: boolean
+  can_delete: boolean
+}
+
+export interface EmailSettings {
+  email: string
+  verified: boolean
+  verified_at: string | null
+  verification_required: boolean
+}
+
+export interface PrivacySettings {
+  is_private: boolean
+  crawlable: boolean
+  indexable: boolean
+  is_suggestable: boolean
+  public_dm: boolean
+  show_profile_follower_count: boolean
+  show_profile_following_count: boolean
+  disable_embeds: boolean
+  show_atom: boolean
+  atom_url: string | null
+  can_feature: InteractionPolicy
+  can_quote: InteractionPolicy
+  can_collect: InteractionPolicy
+  policies: InteractionPolicy[]
+  private_modes: PrivateMode[]
+}
+
+export type PrivacyPatch = Partial<Omit<PrivacySettings, 'atom_url' | 'policies' | 'private_modes'>>
+
+export interface FeaturedCollection {
+  id: string
+  collection_name: string | null
+  collection_url: string
+  account: Account | null
+  created_at: string | null
+}
+
+export interface QuoteApproval {
+  id: string
+  quote_url: string
+  account: Account | null
+  status: Status | null
+  created_at: string | null
+}
+
+export interface TwoFactorState {
+  enabled: boolean
+  setup_at: string | null
+  recovery_codes_remaining: number
+}
+
+export interface SecuritySettings {
+  two_factor: TwoFactorState
+  can_deactivate: boolean
+  can_delete: boolean
+}
+
+export interface TwoFactorSetup {
+  secret: string
+  otpauth_url: string
+  qr_code: string
+}
+
+export interface RecoveryCodes {
+  backup_codes: string[]
+  two_factor: TwoFactorState
+}
+
+export interface AccountLogEntry {
+  id: string
+  action: string
+  message: string | null
+  ip_address: string | null
+  browser: string | null
+  platform: string | null
+  is_mobile: boolean
+  created_at: string | null
+}
+
+export interface LoginActivity {
+  id: number
+  action: string
+  ip: string
+  ip_current: boolean
+  is_mobile: boolean
+  device: string
+  browser: string
+  platform: string
+  created_at: string
+}
+
+export interface NotificationSettings {
+  push_available: boolean
+  push_active: boolean
+  notify_like: boolean
+  notify_follow: boolean
+  notify_mention: boolean
+  notify_comment: boolean
+}
+
+export type NotificationPatch = Partial<Omit<NotificationSettings, 'push_available' | 'push_active'>>
+
+export interface License {
+  id: number
+  title: string
+  name: string
+  description: string
+  url: string
+}
+
+export interface MediaSettings {
+  default_license: number
+  media_descriptions: boolean
+  licenses: License[]
+  syncs_remaining: number
+  synced?: boolean
+}
+
+export interface AccessibilitySettings {
+  reduce_motion: boolean
+  high_contrast_mode: boolean
+  optimize_screen_reader: boolean
+  disable_video_autoplay: boolean
+}
+
+export interface TimelineSettings {
+  reblogs_enabled: boolean
+  photo_reblogs_only: boolean
+}
+
+export interface AccountAlias {
+  id: string
+  acct: string
+  uri: string
+  created_at: string | null
+}
+
+export interface AliasSettings {
+  enabled: boolean
+  limit: number
+  aliases: AccountAlias[]
+}
+
+export interface MigrationSettings {
+  enabled: boolean
+  activitypub_enabled: boolean
+  recently_migrated: boolean
+  moved_to: Account | null
+  aliases_count: number
+  profile_url: string
+}
+
+export type ExportType = 'account' | 'following' | 'followers' | 'statuses' | 'mutes-blocks'
+
+export type AppStatus = 'active' | 'revoked' | 'expired'
+
+export interface AuthorizedApp {
+  id: string
+  current_session: boolean
+  name: string
+  scopes: string[]
+  revoked: boolean
+  status: AppStatus
+  created_at: string | null
+  expires_at: string | null
+}
+
+export type FilterContext = 'home' | 'public' | 'tags'
+
+export type FilterAction = 'warn' | 'blur' | 'hide'
+
+export interface FilterKeyword {
+  id: string | number
+  keyword: string
+  whole_word: boolean
+}
+
+export interface CustomFilter {
+  id: string | number
+  title: string
+  context: FilterContext[]
+  expires_at: string | null
+  filter_action: FilterAction
+  keywords: FilterKeyword[]
+}
+
+export interface FilterKeywordInput {
+  id?: string | number
+  keyword: string
+  whole_word: boolean
+  _destroy?: boolean
+}
+
+export interface FilterInput {
+  title: string
+  context: FilterContext[]
+  filter_action: FilterAction
+  expires_in: number | null
+  keywords_attributes: FilterKeywordInput[]
+}
+
+export interface FollowedTag {
+  name: string
+  url: string
+  following: boolean
+}

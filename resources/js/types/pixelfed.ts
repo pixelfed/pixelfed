@@ -56,6 +56,8 @@ export interface Status {
   reblog?: Status | null
   in_reply_to_id?: string | null
   place?: Place | null
+  mentions?: Account[]
+  tags?: Hashtag[]
   [key: string]: any
 }
 
