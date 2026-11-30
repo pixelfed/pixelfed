@@ -22,6 +22,7 @@ use App\Services\StatusService;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -41,22 +42,22 @@ class CollectionsController extends Controller
 
     public function accountCollections(Request $request, $id): JsonResponse
     {
-        $user = $this->authorizeRequest($request, 'read');
+        $user = $this->optionalViewer($request);
         $this->validatePage($request);
 
         $account = AccountService::get($id, true);
         abort_if(! $account || ! isset($account['id']), 404, 'Record not found');
 
         $ownerId = (int) $account['id'];
-        $pid = (int) $user->profile_id;
+        $pid = $user ? (int) $user->profile_id : null;
         $query = Collection::whereProfileId($ownerId);
 
         if ($ownerId !== $pid) {
-            abort_if(CollectionService::blocks($ownerId, $pid), 404, 'Record not found');
+            abort_if($pid && CollectionService::blocks($ownerId, $pid), 404, 'Record not found');
 
-            $follows = (bool) FollowerService::follows((string) $pid, (string) $ownerId);
+            $follows = $pid && FollowerService::follows((string) $pid, (string) $ownerId);
 
-            abort_if(! empty($account['locked']) && ! $follows && ! $user->is_admin, 404, 'Record not found');
+            abort_if(! empty($account['locked']) && ! $follows && ! $user?->is_admin, 404, 'Record not found');
 
             $query->whereIn('visibility', $follows ? ['public', 'private'] : ['public'])
                 ->whereNotNull('published_at');
@@ -110,10 +111,10 @@ class CollectionsController extends Controller
 
     public function show(Request $request, $id): JsonResponse
     {
-        $user = $this->authorizeRequest($request, 'read');
+        $user = $this->optionalViewer($request);
         $collection = $this->findViewable($id, $user);
 
-        $res = CollectionService::toApi($collection, (int) $user->profile_id);
+        $res = CollectionService::toApi($collection, $user ? (int) $user->profile_id : null);
         abort_if(! $res, 404, 'Record not found');
 
         return response()->json($res);
@@ -178,13 +179,13 @@ class CollectionsController extends Controller
 
     public function items(Request $request, $id): JsonResponse
     {
-        $user = $this->authorizeRequest($request, 'read');
+        $user = $this->optionalViewer($request);
         $this->validatePage($request, [
             'sort' => ['sometimes', 'string', Rule::in(Collection::SORTS)],
         ]);
 
         $collection = $this->findViewable($id, $user);
-        $pid = (int) $user->profile_id;
+        $pid = $user ? (int) $user->profile_id : null;
         $sort = $request->input('sort', CollectionService::normalizeSort($collection->sort));
 
         $direction = $sort === Collection::SORT_RECENT ? 'desc' : 'asc';
@@ -505,6 +506,21 @@ class CollectionsController extends Controller
         return $user;
     }
 
+    protected function optionalViewer(Request $request): ?User
+    {
+        $user = $request->user() ?? Auth::guard('api')->user();
+
+        if (! $user instanceof User || ! $user->profile_id || $user->status) {
+            return null;
+        }
+
+        if ($user->token() && ! $user->tokenCan('read')) {
+            abort(403, 'Missing required scope: read');
+        }
+
+        return $user;
+    }
+
     protected function validatePage(Request $request, array $extra = []): void
     {
         $this->validate($request, array_merge([
@@ -518,7 +534,7 @@ class CollectionsController extends Controller
         return (int) $request->input('limit', 20);
     }
 
-    protected function paginated(CursorPaginator $page, int $viewerId): JsonResponse
+    protected function paginated(CursorPaginator $page, ?int $viewerId): JsonResponse
     {
         return response()->json([
             'data' => CollectionService::toApiMany($page->items(), $viewerId),
@@ -539,7 +555,7 @@ class CollectionsController extends Controller
         return $collection;
     }
 
-    protected function findViewable($id, User $user): Collection
+    protected function findViewable($id, ?User $user): Collection
     {
         abort_unless(is_numeric($id), 404, 'Record not found');
 
@@ -613,8 +629,16 @@ class CollectionsController extends Controller
         ];
     }
 
-    protected function decorate(array $status, int $pid): array
+    protected function decorate(array $status, ?int $pid): array
     {
+        if (! $pid) {
+            $status['favourited'] = false;
+            $status['reblogged'] = false;
+            $status['bookmarked'] = false;
+
+            return $status;
+        }
+
         $status['favourited'] = (bool) LikeService::liked($pid, $status['id']);
         $status['reblogged'] = (bool) ReblogService::get($pid, $status['id']);
         $status['bookmarked'] = (bool) BookmarkService::get($pid, $status['id']);
