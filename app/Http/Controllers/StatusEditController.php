@@ -6,6 +6,7 @@ use App\Http\Requests\Status\StoreStatusEditRequest;
 use App\Jobs\StatusPipeline\StatusLocalUpdateActivityPubDeliverPipeline;
 use App\Models\Status;
 use App\Models\StatusEdit;
+use App\Services\FollowerService;
 use App\Services\QuoteService;
 use App\Services\Status\UpdateStatusService;
 use App\Services\StatusService;
@@ -71,7 +72,11 @@ class StatusEditController extends Controller
     {
         abort_if(! $request->user(), 403);
         $status = Status::whereNull('reblog_of_id')->findOrFail($id);
-        abort_if(! in_array($status->scope, ['public', 'unlisted']), 403);
+        $pid = (string) $request->user()->profile_id;
+        $canView = in_array($status->scope, ['public', 'unlisted'])
+            || (string) $status->profile_id === $pid
+            || ($status->scope === 'private' && FollowerService::follows($pid, (string) $status->profile_id));
+        abort_unless($canView, 403);
         if (! $status->edits()->count()) {
             return [];
         }

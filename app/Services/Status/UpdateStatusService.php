@@ -23,10 +23,10 @@ class UpdateStatusService
         self::createPreviousEdit($status);
         self::updateMediaAttachements($status, $attributes);
         self::handleImmediateAttributes($status, $attributes);
-        if (isset($attributes['status'])) {
+        if (array_key_exists('status', $attributes)) {
             StatusEntityReconciler::reconcile($status);
         }
-        self::createEdit($status, $attributes);
+        self::createEdit($status);
 
         return StatusService::get($status->id, false);
     }
@@ -34,7 +34,7 @@ class UpdateStatusService
     public static function updateMediaAttachements(Status $status, $attributes)
     {
         $count = $status->media()->count();
-        if ($count === 0 || $count === 1) {
+        if ($count === 0 || $count === 1 || ! isset($attributes['media_ids'])) {
             return;
         }
 
@@ -72,9 +72,8 @@ class UpdateStatusService
     {
         $wasNsfw = (bool) $status->getOriginal('is_nsfw');
 
-        if (isset($attributes['status'])) {
-            $cleaned = Purify::clean($attributes['status']);
-            $status->caption = $cleaned;
+        if (array_key_exists('status', $attributes)) {
+            $status->caption = filled($attributes['status']) ? Purify::clean($attributes['status']) : '';
         }
         if (isset($attributes['sensitive'])) {
             if ($status->is_nsfw != (bool) $attributes['sensitive'] &&
@@ -101,8 +100,8 @@ class UpdateStatusService
                 $status->is_nsfw = true;
             }
         }
-        if (isset($attributes['spoiler_text'])) {
-            $status->cw_summary = Purify::clean($attributes['spoiler_text']);
+        if (array_key_exists('spoiler_text', $attributes)) {
+            $status->cw_summary = filled($attributes['spoiler_text']) ? Purify::clean($attributes['spoiler_text']) : null;
         }
         $oldPlaceId = null;
         if (array_key_exists('location', $attributes)) {
@@ -181,18 +180,15 @@ class UpdateStatusService
         }
     }
 
-    public static function createEdit(Status $status, $attributes)
+    public static function createEdit(Status $status)
     {
-        $cleaned = isset($attributes['status']) ? Purify::clean($attributes['status']) : $status->caption;
-        $spoiler_text = isset($attributes['spoiler_text']) ? Purify::clean($attributes['spoiler_text']) : $status->cw_summary;
-        $sensitive = isset($attributes['sensitive']) ? $attributes['sensitive'] : null;
         $mids = $status->media()->count() ? $status->media()->orderBy('order')->pluck('id')->toArray() : null;
         StatusEdit::create([
             'status_id' => $status->id,
             'profile_id' => $status->profile_id,
-            'caption' => $cleaned,
-            'spoiler_text' => $spoiler_text,
-            'is_nsfw' => $sensitive,
+            'caption' => $status->caption,
+            'spoiler_text' => $status->cw_summary,
+            'is_nsfw' => (bool) $status->is_nsfw,
             'ordered_media_attachment_ids' => $mids,
         ]);
     }
