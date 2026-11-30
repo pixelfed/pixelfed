@@ -1,25 +1,24 @@
 <?php
 
+use App\Http\Controllers\Api\V1Dot2\PortfolioController as PortfolioApiController;
 use App\Http\Controllers\PortfolioController;
+use App\Services\PortfolioService;
+use Illuminate\Support\Facades\Route;
 
 Route::domain(config('portfolio.domain'))->group(function () {
-    Route::redirect('redirect/home', config('app.url'));
-    Route::get('/', [PortfolioController::class, 'index']);
-    Route::post('api/portfolio/self/curated.json', [PortfolioController::class, 'storeCurated']);
-    Route::post('api/portfolio/self/settings.json', [PortfolioController::class, 'getSettings']);
-    Route::get('api/portfolio/account/settings.json', [PortfolioController::class, 'getAccountSettings']);
-    Route::post('api/portfolio/self/update-settings.json', [PortfolioController::class, 'storeSettings']);
-    Route::get('api/portfolio/{username}/feed', [PortfolioController::class, 'getFeed']);
-
-    Route::prefix(config('portfolio.path'))->group(function () {
-        Route::get('/', [PortfolioController::class, 'index']);
-        Route::get('settings', [PortfolioController::class, 'settings'])->name('portfolio.settings');
-        Route::post('settings', [PortfolioController::class, 'store']);
-        Route::get('{username}/{id}', [PortfolioController::class, 'showPost']);
-        Route::get('{username}', [PortfolioController::class, 'show']);
-
-        Route::fallback(function () {
-            return view('errors.404');
+    if (PortfolioService::usesSeparateDomain()) {
+        Route::prefix('api/v1.2/portfolio')->group(function () {
+            Route::get('{username}', [PortfolioApiController::class, 'show'])->where('username', '[A-Za-z0-9_.-]+');
+            Route::get('{username}/posts', [PortfolioApiController::class, 'posts'])->where('username', '[A-Za-z0-9_.-]+');
+            Route::get('{username}/posts/{id}', [PortfolioApiController::class, 'post'])->where('username', '[A-Za-z0-9_.-]+')->whereNumber('id');
         });
+    }
+
+    Route::prefix(PortfolioService::basePath())->group(function () {
+        Route::get('/', [PortfolioController::class, 'index']);
+        Route::get('settings', [PortfolioController::class, 'settings']);
+        Route::get('{username}', [PortfolioController::class, 'show'])->where('username', '[A-Za-z0-9_.-]+');
+        Route::get('{username}/c/{gallery}', [PortfolioController::class, 'showGallery'])->where('username', '[A-Za-z0-9_.-]+')->whereNumber('gallery');
+        Route::get('{username}/{id}', [PortfolioController::class, 'showPost'])->where('username', '[A-Za-z0-9_.-]+')->whereNumber('id');
     });
 });

@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\Admin\RegistrationBlocksController;
 use App\Http\Controllers\Api\V1\DomainBlockController;
 use App\Http\Controllers\Api\V1\TagsController;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
+use App\Http\Controllers\Api\V1Dot2\PortfolioController as PortfolioApiController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccessibilityController as SettingsAccessibilityController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccountController as SettingsAccountController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AliasesController as SettingsAliasesController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Api\V1Dot2\Settings\MediaController as SettingsMediaCon
 use App\Http\Controllers\Api\V1Dot2\Settings\MigrationController as SettingsMigrationController;
 use App\Http\Controllers\Api\V1Dot2\Settings\NotificationsController as SettingsNotificationsController;
 use App\Http\Controllers\Api\V1Dot2\Settings\PasswordController as SettingsPasswordController;
+use App\Http\Controllers\Api\V1Dot2\Settings\PortfolioController as SettingsPortfolioController;
 use App\Http\Controllers\Api\V1Dot2\Settings\PrivacyController as SettingsPrivacyController;
 use App\Http\Controllers\Api\V1Dot2\Settings\SecurityController as SettingsSecurityController;
 use App\Http\Controllers\ApiController;
@@ -403,6 +405,13 @@ Route::prefix('api')->group(function () use ($middleware) {
 
         Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->whereNumber('id');
 
+        Route::prefix('portfolio')->group(function () {
+            Route::get('{username}', [PortfolioApiController::class, 'show'])->where('username', '[A-Za-z0-9_.-]+');
+            Route::get('{username}/link', [PortfolioApiController::class, 'link'])->where('username', '[A-Za-z0-9_.-]+');
+            Route::get('{username}/posts', [PortfolioApiController::class, 'posts'])->where('username', '[A-Za-z0-9_.-]+');
+            Route::get('{username}/posts/{id}', [PortfolioApiController::class, 'post'])->where('username', '[A-Za-z0-9_.-]+')->whereNumber('id');
+        });
+
         Route::prefix('settings')->middleware($middleware)->group(function () {
             Route::get('account', [SettingsAccountController::class, 'show']);
             Route::put('account', [SettingsAccountController::class, 'update']);
@@ -435,6 +444,12 @@ Route::prefix('api')->group(function () use ($middleware) {
 
             Route::get('media', [SettingsMediaController::class, 'show']);
             Route::put('media', [SettingsMediaController::class, 'update']);
+
+            Route::get('portfolio', [SettingsPortfolioController::class, 'show']);
+            Route::put('portfolio', [SettingsPortfolioController::class, 'update']);
+            Route::get('portfolio/items', [SettingsPortfolioController::class, 'items']);
+            Route::put('portfolio/items', [SettingsPortfolioController::class, 'updateItems'])->middleware('throttle:60,10');
+            Route::get('portfolio/preview', [SettingsPortfolioController::class, 'preview']);
 
             Route::get('accessibility', [SettingsAccessibilityController::class, 'show']);
             Route::put('accessibility', [SettingsAccessibilityController::class, 'update']);

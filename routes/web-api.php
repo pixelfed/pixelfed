@@ -14,7 +14,6 @@ use App\Http\Controllers\InternalApiController;
 use App\Http\Controllers\MediaTagController;
 use App\Http\Controllers\NewsroomController;
 use App\Http\Controllers\PollController;
-use App\Http\Controllers\PortfolioController;
 use App\Http\Controllers\ProfileSponsorController;
 use App\Http\Controllers\PublicApiController;
 use App\Http\Controllers\SearchController;
@@ -178,14 +177,6 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             Route::post('v1/crop', [StoryController::class, 'cropPhoto']);
             Route::post('v1/publish', [StoryController::class, 'publishStory']);
             Route::delete('v1/delete/{id}', [StoryController::class, 'apiV1Delete']);
-        });
-
-        Route::prefix('portfolio')->group(function () {
-            Route::post('self/curated.json', [PortfolioController::class, 'storeCurated']);
-            Route::post('self/settings.json', [PortfolioController::class, 'getSettings']);
-            Route::get('account/settings.json', [PortfolioController::class, 'getAccountSettings']);
-            Route::post('self/update-settings.json', [PortfolioController::class, 'storeSettings']);
-            Route::get('{username}/feed', [PortfolioController::class, 'getFeed']);
         });
     });
 });
