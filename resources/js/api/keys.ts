@@ -32,4 +32,6 @@ export const keys = {
   messages: (id: string) => [...keys.all, 'messages', id] as const,
   siteConfig: () => [...keys.all, 'site-config'] as const,
   places: (query: string) => [...keys.all, 'places', query] as const,
+  settings: (section: string) => [...keys.all, 'settings', section] as const,
+  settingsList: (section: string, ...parts: string[]) => [...keys.settings(section), 'list', ...parts] as const,
 }
