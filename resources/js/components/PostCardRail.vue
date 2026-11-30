@@ -6,6 +6,7 @@ import Avatar from '@/components/Avatar.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
+import RichText from '@/components/RichText.vue'
 import { usePostModal } from '@/composables/usePostModal'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
@@ -58,10 +59,19 @@ const replies = computed(() => post.value.reply_count ?? 0)
       {{ pluralize(post.favourites_count, 'like', 'likes') }}
     </p>
 
-    <p v-if="post.content_text" class="mt-1 break-words whitespace-pre-line">
-      <RouterLink :to="profile" class="font-semibold">{{ post.account.acct }}</RouterLink>
-      {{ post.content_text }}
-    </p>
+    <RichText
+      v-if="post.content || post.content_text"
+      :html="post.content"
+      :text="post.content_text"
+      :mentions="post.mentions"
+      :tags="post.tags"
+      :max-lines="2"
+      class="mt-1"
+    >
+      <template #prefix>
+        <RouterLink :to="profile" class="font-semibold">{{ post.account.acct }}</RouterLink>
+      </template>
+    </RichText>
 
     <PostLink v-if="replies > 0" :status="status" :siblings="siblings" class="mt-1 text-mute">
       {{ replies === 1 ? 'View 1 comment' : `View all ${pluralize(replies, 'comment', 'comments')}` }}
