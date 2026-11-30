@@ -1,0 +1,281 @@
+<script setup lang="ts">
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { computed, ref } from 'vue'
+import { keys } from '@/api/keys'
+import { fetchPrivacySettings, makeAccountPrivate, updatePrivacySettings } from '@/api/settings'
+import ChoiceChips from '@/components/Settings/ChoiceChips.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import RadioList from '@/components/Settings/RadioList.vue'
+import SelectInput from '@/components/Settings/SelectInput.vue'
+import SettingsLinkRow from '@/components/Settings/SettingsLinkRow.vue'
+import SettingsLoadError from '@/components/Settings/SettingsLoadError.vue'
+import SettingsPage from '@/components/Settings/SettingsPage.vue'
+import SettingsSection from '@/components/Settings/SettingsSection.vue'
+import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
+import SwitchRow from '@/components/SwitchRow.vue'
+import { useSettingsResource } from '@/composables/useSettings'
+import { getErrorMessage } from '@/lib/http'
+import type { InteractionPolicy, PrivacySettings, PrivateMode } from '@/types/settings'
+
+const POLICY_OPTIONS: { key: InteractionPolicy; label: string }[] = [
+  { key: 'everyone', label: 'Everyone' },
+  { key: 'followers', label: 'Followers' },
+  { key: 'nobody', label: 'Nobody' },
+]
+
+const MODE_OPTIONS: { value: PrivateMode; label: string; hint: string }[] = [
+  { value: 'keep-all', label: 'Keep all followers', hint: 'Everyone who follows you now keeps seeing your posts.' },
+  { value: 'mutual-only', label: 'Keep people you follow back', hint: 'Remove followers you do not follow.' },
+  {
+    value: 'only-followers',
+    label: 'Remove recent followers',
+    hint: 'Remove anyone who followed you in the time you pick.',
+  },
+  { value: 'remove-all', label: 'Remove all followers', hint: 'Everyone will need to request to follow you again.' },
+]
+
+const DURATION_OPTIONS = [
+  { value: '60', label: 'The last hour' },
+  { value: '1440', label: 'The last day' },
+  { value: '10080', label: 'The last week' },
+  { value: '43200', label: 'The last month' },
+  { value: '525600', label: 'The last year' },
+]
+
+const queryClient = useQueryClient()
+const privacy = useSettingsResource({
+  section: 'privacy',
+  fetch: fetchPrivacySettings,
+  update: updatePrivacySettings,
+  invalidateSession: true,
+})
+
+const privateOpen = ref(false)
+const publicOpen = ref(false)
+const mode = ref<PrivateMode | null>('keep-all')
+const duration = ref('1440')
+
+const goPrivate = useMutation({
+  mutationFn: makeAccountPrivate,
+  onSuccess: (data: PrivacySettings) => {
+    queryClient.setQueryData(keys.settings('privacy'), data)
+    queryClient.invalidateQueries({ queryKey: keys.session() })
+    privateOpen.value = false
+  },
+})
+
+const settings = computed(() => privacy.data.value)
+const isPrivate = computed(() => !!settings.value?.is_private)
+
+function onPrivateToggle(value: boolean) {
+  if (value) {
+    mode.value = 'keep-all'
+    goPrivate.reset()
+    privateOpen.value = true
+  } else {
+    publicOpen.value = true
+  }
+}
+
+function confirmPrivate() {
+  if (!mode.value) {
+    return
+  }
+  goPrivate.mutate({
+    mode: mode.value,
+    ...(mode.value === 'only-followers' ? { duration: Number(duration.value) } : {}),
+  })
+}
+
+function confirmPublic() {
+  privacy.save({ is_private: false })
+  publicOpen.value = false
+}
+
+function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: InteractionPolicy) {
+  if (settings.value && settings.value[field] !== value) {
+    privacy.save({ [field]: value })
+  }
+}
+</script>
+
+<template>
+  <SettingsPage page="Privacy" title="Privacy" :status="privacy.status.value">
+    <SettingsSkeleton v-if="privacy.query.isPending.value" :rows="6" />
+    <SettingsLoadError v-else-if="privacy.query.isError.value" @retry="privacy.query.refetch()" />
+
+    <template v-else-if="settings">
+      <SettingsSection title="Account privacy">
+        <SwitchRow
+          :model-value="settings.is_private"
+          label="Private account"
+          hint="New followers need your approval, and only followers see your posts."
+          @update:model-value="onPrivateToggle"
+        />
+      </SettingsSection>
+
+      <SettingsSection title="Discoverability">
+        <SwitchRow
+          :model-value="settings.crawlable && !isPrivate"
+          label="Search engine indexing"
+          :hint="
+            isPrivate
+              ? 'Not available while your account is private.'
+              : 'Let search engines like Google list your profile.'
+          "
+          :disabled="isPrivate"
+          @update:model-value="(value) => privacy.save({ crawlable: value })"
+        />
+        <SwitchRow
+          :model-value="settings.indexable"
+          label="Show posts in search"
+          hint="Your public posts can appear in search results on Pixelfed and other servers."
+          @update:model-value="(value) => privacy.save({ indexable: value })"
+        />
+        <SwitchRow
+          :model-value="settings.is_suggestable && !isPrivate"
+          label="Suggest my account"
+          :hint="
+            isPrivate
+              ? 'Not available while your account is private.'
+              : 'Show your profile in the directory and in suggestions to others.'
+          "
+          :disabled="isPrivate"
+          @update:model-value="(value) => privacy.save({ is_suggestable: value })"
+        />
+      </SettingsSection>
+
+      <SettingsSection title="Messages">
+        <SwitchRow
+          :model-value="settings.public_dm"
+          label="Messages from anyone"
+          hint="When off, only people you follow can message you directly."
+          @update:model-value="(value) => privacy.save({ public_dm: value })"
+        />
+      </SettingsSection>
+
+      <SettingsSection title="Profile">
+        <SwitchRow
+          :model-value="settings.show_profile_follower_count"
+          label="Show follower count"
+          @update:model-value="(value) => privacy.save({ show_profile_follower_count: value })"
+        />
+        <SwitchRow
+          :model-value="settings.show_profile_following_count"
+          label="Show following count"
+          @update:model-value="(value) => privacy.save({ show_profile_following_count: value })"
+        />
+      </SettingsSection>
+
+      <SettingsSection title="Sharing">
+        <SwitchRow
+          :model-value="!settings.disable_embeds"
+          label="Allow embeds"
+          hint="Other websites can embed your posts and profile."
+          @update:model-value="(value) => privacy.save({ disable_embeds: !value })"
+        />
+        <template v-if="!isPrivate">
+          <SwitchRow
+            :model-value="settings.show_atom"
+            label="Atom feed"
+            hint="Publish your public posts as a feed people can follow in a feed reader."
+            @update:model-value="(value) => privacy.save({ show_atom: value })"
+          />
+          <a
+            v-if="settings.show_atom && settings.atom_url"
+            :href="settings.atom_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex min-h-touch items-center truncate text-small font-semibold text-accent"
+          >
+            {{ settings.atom_url }}
+          </a>
+        </template>
+      </SettingsSection>
+
+      <section aria-label="Interactions" class="flex flex-col gap-5">
+        <h3 class="-mb-3 text-small font-semibold text-mute">Interactions</h3>
+
+        <div class="flex flex-col gap-2.5">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-[15px]">Who can feature you</span>
+            <span class="text-caption text-pretty text-mute">
+              People on other servers can add you to featured collections, sometimes called starter packs.
+            </span>
+          </div>
+          <ChoiceChips
+            :model-value="settings.can_feature"
+            :options="POLICY_OPTIONS"
+            label="Who can feature you"
+            @update:model-value="(value) => setPolicy('can_feature', value)"
+          />
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-[15px]">Who can quote your posts</span>
+            <span class="text-caption text-pretty text-mute">
+              The default for public and unlisted posts. Followers-only posts can never be quoted.
+            </span>
+          </div>
+          <ChoiceChips
+            :model-value="settings.can_quote"
+            :options="POLICY_OPTIONS"
+            label="Who can quote your posts"
+            @update:model-value="(value) => setPolicy('can_quote', value)"
+          />
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-[15px]">Who can add your posts to collections</span>
+            <span class="text-caption text-pretty text-mute">
+              Also applies to posts already collected. Unlisted and followers-only posts are never collectable.
+            </span>
+          </div>
+          <ChoiceChips
+            :model-value="settings.can_collect"
+            :options="POLICY_OPTIONS"
+            label="Who can add your posts to collections"
+            @update:model-value="(value) => setPolicy('can_collect', value)"
+          />
+        </div>
+      </section>
+
+      <SettingsSection title="Manage">
+        <SettingsLinkRow label="Muted accounts" :to="{ name: 'settingsMuted' }" />
+        <SettingsLinkRow label="Blocked accounts" :to="{ name: 'settingsBlocked' }" />
+        <SettingsLinkRow label="Blocked servers" :to="{ name: 'settingsDomainBlocks' }" />
+        <SettingsLinkRow label="Featured collections" :to="{ name: 'settingsFeatured' }" />
+        <SettingsLinkRow label="Quotes of your posts" :to="{ name: 'settingsQuotes' }" />
+      </SettingsSection>
+    </template>
+  </SettingsPage>
+
+  <ConfirmModal
+    v-if="privateOpen"
+    title="Make account private"
+    body="Only approved followers will see your posts. What should happen to people who already follow you?"
+    confirm-label="Make private"
+    pending-label="Saving"
+    :pending="goPrivate.isPending.value"
+    :error="goPrivate.isError.value ? getErrorMessage(goPrivate.error.value) : ''"
+    @confirm="confirmPrivate"
+    @close="privateOpen = false"
+  >
+    <RadioList v-model="mode" name="private-mode" :options="MODE_OPTIONS" legend="Existing followers" />
+    <div v-if="mode === 'only-followers'" class="flex flex-col gap-1.5">
+      <label for="private-duration" class="text-small font-semibold text-mute">Remove followers from</label>
+      <SelectInput id="private-duration" v-model="duration" :options="DURATION_OPTIONS" />
+    </div>
+  </ConfirmModal>
+
+  <ConfirmModal
+    v-if="publicOpen"
+    title="Make account public"
+    body="Anyone will be able to see your posts and follow you without approval."
+    confirm-label="Make public"
+    @confirm="confirmPublic"
+    @close="publicOpen = false"
+  />
+</template>
