@@ -10,6 +10,10 @@ use App\Http\Controllers\Api\V1\Admin\DomainBlocksController;
 use App\Http\Controllers\Api\V1\Admin\RegistrationBlocksController;
 use App\Http\Controllers\Api\V1\DomainBlockController;
 use App\Http\Controllers\Api\V1\TagsController;
+use App\Http\Controllers\Api\V1Dot2\Admin\OverviewController as AdminOverviewV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\RolesController as AdminRolesV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\SearchController as AdminSearchV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\SessionController as AdminSessionV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupAdminController as GroupAdminV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupCommentsController as GroupCommentsV1Dot2Controller;
@@ -413,6 +417,21 @@ Route::prefix('api')->group(function () use ($middleware) {
         });
 
         Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->whereNumber('id');
+
+        Route::prefix('admin')->middleware(array_merge($middleware, ['staff']))->group(function () {
+            Route::get('session', [AdminSessionV1Dot2Controller::class, 'show']);
+            Route::get('counts', [AdminSessionV1Dot2Controller::class, 'counts']);
+            Route::get('overview', [AdminOverviewV1Dot2Controller::class, 'show']);
+            Route::put('overview/registration', [AdminOverviewV1Dot2Controller::class, 'registration']);
+            Route::get('search', [AdminSearchV1Dot2Controller::class, 'index'])->middleware('throttle:120,1');
+            Route::get('roles', [AdminRolesV1Dot2Controller::class, 'index']);
+            Route::post('roles', [AdminRolesV1Dot2Controller::class, 'store']);
+            Route::put('roles/{id}', [AdminRolesV1Dot2Controller::class, 'update'])->whereNumber('id');
+            Route::delete('roles/{id}', [AdminRolesV1Dot2Controller::class, 'destroy'])->whereNumber('id');
+            Route::get('roles/{id}/members', [AdminRolesV1Dot2Controller::class, 'members'])->whereNumber('id');
+            Route::post('roles/{id}/members', [AdminRolesV1Dot2Controller::class, 'addMember'])->whereNumber('id');
+            Route::delete('roles/{id}/members/{userId}', [AdminRolesV1Dot2Controller::class, 'removeMember'])->whereNumber(['id', 'userId']);
+        });
 
         Route::prefix('groups')->middleware($middleware)->group(function () {
             Route::get('config', [GroupsV1Dot2Controller::class, 'config']);
