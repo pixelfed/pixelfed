@@ -22,6 +22,8 @@ class GroupApiService
 
     const MODERATOR_ROLES = ['founder', 'admin', 'moderator'];
 
+    const ADMIN_ROLES = ['founder', 'admin'];
+
     public static function key(string $name): string
     {
         return self::CACHE_KEY.$name;
@@ -151,6 +153,7 @@ class GroupApiService
             'can_post' => $joined && (bool) ($limits['can_post'] ?? true),
             'can_comment' => $joined && (bool) ($limits['can_comment'] ?? true),
             'can_moderate' => in_array($role, self::MODERATOR_ROLES, true),
+            'can_manage' => in_array($role, self::ADMIN_ROLES, true),
         ];
     }
 
