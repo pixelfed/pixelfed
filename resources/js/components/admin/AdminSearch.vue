@@ -1,0 +1,252 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter, type RouteLocationRaw } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import { useAdminSearch, useAdminSession } from '@/composables/useAdmin'
+import { useModalStack } from '@/composables/useModalStack'
+import { resolveNav } from '@/utils/admin'
+import type { IconName } from '@/utils/ionicons'
+
+interface Result {
+  id: string
+  group: string
+  label: string
+  sub?: string
+  icon?: IconName
+  avatar?: string | null
+  thumb?: string | null
+  to?: RouteLocationRaw
+  href?: string
+}
+
+const emit = defineEmits<{
+  close: []
+}>()
+
+const router = useRouter()
+const stack = useModalStack()
+const { session } = useAdminSession()
+
+const input = ref<HTMLInputElement | null>(null)
+const term = ref('')
+const query = ref('')
+const active = ref(0)
+let timer: ReturnType<typeof setTimeout> | undefined
+let restore: HTMLElement | null = null
+
+const search = useAdminSearch(query)
+
+watch(term, (value) => {
+  clearTimeout(timer)
+  active.value = 0
+  timer = setTimeout(() => {
+    query.value = value.trim()
+  }, 200)
+})
+
+const pages = computed<Result[]>(() => {
+  if (!session.value) {
+    return []
+  }
+  const needle = term.value.trim().toLowerCase()
+  return resolveNav(session.value)
+    .flatMap((section) => section.items.map((item) => ({ item, section: section.label })))
+    .filter(({ item, section }) => !needle || `${item.label} ${section}`.toLowerCase().includes(needle))
+    .map(({ item, section }) => ({
+      id: `page-${item.key}`,
+      group: 'Pages',
+      label: item.label,
+      sub: section || undefined,
+      icon: item.icon,
+      to: item.route ? { name: item.route } : undefined,
+      href: item.href ?? undefined,
+    }))
+})
+
+const remote = computed<Result[]>(() => {
+  const data = query.value ? search.data.value : undefined
+  if (!data || !session.value) {
+    return []
+  }
+  const admin = session.value.is_admin
+  return [
+    ...data.accounts.map((account) => ({
+      id: `account-${account.id}`,
+      group: 'People',
+      label: account.display_name || account.acct,
+      sub: `@${account.acct}`,
+      avatar: account.avatar,
+      href: admin ? `/i/admin/profiles/edit/${account.id}` : undefined,
+      to: admin ? undefined : `/@${account.acct}`,
+    })),
+    ...data.posts.map((post) => ({
+      id: `post-${post.id}`,
+      group: 'Posts',
+      label: post.text || 'Post without a caption',
+      sub: `@${post.acct}`,
+      thumb: post.preview,
+      href: admin ? `/i/admin/statuses/show/${post.id}` : (post.url ?? undefined),
+    })),
+    ...(admin
+      ? data.servers.map((server) => ({
+          id: `server-${server.id}`,
+          group: 'Servers',
+          label: server.domain,
+          sub: [server.software, server.user_count ? `${server.user_count} people` : ''].filter(Boolean).join(' · '),
+          icon: 'earth-outline' as IconName,
+          href: `/i/admin/instances/show/${server.id}`,
+        }))
+      : []),
+  ]
+})
+
+const results = computed<Result[]>(() => [...pages.value, ...remote.value].filter((r) => r.to || r.href))
+const groups = computed(() => {
+  const out: { name: string; items: { result: Result; index: number }[] }[] = []
+  results.value.forEach((result, index) => {
+    const group = out.find((entry) => entry.name === result.group)
+    if (group) {
+      group.items.push({ result, index })
+    } else {
+      out.push({ name: result.group, items: [{ result, index }] })
+    }
+  })
+  return out
+})
+const searching = computed(() => !!query.value && search.isFetching.value)
+const empty = computed(() => !!term.value.trim() && !searching.value && results.value.length === 0)
+
+function go(result: Result) {
+  emit('close')
+  if (result.to) {
+    router.push(result.to)
+  } else if (result.href) {
+    window.location.assign(result.href)
+  }
+}
+
+function onKeydown(event: KeyboardEvent) {
+  const total = results.value.length
+  if (event.key === 'ArrowDown' && total) {
+    event.preventDefault()
+    active.value = (active.value + 1) % total
+  } else if (event.key === 'ArrowUp' && total) {
+    event.preventDefault()
+    active.value = (active.value - 1 + total) % total
+  } else if (event.key === 'Enter') {
+    const result = results.value[active.value]
+    if (result) {
+      event.preventDefault()
+      go(result)
+    }
+  }
+}
+
+function onWindowKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && stack.isTop()) {
+    emit('close')
+  }
+}
+
+watch(active, async (index) => {
+  await nextTick()
+  document.getElementById(`admin-search-${index}`)?.scrollIntoView({ block: 'nearest' })
+})
+
+onMounted(() => {
+  restore = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  stack.push()
+  window.addEventListener('keydown', onWindowKeydown)
+  input.value?.focus()
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  window.removeEventListener('keydown', onWindowKeydown)
+  stack.pop()
+  restore?.focus()
+})
+</script>
+
+<template>
+  <Teleport to="body">
+    <div class="fixed inset-0 z-50 flex justify-center bg-black/50 px-4 pt-[10vh] text-ink" @click.self="emit('close')">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search the admin"
+        class="flex max-h-[70vh] w-full max-w-[640px] flex-col self-start overflow-hidden rounded-tile bg-surface shadow-dock"
+      >
+        <div class="flex h-16 shrink-0 items-center gap-3 border-b border-line px-5">
+          <AppIcon name="search-outline" :size="20" class="text-mute" />
+          <input
+            ref="input"
+            v-model="term"
+            type="text"
+            enterkeyhint="go"
+            autocomplete="off"
+            spellcheck="false"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="admin-search-results"
+            :aria-expanded="results.length > 0"
+            :aria-activedescendant="results.length ? `admin-search-${active}` : undefined"
+            placeholder="Search people, posts, servers and pages"
+            class="h-full min-w-0 flex-1 bg-transparent text-body-lg outline-none placeholder:text-mute"
+            @keydown="onKeydown"
+          />
+          <button
+            type="button"
+            aria-label="Close search"
+            class="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-tile"
+            @click="emit('close')"
+          >
+            <AppIcon name="close-outline" :size="22" />
+          </button>
+        </div>
+
+        <div id="admin-search-results" role="listbox" aria-label="Results" class="min-h-0 flex-1 overflow-y-auto p-2">
+          <div v-for="group in groups" :key="group.name" role="group" :aria-label="group.name" class="pb-1">
+            <div class="px-3 pt-2 pb-1 text-micro font-semibold tracking-[0.06em] text-mute uppercase">
+              {{ group.name }}
+            </div>
+            <div
+              v-for="{ result, index } in group.items"
+              :id="`admin-search-${index}`"
+              :key="result.id"
+              role="option"
+              :aria-selected="index === active"
+              class="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 aria-selected:bg-tile"
+              @mousemove="active = index"
+              @click="go(result)"
+            >
+              <Avatar v-if="result.avatar !== undefined" :src="result.avatar" :name="result.label" :size="32" />
+              <img
+                v-else-if="result.thumb"
+                :src="result.thumb"
+                alt=""
+                class="size-8 shrink-0 rounded-lg bg-tile object-cover"
+              />
+              <span v-else class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-tile">
+                <AppIcon :name="result.icon ?? 'document-text-outline'" :size="18" />
+              </span>
+              <span class="flex min-w-0 flex-1 flex-col">
+                <span class="truncate text-[15px] font-semibold">{{ result.label }}</span>
+                <span v-if="result.sub" class="truncate text-caption text-mute">{{ result.sub }}</span>
+              </span>
+            </div>
+          </div>
+          <p v-if="searching && !remote.length" class="px-3 py-4 text-small text-mute">Searching</p>
+          <p v-if="empty" class="px-3 py-4 text-small text-mute">Nothing matches “{{ term.trim() }}”.</p>
+        </div>
+
+        <div class="flex shrink-0 gap-4 border-t border-line px-5 py-3 text-caption text-mute">
+          <span>↑ ↓ to move</span>
+          <span>Enter to open</span>
+          <span>Esc to close</span>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>
