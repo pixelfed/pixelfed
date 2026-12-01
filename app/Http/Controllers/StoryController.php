@@ -142,7 +142,7 @@ class StoryController extends StoryComposeController
                     'view_count' => ($authed == $s->profile_id) ? ($s->view_count ?? 0) : null,
                     'seen' => $seen,
                     'progress' => $seen ? 100 : 0,
-                    'can_reply' => (bool) $s->can_reply,
+                    'can_reply' => (bool) $s->can_reply && StoryService::repliesEnabled(),
                     'can_react' => (bool) $s->can_react,
                 ];
 
