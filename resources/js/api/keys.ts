@@ -95,4 +95,13 @@ export const keys = {
   adminSignups: () => [...keys.admin(), 'signups'] as const,
   adminSignupList: (type: string, status: string, q: string) =>
     [...keys.adminSignups(), 'list', type, status, q] as const,
+  adminPosts: () => [...keys.admin(), 'posts'] as const,
+  adminPostList: (filter: string, q: string) => [...keys.adminPosts(), 'list', filter, q] as const,
+  adminPost: (id: string) => [...keys.adminPosts(), 'detail', id] as const,
+  adminHashtags: () => [...keys.admin(), 'hashtags'] as const,
+  adminHashtagList: (filter: string, sort: string, q: string, page: number) =>
+    [...keys.adminHashtags(), 'list', filter, sort, q, page] as const,
+  adminEmoji: () => [...keys.admin(), 'emoji'] as const,
+  adminEmojiList: (filter: string, category: string, q: string, page: number) =>
+    [...keys.adminEmoji(), 'list', filter, category, q, page] as const,
 }
