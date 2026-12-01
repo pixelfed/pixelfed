@@ -2,11 +2,17 @@ import type {
   AdminArea,
   AdminCountKey,
   AdminSession,
+  Application,
+  ApplicationStatus,
   AutospamSignal,
   MemberCapability,
   ReportAction,
   ReportKind,
   ReportSource,
+  SignupExpiry,
+  SignupMatchType,
+  SignupRule,
+  SignupRuleType,
   StaffArea,
   UserAction,
   UserStatus,
@@ -80,7 +86,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: 'Onboarding',
         icon: 'person-add-outline',
         area: 'onboarding',
-        legacy: '/i/admin/curated-onboarding/home',
+        route: 'adminOnboarding',
         count: 'onboarding',
       },
       {
@@ -88,7 +94,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: 'Signup protection',
         icon: 'lock-closed-outline',
         area: 'signups',
-        legacy: '/i/admin/registration-blocks',
+        route: 'adminSignups',
       },
     ],
   },
@@ -538,5 +544,68 @@ export function userActionCopy(action: UserAction, username: string): UserAction
         body: `Deletes ${who} and blocks both the username and the IP address they joined from. This cannot be undone.`,
         danger: true,
       }
+  }
+}
+
+export const SIGNUP_EXPIRY_OPTIONS: { key: SignupExpiry; label: string }[] = [
+  { key: 'never', label: 'Never' },
+  { key: '1h', label: 'In 1 hour' },
+  { key: '24h', label: 'In 24 hours' },
+  { key: '7d', label: 'In 7 days' },
+  { key: '30d', label: 'In 30 days' },
+  { key: '90d', label: 'In 90 days' },
+]
+
+export const SIGNUP_RULE_FIELDS: Record<SignupRuleType, { placeholder: string; hint: string }> = {
+  ip: { placeholder: '203.0.113.7\n198.51.100.0/24', hint: 'An IP address or a range in CIDR form.' },
+  email: { placeholder: 'someone@example.com', hint: 'Plus addresses and dots in Gmail addresses are matched too.' },
+  email_domain: { placeholder: 'example.com', hint: 'Subdomains are matched too.' },
+  username: { placeholder: 'promo', hint: 'Dots, dashes and underscores in usernames are ignored.' },
+  asn: { placeholder: 'AS9009', hint: 'A network number, with or without AS in front.' },
+  country: { placeholder: 'RU', hint: 'A two letter country code.' },
+}
+
+export const SIGNUP_MATCH_HINTS: Record<SignupMatchType, string> = {
+  exact: '',
+  wildcard: 'Use * for any text and ? for one character. *promo* matches any name with promo in it.',
+  regex: 'A regular expression without the slashes. Matching ignores case.',
+}
+
+export function signupRuleMatch(rule: Pick<SignupRule, 'type' | 'match_type' | 'pattern' | 'label'>): string {
+  if (rule.type === 'asn') {
+    return rule.label ? `AS${rule.pattern} ${rule.label}` : `AS${rule.pattern}`
+  }
+  if (rule.type === 'country') {
+    return rule.label ? `${rule.label} (${rule.pattern})` : rule.pattern
+  }
+  if (rule.match_type === 'regex') {
+    return `/${rule.pattern}/`
+  }
+  return rule.pattern
+}
+
+export function formatWait(seconds: number | null | undefined): string {
+  if (seconds == null) {
+    return 'None yet'
+  }
+  if (seconds < 3600) {
+    return `${Math.max(1, Math.round(seconds / 60))}m`
+  }
+  if (seconds < 172800) {
+    return `${Math.round(seconds / 3600)}h`
+  }
+  return `${Math.round(seconds / 86400)}d`
+}
+
+export function applicationInTab(status: ApplicationStatus, application: Pick<Application, 'state'>): boolean {
+  switch (status) {
+    case 'open':
+      return application.state === 'waiting' || application.state === 'replied'
+    case 'asked':
+      return application.state === 'asked'
+    case 'decided':
+      return application.state === 'approved' || application.state === 'rejected'
+    default:
+      return application.state === 'unverified'
   }
 }
