@@ -37,6 +37,8 @@ use App\Observers\UserObserver;
 use App\Policies\CustomFilterPolicy;
 use App\Services\AccountService;
 use App\Services\ConfigCacheService;
+use App\Services\OauthAppService;
+use App\Services\QueueMetricsService;
 use App\Services\RemoteActorRefresher;
 use App\Services\UserOidcService;
 use App\Util\Localization\EmptyStrippingFileLoader;
@@ -47,16 +49,22 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Horizon\Horizon;
+use Laravel\Passport\Client;
+use Laravel\Passport\Events\AccessTokenCreated;
 use Laravel\Passport\Passport;
 use Laravel\Pulse\Facades\Pulse;
+use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -114,6 +122,17 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(Login::class, AuthLogin::class);
         Event::listen(Failed::class, LogFailedLogin::class);
+        Event::listen(AccessTokenCreated::class, fn (AccessTokenCreated $event) => OauthAppService::recordToken($event->tokenId, $event->clientId));
+
+        Queue::after(fn (JobProcessed $event) => QueueMetricsService::record($event->job->getQueue(), false));
+        Queue::failing(fn (JobFailed $event) => QueueMetricsService::record($event->job->getQueue(), true));
+
+        Passport::clientModel()::created(function (Client $client) {
+            try {
+                OauthAppService::attach($client);
+            } catch (Throwable) {
+            }
+        });
 
         Gate::define('viewPulse', function (User $user) {
             // is_admin is cast to bool on the User model, so a strict `=== 1`
