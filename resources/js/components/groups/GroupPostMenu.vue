@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import GroupReportModal from '@/components/groups/GroupReportModal.vue'
 import IconButton from '@/components/IconButton.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useDeleteGroupPost } from '@/composables/useGroups'
@@ -15,10 +16,12 @@ const props = withDefaults(
   defineProps<{
     post: GroupPost
     canModerate?: boolean
+    canReport?: boolean
     detail?: boolean
   }>(),
   {
     canModerate: false,
+    canReport: false,
     detail: false,
   },
 )
@@ -30,7 +33,9 @@ const remove = useDeleteGroupPost()
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const copied = ref(false)
 const confirming = ref(false)
+const reporting = ref(false)
 
+const isAuthor = computed(() => user.value?.id === props.post.account.id)
 const canDelete = computed(
   () => user.value?.id === props.post.account.id || props.canModerate || !!user.value?.is_admin,
 )
@@ -81,10 +86,21 @@ function onDelete() {
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}
     </DropdownItem>
+    <DropdownItem v-if="canReport && !isAuthor" icon="flag-outline" divided @select="reporting = true">
+      Report post
+    </DropdownItem>
     <DropdownItem v-if="canDelete" icon="trash-outline" tone="danger" divided @select="confirming = true">
       Delete
     </DropdownItem>
   </DropdownMenu>
+
+  <GroupReportModal
+    v-if="reporting"
+    :group-id="post.group_id"
+    item-type="post"
+    :item-id="post.id"
+    @close="reporting = false"
+  />
 
   <ConfirmModal
     v-if="confirming"

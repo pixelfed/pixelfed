@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupCover from '@/components/groups/GroupCover.vue'
+import GroupInviteModal from '@/components/groups/GroupInviteModal.vue'
 import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
 import GroupPills from '@/components/groups/GroupPills.vue'
 import IconButton from '@/components/IconButton.vue'
 import { useLayout } from '@/composables/useLayout'
 import type { Group } from '@/types/groups'
 import { pluralize } from '@/utils/format'
-import { GROUP_TABS, groupRoute, membershipLabel, type GroupTab } from '@/utils/groups'
+import { GROUP_TABS, groupRoute, groupSettingsRoute, membershipLabel, type GroupTab } from '@/utils/groups'
 
 const props = defineProps<{
   group: Group
@@ -20,6 +22,7 @@ const props = defineProps<{
 const { active } = useLayout()
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const copied = ref(false)
+const inviting = ref(false)
 
 const meta = computed(() =>
   [`${membershipLabel(props.group.membership)} group`, pluralize(props.group.member_count, 'member', 'members')].join(
@@ -73,8 +76,22 @@ async function copyLink() {
 
       <div class="flex items-center gap-2" :class="active === 'dock' ? 'w-full' : ''">
         <div :class="active === 'dock' ? 'flex flex-1 [&>*]:flex-1' : 'flex'">
-          <GroupJoinButton :group="group" :block="active === 'dock'" />
+          <GroupJoinButton
+            :group="group"
+            :block="active === 'dock'"
+            :tone="group.self?.is_member ? 'outline' : 'solid'"
+          />
         </div>
+        <button
+          v-if="group.self?.is_member"
+          type="button"
+          class="inline-flex h-touch shrink-0 items-center justify-center gap-1.5 rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+          :class="active === 'dock' ? 'flex-1' : ''"
+          @click="inviting = true"
+        >
+          <AppIcon name="person-add-outline" :size="18" />
+          Invite
+        </button>
         <DropdownMenu ref="dropdown" label="Group options" :title="group.name">
           <template #trigger="{ toggle, expanded }">
             <IconButton
@@ -87,6 +104,13 @@ async function copyLink() {
               @click="toggle"
             />
           </template>
+          <DropdownItem
+            v-if="group.self?.can_moderate"
+            icon="settings-outline"
+            :to="groupSettingsRoute(group.id, group.self.can_manage ? 'general' : 'reports')"
+          >
+            Manage group
+          </DropdownItem>
           <DropdownItem icon="link-outline" keep-open @select="copyLink">
             {{ copied ? 'Link copied' : 'Copy link' }}
           </DropdownItem>
@@ -98,5 +122,7 @@ async function copyLink() {
     </header>
 
     <GroupPills label="Group sections" :items="tabs" />
+
+    <GroupInviteModal v-if="inviting" :group="group" @close="inviting = false" />
   </div>
 </template>

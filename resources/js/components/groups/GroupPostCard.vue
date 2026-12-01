@@ -29,6 +29,7 @@ const props = withDefaults(
 
 const like = useGroupPostLike()
 const shared = ref(false)
+const revealed = ref(false)
 
 const postRoute = computed(() => groupPostRoute(props.post.group_id, props.post.id))
 const profileRoute = computed(() => ({ name: 'profile', params: { username: props.post.account.acct } }))
@@ -98,7 +99,7 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
         </span>
       </div>
 
-      <GroupPostMenu :post="post" :can-moderate="canModerate" :detail="detail" />
+      <GroupPostMenu :post="post" :can-moderate="canModerate" :can-report="canInteract" :detail="detail" />
     </header>
 
     <RichText
@@ -109,8 +110,26 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
       class="text-[15px] leading-[1.45]"
     />
 
+    <div
+      v-if="post.media_attachments.length && post.sensitive && !revealed"
+      class="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-2xl bg-tile px-6 text-center"
+    >
+      <AppIcon name="eye-off-outline" :size="26" class="text-ink-soft" />
+      <span class="font-semibold">Sensitive content</span>
+      <span class="max-w-[300px] text-small text-pretty text-mute">
+        {{ post.spoiler_text || 'The group moderators marked this post as sensitive.' }}
+      </span>
+      <button
+        type="button"
+        class="mt-1 inline-flex h-9 items-center rounded-full border-[1.5px] border-ink px-4 text-[14px] font-semibold"
+        @click="revealed = true"
+      >
+        Show
+      </button>
+    </div>
+
     <GroupPostMedia
-      v-if="post.media_attachments.length"
+      v-else-if="post.media_attachments.length"
       :media="post.media_attachments"
       :to="detail ? null : postRoute"
       :full="detail"

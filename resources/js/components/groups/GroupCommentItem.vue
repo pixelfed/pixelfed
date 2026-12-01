@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import GroupReportModal from '@/components/groups/GroupReportModal.vue'
 import RichText from '@/components/RichText.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useDeleteGroupComment, useGroupCommentLike, useGroupComments } from '@/composables/useGroups'
@@ -34,6 +35,7 @@ const remove = useDeleteGroupComment(() => props.groupId)
 
 const expanded = ref(false)
 const confirming = ref(false)
+const reporting = ref(false)
 
 const isRoot = computed(() => !props.comment.in_reply_to_id)
 const replies = useGroupComments(
@@ -102,6 +104,14 @@ function reply() {
         <span v-if="comment.favourites_count > 0">{{ pluralize(comment.favourites_count, 'like', 'likes') }}</span>
         <button v-if="canInteract" type="button" class="min-h-7 font-semibold" @click="reply">Reply</button>
         <button v-if="canDelete" type="button" class="min-h-7 font-semibold" @click="confirming = true">Delete</button>
+        <button
+          v-else-if="canInteract && user?.id !== comment.account.id"
+          type="button"
+          class="min-h-7 font-semibold"
+          @click="reporting = true"
+        >
+          Report
+        </button>
       </div>
 
       <button
@@ -138,6 +148,14 @@ function reply() {
       </div>
     </div>
   </div>
+
+  <GroupReportModal
+    v-if="reporting"
+    :group-id="groupId"
+    item-type="comment"
+    :item-id="comment.id"
+    @close="reporting = false"
+  />
 
   <ConfirmModal
     v-if="confirming"

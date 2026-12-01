@@ -3,7 +3,7 @@ import type { RouteLocationRaw } from 'vue-router'
 
 defineProps<{
   label: string
-  items: { key: string; label: string; to: RouteLocationRaw; active: boolean }[]
+  items: { key: string; label: string; to: RouteLocationRaw; active: boolean; badge?: number }[]
 }>()
 </script>
 
@@ -17,9 +17,16 @@ defineProps<{
       :key="item.key"
       :to="item.to"
       :aria-current="item.active ? 'page' : undefined"
-      class="flex h-10 shrink-0 items-center rounded-full px-[18px] text-label text-mute hover:text-ink aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-[0_1px_3px_rgb(0_0_0/0.08)] dark:aria-[current=page]:bg-screen"
+      class="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-[18px] text-label text-mute hover:text-ink aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-[0_1px_3px_rgb(0_0_0/0.08)] dark:aria-[current=page]:bg-screen"
     >
       {{ item.label }}
+      <span
+        v-if="item.badge"
+        class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-like px-1.5 text-micro font-bold text-white"
+      >
+        {{ item.badge > 99 ? '99+' : item.badge }}
+        <span class="sr-only">new</span>
+      </span>
     </RouterLink>
   </nav>
 </template>
