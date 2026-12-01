@@ -10,6 +10,7 @@ use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\RegistrationIpGuard;
 use App\Http\Middleware\RestrictedAccess;
 use App\Http\Middleware\Staff;
+use App\Http\Middleware\SuspendedAccount;
 use App\Services\PendingLoginService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -94,6 +95,7 @@ return Application::configure(basePath: dirname(__DIR__))
             SubstituteBindings::class,
             CreateFreshApiToken::class,
             'restricted',
+            SuspendedAccount::class,
         ]);
 
         $middleware->group('oauth-web', [
@@ -112,6 +114,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'throttle:api',
             'bindings',
             GrantFirstPartyToken::class,
+            SuspendedAccount::class,
         ]);
 
         $middleware->preventRequestForgery(except: [
