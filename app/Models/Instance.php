@@ -39,6 +39,7 @@ use Illuminate\Support\Carbon;
  * @property int $delivery_failures
  * @property Carbon|null $delivery_down_since
  * @property Carbon|null $delivery_failed_at
+ * @property Carbon|null $last_seen_at
  * @property string|null $block_sync_url
  * @property-read Collection<int, Media> $media
  * @property-read int|null $media_count
@@ -105,6 +106,7 @@ class Instance extends Model
             'delivery_down_since' => 'datetime',
             'delivery_failed_at' => 'datetime',
             'nodeinfo_next_after' => 'datetime',
+            'last_seen_at' => 'datetime',
         ];
     }
 
