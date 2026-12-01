@@ -1,5 +1,6 @@
 import 'axios'
 import 'vue-router'
+import type { AdminArea } from '@/types/admin'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -17,5 +18,7 @@ declare module 'vue-router' {
     guestLanding?: boolean
     guestStandalone?: boolean
     full?: boolean
+    admin?: boolean
+    adminArea?: AdminArea
   }
 }
