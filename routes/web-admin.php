@@ -98,9 +98,12 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::get('settings/storage', [AdminController::class, 'settingsStorage'])->name('admin.settings.storage');
     Route::get('settings/system', [AdminController::class, 'settingsSystem'])->name('admin.settings.system');
 
-    Route::get('instances', [AdminController::class, 'instances'])->name('admin.instances');
+    Route::get('delivery', [AdminWebController::class, 'index'])->middleware('staff:delivery')->name('admin.delivery');
+    Route::get('servers', [AdminWebController::class, 'index'])->middleware('staff:servers')->name('admin.servers');
+    Route::get('servers/{domain}', [AdminWebController::class, 'index'])->middleware('staff:servers')->where('domain', '[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+')->name('admin.servers.show');
+    Route::redirect('instances', '/i/admin/servers')->name('admin.instances');
     Route::post('instances', [AdminController::class, 'instanceScan']);
-    Route::get('instances/show/{id}', [AdminController::class, 'instanceShow']);
+    Route::get('instances/show/{id}', [AdminWebController::class, 'server'])->middleware('staff:servers')->whereNumber('id');
     Route::post('instances/edit/{id}', [AdminController::class, 'instanceEdit']);
     Route::get('apps/home', [AdminController::class, 'appsHome'])->name('admin.apps');
     Route::get('hashtags', [AdminWebController::class, 'index'])->middleware('staff:hashtags')->name('admin.hashtags.index');
@@ -136,7 +139,8 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::post('custom-emoji/delete/{id}', [AdminController::class, 'customEmojiDelete']);
     Route::get('custom-emoji/duplicates/{id}', [AdminController::class, 'customEmojiShowDuplicates']);
 
-    Route::get('directory/home', [AdminController::class, 'directoryHome'])->name('admin.directory');
+    Route::get('directory', [AdminWebController::class, 'index'])->middleware('staff:directory')->name('admin.directory.index');
+    Route::redirect('directory/home', '/i/admin/directory')->name('admin.directory');
 
     Route::get('autospam/home', [AdminController::class, 'autospamHome'])->name('admin.autospam.legacy');
 
