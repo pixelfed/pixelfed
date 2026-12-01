@@ -22,11 +22,16 @@ class DirectMessageService
 {
     public function canUseDirectMessages(User $user): bool
     {
-        if ($user->has_roles && ! UserRoleService::can('can-direct-message', $user->id)) {
+        if ($user->has_roles && MemberRoleService::assignedSlug($user) === null && ! UserRoleService::can('can-direct-message', $user->id)) {
             return false;
         }
 
         return true;
+    }
+
+    public function canSendDirectMessages(User $user): bool
+    {
+        return $this->canUseDirectMessages($user) && ! UserRoleService::denies($user, 'can-direct-message');
     }
 
     /**
