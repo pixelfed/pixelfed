@@ -1,7 +1,10 @@
 import { deleteJson, getJson, patchJson, postJson, putJson } from '@/lib/http'
 import type {
   AdminCounts,
+  AdminEmoji,
+  AdminHashtag,
   AdminOverview,
+  AdminPostDetail,
   AdminSearchResults,
   AdminSession,
   AdminUserDetail,
@@ -19,13 +22,23 @@ import type {
   AutospamStats,
   AutospamStatus,
   ContactMessage,
+  EmojiFilter,
+  EmojiPage,
+  HashtagFilter,
+  HashtagFlags,
+  HashtagSort,
+  HashtagsPage,
   MessagesPage,
   MemberCapability,
   MemberRole,
   MemberRoleSlug,
   MessageStatus,
   OnboardingTemplate,
+  PostAction,
+  PostFilter,
+  PostsPage,
   RegistrationMode,
+  RemoteEmojiList,
   ReportAction,
   ReportActionResult,
   ReportDetail,
@@ -285,4 +298,77 @@ export function signupExportUrl(format: 'json' | 'csv'): string {
 
 export function importSignupRules(input: SignupImportInput): Promise<SignupImportResult> {
   return postJson<SignupImportResult>(`${BASE}/signups/import`, input)
+}
+
+export function fetchPosts(filter: PostFilter, q: string, maxId: string | null): Promise<PostsPage> {
+  return getJson<PostsPage>(`${BASE}/posts`, {
+    params: { filter, ...(q ? { q } : {}), ...(maxId ? { max_id: maxId } : {}) },
+  })
+}
+
+export function fetchPost(id: string): Promise<AdminPostDetail> {
+  return getJson<AdminPostDetail>(`${BASE}/posts/${id}`)
+}
+
+export function actOnPost(id: string, action: PostAction): Promise<AdminPostDetail | { deleted: true; id: string }> {
+  return postJson(`${BASE}/posts/${id}/action`, { action })
+}
+
+export function fetchHashtags(
+  filter: HashtagFilter,
+  sort: HashtagSort,
+  q: string,
+  page: number,
+): Promise<HashtagsPage> {
+  return getJson<HashtagsPage>(`${BASE}/hashtags`, { params: { filter, sort, page, ...(q ? { q } : {}) } })
+}
+
+export function updateHashtag(id: string, flags: HashtagFlags): Promise<AdminHashtag> {
+  return patchJson<AdminHashtag>(`${BASE}/hashtags/${id}`, flags)
+}
+
+export function fetchEmoji(filter: EmojiFilter, category: string | null, q: string, page: number): Promise<EmojiPage> {
+  return getJson<EmojiPage>(`${BASE}/emoji`, {
+    params: { filter, page, ...(category ? { category } : {}), ...(q ? { q } : {}) },
+  })
+}
+
+export function uploadEmoji(input: { shortcode: string; category: string; file: File }): Promise<AdminEmoji> {
+  const form = new FormData()
+  form.append('shortcode', input.shortcode)
+  form.append('category', input.category)
+  form.append('file', input.file)
+  return postJson<AdminEmoji>(`${BASE}/emoji`, form)
+}
+
+export function updateEmoji(
+  id: string,
+  input: { shortcode?: string; category?: string | null; enabled?: boolean },
+): Promise<AdminEmoji> {
+  return patchJson<AdminEmoji>(`${BASE}/emoji/${id}`, input)
+}
+
+export function deleteEmoji(id: string): Promise<{ deleted: boolean }> {
+  return deleteJson<{ deleted: boolean }>(`${BASE}/emoji/${id}`)
+}
+
+export function copyEmoji(id: string, shortcode?: string): Promise<AdminEmoji> {
+  return postJson<AdminEmoji>(`${BASE}/emoji/${id}/copy`, shortcode ? { shortcode } : {})
+}
+
+export function browseRemoteEmoji(domain: string): Promise<RemoteEmojiList> {
+  return postJson<RemoteEmojiList>(`${BASE}/emoji/browse`, { domain })
+}
+
+export function importRemoteEmoji(input: {
+  domain: string
+  shortcodes: string[]
+  category: string
+  keep_categories: boolean
+}): Promise<{ added: number; skipped: { shortcode: string; reason: string }[] }> {
+  return postJson(`${BASE}/emoji/import`, input)
+}
+
+export function updateEmojiSettings(enabled: boolean): Promise<{ enabled: boolean }> {
+  return putJson<{ enabled: boolean }>(`${BASE}/emoji/settings`, { enabled })
 }
