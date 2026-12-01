@@ -85,4 +85,7 @@ export const keys = {
   adminMessages: () => [...keys.admin(), 'messages'] as const,
   adminMessageList: (status: string) => [...keys.adminMessages(), 'list', status] as const,
   adminMessage: (id: string) => [...keys.adminMessages(), 'detail', id] as const,
+  adminUsers: () => [...keys.admin(), 'users'] as const,
+  adminUserList: (filter: string, q: string, page: number) => [...keys.adminUsers(), 'list', filter, q, page] as const,
+  adminUser: (id: string) => [...keys.adminUsers(), 'detail', id] as const,
 }
