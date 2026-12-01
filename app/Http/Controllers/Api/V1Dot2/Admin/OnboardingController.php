@@ -1,0 +1,309 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1Dot2\Admin;
+
+use App\Mail\CuratedRegisterAcceptUser;
+use App\Mail\CuratedRegisterRejectUser;
+use App\Mail\CuratedRegisterRequestDetailsFromUser;
+use App\Models\CuratedRegister;
+use App\Models\CuratedRegisterActivity;
+use App\Models\CuratedRegisterTemplate;
+use App\Models\Profile;
+use App\Models\User;
+use App\Services\Admin\AdminOverviewService;
+use App\Services\Admin\AdminPresenter;
+use App\Services\IpDataService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Throwable;
+
+class OnboardingController extends AdminApiController
+{
+    public const STATUSES = ['open', 'asked', 'decided', 'unverified'];
+
+    private const PER_PAGE = 20;
+
+    private const STATS_KEY = 'pf:admin:onboarding:stats:v1';
+
+    public function index(Request $request): JsonResponse
+    {
+        $this->staff($request, 'onboarding');
+
+        $data = $request->validate([
+            'status' => ['sometimes', Rule::in(self::STATUSES)],
+            'page' => 'sometimes|integer|min:1|max:4000',
+        ]);
+
+        $status = $data['status'] ?? 'open';
+        $page = (int) ($data['page'] ?? 1);
+
+        $items = $this->scoped($status)
+            ->when($status === 'decided', fn ($q) => $q->orderByDesc('action_taken_at'), fn ($q) => $q->orderBy('id'))
+            ->offset(($page - 1) * self::PER_PAGE)
+            ->limit(self::PER_PAGE + 1)
+            ->get();
+
+        $hasMore = $items->count() > self::PER_PAGE;
+
+        return $this->json([
+            'data' => $items->take(self::PER_PAGE)->map(fn (CuratedRegister $record) => $this->row($record))->values()->all(),
+            'meta' => [
+                'page' => $page,
+                'per_page' => self::PER_PAGE,
+                'has_more' => $hasMore,
+            ],
+            'stats' => $this->stats(),
+        ]);
+    }
+
+    public function show(Request $request, $id): JsonResponse
+    {
+        $this->staff($request, 'onboarding');
+
+        return $this->json($this->detail(CuratedRegister::query()->findOrFail((int) $id)));
+    }
+
+    public function approve(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'onboarding', true);
+        $record = $this->openRecord($id);
+
+        $taken = User::withTrashed()->where('username', $record->username)->exists()
+            || Profile::withTrashed()->whereNull('domain')->where('username', $record->username)->exists();
+        $emailUsed = User::withTrashed()->where('email', $record->email)->exists();
+
+        if ($taken && ! $emailUsed) {
+            return $this->json(['message' => 'Someone took the username @'.$record->username.' while they waited. Ask them to apply again with another name.'], 422);
+        }
+
+        $record->is_approved = true;
+        $record->is_closed = true;
+        $record->action_taken_at = now();
+        $record->approved_by_admin_id = $actor->id;
+        $record->save();
+
+        if (! $emailUsed) {
+            User::create([
+                'name' => $record->username,
+                'username' => $record->username,
+                'email' => $record->email,
+                'password' => $record->password,
+                'app_register_ip' => $record->ip_address,
+                'email_verified_at' => now(),
+                'register_source' => 'cur_onboarding',
+            ]);
+
+            try {
+                Mail::to($record->email)->send(new CuratedRegisterAcceptUser($record));
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        $this->done();
+        $this->audit($actor, 'onboarding.approve', 'application', $record->id, ['username' => $record->username]);
+
+        return $this->json($this->detail($record->refresh()));
+    }
+
+    public function reject(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'onboarding', true);
+
+        $data = $request->validate([
+            'notify' => 'sometimes|boolean',
+        ]);
+
+        $record = $this->openRecord($id);
+        $record->is_rejected = true;
+        $record->is_closed = true;
+        $record->action_taken_at = now();
+        $record->save();
+
+        if ($data['notify'] ?? true) {
+            try {
+                Mail::to($record->email)->send(new CuratedRegisterRejectUser($record));
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        $this->done();
+        $this->audit($actor, 'onboarding.reject', 'application', $record->id, [
+            'username' => $record->username,
+            'notified' => (bool) ($data['notify'] ?? true),
+        ]);
+
+        return $this->json($this->detail($record->refresh()));
+    }
+
+    public function message(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'onboarding', true);
+
+        $data = $request->validate([
+            'message' => 'required|string|min:5|max:3000',
+        ]);
+
+        $record = $this->openRecord($id);
+
+        $activity = new CuratedRegisterActivity;
+        $activity->register_id = $record->id;
+        $activity->admin_id = $actor->id;
+        $activity->secret_code = Str::random(32);
+        $activity->type = 'request_details';
+        $activity->from_admin = true;
+        $activity->message = trim($data['message']);
+
+        try {
+            DB::transaction(function () use ($record, $activity) {
+                $activity->save();
+                Mail::to($record->email)->send(new CuratedRegisterRequestDetailsFromUser($record, $activity));
+            });
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->json(['message' => 'The email could not be sent. Check the mail settings and try again.'], 502);
+        }
+
+        $record->is_awaiting_more_info = true;
+        $record->user_has_responded = false;
+        $record->save();
+
+        $this->done();
+        $this->audit($actor, 'onboarding.ask', 'application', $record->id, ['username' => $record->username]);
+
+        return $this->json($this->detail($record->refresh()));
+    }
+
+    public function templates(Request $request): JsonResponse
+    {
+        $this->staff($request, 'onboarding');
+
+        return $this->json(
+            CuratedRegisterTemplate::query()
+                ->where('is_active', true)
+                ->orderBy('order')
+                ->get()
+                ->map(fn (CuratedRegisterTemplate $template) => [
+                    'id' => (string) $template->id,
+                    'name' => (string) $template->name,
+                    'content' => (string) $template->content,
+                ])
+                ->values()
+                ->all()
+        );
+    }
+
+    protected function scoped(string $status): Builder
+    {
+        return CuratedRegister::query()->where(function ($q) use ($status) {
+            match ($status) {
+                'open' => $q->where('is_rejected', false)
+                    ->where('is_closed', false)
+                    ->whereNotNull('email_verified_at')
+                    ->where(fn ($w) => $w->where('user_has_responded', true)->orWhere('is_awaiting_more_info', false)),
+                'asked' => $q->where('is_closed', false)
+                    ->where('is_rejected', false)
+                    ->where('is_awaiting_more_info', true)
+                    ->where('user_has_responded', false),
+                'decided' => $q->where('is_closed', true),
+                'unverified' => $q->where('is_closed', false)->whereNull('email_verified_at'),
+            };
+        });
+    }
+
+    protected function openRecord($id): CuratedRegister
+    {
+        $record = CuratedRegister::query()->findOrFail((int) $id);
+
+        abort_if($record->is_closed, 422, 'This application was already decided.');
+        abort_if($record->email_verified_at === null, 422, 'They have not verified their email address yet.');
+
+        return $record;
+    }
+
+    protected function row(CuratedRegister $record): array
+    {
+        return [
+            'id' => (string) $record->id,
+            'username' => $record->username,
+            'email' => AdminPresenter::maskEmail($record->email),
+            'answer' => AdminPresenter::text($record->reason_to_join, 2000),
+            'created_at' => $record->created_at?->toJSON(),
+            'email_verified' => $record->email_verified_at !== null,
+            'state' => match (true) {
+                (bool) $record->is_approved && (bool) $record->is_closed => 'approved',
+                (bool) $record->is_rejected => 'rejected',
+                $record->email_verified_at === null => 'unverified',
+                (bool) $record->is_awaiting_more_info && ! $record->user_has_responded => 'asked',
+                (bool) $record->user_has_responded => 'replied',
+                default => 'waiting',
+            },
+            'decided_at' => $record->action_taken_at?->toJSON(),
+        ];
+    }
+
+    protected function detail(CuratedRegister $record): array
+    {
+        $network = $record->ip_address ? IpDataService::lookup($record->ip_address) : null;
+        $inviter = $record->invited_by ? User::find($record->invited_by) : null;
+        $approver = $record->approved_by_admin_id ? User::find($record->approved_by_admin_id) : null;
+
+        $activities = CuratedRegisterActivity::query()
+            ->where('register_id', $record->id)
+            ->where('type', '!=', 'user_resend_email_confirmation')
+            ->orderBy('id')
+            ->get();
+        $admins = User::query()->whereIn('id', $activities->pluck('admin_id')->filter()->unique())->pluck('username', 'id');
+
+        return $this->row($record) + [
+            'country' => $network['country']['name'] ?? null,
+            'network' => isset($network['asn']['number']) ? trim('AS'.$network['asn']['number'].' '.($network['asn']['org'] ?? $network['asn']['name'] ?? '')) : null,
+            'invited_by' => $inviter?->username,
+            'decided_by' => $approver?->username,
+            'thread' => $activities->map(fn (CuratedRegisterActivity $activity) => [
+                'id' => (string) $activity->id,
+                'from' => $activity->from_user ? 'applicant' : 'staff',
+                'author' => $activity->from_user ? $record->username : ($admins[$activity->admin_id] ?? null),
+                'message' => (string) $activity->message,
+                'created_at' => $activity->created_at?->toJSON(),
+            ])->values()->all(),
+        ];
+    }
+
+    protected function stats(): array
+    {
+        return Cache::remember(self::STATS_KEY, 60, function () {
+            $month = now()->subDays(30);
+            $decided = CuratedRegister::query()
+                ->where('is_closed', true)
+                ->where('action_taken_at', '>=', $month)
+                ->get(['is_approved', 'is_rejected', 'created_at', 'action_taken_at']);
+            $waits = $decided
+                ->filter(fn (CuratedRegister $r) => $r->created_at && $r->action_taken_at)
+                ->map(fn (CuratedRegister $r) => $r->action_taken_at->getTimestamp() - $r->created_at->getTimestamp());
+
+            return [
+                'open' => $this->scoped('open')->count(),
+                'asked' => $this->scoped('asked')->count(),
+                'unverified' => $this->scoped('unverified')->count(),
+                'approved_month' => $decided->where('is_approved', true)->count(),
+                'rejected_month' => $decided->where('is_rejected', true)->count(),
+                'average_wait' => $waits->count() ? (int) round($waits->avg()) : null,
+            ];
+        });
+    }
+
+    protected function done(): void
+    {
+        Cache::forget(self::STATS_KEY);
+        AdminOverviewService::forgetCounts();
+    }
+}
