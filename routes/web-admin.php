@@ -142,7 +142,8 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::post('asf/edit/{id}', [AdminShadowFilterController::class, 'storeEdit']);
     Route::post('asf/create', [AdminShadowFilterController::class, 'store']);
 
-    Route::get('registration-blocks', [AdminRegistrationBlockController::class, 'index'])->name('admin.registration-blocks');
+    Route::get('signups', [AdminWebController::class, 'index'])->middleware('staff:signups')->name('admin.signups');
+    Route::redirect('registration-blocks', '/i/admin/signups')->name('admin.registration-blocks');
     Route::post('registration-blocks', [AdminRegistrationBlockController::class, 'store']);
     Route::post('registration-blocks/test', [AdminRegistrationBlockController::class, 'test']);
     Route::get('registration-blocks/export', [AdminRegistrationBlockController::class, 'export'])->name('admin.registration-blocks.export');
@@ -156,8 +157,9 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::get('ip-data/status', [AdminIpDataController::class, 'status'])->name('admin.ip-data.status');
     Route::post('ip-data/{id}/cancel', [AdminIpDataController::class, 'cancel'])->whereNumber('id');
 
-    Route::redirect('curated-onboarding/', 'curated-onboarding/home');
-    Route::get('curated-onboarding/home', [AdminCuratedRegisterController::class, 'index'])->name('admin.curated-onboarding');
+    Route::get('onboarding', [AdminWebController::class, 'index'])->middleware('staff:onboarding')->name('admin.onboarding');
+    Route::redirect('curated-onboarding/', '/i/admin/onboarding');
+    Route::redirect('curated-onboarding/home', '/i/admin/onboarding')->name('admin.curated-onboarding');
     Route::get('curated-onboarding/templates', [AdminCuratedRegisterController::class, 'templates'])->name('admin.curated-onboarding.templates');
     Route::get('curated-onboarding/templates/create', [AdminCuratedRegisterController::class, 'templateCreate'])->name('admin.curated-onboarding.create-template');
     Route::post('curated-onboarding/templates/create', [AdminCuratedRegisterController::class, 'templateStore']);
@@ -166,7 +168,7 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::delete('curated-onboarding/templates/edit/{id}', [AdminCuratedRegisterController::class, 'templateDelete']);
     Route::get('curated-onboarding/show/{id}/preview-details-message', [AdminCuratedRegisterController::class, 'previewDetailsMessageShow']);
     Route::get('curated-onboarding/show/{id}/preview-message', [AdminCuratedRegisterController::class, 'previewMessageShow']);
-    Route::get('curated-onboarding/show/{id}', [AdminCuratedRegisterController::class, 'show']);
+    Route::get('curated-onboarding/show/{id}', [AdminWebController::class, 'application'])->middleware('staff:onboarding')->whereNumber('id');
 
     Route::prefix('api')->group(function () {
         Route::get('stats', [AdminController::class, 'getStats']);
