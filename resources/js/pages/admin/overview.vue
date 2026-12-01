@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import AdminStatTile from '@/components/admin/AdminStatTile.vue'
 import ChoiceChips from '@/components/Settings/ChoiceChips.vue'
 import { useAdminCounts, useAdminOverview, useAdminSession, useRegistrationMode } from '@/composables/useAdmin'
@@ -20,18 +21,23 @@ const today = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long
 
 const COUNT_ORDER: AdminCountKey[] = ['reports', 'autospam', 'appeals', 'onboarding', 'email', 'messages']
 
-const queueLinks = computed<Partial<Record<AdminCountKey, string>>>(() => {
+interface QueueLink {
+  to: { name: string } | null
+  href: string | null
+}
+
+const queueLinks = computed<Partial<Record<AdminCountKey, QueueLink>>>(() => {
   if (!session.value) {
     return {}
   }
-  const links: Partial<Record<AdminCountKey, string>> = {}
+  const links: Partial<Record<AdminCountKey, QueueLink>> = {}
   for (const item of resolveNav(session.value).flatMap((section) => section.items)) {
-    if (item.count && item.href) {
-      links[item.count] = item.href
+    if (item.count && (item.route || item.href)) {
+      links[item.count] = item.route ? { to: { name: item.route }, href: null } : { to: null, href: item.href }
     }
   }
   if (session.value.is_admin) {
-    links.email = '/i/admin/reports/email-verifications'
+    links.email = { to: null, href: '/i/admin/reports/email-verifications' }
   }
   return links
 })
@@ -42,7 +48,8 @@ const queues = computed(() => {
     key,
     label: COUNT_LABELS[key],
     count: source[key] ?? 0,
-    href: queueLinks.value[key] ?? null,
+    to: queueLinks.value[key]?.to ?? null,
+    href: queueLinks.value[key]?.href ?? null,
   }))
 })
 const queueTotal = computed(() => queues.value.reduce((total, queue) => total + queue.count, 0))
@@ -176,12 +183,12 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
         </div>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <component
-            :is="queue.href ? 'a' : 'div'"
+            :is="queue.to ? RouterLink : queue.href ? 'a' : 'div'"
             v-for="queue in queues"
             :key="queue.key"
-            :href="queue.href ?? undefined"
+            v-bind="queue.to ? { to: queue.to } : queue.href ? { href: queue.href } : {}"
             class="flex flex-col gap-0.5 rounded-[20px] bg-surface px-4 py-3.5"
-            :class="queue.href ? 'hover:bg-screen' : ''"
+            :class="queue.to || queue.href ? 'hover:bg-screen' : ''"
           >
             <span class="font-display text-[34px] leading-tight font-extrabold tracking-[-0.04em] tabular-nums">
               {{ formatCount(queue.count) }}
