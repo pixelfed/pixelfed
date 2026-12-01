@@ -7,6 +7,7 @@ import Avatar from '@/components/Avatar.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import { useComposeModal } from '@/composables/useCompose'
 import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
 import type { IconName } from '@/utils/ionicons'
 
 interface RailItem {
@@ -16,15 +17,19 @@ interface RailItem {
   activeIcon: IconName
 }
 
-const items: RailItem[] = [
-  { label: 'Home', to: '/', icon: 'home-outline', activeIcon: 'home' },
-  { label: 'Search', to: '/search', icon: 'search-outline', activeIcon: 'search' },
-  { label: 'Messages', to: '/messages', icon: 'paper-plane-outline', activeIcon: 'paper-plane' },
-  { label: 'Notifications', to: '/notifications', icon: 'notifications-outline', activeIcon: 'notifications' },
-]
-
 const route = useRoute()
 const { user } = useSession()
+const { config } = useSiteConfig()
+
+const items = computed<RailItem[]>(() => [
+  { label: 'Home', to: '/', icon: 'home-outline', activeIcon: 'home' },
+  { label: 'Search', to: '/search', icon: 'search-outline', activeIcon: 'search' },
+  ...(config.value?.features?.groups
+    ? [{ label: 'Groups', to: '/groups', icon: 'people-outline', activeIcon: 'people' } as RailItem]
+    : []),
+  { label: 'Messages', to: '/messages', icon: 'paper-plane-outline', activeIcon: 'paper-plane' },
+  { label: 'Notifications', to: '/notifications', icon: 'notifications-outline', activeIcon: 'notifications' },
+])
 const menuOpen = ref(false)
 const composer = useComposeModal()
 
