@@ -5,9 +5,10 @@ namespace App\Http\Controllers\Api\V1Dot2\Groups;
 use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupLike;
-use App\Models\GroupPost;
 use App\Models\User;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupContentService;
+use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -87,7 +88,15 @@ class GroupCommentsController extends GroupsApiController
         $comment->local = true;
         $comment->save();
 
-        $this->recount($group, $post, $parent);
+        GroupContentService::recount($group, $post, $parent);
+
+        if ($parent) {
+            GroupNotificationService::notify((int) $parent->profile_id, $pid, 'group:reply', (int) $comment->id, GroupComment::class);
+        }
+
+        if (! $parent || (int) $parent->profile_id !== (int) $post->profile_id) {
+            GroupNotificationService::notify((int) $post->profile_id, $pid, 'group:comment', (int) $comment->id, GroupComment::class);
+        }
 
         GroupService::log(
             $group->id,
@@ -116,29 +125,7 @@ class GroupCommentsController extends GroupsApiController
             'You cannot delete this comment.'
         );
 
-        $post = GroupPost::whereGroupId($group->id)->find($comment->status_id);
-        $parent = $comment->in_reply_to_id ? GroupComment::whereGroupId($group->id)->find($comment->in_reply_to_id) : null;
-
-        $ids = GroupComment::whereGroupId($group->id)->whereInReplyToId($comment->id)->pluck('id')->push($comment->id);
-
-        GroupLike::whereGroupId($group->id)->whereIn('comment_id', $ids->all())->delete();
-        GroupComment::whereGroupId($group->id)->whereIn('id', $ids->all())->delete();
-
-        GroupService::log(
-            $group->id,
-            (int) $user->profile_id,
-            'group:comment:deleted',
-            [
-                'status_id' => $comment->id,
-                'author_id' => $comment->profile_id,
-            ],
-            GroupComment::class,
-            $comment->id
-        );
-
-        if ($post) {
-            $this->recount($group, $post, $parent);
-        }
+        GroupContentService::deleteComment($group, $comment, (int) $user->profile_id);
 
         return response()->json(['id' => (string) $comment->id, 'deleted' => true]);
     }
@@ -178,19 +165,6 @@ class GroupCommentsController extends GroupsApiController
         }
 
         return $this->likeState($comment, false);
-    }
-
-    protected function recount(Group $group, GroupPost $post, ?GroupComment $parent): void
-    {
-        $post->reply_count = GroupComment::whereGroupId($group->id)->whereStatusId($post->id)->count();
-        $post->saveQuietly();
-
-        if ($parent) {
-            $parent->replies_count = GroupComment::whereGroupId($group->id)->whereInReplyToId($parent->id)->count();
-            $parent->saveQuietly();
-        }
-
-        GroupApiService::forgetPost($group->id, $post->id);
     }
 
     protected function interactive(User $user, $id, $commentId): array
