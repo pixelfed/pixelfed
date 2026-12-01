@@ -1,12 +1,25 @@
 import { deleteJson, getJson, postJson } from '@/lib/http'
 import type {
   Group,
+  GroupActivity,
+  GroupAdminSummary,
+  GroupBlock,
   GroupComment,
+  GroupCounts,
   GroupInput,
+  GroupInvite,
+  GroupInviteCandidate,
   GroupLikeState,
+  GroupLimitEntry,
+  GroupLimits,
   GroupMember,
+  GroupNotification,
   GroupPost,
   GroupPostInput,
+  GroupReport,
+  GroupReportReason,
+  GroupRole,
+  GroupSettingsInput,
   GroupsConfig,
   GroupTopic,
 } from '@/types/groups'
@@ -98,12 +111,15 @@ export function fetchGroupTopicPosts(id: string, tag: string, cursor: string | n
   return getJson<CursorPage<GroupPost>>(`${BASE}/${id}/topics/${encodeURIComponent(tag)}${query({ cursor })}`)
 }
 
+export type MemberFilter = 'all' | 'staff' | 'admin' | 'moderator'
+
 export function fetchGroupMembers(
   id: string,
-  role: 'all' | 'staff',
+  role: MemberFilter,
   cursor: string | null,
+  q: string | null = null,
 ): Promise<CursorPage<GroupMember>> {
-  return getJson<CursorPage<GroupMember>>(`${BASE}/${id}/members${query({ role, cursor })}`)
+  return getJson<CursorPage<GroupMember>>(`${BASE}/${id}/members${query({ role, q, cursor })}`)
 }
 
 export function fetchGroupRequests(id: string, cursor: string | null): Promise<CursorPage<GroupMember>> {
@@ -169,4 +185,122 @@ export function deleteGroupComment(id: string, commentId: string): Promise<{ id:
 export function likeGroupComment(id: string, commentId: string, liked: boolean): Promise<GroupLikeState> {
   const url = `${BASE}/${id}/comments/${commentId}/like`
   return liked ? postJson<GroupLikeState>(url) : deleteJson<GroupLikeState>(url)
+}
+
+export function fetchGroupCounts(): Promise<GroupCounts> {
+  return getJson<GroupCounts>(`${BASE}/counts`)
+}
+
+export function fetchGroupNotifications(cursor: string | null): Promise<CursorPage<GroupNotification>> {
+  return getJson<CursorPage<GroupNotification>>(`${BASE}/notifications${query({ cursor })}`)
+}
+
+export function markGroupNotificationsRead(): Promise<{ updated: number }> {
+  return postJson(`${BASE}/notifications/read`)
+}
+
+export function fetchGroupInvites(cursor: string | null): Promise<CursorPage<GroupInvite>> {
+  return getJson<CursorPage<GroupInvite>>(`${BASE}/invites${query({ cursor })}`)
+}
+
+export function acceptGroupInvite(inviteId: string): Promise<Group> {
+  return postJson<Group>(`${BASE}/invites/${inviteId}/accept`)
+}
+
+export function declineGroupInvite(inviteId: string): Promise<{ id: string; declined: boolean }> {
+  return postJson(`${BASE}/invites/${inviteId}/decline`)
+}
+
+export function fetchInviteCandidates(id: string, q: string): Promise<GroupInviteCandidate[]> {
+  return getJson<GroupInviteCandidate[]>(`${BASE}/${id}/invites/candidates${query({ q })}`)
+}
+
+export function sendGroupInvites(id: string, profileIds: string[]): Promise<{ sent: number; skipped: number }> {
+  return postJson(`${BASE}/${id}/invites`, { profile_ids: profileIds })
+}
+
+export function fetchGroupAdminSummary(id: string): Promise<GroupAdminSummary> {
+  return getJson<GroupAdminSummary>(`${BASE}/${id}/admin`)
+}
+
+export function updateGroupSettings(id: string, input: GroupSettingsInput): Promise<Group> {
+  const body = new FormData()
+  for (const [key, value] of Object.entries(input)) {
+    if (value === undefined || value === null) {
+      continue
+    }
+    if (value instanceof File) {
+      body.set(key, value)
+    } else if (typeof value === 'boolean') {
+      body.set(key, value ? '1' : '0')
+    } else {
+      body.set(key, String(value))
+    }
+  }
+  return postJson<Group>(`${BASE}/${id}/settings`, body)
+}
+
+export function deleteGroup(id: string, name: string): Promise<{ id: string; deleted: boolean }> {
+  return deleteJson(`${BASE}/${id}`, { data: { name } })
+}
+
+export function updateMemberRole(
+  id: string,
+  profileId: string,
+  role: Exclude<GroupRole, 'founder'>,
+): Promise<GroupMember> {
+  return postJson<GroupMember>(`${BASE}/${id}/members/${profileId}/role`, { role })
+}
+
+export function removeGroupMember(id: string, profileId: string): Promise<{ profile_id: string; removed: boolean }> {
+  return deleteJson(`${BASE}/${id}/members/${profileId}`)
+}
+
+export function fetchGroupBlocks(id: string, cursor: string | null): Promise<CursorPage<GroupBlock>> {
+  return getJson<CursorPage<GroupBlock>>(`${BASE}/${id}/blocks${query({ cursor })}`)
+}
+
+export function blockGroupAccount(id: string, target: { profile_id?: string; username?: string }): Promise<GroupBlock> {
+  return postJson<GroupBlock>(`${BASE}/${id}/blocks`, target)
+}
+
+export function unblockGroupAccount(id: string, blockId: string): Promise<{ id: string; deleted: boolean }> {
+  return deleteJson(`${BASE}/${id}/blocks/${blockId}`)
+}
+
+export function fetchGroupLimits(id: string): Promise<GroupLimitEntry[]> {
+  return getJson<GroupLimitEntry[]>(`${BASE}/${id}/limits`)
+}
+
+export function updateGroupLimits(id: string, profileId: string, limits: GroupLimits): Promise<GroupLimitEntry> {
+  return postJson<GroupLimitEntry>(`${BASE}/${id}/limits/${profileId}`, limits)
+}
+
+export function fetchGroupActivity(id: string, cursor: string | null): Promise<CursorPage<GroupActivity>> {
+  return getJson<CursorPage<GroupActivity>>(`${BASE}/${id}/activity${query({ cursor })}`)
+}
+
+export function fetchGroupReports(
+  id: string,
+  scope: 'open' | 'closed',
+  cursor: string | null,
+): Promise<CursorPage<GroupReport>> {
+  return getJson<CursorPage<GroupReport>>(`${BASE}/${id}/reports${query({ scope, cursor })}`)
+}
+
+export function createGroupReport(
+  id: string,
+  itemType: 'post' | 'comment',
+  itemId: string,
+  type: GroupReportReason,
+): Promise<{ id: string; reported: boolean }> {
+  return postJson(`${BASE}/${id}/reports`, { item_type: itemType, item_id: itemId, type })
+}
+
+export function actOnGroupReport(
+  id: string,
+  reportId: string,
+  action: 'dismiss' | 'delete' | 'sensitive',
+): Promise<{ id: string; action: string; open: boolean }> {
+  return postJson(`${BASE}/${id}/reports/${reportId}`, { action })
 }
