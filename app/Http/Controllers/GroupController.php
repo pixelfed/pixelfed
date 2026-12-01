@@ -13,12 +13,12 @@ use App\Models\GroupPost;
 use App\Models\GroupReport;
 use App\Models\Instance;
 use App\Models\Profile;
-use App\Models\Status;
 use App\Models\User;
 use App\Services\AccountService;
+use App\Services\GroupPostService;
+use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use App\Services\HashidService;
-use App\Services\StatusService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -123,12 +123,12 @@ class GroupController extends GroupFederationController
     {
         abort_unless(config('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
-        $group = Group::findOrFail($id);
+        $group = Group::whereNull('status')->findOrFail($id);
         $pid = $request->user()->profile_id;
         abort_if(! $group->isMember($pid), 404);
-        abort_if(! in_array($group->selfRole($pid), ['founder', 'admin']), 404);
+        abort_if(! in_array($group->selfRole($pid), ['founder', 'admin', 'moderator']), 404);
 
-        return view('groups.settings', ['group' => $group]);
+        return view('webui');
     }
 
     public function joinGroup(Request $request, $id)
@@ -435,16 +435,14 @@ class GroupController extends GroupFederationController
 
         $report = GroupReport::whereGroupId($group->id)
             ->findOrFail($id);
-        $status = Status::findOrFail($report->item_id);
-        $gp = GroupPost::whereGroupId($group->id)
-            ->whereStatusId($status->id)
-            ->firstOrFail();
+        $status = GroupPost::whereGroupId($group->id)->findOrFail($report->item_id);
+        $gp = $status;
 
         switch ($action) {
             case 'cw':
                 $status->is_nsfw = true;
                 $status->save();
-                StatusService::del($status->id);
+                GroupPostService::del($group->id, $status->id);
 
                 GroupReport::whereGroupId($group->id)
                     ->whereItemType($report->item_type)
@@ -670,6 +668,8 @@ class GroupController extends GroupFederationController
         $pid = $request->user()->profile_id;
         $group = Group::findOrFail($id);
         abort_if($group->isMember($pid), 422, 'Already a member');
+        abort_if(GroupService::isBlocked($group->id, $pid), 404);
+        abort_if(GroupMember::whereGroupId($group->id)->whereProfileId($pid)->exists(), 422, 'You already asked to join this group');
 
         abort_if(! GroupInvitation::whereGroupId($id)->whereToProfileId($pid)->exists(), 422);
 
@@ -683,6 +683,7 @@ class GroupController extends GroupFederationController
         $gm->save();
 
         GroupInvitation::whereGroupId($id)->whereToProfileId($pid)->delete();
+        GroupNotificationService::forget('group:invite', (int) $group->id, Group::class, null, (int) $pid);
         GroupService::del($id);
         GroupService::delSelf($id, $pid);
 
@@ -696,6 +697,9 @@ class GroupController extends GroupFederationController
         $pid = $request->user()->profile_id;
         $group = Group::findOrFail($id);
         abort_if($group->isMember($pid), 422, 'Already a member');
+
+        GroupInvitation::whereGroupId($group->id)->whereToProfileId($pid)->delete();
+        GroupNotificationService::forget('group:invite', (int) $group->id, Group::class, null, (int) $pid);
 
         return ['next_url' => '/'];
     }

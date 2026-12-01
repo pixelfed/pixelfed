@@ -95,7 +95,7 @@ abstract class GroupsApiController extends Controller
 
     protected function canManage(Group $group, User $user): bool
     {
-        return in_array($this->role($group, $user), ['founder', 'admin'], true);
+        return in_array($this->role($group, $user), GroupApiService::ADMIN_ROLES, true);
     }
 
     protected function validatePage(Request $request, array $extra = []): void

@@ -6,6 +6,7 @@ use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupPost;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -250,6 +251,11 @@ class GroupsController extends GroupsApiController
 
         GroupService::del($group->id);
         GroupService::delSelf($group->id, $pid);
+
+        if ($member->join_request) {
+            GroupNotificationService::notifyAdmins($group, $pid, 'group:join:request');
+        }
+
         GroupService::log(
             $group->id,
             $pid,
@@ -281,6 +287,7 @@ class GroupsController extends GroupsApiController
         GroupService::del($group->id);
         GroupService::delSelf($group->id, $pid);
         GroupService::setRejoinTimeout($group->id, $pid);
+        GroupNotificationService::forget('group:join:request', (int) $group->id, Group::class, $pid);
         GroupService::log($group->id, $pid, 'group:join:cancelled');
 
         return response()->json(GroupApiService::group($group->id, $pid));
