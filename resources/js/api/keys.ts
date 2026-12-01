@@ -102,6 +102,11 @@ export const keys = {
   adminHashtagList: (filter: string, sort: string, q: string, page: number) =>
     [...keys.adminHashtags(), 'list', filter, sort, q, page] as const,
   adminEmoji: () => [...keys.admin(), 'emoji'] as const,
+  adminStories: () => [...keys.admin(), 'stories'] as const,
+  adminStoryList: (filter: string, page: number) => [...keys.adminStories(), 'list', filter, page] as const,
+  adminGroups: () => [...keys.admin(), 'groups'] as const,
+  adminGroupList: (filter: string, q: string, page: number) =>
+    [...keys.adminGroups(), 'list', filter, q, page] as const,
   adminEmojiList: (filter: string, category: string, q: string, page: number) =>
     [...keys.adminEmoji(), 'list', filter, category, q, page] as const,
 }
