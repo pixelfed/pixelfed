@@ -444,7 +444,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <RouterLink :to="{ name: 'adminUsers', query: { q: `asn:${data.similar.asn}` } }" :class="textButton">
                 See accounts
               </RouterLink>
-              <a v-if="session?.is_admin" href="/i/admin/registration-blocks" :class="textButton">Add a signup rule</a>
+              <RouterLink
+                v-if="can('signups')"
+                :to="{ name: 'adminSignups', query: { add: 'asn', pattern: String(data.similar.asn) } }"
+                :class="textButton"
+              >
+                Add a signup rule
+              </RouterLink>
             </div>
           </div>
         </section>

@@ -74,7 +74,7 @@ const tiles = computed(() => {
     out.push({
       label: 'Waiting for approval',
       value: compactNumber(s.waiting),
-      to: session.value?.is_admin ? '/i/admin/curated-onboarding/home' : undefined,
+      to: can('onboarding') ? '/i/admin/onboarding' : undefined,
     })
   }
   out.push({ label: 'Limited', value: compactNumber(s.limited), filter: 'limited' })
@@ -283,10 +283,10 @@ onBeforeUnmount(() => {
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]" :aria-busy="!stats">
       <template v-if="stats">
         <component
-          :is="tile.filter ? 'button' : tile.to ? 'a' : 'div'"
+          :is="tile.filter ? 'button' : tile.to ? RouterLink : 'div'"
           v-for="tile in tiles"
           :key="tile.label"
-          v-bind="tile.filter ? { type: 'button' } : tile.to ? { href: tile.to } : {}"
+          v-bind="tile.filter ? { type: 'button' } : tile.to ? { to: tile.to } : {}"
           class="flex flex-col gap-1.5 rounded-[28px] px-[22px] py-5 text-left"
           :class="[
             tile.dark ? 'bg-ink text-bg' : 'bg-tile',
@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
       <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
     </div>
 
-    <div v-else class="overflow-x-auto" :aria-busy="list.isFetching.value">
+    <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
       <table class="w-full min-w-[920px] border-collapse text-body">
         <thead>
           <tr class="text-left text-caption font-semibold text-mute">
