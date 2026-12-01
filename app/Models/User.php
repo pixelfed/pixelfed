@@ -6,6 +6,7 @@ use App\Services\AvatarService;
 use App\Util\RateLimit\User as UserRateLimit;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -81,6 +82,7 @@ use NotificationChannels\WebPush\PushSubscription;
  * @property-read mixed $max_user_bans_per_day
  * @property-read Collection<int, AccountInterstitial> $interstitials
  * @property-read int|null $interstitials_count
+ * @property-read Collection<int, StaffRole> $staffRoles
  * @property-read DatabaseNotificationCollection<int, DatabaseNotification> $notifications
  * @property-read int|null $notifications_count
  * @property-read Collection<int, Client> $oauthApps
@@ -225,6 +227,11 @@ class User extends Authenticatable implements OAuthenticatable
     public function accountLog()
     {
         return $this->hasMany(AccountLog::class);
+    }
+
+    public function staffRoles(): BelongsToMany
+    {
+        return $this->belongsToMany(StaffRole::class, 'staff_role_user')->withPivot('created_by')->withTimestamps();
     }
 
     public function interstitials()
