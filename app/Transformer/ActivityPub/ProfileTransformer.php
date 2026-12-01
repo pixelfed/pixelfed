@@ -84,7 +84,7 @@ class ProfileTransformer extends Fractal\TransformerAbstract
             ],
         ];
 
-        if ($profile->status === 'delete' || $profile->deleted_at != null) {
+        if (in_array($profile->status, ['delete', 'suspended'], true) || $profile->deleted_at != null) {
             $res['suspended'] = true;
             $res['name'] = '';
             unset($res['icon']);
