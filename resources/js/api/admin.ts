@@ -2,9 +2,11 @@ import { deleteJson, getJson, patchJson, postJson, putJson } from '@/lib/http'
 import type {
   AdminCounts,
   AdminEmoji,
+  AdminGroup,
   AdminHashtag,
   AdminOverview,
   AdminPostDetail,
+  AdminStory,
   AdminSearchResults,
   AdminSession,
   AdminUserDetail,
@@ -24,6 +26,10 @@ import type {
   ContactMessage,
   EmojiFilter,
   EmojiPage,
+  GroupAction,
+  GroupFilter,
+  GroupSettings,
+  GroupsPage,
   HashtagFilter,
   HashtagFlags,
   HashtagSort,
@@ -53,6 +59,9 @@ import type {
   SignupRuleInput,
   SignupRulesPage,
   SignupTestResult,
+  StoriesPage,
+  StoryFilter,
+  StorySettings,
   StaffMember,
   StaffRole,
   StaffRoleInput,
@@ -371,4 +380,32 @@ export function importRemoteEmoji(input: {
 
 export function updateEmojiSettings(enabled: boolean): Promise<{ enabled: boolean }> {
   return putJson<{ enabled: boolean }>(`${BASE}/emoji/settings`, { enabled })
+}
+
+export function fetchStories(filter: StoryFilter, page: number): Promise<StoriesPage> {
+  return getJson<StoriesPage>(`${BASE}/stories`, { params: { filter, page } })
+}
+
+export function removeStory(id: string): Promise<{ id: string; undo_seconds: number }> {
+  return postJson(`${BASE}/stories/${id}/remove`)
+}
+
+export function restoreStory(id: string): Promise<AdminStory> {
+  return postJson<AdminStory>(`${BASE}/stories/${id}/restore`)
+}
+
+export function updateStorySettings(input: Omit<StorySettings, 'video_limits'>): Promise<StorySettings> {
+  return putJson<StorySettings>(`${BASE}/stories/settings`, input)
+}
+
+export function fetchGroups(filter: GroupFilter, q: string, page: number): Promise<GroupsPage> {
+  return getJson<GroupsPage>(`${BASE}/groups`, { params: { filter, page, ...(q ? { q } : {}) } })
+}
+
+export function actOnGroup(id: string, action: GroupAction): Promise<AdminGroup> {
+  return postJson<AdminGroup>(`${BASE}/groups/${id}/action`, { action })
+}
+
+export function updateGroupSettings(input: Omit<GroupSettings, 'established_days'>): Promise<GroupSettings> {
+  return putJson<GroupSettings>(`${BASE}/groups/settings`, input)
 }
