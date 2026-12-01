@@ -53,9 +53,10 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::post('reports/email-verifications/clear-ignored', [AdminController::class, 'reportMailVerifyClearIgnored']);
     Route::redirect('stories', '/stories/list');
     Route::get('stories/list', [AdminController::class, 'stories'])->name('admin.stories');
-    Route::redirect('statuses', '/statuses/list');
-    Route::get('statuses/list', [AdminController::class, 'statuses'])->name('admin.statuses');
-    Route::get('statuses/show/{id}', [AdminController::class, 'showStatus']);
+    Route::get('posts', [AdminWebController::class, 'index'])->middleware('staff:posts')->name('admin.posts');
+    Route::redirect('statuses', '/i/admin/posts');
+    Route::redirect('statuses/list', '/i/admin/posts')->name('admin.statuses');
+    Route::get('statuses/show/{id}', [AdminWebController::class, 'post'])->middleware('staff:posts')->whereNumber('id');
     Route::redirect('profiles', '/i/admin/profiles/list');
     Route::get('profiles/list', [AdminController::class, 'profiles'])->name('admin.profiles');
     Route::get('profiles/edit/{id}', [AdminController::class, 'profileShow']);
@@ -101,7 +102,8 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::get('instances/show/{id}', [AdminController::class, 'instanceShow']);
     Route::post('instances/edit/{id}', [AdminController::class, 'instanceEdit']);
     Route::get('apps/home', [AdminController::class, 'appsHome'])->name('admin.apps');
-    Route::get('hashtags/home', [AdminController::class, 'hashtagsHome'])->name('admin.hashtags');
+    Route::get('hashtags', [AdminWebController::class, 'index'])->middleware('staff:hashtags')->name('admin.hashtags.index');
+    Route::redirect('hashtags/home', '/i/admin/hashtags')->name('admin.hashtags');
     Route::get('discover/home', [AdminController::class, 'discoverHome'])->name('admin.discover');
     Route::get('discover/category/create', [AdminController::class, 'discoverCreateCategory'])->name('admin.discover.create-category');
     Route::post('discover/category/create', [AdminController::class, 'discoverCreateCategoryStore']);
@@ -124,7 +126,9 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
 
     Route::get('diagnostics/home', [AdminController::class, 'diagnosticsHome'])->name('admin.diagnostics');
     Route::post('diagnostics/decrypt', [AdminController::class, 'diagnosticsDecrypt'])->name('admin.diagnostics.decrypt');
-    Route::get('custom-emoji/home', [AdminController::class, 'customEmojiHome'])->name('admin.custom-emoji');
+    Route::get('emoji', [AdminWebController::class, 'index'])->middleware('staff:emoji')->name('admin.emoji');
+    Route::redirect('custom-emoji', '/i/admin/emoji');
+    Route::redirect('custom-emoji/home', '/i/admin/emoji')->name('admin.custom-emoji');
     Route::post('custom-emoji/toggle-active/{id}', [AdminController::class, 'customEmojiToggleActive']);
     Route::get('custom-emoji/new', [AdminController::class, 'customEmojiAdd']);
     Route::post('custom-emoji/new', [AdminController::class, 'customEmojiStore']);
