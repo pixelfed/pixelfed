@@ -1,4 +1,4 @@
-import { deleteJson, getJson, postJson, putJson } from '@/lib/http'
+import { deleteJson, getJson, patchJson, postJson, putJson } from '@/lib/http'
 import type {
   AdminCounts,
   AdminOverview,
@@ -7,6 +7,9 @@ import type {
   AdminUserDetail,
   AdminUserNote,
   Appeal,
+  ApplicationDetail,
+  ApplicationsPage,
+  ApplicationStatus,
   AppealsPage,
   AppealStatus,
   AutospamAction,
@@ -21,6 +24,7 @@ import type {
   MemberRole,
   MemberRoleSlug,
   MessageStatus,
+  OnboardingTemplate,
   RegistrationMode,
   ReportAction,
   ReportActionResult,
@@ -28,6 +32,14 @@ import type {
   ReportFilters,
   ReportSource,
   ReportsPage,
+  SignupImportInput,
+  SignupImportResult,
+  SignupRule,
+  SignupRuleCreated,
+  SignupRuleFilters,
+  SignupRuleInput,
+  SignupRulesPage,
+  SignupTestResult,
   StaffMember,
   StaffRole,
   StaffRoleInput,
@@ -216,4 +228,61 @@ export function updateUserRoles(
   input: { staff_roles?: string[]; is_admin?: boolean },
 ): Promise<AdminUserDetail> {
   return putJson<AdminUserDetail>(`${BASE}/users/${id}/roles`, input)
+}
+
+export function fetchApplications(status: ApplicationStatus, page: number): Promise<ApplicationsPage> {
+  return getJson<ApplicationsPage>(`${BASE}/onboarding`, { params: { status, page } })
+}
+
+export function fetchApplication(id: string): Promise<ApplicationDetail> {
+  return getJson<ApplicationDetail>(`${BASE}/onboarding/${id}`)
+}
+
+export function approveApplication(id: string): Promise<ApplicationDetail> {
+  return postJson<ApplicationDetail>(`${BASE}/onboarding/${id}/approve`)
+}
+
+export function rejectApplication(id: string, notify: boolean): Promise<ApplicationDetail> {
+  return postJson<ApplicationDetail>(`${BASE}/onboarding/${id}/reject`, { notify })
+}
+
+export function askApplicant(id: string, message: string): Promise<ApplicationDetail> {
+  return postJson<ApplicationDetail>(`${BASE}/onboarding/${id}/message`, { message })
+}
+
+export function fetchOnboardingTemplates(): Promise<OnboardingTemplate[]> {
+  return getJson<OnboardingTemplate[]>(`${BASE}/onboarding/templates`)
+}
+
+export function fetchSignupRules(filters: SignupRuleFilters, page: number): Promise<SignupRulesPage> {
+  return getJson<SignupRulesPage>(`${BASE}/signups`, {
+    params: { type: filters.type, status: filters.status, page, ...(filters.q ? { q: filters.q } : {}) },
+  })
+}
+
+export function createSignupRules(input: SignupRuleInput): Promise<SignupRuleCreated> {
+  return postJson<SignupRuleCreated>(`${BASE}/signups`, input)
+}
+
+export function updateSignupRule(
+  id: string,
+  input: { is_active?: boolean; block_logins?: boolean; note?: string | null },
+): Promise<SignupRule> {
+  return patchJson<SignupRule>(`${BASE}/signups/${id}`, input)
+}
+
+export function deleteSignupRule(id: string): Promise<{ deleted: boolean }> {
+  return deleteJson<{ deleted: boolean }>(`${BASE}/signups/${id}`)
+}
+
+export function testSignup(input: { ip: string; email: string; username: string }): Promise<SignupTestResult> {
+  return postJson<SignupTestResult>(`${BASE}/signups/test`, input)
+}
+
+export function signupExportUrl(format: 'json' | 'csv'): string {
+  return `${BASE}/signups/export?format=${format}`
+}
+
+export function importSignupRules(input: SignupImportInput): Promise<SignupImportResult> {
+  return postJson<SignupImportResult>(`${BASE}/signups/import`, input)
 }
