@@ -1,0 +1,140 @@
+<script setup lang="ts">
+import { isAxiosError } from 'axios'
+import { computed, ref } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
+import GroupAvatar from '@/components/groups/GroupAvatar.vue'
+import GroupCommentForm from '@/components/groups/GroupCommentForm.vue'
+import GroupCommentItem from '@/components/groups/GroupCommentItem.vue'
+import GroupPostCard from '@/components/groups/GroupPostCard.vue'
+import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
+import { useGroup, useGroupComments, useGroupPost } from '@/composables/useGroups'
+import { useLayout } from '@/composables/useLayout'
+import type { GroupComment } from '@/types/groups'
+import { groupRoute } from '@/utils/groups'
+
+const props = defineProps<{
+  id: string
+  postId: string
+}>()
+
+const { active } = useLayout()
+const group = useGroup(() => props.id)
+const post = useGroupPost(
+  () => props.id,
+  () => props.postId,
+)
+const comments = useGroupComments(
+  () => props.id,
+  () => props.postId,
+  null,
+  () => post.isSuccess.value,
+)
+
+const replyTo = ref<GroupComment | null>(null)
+
+const self = computed(() => group.data.value?.self ?? null)
+const canInteract = computed(() => !!self.value?.is_member)
+const canComment = computed(() => canInteract.value && !!self.value?.can_comment && !post.data.value?.comments_disabled)
+const canModerate = computed(() => !!self.value?.can_moderate)
+const list = computed(() => comments.data.value?.pages.flatMap((page) => page.data) ?? [])
+const forbidden = computed(() => isAxiosError(post.error.value) && post.error.value.response?.status === 403)
+const groupName = computed(() => group.data.value?.name ?? post.data.value?.group?.name ?? 'Group')
+const groupAvatar = computed(() => group.data.value?.avatar ?? post.data.value?.group?.avatar ?? null)
+</script>
+
+<template>
+  <div class="mx-auto flex w-full max-w-[640px] flex-col gap-6" :class="active === 'dock' ? '' : 'pt-6'">
+    <RouterLink
+      :to="groupRoute(id)"
+      class="flex min-h-touch items-center gap-2.5 self-start rounded-full py-1 pr-4 pl-1 hover:bg-tile"
+    >
+      <AppIcon name="chevron-back" :size="18" class="text-mute" />
+      <GroupAvatar :src="groupAvatar" :name="groupName" :size="32" />
+      <span class="truncate font-semibold">{{ groupName }}</span>
+    </RouterLink>
+
+    <div v-if="post.isPending.value" class="flex flex-col gap-3" aria-busy="true" aria-label="Loading post">
+      <div class="flex items-center gap-3">
+        <span class="size-10 rounded-full bg-tile" />
+        <span class="h-3.5 w-28 rounded-full bg-tile" />
+      </div>
+      <span class="h-3.5 w-4/5 rounded-full bg-tile" />
+      <span class="aspect-[16/10] rounded-2xl bg-tile" />
+    </div>
+
+    <div v-else-if="forbidden" class="flex flex-col items-center gap-3 rounded-tile bg-tile px-6 py-12 text-center">
+      <AppIcon name="lock-closed-outline" :size="28" />
+      <h1 class="font-display text-title-sm">This post is in a private group</h1>
+      <p class="max-w-[340px] text-[15px] text-pretty text-ink-soft">Join the group to see what members share.</p>
+      <RouterLink :to="groupRoute(id)" class="mt-1 text-small font-semibold text-accent">Go to the group</RouterLink>
+    </div>
+
+    <GroupUnavailable
+      v-else-if="post.isError.value || !post.data.value"
+      :error="post.error.value"
+      title="This post is not available"
+    />
+
+    <template v-else>
+      <GroupPostCard
+        :post="post.data.value"
+        :can-interact="canInteract"
+        :can-moderate="canModerate"
+        detail
+        class="border-b border-line pb-5"
+      />
+
+      <section class="flex flex-col gap-4" aria-labelledby="group-post-comments">
+        <h2 id="group-post-comments" class="font-display text-title-sm">Comments</h2>
+
+        <div v-if="comments.isPending.value" class="flex flex-col gap-4" aria-busy="true">
+          <div v-for="index in 3" :key="index" class="flex items-center gap-2.5">
+            <span class="size-8 rounded-full bg-tile" />
+            <span class="h-10 w-3/5 rounded-[4px_18px_18px_18px] bg-tile" />
+          </div>
+        </div>
+
+        <p v-else-if="comments.isError.value" class="text-mute">Comments did not load.</p>
+
+        <p v-else-if="list.length === 0" class="text-[15px] text-mute">
+          {{ canComment ? 'No comments yet. Start the conversation.' : 'No comments yet.' }}
+        </p>
+
+        <div v-else class="flex flex-col gap-4">
+          <GroupCommentItem
+            v-for="comment in list"
+            :key="comment.id"
+            :comment="comment"
+            :group-id="id"
+            :can-interact="canComment"
+            :can-moderate="canModerate"
+            @reply="replyTo = $event"
+          />
+          <button
+            v-if="comments.hasNextPage.value"
+            type="button"
+            class="self-start text-small font-semibold text-accent disabled:opacity-40"
+            :disabled="comments.isFetchingNextPage.value"
+            @click="comments.fetchNextPage()"
+          >
+            {{ comments.isFetchingNextPage.value ? 'Loading' : 'Show more comments' }}
+          </button>
+        </div>
+
+        <GroupCommentForm
+          v-if="canComment"
+          :group-id="id"
+          :post-id="postId"
+          :reply-to="replyTo"
+          class="sticky bottom-24 z-[1] bg-bg pt-2 rail:bottom-4"
+          @clear-reply="replyTo = null"
+        />
+        <p v-else-if="post.data.value.comments_disabled" class="text-small text-mute">Comments are turned off.</p>
+        <p v-else-if="self && !self.is_member" class="text-small text-mute">
+          <RouterLink :to="groupRoute(id)" class="font-semibold text-accent">Join the group</RouterLink>
+          to comment.
+        </p>
+      </section>
+    </template>
+  </div>
+</template>
