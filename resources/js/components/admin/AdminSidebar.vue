@@ -35,7 +35,7 @@ function count(item: ResolvedNavItem): number {
 }
 
 function isActive(item: ResolvedNavItem): boolean {
-  return !!item.route && route.name === item.route
+  return !!item.route && (route.name === item.route || route.meta.adminNav === item.key)
 }
 
 function itemLabel(item: ResolvedNavItem): string {

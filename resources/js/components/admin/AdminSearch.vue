@@ -5,7 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import { useAdminSearch, useAdminSession } from '@/composables/useAdmin'
 import { useModalStack } from '@/composables/useModalStack'
-import { resolveNav } from '@/utils/admin'
+import { resolveNav, softwareLabel } from '@/utils/admin'
 import type { IconName } from '@/utils/ionicons'
 
 interface Result {
@@ -92,16 +92,19 @@ const remote = computed<Result[]>(() => {
       thumb: post.preview,
       to: { name: 'adminPosts', query: { id: post.id } },
     })),
-    ...(admin
-      ? data.servers.map((server) => ({
-          id: `server-${server.id}`,
-          group: 'Servers',
-          label: server.domain,
-          sub: [server.software, server.user_count ? `${server.user_count} people` : ''].filter(Boolean).join(' · '),
-          icon: 'earth-outline' as IconName,
-          href: `/i/admin/instances/show/${server.id}`,
-        }))
-      : []),
+    ...data.servers.map((server) => ({
+      id: `server-${server.id}`,
+      group: 'Servers',
+      label: server.domain,
+      sub: [
+        server.software ? softwareLabel(server.software) : '',
+        server.user_count ? `${server.user_count} people` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      icon: 'earth-outline' as IconName,
+      to: { name: 'adminServer', params: { domain: server.domain } },
+    })),
   ]
 })
 
