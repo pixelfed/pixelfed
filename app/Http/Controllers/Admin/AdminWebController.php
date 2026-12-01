@@ -33,6 +33,11 @@ class AdminWebController extends Controller
         return redirect('/i/admin/users/'.(int) $id);
     }
 
+    public function application($id): RedirectResponse
+    {
+        return redirect('/i/admin/onboarding?id='.(int) $id);
+    }
+
     public function message($id): RedirectResponse
     {
         return redirect('/i/admin/messages?id='.(int) $id);
