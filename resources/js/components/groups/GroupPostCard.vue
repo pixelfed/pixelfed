@@ -1,0 +1,161 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import GroupAvatar from '@/components/groups/GroupAvatar.vue'
+import GroupPostMedia from '@/components/groups/GroupPostMedia.vue'
+import GroupPostMenu from '@/components/groups/GroupPostMenu.vue'
+import RichText from '@/components/RichText.vue'
+import { useGroupPostLike } from '@/composables/useGroups'
+import type { GroupPost } from '@/types/groups'
+import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { groupPostRoute, groupPostUrl, groupRoute, groupTopicRoute } from '@/utils/groups'
+
+const props = withDefaults(
+  defineProps<{
+    post: GroupPost
+    canInteract?: boolean
+    canModerate?: boolean
+    showGroup?: boolean
+    detail?: boolean
+  }>(),
+  {
+    canInteract: false,
+    canModerate: false,
+    showGroup: false,
+    detail: false,
+  },
+)
+
+const like = useGroupPostLike()
+const shared = ref(false)
+
+const postRoute = computed(() => groupPostRoute(props.post.group_id, props.post.id))
+const profileRoute = computed(() => ({ name: 'profile', params: { username: props.post.account.acct } }))
+const topic = computed(() => props.post.content_text.match(/(?:^|\s)#([\p{L}\p{N}_]+)/u)?.[1] ?? null)
+const tagRoute = (name: string) => groupTopicRoute(props.post.group_id, name)
+const comment = computed(() => (props.detail ? null : props.post.latest_comment))
+
+async function share() {
+  const url = groupPostUrl(props.post.group_id, props.post.id)
+  try {
+    if (navigator.share) {
+      await navigator.share({ url })
+      return
+    }
+    await navigator.clipboard.writeText(url)
+    shared.value = true
+    setTimeout(() => {
+      shared.value = false
+    }, 1500)
+  } catch {
+    shared.value = false
+  }
+}
+
+const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-semibold text-ink-soft'
+</script>
+
+<template>
+  <article class="flex flex-col gap-3">
+    <header class="flex items-center gap-3">
+      <RouterLink v-if="showGroup && post.group" :to="groupRoute(post.group.id)" class="relative shrink-0">
+        <GroupAvatar :src="post.group.avatar" :name="post.group.name" :size="40" />
+        <Avatar
+          :src="post.account.avatar"
+          :name="post.account.username"
+          :size="22"
+          class="absolute -right-1.5 -bottom-1.5 ring-2 ring-bg"
+        />
+      </RouterLink>
+      <RouterLink v-else :to="profileRoute" class="shrink-0">
+        <Avatar :src="post.account.avatar" :name="post.account.username" :size="40" />
+      </RouterLink>
+
+      <div class="flex min-w-0 flex-1 flex-col leading-[1.3]">
+        <RouterLink
+          v-if="showGroup && post.group"
+          :to="groupRoute(post.group.id)"
+          class="truncate font-semibold hover:underline"
+        >
+          {{ post.group.name }}
+        </RouterLink>
+        <RouterLink v-else :to="profileRoute" class="truncate font-semibold hover:underline">
+          {{ post.account.acct }}
+        </RouterLink>
+        <span class="truncate text-small text-mute">
+          <template v-if="showGroup && post.group">
+            <RouterLink :to="profileRoute" class="hover:underline">{{ post.account.acct }}</RouterLink>
+            ·
+          </template>
+          <RouterLink :to="postRoute" class="hover:underline">
+            <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'short') }}</time>
+          </RouterLink>
+          <template v-if="topic">
+            ·
+            <RouterLink :to="tagRoute(topic)" class="text-accent hover:underline">#{{ topic }}</RouterLink>
+          </template>
+        </span>
+      </div>
+
+      <GroupPostMenu :post="post" :can-moderate="canModerate" :detail="detail" />
+    </header>
+
+    <RichText
+      v-if="post.content_text"
+      :text="post.content_text"
+      :tag-route="tagRoute"
+      :max-lines="detail ? 0 : 8"
+      class="text-[15px] leading-[1.45]"
+    />
+
+    <GroupPostMedia
+      v-if="post.media_attachments.length"
+      :media="post.media_attachments"
+      :to="detail ? null : postRoute"
+      :full="detail"
+    />
+
+    <div class="flex items-center gap-[18px]">
+      <button
+        type="button"
+        :class="[action, post.favourited ? 'text-like' : '']"
+        :aria-pressed="post.favourited"
+        :aria-label="post.favourited ? 'Unlike' : 'Like'"
+        :disabled="!canInteract"
+        @click="like.mutate(post)"
+      >
+        <AppIcon :name="post.favourited ? 'heart' : 'heart-outline'" :size="22" />
+        <span v-if="post.favourites_count">{{ formatCount(post.favourites_count) }}</span>
+      </button>
+      <RouterLink v-if="!detail" :to="postRoute" :class="action" aria-label="Comments">
+        <AppIcon name="chatbubble-outline" :size="22" />
+        <span v-if="post.reply_count">{{ formatCount(post.reply_count) }}</span>
+      </RouterLink>
+      <span v-else :class="action">
+        <AppIcon name="chatbubble-outline" :size="22" />
+        {{ pluralize(post.reply_count, 'comment', 'comments') }}
+      </span>
+      <button type="button" :class="action" @click="share">
+        <AppIcon name="share-outline" :size="22" />
+        {{ shared ? 'Link copied' : 'Share' }}
+      </button>
+    </div>
+
+    <div v-if="comment" class="flex gap-2.5">
+      <Avatar :src="comment.account.avatar" :name="comment.account.username" :size="28" />
+      <div class="flex min-w-0 flex-col items-start gap-1">
+        <RouterLink
+          :to="postRoute"
+          class="line-clamp-3 rounded-[4px_18px_18px_18px] bg-tile px-3.5 py-2 text-body wrap-anywhere"
+        >
+          <strong class="font-semibold">{{ comment.account.acct }}</strong>
+          {{ comment.content_text }}
+        </RouterLink>
+        <RouterLink v-if="post.reply_count > 1" :to="postRoute" class="text-small font-semibold text-accent">
+          View all {{ formatCount(post.reply_count) }} comments
+        </RouterLink>
+      </div>
+    </div>
+  </article>
+</template>

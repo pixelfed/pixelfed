@@ -1,0 +1,257 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import { useCreateGroupPost } from '@/composables/useGroups'
+import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
+import { getErrorMessage } from '@/lib/http'
+import type { Group } from '@/types/groups'
+import { primaryButton } from '@/utils/form'
+
+const MAX_MEDIA = 4
+const ACCEPT = ['image/jpeg', 'image/png']
+
+const props = defineProps<{
+  group: Group
+}>()
+
+interface Draft {
+  key: number
+  file: File
+  preview: string
+  alt: string
+}
+
+const { user } = useSession()
+const { config, limits } = useSiteConfig()
+const create = useCreateGroupPost(() => props.group.id)
+
+const open = ref(false)
+const text = ref('')
+const drafts = ref<Draft[]>([])
+const editingAlt = ref<number | null>(null)
+const failure = ref('')
+const textarea = ref<HTMLTextAreaElement | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+let nextKey = 0
+
+const maxBytes = computed(() => (config.value?.uploader?.max_photo_size ?? 15000) * 1024)
+const length = computed(() => [...text.value].length)
+const tooLong = computed(() => length.value > limits.value.captionLength)
+const canPost = computed(
+  () => !create.isPending.value && !tooLong.value && (text.value.trim().length > 0 || drafts.value.length > 0),
+)
+const editing = computed(() => drafts.value.find((draft) => draft.key === editingAlt.value) ?? null)
+
+async function expand(focus = true) {
+  open.value = true
+  if (focus) {
+    await nextTick()
+    textarea.value?.focus()
+  }
+}
+
+function pickPhotos() {
+  fileInput.value?.click()
+}
+
+async function insertTopic() {
+  await expand()
+  const el = textarea.value
+  if (!el) {
+    return
+  }
+  const start = el.selectionStart ?? text.value.length
+  const before = text.value.slice(0, start)
+  const prefix = before.length === 0 || /\s$/.test(before) ? '#' : ' #'
+  text.value = before + prefix + text.value.slice(start)
+  await nextTick()
+  const caret = start + prefix.length
+  el.setSelectionRange(caret, caret)
+  el.focus()
+}
+
+function onFiles(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  failure.value = ''
+
+  for (const file of files) {
+    if (drafts.value.length >= MAX_MEDIA) {
+      failure.value = `You can add up to ${MAX_MEDIA} photos.`
+      break
+    }
+    if (!ACCEPT.includes(file.type)) {
+      failure.value = 'Photos must be JPEG or PNG.'
+      continue
+    }
+    if (file.size > maxBytes.value) {
+      failure.value = 'One of those photos is too large.'
+      continue
+    }
+    drafts.value.push({ key: nextKey++, file, preview: URL.createObjectURL(file), alt: '' })
+  }
+
+  if (drafts.value.length) {
+    expand(false)
+  }
+}
+
+function removeDraft(key: number) {
+  const draft = drafts.value.find((item) => item.key === key)
+  if (draft) {
+    URL.revokeObjectURL(draft.preview)
+  }
+  drafts.value = drafts.value.filter((item) => item.key !== key)
+  if (editingAlt.value === key) {
+    editingAlt.value = null
+  }
+}
+
+function reset() {
+  drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview))
+  drafts.value = []
+  text.value = ''
+  editingAlt.value = null
+  failure.value = ''
+  open.value = false
+}
+
+function submit() {
+  if (!canPost.value) {
+    return
+  }
+  failure.value = ''
+  create.mutate(
+    {
+      content: text.value.trim(),
+      media: drafts.value.map((draft) => draft.file),
+      alt: drafts.value.map((draft) => draft.alt.trim()),
+    },
+    {
+      onSuccess: reset,
+      onError: (error) => {
+        failure.value = getErrorMessage(error, 'Your post did not go through.')
+      },
+    },
+  )
+}
+
+onBeforeUnmount(() => drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview)))
+
+const roundButton =
+  'flex size-touch shrink-0 items-center justify-center rounded-full bg-surface text-ink hover:bg-screen dark:bg-screen'
+</script>
+
+<template>
+  <div>
+    <input
+      ref="fileInput"
+      type="file"
+      :accept="ACCEPT.join(',')"
+      multiple
+      class="sr-only"
+      tabindex="-1"
+      aria-hidden="true"
+      @change="onFiles"
+    />
+
+    <div v-if="!open" class="flex h-[60px] items-center gap-2.5 rounded-full bg-tile pr-2 pl-2.5">
+      <Avatar :src="user?.avatar" :name="user?.username" :size="40" />
+      <button type="button" class="flex h-full min-w-0 flex-1 items-center text-left text-mute" @click="expand()">
+        <span class="truncate">Write something to the group</span>
+      </button>
+      <button type="button" :class="roundButton" aria-label="Add photos" @click="pickPhotos">
+        <AppIcon name="image-outline" :size="20" />
+      </button>
+      <button type="button" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
+        <AppIcon name="pricetag-outline" :size="20" />
+      </button>
+    </div>
+
+    <form v-else class="flex flex-col gap-3 rounded-[28px] bg-tile p-3 pl-2.5" @submit.prevent="submit">
+      <div class="flex items-start gap-2.5">
+        <Avatar :src="user?.avatar" :name="user?.username" :size="40" />
+        <label class="min-w-0 flex-1">
+          <span class="sr-only">Write something to {{ group.name }}</span>
+          <textarea
+            ref="textarea"
+            v-model="text"
+            rows="3"
+            placeholder="Write something to the group"
+            class="block [field-sizing:content] max-h-[50vh] min-h-[84px] w-full resize-none bg-transparent pt-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
+            @keydown.meta.enter="submit"
+            @keydown.ctrl.enter="submit"
+          />
+        </label>
+      </div>
+
+      <ul v-if="drafts.length" class="grid grid-cols-4 gap-2 pl-[50px]" aria-label="Photos">
+        <li
+          v-for="draft in drafts"
+          :key="draft.key"
+          class="relative aspect-square overflow-hidden rounded-xl bg-screen"
+        >
+          <img :src="draft.preview" :alt="draft.alt" class="size-full object-cover" />
+          <button
+            type="button"
+            class="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white"
+            :aria-label="`Remove photo ${draft.file.name}`"
+            @click="removeDraft(draft.key)"
+          >
+            <AppIcon name="close" :size="16" />
+          </button>
+          <button
+            type="button"
+            class="absolute bottom-1.5 left-1.5 rounded-md px-1.5 py-0.5 text-micro font-bold"
+            :class="draft.alt ? 'bg-white text-black' : 'bg-black/60 text-white'"
+            :aria-pressed="editingAlt === draft.key"
+            :aria-label="`Describe photo ${draft.file.name}`"
+            @click="editingAlt = editingAlt === draft.key ? null : draft.key"
+          >
+            ALT
+          </button>
+        </li>
+      </ul>
+
+      <label v-if="editing" class="flex flex-col gap-1.5 pl-[50px]">
+        <span class="text-small font-semibold text-mute">Describe this photo</span>
+        <input
+          v-model="editing.alt"
+          type="text"
+          :maxlength="limits.altTextLength"
+          placeholder="What is in the photo?"
+          class="h-11 w-full rounded-xl border border-edge bg-bg px-3.5 text-[15px] outline-none placeholder:text-mute focus-visible:border-ink"
+        />
+      </label>
+
+      <p v-if="failure" class="pl-[50px] text-caption text-like" role="alert">{{ failure }}</p>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          :class="roundButton"
+          aria-label="Add photos"
+          :disabled="drafts.length >= MAX_MEDIA"
+          @click="pickPhotos"
+        >
+          <AppIcon name="image-outline" :size="20" />
+        </button>
+        <button type="button" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
+          <AppIcon name="pricetag-outline" :size="20" />
+        </button>
+        <span class="ml-auto text-caption" :class="tooLong ? 'text-like' : 'text-mute'">
+          {{ length }} / {{ limits.captionLength }}
+        </span>
+        <button type="button" class="h-touch px-3 text-[15px] font-semibold text-ink-soft" @click="reset">
+          Cancel
+        </button>
+        <button type="submit" :class="primaryButton" :disabled="!canPost">
+          {{ create.isPending.value ? 'Posting' : 'Post' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</template>

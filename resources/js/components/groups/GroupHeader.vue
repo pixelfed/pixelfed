@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import DropdownItem from '@/components/DropdownItem.vue'
+import DropdownMenu from '@/components/DropdownMenu.vue'
+import GroupAvatar from '@/components/groups/GroupAvatar.vue'
+import GroupCover from '@/components/groups/GroupCover.vue'
+import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
+import GroupPills from '@/components/groups/GroupPills.vue'
+import IconButton from '@/components/IconButton.vue'
+import { useLayout } from '@/composables/useLayout'
+import type { Group } from '@/types/groups'
+import { pluralize } from '@/utils/format'
+import { GROUP_TABS, groupRoute, membershipLabel, type GroupTab } from '@/utils/groups'
+
+const props = defineProps<{
+  group: Group
+  tab: GroupTab
+}>()
+
+const { active } = useLayout()
+const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
+const copied = ref(false)
+
+const meta = computed(() =>
+  [`${membershipLabel(props.group.membership)} group`, pluralize(props.group.member_count, 'member', 'members')].join(
+    ' · ',
+  ),
+)
+const tabs = computed(() =>
+  GROUP_TABS.map((item) => ({
+    key: item.key,
+    label: item.label,
+    to: groupRoute(props.group.id, item.key),
+    active: item.key === props.tab,
+  })),
+)
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(new URL(props.group.url, window.location.origin).toString())
+    copied.value = true
+    setTimeout(() => {
+      copied.value = false
+      dropdown.value?.close()
+    }, 900)
+  } catch {
+    dropdown.value?.close()
+  }
+}
+</script>
+
+<template>
+  <div class="flex flex-col" :class="active === 'dock' ? 'gap-3.5' : 'gap-[18px]'">
+    <GroupCover
+      :id="group.id"
+      :src="group.header"
+      :class="active === 'dock' ? 'h-28 rounded-[20px]' : 'h-40 rounded-tile'"
+    />
+
+    <header class="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <div class="flex min-w-0 flex-1 items-center" :class="active === 'dock' ? 'gap-3' : 'gap-4'">
+        <GroupAvatar :src="group.avatar" :name="group.name" :size="active === 'dock' ? 52 : 64" />
+        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h1
+            class="font-display leading-[1.1] font-bold tracking-[-0.035em] wrap-anywhere"
+            :class="active === 'dock' ? 'text-[22px]' : 'text-[28px]'"
+          >
+            {{ group.name }}
+          </h1>
+          <span class="text-mute" :class="active === 'dock' ? 'text-small' : 'text-[14px]'">{{ meta }}</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2" :class="active === 'dock' ? 'w-full' : ''">
+        <div :class="active === 'dock' ? 'flex flex-1 [&>*]:flex-1' : 'flex'">
+          <GroupJoinButton :group="group" :block="active === 'dock'" />
+        </div>
+        <DropdownMenu ref="dropdown" label="Group options" :title="group.name">
+          <template #trigger="{ toggle, expanded }">
+            <IconButton
+              icon="ellipsis-horizontal"
+              label="Group options"
+              :size="20"
+              class="bg-tile"
+              aria-haspopup="menu"
+              :aria-expanded="expanded"
+              @click="toggle"
+            />
+          </template>
+          <DropdownItem icon="link-outline" keep-open @select="copyLink">
+            {{ copied ? 'Link copied' : 'Copy link' }}
+          </DropdownItem>
+          <DropdownItem v-if="group.founder" icon="person-outline" :to="`/@${group.founder.acct}`">
+            View founder
+          </DropdownItem>
+        </DropdownMenu>
+      </div>
+    </header>
+
+    <GroupPills label="Group sections" :items="tabs" />
+  </div>
+</template>
