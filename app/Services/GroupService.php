@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Models\Group;
+use App\Models\GroupBlock;
 use App\Models\GroupCategory;
 use App\Models\GroupInteraction;
 use App\Models\GroupLimit;
 use App\Models\GroupMember;
 use App\Models\GroupPost;
 use App\Models\Profile;
+use App\Services\Groups\GroupApiService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -74,6 +76,7 @@ class GroupService
     public static function del($id)
     {
         Cache::forget('ap:groups:object:'.$id);
+        GroupApiService::del($id);
 
         return Cache::forget(self::key($id));
     }
@@ -314,6 +317,18 @@ class GroupService
 
             return false;
         });
+    }
+
+    public static function isBlocked($gid, $pid): bool
+    {
+        if (! $gid || ! $pid) {
+            return false;
+        }
+
+        return GroupBlock::whereGroupId($gid)
+            ->whereIsUser(true)
+            ->whereProfileId($pid)
+            ->exists();
     }
 
     public static function isMember($gid = false, $pid = false)
