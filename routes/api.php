@@ -11,6 +11,10 @@ use App\Http\Controllers\Api\V1\Admin\RegistrationBlocksController;
 use App\Http\Controllers\Api\V1\DomainBlockController;
 use App\Http\Controllers\Api\V1\TagsController;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
+use App\Http\Controllers\Api\V1Dot2\Groups\GroupCommentsController as GroupCommentsV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Groups\GroupMembersController as GroupMembersV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Groups\GroupPostsController as GroupPostsV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Groups\GroupsController as GroupsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\PortfolioController as PortfolioApiController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccessibilityController as SettingsAccessibilityController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccountController as SettingsAccountController;
@@ -405,6 +409,35 @@ Route::prefix('api')->group(function () use ($middleware) {
         });
 
         Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->whereNumber('id');
+
+        Route::prefix('groups')->middleware($middleware)->group(function () {
+            Route::get('config', [GroupsV1Dot2Controller::class, 'config']);
+            Route::get('self', [GroupsV1Dot2Controller::class, 'mine']);
+            Route::get('discover', [GroupsV1Dot2Controller::class, 'discover']);
+            Route::get('feed', [GroupsV1Dot2Controller::class, 'feed']);
+            Route::post('/', [GroupsV1Dot2Controller::class, 'store']);
+            Route::get('{id}', [GroupsV1Dot2Controller::class, 'show'])->whereNumber('id');
+            Route::post('{id}/join', [GroupsV1Dot2Controller::class, 'join'])->whereNumber('id');
+            Route::delete('{id}/join', [GroupsV1Dot2Controller::class, 'cancelRequest'])->whereNumber('id');
+            Route::post('{id}/leave', [GroupsV1Dot2Controller::class, 'leave'])->whereNumber('id');
+            Route::get('{id}/topics', [GroupsV1Dot2Controller::class, 'topics'])->whereNumber('id');
+            Route::get('{id}/topics/{tag}', [GroupPostsV1Dot2Controller::class, 'topic'])->whereNumber('id')->where('tag', '[^/]+');
+            Route::get('{id}/members', [GroupMembersV1Dot2Controller::class, 'index'])->whereNumber('id');
+            Route::get('{id}/requests', [GroupMembersV1Dot2Controller::class, 'requests'])->whereNumber('id');
+            Route::post('{id}/requests/{profileId}', [GroupMembersV1Dot2Controller::class, 'handleRequest'])->whereNumber(['id', 'profileId']);
+            Route::get('{id}/media', [GroupPostsV1Dot2Controller::class, 'media'])->whereNumber('id');
+            Route::get('{id}/posts', [GroupPostsV1Dot2Controller::class, 'index'])->whereNumber('id');
+            Route::post('{id}/posts', [GroupPostsV1Dot2Controller::class, 'store'])->whereNumber('id');
+            Route::get('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'show'])->whereNumber(['id', 'postId']);
+            Route::delete('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'destroy'])->whereNumber(['id', 'postId']);
+            Route::post('{id}/posts/{postId}/like', [GroupPostsV1Dot2Controller::class, 'like'])->whereNumber(['id', 'postId']);
+            Route::delete('{id}/posts/{postId}/like', [GroupPostsV1Dot2Controller::class, 'unlike'])->whereNumber(['id', 'postId']);
+            Route::get('{id}/posts/{postId}/comments', [GroupCommentsV1Dot2Controller::class, 'index'])->whereNumber(['id', 'postId']);
+            Route::post('{id}/posts/{postId}/comments', [GroupCommentsV1Dot2Controller::class, 'store'])->whereNumber(['id', 'postId']);
+            Route::delete('{id}/comments/{commentId}', [GroupCommentsV1Dot2Controller::class, 'destroy'])->whereNumber(['id', 'commentId']);
+            Route::post('{id}/comments/{commentId}/like', [GroupCommentsV1Dot2Controller::class, 'like'])->whereNumber(['id', 'commentId']);
+            Route::delete('{id}/comments/{commentId}/like', [GroupCommentsV1Dot2Controller::class, 'unlike'])->whereNumber(['id', 'commentId']);
+        });
 
         Route::prefix('portfolio')->group(function () {
             Route::get('{username}', [PortfolioApiController::class, 'show'])->where('username', '[A-Za-z0-9_.-]+');
