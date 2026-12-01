@@ -105,6 +105,8 @@ class ConfigCacheService
                     'federation.activitypub.delivery.failure_threshold',
                     'federation.activitypub.delivery.max_backoff',
                     'federation.activitypub.delivery.fail_after_days',
+                    'instance.oauth.open_apps',
+                    'instance.oauth.review_apps',
 
                     'pixelfed.enforce_email_verification',
                     'pixelfed.max_account_size',

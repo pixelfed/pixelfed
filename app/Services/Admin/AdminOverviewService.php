@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\CuratedRegister;
 use App\Models\FailedJob;
 use App\Models\Instance;
+use App\Models\OauthApp;
 use App\Models\RegistrationBlock;
 use App\Models\Report;
 use App\Models\Status;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Services\AdminStatsService;
 use App\Services\DeliveryHostService;
 use App\Services\IpDataService;
+use App\Services\OauthAppService;
 use App\Services\SnowflakeService;
 use App\Services\StatusService;
 use Illuminate\Support\Carbon;
@@ -31,6 +33,7 @@ class AdminOverviewService
         'messages' => 'messages',
         'onboarding' => 'onboarding',
         'email' => 'users.act',
+        'apps' => 'apps',
     ];
 
     public const SECTION_AREAS = [
@@ -57,9 +60,20 @@ class AdminOverviewService
             'messages' => Contact::whereNull('read_at')->count(),
             'onboarding' => self::onboardingCount(),
             'email' => self::emailCount(),
+            'apps' => self::appsCount(),
         ]);
 
-        return array_filter($all, fn ($value, $key) => in_array(self::COUNT_AREAS[$key], $areas, true), ARRAY_FILTER_USE_BOTH);
+        return array_filter($all, fn ($value, $key) => in_array(self::COUNT_AREAS[$key], $areas, true)
+            && ($key !== 'apps' || $value > 0 || OauthAppService::review()), ARRAY_FILTER_USE_BOTH);
+    }
+
+    protected static function appsCount(): int
+    {
+        try {
+            return OauthApp::query()->where('status', OauthApp::PENDING)->count();
+        } catch (Throwable) {
+            return 0;
+        }
     }
 
     public static function forgetCounts(): void
