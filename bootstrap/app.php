@@ -9,6 +9,7 @@ use App\Http\Middleware\Localization;
 use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\RegistrationIpGuard;
 use App\Http\Middleware\RestrictedAccess;
+use App\Http\Middleware\Staff;
 use App\Services\PendingLoginService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -120,6 +121,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'api.admin' => ApiAdmin::class,
             'admin' => Admin::class,
+            'staff' => Staff::class,
             'auth' => Authenticate::class,
             'auth.basic' => AuthenticateWithBasicAuth::class,
             'bindings' => SubstituteBindings::class,
