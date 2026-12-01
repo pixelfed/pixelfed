@@ -1,0 +1,437 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import AdminMediaPreview from '@/components/admin/AdminMediaPreview.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import DropdownItem from '@/components/DropdownItem.vue'
+import DropdownMenu from '@/components/DropdownMenu.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { useCloseReporter, useReportAction } from '@/composables/useAdminModeration'
+import { getErrorMessage } from '@/lib/http'
+import type { AdminStatus, ReportAction, ReportDetail } from '@/types/admin'
+import { reasonLabel, REPORT_KIND_LABELS, reportActionCopy, type ReportActionCopy } from '@/utils/admin'
+import { textButton } from '@/utils/form'
+import { formatCount, pluralize, timeAgo } from '@/utils/format'
+
+const props = defineProps<{
+  detail: ReportDetail
+}>()
+
+const emit = defineEmits<{
+  done: [message: string]
+}>()
+
+const REPORTER_PREVIEW = 3
+const PRIMARY: ReportAction[] = ['post.delete', 'story.delete', 'account.unlist']
+const SECONDARY: ReportAction[] = ['post.cw', 'account.unlist']
+const REMOTE_SECONDARY: ReportAction[] = ['post.cw']
+
+const act = useReportAction()
+const closeReporter = useCloseReporter()
+const pending = ref<ReportAction | null>(null)
+const confirming = ref<ReportAction | null>(null)
+const error = ref('')
+const showAllReports = ref(false)
+const closingReporter = ref<string | null>(null)
+
+watch(
+  () => `${props.detail.source}:${props.detail.id}`,
+  () => {
+    confirming.value = null
+    error.value = ''
+    showAllReports.value = false
+  },
+)
+
+const acct = computed(() => props.detail.account?.acct ?? 'deleted account')
+const kindLabel = computed(() => REPORT_KIND_LABELS[props.detail.kind])
+const isRemote = computed(() => props.detail.source === 'remote')
+const context = computed(() => ({
+  kind: props.detail.kind,
+  source: props.detail.source,
+  acct: acct.value,
+  instance: props.detail.instance,
+  posts: props.detail.posts ?? 1,
+}))
+
+function copy(action: ReportAction): ReportActionCopy {
+  return reportActionCopy(action, context.value)
+}
+
+const reasonsText = computed(() => {
+  const labels = Object.keys(props.detail.reasons).map((key) => reasonLabel(key).toLowerCase())
+  if (labels.length === 0) {
+    return 'a reason not given'
+  }
+  if (labels.length === 1) {
+    return labels[0]
+  }
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
+})
+
+const title = computed(() =>
+  isRemote.value ? `Reported by ${props.detail.instance ?? 'another server'}` : `Reported for ${reasonsText.value}`,
+)
+
+const kicker = computed(() => {
+  if (isRemote.value) {
+    const posts = props.detail.posts ?? 0
+    return `From ${props.detail.instance ?? 'another server'} · ${
+      posts ? pluralize(posts, 'post', 'posts') : 'Account'
+    } by @${acct.value}`
+  }
+  const what = props.detail.kind === 'account' ? `Account @${acct.value}` : `${kindLabel.value} by @${acct.value}`
+  return `${what} · ${pluralize(props.detail.reports, 'report', 'reports')}`
+})
+
+const actions = computed(() => props.detail.actions.filter((action) => !action.startsWith('dismiss')))
+const primary = computed(() => PRIMARY.find((action) => actions.value.includes(action)) ?? null)
+const secondary = computed(() =>
+  (isRemote.value ? REMOTE_SECONDARY : SECONDARY).filter(
+    (action) => action !== primary.value && actions.value.includes(action),
+  ),
+)
+const more = computed(() =>
+  props.detail.actions.filter(
+    (action) => action !== 'dismiss' && action !== primary.value && !secondary.value.includes(action),
+  ),
+)
+const canDismiss = computed(() => props.detail.actions.includes('dismiss') && props.detail.open > 0)
+
+const facts = computed(() => {
+  const d = props.detail
+  const rows: { k: string; v: string }[] = []
+  if (!isRemote.value) {
+    rows.push({
+      k: 'Reasons',
+      v: Object.entries(d.reasons)
+        .map(([key, count]) => `${reasonLabel(key)} ${formatCount(count)}`)
+        .join(', '),
+    })
+  } else if (d.instance) {
+    rows.push({ k: 'Server', v: d.instance })
+  }
+  if (d.account?.created_at) {
+    rows.push({ k: 'Joined', v: timeAgo(d.account.created_at) })
+  }
+  if (d.account) {
+    rows.push({
+      k: 'Account',
+      v: `${pluralize(d.account.followers_count, 'follower', 'followers')} · ${pluralize(
+        d.account.statuses_count,
+        'post',
+        'posts',
+      )}${d.account.local ? '' : ' · Remote'}`,
+    })
+  }
+  if (d.network) {
+    const asn = d.network.asn ? `AS${d.network.asn}${d.network.asn_name ? ` ${d.network.asn_name}` : ''}` : ''
+    rows.push({ k: 'Signup', v: [d.network.country, asn].filter(Boolean).join(' · ') })
+  }
+  if (d.history) {
+    const parts = [
+      d.history.reports ? pluralize(d.history.reports, 'other report', 'other reports') : '',
+      d.history.remote ? `${formatCount(d.history.remote)} from other servers` : '',
+      d.history.held ? `autospam held ${formatCount(d.history.held)}` : '',
+      d.history.warnings ? pluralize(d.history.warnings, 'past warning', 'past warnings') : '',
+    ].filter(Boolean)
+    rows.push({ k: 'History', v: parts.length ? parts.join(' · ') : 'No past reports' })
+  }
+  if (d.open > 0 && d.first_at) {
+    rows.push({ k: 'Waiting', v: timeAgo(d.first_at).replace(/ ago$/, '') })
+  } else if (d.closed_at || d.last_at) {
+    rows.push({ k: 'Status', v: 'Closed' })
+  }
+  return rows
+})
+
+const reports = computed(() => props.detail.reports_list ?? [])
+const visibleReports = computed(() => (showAllReports.value ? reports.value : reports.value.slice(0, REPORTER_PREVIEW)))
+
+const statuses = computed<AdminStatus[]>(() => {
+  if (props.detail.status) {
+    return [props.detail.status]
+  }
+  return props.detail.statuses ?? []
+})
+
+const storyMedia = computed(() => {
+  const story = props.detail.story
+  if (!story?.media_src) {
+    return []
+  }
+  return [
+    {
+      id: String(story.id),
+      type: story.type === 'video' ? 'video' : 'image',
+      url: story.media_src,
+      preview_url: story.type === 'video' ? null : story.media_src,
+      description: null,
+    },
+  ]
+})
+
+const confirmCopy = computed(() => (confirming.value ? copy(confirming.value) : null))
+
+function run(action: ReportAction) {
+  const text = copy(action)
+  if (text.confirm) {
+    error.value = ''
+    act.reset()
+    confirming.value = action
+    return
+  }
+  perform(action)
+}
+
+function perform(action: ReportAction) {
+  if (act.isPending.value) {
+    return
+  }
+  pending.value = action
+  error.value = ''
+  act.mutate(
+    { source: props.detail.source, id: props.detail.id, action },
+    {
+      onSuccess: (result) => {
+        confirming.value = null
+        const closed = result.closed ?? 0
+        emit(
+          'done',
+          closed > 1 ? `${copy(action).done}. ${formatCount(closed)} reports closed.` : `${copy(action).done}.`,
+        )
+      },
+      onError: (err) => {
+        error.value = getErrorMessage(err, 'That did not work. Try again.')
+      },
+      onSettled: () => {
+        pending.value = null
+      },
+    },
+  )
+}
+
+function confirmRun() {
+  if (confirming.value) {
+    perform(confirming.value)
+  }
+}
+
+function closeFromReporter(reportId: string, reporter: string) {
+  closingReporter.value = reportId
+  error.value = ''
+  closeReporter.mutate(reportId, {
+    onSuccess: (result) => {
+      emit('done', `Closed ${pluralize(result.closed, 'report', 'reports')} from @${reporter}.`)
+    },
+    onError: (err) => {
+      error.value = getErrorMessage(err, 'Those reports could not be closed.')
+    },
+    onSettled: () => {
+      closingReporter.value = null
+    },
+  })
+}
+</script>
+
+<template>
+  <article
+    aria-labelledby="admin-report-title"
+    class="flex min-w-0 flex-col gap-[22px] rounded-[32px] bg-tile p-6 sm:p-8"
+  >
+    <header class="flex flex-col gap-1.5">
+      <span class="text-label text-mute">{{ kicker }}</span>
+      <h2
+        id="admin-report-title"
+        class="font-display text-[32px] leading-[1.05] font-extrabold tracking-[-0.045em] sm:text-[40px]"
+      >
+        {{ title }}
+      </h2>
+    </header>
+
+    <div class="flex flex-wrap gap-6">
+      <div class="flex min-w-0 flex-[1_1_280px] flex-col gap-3">
+        <p v-if="detail.gone" class="rounded-[20px] bg-surface px-[18px] py-4 text-body text-ink-soft">
+          This {{ kindLabel.toLowerCase() }} is gone. Dismiss the reports to clear it.
+        </p>
+
+        <template v-for="status in statuses" :key="status.id">
+          <AdminMediaPreview v-if="status.media.length" :media="status.media" :sensitive="status.sensitive" />
+          <div class="flex flex-col gap-2 rounded-[20px] bg-surface px-[18px] py-4">
+            <span
+              v-if="status.spoiler_text"
+              class="self-start rounded-full bg-tile px-2.5 py-0.5 text-caption font-semibold text-ink-soft"
+            >
+              Warning: {{ status.spoiler_text }}
+            </span>
+            <p class="text-body-lg break-words whitespace-pre-line">
+              <strong class="font-semibold">@{{ acct }}</strong>
+              {{ status.text || 'No caption' }}
+            </p>
+            <a
+              v-if="status.url"
+              :href="status.url"
+              target="_blank"
+              rel="noopener"
+              class="inline-flex items-center gap-1 self-start text-small font-semibold text-accent"
+            >
+              Open {{ status.in_reply_to_id ? 'comment' : 'post' }}
+              <AppIcon name="open-outline" :size="14" />
+            </a>
+          </div>
+        </template>
+
+        <AdminMediaPreview v-if="storyMedia.length" :media="storyMedia" aspect="aspect-[9/16] max-h-[420px]" />
+
+        <div v-if="detail.direct_message" class="flex flex-col gap-2 rounded-[20px] bg-surface px-[18px] py-4">
+          <span class="text-caption font-semibold text-mute">Direct message</span>
+          <p class="text-body-lg break-words whitespace-pre-line">
+            <strong class="font-semibold">@{{ acct }}</strong>
+            {{ detail.direct_message.text || 'No text' }}
+          </p>
+        </div>
+
+        <div
+          v-if="detail.kind === 'account' && detail.account && !statuses.length"
+          class="flex items-start gap-3 rounded-[20px] bg-surface px-[18px] py-4"
+        >
+          <Avatar :src="detail.account.avatar" :name="detail.account.acct" :size="48" />
+          <div class="flex min-w-0 flex-col gap-0.5">
+            <span class="truncate font-semibold">{{ detail.account.display_name || detail.account.acct }}</span>
+            <span class="truncate text-small text-mute">@{{ detail.account.acct }}</span>
+            <p v-if="detail.account.note" class="mt-1 text-body break-words">{{ detail.account.note }}</p>
+          </div>
+        </div>
+      </div>
+
+      <dl class="m-0 grid flex-[1_1_220px] grid-cols-[auto_1fr] content-start gap-x-[18px] gap-y-3 text-body">
+        <template v-for="fact in facts" :key="fact.k">
+          <dt class="text-mute">{{ fact.k }}</dt>
+          <dd class="m-0 font-semibold break-words">{{ fact.v }}</dd>
+        </template>
+      </dl>
+    </div>
+
+    <figure
+      v-if="isRemote && detail.message"
+      class="m-0 flex flex-col gap-1.5 rounded-[20px] bg-surface px-5 py-[18px]"
+    >
+      <blockquote class="m-0 text-body-lg break-words whitespace-pre-line">{{ detail.message }}</blockquote>
+      <figcaption class="text-small text-mute">Sent by {{ detail.instance ?? 'another server' }}</figcaption>
+    </figure>
+
+    <section v-if="reports.length" aria-label="Reports" class="flex flex-col gap-2">
+      <div
+        v-for="entry in visibleReports"
+        :key="entry.id"
+        class="flex flex-col gap-1.5 rounded-[20px] bg-surface px-5 py-4"
+      >
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <Avatar :src="entry.reporter?.avatar ?? null" :name="entry.reporter?.acct ?? 'Deleted account'" :size="24" />
+          <span class="font-semibold">@{{ entry.reporter?.acct ?? 'deleted account' }}</span>
+          <span class="rounded-full bg-tile px-2.5 py-0.5 text-caption font-semibold text-ink-soft">
+            {{ reasonLabel(entry.reason) }}
+          </span>
+          <span class="text-small text-mute">{{ timeAgo(entry.created_at) }}</span>
+          <span v-if="entry.closed_at" class="text-small text-mute">· Closed</span>
+          <span class="flex-1" />
+          <button
+            v-if="entry.reporter && !entry.closed_at && !isRemote"
+            type="button"
+            class="text-small font-semibold text-accent disabled:opacity-40"
+            :disabled="closingReporter === entry.id"
+            @click="closeFromReporter(entry.id, entry.reporter.acct)"
+          >
+            Close all from @{{ entry.reporter.acct }}
+          </button>
+        </div>
+        <blockquote v-if="entry.message" class="m-0 text-body-lg break-words whitespace-pre-line">
+          {{ entry.message }}
+        </blockquote>
+      </div>
+      <button
+        v-if="reports.length > REPORTER_PREVIEW"
+        type="button"
+        :class="textButton"
+        class="self-start"
+        @click="showAllReports = !showAllReports"
+      >
+        {{ showAllReports ? 'Show fewer' : `Show all ${formatCount(reports.length)} reports` }}
+      </button>
+    </section>
+
+    <p v-if="detail.protected" class="rounded-[18px] bg-surface px-[18px] py-3.5 text-body text-ink-soft">
+      This is a staff account. Only admins can act on it, so you can only dismiss these reports.
+    </p>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <button
+        v-if="primary"
+        type="button"
+        class="inline-flex h-12 items-center rounded-full bg-ink px-[22px] font-semibold text-bg disabled:opacity-40"
+        :disabled="act.isPending.value"
+        @click="run(primary)"
+      >
+        {{ pending === primary ? 'Working' : copy(primary).label }}
+      </button>
+      <button
+        v-for="action in secondary"
+        :key="action"
+        type="button"
+        class="inline-flex h-12 items-center rounded-full bg-surface px-[22px] font-semibold text-ink hover:bg-screen disabled:opacity-40"
+        :disabled="act.isPending.value"
+        @click="run(action)"
+      >
+        {{ pending === action ? 'Working' : copy(action).label }}
+      </button>
+      <DropdownMenu v-if="more.length" label="More actions" :width="300">
+        <template #trigger="{ toggle, expanded }">
+          <button
+            type="button"
+            class="inline-flex h-12 items-center gap-1.5 rounded-full bg-surface px-[18px] font-semibold text-ink hover:bg-screen disabled:opacity-40"
+            aria-haspopup="menu"
+            :aria-expanded="expanded"
+            :disabled="act.isPending.value"
+            @click="toggle"
+          >
+            More
+            <AppIcon name="chevron-down" :size="16" />
+          </button>
+        </template>
+        <DropdownItem
+          v-for="action in more"
+          :key="action"
+          :tone="copy(action).danger ? 'danger' : 'default'"
+          :divided="action === 'account.delete'"
+          @select="run(action)"
+        >
+          {{ copy(action).label }}
+        </DropdownItem>
+      </DropdownMenu>
+      <button
+        v-if="canDismiss"
+        type="button"
+        class="inline-flex h-12 items-center px-3 font-semibold text-accent disabled:opacity-40"
+        :disabled="act.isPending.value"
+        @click="run('dismiss')"
+      >
+        {{ pending === 'dismiss' ? 'Dismissing' : 'Dismiss' }}
+      </button>
+      <span v-if="!canDismiss && detail.open === 0" class="text-body text-mute">Every report here is closed.</span>
+    </div>
+    <p v-if="error && !confirming" class="-mt-2 text-small text-like" role="alert">{{ error }}</p>
+
+    <ConfirmModal
+      v-if="confirming && confirmCopy"
+      :title="confirmCopy.confirm ?? confirmCopy.label"
+      :body="confirmCopy.body"
+      :confirm-label="confirmCopy.confirm ?? confirmCopy.label"
+      pending-label="Working"
+      :tone="confirmCopy.danger ? 'danger' : 'default'"
+      :pending="act.isPending.value"
+      :error="error"
+      @confirm="confirmRun"
+      @close="confirming = null"
+    />
+  </article>
+</template>
