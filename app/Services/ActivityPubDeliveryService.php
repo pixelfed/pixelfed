@@ -175,9 +175,16 @@ class ActivityPubDeliveryService
                 ) ?? $response;
             }
 
+            if ($response->successful()) {
+                DeliveryMetricsService::record(1);
+            } else {
+                DeliveryMetricsService::record(0, [DeliveryMetricsService::statusReason($response->status()) => 1]);
+            }
+
             if ($domain) {
                 if ($response->serverError()) {
                     DeliveryHostService::recordFailure($domain);
+                    DeliveryHostService::noteErrors([$domain => DeliveryMetricsService::describe($response->status())]);
                 } elseif ($response->successful()) {
                     /*
                      * Only a real 2xx counts as delivered. A 3xx or 4xx
@@ -210,8 +217,13 @@ class ActivityPubDeliveryService
 
             return $response;
         } catch (Throwable $e) {
+            if ($e instanceof ConnectionException) {
+                DeliveryMetricsService::record(0, [DeliveryMetricsService::classify($e) => 1]);
+            }
+
             if ($domain && $e instanceof ConnectionException) {
                 DeliveryHostService::recordFailure($domain);
+                DeliveryHostService::noteErrors([$domain => DeliveryMetricsService::describe($e)]);
             }
 
             Log::warning('ActivityPub delivery failed', [
@@ -348,6 +360,10 @@ class ActivityPubDeliveryService
         $hostFailures = [];
 
         $hostSuccesses = [];
+
+        $hostErrors = [];
+
+        $reasons = [];
 
         $gate = [];
 
@@ -531,9 +547,12 @@ class ActivityPubDeliveryService
 
                 if ($response instanceof Throwable) {
                     $result['failed']++;
+                    $reason = DeliveryMetricsService::classify($response);
+                    $reasons[$reason] = ($reasons[$reason] ?? 0) + 1;
 
                     if ($domain) {
                         $hostFailures[$domain] = true;
+                        $hostErrors[$domain] = DeliveryMetricsService::describe($response);
                     }
 
                     Log::info('ActivityPub pooled delivery connection failure', [
@@ -553,6 +572,7 @@ class ActivityPubDeliveryService
 
                 if (! $response instanceof Response) {
                     $result['failed']++;
+                    $reasons['other'] = ($reasons['other'] ?? 0) + 1;
 
                     $exception = new RuntimeException(
                         'Unexpected ActivityPub HTTP pool response type.'
@@ -574,6 +594,8 @@ class ActivityPubDeliveryService
 
                 if (! $response->successful()) {
                     $result['rejected']++;
+                    $reason = DeliveryMetricsService::statusReason($response->status());
+                    $reasons[$reason] = ($reasons[$reason] ?? 0) + 1;
 
                     if ($domain) {
                         /*
@@ -585,6 +607,7 @@ class ActivityPubDeliveryService
                          */
                         if ($response->serverError()) {
                             $hostFailures[$domain] = true;
+                            $hostErrors[$domain] = DeliveryMetricsService::describe($response->status());
                         } elseif (! $response->redirect()) {
                             $hostSuccesses[$domain] = true;
                         }
@@ -639,6 +662,10 @@ class ActivityPubDeliveryService
         DeliveryHostService::recordFailures(array_keys($hostFailures));
 
         DeliveryHostService::recordSuccesses(array_keys($hostSuccesses));
+
+        DeliveryHostService::noteErrors(array_intersect_key($hostErrors, $hostFailures));
+
+        DeliveryMetricsService::record($result['delivered'], $reasons);
 
         return $result;
     }
