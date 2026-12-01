@@ -11,6 +11,7 @@ use App\Http\Middleware\RegistrationIpGuard;
 use App\Http\Middleware\RestrictedAccess;
 use App\Http\Middleware\Staff;
 use App\Http\Middleware\SuspendedAccount;
+use App\Http\Middleware\TrackOauthAppUsage;
 use App\Services\PendingLoginService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -115,6 +116,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'bindings',
             GrantFirstPartyToken::class,
             SuspendedAccount::class,
+            TrackOauthAppUsage::class,
         ]);
 
         $middleware->preventRequestForgery(except: [
