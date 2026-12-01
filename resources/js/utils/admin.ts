@@ -3,10 +3,13 @@ import type {
   AdminCountKey,
   AdminSession,
   AutospamSignal,
+  MemberCapability,
   ReportAction,
   ReportKind,
   ReportSource,
   StaffArea,
+  UserAction,
+  UserStatus,
 } from '@/types/admin'
 import type { IconName } from '@/utils/ionicons'
 
@@ -70,7 +73,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
   {
     label: 'People',
     items: [
-      { key: 'users', label: 'Users', icon: 'people-outline', area: 'users.view', legacy: '/i/admin/users/list' },
+      { key: 'users', label: 'Users', icon: 'people-outline', area: 'users.view', route: 'adminUsers' },
       { key: 'roles', label: 'Roles', icon: 'key-outline', area: 'roles', route: 'adminRoles' },
       {
         key: 'onboarding',
@@ -422,5 +425,118 @@ export function appealCopy(type: string): AppealCopy {
       return { what: 'Post removed', approve: null, approved: 'Appeal accepted' }
     default:
       return { what: 'Moderation decision', approve: null, approved: 'Appeal accepted' }
+  }
+}
+
+export const MEMBER_CAPABILITY_GROUPS: {
+  label: string
+  items: { key: MemberCapability; label: string; hint: string }[]
+}[] = [
+  {
+    label: 'Posting',
+    items: [
+      { key: 'post', label: 'Post photos and videos', hint: 'Upload to their profile' },
+      { key: 'stories', label: 'Post stories', hint: 'Gone after 24 hours' },
+      { key: 'links', label: 'Put links in captions', hint: 'Spammers love links' },
+      { key: 'public', label: 'Post publicly', hint: 'Otherwise followers only' },
+    ],
+  },
+  {
+    label: 'People',
+    items: [
+      { key: 'comment', label: 'Comment', hint: "On anyone's public posts" },
+      { key: 'like', label: 'Like and share', hint: 'Including boosts' },
+      { key: 'follow', label: 'Follow people', hint: 'Here and on other servers' },
+      { key: 'dm', label: 'Send direct messages', hint: 'Start and reply to conversations' },
+    ],
+  },
+  {
+    label: 'Discovery',
+    items: [
+      { key: 'discover', label: 'Show up in Discover', hint: 'And in search results' },
+      { key: 'trending', label: 'Posts can trend', hint: 'Counted for trending posts and tags' },
+    ],
+  },
+]
+
+export const MEMBER_CAPABILITY_COUNT = MEMBER_CAPABILITY_GROUPS.reduce((total, group) => total + group.items.length, 0)
+
+export const USER_STATUS: Record<UserStatus, { label: string; dot: string }> = {
+  active: { label: 'Active', dot: 'bg-line' },
+  new: { label: 'New', dot: 'bg-accent' },
+  unverified: { label: 'Unverified', dot: 'bg-mute' },
+  flagged: { label: 'Flagged', dot: 'bg-accent' },
+  limited: { label: 'Limited', dot: 'bg-mute' },
+  suspended: { label: 'Suspended', dot: 'bg-ink' },
+  deactivated: { label: 'Deactivated', dot: 'bg-faint' },
+  deleting: { label: 'Being deleted', dot: 'bg-like' },
+}
+
+export interface UserActionCopy {
+  label: string
+  done: string
+  confirm?: string
+  body?: string
+  danger?: boolean
+}
+
+export function userActionCopy(action: UserAction, username: string): UserActionCopy {
+  const who = `@${username}`
+  switch (action) {
+    case 'suspend':
+      return {
+        label: 'Suspend',
+        done: `${who} is suspended`,
+        confirm: 'Suspend',
+        body: `${who} is signed out everywhere and cannot sign in. Their profile and posts are hidden here, and other servers are told the account is suspended. You can lift this later.`,
+      }
+    case 'unsuspend':
+      return {
+        label: 'Lift suspension',
+        done: `${who} can sign in again`,
+        confirm: 'Lift suspension',
+        body: `${who} can sign in again, and their profile and posts come back.`,
+      }
+    case 'limit':
+      return {
+        label: 'Limit',
+        done: `${who} is limited`,
+        confirm: 'Limit',
+        body: `${who} gets the Limited member role. You can change what Limited allows on the Roles page.`,
+      }
+    case 'unlimit':
+      return { label: 'Remove limit', done: `${who} is a member again` }
+    case 'verify_email':
+      return { label: 'Mark email as verified', done: 'Email marked as verified' }
+    case 'password_reset':
+      return { label: 'Send password reset', done: 'Password reset email sent' }
+    case 'cw':
+      return { label: 'Add content warning to profile', done: 'Profile content warning added' }
+    case 'uncw':
+      return { label: 'Remove profile content warning', done: 'Profile content warning removed' }
+    case 'autolink_off':
+      return { label: 'Turn links off', done: 'Links turned off' }
+    case 'autolink_on':
+      return { label: 'Turn links back on', done: 'Links turned back on' }
+    case 'unlist':
+      return { label: 'Hide from public feeds', done: 'Hidden from public feeds' }
+    case 'relist':
+      return { label: 'Return to public feeds', done: 'Back in public feeds' }
+    case 'delete':
+      return {
+        label: 'Delete account and posts',
+        done: `${who} is being deleted`,
+        confirm: 'Delete account',
+        body: `Removes ${who}, their posts and all media. Other servers are told to delete their copies. This cannot be undone.`,
+        danger: true,
+      }
+    case 'block_delete':
+      return {
+        label: 'Delete and block signups',
+        done: `${who} is being deleted and blocked`,
+        confirm: 'Delete and block',
+        body: `Deletes ${who} and blocks both the username and the IP address they joined from. This cannot be undone.`,
+        danger: true,
+      }
   }
 }
