@@ -1,0 +1,211 @@
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/vue-query'
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import {
+  actOnPost,
+  browseRemoteEmoji,
+  copyEmoji,
+  deleteEmoji,
+  fetchEmoji,
+  fetchHashtags,
+  fetchPost,
+  fetchPosts,
+  importRemoteEmoji,
+  updateEmoji,
+  updateEmojiSettings,
+  updateHashtag,
+  uploadEmoji,
+} from '@/api/admin'
+import { keys } from '@/api/keys'
+import type {
+  AdminHashtag,
+  AdminPostDetail,
+  EmojiFilter,
+  HashtagFilter,
+  HashtagFlags,
+  HashtagSort,
+  HashtagsPage,
+  PostAction,
+  PostFilter,
+  PostsPage,
+} from '@/types/admin'
+
+export function usePosts(filter: MaybeRefOrGetter<PostFilter>, q: MaybeRefOrGetter<string>) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.adminPostList(toValue(filter), toValue(q))),
+    queryFn: ({ pageParam }) => fetchPosts(toValue(filter), toValue(q), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.meta.next_max_id ?? undefined,
+    staleTime: 30_000,
+    placeholderData: (previous) => previous,
+  })
+}
+
+export function usePost(id: MaybeRefOrGetter<string | null>) {
+  return useQuery({
+    queryKey: computed(() => keys.adminPost(toValue(id) ?? '')),
+    queryFn: () => fetchPost(toValue(id) ?? ''),
+    enabled: computed(() => !!toValue(id)),
+    staleTime: 30_000,
+    retry: false,
+  })
+}
+
+export function usePostAction() {
+  const queryClient = useQueryClient()
+
+  const patchTiles = (update: (page: PostsPage) => PostsPage) => {
+    queryClient.setQueriesData<InfiniteData<PostsPage>>({ queryKey: [...keys.adminPosts(), 'list'] }, (data) =>
+      data ? { ...data, pages: data.pages.map(update) } : data,
+    )
+  }
+
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: PostAction }) => actOnPost(id, action),
+    onSuccess: (result, { id }) => {
+      if ('deleted' in result) {
+        queryClient.removeQueries({ queryKey: keys.adminPost(id) })
+        patchTiles((page) => ({ ...page, data: page.data.filter((tile) => tile.id !== id) }))
+      } else {
+        const detail = result as AdminPostDetail
+        queryClient.setQueryData(keys.adminPost(id), detail)
+        patchTiles((page) => ({
+          ...page,
+          data: page.data.map((tile) => (tile.id === id ? { ...tile, sensitive: detail.sensitive } : tile)),
+        }))
+      }
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...keys.adminPosts(), 'list'], refetchType: 'none' }),
+        queryClient.invalidateQueries({ queryKey: keys.adminReports() }),
+        queryClient.invalidateQueries({ queryKey: keys.adminCounts() }),
+        queryClient.invalidateQueries({ queryKey: keys.adminOverview() }),
+      ])
+    },
+  })
+}
+
+export function useHashtags(
+  filter: MaybeRefOrGetter<HashtagFilter>,
+  sort: MaybeRefOrGetter<HashtagSort>,
+  q: MaybeRefOrGetter<string>,
+  page: MaybeRefOrGetter<number>,
+) {
+  return useQuery({
+    queryKey: computed(() => keys.adminHashtagList(toValue(filter), toValue(sort), toValue(q), toValue(page))),
+    queryFn: () => fetchHashtags(toValue(filter), toValue(sort), toValue(q), toValue(page)),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useUpdateHashtag() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, flags }: { id: string; flags: HashtagFlags }) => updateHashtag(id, flags),
+    onSuccess: (tag: AdminHashtag) => {
+      queryClient.setQueriesData<HashtagsPage>({ queryKey: [...keys.adminHashtags(), 'list'] }, (data) =>
+        data ? { ...data, data: data.data.map((item) => (item.id === tag.id ? tag : item)) } : data,
+      )
+      void queryClient.invalidateQueries({ queryKey: keys.adminHashtags(), refetchType: 'none' })
+    },
+  })
+}
+
+export function useEmoji(
+  filter: MaybeRefOrGetter<EmojiFilter>,
+  category: MaybeRefOrGetter<string | null>,
+  q: MaybeRefOrGetter<string>,
+  page: MaybeRefOrGetter<number>,
+) {
+  return useQuery({
+    queryKey: computed(() => keys.adminEmojiList(toValue(filter), toValue(category) ?? '', toValue(q), toValue(page))),
+    queryFn: () => fetchEmoji(toValue(filter), toValue(category), toValue(q), toValue(page)),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+function useEmojiChanged() {
+  const queryClient = useQueryClient()
+
+  return () => queryClient.invalidateQueries({ queryKey: keys.adminEmoji() })
+}
+
+export function useUploadEmoji() {
+  const changed = useEmojiChanged()
+
+  return useMutation({
+    mutationFn: uploadEmoji,
+    onSuccess: () => {
+      void changed()
+    },
+  })
+}
+
+export function useUpdateEmoji() {
+  const changed = useEmojiChanged()
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Parameters<typeof updateEmoji>[1] }) => updateEmoji(id, input),
+    onSuccess: () => {
+      void changed()
+    },
+  })
+}
+
+export function useDeleteEmoji() {
+  const changed = useEmojiChanged()
+
+  return useMutation({
+    mutationFn: (id: string) => deleteEmoji(id),
+    onSuccess: () => {
+      void changed()
+    },
+  })
+}
+
+export function useCopyEmoji() {
+  const changed = useEmojiChanged()
+
+  return useMutation({
+    mutationFn: ({ id, shortcode }: { id: string; shortcode?: string }) => copyEmoji(id, shortcode),
+    onSuccess: () => {
+      void changed()
+    },
+  })
+}
+
+export function useBrowseRemoteEmoji() {
+  return useMutation({ mutationFn: browseRemoteEmoji })
+}
+
+export function useImportRemoteEmoji() {
+  const changed = useEmojiChanged()
+
+  return useMutation({
+    mutationFn: importRemoteEmoji,
+    onSuccess: (result) => {
+      if (result.added) {
+        void changed()
+      }
+    },
+  })
+}
+
+export function useEmojiSettings() {
+  const changed = useEmojiChanged()
+
+  return useMutation({
+    mutationFn: (enabled: boolean) => updateEmojiSettings(enabled),
+    onSuccess: () => {
+      void changed()
+    },
+  })
+}
