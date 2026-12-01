@@ -97,3 +97,10 @@ export function getErrorMessage(error: unknown, fallback = 'Something went wrong
   }
   return fallback
 }
+
+export function getErrorData<T extends object>(error: unknown): Partial<T> {
+  if (isAxiosError(error) && error.response?.data && typeof error.response.data === 'object') {
+    return error.response.data as Partial<T>
+  }
+  return {}
+}
