@@ -15,13 +15,16 @@ import {
   useStaffRoles,
   useUpdateStaffRole,
 } from '@/composables/useAdmin'
+import { useUpdateMemberRole } from '@/composables/useAdminPeople'
+import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
-import type { StaffArea, StaffMember, StaffRole, StaffRoleInput } from '@/types/admin'
-import { STAFF_AREA_COUNT, STAFF_AREA_GROUPS } from '@/utils/admin'
+import type { MemberCapability, MemberRole, StaffArea, StaffMember, StaffRole, StaffRoleInput } from '@/types/admin'
+import { MEMBER_CAPABILITY_COUNT, MEMBER_CAPABILITY_GROUPS, STAFF_AREA_COUNT, STAFF_AREA_GROUPS } from '@/utils/admin'
 import { primaryButton, textButton } from '@/utils/form'
 import { pluralize } from '@/utils/format'
 
 const ADMIN = 'admin'
+const MEMBER_PREFIX = 'member:'
 
 const route = useRoute()
 const router = useRouter()
@@ -32,19 +35,43 @@ const deleteRole = useDeleteStaffRole()
 const addMember = useAddStaffRoleMember()
 const removeMember = useRemoveStaffRoleMember()
 
+const updateMemberRole = useUpdateMemberRole()
+
 const list = computed<StaffRole[]>(() => roles.data.value?.roles ?? [])
 const admins = computed<StaffMember[]>(() => roles.data.value?.admins ?? [])
+const memberRoles = computed<MemberRole[]>(() => roles.data.value?.member_roles ?? [])
 const selectedId = computed(() => {
   const wanted = typeof route.query.role === 'string' ? route.query.role : ''
-  if (wanted === ADMIN || list.value.some((role) => role.id === wanted)) {
+  if (
+    wanted === ADMIN ||
+    list.value.some((role) => role.id === wanted) ||
+    memberRoles.value.some((role) => MEMBER_PREFIX + role.slug === wanted)
+  ) {
     return wanted
   }
   return list.value[0]?.id ?? ADMIN
 })
 const isAdmin = computed(() => selectedId.value === ADMIN)
-const selected = computed(() =>
-  isAdmin.value ? null : (list.value.find((role) => role.id === selectedId.value) ?? null),
+const memberRole = computed(
+  () => memberRoles.value.find((role) => MEMBER_PREFIX + role.slug === selectedId.value) ?? null,
 )
+const selected = computed(() =>
+  isAdmin.value || memberRole.value ? null : (list.value.find((role) => role.id === selectedId.value) ?? null),
+)
+const memberDraft = ref<MemberCapability[]>([])
+const memberNote = computed(() => {
+  const role = memberRole.value
+  if (!role) {
+    return ''
+  }
+  if (role.slug === 'new') {
+    return `Everyone gets New member for the first ${roles.data.value?.new_days ?? 7} days after joining, then becomes a Member. Staff are never limited.`
+  }
+  if (role.slug === 'limited') {
+    return 'Staff give someone the Limited role from their account page, usually after a report.'
+  }
+  return `Member roles decide what an account can do on ${appConfig.domain}. Staff are never limited.`
+})
 const members = useStaffRoleMembers(() => selected.value?.id ?? null)
 const memberList = computed<StaffMember[]>(() =>
   isAdmin.value ? admins.value : (members.data.value ?? selected.value?.members ?? []),
@@ -63,6 +90,16 @@ const confirmingDelete = ref(false)
 const deleteError = ref('')
 
 watch(
+  memberRole,
+  (role) => {
+    memberDraft.value = role ? [...role.permissions] : []
+    saveState.value = 'idle'
+    saveError.value = ''
+  },
+  { immediate: true },
+)
+
+watch(
   selected,
   (role) => {
     draft.value = role ? [...role.permissions] : []
@@ -76,6 +113,11 @@ watch(
 )
 
 const allowedCount = computed(() => (isAdmin.value ? STAFF_AREA_COUNT : draft.value.length))
+const countLabel = computed(() =>
+  memberRole.value
+    ? `${memberDraft.value.length} of ${MEMBER_CAPABILITY_COUNT} allowed`
+    : `${allowedCount.value} of ${STAFF_AREA_COUNT} areas`,
+)
 const note = computed(() =>
   isAdmin.value
     ? 'Admins can open everything. Settings, Roles and Diagnostics are only ever available to admins. Make someone an admin from their account page.'
@@ -97,6 +139,32 @@ function select(id: string) {
 
 function cardClass(id: string): string {
   return id === selectedId.value ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'
+}
+
+function toggleCapability(capability: MemberCapability, value: boolean) {
+  const role = memberRole.value
+  if (!role) {
+    return
+  }
+  const previous = [...memberDraft.value]
+  memberDraft.value = value
+    ? [...previous.filter((key) => key !== capability), capability]
+    : previous.filter((key) => key !== capability)
+  saveState.value = 'saving'
+  saveError.value = ''
+  updateMemberRole.mutate(
+    { slug: role.slug, permissions: memberDraft.value },
+    {
+      onSuccess: () => {
+        saveState.value = 'saved'
+      },
+      onError: (error) => {
+        memberDraft.value = previous
+        saveState.value = 'idle'
+        saveError.value = getErrorMessage(error, 'That change could not be saved.')
+      },
+    },
+  )
 }
 
 function toggle(area: StaffArea, value: boolean) {
@@ -213,7 +281,9 @@ function confirmDelete() {
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
         <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Roles</h1>
-        <p class="text-body-lg text-ink-soft">Who can open which parts of the admin</p>
+        <p class="text-body-lg text-ink-soft">
+          Who can open which parts of the admin, and what members are allowed to do
+        </p>
       </div>
       <button type="button" :class="primaryButton" :disabled="!roles.data.value" @click="openForm('create')">
         New staff role
@@ -268,6 +338,24 @@ function confirmDelete() {
           </span>
           <span class="text-body opacity-75">{{ role.description || `${role.permissions.length} areas` }}</span>
         </button>
+        <h2 class="mx-1 mt-4 mb-0.5 text-micro font-bold tracking-[0.06em] text-mute uppercase">Members</h2>
+        <button
+          v-for="role in memberRoles"
+          :key="role.slug"
+          type="button"
+          class="flex w-full flex-col gap-1 rounded-[22px] px-5 py-4 text-left"
+          :class="cardClass(MEMBER_PREFIX + role.slug)"
+          :aria-current="MEMBER_PREFIX + role.slug === selectedId ? 'true' : undefined"
+          @click="select(MEMBER_PREFIX + role.slug)"
+        >
+          <span class="flex items-baseline justify-between gap-3">
+            <span class="truncate font-display text-[22px] font-extrabold tracking-[-0.035em]">{{ role.name }}</span>
+            <span class="shrink-0 text-small font-semibold opacity-70">
+              {{ pluralize(role.member_count, 'person', 'people') }}
+            </span>
+          </span>
+          <span class="text-body opacity-75">{{ role.description }}</span>
+        </button>
       </div>
 
       <section
@@ -276,7 +364,10 @@ function confirmDelete() {
       >
         <div class="flex flex-wrap items-end gap-x-5 gap-y-3">
           <div class="flex min-w-[min(100%,300px)] flex-1 flex-col gap-1.5">
-            <span class="text-label text-mute">
+            <span v-if="memberRole" class="text-label text-mute">
+              {{ pluralize(memberRole.member_count, 'person', 'people') }} · {{ memberRole.description }}
+            </span>
+            <span v-else class="text-label text-mute">
               {{ pluralize(memberList.length, 'person', 'people') }} ·
               {{ isAdmin ? 'Everything, including settings and roles' : selected?.description || 'Staff role' }}
             </span>
@@ -284,14 +375,14 @@ function confirmDelete() {
               id="admin-role-name"
               class="font-display text-[40px] leading-none font-extrabold tracking-[-0.05em] sm:text-[48px]"
             >
-              {{ isAdmin ? 'Admin' : selected?.name }}
+              {{ memberRole ? memberRole.name : isAdmin ? 'Admin' : selected?.name }}
             </h2>
           </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span v-if="status" class="text-small" :class="saveError ? 'text-like' : 'text-mute'" role="status">
               {{ status }}
             </span>
-            <span class="text-label text-ink-soft">{{ allowedCount }} of {{ STAFF_AREA_COUNT }} areas</span>
+            <span class="text-label text-ink-soft">{{ countLabel }}</span>
             <template v-if="selected">
               <button type="button" :class="textButton" @click="openForm('rename')">Rename</button>
               <button
@@ -306,7 +397,7 @@ function confirmDelete() {
           </div>
         </div>
 
-        <div class="flex flex-col gap-2">
+        <div v-if="!memberRole" class="flex flex-col gap-2">
           <ul
             class="flex flex-wrap items-center gap-2"
             :aria-label="`People with the ${isAdmin ? 'Admin' : selected?.name} role`"
@@ -369,9 +460,29 @@ function confirmDelete() {
           <p v-if="memberError" class="text-small text-like" role="alert">{{ memberError }}</p>
         </div>
 
-        <p class="rounded-[18px] bg-surface px-[18px] py-3.5 text-body text-ink-soft">{{ note }}</p>
+        <p class="rounded-[18px] bg-surface px-[18px] py-3.5 text-body text-ink-soft">
+          {{ memberRole ? memberNote : note }}
+        </p>
 
-        <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+        <div v-if="memberRole" class="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+          <div
+            v-for="group in MEMBER_CAPABILITY_GROUPS"
+            :key="group.label"
+            class="flex flex-col rounded-[24px] bg-surface px-5 pt-4 pb-1"
+          >
+            <h3 class="mb-1 text-micro font-bold tracking-[0.06em] text-mute uppercase">{{ group.label }}</h3>
+            <div v-for="item in group.items" :key="item.key" class="border-t border-line">
+              <SwitchRow
+                :label="item.label"
+                :hint="item.hint"
+                :model-value="memberDraft.includes(item.key)"
+                @update:model-value="toggleCapability(item.key, $event)"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div v-else class="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
           <div
             v-for="group in STAFF_AREA_GROUPS"
             :key="group.label"
