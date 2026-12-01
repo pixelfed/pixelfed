@@ -121,7 +121,7 @@ class SpaController extends Controller
                 $file = file_get_contents($path);
                 $converter = new CommonMarkConverter;
 
-                return (string) $converter->convertToHtml($file);
+                return (string) $converter->convert($file);
             });
     }
 
