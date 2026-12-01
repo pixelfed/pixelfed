@@ -1,4 +1,13 @@
-import type { AdminArea, AdminCountKey, AdminSession, StaffArea } from '@/types/admin'
+import type {
+  AdminArea,
+  AdminCountKey,
+  AdminSession,
+  AutospamSignal,
+  ReportAction,
+  ReportKind,
+  ReportSource,
+  StaffArea,
+} from '@/types/admin'
 import type { IconName } from '@/utils/ionicons'
 
 export interface AdminNavItem {
@@ -29,7 +38,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: 'Reports',
         icon: 'flag-outline',
         area: 'reports',
-        legacy: '/i/admin/reports',
+        route: 'adminReports',
         count: 'reports',
       },
       {
@@ -37,7 +46,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: 'Autospam',
         icon: 'shield-checkmark-outline',
         area: 'autospam',
-        legacy: '/i/admin/autospam/home',
+        route: 'adminAutospam',
         count: 'autospam',
       },
       {
@@ -45,7 +54,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: 'Appeals',
         icon: 'hammer-outline',
         area: 'appeals',
-        legacy: '/i/admin/reports/appeals',
+        route: 'adminAppeals',
         count: 'appeals',
       },
       {
@@ -53,7 +62,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: 'Messages',
         icon: 'mail-outline',
         area: 'messages',
-        legacy: '/i/admin/messages/home',
+        route: 'adminMessages',
         count: 'messages',
       },
     ],
@@ -246,4 +255,172 @@ export function compactNumber(value: number | null | undefined): string {
   return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: n < 1_000_000 ? 0 : 2 }).format(
     n,
   )
+}
+
+export const REPORT_REASON_LABELS: Record<string, string> = {
+  spam: 'Spam',
+  sensitive: 'Sensitive',
+  abusive: 'Harassment',
+  underage: 'Underage',
+  violence: 'Violence',
+  copyright: 'Copyright',
+  impersonation: 'Impersonation',
+  scam: 'Scam',
+  terrorism: 'Terrorism',
+  other: 'Other',
+}
+
+export function reasonLabel(reason: string | null | undefined): string {
+  return REPORT_REASON_LABELS[reason ?? 'other'] ?? 'Other'
+}
+
+export const REPORT_KIND_LABELS: Record<ReportKind, string> = {
+  post: 'Post',
+  comment: 'Comment',
+  account: 'Account',
+  story: 'Story',
+  message: 'Message',
+  other: 'Item',
+}
+
+export interface ReportActionCopy {
+  label: string
+  confirm?: string
+  body?: string
+  danger?: boolean
+  done: string
+}
+
+export function reportActionCopy(
+  action: ReportAction,
+  context: { kind: ReportKind; source: ReportSource; acct: string; instance: string | null; posts: number },
+): ReportActionCopy {
+  const who = `@${context.acct}`
+  const thing = context.source === 'remote' ? (context.posts === 1 ? 'post' : 'posts') : context.kind
+  const them = context.posts === 1 || context.source === 'local' ? 'it' : 'them'
+
+  switch (action) {
+    case 'dismiss':
+      return { label: 'Dismiss', done: 'Dismissed' }
+    case 'dismiss-domain':
+      return { label: `Dismiss all from ${context.instance ?? 'this server'}`, done: 'Dismissed' }
+    case 'dismiss-account':
+      return { label: `Dismiss all about ${who}`, done: 'Dismissed' }
+    case 'post.cw':
+      return { label: 'Add content warning', done: 'Content warning added' }
+    case 'post.unlist':
+      return { label: 'Hide from public feeds', done: 'Hidden from public feeds' }
+    case 'post.private':
+      return { label: 'Make followers only', done: 'Made followers only' }
+    case 'post.delete':
+      return {
+        label: `Remove ${thing}`,
+        confirm: `Remove ${thing}`,
+        body: `This removes the ${thing} from ${who} for everyone and closes the reports on ${them}. This cannot be undone.`,
+        danger: true,
+        done: 'Removed',
+      }
+    case 'story.delete':
+      return {
+        label: 'Remove story',
+        confirm: 'Remove story',
+        body: `This removes the story from ${who} and closes its reports.`,
+        danger: true,
+        done: 'Story removed',
+      }
+    case 'story.delete-all':
+      return {
+        label: 'Remove all their stories',
+        confirm: 'Remove all stories',
+        body: `This removes every active story from ${who}.`,
+        danger: true,
+        done: 'Stories removed',
+      }
+    case 'account.cw':
+      return {
+        label: 'Warn all their posts',
+        confirm: 'Warn all posts',
+        body: `Every post from ${who} gets a content warning, and new viewers see a warning on their profile.`,
+        done: 'Content warnings added',
+      }
+    case 'account.unlist':
+      return {
+        label: context.source === 'remote' ? 'Hide all their posts' : 'Limit account',
+        confirm: context.source === 'remote' ? 'Hide all posts' : 'Limit account',
+        body: `Posts from ${who} stop showing in public feeds and hashtags. Their followers still see them.`,
+        done: 'Account limited',
+      }
+    case 'account.private':
+      return {
+        label: 'Make all their posts followers only',
+        confirm: 'Make followers only',
+        body: `Every post from ${who} becomes followers only and leaves public feeds.`,
+        done: 'Posts made followers only',
+      }
+    case 'account.delete':
+      return {
+        label: 'Delete account',
+        confirm: 'Delete account',
+        body: `${who} and everything they posted will be deleted. This cannot be undone.`,
+        danger: true,
+        done: 'Account deleted',
+      }
+    case 'account.block-delete':
+      return {
+        label: 'Delete and block signup IP',
+        confirm: 'Delete and block',
+        body: `${who} will be deleted, and new signups from the IP address they joined from are blocked. This cannot be undone.`,
+        danger: true,
+        done: 'Account deleted and IP blocked',
+      }
+    case 'account.block-username-delete':
+      return {
+        label: 'Delete and block username and IP',
+        confirm: 'Delete and block',
+        body: `${who} will be deleted, and both the username and the IP address they joined from are blocked from signing up again. This cannot be undone.`,
+        danger: true,
+        done: 'Account deleted, username and IP blocked',
+      }
+  }
+}
+
+export function signalLabel(signal: AutospamSignal): string {
+  switch (signal.key) {
+    case 'link':
+      return 'Link in caption'
+    case 'website':
+      return 'New account with a website'
+    case 'repeat':
+      return `${signal.value ?? 2} held from this account`
+    case 'new_account':
+      return (
+        {
+          hour: 'Account under 1 hour',
+          day: 'Account under 1 day',
+          week: 'Account under 1 week',
+          months: 'Account under 6 months',
+        }[String(signal.value)] ?? 'New account'
+      )
+  }
+}
+
+export interface AppealCopy {
+  what: string
+  approve: string | null
+  approved: string
+}
+
+export function appealCopy(type: string): AppealCopy {
+  switch (type) {
+    case 'post.cw':
+      return { what: 'Content warning added', approve: 'Remove warning', approved: 'Warning removed' }
+    case 'post.unlist':
+      return { what: 'Hidden from public feeds', approve: 'Make public again', approved: 'Made public again' }
+    case 'post.autospam':
+      return { what: 'Held by autospam', approve: 'Release post', approved: 'Post released' }
+    case 'post.removed':
+      return { what: 'Post removed', approve: null, approved: 'Appeal accepted' }
+    default:
+      return { what: 'Moderation decision', approve: null, approved: 'Appeal accepted' }
+  }
 }
