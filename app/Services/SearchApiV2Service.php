@@ -102,6 +102,7 @@ class SearchApiV2Service
         $operator = db_is_pgsql() ? 'ilike' : 'like';
         $results = Profile::select('username', 'id', 'followers_count', 'domain')
             ->whereNull('status')
+            ->where(fn ($w) => MemberRoleService::searchable($w, 'profiles.id', ltrim((string) $rawQuery, '@')))
             ->where(function ($q) use ($operator, $query, $webfingerQuery) {
                 $q->where('username', $operator, $query)
                     ->orWhere('webfinger', $operator, $webfingerQuery);
