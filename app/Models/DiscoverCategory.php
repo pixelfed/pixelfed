@@ -61,7 +61,7 @@ class DiscoverCategory extends Model
 
     public function editUrl()
     {
-        return url('/i/admin/discover/category/edit/'.$this->id);
+        return url('/i/admin/hashtags?categories=1');
     }
 
     public function thumb()

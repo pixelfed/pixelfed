@@ -75,6 +75,6 @@ class Newsroom extends Model
 
     public function editUrl()
     {
-        return url("/i/admin/newsroom/edit/{$this->id}");
+        return url('/i/admin/newsroom?id='.$this->id);
     }
 }

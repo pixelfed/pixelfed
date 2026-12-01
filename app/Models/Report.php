@@ -62,7 +62,7 @@ class Report extends Model
 
     public function url()
     {
-        return url('/i/admin/reports/show/'.$this->id);
+        return url('/i/admin/reports?id='.$this->id);
     }
 
     public function reporter(): BelongsTo

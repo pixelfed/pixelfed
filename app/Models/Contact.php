@@ -49,7 +49,7 @@ class Contact extends Model
 
     public function adminUrl()
     {
-        return url('/i/admin/messages/show/'.$this->id);
+        return url('/i/admin/messages?id='.$this->id);
     }
 
     public function userResponseUrl()

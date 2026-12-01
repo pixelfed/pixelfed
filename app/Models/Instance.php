@@ -173,6 +173,6 @@ class Instance extends Model
 
     public function getUrl()
     {
-        return url("/i/admin/instances/show/{$this->id}");
+        return url('/i/admin/servers/'.rawurlencode(strtolower((string) $this->domain)));
     }
 }

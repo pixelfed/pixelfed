@@ -78,11 +78,6 @@ class CuratedRegisterActivity extends Model
 
     public function adminReviewUrl()
     {
-        $url = '/i/admin/curated-onboarding/show/'.$this->register_id.'/?ah='.$this->id;
-        if ($this->reply_to_id) {
-            $url .= '&rtid='.$this->reply_to_id;
-        }
-
-        return url($url);
+        return url('/i/admin/onboarding?id='.$this->register_id);
     }
 }
