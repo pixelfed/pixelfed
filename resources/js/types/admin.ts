@@ -97,11 +97,28 @@ export interface StaffRole {
   members: StaffMember[]
 }
 
+export type MemberCapability =
+  'post' | 'stories' | 'links' | 'public' | 'comment' | 'like' | 'follow' | 'dm' | 'discover' | 'trending'
+
+export type MemberRoleSlug = 'member' | 'new' | 'limited'
+
+export interface MemberRole {
+  slug: MemberRoleSlug
+  name: string
+  description: string | null
+  permissions: MemberCapability[]
+  member_count: number
+  assignable: boolean
+}
+
 export interface StaffRoles {
   roles: StaffRole[]
   admins: StaffMember[]
   areas: StaffArea[]
   admin_areas: AdminArea[]
+  member_roles: MemberRole[]
+  capabilities: MemberCapability[]
+  new_days: number
 }
 
 export interface StaffRoleInput {
@@ -113,6 +130,7 @@ export interface StaffRoleInput {
 export interface AdminSearchResults {
   accounts: {
     id: string
+    user_id?: string | null
     acct: string
     display_name: string
     avatar: string | null
@@ -393,4 +411,125 @@ export interface MessagesPage {
   }
   reply_from: string | null
   reply_max: number
+}
+
+export type UserFilter = 'all' | 'new' | 'staff' | 'limited' | 'suspended' | 'unverified'
+
+export type UserStatus =
+  'active' | 'new' | 'unverified' | 'flagged' | 'limited' | 'suspended' | 'deactivated' | 'deleting'
+
+export type UserAction =
+  | 'suspend'
+  | 'unsuspend'
+  | 'limit'
+  | 'unlimit'
+  | 'verify_email'
+  | 'password_reset'
+  | 'cw'
+  | 'uncw'
+  | 'autolink_off'
+  | 'autolink_on'
+  | 'unlist'
+  | 'relist'
+  | 'delete'
+  | 'block_delete'
+
+export type UserBulkAction = 'verify_email' | 'limit' | 'unlimit' | 'suspend' | 'unsuspend'
+
+export interface AdminUserRow {
+  id: string
+  profile_id: string | null
+  username: string
+  display_name: string
+  avatar: string | null
+  url: string | null
+  posts: number
+  followers: number
+  following: number
+  created_at: string | null
+  last_active_at: string | null
+  email_verified: boolean
+  is_admin: boolean
+  staff_roles: string[]
+  member_role: MemberRoleSlug | 'parental'
+  role: string
+  status: UserStatus
+  held: number
+  open_reports: number
+  network: AdminNetwork | null
+}
+
+export interface UsersPage {
+  data: AdminUserRow[]
+  meta: AdminPageMeta & { total: number }
+  stats: {
+    total: number
+    new_today: number
+    active_month: number
+    limited: number
+    suspended: number
+    waiting?: number
+  }
+}
+
+export interface AdminUserEvent {
+  type: 'created' | 'verified' | 'warning' | 'staff' | 'report'
+  text: string
+  reason?: string
+  at: string
+  actor: string | null
+}
+
+export interface AdminUserNote {
+  id: string
+  message: string
+  author: string | null
+  mine: boolean
+  created_at: string | null
+}
+
+export interface AdminUserDetail extends AdminUserRow {
+  email: string | null
+  email_verified_at: string | null
+  two_factor: boolean
+  stats: { posts: number; followers: number; following: number; reports: number }
+  signup: { ip: string | null; country: string | null; network: string | null; source: string }
+  similar: { asn: number; week: number; held: number } | null
+  posts_preview: {
+    id: string
+    url: string | null
+    image: string | null
+    text: string | null
+    sensitive: boolean
+    held: boolean
+  }[]
+  reports_list: {
+    id: string
+    reason: string
+    reporter: string | null
+    object: 'post' | 'account' | 'story' | 'other'
+    open: boolean
+    created_at: string | null
+  }[]
+  history: AdminUserEvent[]
+  notes: AdminUserNote[]
+  flags: { cw: boolean; no_autolink: boolean; unlisted: boolean }
+  roles: {
+    member: MemberRoleSlug | 'parental'
+    new_until: string | null
+    staff: { id: string; name: string }[]
+    available: { id: string; name: string }[] | null
+  }
+  protected: string | null
+  self: boolean
+  can: {
+    act: boolean
+    roles: boolean
+    message: boolean
+    delete: boolean
+    block_delete: boolean
+    suspend: boolean
+    limit: boolean
+    edit: boolean
+  }
 }
