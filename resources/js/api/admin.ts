@@ -4,7 +4,25 @@ import type {
   AdminOverview,
   AdminSearchResults,
   AdminSession,
+  Appeal,
+  AppealsPage,
+  AppealStatus,
+  AutospamAction,
+  AutospamKind,
+  AutospamPage,
+  AutospamSettings,
+  AutospamStats,
+  AutospamStatus,
+  ContactMessage,
+  MessagesPage,
+  MessageStatus,
   RegistrationMode,
+  ReportAction,
+  ReportActionResult,
+  ReportDetail,
+  ReportFilters,
+  ReportSource,
+  ReportsPage,
   StaffMember,
   StaffRole,
   StaffRoleInput,
@@ -59,4 +77,87 @@ export function addStaffRoleMember(id: string, username: string): Promise<StaffM
 
 export function removeStaffRoleMember(id: string, userId: string): Promise<{ removed: boolean }> {
   return deleteJson<{ removed: boolean }>(`${BASE}/roles/${id}/members/${userId}`)
+}
+
+export function fetchReports(filters: ReportFilters, page: number): Promise<ReportsPage> {
+  return getJson<ReportsPage>(`${BASE}/reports`, {
+    params: {
+      status: filters.status,
+      source: filters.source,
+      ...(filters.reason && filters.source === 'local' ? { reason: filters.reason } : {}),
+      page,
+    },
+  })
+}
+
+export function fetchReport(source: ReportSource, id: string): Promise<ReportDetail> {
+  return getJson<ReportDetail>(source === 'remote' ? `${BASE}/reports/remote/${id}` : `${BASE}/reports/${id}`)
+}
+
+export function actOnReport(source: ReportSource, id: string, action: ReportAction): Promise<ReportActionResult> {
+  return postJson<ReportActionResult>(
+    source === 'remote' ? `${BASE}/reports/remote/${id}/action` : `${BASE}/reports/${id}/action`,
+    { action },
+  )
+}
+
+export function closeReportsByReporter(id: string): Promise<{ closed: number; reporter: string | null }> {
+  return postJson<{ closed: number; reporter: string | null }>(`${BASE}/reports/${id}/close-reporter`)
+}
+
+export function fetchReportCleanup(): Promise<{ count: number }> {
+  return getJson<{ count: number }>(`${BASE}/reports/cleanup`)
+}
+
+export function runReportCleanup(): Promise<{ closed: number }> {
+  return postJson<{ closed: number }>(`${BASE}/reports/cleanup`)
+}
+
+export function fetchAutospam(status: AutospamStatus, kind: AutospamKind, page: number): Promise<AutospamPage> {
+  return getJson<AutospamPage>(`${BASE}/autospam`, { params: { status, kind, page } })
+}
+
+export function fetchAutospamStats(): Promise<AutospamStats> {
+  return getJson<AutospamStats>(`${BASE}/autospam/stats`)
+}
+
+export function actOnAutospam(id: string, action: AutospamAction): Promise<{ ok: boolean; closed: number }> {
+  return postJson<{ ok: boolean; closed: number }>(`${BASE}/autospam/${id}/action`, { action })
+}
+
+export function trainAutospam(): Promise<{ ok: boolean; examples: number }> {
+  return postJson<{ ok: boolean; examples: number }>(`${BASE}/autospam/train`)
+}
+
+export function updateAutospamSettings(
+  input: Partial<Pick<AutospamSettings, 'enabled' | 'filter'>>,
+): Promise<AutospamSettings> {
+  return putJson<AutospamSettings>(`${BASE}/autospam/settings`, input)
+}
+
+export function fetchAppeals(status: AppealStatus, page: number): Promise<AppealsPage> {
+  return getJson<AppealsPage>(`${BASE}/appeals`, { params: { status, page } })
+}
+
+export function actOnAppeal(
+  id: Appeal['id'],
+  action: 'approve' | 'dismiss',
+): Promise<{ ok: boolean; outcome: Appeal['outcome'] }> {
+  return postJson<{ ok: boolean; outcome: Appeal['outcome'] }>(`${BASE}/appeals/${id}/action`, { action })
+}
+
+export function fetchMessages(status: MessageStatus, page: number): Promise<MessagesPage> {
+  return getJson<MessagesPage>(`${BASE}/messages`, { params: { status, page } })
+}
+
+export function fetchMessage(id: string): Promise<ContactMessage> {
+  return getJson<ContactMessage>(`${BASE}/messages/${id}`)
+}
+
+export function replyToMessage(id: string, message: string): Promise<ContactMessage> {
+  return postJson<ContactMessage>(`${BASE}/messages/${id}/reply`, { message })
+}
+
+export function resolveMessage(id: string, resolved: boolean): Promise<ContactMessage> {
+  return postJson<ContactMessage>(`${BASE}/messages/${id}/resolve`, { resolved })
 }
