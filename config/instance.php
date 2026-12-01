@@ -68,6 +68,10 @@ return [
 
     'stories' => [
         'enabled' => env('STORIES_ENABLED', false),
+        'max_per_day' => env('STORIES_MAX_PER_DAY', 20),
+        'max_video_seconds' => env('STORIES_MAX_VIDEO_SECONDS', 60),
+        'federation' => env('STORIES_FEDERATION', true),
+        'replies' => env('STORIES_REPLIES', true),
     ],
 
     'restricted' => [
