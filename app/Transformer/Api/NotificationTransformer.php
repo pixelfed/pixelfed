@@ -5,6 +5,7 @@ namespace App\Transformer\Api;
 use App\Models\DmMessage;
 use App\Models\MediaTag;
 use App\Models\ModLog;
+use App\Models\Newsroom;
 use App\Models\Notification;
 use App\Models\Status;
 use App\Services\AccountService;
@@ -51,7 +52,18 @@ class NotificationTransformer extends Fractal\TransformerAbstract
             if ($ml && $ml->object_uid) {
                 $res['modlog'] = [
                     'id' => $ml->object_uid,
-                    'url' => url('/i/admin/users/modlogs/'.$ml->object_uid),
+                    'url' => url('/i/admin/users/'.$ml->object_uid),
+                ];
+            }
+        }
+
+        if ($n->item_id && $n->item_type === Newsroom::class) {
+            $post = Newsroom::query()->find($n->item_id);
+            if ($post && $post->published_at && ! $post->published_at->isFuture()) {
+                $res['newsroom'] = [
+                    'id' => (string) $post->id,
+                    'title' => (string) $post->title,
+                    'url' => $post->permalink(),
                 ];
             }
         }
