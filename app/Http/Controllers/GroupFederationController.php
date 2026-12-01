@@ -16,7 +16,7 @@ class GroupFederationController extends Controller
 {
     public function getGroupObject(Request $request, $id): JsonResponse
     {
-        $group = Group::whereLocal(true)->whereActivitypub(true)->findOrFail($id);
+        $group = Group::whereLocal(true)->whereActivitypub(true)->whereLocalOnly(false)->findOrFail($id);
         $res = $this->showGroupObject($group);
 
         return response()->json($res, 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
@@ -71,7 +71,7 @@ class GroupFederationController extends Controller
 
     public function getStatusObject(Request $request, $gid, $sid): JsonResponse
     {
-        $group = Group::whereLocal(true)->whereActivitypub(true)->findOrFail($gid);
+        $group = Group::whereLocal(true)->whereActivitypub(true)->whereLocalOnly(false)->whereIsPrivate(false)->findOrFail($gid);
         $gp = GroupPost::whereGroupId($gid)->findOrFail($sid);
         $status = Status::findOrFail($gp->status_id);
         // permission check

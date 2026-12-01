@@ -117,13 +117,11 @@ class GroupsTopicController extends Controller
 
     public function showTopicFeed(Request $request, $gid, $tag): View
     {
+        abort_unless(config('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
 
-        $pid = $request->user()->profile_id;
-        $group = Group::findOrFail($gid);
-        $gid = $group->id;
-        abort_if(! $group->isMember($pid), 403, 'Not a member of group.');
+        Group::whereNull('status')->findOrFail($gid);
 
-        return view('groups.topic-feed', ['gid' => $gid, 'tag' => $tag]);
+        return view('webui');
     }
 }

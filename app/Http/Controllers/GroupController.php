@@ -39,7 +39,7 @@ class GroupController extends GroupFederationController
         abort_unless(config('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
 
-        return view('layouts.spa');
+        return view('webui');
     }
 
     public function home(Request $request): View
@@ -47,7 +47,7 @@ class GroupController extends GroupFederationController
         abort_unless(config('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
 
-        return view('layouts.spa');
+        return view('webui');
     }
 
     public function show(Request $request, $id, $path = false)
@@ -60,31 +60,28 @@ class GroupController extends GroupFederationController
         }
 
         if ($request->wantsJson()) {
+            abort_if(! $group->local || ! $group->activitypub || $group->local_only, 404);
+
             return $this->showGroupObject($group);
         }
 
-        return view('layouts.spa', ['id' => $id, 'path' => $path]);
+        return view('webui');
     }
 
     public function showStatus(Request $request, $gid, $sid)
     {
         abort_unless(config('groups.enabled'), 404);
         $group = Group::find($gid);
-        $pid = $request->user()?->profile_id ?? false;
 
         if (! $group || $group->status) {
             return response()->view('groups.unavailable')->setStatusCode(404);
         }
 
-        if ($group->is_private) {
-            abort_if(! $request->user(), 404);
-            abort_if(! $group->isMember($pid), 404);
-        }
+        abort_if(! $request->user(), 404);
 
-        $gp = GroupPost::whereGroupId($gid)
-            ->findOrFail($sid);
+        GroupPost::whereGroupId($gid)->findOrFail($sid);
 
-        return view('layouts.spa', ['group' => $group, 'gp' => $gp]);
+        return view('webui');
     }
 
     public function getGroup(Request $request, $id): JsonResponse
@@ -140,6 +137,8 @@ class GroupController extends GroupFederationController
         $group = Group::findOrFail($id);
         $pid = $request->user()->profile_id;
         abort_if($group->isMember($pid), 404);
+        abort_if(GroupMember::whereGroupId($group->id)->whereProfileId($pid)->exists(), 422, 'You already asked to join this group');
+        abort_if(GroupService::isBlocked($group->id, $pid), 404);
 
         if (! $request->user()->is_admin) {
             abort_if(GroupService::getRejoinTimeout($group->id, $pid), 422, 'Cannot re-join this group for 24 hours after leaving or cancelling a request to join');
@@ -245,7 +244,7 @@ class GroupController extends GroupFederationController
         $group->description = e($request->input('description', null));
         $group->is_private = $request->input('membership') == 'private';
         $group->local_only = $request->input('membership') == 'local';
-        $group->activitypub = $request->input('activitypub') == 'true';
+        $group->activitypub = $request->input('activitypub') == 'true' && ! $group->local_only;
         $group->discoverable = $request->input('discoverable') == 'true';
         $group->is_nsfw = $request->input('is_nsfw') == 'true';
         $group->metadata = $metadata;
@@ -584,7 +583,7 @@ class GroupController extends GroupFederationController
             return response()->view('groups.unavailable')->setStatusCode(404);
         }
 
-        return view('layouts.spa');
+        return view('webui');
     }
 
     public function showProfileByUsername(Request $request, $id, $pid)

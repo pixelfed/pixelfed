@@ -24,7 +24,7 @@ class CreateGroupsController extends Controller
             $allowed = true;
         } else {
             $max = $config['limits']['user']['create']['max'];
-            $allowed = Group::whereProfileId($pid)->count() <= $max;
+            $allowed = Group::whereProfileId($pid)->count() < $max;
         }
 
         return ['permission' => (bool) $allowed];
@@ -37,9 +37,7 @@ class CreateGroupsController extends Controller
         $this->validate($request, [
             'name' => 'required',
             'description' => 'nullable|max:500',
-            'membership' => 'required|in:public',
-            // limit membership to public groups until private groups are implemented
-            // 'membership' => 'required|in:public,private,local'
+            'membership' => 'required|in:public,all,local,private',
         ]);
 
         $pid = $request->user()->profile_id;
@@ -47,7 +45,7 @@ class CreateGroupsController extends Controller
         $config = GroupService::config();
         abort_if($config['limits']['user']['create']['new'] == false && $request->user()->is_admin == false, 422, 'Invalid operation');
         $max = $config['limits']['user']['create']['max'];
-        abort_if(Group::whereProfileId($pid)->count() < $max, 422, 'Group limit reached');
+        abort_if(! $request->user()->is_admin && Group::whereProfileId($pid)->count() >= $max, 422, 'Group limit reached');
 
         $group = new Group;
         $group->profile_id = $pid;
