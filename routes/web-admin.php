@@ -59,9 +59,10 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::redirect('profiles', '/i/admin/profiles/list');
     Route::get('profiles/list', [AdminController::class, 'profiles'])->name('admin.profiles');
     Route::get('profiles/edit/{id}', [AdminController::class, 'profileShow']);
-    Route::redirect('users', '/users/list');
-    Route::get('users/list', [AdminController::class, 'users'])->name('admin.users');
-    Route::get('users/show/{id}', [AdminController::class, 'userShow']);
+    Route::get('users', [AdminWebController::class, 'index'])->middleware('staff:users.view')->name('admin.users');
+    Route::get('users/{id}', [AdminWebController::class, 'index'])->middleware('staff:users.view')->whereNumber('id')->name('admin.users.show');
+    Route::redirect('users/list', '/i/admin/users');
+    Route::get('users/show/{id}', [AdminWebController::class, 'user'])->middleware('staff:users.view')->whereNumber('id');
     Route::get('users/edit/{id}', [AdminController::class, 'userEdit']);
     Route::post('users/edit/{id}', [AdminController::class, 'userEditSubmit']);
     Route::get('users/activity/{id}', [AdminController::class, 'userActivity']);
