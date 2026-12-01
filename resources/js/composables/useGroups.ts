@@ -446,6 +446,7 @@ export function useGroupRequestAction(groupId: MaybeRefOrGetter<string>) {
             }
           : data,
       )
+      queryClient.invalidateQueries({ queryKey: keys.groupAdmin(gid) })
       if (result.status === 'approved') {
         queryClient.invalidateQueries({ queryKey: keys.group(gid), exact: true })
         queryClient.invalidateQueries({ queryKey: [...keys.group(gid), 'members'] })
