@@ -1315,6 +1315,14 @@ class Helpers
         $scope = self::getScope($object, $url);
         $cw = self::getSensitive($object, $url);
 
+        if ($profile->unlisted && $scope === 'public') {
+            $scope = 'unlisted';
+        }
+
+        if ($profile->cw) {
+            $cw = true;
+        }
+
         if (($object['type'] ?? null) === 'Question') {
             $resolution = self::resolveReplyParent(
                 $activity,
@@ -1713,8 +1721,12 @@ class Helpers
 
         $cw = self::getSensitive($object, $url);
 
-        if ($profile->unlisted) {
+        if ($profile->unlisted && $scope === 'public') {
             $scope = 'unlisted';
+        }
+
+        if ($profile->cw) {
+            $cw = true;
         }
 
         $status = self::createOrUpdateStatus(
