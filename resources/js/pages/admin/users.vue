@@ -1,0 +1,503 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import DropdownItem from '@/components/DropdownItem.vue'
+import DropdownMenu from '@/components/DropdownMenu.vue'
+import IconButton from '@/components/IconButton.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { usersExportUrl } from '@/api/admin'
+import { useAdminSession } from '@/composables/useAdmin'
+import { useAdminUsers, useBulkUsers, useUserAction } from '@/composables/useAdminPeople'
+import { appConfig } from '@/lib/config'
+import { getErrorMessage } from '@/lib/http'
+import type { AdminUserRow, UserAction, UserBulkAction, UserFilter } from '@/types/admin'
+import { compactNumber, USER_STATUS, userActionCopy } from '@/utils/admin'
+import { secondaryButton, textButton } from '@/utils/form'
+import { formatCount, pluralize, timeAgo } from '@/utils/format'
+
+const FILTERS: { key: UserFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'new', label: 'New' },
+  { key: 'staff', label: 'Staff' },
+  { key: 'limited', label: 'Limited' },
+  { key: 'suspended', label: 'Suspended' },
+  { key: 'unverified', label: 'Unverified email' },
+]
+
+const BULK_BUTTONS: { key: UserBulkAction; label: string }[] = [
+  { key: 'verify_email', label: 'Verify email' },
+  { key: 'limit', label: 'Limit' },
+  { key: 'suspend', label: 'Suspend' },
+]
+
+const route = useRoute()
+const router = useRouter()
+const { session, can } = useAdminSession()
+
+const filter = computed<UserFilter>(() => {
+  const value = route.query.filter
+  return typeof value === 'string' && FILTERS.some((f) => f.key === value) ? (value as UserFilter) : 'all'
+})
+const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
+const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+
+const list = useAdminUsers(filter, q, page)
+const bulk = useBulkUsers()
+const act = useUserAction()
+
+const search = ref(q.value)
+const selected = ref<string[]>([])
+const notice = ref('')
+const confirming = ref<{ user: AdminUserRow; action: UserAction } | { bulk: UserBulkAction } | null>(null)
+const confirmError = ref('')
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+
+const rows = computed(() => list.data.value?.data ?? [])
+const meta = computed(() => list.data.value?.meta ?? null)
+const stats = computed(() => list.data.value?.stats ?? null)
+const canAct = computed(() => can('users.act'))
+const domain = appConfig.domain
+
+const tiles = computed(() => {
+  const s = stats.value
+  if (!s) {
+    return []
+  }
+  const out: { label: string; value: string; dark?: boolean; filter?: UserFilter; to?: string }[] = [
+    { label: 'New today', value: compactNumber(s.new_today), dark: true, filter: 'new' },
+    { label: 'Active this month', value: compactNumber(s.active_month) },
+  ]
+  if (s.waiting !== undefined) {
+    out.push({
+      label: 'Waiting for approval',
+      value: compactNumber(s.waiting),
+      to: session.value?.is_admin ? '/i/admin/curated-onboarding/home' : undefined,
+    })
+  }
+  out.push({ label: 'Limited', value: compactNumber(s.limited), filter: 'limited' })
+  out.push({ label: 'Suspended', value: compactNumber(s.suspended), filter: 'suspended' })
+  return out
+})
+
+const footer = computed(() => {
+  const m = meta.value
+  if (!m || !m.total) {
+    return ''
+  }
+  const start = (m.page - 1) * m.per_page + 1
+  const end = Math.min(m.total, start + rows.value.length - 1)
+  return `Showing ${formatCount(start)} to ${formatCount(end)} of ${formatCount(m.total)}`
+})
+
+const selectable = computed(() => rows.value.filter((row) => !row.is_admin))
+const selectedOnPage = computed(() => selectable.value.filter((row) => selected.value.includes(row.id)))
+const allChecked = computed(
+  () => selectable.value.length > 0 && selectedOnPage.value.length === selectable.value.length,
+)
+const someChecked = computed(() => selectedOnPage.value.length > 0 && !allChecked.value)
+
+const confirmCopy = computed(() => {
+  const target = confirming.value
+  if (!target) {
+    return null
+  }
+  if ('bulk' in target) {
+    const count = selected.value.length
+    const people = pluralize(count, 'account', 'accounts')
+    return target.bulk === 'suspend'
+      ? {
+          title: `Suspend ${people}`,
+          body: 'They are signed out everywhere and cannot sign in. Their profiles and posts are hidden until you lift the suspension.',
+          confirm: 'Suspend',
+        }
+      : {
+          title: `Limit ${people}`,
+          body: 'They get the Limited member role. You can change what Limited allows on the Roles page.',
+          confirm: 'Limit',
+        }
+  }
+  const copy = userActionCopy(target.action, target.user.username)
+  return { title: copy.confirm ?? copy.label, body: copy.body ?? '', confirm: copy.confirm ?? copy.label }
+})
+
+function update(patch: Record<string, string | null>) {
+  const query: Record<string, string> = {}
+  for (const [key, value] of Object.entries({ ...route.query, ...patch })) {
+    if (typeof value === 'string' && value !== '') {
+      query[key] = value
+    }
+  }
+  router.replace({ query })
+}
+
+function pickFilter(key: UserFilter) {
+  selected.value = []
+  update({ filter: key === 'all' ? null : key, page: null })
+}
+
+function goPage(next: number) {
+  update({ page: next > 1 ? String(next) : null })
+  window.scrollTo({ top: 0 })
+}
+
+function toggle(row: AdminUserRow) {
+  selected.value = selected.value.includes(row.id)
+    ? selected.value.filter((id) => id !== row.id)
+    : [...selected.value, row.id]
+}
+
+function toggleAll() {
+  const ids = selectable.value.map((row) => row.id)
+  selected.value = allChecked.value
+    ? selected.value.filter((id) => !ids.includes(id))
+    : [...new Set([...selected.value, ...ids])]
+}
+
+function showNotice(message: string) {
+  notice.value = message
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => (notice.value = ''), 6000)
+}
+
+function runBulk(action: UserBulkAction) {
+  if (action === 'suspend' || action === 'limit') {
+    confirmError.value = ''
+    confirming.value = { bulk: action }
+    return
+  }
+  performBulk(action)
+}
+
+function performBulk(action: UserBulkAction) {
+  bulk.mutate(
+    { ids: selected.value, action },
+    {
+      onSuccess: (result) => {
+        confirming.value = null
+        selected.value = []
+        const skipped = result.skipped.length
+          ? ` ${pluralize(result.skipped.length, 'account was', 'accounts were')} skipped.`
+          : ''
+        showNotice(`Updated ${pluralize(result.done, 'account', 'accounts')}.${skipped}`)
+      },
+      onError: (error) => {
+        const message = getErrorMessage(error, 'That did not work. Try again.')
+        if (confirming.value) {
+          confirmError.value = message
+        } else {
+          showNotice(message)
+        }
+      },
+    },
+  )
+}
+
+function rowAction(row: AdminUserRow, action: UserAction) {
+  if (action === 'suspend' || action === 'limit') {
+    confirmError.value = ''
+    confirming.value = { user: row, action }
+    return
+  }
+  performRow(row, action)
+}
+
+function performRow(row: AdminUserRow, action: UserAction) {
+  act.mutate(
+    { id: row.id, action },
+    {
+      onSuccess: () => {
+        confirming.value = null
+        showNotice(`${userActionCopy(action, row.username).done}.`)
+      },
+      onError: (error) => {
+        const message = getErrorMessage(error, 'That did not work. Try again.')
+        if (confirming.value) {
+          confirmError.value = message
+        } else {
+          showNotice(message)
+        }
+      },
+    },
+  )
+}
+
+function confirmRun() {
+  const target = confirming.value
+  if (!target) {
+    return
+  }
+  if ('bulk' in target) {
+    performBulk(target.bulk)
+  } else {
+    performRow(target.user, target.action)
+  }
+}
+
+function networkLabel(row: AdminUserRow): string {
+  const n = row.network
+  if (!n) {
+    return ''
+  }
+  return [n.country, n.asn ? `AS${n.asn}` : ''].filter(Boolean).join(' · ')
+}
+
+watch(search, (value) => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    selected.value = []
+    update({ q: value.trim() || null, page: null })
+  }, 300)
+})
+
+watch(q, (value) => {
+  if (value !== search.value.trim()) {
+    search.value = value
+  }
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
+  clearTimeout(noticeTimer)
+})
+</script>
+
+<template>
+  <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
+    <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Users</h1>
+        <p class="text-body-lg text-ink-soft">
+          {{
+            stats
+              ? `${pluralize(stats.total, 'person has', 'people have')} an account on ${domain}`
+              : 'Accounts on this server'
+          }}
+        </p>
+      </div>
+      <a v-if="session?.is_admin" :href="usersExportUrl(filter, q)" :class="secondaryButton" download>Export</a>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]" :aria-busy="!stats">
+      <template v-if="stats">
+        <component
+          :is="tile.filter ? 'button' : tile.to ? 'a' : 'div'"
+          v-for="tile in tiles"
+          :key="tile.label"
+          v-bind="tile.filter ? { type: 'button' } : tile.to ? { href: tile.to } : {}"
+          class="flex flex-col gap-1.5 rounded-[28px] px-[22px] py-5 text-left"
+          :class="[
+            tile.dark ? 'bg-ink text-bg' : 'bg-tile',
+            tile.filter || tile.to ? (tile.dark ? '' : 'hover:bg-screen') : '',
+          ]"
+          @click="tile.filter ? pickFilter(tile.filter) : undefined"
+        >
+          <span class="text-small font-semibold opacity-75">{{ tile.label }}</span>
+          <span class="font-display text-[32px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
+            {{ tile.value }}
+          </span>
+        </component>
+      </template>
+      <template v-else>
+        <div v-for="n in 5" :key="n" class="h-[92px] rounded-[28px] bg-tile" />
+      </template>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <label
+        class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[360px]"
+      >
+        <AppIcon name="search-outline" :size="18" />
+        <span class="sr-only">Search users</span>
+        <input
+          v-model="search"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Username, name or email"
+          class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
+        />
+      </label>
+      <div role="group" aria-label="Filter users" class="flex flex-1 flex-wrap gap-1.5">
+        <button
+          v-for="f in FILTERS"
+          :key="f.key"
+          type="button"
+          :aria-pressed="filter === f.key"
+          class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
+          :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+          @click="pickFilter(f.key)"
+        >
+          {{ f.label }}
+        </button>
+      </div>
+      <span class="text-small text-mute">Newest first</span>
+    </div>
+
+    <p
+      v-if="notice"
+      role="status"
+      class="inline-flex h-10 items-center self-start rounded-full bg-tile px-4 text-body font-semibold"
+    >
+      {{ notice }}
+    </p>
+
+    <div
+      v-if="selected.length && canAct"
+      role="region"
+      aria-label="Bulk actions"
+      class="flex flex-wrap items-center gap-2 rounded-[28px] bg-ink py-2 pr-2 pl-[22px] text-bg sm:rounded-full"
+    >
+      <span class="flex-1 font-semibold">{{ formatCount(selected.length) }} selected</span>
+      <button
+        v-for="action in BULK_BUTTONS"
+        :key="action.key"
+        type="button"
+        class="h-10 rounded-full bg-white/15 px-[18px] text-body font-semibold disabled:opacity-40"
+        :disabled="bulk.isPending.value"
+        @click="runBulk(action.key)"
+      >
+        {{ action.label }}
+      </button>
+      <button type="button" class="h-10 px-4 text-body font-semibold text-accent" @click="selected = []">Clear</button>
+    </div>
+
+    <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
+      <p class="text-body-lg font-semibold">Users could not be loaded.</p>
+      <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
+      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+    </div>
+
+    <div v-else class="overflow-x-auto" :aria-busy="list.isFetching.value">
+      <table class="w-full min-w-[920px] border-collapse text-body">
+        <thead>
+          <tr class="text-left text-caption font-semibold text-mute">
+            <th class="w-9 border-b border-line px-2 py-3">
+              <button
+                v-if="canAct"
+                type="button"
+                role="checkbox"
+                :aria-checked="allChecked ? 'true' : someChecked ? 'mixed' : 'false'"
+                aria-label="Select everyone on this page"
+                class="flex size-[22px] items-center justify-center rounded-[7px]"
+                :class="allChecked || someChecked ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
+                @click="toggleAll"
+              >
+                <AppIcon v-if="allChecked" name="checkmark-outline" :size="14" />
+                <span v-else-if="someChecked" class="block h-0.5 w-2.5 rounded bg-bg" />
+              </button>
+            </th>
+            <th class="border-b border-line px-2 py-3">Account</th>
+            <th class="border-b border-line px-2 py-3">Role</th>
+            <th class="border-b border-line px-2 py-3 text-right">Posts</th>
+            <th class="border-b border-line px-2 py-3 text-right">Followers</th>
+            <th class="border-b border-line px-2 py-3">Joined</th>
+            <th class="border-b border-line px-2 py-3">Signed up from</th>
+            <th class="border-b border-line px-2 py-3">Status</th>
+            <th class="border-b border-line px-2 py-3"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody v-if="!list.isPending.value">
+          <tr v-for="row in rows" :key="row.id" :class="selected.includes(row.id) ? 'bg-tile' : ''">
+            <td class="border-b border-line px-2 py-2.5">
+              <button
+                v-if="canAct && !row.is_admin"
+                type="button"
+                role="checkbox"
+                :aria-checked="selected.includes(row.id)"
+                :aria-label="`Select @${row.username}`"
+                class="flex size-[22px] items-center justify-center rounded-[7px]"
+                :class="selected.includes(row.id) ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
+                @click="toggle(row)"
+              >
+                <AppIcon v-if="selected.includes(row.id)" name="checkmark-outline" :size="14" />
+              </button>
+            </td>
+            <td class="border-b border-line px-2 py-2.5">
+              <RouterLink :to="{ name: 'adminUser', params: { id: row.id } }" class="flex items-center gap-3">
+                <Avatar :src="row.avatar" :name="row.username" :size="36" />
+                <span class="flex min-w-0 flex-col leading-tight">
+                  <span class="max-w-[220px] truncate font-semibold">{{ row.display_name || row.username }}</span>
+                  <span class="text-small text-mute">@{{ row.username }}</span>
+                </span>
+              </RouterLink>
+            </td>
+            <td class="border-b border-line px-2 py-2.5 text-ink-soft">{{ row.role }}</td>
+            <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ compactNumber(row.posts) }}</td>
+            <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ compactNumber(row.followers) }}</td>
+            <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
+              {{ timeAgo(row.created_at) }}
+            </td>
+            <td class="border-b border-line px-2 py-2.5 text-ink-soft">{{ networkLabel(row) || 'Unknown' }}</td>
+            <td class="border-b border-line px-2 py-2.5">
+              <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap">
+                <span class="size-2 rounded-full" :class="USER_STATUS[row.status].dot" aria-hidden="true" />
+                {{ USER_STATUS[row.status].label }}
+              </span>
+            </td>
+            <td class="border-b border-line px-2 py-1 text-right">
+              <DropdownMenu label="Account actions" :width="260" :title="`@${row.username}`">
+                <template #trigger="{ toggle: open, expanded }">
+                  <IconButton
+                    icon="ellipsis-horizontal"
+                    :label="`More actions for @${row.username}`"
+                    :size="20"
+                    aria-haspopup="menu"
+                    :aria-expanded="expanded"
+                    @click="open"
+                  />
+                </template>
+                <DropdownItem :to="{ name: 'adminUser', params: { id: row.id } }">Open account</DropdownItem>
+                <template v-if="canAct && !row.is_admin">
+                  <DropdownItem v-if="!row.email_verified" @select="rowAction(row, 'verify_email')">
+                    Mark email as verified
+                  </DropdownItem>
+                  <DropdownItem
+                    v-if="row.member_role !== 'parental'"
+                    @select="rowAction(row, row.member_role === 'limited' ? 'unlimit' : 'limit')"
+                  >
+                    {{ row.member_role === 'limited' ? 'Remove limit' : 'Limit' }}
+                  </DropdownItem>
+                  <DropdownItem
+                    v-if="row.status !== 'deleting'"
+                    :tone="row.status === 'suspended' ? 'default' : 'danger'"
+                    @select="rowAction(row, row.status === 'suspended' ? 'unsuspend' : 'suspend')"
+                  >
+                    {{ row.status === 'suspended' ? 'Lift suspension' : 'Suspend' }}
+                  </DropdownItem>
+                </template>
+              </DropdownMenu>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div v-if="list.isPending.value" class="flex flex-col gap-1 pt-2" aria-busy="true">
+        <div v-for="n in 8" :key="n" class="h-[58px] rounded-[16px] bg-tile" />
+      </div>
+      <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
+        <span class="font-display text-title">Nobody here</span>
+        <span class="text-body text-mute">No accounts match this search or filter.</span>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <span class="flex-1 text-small text-mute">{{ footer }}</span>
+      <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="goPage(page - 1)">Previous</button>
+      <button type="button" :class="secondaryButton" :disabled="!meta?.has_more" @click="goPage(page + 1)">Next</button>
+    </div>
+
+    <ConfirmModal
+      v-if="confirming && confirmCopy"
+      :title="confirmCopy.title"
+      :body="confirmCopy.body"
+      :confirm-label="confirmCopy.confirm"
+      pending-label="Working"
+      :pending="bulk.isPending.value || act.isPending.value"
+      :error="confirmError"
+      @confirm="confirmRun"
+      @close="confirming = null"
+    />
+  </div>
+</template>
