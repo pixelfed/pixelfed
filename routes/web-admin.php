@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AdminIpDataController;
 use App\Http\Controllers\Admin\AdminRegistrationBlockController;
 use App\Http\Controllers\Admin\AdminUserInviteController;
+use App\Http\Controllers\Admin\AdminWebController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminCuratedRegisterController;
 use App\Http\Controllers\AdminShadowFilterController;
@@ -24,11 +25,12 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
 });
 
 Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['localization'])->group(function () {
-    Route::redirect('/', '/dashboard');
+    Route::redirect('/', '/i/admin/dashboard');
     Route::redirect('timeline', config('app.url').'/timeline');
     Route::get('settings/custom-css', [AdminController::class, 'customCss'])->name('admin.custom-css');
     Route::post('settings/custom-css', [AdminController::class, 'saveCustomCss']);
-    Route::get('dashboard', [AdminController::class, 'home'])->name('admin.home');
+    Route::get('dashboard', [AdminWebController::class, 'index'])->middleware('staff')->name('admin.home');
+    Route::get('roles', [AdminWebController::class, 'index'])->middleware('staff:roles')->name('admin.roles');
     Route::get('stats', [AdminController::class, 'stats'])->name('admin.stats');
     Route::get('reports', [AdminController::class, 'reports'])->name('admin.reports');
     Route::get('reports/show/{id}', [AdminController::class, 'showReport']);
