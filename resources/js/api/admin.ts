@@ -4,6 +4,8 @@ import type {
   AdminOverview,
   AdminSearchResults,
   AdminSession,
+  AdminUserDetail,
+  AdminUserNote,
   Appeal,
   AppealsPage,
   AppealStatus,
@@ -15,6 +17,9 @@ import type {
   AutospamStatus,
   ContactMessage,
   MessagesPage,
+  MemberCapability,
+  MemberRole,
+  MemberRoleSlug,
   MessageStatus,
   RegistrationMode,
   ReportAction,
@@ -27,6 +32,10 @@ import type {
   StaffRole,
   StaffRoleInput,
   StaffRoles,
+  UserAction,
+  UserBulkAction,
+  UserFilter,
+  UsersPage,
 } from '@/types/admin'
 
 const BASE = '/api/v1.2/admin'
@@ -160,4 +169,51 @@ export function replyToMessage(id: string, message: string): Promise<ContactMess
 
 export function resolveMessage(id: string, resolved: boolean): Promise<ContactMessage> {
   return postJson<ContactMessage>(`${BASE}/messages/${id}/resolve`, { resolved })
+}
+
+export function updateMemberRole(slug: MemberRoleSlug, permissions: MemberCapability[]): Promise<MemberRole> {
+  return putJson<MemberRole>(`${BASE}/member-roles/${slug}`, { permissions })
+}
+
+export function fetchUsers(filter: UserFilter, q: string, page: number): Promise<UsersPage> {
+  return getJson<UsersPage>(`${BASE}/users`, { params: { filter, page, ...(q ? { q } : {}) } })
+}
+
+export function usersExportUrl(filter: UserFilter, q: string): string {
+  const params = new URLSearchParams({ filter, ...(q ? { q } : {}) })
+  return `${BASE}/users/export?${params.toString()}`
+}
+
+export function bulkUsers(
+  ids: string[],
+  action: UserBulkAction,
+): Promise<{ done: number; skipped: { id: string; username: string; reason: string }[] }> {
+  return postJson(`${BASE}/users/bulk`, { ids, action })
+}
+
+export function fetchUser(id: string): Promise<AdminUserDetail> {
+  return getJson<AdminUserDetail>(`${BASE}/users/${id}`)
+}
+
+export function actOnUser(id: string, action: UserAction, reason?: string): Promise<AdminUserDetail> {
+  return postJson<AdminUserDetail>(`${BASE}/users/${id}/action`, { action, ...(reason ? { reason } : {}) })
+}
+
+export function messageUser(id: string, message: string): Promise<{ sent: boolean }> {
+  return postJson<{ sent: boolean }>(`${BASE}/users/${id}/message`, { message })
+}
+
+export function addUserNote(id: string, note: string): Promise<AdminUserNote[]> {
+  return postJson<AdminUserNote[]>(`${BASE}/users/${id}/notes`, { note })
+}
+
+export function removeUserNote(id: string, noteId: string): Promise<AdminUserNote[]> {
+  return deleteJson<AdminUserNote[]>(`${BASE}/users/${id}/notes/${noteId}`)
+}
+
+export function updateUserRoles(
+  id: string,
+  input: { staff_roles?: string[]; is_admin?: boolean },
+): Promise<AdminUserDetail> {
+  return putJson<AdminUserDetail>(`${BASE}/users/${id}/roles`, input)
 }
