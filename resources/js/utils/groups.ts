@@ -1,5 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { GroupMembership, GroupRole } from '@/types/groups'
+import type { GroupActivity, GroupMembership, GroupNotification, GroupReportReason, GroupRole } from '@/types/groups'
 import type { IconName } from '@/utils/ionicons'
 
 export type GroupTab = 'discussion' | 'media' | 'topics' | 'members' | 'about'
@@ -75,4 +75,113 @@ export function groupTopicRoute(groupId: string, tag: string): RouteLocationRaw 
 
 export function groupPostUrl(groupId: string, postId: string): string {
   return new URL(`/groups/${groupId}/p/${postId}`, window.location.origin).toString()
+}
+
+export type GroupSettingsSection =
+  'general' | 'membership' | 'members' | 'reports' | 'blocked' | 'limits' | 'activity' | 'delete'
+
+export const REPORT_REASONS: { value: GroupReportReason; label: string; hint: string }[] = [
+  { value: 'spam', label: 'Spam', hint: 'Ads, scams or repetitive posts' },
+  { value: 'abusive', label: 'Harassment or abuse', hint: 'Targets or insults someone' },
+  { value: 'sensitive', label: 'Sensitive content', hint: 'Should have a content warning' },
+  { value: 'violence', label: 'Violence', hint: 'Threats or graphic violence' },
+  { value: 'impersonation', label: 'Impersonation', hint: 'Pretends to be someone else' },
+  { value: 'scam', label: 'Scam or fraud', hint: 'Tries to trick people out of money or data' },
+  { value: 'copyright', label: 'Copyright', hint: 'Uses someone else’s work without permission' },
+  { value: 'underage', label: 'Underage user', hint: 'Posted by someone too young for this server' },
+  { value: 'terrorism', label: 'Terrorism or extremism', hint: 'Promotes violent extremism' },
+]
+
+export function reportReasonLabel(reason: string): string {
+  return REPORT_REASONS.find((item) => item.value === reason)?.label ?? reason
+}
+
+export function groupSettingsRoute(id: string, section: GroupSettingsSection = 'general'): RouteLocationRaw {
+  return { name: 'groupSettings', params: { id, section } }
+}
+
+export function notificationText(notification: GroupNotification): string {
+  switch (notification.type) {
+    case 'group:invite':
+      return 'invited you to join'
+    case 'group:join:request':
+      return 'asked to join'
+    case 'group:join:approved':
+      return 'approved your request to join'
+    case 'group:like':
+      return 'liked your post in'
+    case 'group:comment':
+      return 'commented on your post in'
+    case 'group:reply':
+      return 'replied to your comment in'
+    case 'group:role':
+      return `made you ${notification.role === 'admin' ? 'an admin' : 'a moderator'} of`
+    default:
+      return 'mentioned'
+  }
+}
+
+export function notificationRoute(notification: GroupNotification): RouteLocationRaw {
+  if (notification.type === 'group:join:request') {
+    return groupSettingsRoute(notification.group.id, 'members')
+  }
+  if (notification.type === 'group:invite') {
+    return { name: 'groupsInvites' }
+  }
+  if (notification.post_id) {
+    return groupPostRoute(notification.group.id, notification.post_id)
+  }
+  return groupRoute(notification.group.id)
+}
+
+const ACTIVITY: Record<string, { verb: string; suffix?: string }> = {
+  'group:created': { verb: 'created the group' },
+  'group:joined': { verb: 'joined' },
+  'group:invite:accepted': { verb: 'joined from an invite by' },
+  'group:left': { verb: 'left' },
+  'group:join:approved': { verb: 'approved a request from' },
+  'group:join:rejected': { verb: 'declined a request from' },
+  'group:member:removed': { verb: 'removed' },
+  'group:block:user': { verb: 'blocked' },
+  'group:unblock:user': { verb: 'unblocked' },
+  'group:member-limits:updated': { verb: 'changed what', suffix: 'can do' },
+  'group:report:create': { verb: 'reported content by' },
+  'group:status:deleted': { verb: 'deleted a post by' },
+  'group:comment:deleted': { verb: 'deleted a comment by' },
+}
+
+const SETTING_NAMES: Record<string, string> = {
+  name: 'name',
+  description: 'description',
+  category: 'category',
+  discoverable: 'discovery setting',
+  sensitive: 'content warning',
+  membership: 'membership',
+  avatar: 'photo',
+  header: 'cover',
+}
+
+const ROLE_PHRASES: Record<string, string> = {
+  admin: 'an admin',
+  moderator: 'a moderator',
+  member: 'a regular member',
+}
+
+export function activityParts(entry: GroupActivity): { verb: string; suffix?: string } {
+  if (entry.type === 'group:member:role') {
+    return { verb: 'made', suffix: ROLE_PHRASES[entry.role ?? 'member'] }
+  }
+  if (entry.type === 'group:report:resolved') {
+    const verbs: Record<string, string> = {
+      dismiss: 'dismissed a report about',
+      delete: 'removed reported content by',
+      sensitive: 'marked as sensitive a post by',
+    }
+    return { verb: verbs[entry.action ?? ''] ?? 'resolved a report about' }
+  }
+  if (entry.type === 'group:settings:updated') {
+    const names = (entry.changed ?? []).map((key) => SETTING_NAMES[key] ?? key)
+    return { verb: names.length ? `updated the ${names.join(', ')}` : 'updated the group settings' }
+  }
+  return ACTIVITY[entry.type] ?? { verb: entry.type.replace(/^group:/, '').replace(/[:-]/g, ' ') }
 }
