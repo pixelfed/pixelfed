@@ -55,4 +55,14 @@ export const keys = {
   groupPost: (id: string, postId: string) => [...keys.group(id), 'post', postId] as const,
   groupComments: (id: string, postId: string, parent: string) =>
     [...keys.groupPost(id, postId), 'comments', parent] as const,
+  groupCounts: () => [...keys.groups(), 'counts'] as const,
+  groupNotifications: () => [...keys.groups(), 'notifications'] as const,
+  groupInvites: () => [...keys.groups(), 'invites'] as const,
+  groupInviteCandidates: (id: string, q: string) => [...keys.group(id), 'invite-candidates', q] as const,
+  groupAdmin: (id: string) => [...keys.group(id), 'admin'] as const,
+  groupMemberSearch: (id: string, role: string, q: string) => [...keys.group(id), 'members', role, q] as const,
+  groupBlocks: (id: string) => [...keys.group(id), 'blocks'] as const,
+  groupLimits: (id: string) => [...keys.group(id), 'limits'] as const,
+  groupActivity: (id: string) => [...keys.group(id), 'activity'] as const,
+  groupReports: (id: string, scope: string) => [...keys.group(id), 'reports', scope] as const,
 }
