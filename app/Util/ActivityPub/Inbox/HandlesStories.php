@@ -8,6 +8,7 @@ use App\Models\Story;
 use App\Services\DirectMessageService;
 use App\Services\FollowerService;
 use App\Services\SanitizeService;
+use App\Services\StoryService;
 use App\Services\StoryViewService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Facades\Storage;
@@ -32,7 +33,7 @@ trait HandlesStories
             return;
         }
 
-        if ($obj['type'] === 'Story') {
+        if ($obj['type'] === 'Story' && (bool) config_cache('instance.stories.enabled') && StoryService::federationEnabled()) {
             StoryFetch::dispatch($this->payload);
         }
     }
@@ -147,7 +148,7 @@ trait HandlesStories
         }
 
         if ($statusType === 'story:reply') {
-            if ($story->can_reply == false) {
+            if ($story->can_reply == false || ! StoryService::repliesEnabled()) {
                 return;
             }
         } elseif ($story->can_react == false) {

@@ -295,16 +295,16 @@ class StoryApiV1Controller extends Controller
 
         $user = $request->user();
 
-        $count = Story::whereProfileId($user->profile_id)
-            ->whereActive(true)
-            ->where('expires_at', '>', now())
-            ->count();
-
-        if ($count >= Story::MAX_PER_DAY) {
+        if (StoryService::reachedDailyLimit((int) $user->profile_id)) {
             abort(418, 'You have reached your limit for new Stories today.');
         }
 
         $photo = $request->file('file');
+
+        if (Str::endsWith((string) $photo->getMimeType(), 'mp4') && StoryService::videoTooLong($photo)) {
+            abort(422, 'Story videos can be up to '.StoryService::maxVideoSeconds().' seconds long.');
+        }
+
         $path = $this->storeMedia($photo, $user);
 
         $story = new Story;
@@ -431,15 +431,10 @@ class StoryApiV1Controller extends Controller
         $user = $request->user();
         $pid = $user->profile_id;
 
-        $count = Story::whereProfileId($user->profile_id)
-            ->whereActive(true)
-            ->where('expires_at', '>', now())
-            ->count();
-
-        if ($count >= Story::MAX_PER_DAY) {
+        if (StoryService::reachedDailyLimit((int) $user->profile_id)) {
             return response()->json([
                 'code' => 418,
-                'error' => 'You’ve reached your daily limit of '.Story::MAX_PER_DAY.' Stories.',
+                'error' => 'You’ve reached your daily limit of '.StoryService::maxPerDay().' Stories.',
             ], 418, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         }
 
@@ -694,6 +689,7 @@ class StoryApiV1Controller extends Controller
         abort_if(! $following, 403, 'Invalid permission');
         abort_if(in_array($pid, $story->profile->blockedIds()->toArray()), 403); // Reject if the story author has blocked the commenter.
         abort_if(! $story->can_reply, 422);
+        abort_if(! StoryService::repliesEnabled(), 422, 'Replies to stories are turned off on this server.');
 
         $status = new Status;
         $status->type = 'story:reply';

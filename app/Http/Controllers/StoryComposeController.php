@@ -50,12 +50,7 @@ class StoryComposeController extends Controller
 
         $user = $request->user();
         abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
-        $count = Story::whereProfileId($user->profile_id)
-            ->whereActive(true)
-            ->where('expires_at', '>', now())
-            ->count();
-
-        if ($count >= Story::MAX_PER_DAY) {
+        if (StoryService::reachedDailyLimit((int) $user->profile_id)) {
             abort(418, 'You have reached your limit for new Stories today.');
         }
 
@@ -105,12 +100,12 @@ class StoryComposeController extends Controller
                 $duration = $media->getDurationInSeconds();
                 $res['media_duration'] = $duration;
 
-                if ($duration > 500) {
+                if ($duration > StoryService::maxVideoSeconds()) {
                     $disk->delete($story->path);
                     $story->delete();
 
                     return response()->json([
-                        'message' => 'Video duration cannot exceed 60 seconds',
+                        'message' => 'Story videos can be up to '.StoryService::maxVideoSeconds().' seconds long.',
                     ], 422);
                 }
             } finally {
@@ -338,12 +333,7 @@ class StoryComposeController extends Controller
         abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
         $pid = $request->user()->profile_id;
 
-        $count = Story::whereProfileId($pid)
-            ->whereActive(true)
-            ->where('expires_at', '>', now())
-            ->count();
-
-        if ($count >= Story::MAX_PER_DAY) {
+        if (StoryService::reachedDailyLimit((int) $pid)) {
             abort(418, 'You have reached your limit for new Stories today.');
         }
 

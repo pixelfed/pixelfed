@@ -93,7 +93,7 @@ class Config
                         'pixelfed' => false,
                     ],
                     'hls' => $hls,
-                    'groups' => (bool) config('groups.enabled'),
+                    'groups' => (bool) config_cache('groups.enabled'),
                 ],
             ];
         });

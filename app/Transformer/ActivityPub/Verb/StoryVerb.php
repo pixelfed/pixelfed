@@ -3,6 +3,7 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Story;
+use App\Services\StoryService;
 use Illuminate\Support\Facades\Storage;
 use League\Fractal;
 
@@ -26,7 +27,7 @@ class StoryVerb extends Fractal\TransformerAbstract
             'published' => $story->created_at->toAtomString(),
             'expiresAt' => $story->expires_at->toAtomString(),
             'duration' => $story->duration,
-            'can_reply' => (bool) $story->can_reply,
+            'can_reply' => (bool) $story->can_reply && StoryService::repliesEnabled(),
             'can_react' => (bool) $story->can_react,
             'attachment' => [
                 'type' => $type,
