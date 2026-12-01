@@ -36,6 +36,7 @@ use App\Observers\UserFilterObserver;
 use App\Observers\UserObserver;
 use App\Policies\CustomFilterPolicy;
 use App\Services\AccountService;
+use App\Services\ConfigCacheService;
 use App\Services\RemoteActorRefresher;
 use App\Services\UserOidcService;
 use App\Util\Localization\EmptyStrippingFileLoader;
@@ -69,6 +70,8 @@ class AppServiceProvider extends ServiceProvider
         if (config('instance.force_https_urls', true)) {
             URL::forceScheme('https');
         }
+
+        ConfigCacheService::applyRuntime();
 
         Passport::$clientUuids = false;
         Passport::authorizationView('auth.oauth.authorize');
