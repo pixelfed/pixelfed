@@ -20,5 +20,6 @@ declare module 'vue-router' {
     full?: boolean
     admin?: boolean
     adminArea?: AdminArea
+    adminNav?: string
   }
 }

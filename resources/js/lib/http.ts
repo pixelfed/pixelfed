@@ -104,3 +104,7 @@ export function getErrorData<T extends object>(error: unknown): Partial<T> {
   }
   return {}
 }
+
+export function getErrorStatus(error: unknown): number | null {
+  return isAxiosError(error) ? (error.response?.status ?? null) : null
+}
