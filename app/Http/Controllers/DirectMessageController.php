@@ -313,7 +313,7 @@ class DirectMessageController extends Controller
         ]);
 
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-direct-message', $user->id)) {
+        if (UserRoleService::denies($user, 'can-direct-message')) {
             return [];
         }
 
@@ -379,7 +379,7 @@ class DirectMessageController extends Controller
         $user = $request->user();
         $cursor = $validated['cursor'] ?? null;
 
-        if ($user->has_roles && ! UserRoleService::can('can-direct-message', $user->id)) {
+        if (UserRoleService::denies($user, 'can-direct-message')) {
             return [];
         }
 
@@ -454,7 +454,7 @@ class DirectMessageController extends Controller
 
     protected function authorizeSend($user): void
     {
-        abort_if(! $this->service->canUseDirectMessages($user), 403, 'Invalid permissions for this action');
+        abort_if(! $this->service->canSendDirectMessages($user), 403, 'Invalid permissions for this action');
         abort_if(! $this->service->canInitiateConversation($user), 400, 'You need to wait a bit before you can DM another account');
     }
 

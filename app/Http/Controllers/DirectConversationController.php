@@ -77,7 +77,7 @@ class DirectConversationController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $this->authorizeRequest($request, 'write');
+        $this->authorizeRequest($request, 'write', true);
 
         $this->validate($request, [
             'recipient_ids' => 'required|array|min:1|max:'.max(1, (int) config('dm.groups.max_participants') - 1),
@@ -215,7 +215,7 @@ class DirectConversationController extends Controller
      */
     public function send(Request $request, $id): JsonResponse
     {
-        $this->authorizeRequest($request, 'write');
+        $this->authorizeRequest($request, 'write', true);
 
         $this->validate($request, [
             'message' => 'nullable|required_without:media_ids|string|max:'.(int) config('dm.max_message_length'),
@@ -358,7 +358,7 @@ class DirectConversationController extends Controller
      * OAuth tokens need the matching scope. Session and cookie auth have no
      * token and are allowed through, like the rest of the web API.
      */
-    protected function authorizeRequest(Request $request, string $scope): void
+    protected function authorizeRequest(Request $request, string $scope, bool $send = false): void
     {
         $user = $request->user();
 
@@ -369,6 +369,7 @@ class DirectConversationController extends Controller
         }
 
         abort_if(! $this->service->canUseDirectMessages($user), 403, 'Invalid permissions for this action');
+        abort_if($send && ! $this->service->canSendDirectMessages($user), 403, 'Direct messages are not available on your account yet.');
     }
 
     /**

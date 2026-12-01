@@ -173,7 +173,7 @@ class ApiV2Controller extends Controller
             'following' => 'nullable',
         ]);
 
-        if ($request->user()->has_roles && ! UserRoleService::can('can-view-discover', $request->user()->id)) {
+        if (UserRoleService::denies($request->user(), 'can-view-discover')) {
             return [
                 'accounts' => [],
                 'hashtags' => [],
@@ -225,7 +225,7 @@ class ApiV2Controller extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         if ($user->last_active_at == null) {
             return [];

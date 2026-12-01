@@ -27,7 +27,7 @@ class BookmarkController extends Controller
         $status = Status::findOrFail($request->input('item'));
         $account = AccountService::get($status->profile_id);
         abort_if(isset($account['moved'], $account['moved']['id']), 422, 'Cannot bookmark or unbookmark a post from an account that has migrated');
-        abort_if($user->has_roles && ! UserRoleService::can('can-bookmark', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-bookmark'), 403, 'Invalid permissions for this action');
 
         if ($bookmark = Bookmark::whereStatusId($status->id)->whereProfileId($user->profile_id)->first()) {
             BookmarkService::del($user->profile_id, $status->id);

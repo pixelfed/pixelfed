@@ -61,6 +61,7 @@ use App\Services\MarkerService;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\MediaService;
+use App\Services\MemberRoleService;
 use App\Services\NetworkTimelineService;
 use App\Services\NotificationService;
 use App\Services\PlaceService;
@@ -1169,7 +1170,7 @@ class ApiV1Controller extends Controller
         $user = $request->user();
         abort_if($user->profile_id == $id, 400, 'Invalid profile');
 
-        abort_if($user->has_roles && ! UserRoleService::can('can-follow', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-follow'), 403, 'Invalid permissions for this action');
 
         AccountService::setLastActive($user->id);
 
@@ -1387,7 +1388,7 @@ class ApiV1Controller extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-view-discover', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-view-discover'), 403, 'Invalid permissions for this action');
 
         AccountService::setLastActive($user->id);
         $query = $request->input('q');
@@ -1399,6 +1400,7 @@ class ApiV1Controller extends Controller
         $q = $query.'%';
 
         $profiles = Profile::where('username', 'like', $q)
+            ->where(fn ($w) => MemberRoleService::searchable($w, 'profiles.id', (string) $query))
             ->orderByDesc('followers_count')
             ->limit($limit)
             ->pluck('id')
@@ -1716,7 +1718,7 @@ class ApiV1Controller extends Controller
         abort_unless($request->user()->tokenCan('write'), 403);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-like', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-like'), 403, 'Invalid permissions for this action');
 
         $napi = $request->has(self::PF_API_ENTITY_KEY);
         $status = $napi ? StatusService::get($id, false) : StatusService::getMastodon($id, false);
@@ -1812,7 +1814,7 @@ class ApiV1Controller extends Controller
         abort_unless($request->user()->tokenCan('write'), 403);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-like', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-like'), 403, 'Invalid permissions for this action');
 
         $napi = $request->has(self::PF_API_ENTITY_KEY);
         $status = $napi ? StatusService::get($id, false) : StatusService::getMastodon($id, false);
@@ -2168,7 +2170,7 @@ class ApiV1Controller extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         AccountService::setLastActive($user->id);
 
@@ -2300,7 +2302,7 @@ class ApiV1Controller extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         AccountService::setLastActive($user->id);
 
@@ -2350,7 +2352,7 @@ class ApiV1Controller extends Controller
         abort_unless($request->user()->tokenCan('read'), 403);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
         AccountService::setLastActive($user->id);
 
         $media = Media::whereUserId($user->id)
@@ -2402,7 +2404,7 @@ class ApiV1Controller extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         if ($user->last_active_at == null) {
             return [];
@@ -3235,7 +3237,7 @@ class ApiV1Controller extends Controller
         $remote = $request->has('remote') && $request->boolean('remote');
         $local = $request->boolean('local');
         $userRoleKey = $remote ? 'can-view-network-feed' : 'can-view-public-feed';
-        if ($user->has_roles && ! UserRoleService::can($userRoleKey, $user->id)) {
+        if (UserRoleService::denies($user, $userRoleKey)) {
             return [];
         }
         $filtered = $user ? UserFilterService::filters($user->profile_id) : [];
@@ -4119,13 +4121,7 @@ class ApiV1Controller extends Controller
 
         $user = $request->user();
 
-        if ($user->has_roles) {
-            if ($in_reply_to_id != null) {
-                abort_if(! UserRoleService::can('can-comment', $user->id), 403, 'Invalid permissions for this action');
-            } else {
-                abort_if(! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
-            }
-        }
+        abort_if(UserRoleService::denies($user, $in_reply_to_id != null ? 'can-comment' : 'can-post'), 403, 'Invalid permissions for this action');
 
         $profile = $user->profile;
         $limitKey = 'compose:rate-limit:store:'.$user->id;
@@ -4151,8 +4147,11 @@ class ApiV1Controller extends Controller
             return [];
         }
 
+        $visibility = MemberRoleService::clampVisibility($user, $visibility);
+
         $defaultCaption = '';
         $content = $request->filled('status') ? strip_tags($request->input('status')) : $defaultCaption;
+        abort_if(UserRoleService::denies($user, 'can-post-links') && MemberRoleService::hasLinks($content), 422, MemberRoleService::LINKS_MESSAGE);
         $cw = $user->profile->cw == true ? true : $request->boolean('sensitive', false);
         $spoilerText = $cw && $request->filled('spoiler_text') ? $request->input('spoiler_text') : null;
 
@@ -4345,7 +4344,7 @@ class ApiV1Controller extends Controller
         abort_unless($request->user()->tokenCan('write'), 403);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-share', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-share'), 403, 'Invalid permissions for this action');
         AccountService::setLastActive($user->id);
         $status = Status::whereScope('public')->findOrFail($id);
         $account = AccountService::get($status->profile_id);
@@ -4407,7 +4406,7 @@ class ApiV1Controller extends Controller
         abort_unless($request->user()->tokenCan('write'), 403);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-share', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-share'), 403, 'Invalid permissions for this action');
         AccountService::setLastActive($user->id);
         $status = Status::whereScope('public')->findOrFail($id);
         $account = AccountService::get($status->profile_id);
@@ -4465,7 +4464,7 @@ class ApiV1Controller extends Controller
 
         $user = $request->user();
         abort_if(
-            $user->has_roles && ! UserRoleService::can('can-view-hashtag-feed', $user->id),
+            UserRoleService::denies($user, 'can-view-hashtag-feed'),
             403,
             'Invalid permissions for this action'
         );
@@ -4731,7 +4730,7 @@ class ApiV1Controller extends Controller
         $pid = $request->user()->profile_id;
         $account = AccountService::get($status->profile_id);
         abort_if(isset($account['moved'], $account['moved']['id']), 422, 'Cannot bookmark a post from an account that has migrated');
-        abort_if($user->has_roles && ! UserRoleService::can('can-bookmark', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-bookmark'), 403, 'Invalid permissions for this action');
 
         if (Bookmark::whereStatusId($status->id)->whereProfileId($pid)->exists()) {
             BookmarkService::add($pid, $status->id);
@@ -4779,7 +4778,7 @@ class ApiV1Controller extends Controller
         $pid = $request->user()->profile_id;
         $user = $request->user();
 
-        abort_if($user->has_roles && ! UserRoleService::can('can-bookmark', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-bookmark'), 403, 'Invalid permissions for this action');
 
         $bookmark = Bookmark::whereStatusId($status->id)
             ->whereProfileId($pid)
@@ -4966,6 +4965,7 @@ class ApiV1Controller extends Controller
             return DB::table('profiles')
                 ->where('is_private', false)
                 ->whereNull('status')
+                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'))
                 ->orderByDesc('followers_count')
                 ->limit(200)
                 ->pluck('id')
@@ -5021,6 +5021,7 @@ class ApiV1Controller extends Controller
                 ->select('id', 'followers_count')
                 ->where('is_private', false)
                 ->whereNull('status')
+                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'))
                 ->orderByDesc('followers_count')
                 ->orderByDesc('id')
                 ->limit(200)

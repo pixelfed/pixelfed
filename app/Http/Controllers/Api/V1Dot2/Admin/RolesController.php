@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
+use App\Models\MemberRole;
 use App\Models\StaffRole;
 use App\Models\User;
 use App\Services\AccountService;
 use App\Services\Admin\StaffService;
+use App\Services\MemberRoleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +48,54 @@ class RolesController extends AdminApiController
             'admins' => $admins,
             'areas' => StaffService::AREAS,
             'admin_areas' => StaffService::ADMIN_AREAS,
+            'member_roles' => $this->memberRoles(),
+            'capabilities' => array_keys(MemberRoleService::CAPABILITIES),
+            'new_days' => MemberRoleService::NEW_DAYS,
         ]);
+    }
+
+    public function updateMemberRole(Request $request, string $slug): JsonResponse
+    {
+        $user = $this->staff($request, 'roles', true);
+
+        abort_unless(in_array($slug, MemberRoleService::SLUGS, true), 404);
+
+        $data = $request->validate([
+            'permissions' => 'present|array|max:'.count(MemberRoleService::CAPABILITIES),
+            'permissions.*' => ['string', Rule::in(array_keys(MemberRoleService::CAPABILITIES))],
+        ]);
+
+        $role = MemberRole::query()->where('slug', $slug)->firstOrFail();
+        $before = (array) $role->permissions;
+        $role->permissions = MemberRoleService::sanitize($data['permissions']);
+        $role->save();
+
+        MemberRoleService::forget();
+
+        $this->audit($user, 'member_role.update', 'member_role', $role->id, [
+            'slug' => $slug,
+            'from' => array_values($before),
+            'to' => $role->permissions,
+        ]);
+
+        return $this->json(collect($this->memberRoles())->firstWhere('slug', $slug));
+    }
+
+    protected function memberRoles(): array
+    {
+        $counts = MemberRoleService::counts();
+
+        return collect(MemberRoleService::roles())
+            ->map(fn (array $role, string $slug) => [
+                'slug' => $slug,
+                'name' => $role['name'],
+                'description' => $role['description'],
+                'permissions' => $role['permissions'],
+                'member_count' => $counts[$slug] ?? 0,
+                'assignable' => in_array($slug, MemberRoleService::ASSIGNABLE, true),
+            ])
+            ->values()
+            ->all();
     }
 
     public function store(Request $request): JsonResponse

@@ -29,7 +29,7 @@ class StoryController extends StoryComposeController
     {
         abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id)) {
+        if (UserRoleService::denies($user, 'can-use-stories')) {
             return [];
         }
         $pid = $user->profile_id;
@@ -112,7 +112,7 @@ class StoryController extends StoryComposeController
         abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
 
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id)) {
+        if (UserRoleService::denies($user, 'can-use-stories')) {
             return [];
         }
         $authed = $user->profile_id;
@@ -180,7 +180,7 @@ class StoryController extends StoryComposeController
         ]);
         $id = $request->input('id');
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id)) {
+        if (UserRoleService::denies($user, 'can-use-stories')) {
             return [];
         }
         $authed = $user->profile;
@@ -214,7 +214,7 @@ class StoryController extends StoryComposeController
     {
         abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id)) {
+        if (UserRoleService::denies($user, 'can-use-stories')) {
             return response()->json(false);
         }
 
@@ -243,7 +243,7 @@ class StoryController extends StoryComposeController
         ]);
 
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id)) {
+        if (UserRoleService::denies($user, 'can-use-stories')) {
             return response()->json([]);
         }
 

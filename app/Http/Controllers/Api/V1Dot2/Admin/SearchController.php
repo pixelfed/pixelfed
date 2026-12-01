@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
 use App\Models\Instance;
 use App\Models\Profile;
-use App\Services\AccountService;
+use App\Services\Admin\AdminPresenter;
 use App\Services\Admin\StaffService;
 use App\Services\StatusService;
 use Illuminate\Http\JsonResponse;
@@ -45,23 +45,25 @@ class SearchController extends AdminApiController
 
         $like = $this->like($term);
 
-        return Profile::query()
-            ->whereNull('status')
+        $profiles = Profile::query()
+            ->where(fn ($query) => $query->whereNull('status')->orWhere('status', 'suspended'))
             ->where(fn ($query) => $query->where('username', 'like', $like.'%')->orWhere('username', 'like', '@'.$like.'%'))
             ->orderByRaw('case when domain is null then 0 else 1 end')
             ->orderBy('username')
             ->limit(6)
-            ->pluck('id')
-            ->map(fn ($id) => AccountService::get($id, true))
-            ->filter()
-            ->map(fn (array $account) => [
+            ->get(['id', 'user_id']);
+
+        return $profiles
+            ->map(fn (Profile $profile) => ($account = AdminPresenter::account((int) $profile->id)) ? [
                 'id' => (string) $account['id'],
+                'user_id' => $profile->user_id ? (string) $profile->user_id : null,
                 'acct' => $account['acct'],
                 'display_name' => $account['display_name'] ?? '',
                 'avatar' => $account['avatar'] ?? null,
                 'local' => (bool) ($account['local'] ?? false),
                 'url' => $account['url'] ?? null,
-            ])
+            ] : null)
+            ->filter()
             ->values()
             ->all();
     }

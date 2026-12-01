@@ -1382,9 +1382,7 @@ class ApiV1Dot1Controller extends Controller
         }
         $user = $request->user();
 
-        if ($user->has_roles) {
-            abort_if(! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
-        }
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         $profile = $user->profile;
 

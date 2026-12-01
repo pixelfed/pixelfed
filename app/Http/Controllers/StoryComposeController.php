@@ -49,7 +49,7 @@ class StoryComposeController extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
         $count = Story::whereProfileId($user->profile_id)
             ->whereActive(true)
             ->where('expires_at', '>', now())
@@ -269,7 +269,7 @@ class StoryComposeController extends Controller
 
         $id = $request->input('media_id');
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
         $story = Story::whereProfileId($user->profile_id)
             ->findOrFail($id);
 
@@ -318,7 +318,7 @@ class StoryComposeController extends Controller
     {
         abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
 
         return view('stories.compose');
     }
@@ -335,7 +335,7 @@ class StoryComposeController extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
         $pid = $request->user()->profile_id;
 
         $count = Story::whereProfileId($pid)
@@ -428,7 +428,7 @@ class StoryComposeController extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
 
         $pid = $request->user()->profile_id;
         $sid = $request->input('id');
@@ -490,7 +490,7 @@ class StoryComposeController extends Controller
         $pid = $request->user()->profile_id;
         $text = strip_tags($request->input('reaction'));
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
         $story = Story::findOrFail($request->input('sid'));
         abort_if(now()->gt($story->expires_at), 404);
         abort_if(
@@ -557,7 +557,7 @@ class StoryComposeController extends Controller
         $pid = $request->user()->profile_id;
         $text = strip_tags($request->input('caption'));
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
         $story = Story::findOrFail($request->input('sid'));
         abort_if(now()->gt($story->expires_at), 404);
         abort_if(

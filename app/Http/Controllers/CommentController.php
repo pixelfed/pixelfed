@@ -8,7 +8,9 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Models\UserFilter;
 use App\Services\FollowerService;
+use App\Services\MemberRoleService;
 use App\Services\StatusService;
+use App\Services\UserRoleService;
 use App\Transformer\Api\StatusTransformer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +40,8 @@ class CommentController extends Controller
         $nsfw = $request->input('sensitive', false);
 
         $user = $request->user();
+        abort_if(UserRoleService::denies($user, 'can-comment'), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post-links') && MemberRoleService::hasLinks($comment), 422, MemberRoleService::LINKS_MESSAGE);
         $profile = $user->profile;
         $status = Status::findOrFail($statusId);
 

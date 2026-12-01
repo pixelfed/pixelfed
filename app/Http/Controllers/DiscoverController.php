@@ -14,6 +14,7 @@ use App\Services\FollowerService;
 use App\Services\HashtagService;
 use App\Services\Internal\BeagleService;
 use App\Services\LikeService;
+use App\Services\MemberRoleService;
 use App\Services\ReblogService;
 use App\Services\SnowflakeService;
 use App\Services\StatusHashtagService;
@@ -180,6 +181,7 @@ class DiscoverController extends Controller
                     'video',
                 ])
                 ->whereIsNsfw(false)
+                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'trending', 'statuses.profile_id'))
                 ->orderBy('likes_count', 'desc')
                 ->take(30)
                 ->pluck('id');
@@ -395,6 +397,7 @@ class DiscoverController extends Controller
             return DB::table('profiles')
                 ->where('is_private', false)
                 ->whereNull('status')
+                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'))
                 ->orderByDesc('profiles.followers_count')
                 ->limit(30)
                 ->get();

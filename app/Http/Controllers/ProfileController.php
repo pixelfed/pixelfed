@@ -163,7 +163,8 @@ class ProfileController extends Controller
             }
 
             return Profile::withTrashed()
-                ->whereNull(['domain', 'status'])
+                ->whereNull('domain')
+                ->where(fn ($q) => $q->whereNull('status')->orWhere('status', 'suspended'))
                 ->whereUsername($username)
                 ->first();
         });

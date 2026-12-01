@@ -7,9 +7,11 @@ use App\Jobs\StatusPipeline\StatusLocalUpdateActivityPubDeliverPipeline;
 use App\Models\Status;
 use App\Models\StatusEdit;
 use App\Services\FollowerService;
+use App\Services\MemberRoleService;
 use App\Services\QuoteService;
 use App\Services\Status\UpdateStatusService;
 use App\Services\StatusService;
+use App\Services\UserRoleService;
 use App\Util\Lexer\Autolink;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -27,6 +29,7 @@ class StatusEditController extends Controller
 
         $status = Status::findOrFail($id);
         abort_if(StatusEdit::whereStatusId($status->id)->count() >= 10, 400, 'You cannot edit your post more than 10 times.');
+        abort_if(UserRoleService::denies($request->user(), 'can-post-links') && MemberRoleService::hasLinks($validated['status'] ?? null), 422, MemberRoleService::LINKS_MESSAGE);
         $res = UpdateStatusService::call($status, $validated);
 
         $status = Status::findOrFail($id);
