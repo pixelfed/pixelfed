@@ -65,4 +65,11 @@ export const keys = {
   groupLimits: (id: string) => [...keys.group(id), 'limits'] as const,
   groupActivity: (id: string) => [...keys.group(id), 'activity'] as const,
   groupReports: (id: string, scope: string) => [...keys.group(id), 'reports', scope] as const,
+  admin: () => [...keys.all, 'admin'] as const,
+  adminSession: () => [...keys.admin(), 'session'] as const,
+  adminCounts: () => [...keys.admin(), 'counts'] as const,
+  adminOverview: () => [...keys.admin(), 'overview'] as const,
+  adminSearch: (q: string) => [...keys.admin(), 'search', q] as const,
+  adminRoles: () => [...keys.admin(), 'roles'] as const,
+  adminRoleMembers: (id: string) => [...keys.adminRoles(), id, 'members'] as const,
 }
