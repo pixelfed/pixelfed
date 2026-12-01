@@ -4,11 +4,32 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 
 class AdminWebController extends Controller
 {
     public function index(): View
     {
         return view('webui');
+    }
+
+    public function report($id): RedirectResponse
+    {
+        return redirect('/i/admin/reports?id='.(int) $id);
+    }
+
+    public function autospamItem($id): RedirectResponse
+    {
+        return redirect('/i/admin/autospam?id='.(int) $id);
+    }
+
+    public function appeal($id): RedirectResponse
+    {
+        return redirect('/i/admin/appeals?id='.(int) $id);
+    }
+
+    public function message($id): RedirectResponse
+    {
+        return redirect('/i/admin/messages?id='.(int) $id);
     }
 }
