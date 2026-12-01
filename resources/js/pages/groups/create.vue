@@ -1,0 +1,327 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
+import FormField from '@/components/FormField.vue'
+import GroupAvatar from '@/components/groups/GroupAvatar.vue'
+import GroupCover from '@/components/groups/GroupCover.vue'
+import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
+import SelectInput from '@/components/Settings/SelectInput.vue'
+import SwitchRow from '@/components/SwitchRow.vue'
+import { useCreateGroup, useGroupsConfig } from '@/composables/useGroups'
+import { useLayout } from '@/composables/useLayout'
+import { appConfig } from '@/lib/config'
+import { getErrorMessage, getValidationErrors, type ValidationErrors } from '@/lib/http'
+import type { GroupMembership } from '@/types/groups'
+import { primaryButton, inputClass, textareaClass } from '@/utils/form'
+import { groupRoute, membershipLabel } from '@/utils/groups'
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+const router = useRouter()
+const { active } = useLayout()
+const config = useGroupsConfig()
+const create = useCreateGroup()
+
+const name = ref('')
+const description = ref('')
+const category = ref('')
+const membership = ref<GroupMembership>('public')
+const discoverable = ref(true)
+const sensitive = ref(false)
+const avatar = ref<File | null>(null)
+const header = ref<File | null>(null)
+const avatarPreview = ref<string | null>(null)
+const headerPreview = ref<string | null>(null)
+const errors = ref<ValidationErrors>({})
+const failure = ref('')
+
+const avatarInput = ref<HTMLInputElement | null>(null)
+const headerInput = ref<HTMLInputElement | null>(null)
+
+const limits = computed(() => config.data.value?.limits)
+const nameMax = computed(() => limits.value?.name ?? 60)
+const descriptionMax = computed(() => limits.value?.description ?? 500)
+const categoryOptions = computed(() =>
+  (config.data.value?.categories ?? []).map((item) => ({ value: item.id, label: item.name })),
+)
+const categoryName = computed(
+  () => config.data.value?.categories.find((item) => item.id === category.value)?.name ?? null,
+)
+
+const options = computed<{ value: GroupMembership; title: string; text: string }[]>(() => [
+  { value: 'public', title: 'Public', text: 'Anyone can join and see posts' },
+  { value: 'local', title: 'This server only', text: `Only people on ${appConfig.domain} can join` },
+  { value: 'private', title: 'Private', text: 'You approve requests, only members see posts' },
+])
+
+const previewMeta = computed(() =>
+  [`${membershipLabel(membership.value)} group`, categoryName.value, '1 member'].filter(Boolean).join(' · '),
+)
+const canSubmit = computed(
+  () =>
+    name.value.trim().length >= 2 &&
+    [...name.value].length <= nameMax.value &&
+    [...description.value].length <= descriptionMax.value &&
+    !create.isPending.value,
+)
+
+function pick(kind: 'avatar' | 'header') {
+  ;(kind === 'avatar' ? avatarInput : headerInput).value?.click()
+}
+
+function onImage(kind: 'avatar' | 'header', event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0] ?? null
+  input.value = ''
+  failure.value = ''
+  if (!file) {
+    return
+  }
+  const maxKb = kind === 'avatar' ? (limits.value?.avatar ?? 2000) : (limits.value?.header ?? 15000)
+  if (!IMAGE_TYPES.includes(file.type)) {
+    failure.value = 'Images must be JPEG, PNG or WebP.'
+    return
+  }
+  if (file.size > maxKb * 1024) {
+    failure.value = `That image is too large. The limit is ${Math.round(maxKb / 1024) || 1} MB.`
+    return
+  }
+  const url = URL.createObjectURL(file)
+  if (kind === 'avatar') {
+    if (avatarPreview.value) {
+      URL.revokeObjectURL(avatarPreview.value)
+    }
+    avatar.value = file
+    avatarPreview.value = url
+  } else {
+    if (headerPreview.value) {
+      URL.revokeObjectURL(headerPreview.value)
+    }
+    header.value = file
+    headerPreview.value = url
+  }
+}
+
+function submit() {
+  if (!canSubmit.value) {
+    return
+  }
+  errors.value = {}
+  failure.value = ''
+  create.mutate(
+    {
+      name: name.value.trim(),
+      description: description.value.trim(),
+      membership: membership.value,
+      category: category.value || null,
+      discoverable: discoverable.value,
+      sensitive: sensitive.value,
+      avatar: avatar.value,
+      header: header.value,
+    },
+    {
+      onSuccess: (group) => {
+        router.replace(groupRoute(group.id))
+      },
+      onError: (error) => {
+        errors.value = getValidationErrors(error)
+        failure.value = Object.keys(errors.value).length ? '' : getErrorMessage(error, 'The group was not created.')
+      },
+    },
+  )
+}
+
+onBeforeUnmount(() => {
+  if (avatarPreview.value) {
+    URL.revokeObjectURL(avatarPreview.value)
+  }
+  if (headerPreview.value) {
+    URL.revokeObjectURL(headerPreview.value)
+  }
+})
+</script>
+
+<template>
+  <GroupUnavailable
+    v-if="config.isError.value"
+    :error="config.error.value"
+    title="Groups are not available on this server"
+  />
+
+  <div v-else class="@container flex flex-col gap-5" :class="active === 'dock' ? '' : 'pt-7'">
+    <header class="flex flex-col gap-1">
+      <RouterLink
+        :to="{ name: 'groups' }"
+        class="inline-flex min-h-8 items-center gap-1 self-start text-[14px] font-semibold text-mute hover:text-ink"
+      >
+        <AppIcon name="chevron-back" :size="16" />
+        Groups
+      </RouterLink>
+      <h1 class="font-display text-display">Create a group</h1>
+    </header>
+
+    <div v-if="config.isPending.value" class="h-80 rounded-tile bg-tile" aria-busy="true" />
+
+    <div
+      v-else-if="config.data.value && !config.data.value.can_create"
+      class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"
+    >
+      <AppIcon name="people-outline" :size="32" class="text-mute" />
+      <p class="font-semibold">You cannot create a group right now</p>
+      <p class="max-w-[360px] text-small text-pretty text-mute">
+        <template v-if="limits?.groups">You can run up to {{ limits.groups }} groups on this server.</template>
+        <template v-else>Group creation is turned off on this server.</template>
+      </p>
+    </div>
+
+    <form
+      v-else
+      class="flex flex-col gap-8 @3xl:flex-row-reverse @3xl:items-start @3xl:gap-12"
+      @submit.prevent="submit"
+    >
+      <input
+        ref="avatarInput"
+        type="file"
+        :accept="IMAGE_TYPES.join(',')"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        @change="onImage('avatar', $event)"
+      />
+      <input
+        ref="headerInput"
+        type="file"
+        :accept="IMAGE_TYPES.join(',')"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        @change="onImage('header', $event)"
+      />
+
+      <aside class="flex flex-col gap-3.5 @3xl:sticky @3xl:top-6 @3xl:w-[380px] @3xl:shrink-0">
+        <span class="text-small text-mute">Preview</span>
+        <div class="overflow-hidden rounded-tile bg-tile">
+          <GroupCover id="new-group" :src="headerPreview" class="h-[120px]">
+            <button
+              type="button"
+              class="absolute inset-0 flex flex-col items-center justify-center gap-1 text-small font-semibold"
+              :class="
+                headerPreview
+                  ? 'text-white opacity-0 hover:bg-black/40 hover:opacity-100 focus-visible:bg-black/40 focus-visible:opacity-100'
+                  : 'text-ink-soft'
+              "
+              @click="pick('header')"
+            >
+              <AppIcon name="image-outline" :size="22" />
+              {{ headerPreview ? 'Change cover' : 'Add a cover' }}
+            </button>
+          </GroupCover>
+          <div class="flex flex-col gap-2 px-5 pb-5">
+            <button
+              type="button"
+              class="relative -mt-9 self-start rounded-[22px] border-4 border-tile"
+              :aria-label="avatarPreview ? 'Change group photo' : 'Add a group photo'"
+              @click="pick('avatar')"
+            >
+              <GroupAvatar v-if="avatarPreview" :src="avatarPreview" :name="name" :size="64" />
+              <span v-else class="flex size-16 items-center justify-center rounded-[18px] bg-screen text-ink-soft">
+                <AppIcon name="camera-outline" :size="24" />
+              </span>
+            </button>
+            <span class="font-display text-[22px] leading-[1.15] font-bold tracking-[-0.03em] wrap-anywhere">
+              {{ name.trim() || 'Group name' }}
+            </span>
+            <span class="text-small text-mute">{{ previewMeta }}</span>
+            <p v-if="description.trim()" class="line-clamp-4 text-[14px] whitespace-pre-line text-ink-soft">
+              {{ description.trim() }}
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-col rounded-tile bg-tile px-5 py-1.5">
+          <SwitchRow v-model="discoverable" label="Show in Discover" hint="People can find this group" />
+          <div class="h-px bg-line" />
+          <SwitchRow v-model="sensitive" label="Sensitive content" hint="Mark the group as not for everyone" />
+        </div>
+      </aside>
+
+      <div class="flex min-w-0 flex-1 flex-col gap-5">
+        <FormField label="Name" for="group-name" :error="errors.name?.[0]" :count="[...name].length" :max="nameMax">
+          <input
+            id="group-name"
+            v-model="name"
+            type="text"
+            autocomplete="off"
+            required
+            placeholder="What is your group called?"
+            :class="inputClass"
+          />
+        </FormField>
+
+        <FormField
+          label="Description"
+          for="group-description"
+          :error="errors.description?.[0]"
+          :count="[...description].length"
+          :max="descriptionMax"
+        >
+          <textarea
+            id="group-description"
+            v-model="description"
+            rows="4"
+            placeholder="What is this group about? Who should join?"
+            :class="textareaClass"
+          />
+        </FormField>
+
+        <FormField v-if="categoryOptions.length" label="Category" for="group-category" :error="errors.category?.[0]">
+          <SelectInput
+            id="group-category"
+            v-model="category"
+            :options="categoryOptions"
+            placeholder="Choose a category"
+          />
+        </FormField>
+
+        <fieldset class="flex flex-col gap-2">
+          <legend class="pb-1.5 text-small font-semibold text-mute">Who can join</legend>
+          <label
+            v-for="option in options"
+            :key="option.value"
+            class="flex min-h-[60px] cursor-pointer items-center gap-3.5 rounded-2xl px-4 py-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink"
+            :class="membership === option.value ? 'border-[1.5px] border-ink' : 'border border-edge'"
+          >
+            <input v-model="membership" type="radio" name="membership" :value="option.value" class="sr-only" />
+            <span
+              aria-hidden="true"
+              class="size-5 shrink-0 rounded-full"
+              :class="membership === option.value ? 'border-[6px] border-ink' : 'border-[1.5px] border-edge'"
+            />
+            <span class="flex min-w-0 flex-col leading-[1.3]">
+              <span class="font-semibold">{{ option.title }}</span>
+              <span class="text-small text-mute">{{ option.text }}</span>
+            </span>
+          </label>
+          <span v-if="errors.membership" class="text-caption text-like" role="alert">{{ errors.membership[0] }}</span>
+        </fieldset>
+
+        <p v-if="failure || errors.avatar || errors.header" class="text-small text-like" role="alert">
+          {{ failure || errors.avatar?.[0] || errors.header?.[0] }}
+        </p>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button type="submit" :class="primaryButton" :disabled="!canSubmit">
+            {{ create.isPending.value ? 'Creating' : 'Create group' }}
+          </button>
+          <RouterLink
+            :to="{ name: 'groups' }"
+            class="inline-flex h-touch items-center rounded-full px-5 text-[15px] font-semibold text-ink-soft hover:bg-tile"
+          >
+            Cancel
+          </RouterLink>
+        </div>
+      </div>
+    </form>
+  </div>
+</template>
