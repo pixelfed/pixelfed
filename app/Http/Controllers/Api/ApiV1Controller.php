@@ -65,6 +65,7 @@ use App\Services\MemberRoleService;
 use App\Services\NetworkTimelineService;
 use App\Services\NewsroomService;
 use App\Services\NotificationService;
+use App\Services\OauthAppService;
 use App\Services\PlaceService;
 use App\Services\PublicTimelineService;
 use App\Services\QuoteService;
@@ -156,12 +157,26 @@ class ApiV1Controller extends Controller
         $this->validate($request, [
             'client_name' => 'required',
             'redirect_uris' => 'required',
+            'website' => 'nullable|string|max:2000',
+            'scopes' => 'nullable|string|max:1000',
         ]);
 
         $uris = collect(explode("\n", $request->redirect_uris))
             ->map('urldecode')
             ->filter()
             ->join(',');
+
+        try {
+            $decision = OauthAppService::forRegistration((string) $request->client_name, $request->input('website'), $uris);
+        } catch (\Throwable) {
+            $decision = null;
+        }
+
+        if ($decision && $decision['error']) {
+            return $this->json(['error' => $decision['error']], 422, [
+                'Access-Control-Allow-Origin' => '*',
+            ]);
+        }
 
         $secret = Str::random(40);
 
@@ -173,14 +188,28 @@ class ApiV1Controller extends Controller
             'redirect' => $uris,
             'personal_access_client' => false,
             'password_client' => false,
-            'revoked' => false,
+            'revoked' => (bool) ($decision['hold'] ?? false),
         ]);
+
+        if ($decision && $decision['app']) {
+            $client->forceFill([
+                'app_id' => $decision['app']->id,
+                'pf_hold' => $decision['hold'],
+            ]);
+
+            if ($request->filled('scopes')) {
+                OauthAppService::addScopes((int) $decision['app']->id, preg_split('/[\s+]+/', (string) $request->input('scopes')) ?: []);
+            }
+        }
+
         $client->save();
+
+        $website = trim((string) $request->input('website'));
 
         $res = [
             'id' => (string) $client->id,
             'name' => $client->name,
-            'website' => null,
+            'website' => $website !== '' ? $website : null,
             'redirect_uri' => $client->redirect,
             'client_id' => (string) $client->id,
             'client_secret' => $secret,

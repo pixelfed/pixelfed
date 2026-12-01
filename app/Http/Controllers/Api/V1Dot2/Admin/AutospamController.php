@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
 use App\Jobs\AutospamPipeline\AutospamPretrainPipeline;
+use App\Jobs\AutospamPipeline\AutospamUpdateCachedDataPipeline;
 use App\Models\AccountInterstitial;
+use App\Models\AutospamCustomTokens;
 use App\Models\Status;
 use App\Models\User;
 use App\Services\Admin\AdminOverviewService;
@@ -211,6 +213,150 @@ class AutospamController extends AdminApiController
         $this->audit($actor, 'autospam.train', null, null, ['examples' => $examples]);
 
         return $this->json(['ok' => true, 'examples' => $examples]);
+    }
+
+    public function words(Request $request): JsonResponse
+    {
+        $this->staff($request, 'autospam');
+
+        return $this->json([
+            'data' => AutospamCustomTokens::query()
+                ->orderByDesc('id')
+                ->limit(500)
+                ->get()
+                ->map(fn (AutospamCustomTokens $word) => $this->presentWord($word))
+                ->values()
+                ->all(),
+        ]);
+    }
+
+    public function storeWord(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'autospam', true);
+
+        $data = $this->validateWord($request);
+        abort_if(AutospamCustomTokens::query()->whereRaw('lower(token) = ?', [$data['token']])->exists(), 422, 'That word is already on the list.');
+
+        $word = new AutospamCustomTokens;
+        $this->fillWord($word, $data);
+        $word->save();
+
+        AutospamUpdateCachedDataPipeline::dispatch();
+        $this->audit($actor, 'autospam.word_create', 'autospam_word', (int) $word->id, ['token' => $word->token, 'category' => $word->category]);
+
+        return $this->json($this->presentWord($word), 201);
+    }
+
+    public function updateWord(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'autospam', true);
+
+        $word = AutospamCustomTokens::query()->findOrFail((int) $id);
+        $data = $this->validateWord($request);
+
+        abort_if(AutospamCustomTokens::query()->whereKeyNot($word->id)->whereRaw('lower(token) = ?', [$data['token']])->exists(), 422, 'That word is already on the list.');
+
+        $before = ['token' => strtolower((string) $word->token), 'category' => (string) $word->category];
+        $this->fillWord($word, $data);
+        $word->save();
+
+        if (! $word->active || $before['token'] !== $data['token'] || $before['category'] !== $data['category']) {
+            $this->dropFromModel($before['token'], $before['category']);
+        }
+
+        AutospamUpdateCachedDataPipeline::dispatch();
+        $this->audit($actor, 'autospam.word_update', 'autospam_word', (int) $word->id, ['token' => $word->token, 'category' => $word->category, 'active' => (bool) $word->active]);
+
+        return $this->json($this->presentWord($word));
+    }
+
+    public function destroyWord(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'autospam', true);
+
+        $word = AutospamCustomTokens::query()->findOrFail((int) $id);
+        $token = strtolower((string) $word->token);
+        $category = (string) $word->category;
+        $word->delete();
+
+        $this->dropFromModel($token, $category);
+        AutospamUpdateCachedDataPipeline::dispatch();
+        $this->audit($actor, 'autospam.word_delete', 'autospam_word', (int) $id, ['token' => $token, 'category' => $category]);
+
+        return $this->json(['deleted' => true]);
+    }
+
+    /**
+     * @return array{token: string, category: string, weight: int, note: string|null, active: bool}
+     */
+    private function validateWord(Request $request): array
+    {
+        $data = $request->validate([
+            'token' => 'required|string|min:2|max:60',
+            'category' => ['required', Rule::in(['spam', 'ham'])],
+            'weight' => 'required|integer|min:1|max:100',
+            'note' => 'sometimes|nullable|string|max:200',
+            'active' => 'required|boolean',
+        ]);
+
+        return [
+            'token' => mb_strtolower(trim($data['token'])),
+            'category' => $data['category'],
+            'weight' => (int) $data['weight'],
+            'note' => isset($data['note']) && trim((string) $data['note']) !== '' ? trim(strip_tags((string) $data['note'])) : null,
+            'active' => (bool) $data['active'],
+        ];
+    }
+
+    /**
+     * @param  array{token: string, category: string, weight: int, note: string|null, active: bool}  $data
+     */
+    private function fillWord(AutospamCustomTokens $word, array $data): void
+    {
+        $word->token = $data['token'];
+        $word->category = $data['category'];
+        $word->is_spam = $data['category'] === 'spam';
+        $word->weight = $data['weight'];
+        $word->note = $data['note'];
+        $word->active = $data['active'];
+    }
+
+    private function dropFromModel(string $token, string $category): void
+    {
+        $path = $category === 'spam' ? AutospamService::MODEL_SPAM_PATH : AutospamService::MODEL_HAM_PATH;
+
+        try {
+            if (! Storage::exists($path)) {
+                return;
+            }
+
+            $model = json_decode((string) Storage::get($path), true);
+
+            if (! is_array($model) || ! isset($model['words'][$category][$token])) {
+                return;
+            }
+
+            unset($model['words'][$category][$token]);
+            Storage::put($path, json_encode($model, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+            Cache::forget(AutospamService::MODEL_CACHE_KEY);
+        } catch (Throwable) {
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function presentWord(AutospamCustomTokens $word): array
+    {
+        return [
+            'id' => (string) $word->id,
+            'token' => (string) $word->token,
+            'category' => $word->category === 'spam' ? 'spam' : 'ham',
+            'weight' => (int) $word->weight,
+            'note' => $word->note,
+            'active' => (bool) $word->active,
+            'created_at' => $word->created_at?->toIso8601String(),
+        ];
     }
 
     public function updateSettings(Request $request): JsonResponse

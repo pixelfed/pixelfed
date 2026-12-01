@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
+use App\Jobs\ProfilePipeline\FederateActorUpdate;
 use App\Mail\AdminMessage;
 use App\Models\AccountInterstitial;
 use App\Models\AdminAuditLog;
@@ -16,12 +17,14 @@ use App\Services\AccountService;
 use App\Services\AccountSuspensionService;
 use App\Services\Admin\AdminOverviewService;
 use App\Services\Admin\AdminPresenter;
+use App\Services\Admin\FeedFilterService;
 use App\Services\Admin\ModerationService;
 use App\Services\Admin\StaffService;
 use App\Services\MemberRoleService;
 use App\Services\ModLogService;
 use App\Services\RegistrationBlockService;
 use App\Util\Database\DatabaseDriver;
+use App\Util\Lexer\Autolink;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,6 +54,8 @@ class UsersController extends AdminApiController
         'autolink_on',
         'unlist',
         'relist',
+        'feed_hide',
+        'feed_show',
         'delete',
         'block_delete',
     ];
@@ -238,6 +243,95 @@ class UsersController extends AdminApiController
         return $this->json($this->detail($user->refresh(), $actor));
     }
 
+    public function update(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'users.act', true);
+
+        abort_unless($actor->is_admin, 403, self::DENIED);
+
+        $user = $this->findUser($id);
+
+        if ($error = $this->protectedError($user, $actor)) {
+            return $this->json(['error' => $error], 403);
+        }
+
+        $profile = $user->profile_id ? Profile::find($user->profile_id) : null;
+        abort_unless($profile, 422, 'This account has no profile.');
+
+        $data = $request->validate([
+            'name' => 'required|string|max:'.(int) (config_cache('pixelfed.max_name_length') ?: 30),
+            'email' => ['sometimes', 'nullable', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'bio' => 'present|nullable|string|max:'.(int) (config_cache('pixelfed.max_bio_length') ?: 150),
+            'website' => 'present|nullable|string|max:120',
+        ]);
+
+        $name = trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', strip_tags((string) $data['name'])));
+        $website = trim((string) ($data['website'] ?? ''));
+
+        if ($website !== '') {
+            if (! preg_match('#^https?://#i', $website)) {
+                $website = 'https://'.$website;
+            }
+
+            abort_unless(filter_var($website, FILTER_VALIDATE_URL) && str_contains((string) parse_url($website, PHP_URL_HOST), '.'), 422, 'The website must be a full link like https://example.com.');
+        }
+
+        $bio = trim(strip_tags((string) ($data['bio'] ?? '')));
+        $currentBio = trim(html_entity_decode(strip_tags((string) $profile->bio), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $changes = [];
+
+        if ($name !== '' && $name !== (string) $user->name) {
+            $changes['name'] = ['old' => $user->name, 'new' => $name];
+            $user->name = $name;
+            $profile->name = $name;
+        }
+
+        if (! empty($data['email']) && strtolower($data['email']) !== strtolower((string) $user->email)) {
+            $changes['email'] = ['old' => $user->email, 'new' => $data['email']];
+            $user->email = $data['email'];
+        }
+
+        if ($bio !== $currentBio) {
+            $changes['bio'] = ['old' => $currentBio, 'new' => $bio];
+            $profile->bio = $bio === '' ? null : Autolink::create()->autolink($bio);
+        }
+
+        if (($website !== '' ? $website : null) !== $profile->website) {
+            $changes['website'] = ['old' => $profile->website, 'new' => $website !== '' ? $website : null];
+            $profile->website = $website !== '' ? $website : null;
+        }
+
+        if ($changes) {
+            $user->save();
+            $profile->save();
+            AccountService::del((int) $profile->id);
+            Cache::forget('profile:view:'.$profile->username);
+            Cache::forget('pfc:cached-user:wt:'.strtolower((string) $profile->username));
+            Cache::forget('pfc:cached-user:wot:'.strtolower((string) $profile->username));
+
+            if (array_diff(array_keys($changes), ['email'])) {
+                FederateActorUpdate::dispatch((int) $profile->id);
+            }
+
+            ModLogService::boot()
+                ->objectUid($user->id)
+                ->objectId($user->id)
+                ->objectType('App\User::class')
+                ->user($actor)
+                ->action('admin.user.edit')
+                ->metadata(['fields' => array_keys($changes)])
+                ->accessLevel('admin')
+                ->save();
+
+            $this->audit($actor, 'user.edit', 'user', $user->id, [
+                'username' => $user->username,
+                'fields' => array_keys($changes),
+            ]);
+        }
+
+        return $this->json($this->detail($user->refresh(), $actor));
+    }
+
     public function message(Request $request, $id): JsonResponse
     {
         $actor = $this->staff($request, 'users.act', true);
@@ -416,9 +510,28 @@ class UsersController extends AdminApiController
             };
         }
 
+        $operator = DatabaseDriver::isPgsql() ? 'ILIKE' : 'LIKE';
+
+        if (preg_match('/^(bio|website):\s*(.+)$/i', $search, $m)) {
+            $field = strtolower($m[1]);
+            $value = trim($m[2]);
+            $pattern = strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_', '*' => '%']);
+
+            if ($field === 'bio' && ! str_contains($value, '*')) {
+                $pattern = '%'.$pattern.'%';
+            }
+
+            return $query->whereExists(function ($sub) use ($field, $operator, $pattern) {
+                $sub->selectRaw('1')
+                    ->from('profiles')
+                    ->whereColumn('profiles.id', 'users.profile_id')
+                    ->whereNull('profiles.domain')
+                    ->whereRaw("profiles.{$field} {$operator} ? ESCAPE '!'", [$pattern]);
+            });
+        }
+
         $term = ltrim($search, '@');
         $like = strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']);
-        $operator = DatabaseDriver::isPgsql() ? 'ILIKE' : 'LIKE';
 
         if (str_contains($term, '@')) {
             return $query->whereRaw("users.email {$operator} ? ESCAPE '!'", [$like.'%']);
@@ -590,6 +703,12 @@ class UsersController extends AdminApiController
                 'cw' => (bool) ($profile->cw ?? false),
                 'no_autolink' => (bool) ($profile->no_autolink ?? false),
                 'unlisted' => (bool) ($profile->unlisted ?? false),
+                'feed_hidden' => $profile ? FeedFilterService::isHidden((int) $profile->id) : false,
+            ],
+            'details' => [
+                'name' => (string) ($user->name ?? ''),
+                'bio' => trim(html_entity_decode(strip_tags((string) ($profile->bio ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
+                'website' => (string) ($profile->website ?? ''),
             ],
             'roles' => [
                 'member' => $parental ? 'parental' : (MemberRoleService::assignedSlug($user) ?? 'member'),
@@ -609,7 +728,7 @@ class UsersController extends AdminApiController
                 'block_delete' => $canDelete && ModerationService::blockAndDeleteError($user, $profile) === null,
                 'suspend' => $canAct && ! $user->is_admin,
                 'limit' => $canAct && ! $parental,
-                'edit' => $actor->is_admin,
+                'edit' => $actor->is_admin && ! $user->is_admin && $user->id !== $actor->id && $profile !== null,
             ],
         ];
     }
@@ -920,6 +1039,20 @@ class UsersController extends AdminApiController
                     ->metadata(['action' => $action])
                     ->accessLevel('admin')
                     ->save();
+
+                return null;
+
+            case 'feed_hide':
+            case 'feed_show':
+                if (! $profile) {
+                    return 'This account has no profile.';
+                }
+
+                if ($action === 'feed_hide') {
+                    FeedFilterService::hide($profile, (int) $actor->profile_id, $data['reason'] ?? null);
+                } else {
+                    FeedFilterService::show($profile);
+                }
 
                 return null;
 

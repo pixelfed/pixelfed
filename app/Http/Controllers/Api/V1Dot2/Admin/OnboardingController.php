@@ -186,19 +186,121 @@ class OnboardingController extends AdminApiController
     {
         $this->staff($request, 'onboarding');
 
+        $all = $request->boolean('all');
+
         return $this->json(
             CuratedRegisterTemplate::query()
-                ->where('is_active', true)
+                ->when(! $all, fn ($query) => $query->where('is_active', true))
                 ->orderBy('order')
+                ->orderBy('id')
                 ->get()
-                ->map(fn (CuratedRegisterTemplate $template) => [
-                    'id' => (string) $template->id,
-                    'name' => (string) $template->name,
-                    'content' => (string) $template->content,
-                ])
+                ->map(fn (CuratedRegisterTemplate $template) => $this->presentTemplate($template))
                 ->values()
                 ->all()
         );
+    }
+
+    public function storeTemplate(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'onboarding', true);
+
+        $data = $this->validateTemplate($request);
+
+        $template = CuratedRegisterTemplate::query()->create([
+            'name' => $data['name'],
+            'description' => $data['description'],
+            'content' => $data['content'],
+            'is_active' => $data['active'],
+            'order' => ((int) CuratedRegisterTemplate::query()->max('order')) + 1,
+        ]);
+
+        $this->audit($actor, 'onboarding.template_create', 'curated_register_template', (int) $template->id, ['name' => $template->name]);
+
+        return $this->json($this->presentTemplate($template), 201);
+    }
+
+    public function updateTemplate(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'onboarding', true);
+
+        $template = CuratedRegisterTemplate::query()->findOrFail((int) $id);
+        $data = $this->validateTemplate($request);
+
+        $template->name = $data['name'];
+        $template->description = $data['description'];
+        $template->content = $data['content'];
+        $template->is_active = $data['active'];
+        $template->save();
+
+        $this->audit($actor, 'onboarding.template_update', 'curated_register_template', (int) $template->id, ['name' => $template->name]);
+
+        return $this->json($this->presentTemplate($template));
+    }
+
+    public function destroyTemplate(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'onboarding', true);
+
+        $template = CuratedRegisterTemplate::query()->findOrFail((int) $id);
+        $name = $template->name;
+        $template->delete();
+
+        $this->audit($actor, 'onboarding.template_delete', 'curated_register_template', (int) $id, ['name' => $name]);
+
+        return $this->json(['deleted' => true]);
+    }
+
+    public function orderTemplates(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'onboarding', true);
+
+        $data = $request->validate([
+            'ids' => 'required|array|min:1|max:200',
+            'ids.*' => 'required|integer|min:1',
+        ]);
+
+        foreach (array_values($data['ids']) as $index => $id) {
+            CuratedRegisterTemplate::query()->whereKey((int) $id)->update(['order' => $index + 1]);
+        }
+
+        $this->audit($actor, 'onboarding.template_order');
+
+        return $this->templates($request->merge(['all' => 1]));
+    }
+
+    /**
+     * @return array{name: string, description: string|null, content: string, active: bool}
+     */
+    private function validateTemplate(Request $request): array
+    {
+        $data = $request->validate([
+            'name' => 'required|string|min:1|max:30',
+            'description' => 'sometimes|nullable|string|max:1000',
+            'content' => 'required|string|min:5|max:3000',
+            'active' => 'required|boolean',
+        ]);
+
+        return [
+            'name' => trim(strip_tags($data['name'])),
+            'description' => isset($data['description']) && trim((string) $data['description']) !== '' ? trim(strip_tags((string) $data['description'])) : null,
+            'content' => trim((string) $data['content']),
+            'active' => (bool) $data['active'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function presentTemplate(CuratedRegisterTemplate $template): array
+    {
+        return [
+            'id' => (string) $template->id,
+            'name' => (string) $template->name,
+            'description' => $template->description,
+            'content' => (string) $template->content,
+            'active' => (bool) $template->is_active,
+            'order' => (int) $template->order,
+        ];
     }
 
     protected function scoped(string $status): Builder

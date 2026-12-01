@@ -281,6 +281,7 @@ class PostsController extends AdminApiController
                 ->whereNull('admin_seen')
                 ->count(),
             'protected' => $this->protectedReason($status),
+            'media_hashes' => BlockedMediaController::summary($status),
         ];
     }
 
