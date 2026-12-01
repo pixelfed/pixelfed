@@ -8,6 +8,7 @@ import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import AdminSwitch from '@/components/admin/AdminSwitch.vue'
 import SignupImportModal from '@/components/admin/SignupImportModal.vue'
 import SignupRuleModal from '@/components/admin/SignupRuleModal.vue'
 import SignupTestModal from '@/components/admin/SignupTestModal.vue'
@@ -486,21 +487,12 @@ onBeforeUnmount(() => {
                     {{ compactNumber(rule.hits_week) }}
                   </td>
                   <td class="border-b border-line px-2 py-3 text-right">
-                    <button
-                      type="button"
-                      role="switch"
-                      :aria-checked="rule.is_active"
-                      :aria-label="`${signupRuleMatch(rule)} rule`"
+                    <AdminSwitch
+                      :checked="rule.is_active"
+                      :label="`${signupRuleMatch(rule)} rule`"
                       :disabled="busy.includes(rule.id)"
-                      class="relative inline-block h-[26px] w-11 shrink-0 rounded-full align-middle transition-colors disabled:opacity-50"
-                      :class="rule.is_active ? 'bg-ink' : 'bg-faint'"
-                      @click="toggleRule(rule)"
-                    >
-                      <span
-                        class="absolute top-[3px] size-5 rounded-full bg-bg transition-[left]"
-                        :class="rule.is_active ? 'left-[21px]' : 'left-[3px]'"
-                      />
-                    </button>
+                      @toggle="toggleRule(rule)"
+                    />
                   </td>
                   <td class="border-b border-line px-1 py-1 text-right">
                     <DropdownMenu label="Rule actions" :width="260" :title="signupRuleMatch(rule)">
