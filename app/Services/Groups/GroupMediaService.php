@@ -42,6 +42,13 @@ class GroupMediaService
                     'remote_url' => $media->url,
                     'description' => $media->cw_summary,
                     'blurhash' => $media->blurhash ?? 'U4Rfzst8?bt7ogayj[j[~pfQ9Goe%Mj[WBay',
+                    'meta' => $media->width && $media->height ? [
+                        'original' => [
+                            'width' => (int) $media->width,
+                            'height' => (int) $media->height,
+                            'aspect' => round($media->width / $media->height, 4),
+                        ],
+                    ] : null,
                 ];
             });
 
