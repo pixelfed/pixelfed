@@ -22,6 +22,30 @@ class ConfigCacheService
         'captcha.cap.secret',
     ];
 
+    public const RUNTIME_KEYS = [
+        'instance.email',
+        'pixelfed.min_registration_age',
+    ];
+
+    public static function applyRuntime(): void
+    {
+        if (! config('instance.enable_cc')) {
+            return;
+        }
+
+        foreach (self::RUNTIME_KEYS as $key) {
+            try {
+                $value = self::get($key);
+            } catch (\Throwable) {
+                continue;
+            }
+
+            if ($value !== null && $value !== false && $value !== '') {
+                config([$key => $value]);
+            }
+        }
+    }
+
     public static function get($key)
     {
         $cacheKey = self::CACHE_KEY.$key;
@@ -49,6 +73,8 @@ class ConfigCacheService
             $stored = (function () use ($key) {
                 $allowed = [
                     'app.name',
+                    'instance.email',
+                    'pixelfed.min_registration_age',
                     'app.short_description',
                     'app.description',
                     'app.rules',

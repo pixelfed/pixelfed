@@ -44,6 +44,10 @@ class NotificationService
         'status',
     ];
 
+    const EXTENDED_TYPES = [
+        'newsroom',
+    ];
+
     /** Mastodon types that are meaningless without an attached status. */
     const MASTODON_STATUS_TYPES = [
         'mention',
@@ -176,20 +180,20 @@ class NotificationService
      * @param  array|null  $types  Optional Mastodon type whitelist (mention, reblog, follow, favourite...).
      *                             Filtering happens inside the walk, so sparse types still fill a page.
      */
-    public static function getMaxMastodonPage($id = false, $maxId = null, $limit = 10, ?array $types = null)
+    public static function getMaxMastodonPage($id = false, $maxId = null, $limit = 10, ?array $types = null, bool $extended = false)
     {
-        return self::fetchPage($id, $maxId, 'max', $limit, self::mastodonFilter($types), $types ? self::TYPED_SCAN_ROUNDS : self::PAGE_SCAN_ROUNDS);
+        return self::fetchPage($id, $maxId, 'max', $limit, self::mastodonFilter($types, $extended), $types ? self::TYPED_SCAN_ROUNDS : self::PAGE_SCAN_ROUNDS);
     }
 
-    public static function getMinMastodonPage($id = false, $minId = null, $limit = 10, ?array $types = null)
+    public static function getMinMastodonPage($id = false, $minId = null, $limit = 10, ?array $types = null, bool $extended = false)
     {
-        return self::fetchPage($id, $minId, 'min', $limit, self::mastodonFilter($types), $types ? self::TYPED_SCAN_ROUNDS : self::PAGE_SCAN_ROUNDS);
+        return self::fetchPage($id, $minId, 'min', $limit, self::mastodonFilter($types, $extended), $types ? self::TYPED_SCAN_ROUNDS : self::PAGE_SCAN_ROUNDS);
     }
 
-    protected static function mastodonFilter(?array $types): callable
+    protected static function mastodonFilter(?array $types, bool $extended = false): callable
     {
-        return function ($n) use ($types) {
-            $n = self::toMastodon($n);
+        return function ($n) use ($types, $extended) {
+            $n = self::toMastodon($n, $extended);
 
             if (! $n) {
                 return null;
@@ -367,11 +371,17 @@ class NotificationService
      * Convert a Pixelfed notification into a Mastodon shaped one.
      * Returns null when the notification should be dropped from the page.
      */
-    public static function toMastodon($n)
+    public static function toMastodon($n, bool $extended = false)
     {
         $n = self::rewriteMastodonTypes($n);
 
-        if (! $n || ! in_array($n['type'], self::MASTODON_TYPES)) {
+        if (! $n || ! isset($n['type'])) {
+            return null;
+        }
+
+        $known = in_array($n['type'], self::MASTODON_TYPES) || ($extended && in_array($n['type'], self::EXTENDED_TYPES));
+
+        if (! $known || ($n['type'] === 'newsroom' && empty($n['newsroom']))) {
             return null;
         }
 
