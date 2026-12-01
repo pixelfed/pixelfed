@@ -14,6 +14,7 @@ export interface Account {
   pronouns?: string[]
   location?: string | null
   is_admin?: boolean
+  is_staff?: boolean
   created_at?: string
   moved?: MovedAccount | null
   [key: string]: any
