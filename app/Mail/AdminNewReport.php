@@ -54,7 +54,7 @@ class AdminNewReport extends Mailable
         $reporter = AccountService::get($report->profile_id, true);
         $reported = AccountService::get($report->reported_profile_id, true);
         $title = 'New '.$object_type.' Report (#'.$report->id.')';
-        $reportUrl = url('/i/admin/reports/show/'.$report->id.'?ref=email');
+        $reportUrl = url('/i/admin/reports?id='.$report->id);
         $data = [
             'report' => $report,
             'object_type' => $object_type,

@@ -49,7 +49,7 @@ class AdminNewAutospam extends Mailable
         $data = $this->report->toArray();
         $reported_status = null;
         $reported_account = null;
-        $url = url('/i/admin/reports/autospam/'.$this->report->id.'?ref=email');
+        $url = url('/i/admin/autospam?id='.$this->report->id);
 
         if ($data['item_type'] === Status::class) {
             $reported_status = StatusService::get($this->report->item_id, false);
