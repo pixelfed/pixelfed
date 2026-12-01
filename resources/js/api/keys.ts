@@ -88,4 +88,11 @@ export const keys = {
   adminUsers: () => [...keys.admin(), 'users'] as const,
   adminUserList: (filter: string, q: string, page: number) => [...keys.adminUsers(), 'list', filter, q, page] as const,
   adminUser: (id: string) => [...keys.adminUsers(), 'detail', id] as const,
+  adminOnboarding: () => [...keys.admin(), 'onboarding'] as const,
+  adminApplicationList: (status: string) => [...keys.adminOnboarding(), 'list', status] as const,
+  adminApplication: (id: string) => [...keys.adminOnboarding(), 'detail', id] as const,
+  adminOnboardingTemplates: () => [...keys.adminOnboarding(), 'templates'] as const,
+  adminSignups: () => [...keys.admin(), 'signups'] as const,
+  adminSignupList: (type: string, status: string, q: string) =>
+    [...keys.adminSignups(), 'list', type, status, q] as const,
 }
