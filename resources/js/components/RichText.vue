@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, ref, type FunctionalComponent, type VNodeChild } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { useReadMore } from '@/composables/useReadMore'
 import { useRichText } from '@/composables/useRichText'
 import { truncateRich, type RichMark, type RichMention, type RichNode, type RichTag } from '@/utils/richText'
@@ -16,6 +16,7 @@ const props = withDefaults(
     lessLabel?: string
     linkClass?: string
     tag?: string
+    tagRoute?: ((name: string) => RouteLocationRaw) | null
   }>(),
   {
     html: null,
@@ -27,6 +28,7 @@ const props = withDefaults(
     lessLabel: '',
     linkClass: 'text-accent hover:underline',
     tag: 'p',
+    tagRoute: null,
   },
 )
 
@@ -49,6 +51,7 @@ const { nodes } = useRichText(() => ({
   text: props.text,
   mentions: props.mentions,
   tags: props.tags,
+  tagRoute: props.tagRoute,
 }))
 
 const { limit, isClamped, isTruncated, expand, collapse } = useReadMore({
