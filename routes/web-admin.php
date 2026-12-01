@@ -51,8 +51,9 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::post('reports/email-verifications/ignore', [AdminController::class, 'reportMailVerifyIgnore']);
     Route::post('reports/email-verifications/approve', [AdminController::class, 'reportMailVerifyApprove']);
     Route::post('reports/email-verifications/clear-ignored', [AdminController::class, 'reportMailVerifyClearIgnored']);
-    Route::redirect('stories', '/stories/list');
-    Route::get('stories/list', [AdminController::class, 'stories'])->name('admin.stories');
+    Route::get('stories', [AdminWebController::class, 'index'])->middleware('staff:stories')->name('admin.stories.index');
+    Route::redirect('stories/list', '/i/admin/stories')->name('admin.stories');
+    Route::get('groups', [AdminWebController::class, 'index'])->middleware('staff:groups')->name('admin.groups');
     Route::get('posts', [AdminWebController::class, 'index'])->middleware('staff:posts')->name('admin.posts');
     Route::redirect('statuses', '/i/admin/posts');
     Route::redirect('statuses/list', '/i/admin/posts')->name('admin.statuses');
