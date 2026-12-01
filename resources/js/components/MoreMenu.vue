@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { useAppearance } from '@/composables/useAppearance'
-import { useLogout } from '@/composables/useSession'
+import { useLogout, useSession } from '@/composables/useSession'
 
 withDefaults(
   defineProps<{
@@ -20,6 +20,7 @@ const emit = defineEmits<{
 const root = ref<HTMLElement | null>(null)
 const appearance = useAppearance()
 const logout = useLogout()
+const { user } = useSession()
 
 const PLACEMENTS = {
   'right-end': 'bottom-0 left-full ml-2',
@@ -65,6 +66,16 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
     <RouterLink to="/bookmarks" role="menuitem" :class="item" @click="emit('close')">
       <AppIcon name="bookmark-outline" :size="22" />
       Bookmarks
+    </RouterLink>
+    <RouterLink
+      v-if="user?.is_admin || user?.is_staff"
+      to="/i/admin/dashboard"
+      role="menuitem"
+      :class="item"
+      @click="emit('close')"
+    >
+      <AppIcon name="shield-checkmark-outline" :size="22" />
+      Admin
     </RouterLink>
     <div class="mx-3 my-1.5 h-px bg-line" />
     <button type="button" role="menuitem" :class="item" :disabled="logout.isPending.value" @click="logout.mutate()">
