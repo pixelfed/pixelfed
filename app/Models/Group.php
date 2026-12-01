@@ -34,7 +34,7 @@ use Illuminate\Support\Carbon;
  * @property int $dms
  * @property int $autospam
  * @property int $verified
- * @property string|null $last_active_at
+ * @property Carbon|null $last_active_at
  * @property Carbon|null $deleted_at
  * @property-read Profile|null $admin
  * @property-read Collection<int, GroupMember> $members
@@ -89,6 +89,7 @@ class Group extends Model
     {
         return [
             'metadata' => 'json',
+            'last_active_at' => 'datetime',
         ];
     }
 
@@ -126,7 +127,7 @@ class Group extends Model
 
     public function getMembershipType(): string
     {
-        return $this->is_private ? 'private' : ($this->local ? 'local' : 'all');
+        return $this->is_private ? 'private' : ($this->local_only ? 'local' : 'all');
     }
 
     public function selfRole($id = false)
