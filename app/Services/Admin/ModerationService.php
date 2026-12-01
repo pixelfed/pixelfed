@@ -78,22 +78,7 @@ class ModerationService
                 }
 
                 abort_if($status->profile->user && $status->profile->user->is_admin, 400, 'Cannot moderate an admin account post.');
-                $status->is_nsfw = true;
-                $status->save();
-                StatusService::del($status->id);
-
-                ModLogService::boot()
-                    ->objectUid($status->profile->user_id)
-                    ->objectId($status->id)
-                    ->objectType('App\Status::class')
-                    ->user($actor)
-                    ->action('admin.status.moderate')
-                    ->metadata([
-                        'action' => 'cw',
-                        'message' => 'Success!',
-                    ])
-                    ->accessLevel('admin')
-                    ->save();
+                self::markSensitive($status, true, $actor);
 
                 Report::whereObjectId($report->object_id)
                     ->whereObjectType($report->object_type)
@@ -190,15 +175,7 @@ class ModerationService
 
                 abort_if($profile->user && $profile->user->is_admin, 400, 'Cannot delete an admin account post.');
 
-                StatusService::del($status->id);
-
-                if ($profile->user_id != null && $profile->domain == null) {
-                    PublicTimelineService::del($status->id);
-                    StatusDelete::dispatch($status)->onQueue('high');
-                } else {
-                    NetworkTimelineService::del($status->id);
-                    RemoteStatusDelete::dispatch($status)->onQueue('high');
-                }
+                self::deleteStatus($status);
 
                 Report::whereObjectId($report->object_id)
                     ->whereObjectType($report->object_type)
@@ -210,6 +187,41 @@ class ModerationService
         }
 
         return false;
+    }
+
+    public static function markSensitive(Status $status, bool $sensitive, User $actor): void
+    {
+        $status->is_nsfw = $sensitive;
+        $status->save();
+        StatusService::del($status->id);
+
+        ModLogService::boot()
+            ->objectUid($status->profile?->user_id)
+            ->objectId($status->id)
+            ->objectType('App\Status::class')
+            ->user($actor)
+            ->action('admin.status.moderate')
+            ->metadata([
+                'action' => $sensitive ? 'cw' : 'remcw',
+                'message' => 'Success!',
+            ])
+            ->accessLevel('admin')
+            ->save();
+    }
+
+    public static function deleteStatus(Status $status): void
+    {
+        $profile = $status->profile;
+
+        StatusService::del($status->id);
+
+        if ($profile && $profile->user_id != null && $profile->domain == null) {
+            PublicTimelineService::del($status->id);
+            StatusDelete::dispatch($status)->onQueue('high');
+        } else {
+            NetworkTimelineService::del($status->id);
+            RemoteStatusDelete::dispatch($status)->onQueue('high');
+        }
     }
 
     public static function profileAction(Report $report, string $action, User $actor): bool
