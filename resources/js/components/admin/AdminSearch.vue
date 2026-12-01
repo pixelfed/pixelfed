@@ -90,7 +90,7 @@ const remote = computed<Result[]>(() => {
       label: post.text || 'Post without a caption',
       sub: `@${post.acct}`,
       thumb: post.preview,
-      href: admin ? `/i/admin/statuses/show/${post.id}` : (post.url ?? undefined),
+      to: { name: 'adminPosts', query: { id: post.id } },
     })),
     ...(admin
       ? data.servers.map((server) => ({
