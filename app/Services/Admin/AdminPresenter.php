@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin;
 
+use App\Models\Profile;
 use App\Models\User;
 use App\Services\AccountService;
 use App\Services\IpDataService;
@@ -16,7 +17,7 @@ class AdminPresenter
             return null;
         }
 
-        $account = AccountService::get($profileId, true);
+        $account = AccountService::get($profileId, true) ?? self::fromProfile($profileId);
 
         if (! $account) {
             return null;
@@ -37,11 +38,55 @@ class AdminPresenter
         ];
     }
 
+    protected static function fromProfile(int $profileId): ?array
+    {
+        $profile = Profile::find($profileId);
+
+        if (! $profile || $profile->status === 'delete') {
+            return null;
+        }
+
+        $local = $profile->domain === null;
+
+        return [
+            'id' => (string) $profile->id,
+            'acct' => $local ? $profile->username : ltrim((string) $profile->username, '@'),
+            'username' => $profile->username,
+            'display_name' => $profile->name ?? '',
+            'avatar' => $profile->avatarUrl(),
+            'url' => $profile->url(),
+            'local' => $local,
+            'created_at' => $profile->created_at?->toJSON(),
+            'followers_count' => (int) $profile->followers_count,
+            'statuses_count' => (int) $profile->status_count,
+            'note_text' => $profile->bio ? strip_tags($profile->bio) : null,
+        ];
+    }
+
     public static function network(?User $user): ?array
     {
-        $data = IpDataService::forUser($user);
+        return self::compactNetwork(IpDataService::forUser($user));
+    }
 
-        if (! $data || (! $data['country'] && ! $data['asn'])) {
+    public static function networks(iterable $users): array
+    {
+        $users = collect($users);
+        $ips = $users->pluck('app_register_ip')->filter()->unique()->values()->all();
+        $lookups = $ips && IpDataService::available() ? IpDataService::lookupMany($ips) : [];
+        $out = [];
+
+        foreach ($users as $user) {
+            $data = ($user->app_register_ip ? ($lookups[$user->app_register_ip] ?? null) : null)
+                ?? IpDataService::fromStamp($user->signup_country, $user->signup_asn !== null ? (int) $user->signup_asn : null);
+            $out[$user->id] = self::compactNetwork($data);
+        }
+
+        return $out;
+    }
+
+    public static function compactNetwork(?array $data): ?array
+    {
+        if (! $data || (empty($data['country']) && empty($data['asn']))) {
             return null;
         }
 
