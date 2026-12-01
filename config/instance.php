@@ -83,6 +83,8 @@ return [
         'token_expiration' => env('OAUTH_TOKEN_DAYS', 365),
         'refresh_expiration' => env('OAUTH_REFRESH_DAYS', 400),
         'pat_enabled' => env('OAUTH_PAT_ENABLED', false),
+        'open_apps' => env('OAUTH_OPEN_APPS', true),
+        'review_apps' => env('OAUTH_REVIEW_APPS', false),
     ],
 
     'enable_cc' => env('ENABLE_CONFIG_CACHE', true),
