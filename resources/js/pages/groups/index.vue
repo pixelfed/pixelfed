@@ -4,16 +4,19 @@ import type { GroupSort } from '@/api/groups'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupCard from '@/components/groups/GroupCard.vue'
+import GroupInvitesList from '@/components/groups/GroupInvitesList.vue'
+import GroupNotificationsList from '@/components/groups/GroupNotificationsList.vue'
 import GroupPills from '@/components/groups/GroupPills.vue'
 import GroupPostList from '@/components/groups/GroupPostList.vue'
 import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
+import { useGroupCounts } from '@/composables/useGroupAdmin'
 import { useDiscoverGroups, useGroupsConfig, useGroupsFeed, useMyGroups } from '@/composables/useGroups'
 import { useLayout } from '@/composables/useLayout'
 import { groupRoute } from '@/utils/groups'
 
 const props = withDefaults(
   defineProps<{
-    tab?: 'discover' | 'feed'
+    tab?: 'discover' | 'feed' | 'invites' | 'notifications'
   }>(),
   {
     tab: 'discover',
@@ -29,6 +32,8 @@ const sort = ref<GroupSort>('popular')
 const discover = useDiscoverGroups(category, sort)
 const feed = useGroupsFeed(() => props.tab === 'feed')
 
+const counts = useGroupCounts()
+
 const myGroups = computed(() => mine.data.value?.pages.flatMap((page) => page.data) ?? [])
 const discovered = computed(() => discover.data.value?.pages.flatMap((page) => page.data) ?? [])
 const categories = computed(() => config.data.value?.categories ?? [])
@@ -38,6 +43,20 @@ const canCreate = computed(() => !!config.data.value?.can_create)
 const pills = computed(() => [
   { key: 'discover', label: 'Discover', to: { name: 'groups' }, active: props.tab === 'discover' },
   { key: 'feed', label: 'Your feed', to: { name: 'groupsFeed' }, active: props.tab === 'feed' },
+  {
+    key: 'invites',
+    label: 'Invites',
+    to: { name: 'groupsInvites' },
+    active: props.tab === 'invites',
+    badge: counts.data.value?.invites ?? 0,
+  },
+  {
+    key: 'notifications',
+    label: 'Notifications',
+    to: { name: 'groupsNotifications' },
+    active: props.tab === 'notifications',
+    badge: props.tab === 'notifications' ? 0 : (counts.data.value?.notifications ?? 0),
+  },
 ])
 
 const sorts: { key: GroupSort; label: string }[] = [
@@ -85,7 +104,7 @@ const chip = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px
     <GroupPills label="Groups sections" :items="pills" />
 
     <section
-      v-if="myGroups.length"
+      v-if="myGroups.length && (tab === 'discover' || tab === 'feed')"
       aria-label="Your groups"
       class="-mx-1 flex [scrollbar-width:none] gap-3.5 overflow-x-auto px-1 pb-1 dock:-mr-4"
     >
@@ -188,6 +207,10 @@ const chip = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px
         </button>
       </section>
     </template>
+
+    <GroupInvitesList v-else-if="tab === 'invites'" />
+
+    <GroupNotificationsList v-else-if="tab === 'notifications'" />
 
     <template v-else>
       <div
