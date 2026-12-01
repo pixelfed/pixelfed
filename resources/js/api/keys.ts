@@ -109,4 +109,15 @@ export const keys = {
     [...keys.adminGroups(), 'list', filter, q, page] as const,
   adminEmojiList: (filter: string, category: string, q: string, page: number) =>
     [...keys.adminEmoji(), 'list', filter, category, q, page] as const,
+  adminServers: () => [...keys.admin(), 'servers'] as const,
+  adminServerList: (filter: string, q: string, page: number) =>
+    [...keys.adminServers(), 'list', filter, q, page] as const,
+  adminServer: (domain: string) => [...keys.adminServers(), 'detail', domain] as const,
+  adminModerated: () => [...keys.admin(), 'moderated'] as const,
+  adminModeratedList: (filter: string, q: string, domain: string, page: number) =>
+    [...keys.adminModerated(), 'list', filter, q, domain, page] as const,
+  adminDelivery: () => [...keys.admin(), 'delivery'] as const,
+  adminDeliveryPage: (page: number) => [...keys.adminDelivery(), 'page', page] as const,
+  adminDirectory: () => [...keys.admin(), 'directory'] as const,
+  adminDirectoryPosts: (q: string) => [...keys.adminDirectory(), 'posts', q] as const,
 }

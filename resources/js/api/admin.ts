@@ -6,24 +6,32 @@ import type {
   AdminHashtag,
   AdminOverview,
   AdminPostDetail,
-  AdminStory,
   AdminSearchResults,
   AdminSession,
+  AdminStory,
   AdminUserDetail,
   AdminUserNote,
   Appeal,
-  ApplicationDetail,
-  ApplicationsPage,
-  ApplicationStatus,
-  AppealsPage,
   AppealStatus,
+  AppealsPage,
+  ApplicationDetail,
+  ApplicationStatus,
+  ApplicationsPage,
   AutospamAction,
   AutospamKind,
   AutospamPage,
   AutospamSettings,
   AutospamStats,
   AutospamStatus,
+  BlocklistEntry,
+  BlocklistImportResult,
+  BlocklistPreview,
   ContactMessage,
+  DeliveryPage,
+  DeliverySettings,
+  DirectoryListing,
+  DirectoryPage,
+  DirectoryPost,
   EmojiFilter,
   EmojiPage,
   GroupAction,
@@ -34,11 +42,15 @@ import type {
   HashtagFlags,
   HashtagSort,
   HashtagsPage,
-  MessagesPage,
   MemberCapability,
   MemberRole,
   MemberRoleSlug,
   MessageStatus,
+  MessagesPage,
+  ModeratedFilter,
+  ModeratedProfile,
+  ModeratedProfileRules,
+  ModeratedProfilesPage,
   OnboardingTemplate,
   PostAction,
   PostFilter,
@@ -51,6 +63,11 @@ import type {
   ReportFilters,
   ReportSource,
   ReportsPage,
+  ServerDetail,
+  ServerFilter,
+  ServerRestrictions,
+  ServerUpdate,
+  ServersPage,
   SignupImportInput,
   SignupImportResult,
   SignupRule,
@@ -59,13 +76,13 @@ import type {
   SignupRuleInput,
   SignupRulesPage,
   SignupTestResult,
-  StoriesPage,
-  StoryFilter,
-  StorySettings,
   StaffMember,
   StaffRole,
   StaffRoleInput,
   StaffRoles,
+  StoriesPage,
+  StoryFilter,
+  StorySettings,
   UserAction,
   UserBulkAction,
   UserFilter,
@@ -408,4 +425,140 @@ export function actOnGroup(id: string, action: GroupAction): Promise<AdminGroup>
 
 export function updateGroupSettings(input: Omit<GroupSettings, 'established_days'>): Promise<GroupSettings> {
   return putJson<GroupSettings>(`${BASE}/groups/settings`, input)
+}
+
+export function fetchServers(filter: ServerFilter, q: string, page: number): Promise<ServersPage> {
+  return getJson<ServersPage>(`${BASE}/servers`, { params: { filter, page, ...(q ? { q } : {}) } })
+}
+
+export function fetchServer(domain: string): Promise<ServerDetail> {
+  return getJson<ServerDetail>(`${BASE}/servers/${encodeURIComponent(domain)}`)
+}
+
+export function restrictServer(
+  input: ServerRestrictions & { domain: string; notes?: string | null },
+): Promise<ServerDetail> {
+  return postJson<ServerDetail>(`${BASE}/servers`, input)
+}
+
+export function updateServer(domain: string, input: ServerUpdate): Promise<ServerDetail> {
+  return patchJson<ServerDetail>(`${BASE}/servers/${encodeURIComponent(domain)}`, input)
+}
+
+export function retryServer(domain: string): Promise<ServerDetail> {
+  return postJson<ServerDetail>(`${BASE}/servers/${encodeURIComponent(domain)}/retry`)
+}
+
+export function refreshServer(domain: string): Promise<ServerDetail> {
+  return postJson<ServerDetail>(`${BASE}/servers/${encodeURIComponent(domain)}/refresh`)
+}
+
+export function retryPausedServers(): Promise<{ retried: number }> {
+  return postJson<{ retried: number }>(`${BASE}/servers/retry-paused`)
+}
+
+export function exportServers(): Promise<Record<string, unknown>> {
+  return getJson<Record<string, unknown>>(`${BASE}/servers/export`)
+}
+
+export function previewBlocklist(input: { file: File } | { text: string }): Promise<BlocklistPreview> {
+  if ('file' in input) {
+    const form = new FormData()
+    form.append('file', input.file)
+    return postJson<BlocklistPreview>(`${BASE}/servers/import/preview`, form)
+  }
+  return postJson<BlocklistPreview>(`${BASE}/servers/import/preview`, { text: input.text })
+}
+
+export function importBlocklist(entries: Omit<BlocklistEntry, 'status'>[]): Promise<BlocklistImportResult> {
+  return postJson<BlocklistImportResult>(`${BASE}/servers/import`, { entries })
+}
+
+export function fetchModeratedProfiles(
+  filter: ModeratedFilter,
+  q: string,
+  domain: string,
+  page: number,
+): Promise<ModeratedProfilesPage> {
+  return getJson<ModeratedProfilesPage>(`${BASE}/servers/profiles`, {
+    params: { filter, page, ...(q ? { q } : {}), ...(domain ? { domain } : {}) },
+  })
+}
+
+export function createModeratedProfile(input: ModeratedProfileRules & { account: string }): Promise<ModeratedProfile> {
+  return postJson<ModeratedProfile>(`${BASE}/servers/profiles`, input)
+}
+
+export function updateModeratedProfile(id: string, input: Partial<ModeratedProfileRules>): Promise<ModeratedProfile> {
+  return patchJson<ModeratedProfile>(`${BASE}/servers/profiles/${id}`, input)
+}
+
+export function deleteModeratedProfile(id: string): Promise<{ deleted: boolean }> {
+  return deleteJson<{ deleted: boolean }>(`${BASE}/servers/profiles/${id}`)
+}
+
+export function exportModeratedProfiles(): Promise<Record<string, unknown>> {
+  return getJson<Record<string, unknown>>(`${BASE}/servers/profiles/export`)
+}
+
+export function fetchDelivery(page: number): Promise<DeliveryPage> {
+  return getJson<DeliveryPage>(`${BASE}/delivery`, { params: { page } })
+}
+
+export function updateDeliverySettings(input: {
+  threshold: number
+  max_backoff: number
+  fail_after_days: number
+}): Promise<DeliverySettings> {
+  return putJson<DeliverySettings>(`${BASE}/delivery/settings`, input)
+}
+
+export function retryDelivery(domain: string): Promise<{ domain: string; retried: boolean }> {
+  return postJson<{ domain: string; retried: boolean }>(`${BASE}/delivery/${encodeURIComponent(domain)}/retry`)
+}
+
+export function retryAllDelivery(): Promise<{ retried: number }> {
+  return postJson<{ retried: number }>(`${BASE}/delivery/retry`)
+}
+
+export function fetchDirectory(): Promise<DirectoryPage> {
+  return getJson<DirectoryPage>(`${BASE}/directory`)
+}
+
+export function updateDirectory(input: DirectoryListing): Promise<DirectoryPage> {
+  return putJson<DirectoryPage>(`${BASE}/directory`, input)
+}
+
+export function uploadDirectoryBanner(file: File): Promise<DirectoryPage> {
+  const form = new FormData()
+  form.append('banner', file)
+  return postJson<DirectoryPage>(`${BASE}/directory/banner`, form)
+}
+
+export function removeDirectoryBanner(): Promise<DirectoryPage> {
+  return deleteJson<DirectoryPage>(`${BASE}/directory/banner`)
+}
+
+export function fetchDirectoryPosts(q: string): Promise<{ data: DirectoryPost[] }> {
+  return getJson<{ data: DirectoryPost[] }>(`${BASE}/directory/posts`, { params: q ? { q } : {} })
+}
+
+export function createTestimonial(input: { username: string; body: string }): Promise<DirectoryPage> {
+  return postJson<DirectoryPage>(`${BASE}/directory/testimonials`, input)
+}
+
+export function updateTestimonial(profileId: string, body: string): Promise<DirectoryPage> {
+  return patchJson<DirectoryPage>(`${BASE}/directory/testimonials/${profileId}`, { body })
+}
+
+export function deleteTestimonial(profileId: string): Promise<DirectoryPage> {
+  return deleteJson<DirectoryPage>(`${BASE}/directory/testimonials/${profileId}`)
+}
+
+export function submitDirectory(): Promise<DirectoryPage> {
+  return postJson<DirectoryPage>(`${BASE}/directory/submit`)
+}
+
+export function removeFromDirectory(): Promise<DirectoryPage> {
+  return postJson<DirectoryPage>(`${BASE}/directory/remove`)
 }
