@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Instance;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 
@@ -36,6 +37,13 @@ class AdminWebController extends Controller
     public function post($id): RedirectResponse
     {
         return redirect('/i/admin/posts?id='.(int) $id);
+    }
+
+    public function server($id): RedirectResponse
+    {
+        $instance = Instance::query()->findOrFail((int) $id);
+
+        return redirect('/i/admin/servers/'.rawurlencode(strtolower($instance->domain)));
     }
 
     public function application($id): RedirectResponse
