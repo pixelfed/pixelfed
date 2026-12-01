@@ -72,4 +72,17 @@ export const keys = {
   adminSearch: (q: string) => [...keys.admin(), 'search', q] as const,
   adminRoles: () => [...keys.admin(), 'roles'] as const,
   adminRoleMembers: (id: string) => [...keys.adminRoles(), id, 'members'] as const,
+  adminReports: () => [...keys.admin(), 'reports'] as const,
+  adminReportList: (status: string, source: string, reason: string) =>
+    [...keys.adminReports(), 'list', status, source, reason] as const,
+  adminReport: (source: string, id: string) => [...keys.adminReports(), 'detail', source, id] as const,
+  adminReportCleanup: () => [...keys.adminReports(), 'cleanup'] as const,
+  adminAutospam: () => [...keys.admin(), 'autospam'] as const,
+  adminAutospamList: (status: string, kind: string) => [...keys.adminAutospam(), 'list', status, kind] as const,
+  adminAutospamStats: () => [...keys.adminAutospam(), 'stats'] as const,
+  adminAppeals: () => [...keys.admin(), 'appeals'] as const,
+  adminAppealList: (status: string) => [...keys.adminAppeals(), status] as const,
+  adminMessages: () => [...keys.admin(), 'messages'] as const,
+  adminMessageList: (status: string) => [...keys.adminMessages(), 'list', status] as const,
+  adminMessage: (id: string) => [...keys.adminMessages(), 'detail', id] as const,
 }
