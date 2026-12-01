@@ -10,7 +10,11 @@ use App\Http\Controllers\Api\V1\Admin\DomainBlocksController;
 use App\Http\Controllers\Api\V1\Admin\RegistrationBlocksController;
 use App\Http\Controllers\Api\V1\DomainBlockController;
 use App\Http\Controllers\Api\V1\TagsController;
+use App\Http\Controllers\Api\V1Dot2\Admin\AppealsController as AdminAppealsV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\AutospamController as AdminAutospamV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\MessagesController as AdminMessagesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\OverviewController as AdminOverviewV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\ReportsController as AdminReportsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\RolesController as AdminRolesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\SearchController as AdminSearchV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\SessionController as AdminSessionV1Dot2Controller;
@@ -431,6 +435,25 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('roles/{id}/members', [AdminRolesV1Dot2Controller::class, 'members'])->whereNumber('id');
             Route::post('roles/{id}/members', [AdminRolesV1Dot2Controller::class, 'addMember'])->whereNumber('id');
             Route::delete('roles/{id}/members/{userId}', [AdminRolesV1Dot2Controller::class, 'removeMember'])->whereNumber(['id', 'userId']);
+            Route::get('reports', [AdminReportsV1Dot2Controller::class, 'index']);
+            Route::get('reports/cleanup', [AdminReportsV1Dot2Controller::class, 'cleanupPreview']);
+            Route::post('reports/cleanup', [AdminReportsV1Dot2Controller::class, 'cleanup']);
+            Route::get('reports/remote/{id}', [AdminReportsV1Dot2Controller::class, 'showRemote'])->whereNumber('id');
+            Route::post('reports/remote/{id}/action', [AdminReportsV1Dot2Controller::class, 'remoteAction'])->whereNumber('id');
+            Route::get('reports/{id}', [AdminReportsV1Dot2Controller::class, 'show'])->whereNumber('id');
+            Route::post('reports/{id}/action', [AdminReportsV1Dot2Controller::class, 'action'])->whereNumber('id');
+            Route::post('reports/{id}/close-reporter', [AdminReportsV1Dot2Controller::class, 'closeReporter'])->whereNumber('id');
+            Route::get('autospam', [AdminAutospamV1Dot2Controller::class, 'index']);
+            Route::get('autospam/stats', [AdminAutospamV1Dot2Controller::class, 'stats']);
+            Route::put('autospam/settings', [AdminAutospamV1Dot2Controller::class, 'updateSettings']);
+            Route::post('autospam/train', [AdminAutospamV1Dot2Controller::class, 'train']);
+            Route::post('autospam/{id}/action', [AdminAutospamV1Dot2Controller::class, 'action'])->whereNumber('id');
+            Route::get('appeals', [AdminAppealsV1Dot2Controller::class, 'index']);
+            Route::post('appeals/{id}/action', [AdminAppealsV1Dot2Controller::class, 'action'])->whereNumber('id');
+            Route::get('messages', [AdminMessagesV1Dot2Controller::class, 'index']);
+            Route::get('messages/{id}', [AdminMessagesV1Dot2Controller::class, 'show'])->whereNumber('id');
+            Route::post('messages/{id}/reply', [AdminMessagesV1Dot2Controller::class, 'reply'])->whereNumber('id')->middleware('throttle:30,1');
+            Route::post('messages/{id}/resolve', [AdminMessagesV1Dot2Controller::class, 'resolve'])->whereNumber('id');
         });
 
         Route::prefix('groups')->middleware($middleware)->group(function () {
