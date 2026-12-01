@@ -100,6 +100,8 @@ class GroupMembersController extends GroupsApiController
 
         $approve = $request->input('action') === 'approve';
 
+        abort_if($approve && GroupService::isFull($group), 422, 'This group has reached the member limit on this server.');
+
         if ($approve) {
             MemberJoinApprovedPipeline::dispatchSync($member);
             GroupNotificationService::notify(

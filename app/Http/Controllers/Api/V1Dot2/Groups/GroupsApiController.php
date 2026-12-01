@@ -17,7 +17,7 @@ abstract class GroupsApiController extends Controller
 {
     protected function viewer(Request $request, string $scope = 'read'): User
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
 
         $user = $request->user();
 

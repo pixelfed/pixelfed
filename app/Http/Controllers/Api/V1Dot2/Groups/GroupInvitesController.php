@@ -197,6 +197,11 @@ class GroupInvitesController extends GroupsApiController
                 ->whereIn('role', GroupApiService::MODERATOR_ROLES)
                 ->exists();
 
+        $approves = ($member && $member->join_request && ($trusted || ! $group->is_private))
+            || (! $member && ! ($group->is_private && ! $trusted));
+
+        abort_if($approves && GroupService::isFull($group), 422, 'This group has reached the member limit on this server.');
+
         if ($member && $member->join_request && ($trusted || ! $group->is_private)) {
             MemberJoinApprovedPipeline::dispatchSync($member);
         } elseif (! $member) {

@@ -24,13 +24,13 @@ class GroupsController extends GroupsApiController
     public function config(Request $request): JsonResponse
     {
         $user = $this->viewer($request);
-        $max = (int) GroupService::config()['limits']['user']['create']['max'];
         $owned = Group::whereProfileId($user->profile_id)->whereNull('status')->count();
 
         return response()->json([
-            'can_create' => $this->canCreate($user->is_admin, $owned, $max),
+            'can_create' => GroupService::canCreate($user, $owned),
             'limits' => [
-                'groups' => $user->is_admin ? null : $max,
+                'groups' => $user->is_admin ? null : GroupService::createMax(),
+                'members' => GroupService::memberMax() ?: null,
                 'owned' => $owned,
                 'name' => self::NAME_LENGTH,
                 'description' => self::DESCRIPTION_LENGTH,
@@ -129,10 +129,9 @@ class GroupsController extends GroupsApiController
     public function store(Request $request): JsonResponse
     {
         $user = $this->viewer($request, 'write');
-        $max = (int) GroupService::config()['limits']['user']['create']['max'];
         $owned = Group::whereProfileId($user->profile_id)->whereNull('status')->count();
 
-        abort_unless($this->canCreate($user->is_admin, $owned, $max), 403, 'You cannot create more groups.');
+        abort_unless(GroupService::canCreate($user, $owned), 403, 'You cannot create more groups.');
 
         $this->validate($request, [
             'name' => 'required|string|min:2|max:'.self::NAME_LENGTH,
@@ -233,6 +232,7 @@ class GroupsController extends GroupsApiController
         }
 
         abort_if($group->local_only && $user->profile?->domain, 403, 'Only people on this server can join.');
+        abort_if(! $group->is_private && GroupService::isFull($group), 422, 'This group is full.');
         abort_if(
             ! $user->is_admin && GroupService::getRejoinTimeout($group->id, $pid),
             422,
@@ -309,15 +309,6 @@ class GroupsController extends GroupsApiController
         GroupService::log($group->id, $pid, 'group:left');
 
         return response()->json(GroupApiService::group($group->id, $pid));
-    }
-
-    protected function canCreate(bool $isAdmin, int $owned, int $max): bool
-    {
-        $allowed = $isAdmin
-            ? (bool) config('groups.acl.create_group.admins')
-            : (bool) config('groups.acl.create_group.users') && (bool) GroupService::config()['limits']['user']['create']['new'];
-
-        return $allowed && ($isAdmin || $owned < $max);
     }
 
     protected function storeImage(Group $group, UploadedFile $file, string $kind): array

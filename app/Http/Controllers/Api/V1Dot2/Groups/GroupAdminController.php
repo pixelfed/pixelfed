@@ -573,7 +573,17 @@ class GroupAdminController extends GroupsApiController
 
     protected function approvePending(Group $group, User $user): int
     {
-        $pending = GroupMember::whereGroupId($group->id)->whereJoinRequest(true)->whereNull('rejected_at')->get();
+        $seats = GroupService::seatsLeft($group);
+        $pending = GroupMember::whereGroupId($group->id)
+            ->whereJoinRequest(true)
+            ->whereNull('rejected_at')
+            ->orderBy('id')
+            ->when($seats !== null, fn ($q) => $q->limit($seats))
+            ->get();
+
+        if ($pending->isEmpty()) {
+            return 0;
+        }
 
         foreach ($pending as $member) {
             MemberJoinApprovedPipeline::dispatchSync($member);
@@ -584,9 +594,8 @@ class GroupAdminController extends GroupsApiController
                 (int) $group->id,
                 Group::class
             );
+            GroupNotificationService::forget('group:join:request', (int) $group->id, Group::class, (int) $member->profile_id);
         }
-
-        GroupNotificationService::forget('group:join:request', (int) $group->id, Group::class);
 
         return $pending->count();
     }
