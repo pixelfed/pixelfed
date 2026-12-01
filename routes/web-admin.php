@@ -31,17 +31,21 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::post('settings/custom-css', [AdminController::class, 'saveCustomCss']);
     Route::get('dashboard', [AdminWebController::class, 'index'])->middleware('staff')->name('admin.home');
     Route::get('roles', [AdminWebController::class, 'index'])->middleware('staff:roles')->name('admin.roles');
+    Route::get('autospam', [AdminWebController::class, 'index'])->middleware('staff:autospam')->name('admin.autospam');
+    Route::get('appeals', [AdminWebController::class, 'index'])->middleware('staff:appeals')->name('admin.appeals');
+    Route::get('messages', [AdminWebController::class, 'index'])->middleware('staff:messages')->name('admin.messages');
     Route::get('stats', [AdminController::class, 'stats'])->name('admin.stats');
-    Route::get('reports', [AdminController::class, 'reports'])->name('admin.reports');
-    Route::get('reports/show/{id}', [AdminController::class, 'showReport']);
+    Route::get('reports', [AdminWebController::class, 'index'])->middleware('staff:reports')->name('admin.reports');
+    Route::get('reports/legacy', [AdminController::class, 'reports'])->name('admin.reports.legacy');
+    Route::get('reports/show/{id}', [AdminWebController::class, 'report'])->middleware('staff:reports')->whereNumber('id');
     Route::post('reports/show/{id}', [AdminController::class, 'updateReport']);
     Route::post('reports/bulk', [AdminController::class, 'bulkUpdateReport']);
-    Route::get('reports/autospam/{id}', [AdminController::class, 'showSpam']);
+    Route::get('reports/autospam/{id}', [AdminWebController::class, 'autospamItem'])->middleware('staff:autospam')->whereNumber('id');
     Route::post('reports/autospam/sync', [AdminController::class, 'fixUncategorizedSpam']);
     Route::post('reports/autospam/{id}', [AdminController::class, 'updateSpam']);
-    Route::get('reports/autospam', [AdminController::class, 'spam']);
-    Route::get('reports/appeals', [AdminController::class, 'appeals']);
-    Route::get('reports/appeal/{id}', [AdminController::class, 'showAppeal']);
+    Route::redirect('reports/autospam', '/i/admin/autospam');
+    Route::redirect('reports/appeals', '/i/admin/appeals');
+    Route::get('reports/appeal/{id}', [AdminWebController::class, 'appeal'])->middleware('staff:appeals')->whereNumber('id');
     Route::post('reports/appeal/{id}', [AdminController::class, 'updateAppeal']);
     Route::get('reports/email-verifications', [AdminController::class, 'reportMailVerifications']);
     Route::post('reports/email-verifications/ignore', [AdminController::class, 'reportMailVerifyIgnore']);
@@ -104,8 +108,8 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::post('discover/category/edit/{id}', [AdminController::class, 'discoverCategoryUpdate']);
     Route::post('discover/category/hashtag/create', [AdminController::class, 'discoveryCategoryTagStore'])->name('admin.discover.create-hashtag');
 
-    Route::get('messages/home', [AdminController::class, 'messagesHome'])->name('admin.messages');
-    Route::get('messages/show/{id}', [AdminController::class, 'messagesShow']);
+    Route::redirect('messages/home', '/i/admin/messages');
+    Route::get('messages/show/{id}', [AdminWebController::class, 'message'])->middleware('staff:messages')->whereNumber('id');
     Route::post('messages/mark-read', [AdminController::class, 'messagesMarkRead']);
     Route::post('messages/show/{id}', [AdminController::class, 'messagesReply']);
     Route::post('messages/preview/{id}', [AdminController::class, 'messagesReplyPreview']);
@@ -128,7 +132,7 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
 
     Route::get('directory/home', [AdminController::class, 'directoryHome'])->name('admin.directory');
 
-    Route::get('autospam/home', [AdminController::class, 'autospamHome'])->name('admin.autospam');
+    Route::get('autospam/home', [AdminController::class, 'autospamHome'])->name('admin.autospam.legacy');
 
     Route::redirect('asf/', 'asf/home');
     Route::get('asf/home', [AdminShadowFilterController::class, 'home']);
