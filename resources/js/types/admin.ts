@@ -533,3 +533,148 @@ export interface AdminUserDetail extends AdminUserRow {
     edit: boolean
   }
 }
+
+export type ApplicationStatus = 'open' | 'asked' | 'decided' | 'unverified'
+
+export type ApplicationState = 'waiting' | 'replied' | 'asked' | 'approved' | 'rejected' | 'unverified'
+
+export interface Application {
+  id: string
+  username: string
+  email: string | null
+  answer: string | null
+  created_at: string | null
+  email_verified: boolean
+  state: ApplicationState
+  decided_at: string | null
+}
+
+export interface ApplicationMessage {
+  id: string
+  from: 'applicant' | 'staff'
+  author: string | null
+  message: string
+  created_at: string | null
+}
+
+export interface ApplicationDetail extends Application {
+  country: string | null
+  network: string | null
+  invited_by: string | null
+  decided_by: string | null
+  thread: ApplicationMessage[]
+}
+
+export interface OnboardingStats {
+  open: number
+  asked: number
+  unverified: number
+  approved_month: number
+  rejected_month: number
+  average_wait: number | null
+}
+
+export interface ApplicationsPage {
+  data: Application[]
+  meta: AdminPageMeta
+  stats: OnboardingStats
+}
+
+export interface OnboardingTemplate {
+  id: string
+  name: string
+  content: string
+}
+
+export type SignupRuleType = 'ip' | 'email' | 'email_domain' | 'username' | 'asn' | 'country'
+
+export type SignupMatchType = 'exact' | 'wildcard' | 'regex'
+
+export type SignupRuleStatus = 'active' | 'expired' | 'disabled'
+
+export type SignupExpiry = 'never' | '1h' | '24h' | '7d' | '30d' | '90d'
+
+export interface SignupRule {
+  id: string
+  type: SignupRuleType
+  match_type: SignupMatchType
+  pattern: string
+  label: string | null
+  note: string | null
+  status: SignupRuleStatus
+  is_active: boolean
+  block_logins: boolean
+  can_block_logins: boolean
+  expires_at: string | null
+  hits: number
+  hits_week: number
+  last_hit_at: string | null
+  created_by: string | null
+  created_at: string | null
+}
+
+export interface SignupSummary {
+  stopped_week: number
+  series: { date: string; count: number }[]
+  active_rules: number
+  networks: { asn: number; label: string | null; allowed: number; stopped: number }[]
+  ip_data: { available: boolean; updated_at: string | null; running: boolean }
+  waiting?: number
+  types: SignupRuleType[]
+  login_types: SignupRuleType[]
+  exact_types: SignupRuleType[]
+  formats: ('json' | 'csv')[]
+}
+
+export interface SignupRulesPage {
+  data: SignupRule[]
+  meta: AdminPageMeta & { total: number }
+  summary: SignupSummary
+}
+
+export interface SignupRuleFilters {
+  type: SignupRuleType | 'all'
+  status: SignupRuleStatus | 'all'
+  q: string
+}
+
+export interface SignupRuleInput {
+  type: SignupRuleType
+  match_type: SignupMatchType
+  patterns: string
+  note: string
+  expires: SignupExpiry
+  block_logins: boolean
+}
+
+export interface SignupRuleCreated {
+  added: number
+  rules: SignupRule[]
+  rejected: { pattern: string; error: string }[]
+}
+
+export interface SignupTestResult {
+  blocked: boolean
+  rule: SignupRule | null
+  login_blocked: boolean
+  network: { country: string | null; asn: number | null; asn_name: string | null } | null
+}
+
+export interface SignupImportInput {
+  contents: string
+  format: 'json' | 'csv' | null
+  types: SignupRuleType[]
+  expires: SignupExpiry | 'file'
+  note: string
+  dry_run: boolean
+}
+
+export interface SignupImportResult {
+  added: number
+  existing: number
+  expired: number
+  filtered: number
+  invalid: string[]
+  broad: string[]
+  dry_run: boolean
+}
