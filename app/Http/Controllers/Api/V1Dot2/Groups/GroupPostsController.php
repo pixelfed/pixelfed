@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Api\V1Dot2\Groups;
 
 use App\Jobs\GroupsPipeline\ImageResizePipeline;
-use App\Jobs\GroupsPipeline\ImageS3DeletePipeline;
 use App\Jobs\GroupsPipeline\ImageS3UploadPipeline;
 use App\Jobs\GroupsPipeline\NewPostPipeline;
 use App\Models\Group;
-use App\Models\GroupComment;
 use App\Models\GroupHashtag;
 use App\Models\GroupLike;
 use App\Models\GroupMedia;
@@ -15,14 +13,15 @@ use App\Models\GroupPost;
 use App\Models\GroupPostHashtag;
 use App\Models\User;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupContentService;
 use App\Services\Groups\GroupFeedService;
 use App\Services\Groups\GroupMediaService;
+use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupsLikeService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 
 class GroupPostsController extends GroupsApiController
 {
@@ -172,42 +171,7 @@ class GroupPostsController extends GroupsApiController
             'You cannot delete this post.'
         );
 
-        $media = GroupMedia::whereStatusId($post->id)->get();
-
-        foreach ($media as $item) {
-            if (Storage::exists($item->media_path)) {
-                Storage::delete($item->media_path);
-            }
-            ImageS3DeletePipeline::dispatch($item)->onQueue('groups');
-        }
-
-        GroupMedia::whereStatusId($post->id)->delete();
-        GroupMediaService::del($post->id);
-
-        $comments = GroupComment::whereGroupId($group->id)->whereStatusId($post->id)->pluck('id');
-        GroupLike::whereGroupId($group->id)->whereIn('comment_id', $comments->all())->delete();
-        GroupComment::whereGroupId($group->id)->whereStatusId($post->id)->delete();
-        GroupLike::whereGroupId($group->id)->whereStatusId($post->id)->delete();
-        GroupPostHashtag::whereGroupId($group->id)->whereStatusId($post->id)->delete();
-
-        GroupService::log(
-            $group->id,
-            (int) $user->profile_id,
-            'group:status:deleted',
-            [
-                'type' => $post->type,
-                'status_id' => $post->id,
-                'author_id' => $post->profile_id,
-            ],
-            GroupPost::class,
-            $post->id
-        );
-
-        $post->delete();
-
-        GroupApiService::forgetPost($group->id, $post->id);
-        GroupFeedService::del($group->id, $post->id);
-        GroupApiService::del($group->id);
+        GroupContentService::deletePost($group, $post, (int) $user->profile_id);
 
         return response()->json(['id' => (string) $post->id, 'deleted' => true]);
     }
@@ -228,6 +192,7 @@ class GroupPostsController extends GroupsApiController
             GroupPost::whereKey($post->id)->increment('likes_count');
             GroupsLikeService::add($pid, $post->id);
             GroupApiService::forgetPost($group->id, $post->id);
+            GroupNotificationService::notify((int) $post->profile_id, $pid, 'group:like', (int) $post->id, GroupPost::class);
             GroupService::log($group->id, $pid, 'group:like', null, GroupLike::class, $like->id);
         }
 
@@ -249,6 +214,7 @@ class GroupPostsController extends GroupsApiController
             GroupPost::whereKey($post->id)->where('likes_count', '>', 0)->decrement('likes_count');
             GroupsLikeService::remove($pid, $post->id);
             GroupApiService::forgetPost($group->id, $post->id);
+            GroupNotificationService::forget('group:like', (int) $post->id, GroupPost::class, $pid);
         }
 
         return $this->likeState($post, false);
