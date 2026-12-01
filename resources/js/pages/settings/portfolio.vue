@@ -1,0 +1,683 @@
+<script setup lang="ts">
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { keys } from '@/api/keys'
+import {
+  fetchPortfolioPreview,
+  fetchPortfolioSettings,
+  updatePortfolioSettings,
+  type PortfolioSettingsResponse,
+} from '@/api/portfolio'
+import AppIcon from '@/components/AppIcon.vue'
+import FormField from '@/components/FormField.vue'
+import IconButton from '@/components/IconButton.vue'
+import ModalShell from '@/components/ModalShell.vue'
+import ChoiceChips from '@/components/Settings/ChoiceChips.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import PortfolioCoverModal from '@/components/Settings/PortfolioCoverModal.vue'
+import PortfolioCurateModal from '@/components/Settings/PortfolioCurateModal.vue'
+import PortfolioGalleryModal from '@/components/Settings/PortfolioGalleryModal.vue'
+import PortfolioPreview from '@/components/Settings/PortfolioPreview.vue'
+import PortfolioTemplatePicker from '@/components/Settings/PortfolioTemplatePicker.vue'
+import SettingsLoadError from '@/components/Settings/SettingsLoadError.vue'
+import SettingsNotice from '@/components/Settings/SettingsNotice.vue'
+import SettingsSection from '@/components/Settings/SettingsSection.vue'
+import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
+import SwitchRow from '@/components/SwitchRow.vue'
+import { useSelfCollections } from '@/composables/useCollections'
+import { useLayout } from '@/composables/useLayout'
+import { getErrorMessage } from '@/lib/http'
+import type { PortfolioViewModel } from '@/portfolio/model'
+import { TEMPLATE_DEFAULTS, THEME_COLORS } from '@/portfolio/theme'
+import type {
+  PortfolioColors,
+  PortfolioFont,
+  PortfolioLayout,
+  PortfolioSensitive,
+  PortfolioSettings,
+  PortfolioShape,
+  PortfolioSource,
+  PortfolioSpacing,
+  PortfolioTemplate,
+  PortfolioTheme,
+} from '@/portfolio/types'
+import { collectionCover } from '@/utils/collections'
+import { copyText } from '@/utils/download'
+import { formatCount } from '@/utils/format'
+import { inputClass, primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
+
+type Draft = Omit<PortfolioSettings, 'colors'>
+
+const SOURCE_OPTIONS: { key: PortfolioSource; label: string }[] = [
+  { key: 'recent', label: 'Recent posts' },
+  { key: 'curated', label: 'Curated' },
+]
+const SENSITIVE_OPTIONS: { key: PortfolioSensitive; label: string }[] = [
+  { key: 'hide', label: 'Hide them' },
+  { key: 'blur', label: 'Blur them' },
+]
+const LAYOUT_OPTIONS: { key: PortfolioLayout; label: string }[] = [
+  { key: 'grid', label: 'Grid' },
+  { key: 'masonry', label: 'Masonry' },
+  { key: 'rows', label: 'Rows' },
+  { key: 'slideshow', label: 'Slideshow' },
+]
+const COLUMN_OPTIONS: { key: '2' | '3' | '4'; label: string }[] = [
+  { key: '2', label: '2' },
+  { key: '3', label: '3' },
+  { key: '4', label: '4' },
+]
+const SHAPE_OPTIONS: { key: PortfolioShape; label: string }[] = [
+  { key: 'square', label: 'Square' },
+  { key: 'portrait', label: '4:5' },
+  { key: 'original', label: 'Original' },
+]
+const SPACING_OPTIONS: { key: PortfolioSpacing; label: string }[] = [
+  { key: 'none', label: 'None' },
+  { key: 'small', label: 'Small' },
+  { key: 'large', label: 'Large' },
+]
+const THEME_OPTIONS: { key: PortfolioTheme; label: string }[] = [
+  { key: 'light', label: 'Light' },
+  { key: 'dark', label: 'Dark' },
+  { key: 'custom', label: 'Custom' },
+]
+const FONT_OPTIONS: { key: PortfolioFont; label: string }[] = [
+  { key: 'sans', label: 'Sans' },
+  { key: 'serif', label: 'Serif' },
+  { key: 'mono', label: 'Mono' },
+]
+const COLOR_FIELDS: { key: keyof PortfolioColors; label: string }[] = [
+  { key: 'background', label: 'Background' },
+  { key: 'text', label: 'Text' },
+  { key: 'accent', label: 'Accent' },
+]
+
+const queryClient = useQueryClient()
+const router = useRouter()
+const { active } = useLayout()
+
+const query = useQuery({
+  queryKey: keys.settings('portfolio'),
+  queryFn: fetchPortfolioSettings,
+  staleTime: 60_000,
+})
+const collections = useSelfCollections()
+
+const draft = ref<Draft | null>(null)
+const curating = ref(false)
+const pickingGalleries = ref(false)
+const pickingCover = ref(false)
+const previewOpen = ref(false)
+const copied = ref(false)
+const saved = ref(false)
+const leaveTarget = ref<string | null>(null)
+let leaving = false
+let savedTimer: ReturnType<typeof setTimeout> | undefined
+
+function toDraft(settings: PortfolioSettings): Draft {
+  const copy: Partial<PortfolioSettings> = JSON.parse(JSON.stringify(settings))
+  delete copy.colors
+  return { ...(copy as Draft), title: settings.title ?? '', tagline: settings.tagline ?? '' }
+}
+
+function comparable(value: Draft): string {
+  return JSON.stringify({ ...value, title: value.title || null, tagline: value.tagline || null })
+}
+
+const data = computed(() => query.data.value)
+const dirty = computed(
+  () => !!draft.value && !!data.value && comparable(draft.value) !== comparable(toDraft(data.value.settings)),
+)
+
+watch(
+  data,
+  (value) => {
+    if (value && (!draft.value || !dirty.value)) {
+      draft.value = toDraft(value.settings)
+    }
+  },
+  { immediate: true },
+)
+
+const save = useMutation({
+  mutationFn: (input: Draft) =>
+    updatePortfolioSettings({ ...input, title: input.title || null, tagline: input.tagline || null }),
+  onSuccess: (response: PortfolioSettingsResponse) => {
+    queryClient.setQueryData(keys.settings('portfolio'), response)
+    queryClient.invalidateQueries({ queryKey: keys.portfolioLink(response.account.username) })
+    draft.value = toDraft(response.settings)
+    saved.value = true
+    clearTimeout(savedTimer)
+    savedTimer = setTimeout(() => {
+      saved.value = false
+    }, 2500)
+  },
+})
+
+const colors = computed<PortfolioColors>(() => {
+  const theme = draft.value?.theme ?? 'light'
+  return theme === 'custom' && draft.value
+    ? draft.value.custom_colors
+    : { ...THEME_COLORS[theme === 'dark' ? 'dark' : 'light'] }
+})
+
+const preview = useQuery({
+  queryKey: computed(() =>
+    keys.settingsList(
+      'portfolio',
+      'preview',
+      draft.value?.source ?? '',
+      draft.value?.sensitive ?? '',
+      (draft.value?.galleries ?? []).join(','),
+      draft.value?.cover_status_id ?? '',
+    ),
+  ),
+  queryFn: () =>
+    fetchPortfolioPreview({
+      source: draft.value?.source ?? 'recent',
+      sensitive: draft.value?.sensitive ?? 'hide',
+      galleries: draft.value?.galleries ?? [],
+      coverStatusId: draft.value?.cover_status_id ?? null,
+    }),
+  enabled: computed(() => !!draft.value),
+  placeholderData: keepPreviousData,
+  staleTime: 30_000,
+})
+
+const model = computed<PortfolioViewModel | null>(() => {
+  if (!draft.value || !data.value) {
+    return null
+  }
+  return {
+    account: data.value.account,
+    settings: {
+      ...draft.value,
+      colors: colors.value,
+      title: draft.value.title || null,
+      tagline: draft.value.tagline || null,
+    },
+    galleries: preview.data.value?.galleries ?? [],
+    cover: preview.data.value?.cover ?? null,
+    urls: {
+      portfolio: data.value.url,
+      profile: data.value.account.url,
+      rss: data.value.rss_url,
+      app: window.location.origin,
+    },
+    galleryId: null,
+    posts: preview.data.value?.posts ?? [],
+    loading: false,
+    done: true,
+    interactive: false,
+  }
+})
+
+const galleryRows = computed(() => {
+  const all = collections.data.value ?? []
+  return (draft.value?.galleries ?? []).map((id) => {
+    const collection = all.find((item) => item.id === id)
+    return {
+      id,
+      title: collection?.title || 'Untitled',
+      cover: collection ? collectionCover(collection) : null,
+    }
+  })
+})
+
+const coverThumb = computed(() => preview.data.value?.cover?.url ?? null)
+const columns = computed({
+  get: () => String(draft.value?.columns ?? 3) as '2' | '3' | '4',
+  set: (value) => {
+    if (draft.value) {
+      draft.value.columns = Number(value)
+    }
+  },
+})
+const template = computed({
+  get: () => draft.value?.template ?? 'gallery',
+  set: (value: PortfolioTemplate) => {
+    if (draft.value) {
+      Object.assign(draft.value, { template: value }, TEMPLATE_DEFAULTS[value])
+    }
+  },
+})
+
+const failure = computed(() => (save.isError.value ? getErrorMessage(save.error.value) : ''))
+const barLabel = computed(() => {
+  if (failure.value) {
+    return failure.value
+  }
+  if (save.isPending.value) {
+    return 'Saving'
+  }
+  if (dirty.value) {
+    return 'Unsaved changes'
+  }
+  return saved.value ? 'Saved' : ''
+})
+
+function submit() {
+  if (draft.value && dirty.value && !save.isPending.value) {
+    save.mutate(draft.value)
+  }
+}
+
+function discard() {
+  if (data.value) {
+    draft.value = toDraft(data.value.settings)
+    save.reset()
+  }
+}
+
+function moveGallery(index: number, offset: number) {
+  if (!draft.value) {
+    return
+  }
+  const list = [...draft.value.galleries]
+  const target = index + offset
+  if (target < 0 || target >= list.length) {
+    return
+  }
+  const [item] = list.splice(index, 1)
+  list.splice(target, 0, item)
+  draft.value.galleries = list
+}
+
+function removeGallery(id: string) {
+  if (draft.value) {
+    draft.value.galleries = draft.value.galleries.filter((item) => item !== id)
+  }
+}
+
+function applyGalleries(ids: string[]) {
+  if (draft.value) {
+    const kept = draft.value.galleries.filter((id) => ids.includes(id))
+    draft.value.galleries = [...kept, ...ids.filter((id) => !kept.includes(id))]
+  }
+  pickingGalleries.value = false
+}
+
+function chooseCover(id: string | null) {
+  if (draft.value) {
+    draft.value.cover_status_id = id
+  }
+  pickingCover.value = false
+}
+
+async function copyLink() {
+  if (data.value && (await copyText(data.value.url))) {
+    copied.value = true
+    setTimeout(() => {
+      copied.value = false
+    }, 1600)
+  }
+}
+
+function onCurated() {
+  curating.value = false
+  queryClient.invalidateQueries({ queryKey: keys.settingsList('portfolio', 'preview') })
+}
+
+function onBeforeUnload(event: BeforeUnloadEvent) {
+  if (dirty.value) {
+    event.preventDefault()
+  }
+}
+
+function confirmLeave() {
+  const target = leaveTarget.value
+  leaveTarget.value = null
+  if (target) {
+    leaving = true
+    router.push(target)
+  }
+}
+
+onBeforeRouteLeave((to) => {
+  if (dirty.value && !leaving) {
+    leaveTarget.value = to.fullPath
+    return false
+  }
+  return true
+})
+
+onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  clearTimeout(savedTimer)
+})
+
+const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg-tile disabled:opacity-30'
+</script>
+
+<template>
+  <div class="size-full overflow-y-auto">
+    <div
+      class="mx-auto flex w-full max-w-[1280px] flex-col gap-8 py-6 lg:flex-row lg:items-start lg:gap-10"
+      :class="active === 'dock' ? '' : 'px-6 lg:px-10'"
+    >
+      <div class="flex min-w-0 flex-col gap-8 lg:w-[440px] lg:shrink-0">
+        <header class="flex flex-col gap-1.5">
+          <RouterLink
+            :to="{ name: 'settings' }"
+            class="-ml-1 inline-flex min-h-touch items-center gap-1 self-start text-small font-semibold text-mute hover:text-ink"
+          >
+            <AppIcon name="chevron-back" :size="16" />
+            Settings
+          </RouterLink>
+          <h1 class="font-display text-display">Portfolio</h1>
+          <p class="text-pretty text-mute">A simple site for your public photos, separate from your profile.</p>
+        </header>
+
+        <SettingsSkeleton v-if="query.isPending.value" :rows="6" />
+        <SettingsLoadError v-else-if="query.isError.value || !data || !draft" @retry="query.refetch()" />
+
+        <template v-else>
+          <section class="flex flex-col gap-3">
+            <SettingsNotice v-if="!data.available" icon="lock-closed-outline">
+              <p>
+                Portfolios are only for public accounts. Make your account public in Privacy settings to turn it on.
+              </p>
+              <RouterLink :to="{ name: 'settingsPrivacy' }" :class="textButton">Privacy settings</RouterLink>
+            </SettingsNotice>
+            <div class="border-y border-line">
+              <SwitchRow
+                v-model="draft.active"
+                label="Show my portfolio"
+                hint="Only public photo and video posts appear."
+                :disabled="!data.available"
+              />
+            </div>
+            <div class="flex items-center gap-2 rounded-2xl bg-tile py-2 pr-2 pl-4">
+              <span class="min-w-0 flex-1 truncate text-[15px]">{{ data.url.replace(/^https?:\/\//, '') }}</span>
+              <button type="button" :class="[textButton, 'px-2']" @click="copyLink">
+                {{ copied ? 'Copied' : 'Copy' }}
+              </button>
+              <a
+                :href="data.url"
+                target="_blank"
+                rel="noopener"
+                class="inline-flex h-9 items-center rounded-full bg-ink px-4 text-small font-semibold text-bg"
+                :class="data.settings.active ? '' : 'pointer-events-none opacity-40'"
+                :aria-disabled="data.settings.active ? undefined : 'true'"
+              >
+                View
+              </a>
+            </div>
+          </section>
+
+          <section class="flex flex-col gap-3">
+            <h3 class="text-small font-semibold text-mute">Template</h3>
+            <PortfolioTemplatePicker v-model="template" />
+            <p class="text-caption text-pretty text-mute">
+              Picking a template also sets its layout and look. You can change them below.
+            </p>
+          </section>
+
+          <section class="flex flex-col gap-3">
+            <h3 class="text-small font-semibold text-mute">Content</h3>
+            <ChoiceChips v-model="draft.source" :options="SOURCE_OPTIONS" label="Show" />
+            <div v-if="draft.source === 'curated'" class="flex min-h-14 items-center justify-between gap-3">
+              <span class="flex min-w-0 flex-col gap-0.5">
+                <span class="text-[15px]">Curated posts</span>
+                <span class="text-caption text-mute">
+                  {{ formatCount(data.items_count) }} {{ data.items_count === 1 ? 'post' : 'posts' }}, in your order
+                </span>
+              </span>
+              <button type="button" :class="secondaryButton" @click="curating = true">Edit selection</button>
+            </div>
+            <p v-else class="text-caption text-mute">Your newest public photo and video posts, most recent first.</p>
+
+            <div class="mt-2 flex flex-col">
+              <span class="pb-1 text-[15px]">Galleries</span>
+              <ul class="flex flex-col">
+                <li
+                  v-for="(gallery, index) in galleryRows"
+                  :key="gallery.id"
+                  class="flex min-h-14 items-center gap-3 border-t border-line"
+                >
+                  <span class="size-9 shrink-0 overflow-hidden rounded-lg bg-tile">
+                    <img v-if="gallery.cover" :src="gallery.cover" alt="" class="size-full object-cover" />
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">{{ gallery.title }}</span>
+                  <span class="flex shrink-0">
+                    <button
+                      type="button"
+                      :aria-label="`Move ${gallery.title} up`"
+                      :class="smallChip"
+                      :disabled="index === 0"
+                      @click="moveGallery(index, -1)"
+                    >
+                      <AppIcon name="chevron-down" :size="16" class="rotate-180" />
+                    </button>
+                    <button
+                      type="button"
+                      :aria-label="`Move ${gallery.title} down`"
+                      :class="smallChip"
+                      :disabled="index === galleryRows.length - 1"
+                      @click="moveGallery(index, 1)"
+                    >
+                      <AppIcon name="chevron-down" :size="16" />
+                    </button>
+                    <button
+                      type="button"
+                      :aria-label="`Remove ${gallery.title}`"
+                      :class="[smallChip, 'text-mute']"
+                      @click="removeGallery(gallery.id)"
+                    >
+                      <AppIcon name="close" :size="16" />
+                    </button>
+                  </span>
+                </li>
+              </ul>
+              <button
+                type="button"
+                class="flex min-h-touch items-center gap-2 border-t border-line text-small font-semibold text-accent"
+                @click="pickingGalleries = true"
+              >
+                <AppIcon name="add" :size="18" />
+                {{ galleryRows.length ? 'Change collections' : 'Add collections' }}
+              </button>
+              <p class="text-caption text-pretty text-mute">
+                Public collections become galleries. Only your own posts in them are shown.
+              </p>
+            </div>
+
+            <span class="mt-2 text-[15px]">Sensitive posts</span>
+            <ChoiceChips v-model="draft.sensitive" :options="SENSITIVE_OPTIONS" label="Sensitive posts" />
+          </section>
+
+          <section class="flex flex-col gap-3">
+            <h3 class="text-small font-semibold text-mute">Layout</h3>
+            <ChoiceChips v-model="draft.layout" :options="LAYOUT_OPTIONS" label="Layout" />
+            <template v-if="draft.layout === 'grid' || draft.layout === 'masonry'">
+              <span class="mt-1 text-[15px]">Columns</span>
+              <ChoiceChips v-model="columns" :options="COLUMN_OPTIONS" label="Columns" />
+            </template>
+            <template v-if="draft.layout === 'grid'">
+              <span class="mt-1 text-[15px]">Photo shape</span>
+              <ChoiceChips v-model="draft.shape" :options="SHAPE_OPTIONS" label="Photo shape" />
+            </template>
+            <template v-if="draft.layout !== 'slideshow'">
+              <span class="mt-1 text-[15px]">Spacing</span>
+              <ChoiceChips v-model="draft.spacing" :options="SPACING_OPTIONS" label="Spacing" />
+            </template>
+          </section>
+
+          <section class="flex flex-col gap-3">
+            <h3 class="text-small font-semibold text-mute">Look</h3>
+            <ChoiceChips v-model="draft.theme" :options="THEME_OPTIONS" label="Theme" />
+            <div v-if="draft.theme === 'custom'" class="grid grid-cols-3 gap-2">
+              <label
+                v-for="field in COLOR_FIELDS"
+                :key="field.key"
+                class="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-edge px-2.5 text-small"
+              >
+                <input
+                  v-model="draft.custom_colors[field.key]"
+                  type="color"
+                  class="size-7 shrink-0 cursor-pointer rounded-full border border-line bg-transparent p-0"
+                />
+                <span class="min-w-0 truncate">{{ field.label }}</span>
+              </label>
+            </div>
+            <span class="mt-1 text-[15px]">Title font</span>
+            <ChoiceChips v-model="draft.font" :options="FONT_OPTIONS" label="Title font" />
+          </section>
+
+          <section class="flex flex-col gap-4">
+            <h3 class="text-small font-semibold text-mute">Header</h3>
+            <FormField label="Title" for="portfolio-title" :count="draft.title?.length ?? 0" :max="data.limits.title">
+              <input
+                id="portfolio-title"
+                v-model="draft.title"
+                type="text"
+                :maxlength="data.limits.title"
+                :placeholder="data.account.display_name"
+                autocomplete="off"
+                :class="inputClass"
+              />
+            </FormField>
+            <FormField
+              label="Tagline"
+              for="portfolio-tagline"
+              :count="draft.tagline?.length ?? 0"
+              :max="data.limits.tagline"
+            >
+              <textarea
+                id="portfolio-tagline"
+                v-model="draft.tagline"
+                rows="2"
+                :maxlength="data.limits.tagline"
+                placeholder="A line about your work"
+                :class="textareaClass"
+              />
+            </FormField>
+            <div class="flex min-h-14 items-center gap-3">
+              <span class="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-tile">
+                <img v-if="coverThumb" :src="coverThumb" alt="" class="size-full object-cover" />
+              </span>
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="text-[15px]">Cover photo</span>
+                <span class="text-caption text-mute">
+                  {{ draft.cover_status_id ? 'Shown by the Editorial template' : 'Editorial uses your first photo' }}
+                </span>
+              </span>
+              <button type="button" :class="textButton" @click="pickingCover = true">
+                {{ draft.cover_status_id ? 'Change' : 'Choose' }}
+              </button>
+            </div>
+            <SettingsSection>
+              <SwitchRow v-model="draft.show_avatar" label="Avatar" />
+              <SwitchRow
+                v-model="draft.show_bio"
+                label="Bio"
+                hint="Shown under your title when you don't set a tagline."
+              />
+            </SettingsSection>
+          </section>
+
+          <SettingsSection title="Details on posts">
+            <SwitchRow v-model="draft.show_captions" label="Captions" />
+            <SwitchRow v-model="draft.show_license" label="License" />
+            <SwitchRow v-model="draft.show_location" label="Location" />
+            <SwitchRow v-model="draft.show_date" label="Date posted" />
+            <SwitchRow v-model="draft.show_link" label="Link to the original post" />
+          </SettingsSection>
+
+          <SettingsSection
+            title="Sharing"
+            :footer="
+              data.searchable
+                ? 'Search engines can list your portfolio.'
+                : 'Your privacy settings keep your portfolio out of search engines.'
+            "
+          >
+            <SwitchRow v-model="draft.show_profile_button" label="Profile link" />
+            <SwitchRow v-model="draft.show_website" label="Website link" />
+            <SwitchRow v-model="draft.rss_enabled" label="RSS feed" hint="Lets people follow new posts in a reader." />
+            <SwitchRow v-model="draft.show_rss_button" label="RSS link" :disabled="!draft.rss_enabled" />
+          </SettingsSection>
+
+          <div
+            class="sticky z-20 flex items-center gap-3 rounded-full border border-line bg-surface py-2 pr-2 pl-5 shadow-dock"
+            :class="active === 'dock' ? 'bottom-4' : 'bottom-6'"
+          >
+            <button type="button" :class="[textButton, 'lg:hidden']" @click="previewOpen = true">Preview</button>
+            <span
+              class="min-w-0 flex-1 truncate text-small"
+              :class="failure ? 'text-like' : 'text-mute'"
+              :role="failure ? 'alert' : 'status'"
+            >
+              {{ barLabel }}
+            </span>
+            <button
+              v-if="dirty"
+              type="button"
+              :class="secondaryButton"
+              :disabled="save.isPending.value"
+              @click="discard"
+            >
+              Discard
+            </button>
+            <button type="button" :class="primaryButton" :disabled="!dirty || save.isPending.value" @click="submit">
+              {{ save.isPending.value ? 'Saving' : 'Save' }}
+            </button>
+          </div>
+        </template>
+      </div>
+
+      <div v-if="model" class="hidden min-w-0 flex-1 lg:sticky lg:top-6 lg:block">
+        <PortfolioPreview :model="model" :loading="preview.isFetching.value" />
+      </div>
+    </div>
+
+    <PortfolioCurateModal
+      v-if="curating"
+      :limit="data?.limits.items ?? 200"
+      @close="curating = false"
+      @saved="onCurated"
+    />
+    <PortfolioGalleryModal
+      v-if="pickingGalleries && draft"
+      :selected="draft.galleries"
+      :limit="data?.limits.galleries ?? 10"
+      @close="pickingGalleries = false"
+      @apply="applyGalleries"
+    />
+    <PortfolioCoverModal
+      v-if="pickingCover && draft"
+      :current="draft.cover_status_id"
+      @close="pickingCover = false"
+      @select="chooseCover"
+    />
+    <ModalShell
+      v-if="previewOpen && model"
+      label="Preview"
+      padding="p-3 sm:p-6"
+      panel="w-full max-w-[720px]"
+      @close="previewOpen = false"
+    >
+      <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
+        <header class="flex h-14 shrink-0 items-center justify-between gap-3 pr-2 pl-5">
+          <h2 class="font-display text-title-sm">Preview</h2>
+          <IconButton icon="close" label="Close" @click="previewOpen = false" />
+        </header>
+        <div class="min-h-0 overflow-y-auto px-2 pb-2">
+          <PortfolioPreview :model="model" :loading="preview.isFetching.value" />
+        </div>
+      </div>
+    </ModalShell>
+    <ConfirmModal
+      v-if="leaveTarget"
+      title="Leave without saving?"
+      body="Your portfolio changes haven't been saved."
+      confirm-label="Leave"
+      tone="danger"
+      @confirm="confirmLeave"
+      @close="leaveTarget = null"
+    />
+  </div>
+</template>
