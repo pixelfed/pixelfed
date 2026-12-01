@@ -44,6 +44,7 @@ use App\Models\User;
 use App\Models\UserFilter;
 use App\Models\UserSetting;
 use App\Services\AccountService;
+use App\Services\Admin\StaffService;
 use App\Services\AdminShadowFilterService;
 use App\Services\BookmarkService;
 use App\Services\BouncerService;
@@ -214,6 +215,7 @@ class ApiV1Controller extends Controller
 
         if ($request->has(self::PF_API_ENTITY_KEY)) {
             $res['settings'] = AccountService::getAccountSettings($user->profile_id);
+            $res['is_staff'] = StaffService::isStaff($user);
         }
 
         return $this->json($res);
