@@ -654,6 +654,7 @@ class ApiV1Dot1Controller extends Controller
         return [
             'open' => (bool) config_cache('pixelfed.open_registration'),
             'iara' => (bool) config_cache('pixelfed.allow_app_registration'),
+            'min_age' => (int) config('pixelfed.min_registration_age', 16),
         ];
     }
 

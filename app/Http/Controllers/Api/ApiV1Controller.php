@@ -63,6 +63,7 @@ use App\Services\MediaPathService;
 use App\Services\MediaService;
 use App\Services\MemberRoleService;
 use App\Services\NetworkTimelineService;
+use App\Services\NewsroomService;
 use App\Services\NotificationService;
 use App\Services\PlaceService;
 use App\Services\PublicTimelineService;
@@ -2723,8 +2724,8 @@ class ApiV1Controller extends Controller
         AccountService::setLastActive($request->user()->id);
 
         $page = $max
-            ? NotificationService::getMaxMastodonPage($pid, $max, $limit, $types)
-            : NotificationService::getMinMastodonPage($pid, $min ?? $since, $limit, $types);
+            ? NotificationService::getMaxMastodonPage($pid, $max, $limit, $types, $request->has(self::PF_API_ENTITY_KEY))
+            : NotificationService::getMinMastodonPage($pid, $min ?? $since, $limit, $types, $request->has(self::PF_API_ENTITY_KEY));
 
         if (empty($page['data']) && ! Cache::has('pf:services:notifications:hasSynced:'.$pid)) {
             Cache::put('pf:services:notifications:hasSynced:'.$pid, 1, 1209600);
@@ -2743,7 +2744,7 @@ class ApiV1Controller extends Controller
             })
             ->values();
 
-        $baseUrl = config('app.url').'/api/v1/notifications?limit='.$limit.'&';
+        $baseUrl = config('app.url').'/api/v1/notifications?limit='.$limit.'&'.($request->has(self::PF_API_ENTITY_KEY) ? '_pe=1&' : '');
         if ($types) {
             $baseUrl .= 'types[]='.implode('&types[]=', $types).'&';
         }
@@ -5122,6 +5123,22 @@ class ApiV1Controller extends Controller
     {
         abort_if(! $request->user() || ! $request->user()->token(), 403);
         abort_unless($request->user()->tokenCan('read'), 403);
+
+        return $this->json(NewsroomService::announcements((int) $request->user()->profile_id));
+    }
+
+    /**
+     * POST /api/v1/announcements/{id}/dismiss
+     */
+    public function dismissAnnouncement(Request $request, $id)
+    {
+        abort_if(! $request->user() || ! $request->user()->token(), 403);
+        abort_unless($request->user()->tokenCan('write'), 403);
+
+        $live = array_column(NewsroomService::live(), 'id');
+        abort_unless(in_array((string) $id, $live, true), 404);
+
+        NewsroomService::dismiss((int) $request->user()->profile_id, (int) $id);
 
         return $this->json([]);
     }

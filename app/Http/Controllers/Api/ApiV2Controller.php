@@ -146,6 +146,7 @@ class ApiV2Controller extends Controller
 
         $res['registrations']['enabled'] = (bool) config_cache('pixelfed.open_registration');
         $res['registrations']['approval_required'] = (bool) config_cache('instance.curated_registration.enabled');
+        $res['registrations']['min_age'] = (int) config('pixelfed.min_registration_age', 16);
 
         return response()->json($res, 200, [
             'Access-Control-Allow-Origin' => '*',

@@ -14,9 +14,9 @@ class NewsroomController extends Controller
     public function index(Request $request): View
     {
         if ($request->user() !== null) {
-            $posts = Newsroom::whereNotNull('published_at')->latest()->paginate(9);
+            $posts = Newsroom::where('published_at', '<=', now())->latest()->paginate(9);
         } else {
-            $posts = Newsroom::whereNotNull('published_at')
+            $posts = Newsroom::where('published_at', '<=', now())
                 ->whereAuthOnly(false)
                 ->latest()
                 ->paginate(3);
@@ -27,7 +27,7 @@ class NewsroomController extends Controller
 
     public function show(Request $request, $year, $month, $slug): View
     {
-        $post = Newsroom::whereNotNull('published_at')
+        $post = Newsroom::where('published_at', '<=', now())
             ->whereSlug($slug)
             ->whereYear('published_at', $year)
             ->whereMonth('published_at', $month)
@@ -59,7 +59,7 @@ class NewsroomController extends Controller
         $key = 'newsroom:read:profileid:'.$request->user()->profile_id;
         $read = Redis::smembers($key);
 
-        $posts = Newsroom::whereNotNull('published_at')
+        $posts = Newsroom::where('published_at', '<=', now())
             ->whereShowTimeline(true)
             ->whereNotIn('id', $read)
             ->orderBy('id', 'desc')
@@ -86,7 +86,7 @@ class NewsroomController extends Controller
             'id' => 'required|integer|min:1',
         ]);
 
-        $news = Newsroom::whereNotNull('published_at')
+        $news = Newsroom::where('published_at', '<=', now())
             ->findOrFail($request->input('id'));
 
         $key = 'newsroom:read:profileid:'.$request->user()->profile_id;

@@ -46,6 +46,11 @@ class AdminWebController extends Controller
         return redirect('/i/admin/servers/'.rawurlencode(strtolower($instance->domain)));
     }
 
+    public function newsroom($id): RedirectResponse
+    {
+        return redirect('/i/admin/newsroom?id='.(int) $id);
+    }
+
     public function application($id): RedirectResponse
     {
         return redirect('/i/admin/onboarding?id='.(int) $id);
