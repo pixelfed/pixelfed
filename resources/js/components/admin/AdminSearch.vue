@@ -77,8 +77,12 @@ const remote = computed<Result[]>(() => {
       label: account.display_name || account.acct,
       sub: `@${account.acct}`,
       avatar: account.avatar,
-      href: admin ? `/i/admin/profiles/edit/${account.id}` : undefined,
-      to: admin ? undefined : `/@${account.acct}`,
+      href: !account.user_id && admin ? `/i/admin/profiles/edit/${account.id}` : undefined,
+      to: account.user_id
+        ? { name: 'adminUser', params: { id: account.user_id } }
+        : admin
+          ? undefined
+          : `/@${account.acct}`,
     })),
     ...data.posts.map((post) => ({
       id: `post-${post.id}`,

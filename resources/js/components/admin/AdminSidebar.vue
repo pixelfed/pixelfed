@@ -80,11 +80,13 @@ function itemClass(item: ResolvedNavItem): string[] {
       <template v-if="section.label">
         <h2
           v-if="expanded"
-          class="px-3 pt-3 pb-1 text-micro font-semibold tracking-[0.06em] whitespace-nowrap text-mute uppercase"
+          class="flex h-8 shrink-0 items-end px-3 pb-1 text-micro font-semibold tracking-[0.06em] whitespace-nowrap text-mute uppercase"
         >
           {{ section.label }}
         </h2>
-        <span v-else aria-hidden="true" class="m-2.5 block h-px w-7 shrink-0 bg-line" />
+        <span v-else aria-hidden="true" class="flex h-8 shrink-0 items-center px-2.5">
+          <span class="block h-px w-7 bg-line" />
+        </span>
       </template>
       <ul class="flex flex-col" :aria-label="section.label || undefined">
         <li v-for="item in section.items" :key="item.key">
