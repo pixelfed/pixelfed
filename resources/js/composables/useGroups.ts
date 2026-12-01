@@ -1,0 +1,455 @@
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/vue-query'
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import {
+  cancelGroupRequest,
+  createGroup,
+  createGroupComment,
+  createGroupPost,
+  deleteGroupComment,
+  deleteGroupPost,
+  fetchDiscoverGroups,
+  fetchGroup,
+  fetchGroupComments,
+  fetchGroupMedia,
+  fetchGroupMembers,
+  fetchGroupPost,
+  fetchGroupPosts,
+  fetchGroupRequests,
+  fetchGroupsConfig,
+  fetchGroupsFeed,
+  fetchGroupTopicPosts,
+  fetchGroupTopics,
+  fetchMyGroups,
+  handleGroupRequest,
+  joinGroup,
+  leaveGroup,
+  likeGroupComment,
+  likeGroupPost,
+  type GroupSort,
+} from '@/api/groups'
+import { keys } from '@/api/keys'
+import type { Group, GroupComment, GroupInput, GroupMember, GroupPost, GroupPostInput } from '@/types/groups'
+import type { CursorPage } from '@/types/pixelfed'
+
+type Pages<T> = InfiniteData<CursorPage<T>, string | null>
+
+const POST_LISTS = ['posts', 'media', 'topic']
+
+function nextCursor<T>(page: CursorPage<T>): string | null {
+  return page.meta.next_cursor
+}
+
+function isPostList(key: QueryKey, groupId: string): boolean {
+  if (key[1] !== 'groups') {
+    return false
+  }
+  return key[2] === 'feed' || (key[2] === 'view' && key[3] === groupId && POST_LISTS.includes(String(key[4])))
+}
+
+function isCommentList(key: QueryKey, groupId: string, postId: string): boolean {
+  return key[1] === 'groups' && key[2] === 'view' && key[3] === groupId && key[5] === postId && key[6] === 'comments'
+}
+
+function mapPages<T extends { id: string }>(data: Pages<T> | undefined, update: (item: T) => T | null) {
+  if (!data) {
+    return data
+  }
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      data: page.data.flatMap((item) => {
+        const next = update(item)
+        return next ? [next] : []
+      }),
+    })),
+  }
+}
+
+export function patchGroupPost(
+  queryClient: QueryClient,
+  groupId: string,
+  postId: string,
+  update: (post: GroupPost) => GroupPost | null,
+) {
+  queryClient.setQueriesData<Pages<GroupPost>>({ predicate: (query) => isPostList(query.queryKey, groupId) }, (data) =>
+    mapPages(data, (post) => (post.id === postId ? update(post) : post)),
+  )
+  queryClient.setQueryData<GroupPost>(keys.groupPost(groupId, postId), (old) => (old ? (update(old) ?? old) : old))
+}
+
+function patchComments(
+  queryClient: QueryClient,
+  groupId: string,
+  postId: string,
+  update: (comment: GroupComment) => GroupComment | null,
+) {
+  queryClient.setQueriesData<Pages<GroupComment>>(
+    { predicate: (query) => isCommentList(query.queryKey, groupId, postId) },
+    (data) => mapPages(data, update),
+  )
+}
+
+function prepend<T>(data: Pages<T> | undefined, item: T): Pages<T> | undefined {
+  if (!data || data.pages.length === 0) {
+    return data
+  }
+  const [first, ...rest] = data.pages
+  return { ...data, pages: [{ ...first, data: [item, ...first.data] }, ...rest] }
+}
+
+function append<T>(data: Pages<T> | undefined, item: T): Pages<T> | undefined {
+  if (!data || data.pages.length === 0) {
+    return data
+  }
+  const last = data.pages[data.pages.length - 1]
+  if (last.meta.next_cursor) {
+    return data
+  }
+  return { ...data, pages: [...data.pages.slice(0, -1), { ...last, data: [...last.data, item] }] }
+}
+
+function storeGroup(queryClient: QueryClient, group: Group) {
+  queryClient.setQueryData<Group>(keys.group(group.id), (old) => ({
+    ...group,
+    members_preview: group.members_preview ?? old?.members_preview,
+  }))
+}
+
+export function useGroupsConfig() {
+  return useQuery({
+    queryKey: keys.groupsConfig(),
+    queryFn: fetchGroupsConfig,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
+export function useMyGroups() {
+  return useInfiniteQuery({
+    queryKey: keys.myGroups(),
+    queryFn: ({ pageParam }) => fetchMyGroups(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export function useDiscoverGroups(category: MaybeRefOrGetter<string | null>, sort: MaybeRefOrGetter<GroupSort>) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.discoverGroups(toValue(category) ?? 'all', toValue(sort))),
+    queryFn: ({ pageParam }) => fetchDiscoverGroups(toValue(category), toValue(sort), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export function useGroupsFeed(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useInfiniteQuery({
+    queryKey: keys.groupsFeed(),
+    queryFn: ({ pageParam }) => fetchGroupsFeed(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+export function useGroup(id: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.group(toValue(id))),
+    queryFn: () => fetchGroup(toValue(id)),
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export function useGroupPosts(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.groupPosts(toValue(id))),
+    queryFn: ({ pageParam }) => fetchGroupPosts(toValue(id), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+export function useGroupMedia(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.groupMedia(toValue(id))),
+    queryFn: ({ pageParam }) => fetchGroupMedia(toValue(id), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+export function useGroupTopics(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: computed(() => keys.groupTopics(toValue(id))),
+    queryFn: () => fetchGroupTopics(toValue(id)),
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
+export function useGroupTopicPosts(
+  id: MaybeRefOrGetter<string>,
+  tag: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.groupTopicPosts(toValue(id), toValue(tag).toLowerCase())),
+    queryFn: ({ pageParam }) => fetchGroupTopicPosts(toValue(id), toValue(tag), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled) && !!toValue(tag)),
+    retry: false,
+  })
+}
+
+export function useGroupMembers(
+  id: MaybeRefOrGetter<string>,
+  role: 'all' | 'staff',
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.groupMembers(toValue(id), role)),
+    queryFn: ({ pageParam }) => fetchGroupMembers(toValue(id), role, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+export function useGroupRequests(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.groupRequests(toValue(id))),
+    queryFn: ({ pageParam }) => fetchGroupRequests(toValue(id), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+export function useGroupPost(id: MaybeRefOrGetter<string>, postId: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.groupPost(toValue(id), toValue(postId))),
+    queryFn: () => fetchGroupPost(toValue(id), toValue(postId)),
+    retry: false,
+  })
+}
+
+export function useGroupComments(
+  id: MaybeRefOrGetter<string>,
+  postId: MaybeRefOrGetter<string>,
+  parent: MaybeRefOrGetter<string | null> = null,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.groupComments(toValue(id), toValue(postId), toValue(parent) ?? 'root')),
+    queryFn: ({ pageParam }) => fetchGroupComments(toValue(id), toValue(postId), toValue(parent), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+export function useCreateGroup() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: GroupInput) => createGroup(input),
+    onSuccess: (group) => {
+      storeGroup(queryClient, group)
+      queryClient.invalidateQueries({ queryKey: keys.myGroups() })
+      queryClient.invalidateQueries({ queryKey: keys.groupsConfig() })
+      queryClient.invalidateQueries({ queryKey: [...keys.groups(), 'discover'] })
+    },
+  })
+}
+
+export type MembershipAction = 'join' | 'cancel' | 'leave'
+
+export function useGroupMembership() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ group, action }: { group: Group; action: MembershipAction }) =>
+      action === 'join'
+        ? joinGroup(group.id)
+        : action === 'cancel'
+          ? cancelGroupRequest(group.id)
+          : leaveGroup(group.id),
+    onSuccess: (group) => {
+      queryClient.setQueriesData<Pages<Group>>({ queryKey: [...keys.groups(), 'discover'] }, (data) =>
+        mapPages(data, (item) => (item.id === group.id ? group : item)),
+      )
+      storeGroup(queryClient, group)
+      queryClient.invalidateQueries({ queryKey: keys.group(group.id) })
+      queryClient.invalidateQueries({ queryKey: keys.myGroups() })
+      queryClient.invalidateQueries({ queryKey: keys.groupsFeed() })
+    },
+  })
+}
+
+export function useCreateGroupPost(groupId: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: GroupPostInput) => createGroupPost(toValue(groupId), input),
+    onSuccess: (post) => {
+      queryClient.setQueryData<Pages<GroupPost>>(keys.groupPosts(post.group_id), (data) => prepend(data, post))
+      if (post.type === 'photo') {
+        queryClient.setQueryData<Pages<GroupPost>>(keys.groupMedia(post.group_id), (data) => prepend(data, post))
+      }
+      queryClient.invalidateQueries({ queryKey: keys.groupTopics(post.group_id) })
+      queryClient.invalidateQueries({ queryKey: keys.groupsFeed() })
+    },
+  })
+}
+
+export function useDeleteGroupPost() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (post: GroupPost) => deleteGroupPost(post.group_id, post.id),
+    onSuccess: (_result, post) => {
+      patchGroupPost(queryClient, post.group_id, post.id, () => null)
+      queryClient.removeQueries({ queryKey: keys.groupPost(post.group_id, post.id) })
+      queryClient.invalidateQueries({ queryKey: keys.groupTopics(post.group_id) })
+    },
+  })
+}
+
+export function useGroupPostLike() {
+  const queryClient = useQueryClient()
+
+  const set = (post: GroupPost, favourited: boolean, count: number) =>
+    patchGroupPost(queryClient, post.group_id, post.id, (item) => ({
+      ...item,
+      favourited,
+      favourites_count: count,
+    }))
+
+  return useMutation({
+    mutationFn: (post: GroupPost) => likeGroupPost(post.group_id, post.id, !post.favourited),
+    onMutate: (post) => {
+      set(post, !post.favourited, Math.max(0, post.favourites_count + (post.favourited ? -1 : 1)))
+    },
+    onSuccess: (state, post) => set(post, state.favourited, state.favourites_count),
+    onError: (_error, post) => set(post, post.favourited, post.favourites_count),
+  })
+}
+
+export function useCreateGroupComment(groupId: MaybeRefOrGetter<string>, postId: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ content, inReplyTo }: { content: string; inReplyTo: string | null }) =>
+      createGroupComment(toValue(groupId), toValue(postId), content, inReplyTo),
+    onSuccess: (comment) => {
+      const gid = toValue(groupId)
+      const parent = comment.in_reply_to_id
+      queryClient.setQueryData<Pages<GroupComment>>(
+        keys.groupComments(gid, comment.post_id, parent ?? 'root'),
+        (data) => append(data, comment),
+      )
+      if (parent) {
+        patchComments(queryClient, gid, comment.post_id, (item) =>
+          item.id === parent ? { ...item, reply_count: item.reply_count + 1 } : item,
+        )
+      }
+      patchGroupPost(queryClient, gid, comment.post_id, (post) => ({
+        ...post,
+        reply_count: post.reply_count + 1,
+        latest_comment: parent ? post.latest_comment : comment,
+      }))
+    },
+  })
+}
+
+export function useDeleteGroupComment(groupId: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (comment: GroupComment) => deleteGroupComment(toValue(groupId), comment.id),
+    onSuccess: (_result, comment) => {
+      const gid = toValue(groupId)
+      const removed = comment.in_reply_to_id ? 1 : 1 + comment.reply_count
+      patchComments(queryClient, gid, comment.post_id, (item) => {
+        if (item.id === comment.id || item.in_reply_to_id === comment.id) {
+          return null
+        }
+        return item.id === comment.in_reply_to_id ? { ...item, reply_count: Math.max(0, item.reply_count - 1) } : item
+      })
+      patchGroupPost(queryClient, gid, comment.post_id, (post) => ({
+        ...post,
+        reply_count: Math.max(0, post.reply_count - removed),
+        latest_comment: post.latest_comment?.id === comment.id ? null : post.latest_comment,
+      }))
+    },
+  })
+}
+
+export function useGroupCommentLike(groupId: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
+
+  const set = (comment: GroupComment, favourited: boolean, count: number) =>
+    patchComments(queryClient, toValue(groupId), comment.post_id, (item) =>
+      item.id === comment.id ? { ...item, favourited, favourites_count: count } : item,
+    )
+
+  return useMutation({
+    mutationFn: (comment: GroupComment) => likeGroupComment(toValue(groupId), comment.id, !comment.favourited),
+    onMutate: (comment) => {
+      set(comment, !comment.favourited, Math.max(0, comment.favourites_count + (comment.favourited ? -1 : 1)))
+    },
+    onSuccess: (state, comment) => set(comment, state.favourited, state.favourites_count),
+    onError: (_error, comment) => set(comment, comment.favourited, comment.favourites_count),
+  })
+}
+
+export function useGroupRequestAction(groupId: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ member, action }: { member: GroupMember; action: 'approve' | 'reject' }) =>
+      handleGroupRequest(toValue(groupId), member.account.id, action),
+    onSuccess: (result) => {
+      const gid = toValue(groupId)
+      queryClient.setQueryData<Pages<GroupMember>>(keys.groupRequests(gid), (data) =>
+        data
+          ? {
+              ...data,
+              pages: data.pages.map((page) => ({
+                ...page,
+                data: page.data.filter((item) => item.account.id !== result.profile_id),
+              })),
+            }
+          : data,
+      )
+      if (result.status === 'approved') {
+        queryClient.invalidateQueries({ queryKey: keys.group(gid), exact: true })
+        queryClient.invalidateQueries({ queryKey: [...keys.group(gid), 'members'] })
+      }
+    },
+  })
+}
