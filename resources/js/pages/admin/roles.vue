@@ -1,0 +1,424 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import RoleFormModal from '@/components/admin/RoleFormModal.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import SwitchRow from '@/components/SwitchRow.vue'
+import {
+  useAddStaffRoleMember,
+  useCreateStaffRole,
+  useDeleteStaffRole,
+  useRemoveStaffRoleMember,
+  useStaffRoleMembers,
+  useStaffRoles,
+  useUpdateStaffRole,
+} from '@/composables/useAdmin'
+import { getErrorMessage } from '@/lib/http'
+import type { StaffArea, StaffMember, StaffRole, StaffRoleInput } from '@/types/admin'
+import { STAFF_AREA_COUNT, STAFF_AREA_GROUPS } from '@/utils/admin'
+import { primaryButton, textButton } from '@/utils/form'
+import { pluralize } from '@/utils/format'
+
+const ADMIN = 'admin'
+
+const route = useRoute()
+const router = useRouter()
+const roles = useStaffRoles()
+const updateRole = useUpdateStaffRole()
+const createRole = useCreateStaffRole()
+const deleteRole = useDeleteStaffRole()
+const addMember = useAddStaffRoleMember()
+const removeMember = useRemoveStaffRoleMember()
+
+const list = computed<StaffRole[]>(() => roles.data.value?.roles ?? [])
+const admins = computed<StaffMember[]>(() => roles.data.value?.admins ?? [])
+const selectedId = computed(() => {
+  const wanted = typeof route.query.role === 'string' ? route.query.role : ''
+  if (wanted === ADMIN || list.value.some((role) => role.id === wanted)) {
+    return wanted
+  }
+  return list.value[0]?.id ?? ADMIN
+})
+const isAdmin = computed(() => selectedId.value === ADMIN)
+const selected = computed(() =>
+  isAdmin.value ? null : (list.value.find((role) => role.id === selectedId.value) ?? null),
+)
+const members = useStaffRoleMembers(() => selected.value?.id ?? null)
+const memberList = computed<StaffMember[]>(() =>
+  isAdmin.value ? admins.value : (members.data.value ?? selected.value?.members ?? []),
+)
+
+const draft = ref<StaffArea[]>([])
+const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
+const saveError = ref('')
+const adding = ref(false)
+const username = ref('')
+const memberError = ref('')
+const removing = ref<string | null>(null)
+const usernameInput = ref<HTMLInputElement | null>(null)
+const formMode = ref<'create' | 'rename' | null>(null)
+const confirmingDelete = ref(false)
+const deleteError = ref('')
+
+watch(
+  selected,
+  (role) => {
+    draft.value = role ? [...role.permissions] : []
+    saveState.value = 'idle'
+    saveError.value = ''
+    adding.value = false
+    username.value = ''
+    memberError.value = ''
+  },
+  { immediate: true },
+)
+
+const allowedCount = computed(() => (isAdmin.value ? STAFF_AREA_COUNT : draft.value.length))
+const note = computed(() =>
+  isAdmin.value
+    ? 'Admins can open everything. Settings, Roles and Diagnostics are only ever available to admins. Make someone an admin from their account page.'
+    : 'Staff only see the parts of the admin they can open. Everything they do is saved in the audit log.',
+)
+const status = computed(() => {
+  if (saveError.value) {
+    return saveError.value
+  }
+  if (saveState.value === 'saving') {
+    return 'Saving'
+  }
+  return saveState.value === 'saved' ? 'Saved' : ''
+})
+
+function select(id: string) {
+  router.replace({ query: { ...route.query, role: id } })
+}
+
+function cardClass(id: string): string {
+  return id === selectedId.value ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'
+}
+
+function toggle(area: StaffArea, value: boolean) {
+  const role = selected.value
+  if (!role) {
+    return
+  }
+  const previous = [...draft.value]
+  draft.value = value ? [...previous.filter((key) => key !== area), area] : previous.filter((key) => key !== area)
+  saveState.value = 'saving'
+  saveError.value = ''
+  updateRole.mutate(
+    { id: role.id, input: { permissions: draft.value } },
+    {
+      onSuccess: () => {
+        saveState.value = 'saved'
+      },
+      onError: (error) => {
+        draft.value = previous
+        saveState.value = 'idle'
+        saveError.value = getErrorMessage(error, 'That change could not be saved.')
+      },
+    },
+  )
+}
+
+async function startAdding() {
+  adding.value = true
+  memberError.value = ''
+  await nextTick()
+  usernameInput.value?.focus()
+}
+
+function submitMember() {
+  const role = selected.value
+  const value = username.value.trim().replace(/^@/, '')
+  if (!role || !value || addMember.isPending.value) {
+    return
+  }
+  memberError.value = ''
+  addMember.mutate(
+    { id: role.id, username: value },
+    {
+      onSuccess: () => {
+        username.value = ''
+        adding.value = false
+      },
+      onError: (error) => {
+        memberError.value = getErrorMessage(error, 'That person could not be added.')
+      },
+    },
+  )
+}
+
+function dropMember(member: StaffMember) {
+  const role = selected.value
+  if (!role) {
+    return
+  }
+  removing.value = member.id
+  memberError.value = ''
+  removeMember.mutate(
+    { id: role.id, userId: member.id },
+    {
+      onError: (error) => {
+        memberError.value = getErrorMessage(error, 'That person could not be removed.')
+      },
+      onSettled: () => {
+        removing.value = null
+      },
+    },
+  )
+}
+
+function submitForm(input: StaffRoleInput) {
+  if (formMode.value === 'rename' && selected.value) {
+    updateRole.mutate({ id: selected.value.id, input }, { onSuccess: () => (formMode.value = null) })
+    return
+  }
+  createRole.mutate(input, {
+    onSuccess: (role) => {
+      formMode.value = null
+      select(role.id)
+    },
+  })
+}
+
+function openForm(mode: 'create' | 'rename') {
+  updateRole.reset()
+  createRole.reset()
+  formMode.value = mode
+}
+
+function confirmDelete() {
+  const role = selected.value
+  if (!role) {
+    return
+  }
+  deleteError.value = ''
+  deleteRole.mutate(role.id, {
+    onSuccess: () => {
+      confirmingDelete.value = false
+      select(list.value.find((entry) => entry.id !== role.id)?.id ?? ADMIN)
+    },
+    onError: (error) => {
+      deleteError.value = getErrorMessage(error, 'The role could not be deleted.')
+    },
+  })
+}
+</script>
+
+<template>
+  <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
+    <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Roles</h1>
+        <p class="text-body-lg text-ink-soft">Who can open which parts of the admin</p>
+      </div>
+      <button type="button" :class="primaryButton" :disabled="!roles.data.value" @click="openForm('create')">
+        New staff role
+      </button>
+    </div>
+
+    <div v-if="roles.isError.value" class="rounded-[32px] bg-tile p-8">
+      <p class="text-body-lg font-semibold">Roles could not be loaded.</p>
+      <p class="mt-1 text-body text-mute">{{ getErrorMessage(roles.error.value) }}</p>
+      <button type="button" :class="textButton" @click="roles.refetch()">Try again</button>
+    </div>
+
+    <div v-else-if="!roles.data.value" class="flex flex-wrap gap-5" aria-busy="true">
+      <div class="flex w-full flex-col gap-2 md:w-[320px]">
+        <div v-for="n in 4" :key="n" class="h-[84px] rounded-[22px] bg-tile" />
+      </div>
+      <div class="h-[600px] min-w-0 flex-1 rounded-[32px] bg-tile" />
+    </div>
+
+    <div v-else class="flex flex-col items-start gap-5 md:flex-row">
+      <div class="flex w-full shrink-0 flex-col gap-2 md:w-[300px] lg:w-[340px]">
+        <h2 class="mx-1 mt-1 mb-0.5 text-micro font-bold tracking-[0.06em] text-mute uppercase">Staff</h2>
+        <button
+          type="button"
+          class="flex w-full flex-col gap-1 rounded-[22px] px-5 py-4 text-left"
+          :class="cardClass(ADMIN)"
+          :aria-current="isAdmin ? 'true' : undefined"
+          @click="select(ADMIN)"
+        >
+          <span class="flex items-baseline justify-between gap-3">
+            <span class="font-display text-[22px] font-extrabold tracking-[-0.035em]">Admin</span>
+            <span class="shrink-0 text-small font-semibold opacity-70">{{
+              pluralize(admins.length, 'person', 'people')
+            }}</span>
+          </span>
+          <span class="text-body opacity-75">Everything, including settings and roles</span>
+        </button>
+        <button
+          v-for="role in list"
+          :key="role.id"
+          type="button"
+          class="flex w-full flex-col gap-1 rounded-[22px] px-5 py-4 text-left"
+          :class="cardClass(role.id)"
+          :aria-current="role.id === selectedId ? 'true' : undefined"
+          @click="select(role.id)"
+        >
+          <span class="flex items-baseline justify-between gap-3">
+            <span class="truncate font-display text-[22px] font-extrabold tracking-[-0.035em]">{{ role.name }}</span>
+            <span class="shrink-0 text-small font-semibold opacity-70">
+              {{ pluralize(role.member_count, 'person', 'people') }}
+            </span>
+          </span>
+          <span class="text-body opacity-75">{{ role.description || `${role.permissions.length} areas` }}</span>
+        </button>
+      </div>
+
+      <section
+        aria-labelledby="admin-role-name"
+        class="flex w-full min-w-0 flex-1 flex-col gap-5 rounded-[32px] bg-tile p-6 sm:p-8"
+      >
+        <div class="flex flex-wrap items-end gap-x-5 gap-y-3">
+          <div class="flex min-w-[min(100%,300px)] flex-1 flex-col gap-1.5">
+            <span class="text-label text-mute">
+              {{ pluralize(memberList.length, 'person', 'people') }} ·
+              {{ isAdmin ? 'Everything, including settings and roles' : selected?.description || 'Staff role' }}
+            </span>
+            <h2
+              id="admin-role-name"
+              class="font-display text-[40px] leading-none font-extrabold tracking-[-0.05em] sm:text-[48px]"
+            >
+              {{ isAdmin ? 'Admin' : selected?.name }}
+            </h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span v-if="status" class="text-small" :class="saveError ? 'text-like' : 'text-mute'" role="status">
+              {{ status }}
+            </span>
+            <span class="text-label text-ink-soft">{{ allowedCount }} of {{ STAFF_AREA_COUNT }} areas</span>
+            <template v-if="selected">
+              <button type="button" :class="textButton" @click="openForm('rename')">Rename</button>
+              <button
+                v-if="!selected.is_system"
+                type="button"
+                :class="textButton"
+                @click="((deleteError = ''), (confirmingDelete = true))"
+              >
+                Delete
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <ul
+            class="flex flex-wrap items-center gap-2"
+            :aria-label="`People with the ${isAdmin ? 'Admin' : selected?.name} role`"
+          >
+            <li
+              v-for="member in memberList"
+              :key="member.id"
+              class="inline-flex h-10 items-center gap-2 rounded-full bg-surface pl-1.5 text-body font-semibold"
+              :class="isAdmin ? 'pr-4' : 'pr-1'"
+            >
+              <Avatar :src="member.avatar" :name="member.acct" :size="28" />
+              <span>@{{ member.acct }}</span>
+              <button
+                v-if="!isAdmin"
+                type="button"
+                :aria-label="`Remove @${member.acct} from ${selected?.name}`"
+                :disabled="removing === member.id"
+                class="flex size-8 items-center justify-center rounded-full text-mute hover:bg-tile hover:text-ink disabled:opacity-40"
+                @click="dropMember(member)"
+              >
+                <AppIcon name="close-outline" :size="18" />
+              </button>
+            </li>
+            <li v-if="!isAdmin && !adding">
+              <button
+                type="button"
+                class="inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-edge px-4 text-body font-semibold hover:bg-surface"
+                @click="startAdding"
+              >
+                <AppIcon name="add-outline" :size="18" />
+                Add person
+              </button>
+            </li>
+          </ul>
+          <form v-if="adding" class="flex flex-wrap items-center gap-2" @submit.prevent="submitMember">
+            <label for="admin-role-username" class="sr-only">Username</label>
+            <input
+              id="admin-role-username"
+              ref="usernameInput"
+              v-model="username"
+              type="text"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="@username"
+              class="h-10 w-[220px] rounded-full border border-edge bg-surface px-4 text-[15px] outline-none focus-visible:border-ink"
+              @keydown.esc.stop="adding = false"
+            />
+            <button
+              type="submit"
+              class="inline-flex h-10 items-center rounded-full bg-ink px-4 text-body font-semibold text-bg disabled:opacity-40"
+              :disabled="!username.trim() || addMember.isPending.value"
+            >
+              {{ addMember.isPending.value ? 'Adding' : 'Add' }}
+            </button>
+            <button type="button" class="h-10 px-2 text-body font-semibold text-accent" @click="adding = false">
+              Cancel
+            </button>
+          </form>
+          <p v-if="memberError" class="text-small text-like" role="alert">{{ memberError }}</p>
+        </div>
+
+        <p class="rounded-[18px] bg-surface px-[18px] py-3.5 text-body text-ink-soft">{{ note }}</p>
+
+        <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+          <div
+            v-for="group in STAFF_AREA_GROUPS"
+            :key="group.label"
+            class="flex flex-col rounded-[24px] bg-surface px-5 pt-4 pb-1"
+          >
+            <h3 class="mb-1 text-micro font-bold tracking-[0.06em] text-mute uppercase">{{ group.label }}</h3>
+            <div v-for="area in group.areas" :key="area.key" class="border-t border-line">
+              <SwitchRow
+                :label="area.label"
+                :hint="area.hint"
+                :model-value="isAdmin || draft.includes(area.key)"
+                :disabled="isAdmin"
+                @update:model-value="toggle(area.key, $event)"
+              />
+            </div>
+          </div>
+          <div v-if="isAdmin" class="flex flex-col rounded-[24px] bg-surface px-5 pt-4 pb-1">
+            <h3 class="mb-1 text-micro font-bold tracking-[0.06em] text-mute uppercase">Admin only</h3>
+            <div v-for="area in ['Settings', 'Roles', 'Diagnostics']" :key="area" class="border-t border-line">
+              <SwitchRow :label="area" hint="Never available to other staff" :model-value="true" disabled />
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <RoleFormModal
+      v-if="formMode"
+      :role="formMode === 'rename' ? selected : null"
+      :copy-from="formMode === 'create' ? selected : null"
+      :pending="formMode === 'rename' ? updateRole.isPending.value : createRole.isPending.value"
+      :error="formMode === 'rename' ? updateRole.error.value : createRole.error.value"
+      @submit="submitForm"
+      @close="formMode = null"
+    />
+
+    <ConfirmModal
+      v-if="confirmingDelete && selected"
+      :title="`Delete ${selected.name}?`"
+      :body="`${pluralize(selected.member_count, 'person loses', 'people lose')} access to the parts of the admin this role opens.`"
+      confirm-label="Delete role"
+      pending-label="Deleting"
+      tone="danger"
+      :pending="deleteRole.isPending.value"
+      :error="deleteError"
+      @confirm="confirmDelete"
+      @close="confirmingDelete = false"
+    />
+  </div>
+</template>
