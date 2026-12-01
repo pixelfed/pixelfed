@@ -18,6 +18,7 @@ export interface GroupSelf {
   can_post: boolean
   can_comment: boolean
   can_moderate: boolean
+  can_manage: boolean
 }
 
 export interface Group {
@@ -120,4 +121,107 @@ export interface GroupPostInput {
   content: string
   media: File[]
   alt: string[]
+}
+
+export type GroupNotificationType =
+  | 'group:invite'
+  | 'group:join:request'
+  | 'group:join:approved'
+  | 'group:like'
+  | 'group:comment'
+  | 'group:reply'
+  | 'group:role'
+
+export interface GroupNotification {
+  id: string
+  type: GroupNotificationType
+  created_at: string
+  read: boolean
+  account: Account
+  group: GroupSummary
+  post_id: string | null
+  comment_id: string | null
+  excerpt: string | null
+  role: GroupRole | null
+}
+
+export interface GroupInvite {
+  id: string
+  group: Group
+  account: Account
+  created_at: string
+}
+
+export interface GroupInviteCandidate {
+  account: Account
+  status: 'available' | 'member' | 'requested' | 'invited'
+}
+
+export interface GroupCounts {
+  notifications: number
+  invites: number
+}
+
+export interface GroupAdminSummary {
+  role: GroupRole | null
+  requests: number
+  reports: number
+}
+
+export type GroupReportReason =
+  'spam' | 'sensitive' | 'abusive' | 'underage' | 'violence' | 'copyright' | 'impersonation' | 'scam' | 'terrorism'
+
+export interface GroupReport {
+  id: string
+  item_type: 'post' | 'comment'
+  item_id: string
+  total: number
+  reasons: { type: GroupReportReason; count: number }[]
+  latest_at: string | null
+  post: GroupPost | null
+  comment: GroupComment | null
+}
+
+export interface GroupBlock {
+  id: string
+  account: Account
+  reason: string | null
+  created_at: string | null
+}
+
+export interface GroupLimits {
+  can_post: boolean
+  can_comment: boolean
+  can_like: boolean
+}
+
+export interface GroupLimitEntry {
+  account: Account
+  limits: GroupLimits
+  updated_at: string | null
+}
+
+export interface GroupActivity {
+  id: string
+  type: string
+  account: Account
+  target: Account | null
+  role: GroupRole | null
+  changed: string[] | null
+  reason: string | null
+  action: string | null
+  created_at: string
+}
+
+export interface GroupSettingsInput {
+  name?: string
+  description?: string
+  category?: string
+  membership?: GroupMembership
+  discoverable?: boolean
+  sensitive?: boolean
+  avatar?: File | null
+  header?: File | null
+  remove_avatar?: boolean
+  remove_header?: boolean
 }
