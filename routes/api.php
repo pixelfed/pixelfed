@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\ReportsController as AdminReportsV1Dot
 use App\Http\Controllers\Api\V1Dot2\Admin\RolesController as AdminRolesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\SearchController as AdminSearchV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\SessionController as AdminSessionV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\UsersController as AdminUsersV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupAdminController as GroupAdminV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupCommentsController as GroupCommentsV1Dot2Controller;
@@ -435,6 +436,16 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('roles/{id}/members', [AdminRolesV1Dot2Controller::class, 'members'])->whereNumber('id');
             Route::post('roles/{id}/members', [AdminRolesV1Dot2Controller::class, 'addMember'])->whereNumber('id');
             Route::delete('roles/{id}/members/{userId}', [AdminRolesV1Dot2Controller::class, 'removeMember'])->whereNumber(['id', 'userId']);
+            Route::put('member-roles/{slug}', [AdminRolesV1Dot2Controller::class, 'updateMemberRole'])->where('slug', '[a-z]+');
+            Route::get('users', [AdminUsersV1Dot2Controller::class, 'index']);
+            Route::get('users/export', [AdminUsersV1Dot2Controller::class, 'export'])->middleware('throttle:10,1');
+            Route::post('users/bulk', [AdminUsersV1Dot2Controller::class, 'bulk']);
+            Route::get('users/{id}', [AdminUsersV1Dot2Controller::class, 'show'])->whereNumber('id');
+            Route::post('users/{id}/action', [AdminUsersV1Dot2Controller::class, 'action'])->whereNumber('id');
+            Route::post('users/{id}/message', [AdminUsersV1Dot2Controller::class, 'message'])->whereNumber('id')->middleware('throttle:20,1');
+            Route::post('users/{id}/notes', [AdminUsersV1Dot2Controller::class, 'storeNote'])->whereNumber('id');
+            Route::delete('users/{id}/notes/{noteId}', [AdminUsersV1Dot2Controller::class, 'destroyNote'])->whereNumber(['id', 'noteId']);
+            Route::put('users/{id}/roles', [AdminUsersV1Dot2Controller::class, 'roles'])->whereNumber('id');
             Route::get('reports', [AdminReportsV1Dot2Controller::class, 'index']);
             Route::get('reports/cleanup', [AdminReportsV1Dot2Controller::class, 'cleanupPreview']);
             Route::post('reports/cleanup', [AdminReportsV1Dot2Controller::class, 'cleanup']);
