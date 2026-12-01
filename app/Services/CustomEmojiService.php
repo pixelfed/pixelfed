@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CustomEmoji;
+use App\Models\CustomEmojiCategory;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
@@ -259,12 +260,14 @@ class CustomEmojiService
         return Cache::rememberForever('pf:custom_emoji', function () {
             $pgsql = db_is_pgsql();
 
+            $categories = CustomEmojiCategory::query()->pluck('name', 'id');
+
             return CustomEmoji::when(! $pgsql, function ($q, $pgsql) {
                 return $q->groupBy('shortcode');
             })
                 ->whereNull('uri')
                 ->get()
-                ->map(function ($emojo) {
+                ->map(function ($emojo) use ($categories) {
                     $url = url('storage/'.$emojo->media_path);
 
                     return [
@@ -272,6 +275,7 @@ class CustomEmojiService
                         'url' => $url,
                         'static_url' => $url,
                         'visible_in_picker' => $emojo->disabled == false,
+                        'category' => $emojo->category_id ? ($categories[$emojo->category_id] ?? null) : null,
                     ];
                 })
                 ->when($pgsql, function ($collection) {
