@@ -8,25 +8,36 @@ import {
 } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import {
+  actOnGroup,
   actOnPost,
   browseRemoteEmoji,
   copyEmoji,
   deleteEmoji,
   fetchEmoji,
+  fetchGroups,
   fetchHashtags,
   fetchPost,
   fetchPosts,
+  fetchStories,
   importRemoteEmoji,
+  removeStory,
+  restoreStory,
   updateEmoji,
   updateEmojiSettings,
+  updateGroupSettings,
   updateHashtag,
+  updateStorySettings,
   uploadEmoji,
 } from '@/api/admin'
 import { keys } from '@/api/keys'
 import type {
+  AdminGroup,
   AdminHashtag,
   AdminPostDetail,
   EmojiFilter,
+  GroupAction,
+  GroupFilter,
+  GroupsPage,
   HashtagFilter,
   HashtagFlags,
   HashtagSort,
@@ -34,6 +45,8 @@ import type {
   PostAction,
   PostFilter,
   PostsPage,
+  StoriesPage,
+  StoryFilter,
 } from '@/types/admin'
 
 export function usePosts(filter: MaybeRefOrGetter<PostFilter>, q: MaybeRefOrGetter<string>) {
@@ -206,6 +219,102 @@ export function useEmojiSettings() {
     mutationFn: (enabled: boolean) => updateEmojiSettings(enabled),
     onSuccess: () => {
       void changed()
+    },
+  })
+}
+
+export function useStories(filter: MaybeRefOrGetter<StoryFilter>, page: MaybeRefOrGetter<number>) {
+  return useQuery({
+    queryKey: computed(() => keys.adminStoryList(toValue(filter), toValue(page))),
+    queryFn: () => fetchStories(toValue(filter), toValue(page)),
+    staleTime: 20_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useRemoveStory() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => removeStory(id),
+    onSuccess: (_result, id) => {
+      queryClient.setQueriesData<StoriesPage>({ queryKey: [...keys.adminStories(), 'list'] }, (data) =>
+        data
+          ? {
+              ...data,
+              data: data.data.filter((story) => story.id !== id),
+              stats: { ...data.stats, live: Math.max(0, data.stats.live - 1) },
+            }
+          : data,
+      )
+      void queryClient.invalidateQueries({ queryKey: keys.adminStories(), refetchType: 'none' })
+    },
+  })
+}
+
+export function useRestoreStory() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => restoreStory(id),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.adminStories() })
+    },
+  })
+}
+
+export function useStorySettings() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: updateStorySettings,
+    onSuccess: (settings) => {
+      queryClient.setQueriesData<StoriesPage>({ queryKey: [...keys.adminStories(), 'list'] }, (data) =>
+        data ? { ...data, settings } : data,
+      )
+      void queryClient.invalidateQueries({ queryKey: keys.adminStories() })
+    },
+  })
+}
+
+export function useGroups(
+  filter: MaybeRefOrGetter<GroupFilter>,
+  q: MaybeRefOrGetter<string>,
+  page: MaybeRefOrGetter<number>,
+) {
+  return useQuery({
+    queryKey: computed(() => keys.adminGroupList(toValue(filter), toValue(q), toValue(page))),
+    queryFn: () => fetchGroups(toValue(filter), toValue(q), toValue(page)),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useGroupAction() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: GroupAction }) => actOnGroup(id, action),
+    onSuccess: (group: AdminGroup) => {
+      queryClient.setQueriesData<GroupsPage>({ queryKey: [...keys.adminGroups(), 'list'] }, (data) =>
+        data ? { ...data, data: data.data.map((item) => (item.id === group.id ? group : item)) } : data,
+      )
+      void queryClient.invalidateQueries({ queryKey: keys.adminGroups(), refetchType: 'none' })
+    },
+  })
+}
+
+export function useGroupSettings() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: updateGroupSettings,
+    onSuccess: (settings) => {
+      queryClient.setQueriesData<GroupsPage>({ queryKey: [...keys.adminGroups(), 'list'] }, (data) =>
+        data ? { ...data, settings } : data,
+      )
     },
   })
 }
