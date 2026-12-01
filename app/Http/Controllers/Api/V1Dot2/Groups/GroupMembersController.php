@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api\V1Dot2\Groups;
 
 use App\Jobs\GroupsPipeline\MemberJoinApprovedPipeline;
 use App\Jobs\GroupsPipeline\MemberJoinRejectedPipeline;
+use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\Profile;
 use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,16 +23,28 @@ class GroupMembersController extends GroupsApiController
         $group = $this->readable($id, $user);
 
         $this->validatePage($request, [
-            'role' => 'sometimes|in:all,staff',
+            'role' => 'sometimes|in:all,staff,admin,moderator',
+            'q' => 'sometimes|nullable|string|max:60',
         ]);
 
-        $staff = $request->input('role') === 'staff';
+        $role = $request->input('role', 'all');
+        $roles = match ($role) {
+            'staff' => GroupApiService::MODERATOR_ROLES,
+            'admin' => GroupApiService::ADMIN_ROLES,
+            'moderator' => ['moderator'],
+            default => null,
+        };
+        $q = ltrim(trim((string) $request->input('q', '')), '@');
 
         $page = GroupMember::whereGroupId($group->id)
             ->whereJoinRequest(false)
-            ->when($staff, fn ($q) => $q->whereIn('role', GroupApiService::MODERATOR_ROLES))
+            ->when($roles, fn ($query) => $query->whereIn('role', $roles))
+            ->when($q !== '', fn ($query) => $query->whereIn(
+                'profile_id',
+                Profile::select('id')->where('username', 'like', str_replace(['%', '_'], ['\%', '\_'], $q).'%')
+            ))
             ->orderBy('id')
-            ->cursorPaginate($this->limit($request, $staff ? 40 : 30));
+            ->cursorPaginate($this->limit($request, $roles ? 40 : 30));
 
         $data = collect($page->items())
             ->map(fn (GroupMember $member) => $this->member($member, $member->approved_at ?? $member->created_at))
@@ -87,9 +102,18 @@ class GroupMembersController extends GroupsApiController
 
         if ($approve) {
             MemberJoinApprovedPipeline::dispatchSync($member);
+            GroupNotificationService::notify(
+                (int) $member->profile_id,
+                (int) $user->profile_id,
+                'group:join:approved',
+                (int) $group->id,
+                Group::class
+            );
         } else {
             MemberJoinRejectedPipeline::dispatchSync($member);
         }
+
+        GroupNotificationService::forget('group:join:request', (int) $group->id, Group::class, (int) $member->profile_id);
 
         GroupService::del($group->id);
         GroupService::delSelf($group->id, $member->profile_id);
