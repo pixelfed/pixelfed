@@ -9,6 +9,7 @@ import type {
   ReportAction,
   ReportKind,
   ReportSource,
+  ServerState,
   SignupExpiry,
   SignupMatchType,
   SignupRule,
@@ -102,8 +103,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
     label: 'Content',
     items: [
       { key: 'posts', label: 'Posts', icon: 'image-outline', area: 'posts', route: 'adminPosts' },
-      { key: 'stories', label: 'Stories', icon: 'aperture-outline', area: 'stories', legacy: '/i/admin/stories/list' },
-      { key: 'groups', label: 'Groups', icon: 'people-circle-outline', area: 'groups' },
+      { key: 'stories', label: 'Stories', icon: 'aperture-outline', area: 'stories', route: 'adminStories' },
+      { key: 'groups', label: 'Groups', icon: 'people-circle-outline', area: 'groups', route: 'adminGroups' },
       {
         key: 'hashtags',
         label: 'Hashtags',
@@ -123,15 +124,9 @@ export const ADMIN_NAV: AdminNavSection[] = [
   {
     label: 'Federation',
     items: [
-      { key: 'servers', label: 'Servers', icon: 'earth-outline', area: 'servers', legacy: '/i/admin/instances' },
-      { key: 'delivery', label: 'Delivery', icon: 'paper-plane-outline', area: 'delivery' },
-      {
-        key: 'directory',
-        label: 'Directory',
-        icon: 'compass-outline',
-        area: 'directory',
-        legacy: '/i/admin/directory/home',
-      },
+      { key: 'servers', label: 'Servers', icon: 'earth-outline', area: 'servers', route: 'adminServers' },
+      { key: 'delivery', label: 'Delivery', icon: 'paper-plane-outline', area: 'delivery', route: 'adminDelivery' },
+      { key: 'directory', label: 'Directory', icon: 'compass-outline', area: 'directory', route: 'adminDirectory' },
     ],
   },
   {
@@ -608,4 +603,105 @@ export function applicationInTab(status: ApplicationStatus, application: Pick<Ap
     default:
       return application.state === 'unverified'
   }
+}
+
+const SOFTWARE_NAMES: Record<string, string> = {
+  akkoma: 'Akkoma',
+  bookwyrm: 'BookWyrm',
+  firefish: 'Firefish',
+  friendica: 'Friendica',
+  gotosocial: 'GoToSocial',
+  hometown: 'Hometown',
+  iceshrimp: 'Iceshrimp',
+  lemmy: 'Lemmy',
+  loops: 'Loops',
+  mastodon: 'Mastodon',
+  mbin: 'Mbin',
+  misskey: 'Misskey',
+  peertube: 'PeerTube',
+  pixelfed: 'Pixelfed',
+  pleroma: 'Pleroma',
+  sharkey: 'Sharkey',
+  wordpress: 'WordPress',
+  writefreely: 'WriteFreely',
+}
+
+export function softwareLabel(name: string | null | undefined): string {
+  if (!name) {
+    return 'Unknown'
+  }
+  const key = name.toLowerCase()
+  return SOFTWARE_NAMES[key] ?? key.charAt(0).toUpperCase() + key.slice(1)
+}
+
+const TONES = [
+  'bg-[#e8c9a0]',
+  'bg-[#b8c4bb]',
+  'bg-[#9fb4c7]',
+  'bg-[#c9d3cf]',
+  'bg-[#d6dde3]',
+  'bg-[#f0e6d8]',
+  'bg-[#d2d2d7]',
+]
+
+export function toneFor(name: string): string {
+  let hash = 0
+  for (const char of name) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  }
+  return TONES[hash % TONES.length]
+}
+
+export const SERVER_STATE_DOTS: Record<ServerState, string> = {
+  healthy: 'bg-faint',
+  failing: 'bg-mute',
+  retrying: 'bg-accent',
+  paused: 'bg-accent',
+  stopped: 'bg-like',
+  limited: 'bg-mute',
+  blocked: 'bg-ink',
+}
+
+export function clockTime(input: string | null | undefined): string {
+  if (!input) {
+    return ''
+  }
+  const date = new Date(input)
+  if (!Number.isFinite(date.getTime())) {
+    return ''
+  }
+  const sameDay = new Date().toDateString() === date.toDateString()
+  return sameDay
+    ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+export function serverStateLabel(
+  state: ServerState,
+  delivery: { failures: number; next_attempt_at: string | null },
+): string {
+  switch (state) {
+    case 'paused':
+      return delivery.next_attempt_at ? `Paused, retry at ${clockTime(delivery.next_attempt_at)}` : 'Paused'
+    case 'retrying':
+      return 'Paused, retrying now'
+    case 'stopped':
+      return 'Stopped'
+    case 'failing':
+      return `Failing, ${delivery.failures} in a row`
+    case 'limited':
+      return 'Limited'
+    case 'blocked':
+      return 'Blocked'
+    default:
+      return 'Healthy'
+  }
+}
+
+export function formatSpan(seconds: number): string {
+  if (seconds % 86400 === 0 && seconds >= 172800) {
+    return `${seconds / 86400} days`
+  }
+  const hours = Math.round(seconds / 3600)
+  return hours === 1 ? '1 hour' : `${hours} hours`
 }

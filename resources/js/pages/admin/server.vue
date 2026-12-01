@@ -261,7 +261,6 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     <template v-else>
       <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
         <div class="flex min-w-0 flex-[1_1_420px] items-center gap-4">
-          <span class="size-14 shrink-0 rounded-[16px]" :class="toneFor(data.domain)" aria-hidden="true" />
           <div class="flex min-w-0 flex-col gap-1.5">
             <h1
               class="font-display text-[32px] leading-none font-extrabold tracking-[-0.045em] break-all sm:text-[44px]"

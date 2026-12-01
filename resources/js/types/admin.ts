@@ -796,3 +796,308 @@ export interface RemoteEmojiList {
   total: number
   data: RemoteEmoji[]
 }
+
+export type StoryFilter = 'all' | 'local' | 'remote'
+
+export interface AdminStory {
+  id: string
+  type: 'photo' | 'video'
+  src: string | null
+  local: boolean
+  account: { id: string; acct: string | null; avatar: string | null; user_id: string | null }
+  views: number
+  position: number
+  count: number
+  created_at: string | null
+  expires_at: string | null
+}
+
+export interface StorySettings {
+  enabled: boolean
+  federation: boolean
+  replies: boolean
+  max_video_seconds: number
+  max_per_day: number
+  video_limits: number[]
+}
+
+export interface StoriesPage {
+  data: AdminStory[]
+  meta: AdminPageMeta
+  stats: {
+    live: number
+    accounts: number
+    posted_today: number
+    video_share: number | null
+    views_today: number
+    storage: number
+  }
+  settings: StorySettings
+}
+
+export type GroupFilter = 'all' | 'public' | 'local' | 'private' | 'flagged' | 'reported'
+
+export type GroupAction = 'hide' | 'show' | 'suspend' | 'unsuspend'
+
+export type GroupCreateMode = 'everyone' | 'established' | 'staff' | 'nobody'
+
+export interface AdminGroup {
+  id: string
+  name: string
+  url: string
+  avatar: string | null
+  founder: { acct: string | null; user_id: string | null } | null
+  membership: 'public' | 'local' | 'private'
+  members: number
+  week: number
+  reports: number
+  status: 'active' | 'hidden' | 'suspended'
+  created_at: string | null
+}
+
+export interface GroupSettings {
+  enabled: boolean
+  federation: boolean
+  create_mode: GroupCreateMode
+  create_max: number
+  member_max: number
+  established_days: number
+}
+
+export interface GroupsPage {
+  data: AdminGroup[]
+  meta: AdminPageMeta
+  stats: {
+    total: number
+    week: number
+    active: number
+    interactions: number
+    closed: number
+    closed_share: number
+    reported: number
+  }
+  settings: GroupSettings
+}
+
+export type ServerFilter = 'all' | 'healthy' | 'paused' | 'limited' | 'blocked'
+
+export type ServerState = 'healthy' | 'failing' | 'retrying' | 'paused' | 'stopped' | 'limited' | 'blocked'
+
+export type DeliveryState = 'closed' | 'failing' | 'open' | 'half_open' | 'failed'
+
+export interface ServerDelivery {
+  state: DeliveryState
+  failures: number
+  down_since: string | null
+  next_attempt_at: string | null
+  failed_at: string | null
+}
+
+export interface AdminServer {
+  id: string
+  domain: string
+  software: string | null
+  known: number
+  follows: number
+  last_seen_at: string | null
+  blocked: boolean
+  unlisted: boolean
+  sensitive: boolean
+  state: ServerState
+  delivery: ServerDelivery
+}
+
+export interface BreakerSettings {
+  threshold: number
+  max_backoff: number
+  fail_after_days: number
+}
+
+export interface ServerDetail extends AdminServer {
+  name: string | null
+  url: string
+  notes: string
+  first_seen_at: string | null
+  nodeinfo_at: string | null
+  manually_added: boolean
+  followers: number
+  moderated: number
+  breaker: BreakerSettings
+  last_error: string | null
+}
+
+export interface ServersPage {
+  data: AdminServer[]
+  meta: AdminPageMeta
+  stats: {
+    known: number
+    week: number
+    active: number
+    healthy: number
+    paused: number
+    limited: number
+    blocked: number
+    software: { name: string; count: number }[]
+    software_total: number
+  }
+  backlog: { queue: string; size: number | null; oldest_at: string | null }
+  breaker: BreakerSettings
+}
+
+export interface ServerRestrictions {
+  blocked: boolean
+  unlisted: boolean
+  sensitive: boolean
+}
+
+export interface ServerUpdate extends Partial<ServerRestrictions> {
+  notes?: string | null
+}
+
+export interface BlocklistEntry extends ServerRestrictions {
+  domain: string
+  note: string | null
+  status: 'new' | 'changed' | 'same'
+}
+
+export interface BlocklistPreview {
+  format: 'pixelfed' | 'mastodon' | 'list'
+  total: number
+  skipped: number
+  truncated: boolean
+  counts: { new: number; changed: number; same: number }
+  entries: BlocklistEntry[]
+}
+
+export interface BlocklistImportResult {
+  created: number
+  updated: number
+  skipped: number
+}
+
+export type ModeratedFilter = 'all' | 'blocked' | 'sensitive' | 'unlisted'
+
+export interface ModeratedProfile {
+  id: string
+  url: string | null
+  domain: string | null
+  acct: string | null
+  name: string | null
+  avatar: string | null
+  profile_id: string | null
+  removed: boolean
+  note: string | null
+  blocked: boolean
+  sensitive: boolean
+  unlisted: boolean
+  created_at: string | null
+}
+
+export interface ModeratedProfileRules {
+  blocked: boolean
+  sensitive: boolean
+  unlisted: boolean
+  note?: string | null
+}
+
+export interface ModeratedProfilesPage {
+  data: ModeratedProfile[]
+  meta: AdminPageMeta
+  counts: Record<ModeratedFilter, number>
+}
+
+export type DeliveryReason = 'timeout' | 'refused' | 'dns' | 'tls' | 'gone' | 'server' | 'rejected' | 'other'
+
+export interface DeliverySettings extends BreakerSettings {
+  options: { max_backoff: number[]; fail_after_days: number[] }
+}
+
+export interface PausedServer {
+  id: string
+  domain: string
+  state: DeliveryState
+  failures: number
+  last_error: string | null
+  down_since: string | null
+  next_attempt_at: string | null
+  gives_up_at: string | null
+  failed_at: string | null
+}
+
+export interface DeliveryPage {
+  hour: {
+    steps: { at: string; delivered: number; failed: number }[]
+    delivered: number
+    failed: number
+    reasons: Record<DeliveryReason, number>
+  }
+  backlog: ServersPage['backlog']
+  settings: DeliverySettings
+  paused: PausedServer[]
+  paused_total: number
+  meta: AdminPageMeta
+}
+
+export type DirectoryState = 'not_listed' | 'submitted' | 'pending' | 'listed' | 'updating' | 'removing'
+
+export type DirectorySignups = 'open' | 'approval' | 'closed'
+
+export interface DirectoryListing {
+  summary: string
+  topics: string[]
+  languages: string[]
+  location: string | null
+  contact_email: string | null
+  admin: string | null
+  privacy_pledge: boolean
+  show_users: boolean
+  show_registration: boolean
+  posts: string[]
+}
+
+export interface DirectoryPost {
+  id: string
+  preview: string | null
+  acct: string | null
+  likes: number
+  url: string | null
+}
+
+export interface DirectoryTestimonial {
+  profile_id: string
+  username: string
+  name: string | null
+  avatar: string | null
+  body: string
+}
+
+export interface DirectoryCheck {
+  key: string
+  label: string
+  ok: boolean
+  value: string
+}
+
+export interface DirectoryPage {
+  domain: string
+  version: string
+  listing: DirectoryListing
+  banner: string | null
+  posts: DirectoryPost[]
+  testimonials: DirectoryTestimonial[]
+  options: {
+    topics: string[]
+    max_topics: number
+    max_languages: number
+    min_posts: number
+    max_posts: number
+    max_testimonials: number
+    languages: { code: string; name: string }[]
+    countries: string[]
+    admins: { id: string; username: string; avatar: string | null }[]
+  }
+  facts: { people: number; signups: DirectorySignups; rules: number }
+  checks: DirectoryCheck[]
+  eligible: boolean
+  status: { state: DirectoryState; submitted: boolean; synced_at: string | null }
+}

@@ -301,7 +301,7 @@ onBeforeUnmount(() => {
                 <template v-if="backlog?.size == null">The queue size is not available here</template>
                 <template v-else>
                   {{ backlog.size === 1 ? 'job waiting' : 'jobs waiting' }}
-                  <template v-if="backlogAge"> · oldest {{ backlogAge }}</template>
+                  <template v-if="backlogAge">· oldest {{ backlogAge }}</template>
                 </template>
               </span>
             </div>
@@ -384,7 +384,6 @@ onBeforeUnmount(() => {
               <tr v-for="server in rows" :key="server.id">
                 <td class="border-b border-line px-2 py-2.5">
                   <span class="flex min-w-0 items-center gap-3">
-                    <span class="size-9 shrink-0 rounded-[10px]" :class="toneFor(server.domain)" aria-hidden="true" />
                     <RouterLink
                       :to="{ name: 'adminServer', params: { domain: server.domain } }"
                       class="truncate font-semibold"
