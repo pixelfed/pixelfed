@@ -1,0 +1,361 @@
+<?php
+
+namespace App\Services\Groups;
+
+use App\Models\Group;
+use App\Models\GroupCategory;
+use App\Models\GroupComment;
+use App\Models\GroupHashtag;
+use App\Models\GroupLike;
+use App\Models\GroupMember;
+use App\Models\GroupPostHashtag;
+use App\Services\AccountService;
+use App\Services\GroupService;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+class GroupApiService
+{
+    const CACHE_KEY = 'pf:services:groups:api:';
+
+    const POST_TYPES = ['text', 'photo'];
+
+    const MODERATOR_ROLES = ['founder', 'admin', 'moderator'];
+
+    public static function key(string $name): string
+    {
+        return self::CACHE_KEY.$name;
+    }
+
+    public static function del($id): bool
+    {
+        Cache::forget(self::key('topics:'.$id));
+
+        return Cache::forget(self::key('group:'.$id));
+    }
+
+    public static function membership(Group $group): string
+    {
+        if ($group->is_private) {
+            return 'private';
+        }
+
+        return $group->local_only ? 'local' : 'public';
+    }
+
+    public static function plain(?string $text): ?string
+    {
+        if ($text === null || trim($text) === '') {
+            return null;
+        }
+
+        return html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    public static function categories(): array
+    {
+        return Cache::remember(self::key('categories'), 86400, function () {
+            return GroupCategory::whereActive(true)
+                ->orderBy('order')
+                ->get(['id', 'name', 'slug'])
+                ->map(fn ($category) => [
+                    'id' => (string) $category->id,
+                    'name' => $category->name,
+                    'slug' => $category->slug,
+                ])
+                ->values()
+                ->all();
+        });
+    }
+
+    public static function category($id): ?array
+    {
+        return collect(self::categories())->firstWhere('id', (string) $id);
+    }
+
+    public static function group($id, ?int $pid = null, ?GroupMember $member = null, bool $withMember = false): ?array
+    {
+        $res = Cache::remember(self::key('group:'.$id), 86400, function () use ($id) {
+            $group = Group::whereNull('status')->find($id);
+
+            if (! $group) {
+                return null;
+            }
+
+            $metadata = is_array($group->metadata) ? $group->metadata : [];
+
+            return [
+                'id' => (string) $group->id,
+                'name' => $group->name,
+                'description' => self::plain($group->description),
+                'url' => $group->url(),
+                'avatar' => $metadata['avatar']['url'] ?? null,
+                'header' => $metadata['header']['url'] ?? null,
+                'category_id' => (string) $group->category_id,
+                'membership' => self::membership($group),
+                'member_count' => $group->members()->whereJoinRequest(false)->count(),
+                'discoverable' => (bool) $group->discoverable,
+                'sensitive' => (bool) $group->is_nsfw,
+                'founder_id' => $group->profile_id ? (string) $group->profile_id : null,
+                'created_at' => $group->created_at?->toAtomString(),
+                'last_active_at' => $group->last_active_at?->toAtomString(),
+            ];
+        });
+
+        if (! $res) {
+            return null;
+        }
+
+        $res['category'] = self::category($res['category_id']);
+        $res['founder'] = $res['founder_id'] ? AccountService::get($res['founder_id'], true) : null;
+        unset($res['category_id'], $res['founder_id']);
+
+        if ($pid) {
+            if (! $withMember) {
+                $member = GroupMember::whereGroupId($id)->whereProfileId($pid)->first();
+            }
+            $res['self'] = self::self((int) $id, $pid, $member);
+        } else {
+            $res['self'] = null;
+        }
+
+        return $res;
+    }
+
+    public static function groups(iterable $ids, ?int $pid): array
+    {
+        $ids = collect($ids)->map(fn ($id) => (string) $id)->values();
+
+        $members = $pid && $ids->isNotEmpty()
+            ? GroupMember::whereProfileId($pid)->whereIn('group_id', $ids->all())->get()->keyBy('group_id')
+            : collect();
+
+        return $ids
+            ->map(fn ($id) => self::group($id, $pid, $members->get($id), true))
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    public static function self(int $gid, int $pid, ?GroupMember $member): array
+    {
+        $joined = $member && ! $member->join_request;
+        $role = $joined ? $member->role : null;
+        $limits = $joined ? GroupService::getInteractionLimits($gid, $pid)['limits'] : null;
+
+        return [
+            'is_member' => $joined,
+            'role' => $role,
+            'requested' => (bool) ($member && $member->join_request && ! $member->rejected_at),
+            'rejected' => (bool) ($member && $member->join_request && $member->rejected_at),
+            'can_post' => $joined && (bool) ($limits['can_post'] ?? true),
+            'can_comment' => $joined && (bool) ($limits['can_comment'] ?? true),
+            'can_moderate' => in_array($role, self::MODERATOR_ROLES, true),
+        ];
+    }
+
+    public static function posts(iterable $models, ?int $pid, bool $withGroup = false): array
+    {
+        $models = collect($models)->values();
+        $ids = $models->pluck('id')->all();
+
+        $liked = $pid && $ids
+            ? GroupLike::whereProfileId($pid)->whereIn('status_id', $ids)->pluck('status_id')->map(fn ($id) => (string) $id)->all()
+            : [];
+
+        $latest = $ids
+            ? GroupComment::whereIn('status_id', $ids)
+                ->whereNull('in_reply_to_id')
+                ->selectRaw('max(id) as latest_id')
+                ->groupBy('status_id')
+                ->pluck('latest_id')
+                ->all()
+            : [];
+
+        $comments = $latest
+            ? GroupComment::whereIn('id', $latest)->get()->keyBy('status_id')
+            : collect();
+
+        $groups = $withGroup
+            ? collect(self::groups($models->pluck('group_id')->unique(), null))->keyBy('id')
+            : collect();
+
+        return $models
+            ->map(function ($gp) use ($liked, $comments, $groups, $pid, $withGroup) {
+                $post = self::post($gp->group_id, $gp->id, $pid, in_array((string) $gp->id, $liked, true));
+
+                if (! $post) {
+                    return null;
+                }
+
+                $comment = $comments->get($gp->id);
+                $post['latest_comment'] = $comment ? self::comment($comment, false) : null;
+
+                if ($withGroup) {
+                    $group = $groups->get((string) $gp->group_id);
+                    $post['group'] = $group ? self::groupSummary($group) : null;
+                }
+
+                return $post;
+            })
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    public static function post($gid, $id, ?int $pid, ?bool $liked = null): ?array
+    {
+        $status = GroupPostService::get($gid, $id);
+
+        if (! $status || ! in_array($status['pf_type'] ?? null, self::POST_TYPES, true)) {
+            return null;
+        }
+
+        $account = AccountService::get($status['account']['id'] ?? null, true);
+
+        if (! $account) {
+            return null;
+        }
+
+        if ($liked === null) {
+            $liked = $pid ? GroupLike::whereProfileId($pid)->whereStatusId($id)->exists() : false;
+        }
+
+        return [
+            'id' => (string) $status['id'],
+            'group_id' => (string) $gid,
+            'url' => $status['url'],
+            'type' => $status['pf_type'],
+            'content_text' => self::plain($status['content_text'] ?? null) ?? '',
+            'created_at' => $status['created_at'],
+            'sensitive' => (bool) ($status['sensitive'] ?? false),
+            'spoiler_text' => $status['spoiler_text'] ?? '',
+            'media_attachments' => $status['media_attachments'] ?? [],
+            'favourites_count' => (int) ($status['favourites_count'] ?? 0),
+            'favourited' => $liked,
+            'reply_count' => (int) ($status['reply_count'] ?? 0),
+            'comments_disabled' => (bool) ($status['comments_disabled'] ?? false),
+            'account' => $account,
+        ];
+    }
+
+    public static function comments(iterable $models, ?int $pid): array
+    {
+        $models = collect($models)->values();
+        $ids = $models->pluck('id')->all();
+
+        $liked = $pid && $ids
+            ? GroupLike::whereProfileId($pid)->whereIn('comment_id', $ids)->pluck('comment_id')->map(fn ($id) => (string) $id)->all()
+            : [];
+
+        return $models
+            ->map(fn ($comment) => self::comment($comment, in_array((string) $comment->id, $liked, true)))
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    public static function comment(GroupComment $comment, bool $liked): ?array
+    {
+        $account = AccountService::get($comment->profile_id, true);
+
+        if (! $account) {
+            return null;
+        }
+
+        return [
+            'id' => (string) $comment->id,
+            'post_id' => (string) $comment->status_id,
+            'in_reply_to_id' => $comment->in_reply_to_id ? (string) $comment->in_reply_to_id : null,
+            'content_text' => self::plain($comment->caption) ?? '',
+            'created_at' => $comment->created_at?->toAtomString(),
+            'favourites_count' => (int) $comment->likes_count,
+            'favourited' => $liked,
+            'reply_count' => (int) $comment->replies_count,
+            'account' => $account,
+        ];
+    }
+
+    public static function groupSummary(array $group): array
+    {
+        return [
+            'id' => $group['id'],
+            'name' => $group['name'],
+            'url' => $group['url'],
+            'avatar' => $group['avatar'],
+            'membership' => $group['membership'],
+        ];
+    }
+
+    public static function topics($gid): array
+    {
+        return Cache::remember(self::key('topics:'.$gid), 600, function () use ($gid) {
+            $counts = GroupPostHashtag::whereGroupId($gid)
+                ->groupBy('hashtag_id')
+                ->orderByDesc('total')
+                ->limit(20)
+                ->get(['hashtag_id', DB::raw('count(*) as total')]);
+
+            $names = GroupHashtag::whereIn('id', $counts->pluck('hashtag_id')->all())
+                ->whereBanned(false)
+                ->pluck('name', 'id');
+
+            return $counts
+                ->filter(fn ($row) => $names->has($row->hashtag_id))
+                ->map(fn ($row) => [
+                    'name' => $names->get($row->hashtag_id),
+                    'count' => (int) $row->getAttribute('total'),
+                ])
+                ->values()
+                ->all();
+        });
+    }
+
+    public static function memberPreview($gid, int $pid): array
+    {
+        $followed = GroupMember::whereGroupId($gid)
+            ->whereJoinRequest(false)
+            ->where('group_members.profile_id', '!=', $pid)
+            ->join('followers', 'followers.following_id', '=', 'group_members.profile_id')
+            ->where('followers.profile_id', $pid);
+
+        $followedCount = (clone $followed)->count();
+        $ids = (clone $followed)
+            ->orderByDesc('group_members.id')
+            ->limit(5)
+            ->pluck('group_members.profile_id')
+            ->map(fn ($id) => (int) $id);
+
+        if ($ids->count() < 5) {
+            $ids = $ids->merge(
+                GroupMember::whereGroupId($gid)
+                    ->whereJoinRequest(false)
+                    ->whereNotIn('profile_id', $ids->merge([$pid])->all())
+                    ->orderByDesc('id')
+                    ->limit(5 - $ids->count())
+                    ->pluck('profile_id')
+            );
+        }
+
+        return [
+            'accounts' => $ids
+                ->map(fn ($id) => AccountService::get($id, true))
+                ->filter()
+                ->values()
+                ->all(),
+            'followed_count' => $followedCount,
+        ];
+    }
+
+    public static function forgetPost($gid, $id): void
+    {
+        GroupPostService::del($gid, $id);
+    }
+
+    public static function touch(Group $group): void
+    {
+        $group->last_active_at = now();
+        $group->saveQuietly();
+        self::del($group->id);
+    }
+}
