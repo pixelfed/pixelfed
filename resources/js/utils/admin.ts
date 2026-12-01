@@ -101,7 +101,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
   {
     label: 'Content',
     items: [
-      { key: 'posts', label: 'Posts', icon: 'image-outline', area: 'posts', legacy: '/i/admin/statuses/list' },
+      { key: 'posts', label: 'Posts', icon: 'image-outline', area: 'posts', route: 'adminPosts' },
       { key: 'stories', label: 'Stories', icon: 'aperture-outline', area: 'stories', legacy: '/i/admin/stories/list' },
       { key: 'groups', label: 'Groups', icon: 'people-circle-outline', area: 'groups' },
       {
@@ -109,14 +109,14 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: 'Hashtags',
         icon: 'pricetag-outline',
         area: 'hashtags',
-        legacy: '/i/admin/hashtags/home',
+        route: 'adminHashtags',
       },
       {
         key: 'emoji',
         label: 'Custom emoji',
         icon: 'happy-outline',
         area: 'emoji',
-        legacy: '/i/admin/custom-emoji/home',
+        route: 'adminEmoji',
       },
     ],
   },
