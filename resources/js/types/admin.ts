@@ -678,3 +678,121 @@ export interface SignupImportResult {
   broad: string[]
   dry_run: boolean
 }
+
+export type PostFilter = 'all' | 'local' | 'remote' | 'photos' | 'videos' | 'sensitive'
+
+export type PostAction = 'cw' | 'uncw' | 'delete'
+
+export interface AdminPostTile {
+  id: string
+  preview: string | null
+  blurhash: string | null
+  media_count: number
+  video: boolean
+  sensitive: boolean
+  local: boolean
+  acct: string | null
+}
+
+export interface AdminPostDetail {
+  id: string
+  url: string | null
+  text: string | null
+  spoiler_text: string
+  sensitive: boolean
+  visibility: string
+  created_at: string | null
+  media: AdminStatusMedia[]
+  video: boolean
+  local: boolean
+  server: string | null
+  account: AdminAccount | null
+  user_id: string | null
+  likes: number
+  comments: number
+  shares: number
+  reports: number
+  protected: string | null
+}
+
+export interface PostsStats {
+  local: number
+  today: number
+  remote: number | null
+  sensitive_share: number | null
+  caption_days: number
+}
+
+export interface PostsPage {
+  data: AdminPostTile[]
+  meta: { next_max_id: string | null; search: { kind: string; text: string } | null }
+  stats: PostsStats
+}
+
+export type HashtagFilter = 'all' | 'trending' | 'kept' | 'sensitive' | 'hidden'
+
+export type HashtagSort = 'posts' | 'newest' | 'name'
+
+export interface AdminHashtag {
+  id: string
+  name: string
+  slug: string
+  url: string
+  posts: number
+  week: number[]
+  created_at: string | null
+  can_trend: boolean
+  can_search: boolean
+  is_nsfw: boolean
+  is_banned: boolean
+}
+
+export interface HashtagsPage {
+  data: AdminHashtag[]
+  meta: AdminPageMeta
+  stats: { total: number; week: number; kept: number; sensitive: number; hidden: number }
+  trending: { id: string; name: string; posts: number; url: string }[]
+}
+
+export type HashtagFlags = Partial<Pick<AdminHashtag, 'can_trend' | 'can_search' | 'is_nsfw' | 'is_banned'>>
+
+export type EmojiFilter = 'all' | 'hidden' | 'remote'
+
+export interface AdminEmoji {
+  id: string
+  shortcode: string
+  url: string | null
+  local: boolean
+  domain: string | null
+  enabled: boolean
+  category: { id: string; name: string } | null
+  copied_from: string | null
+  created_at: string | null
+}
+
+export interface EmojiCategory {
+  id: string
+  name: string
+  count: number
+}
+
+export interface EmojiPage {
+  data: AdminEmoji[]
+  meta: AdminPageMeta
+  stats: { local: number; hidden: number; remote: number; servers: number }
+  categories: EmojiCategory[]
+  settings: { enabled: boolean; can_toggle: boolean; max_size: number; types: string[] }
+}
+
+export interface RemoteEmoji {
+  shortcode: string
+  url: string
+  category: string | null
+  exists: boolean
+}
+
+export interface RemoteEmojiList {
+  domain: string
+  total: number
+  data: RemoteEmoji[]
+}
