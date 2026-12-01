@@ -45,6 +45,7 @@ export interface RichSource {
   text?: string | null
   mentions?: RichMention[] | null
   tags?: RichTag[] | null
+  tagRoute?: ((name: string) => RouteLocationRaw) | null
 }
 
 interface Gap {
@@ -420,7 +421,7 @@ function trimUrl(raw: string): string {
   return url
 }
 
-function linkifyLine(line: string, out: Draft[]) {
+function linkifyLine(line: string, out: Draft[], source: RichSource) {
   let cursor = 0
 
   for (const match of line.matchAll(TEXT_PATTERN)) {
@@ -450,7 +451,7 @@ function linkifyLine(line: string, out: Draft[]) {
         }
       }
     } else if (match[3] && !/^\d+$/.test(match[3])) {
-      node = { type: 'link', kind: 'hashtag', text: token, to: tagRoute(match[3]) }
+      node = { type: 'link', kind: 'hashtag', text: token, to: (source.tagRoute ?? tagRoute)(match[3]) }
     }
 
     if (!node) {
@@ -468,13 +469,13 @@ function linkifyLine(line: string, out: Draft[]) {
   }
 }
 
-export function parseText(text: string): RichNode[] {
+export function parseText(text: string, source: RichSource = {}): RichNode[] {
   const drafts: Draft[] = []
   text.split(/\r?\n/).forEach((line, index) => {
     if (index > 0) {
       drafts.push({ type: 'break' })
     }
-    linkifyLine(line.replace(/[^\S\n]+/g, ' '), drafts)
+    linkifyLine(line.replace(/[^\S\n]+/g, ' '), drafts, source)
   })
   return finish(drafts)
 }
@@ -485,7 +486,7 @@ export function parseRich(source: RichSource): RichNode[] {
     return parseHtml(html, source)
   }
   const text = source.text?.trim()
-  return text ? parseText(text) : []
+  return text ? parseText(text, source) : []
 }
 
 export function richLength(nodes: RichNode[]): number {
