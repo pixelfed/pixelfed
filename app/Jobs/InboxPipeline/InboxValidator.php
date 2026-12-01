@@ -9,6 +9,7 @@ use App\Services\ActorKeyService;
 use App\Services\BlockSyncService;
 use App\Services\DeliveryHostService;
 use App\Services\FollowersSyncService;
+use App\Services\InstanceService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
 use App\Util\ActivityPub\Signatures\SignatureNegotiator;
@@ -94,6 +95,8 @@ class InboxValidator implements ShouldQueue
             BlockSyncService::handleInboundHeaders($headers);
 
             DeliveryHostService::recordInbound($payload['actor'] ?? null);
+
+            InstanceService::seen($payload['actor'] ?? null);
 
             if (isset($payload['type']) && in_array($payload['type'], ['Follow', 'Accept'])) {
                 ActivityHandler::dispatch($headers, $profile, $payload)->onQueue('follow');
