@@ -117,7 +117,7 @@ class GroupsTopicController extends Controller
 
     public function showTopicFeed(Request $request, $gid, $tag): View
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
 
         Group::whereNull('status')->findOrFail($gid);

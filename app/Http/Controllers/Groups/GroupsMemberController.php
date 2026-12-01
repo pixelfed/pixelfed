@@ -93,6 +93,7 @@ class GroupsMemberController extends Controller
             ->firstOrFail();
 
         if ($action == 'approve') {
+            abort_if(GroupService::isFull($group), 422, 'This group has reached the member limit on this server.');
             MemberJoinApprovedPipeline::dispatch($member)->onQueue('groups');
         } elseif ($action == 'reject') {
             MemberJoinRejectedPipeline::dispatch($member)->onQueue('groups');
