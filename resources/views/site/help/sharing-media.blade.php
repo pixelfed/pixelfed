@@ -1,12 +1,12 @@
 @extends('layouts.docs')
 
 @php
-    $types = collect(explode(',', (string) config_cache('pixelfed.media_types')))
-        ->map(fn ($type) => strtoupper(trim(\Illuminate\Support\Str::after($type, '/'))))
-        ->filter()
-        ->unique()
-        ->values();
-    $maxSize = (int) config_cache('pixelfed.max_photo_size');
+$types = collect(explode(',', (string) config_cache('pixelfed.media_types')))
+->map(fn ($type) => strtoupper(trim(\Illuminate\Support\Str::after($type, '/'))))
+->filter()
+->unique()
+->values();
+$maxSize = (int) config_cache('pixelfed.max_photo_size');
 @endphp
 
 @section('title', __('helpcenter.sharingMedia'))
@@ -40,7 +40,11 @@
     </details>
     <details>
         <summary>What can I upload?</summary>
-        <p>This server accepts {{ $types->join(', ', ' and ') }} files@if ($maxSize > 0) up to {{ $maxSize >= 1024 ? round($maxSize / 1024).' MB' : $maxSize.' KB' }} each@endif.</p>
+        <p>This server accepts {{ $types->join(', ', ' and ') }} files
+            @if ($maxSize > 0) up to {{ $maxSize >= 1024 ? round($maxSize / 1024).' MB' : $maxSize.' KB' }} each
+            @endif
+            .
+        </p>
     </details>
     <details>
         <summary>Who can see my post?</summary>
