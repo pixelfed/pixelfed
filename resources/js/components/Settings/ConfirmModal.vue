@@ -18,6 +18,7 @@ const props = withDefaults(
     passwordLabel?: string
     acknowledge?: string
     disabled?: boolean
+    cancelLabel?: string
   }>(),
   {
     body: '',
@@ -29,6 +30,7 @@ const props = withDefaults(
     passwordLabel: 'Password',
     acknowledge: '',
     disabled: false,
+    cancelLabel: 'Cancel',
   },
 )
 
@@ -85,7 +87,7 @@ function submit() {
 
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
         <span v-if="error" class="mr-auto text-caption text-like" role="alert">{{ error }}</span>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
+        <button v-if="cancelLabel" type="button" :class="secondaryButton" @click="emit('close')">{{ cancelLabel }}</button>
         <button type="submit" :class="tone === 'danger' ? dangerButton : primaryButton" :disabled="!canConfirm">
           {{ pending ? pendingLabel || confirmLabel : confirmLabel }}
         </button>

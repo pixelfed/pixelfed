@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
+import { keys } from '@/api/keys'
+import { fetchAccountSettings } from '@/api/settings'
 import type { SettingsPageKey } from '@/types/settings'
 
 const props = defineProps<{
@@ -26,6 +29,23 @@ const SECTIONS: { label: SettingsPageKey; to: RouteLocationRaw }[] = [
   { label: 'Export', to: { name: 'settingsExport' } },
 ]
 
+const account = useQuery({
+  queryKey: keys.settings('account'),
+  queryFn: fetchAccountSettings,
+  staleTime: 60_000,
+})
+
+const sections = computed(() => {
+  const extra: { label: SettingsPageKey; to: RouteLocationRaw }[] = []
+  if (account.data.value?.parental_controls || props.page === 'Parental controls') {
+    extra.push({ label: 'Parental controls', to: { name: 'settingsParental' } })
+  }
+  if (account.data.value?.developers || props.page === 'Developers') {
+    extra.push({ label: 'Developers', to: { name: 'settingsDevelopers' } })
+  }
+  return [...SECTIONS, ...extra]
+})
+
 const chips = ref<HTMLElement | null>(null)
 
 onMounted(async () => {
@@ -48,7 +68,7 @@ const chip = 'flex h-touch shrink-0 items-center rounded-full px-[18px] text-[15
     class="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0"
   >
     <RouterLink
-      v-for="section in SECTIONS"
+      v-for="section in sections"
       :key="section.label"
       :to="section.to"
       :aria-current="page === section.label ? 'page' : undefined"
@@ -61,7 +81,7 @@ const chip = 'flex h-touch shrink-0 items-center rounded-full px-[18px] text-[15
   <nav v-else aria-label="Settings" class="flex w-full shrink-0 flex-col gap-0.5 pb-6 md:sticky md:top-0 md:w-[220px]">
     <h1 class="flex h-16 items-center px-3 font-display text-title">Settings</h1>
     <RouterLink
-      v-for="section in SECTIONS"
+      v-for="section in sections"
       :key="section.label"
       :to="section.to"
       :aria-current="page === section.label ? 'page' : undefined"
