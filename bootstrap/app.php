@@ -29,6 +29,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Http\Middleware\ValidatePostSize;
+use Illuminate\Foundation\ViteManifestNotFoundException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Middleware\HandleCors;
@@ -199,6 +200,20 @@ return Application::configure(basePath: dirname(__DIR__))
             return redirect()->route('login')->withErrors([
                 'login' => __('Your sign-in session expired. Please sign in again.'),
             ]);
+        });
+
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if ($request->expectsJson()) {
+                return null;
+            }
+
+            for ($cause = $e; $cause; $cause = $cause->getPrevious()) {
+                if ($cause instanceof ViteManifestNotFoundException) {
+                    return response()->view('errors.build-missing', [], 503);
+                }
+            }
+
+            return null;
         });
 
         $exceptions->render(function (Throwable $e, $request) {
