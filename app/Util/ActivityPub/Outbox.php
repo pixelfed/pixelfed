@@ -15,7 +15,7 @@ class Outbox
         abort_if(! config('federation.activitypub.outbox'), 404);
 
         if ($profile->status != null) {
-            return ProfileController::accountCheck($profile);
+            ProfileController::accountCheck($profile);
         }
 
         if ($profile->is_private) {
