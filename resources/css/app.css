@@ -1,5 +1,6 @@
 @import "tailwindcss" source("../js");
 @import "./theme.css";
+@import "./prose.css" layer(components);
 @source "../views/webui.blade.php";
 
 @custom-variant rail (&:where([data-layout=rail], [data-layout=rail] *));
