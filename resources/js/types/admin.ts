@@ -150,6 +150,11 @@ export interface AdminSearchResults {
     software: string | null
     user_count: number | null
   }[]
+  networks?: {
+    asn: number
+    label: string | null
+    signups: number
+  }[]
 }
 
 export interface AdminPageMeta {
@@ -461,9 +466,81 @@ export interface AdminUserRow {
   network: AdminNetwork | null
 }
 
+export interface UserListParams {
+  filter: UserFilter
+  q: string
+  page: number
+  network?: string
+  country?: string
+}
+
+export interface UserNetworkFilters {
+  network: { asn: number; label: string | null } | null
+  country: { code: string; name: string | null } | null
+}
+
+export type NetworkRange = '7' | '30' | '90' | 'all'
+
+export interface NetworkRuleState {
+  id: string
+  status: SignupRuleStatus
+  block_logins: boolean
+}
+
+export interface AdminNetworkInfo {
+  asn: number
+  name: string | null
+  org: string | null
+  label: string | null
+  domain: string | null
+  country_code: string | null
+}
+
+export interface AdminNetworkRow extends AdminNetworkInfo {
+  total: number
+  active: number
+  removed: number
+  last_signup_at: string | null
+  rule: NetworkRuleState | null
+}
+
+export interface NetworksPage {
+  data: AdminNetworkRow[]
+  meta: AdminPageMeta & { total: number }
+  summary: { range: NetworkRange; signups: number; unknown: number; networks: number; ip_data: boolean }
+  can: { block: boolean }
+}
+
+export interface NetworkCountry {
+  code: string
+  name: string | null
+  total: number
+}
+
+export interface AdminNetworkDetail extends AdminNetworkInfo {
+  country: { code: string; name: string } | null
+  known: boolean
+  signups: {
+    total: number
+    active: number
+    removed: number
+    week: number
+    month: number
+    first_at: string | null
+    last_at: string | null
+  }
+  series: { date: string; count: number }[]
+  stopped: { signups: number; logins: number }
+  countries: NetworkCountry[]
+  rule: SignupRule | NetworkRuleState | null
+  ip_data: boolean
+  can: { block: boolean }
+}
+
 export interface UsersPage {
   data: AdminUserRow[]
   meta: AdminPageMeta & { total: number }
+  filters?: UserNetworkFilters
   stats: {
     total: number
     new_today: number
@@ -495,7 +572,14 @@ export interface AdminUserDetail extends AdminUserRow {
   email_verified_at: string | null
   two_factor: boolean
   stats: { posts: number; followers: number; following: number; reports: number }
-  signup: { ip: string | null; country: string | null; network: string | null; source: string }
+  signup: {
+    ip: string | null
+    country: string | null
+    country_code?: string | null
+    network: string | null
+    asn?: number | null
+    source: string
+  }
   similar: { asn: number; week: number; held: number } | null
   posts_preview: {
     id: string
