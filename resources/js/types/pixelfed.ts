@@ -147,6 +147,7 @@ export interface Tag {
   url: string
   following: boolean
   count?: number
+  public?: boolean
 }
 
 export type CollectionVisibility = 'public' | 'private' | 'draft'
@@ -260,4 +261,20 @@ export interface SiteConfig {
   }
   show_legal_notice_link?: boolean
   [key: string]: any
+}
+
+export interface NewsroomPost {
+  id: string
+  title: string
+  slug: string
+  summary: string
+  category: string | null
+  header_photo_url: string | null
+  path: string
+  url: string
+  has_body: boolean
+  auth_only: boolean
+  published_at: string | null
+  updated_at: string | null
+  body?: string
 }
