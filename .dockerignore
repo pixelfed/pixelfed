@@ -16,6 +16,8 @@ redis-data/
 # Packages
 node_modules/
 vendor/
+public/build/
+public/hot
 .ddev/
 #Files
 .gitignore
