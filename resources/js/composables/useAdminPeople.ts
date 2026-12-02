@@ -4,6 +4,9 @@ import {
   actOnUser,
   addUserNote,
   bulkUsers,
+  fetchNetwork,
+  fetchNetworkCountries,
+  fetchNetworks,
   fetchUser,
   fetchUsers,
   messageUser,
@@ -16,10 +19,11 @@ import type {
   AdminUserDetail,
   MemberCapability,
   MemberRoleSlug,
+  NetworkRange,
   StaffRoles,
   UserAction,
   UserBulkAction,
-  UserFilter,
+  UserListParams,
 } from '@/types/admin'
 
 function useInvalidatePeople() {
@@ -34,17 +38,59 @@ function useInvalidatePeople() {
     ])
 }
 
-export function useAdminUsers(
-  filter: MaybeRefOrGetter<UserFilter>,
-  q: MaybeRefOrGetter<string>,
-  page: MaybeRefOrGetter<number>,
-  enabled: MaybeRefOrGetter<boolean> = true,
-) {
+export function useAdminUsers(params: MaybeRefOrGetter<UserListParams>, enabled: MaybeRefOrGetter<boolean> = true) {
+  const current = computed(() => toValue(params))
+
   return useQuery({
-    queryKey: computed(() => keys.adminUserList(toValue(filter), toValue(q), toValue(page))),
-    queryFn: () => fetchUsers(toValue(filter), toValue(q), toValue(page)),
+    queryKey: computed(() =>
+      keys.adminUserList(
+        current.value.filter,
+        current.value.q,
+        current.value.page,
+        current.value.network ?? '',
+        current.value.country ?? '',
+      ),
+    ),
+    queryFn: () => fetchUsers(current.value),
     enabled: computed(() => toValue(enabled)),
     staleTime: 15_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useAdminNetworks(
+  params: MaybeRefOrGetter<{ range: NetworkRange; q: string; page: number; limit?: number }>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  const current = computed(() => toValue(params))
+
+  return useQuery({
+    queryKey: computed(() =>
+      keys.adminNetworkList(current.value.range, current.value.q, current.value.page, current.value.limit ?? 25),
+    ),
+    queryFn: () => fetchNetworks(current.value),
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useAdminNetwork(asn: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.adminNetwork(toValue(asn))),
+    queryFn: () => fetchNetwork(toValue(asn)),
+    enabled: computed(() => !!toValue(asn)),
+    staleTime: 15_000,
+    retry: false,
+  })
+}
+
+export function useNetworkCountries(q: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: computed(() => keys.adminNetworkCountries(toValue(q))),
+    queryFn: () => fetchNetworkCountries(toValue(q)),
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 60_000,
     placeholderData: keepPreviousData,
   })
 }
