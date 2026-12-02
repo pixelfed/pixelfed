@@ -53,7 +53,9 @@ use App\Http\Controllers\Api\V1Dot2\Groups\GroupNotificationsController as Group
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupPostsController as GroupPostsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupReportsController as GroupReportsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupsController as GroupsV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\NewsroomController as NewsroomPublicController;
 use App\Http\Controllers\Api\V1Dot2\PortfolioController as PortfolioApiController;
+use App\Http\Controllers\Api\V1Dot2\PublicContentController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccessibilityController as SettingsAccessibilityController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccountController as SettingsAccountController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AliasesController as SettingsAliasesController;
@@ -674,6 +676,18 @@ Route::prefix('api')->group(function () use ($middleware) {
         });
 
         Route::get('site/pages/{page}', [SitePagesController::class, 'show'])->where('page', 'terms|privacy|community-guidelines|legal-notice');
+
+        Route::get('newsroom', [NewsroomPublicController::class, 'index']);
+        Route::get('newsroom/{year}/{month}/{slug}', [NewsroomPublicController::class, 'show'])->whereNumber(['year', 'month']);
+
+        Route::prefix('public')->group(function () {
+            Route::get('landing', [PublicContentController::class, 'landing']);
+            Route::get('accounts/{id}/statuses', [PublicContentController::class, 'accountStatuses'])->whereNumber('id');
+            Route::get('statuses/{id}', [PublicContentController::class, 'status'])->whereNumber('id');
+            Route::get('statuses/{id}/context', [PublicContentController::class, 'context'])->whereNumber('id');
+            Route::get('tags/{name}', [PublicContentController::class, 'tag']);
+            Route::get('tags/{name}/statuses', [PublicContentController::class, 'tagStatuses']);
+        });
 
         Route::prefix('settings')->middleware($middleware)->group(function () {
             Route::get('account', [SettingsAccountController::class, 'show']);
