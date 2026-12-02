@@ -165,7 +165,7 @@ const heading = 'font-display text-[28px] leading-[1.15] font-bold tracking-[-0.
         <RichText v-if="summary" :text="summary" class="max-w-[36ch] text-[19px] leading-[1.4] text-pretty text-mute" />
         <div v-if="!user" class="flex flex-wrap justify-center gap-2 pt-1">
           <a v-if="canRegister" href="/register" :class="primary">Create account</a>
-          <RouterLink :to="{ name: 'login' }" :class="canRegister ? secondary : primary">Log in</RouterLink>
+          <a href="/login" :class="canRegister ? secondary : primary">Log in</a>
         </div>
         <dl v-if="stats.length" class="flex flex-wrap justify-center gap-x-10 gap-y-3 pt-2">
           <div v-for="stat in stats" :key="stat.key" class="flex flex-col items-center">

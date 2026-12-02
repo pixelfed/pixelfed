@@ -16,6 +16,8 @@ export type SettingsPageKey =
   | 'Applications'
   | 'Import'
   | 'Export'
+  | 'Parental controls'
+  | 'Developers'
 
 export type InteractionPolicy = 'everyone' | 'followers' | 'nobody'
 
@@ -39,6 +41,9 @@ export interface AccountSettings {
   aliases_enabled: boolean
   migration_enabled: boolean
   can_delete: boolean
+  parental_controls?: boolean
+  developers?: boolean
+  personal_tokens?: boolean
 }
 
 export interface EmailSettings {
@@ -244,4 +249,71 @@ export interface FollowedTag {
   name: string
   url: string
   following: boolean
+}
+
+export type ChildPermission =
+  | 'post'
+  | 'comment'
+  | 'like'
+  | 'share'
+  | 'follow'
+  | 'bookmark'
+  | 'story'
+  | 'collection'
+  | 'discovery_feeds'
+  | 'dms'
+  | 'federation'
+  | 'hide_network'
+  | 'private'
+  | 'hide_cw'
+
+export type ChildPermissions = Record<ChildPermission, boolean>
+
+export interface ChildAccountSummary {
+  id: string
+  username: string
+  acct: string
+  display_name: string
+  avatar: string | null
+  url: string | null
+}
+
+export interface ManagedChild {
+  id: string
+  email: string
+  status: 'invited' | 'joined' | 'active'
+  account: ChildAccountSummary | null
+  permissions: ChildPermissions
+  invited_at: string | null
+  updated_at: string | null
+}
+
+export interface ParentalControlsOverview {
+  limit: number
+  can_add: boolean
+  defaults: ChildPermissions
+  children: ManagedChild[]
+}
+
+export interface OAuthClient {
+  id: string
+  name: string
+  redirect_uris: string[]
+  hold: 'review' | 'revoked' | null
+  created_at: string | null
+  plain_secret?: string | null
+}
+
+export interface OAuthScope {
+  id: string
+  description: string
+}
+
+export interface PersonalAccessToken {
+  id: string
+  name: string
+  scopes: string[]
+  revoked: boolean
+  created_at: string | null
+  expires_at: string | null
 }

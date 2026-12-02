@@ -11,6 +11,7 @@ import { useRelationship } from '@/composables/useFollow'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
+import { loginUrl } from '@/lib/auth'
 
 const props = defineProps<{
   username: string
@@ -95,9 +96,7 @@ useInfiniteScroll(sentinel, () => {
         </div>
 
         <p v-else-if="needsLogin" class="py-10 text-center text-mute">
-          <RouterLink :to="{ name: 'login', query: { next: $route.fullPath } }" class="font-semibold text-accent">
-            Log in
-          </RouterLink>
+          <a :href="loginUrl($route.fullPath)" class="font-semibold text-accent">Log in</a>
           to see posts.
         </p>
 
