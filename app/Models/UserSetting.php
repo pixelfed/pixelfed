@@ -84,4 +84,9 @@ class UserSetting extends Model
             'other' => 'json',
         ];
     }
+
+    public static function reblogsEnabled(mixed $other): bool
+    {
+        return (bool) data_get(is_array($other) ? $other : [], 'enable_reblogs', true);
+    }
 }
