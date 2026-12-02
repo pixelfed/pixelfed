@@ -51,19 +51,19 @@
   list-style-type: decimal;
 }
 
-.prose-doc ol[type='a'] {
+.prose-doc ol[type="a"] {
   list-style-type: lower-alpha;
 }
 
-.prose-doc ol[type='A' s] {
+.prose-doc ol[type="A" s] {
   list-style-type: upper-alpha;
 }
 
-.prose-doc ol[type='i'] {
+.prose-doc ol[type="i"] {
   list-style-type: lower-roman;
 }
 
-.prose-doc ol[type='I' s] {
+.prose-doc ol[type="I" s] {
   list-style-type: upper-roman;
 }
 
@@ -174,7 +174,7 @@
 }
 
 .prose-doc summary::after {
-  content: '';
+  content: "";
   flex-shrink: 0;
   width: 0.5rem;
   height: 0.5rem;

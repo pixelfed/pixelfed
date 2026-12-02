@@ -44,7 +44,9 @@ function submit() {
 
     <label class="flex flex-col gap-2">
       <span class="text-small font-semibold text-mute">
-        Type <strong class="text-ink">{{ group.name }}</strong> to confirm
+        Type
+        <strong class="text-ink">{{ group.name }}</strong>
+        to confirm
       </span>
       <input v-model="typed" type="text" autocomplete="off" :class="inputClass" />
     </label>

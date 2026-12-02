@@ -261,9 +261,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                   : 'None'
             }}
           </span>
-          <span class="text-small" :class="workersBad ? 'font-semibold text-like' : 'text-ink-soft'">{{
-            workersLine
-          }}</span>
+          <span class="text-small" :class="workersBad ? 'font-semibold text-like' : 'text-ink-soft'">
+            {{ workersLine }}
+          </span>
         </section>
       </template>
       <template v-else>
@@ -388,7 +388,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             </span>
             <span class="text-caption whitespace-nowrap text-mute">
               {{ job.queue }}
-              <template v-if="job.attempts"> · {{ pluralize(job.attempts, 'try', 'tries') }}</template>
+              <template v-if="job.attempts">· {{ pluralize(job.attempts, 'try', 'tries') }}</template>
               · {{ timeAgo(job.failed_at) }}
             </span>
             <button

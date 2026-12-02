@@ -88,7 +88,8 @@ const small = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14p
             <span class="mt-1 flex items-center gap-1.5 text-small text-ink-soft">
               <Avatar :src="invite.account.avatar" :name="invite.account.username" :size="18" />
               <span class="truncate">
-                <strong class="font-semibold">{{ invite.account.acct }}</strong> invited you
+                <strong class="font-semibold">{{ invite.account.acct }}</strong>
+                invited you
                 {{ timeAgo(invite.created_at, 'short') }}
               </span>
             </span>

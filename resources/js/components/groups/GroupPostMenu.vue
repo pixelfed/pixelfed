@@ -79,9 +79,9 @@ function onDelete() {
       />
     </template>
 
-    <DropdownItem v-if="!detail" icon="open-outline" :to="groupPostRoute(post.group_id, post.id)"
-      >Go to post</DropdownItem
-    >
+    <DropdownItem v-if="!detail" icon="open-outline" :to="groupPostRoute(post.group_id, post.id)">
+      Go to post
+    </DropdownItem>
     <DropdownItem icon="person-outline" :to="profileRoute">View profile</DropdownItem>
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}

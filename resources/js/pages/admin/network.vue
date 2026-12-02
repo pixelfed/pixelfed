@@ -367,8 +367,8 @@ watch(asn, () => {
                   <span class="flex min-w-0 flex-1 flex-col leading-tight">
                     <span class="truncate font-semibold">{{ row.display_name || row.username }}</span>
                     <span class="truncate text-small text-mute">
-                      @{{ row.username
-                      }}<template v-if="row.created_at"> · joined {{ timeAgo(row.created_at) }}</template>
+                      @{{ row.username }}
+                      <template v-if="row.created_at">· joined {{ timeAgo(row.created_at) }}</template>
                     </span>
                   </span>
                   <span class="inline-flex shrink-0 items-center gap-2 text-small font-semibold whitespace-nowrap">
@@ -450,7 +450,8 @@ watch(asn, () => {
                 <div v-if="rule.created_at" class="flex justify-between gap-3 border-t border-line py-2 text-small">
                   <dt class="text-mute">Added</dt>
                   <dd class="m-0 font-semibold">
-                    {{ timeAgo(rule.created_at) }}<template v-if="rule.created_by"> by @{{ rule.created_by }}</template>
+                    {{ timeAgo(rule.created_at) }}
+                    <template v-if="rule.created_by">by @{{ rule.created_by }}</template>
                   </dd>
                 </div>
               </dl>

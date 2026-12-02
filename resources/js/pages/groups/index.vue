@@ -222,9 +222,9 @@ const chip = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px
         <p class="max-w-[340px] text-small text-pretty text-mute">
           Join a group or two and catch up on everything in one place.
         </p>
-        <RouterLink :to="{ name: 'groups' }" class="mt-2 text-small font-semibold text-accent"
-          >Discover groups</RouterLink
-        >
+        <RouterLink :to="{ name: 'groups' }" class="mt-2 text-small font-semibold text-accent">
+          Discover groups
+        </RouterLink>
       </div>
 
       <GroupPostList

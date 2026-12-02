@@ -102,15 +102,15 @@ function submit() {
           class="flex flex-col gap-1 rounded-[18px] px-[18px] py-3.5"
           :class="result.blocked ? 'bg-ink text-bg' : 'bg-tile'"
         >
-          <span class="font-semibold">{{
-            result.blocked ? 'This signup would be stopped' : 'This signup would go through'
-          }}</span>
+          <span class="font-semibold">
+            {{ result.blocked ? 'This signup would be stopped' : 'This signup would go through' }}
+          </span>
           <span v-if="result.rule" class="text-small opacity-80">
             By the {{ RULE_TYPE_LABELS[result.rule.type]?.toLowerCase() }} rule {{ signupRuleMatch(result.rule) }}
           </span>
-          <span v-if="result.login_blocked" class="text-small opacity-80"
-            >Sign ins from this IP address are stopped too.</span
-          >
+          <span v-if="result.login_blocked" class="text-small opacity-80">
+            Sign ins from this IP address are stopped too.
+          </span>
           <span v-if="networkLine" class="text-small opacity-80">{{ networkLine }}</span>
         </div>
       </div>

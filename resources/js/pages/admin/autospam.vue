@@ -465,9 +465,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                     @click="toggle"
                   />
                 </template>
-                <DropdownItem @select="decide(item, 'spam_account')">
-                  Spam, and everything held from them
-                </DropdownItem>
+                <DropdownItem @select="decide(item, 'spam_account')">Spam, and everything held from them</DropdownItem>
                 <DropdownItem :disabled="item.gone" @select="decide(item, 'not_spam_account')">
                   Not spam, release everything from them
                 </DropdownItem>

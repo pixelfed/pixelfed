@@ -178,13 +178,13 @@ onMounted(() => {
           hint="Existing accounts that match cannot sign in. Admins can always sign in."
         />
         <div v-if="rejected.length" class="flex flex-col gap-1.5 rounded-[18px] bg-tile px-[18px] py-3.5" role="alert">
-          <span class="text-small font-semibold"
-            >{{ pluralize(rejected.length, 'pattern was', 'patterns were') }} not added</span
-          >
+          <span class="text-small font-semibold">
+            {{ pluralize(rejected.length, 'pattern was', 'patterns were') }} not added
+          </span>
           <ul class="m-0 flex list-none flex-col gap-1 p-0 text-small">
             <li v-for="item in rejected" :key="item.pattern" class="break-words">
               <span class="font-mono font-semibold">{{ item.pattern }}</span>
-              <span class="text-mute"> {{ item.error }}</span>
+              <span class="text-mute">{{ item.error }}</span>
             </li>
           </ul>
         </div>

@@ -66,7 +66,8 @@ function confirmPending() {
             {{ item.collection_name || 'Untitled collection' }}
           </a>
           <span class="truncate text-caption text-mute">
-            <template v-if="item.account">by {{ item.account.acct }} · </template>added {{ timeAgo(item.created_at) }}
+            <template v-if="item.account">by {{ item.account.acct }} ·</template>
+            added {{ timeAgo(item.created_at) }}
           </span>
         </div>
         <button type="button" :class="secondaryButton" @click="ask(item)">Remove</button>

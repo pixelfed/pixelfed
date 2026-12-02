@@ -368,9 +368,9 @@ onBeforeUnmount(() => {
               {{ compactNumber(summary.waiting) }}
             </span>
             <span class="text-body text-ink-soft">Applications in onboarding</span>
-            <RouterLink :to="{ name: 'adminOnboarding' }" :class="textButton" class="mt-auto"
-              >Open onboarding</RouterLink
-            >
+            <RouterLink :to="{ name: 'adminOnboarding' }" :class="textButton" class="mt-auto">
+              Open onboarding
+            </RouterLink>
           </section>
 
           <section
@@ -380,13 +380,13 @@ onBeforeUnmount(() => {
             :class="summary.waiting === undefined ? 'xl:col-span-2' : ''"
           >
             <h2 id="signups-ip" class="text-label text-mute">IP data</h2>
-            <span class="font-display text-[40px] leading-none font-extrabold tracking-[-0.045em]">{{
-              ipData.value
-            }}</span>
+            <span class="font-display text-[40px] leading-none font-extrabold tracking-[-0.045em]">
+              {{ ipData.value }}
+            </span>
             <span class="text-body text-ink-soft">{{ ipData.body }}</span>
-            <RouterLink v-if="session?.is_admin" :to="{ name: 'adminIpData' }" :class="textButton" class="mt-auto">{{
-              ipData.action
-            }}</RouterLink>
+            <RouterLink v-if="session?.is_admin" :to="{ name: 'adminIpData' }" :class="textButton" class="mt-auto">
+              {{ ipData.action }}
+            </RouterLink>
           </section>
         </template>
         <template v-else>
@@ -473,9 +473,9 @@ onBeforeUnmount(() => {
                     <span class="block truncate font-semibold" :class="rule.status === 'active' ? 'text-ink' : ''">
                       {{ signupRuleMatch(rule) }}
                     </span>
-                    <span v-if="ruleDetail(rule)" class="block truncate text-caption text-mute">{{
-                      ruleDetail(rule)
-                    }}</span>
+                    <span v-if="ruleDetail(rule)" class="block truncate text-caption text-mute">
+                      {{ ruleDetail(rule) }}
+                    </span>
                   </td>
                   <td class="border-b border-line px-2 py-3 whitespace-nowrap">
                     {{ rule.block_logins ? 'Signups and sign ins' : 'Signups' }}
@@ -516,9 +516,9 @@ onBeforeUnmount(() => {
                       >
                         Find matching accounts
                       </DropdownItem>
-                      <DropdownItem tone="danger" divided @select="((deleteError = ''), (deleting = rule))"
-                        >Delete</DropdownItem
-                      >
+                      <DropdownItem tone="danger" divided @select="((deleteError = ''), (deleting = rule))">
+                        Delete
+                      </DropdownItem>
                     </DropdownMenu>
                   </td>
                 </tr>
@@ -559,8 +559,14 @@ onBeforeUnmount(() => {
         >
           <h2 id="signups-networks" class="text-title">Signups by network</h2>
           <div class="flex gap-4 text-small text-ink-soft" aria-hidden="true">
-            <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-[3px] bg-ink" />Allowed</span>
-            <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-[3px] bg-faint" />Stopped</span>
+            <span class="flex items-center gap-1.5">
+              <span class="size-2.5 rounded-[3px] bg-ink" />
+              Allowed
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="size-2.5 rounded-[3px] bg-faint" />
+              Stopped
+            </span>
           </div>
           <template v-if="summary">
             <div

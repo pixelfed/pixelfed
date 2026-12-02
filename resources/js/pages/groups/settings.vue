@@ -123,9 +123,9 @@ const navLink =
         </span>
       </RouterLink>
       <template v-for="item in sections" :key="item.key">
-        <span v-if="item.heading" class="px-3 pt-3.5 pb-1 text-caption font-semibold text-mute">{{
-          item.heading
-        }}</span>
+        <span v-if="item.heading" class="px-3 pt-3.5 pb-1 text-caption font-semibold text-mute">
+          {{ item.heading }}
+        </span>
         <RouterLink
           :to="groupSettingsRoute(group.id, item.key)"
           :aria-current="item.key === section ? 'page' : undefined"

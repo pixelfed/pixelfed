@@ -192,9 +192,9 @@ function submit(dryRun: boolean) {
             </ul>
           </template>
           <template v-if="preview.invalid.length">
-            <span class="text-small font-semibold"
-              >{{ pluralize(preview.invalid.length, 'line is', 'lines are') }} not valid and will be skipped</span
-            >
+            <span class="text-small font-semibold">
+              {{ pluralize(preview.invalid.length, 'line is', 'lines are') }} not valid and will be skipped
+            </span>
             <ul class="m-0 list-none p-0 font-mono text-[13px] break-words text-mute">
               <li v-for="line in preview.invalid" :key="line">{{ line }}</li>
             </ul>

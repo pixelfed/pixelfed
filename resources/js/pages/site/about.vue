@@ -154,9 +154,9 @@ const heading = 'font-display text-[28px] leading-[1.15] font-bold tracking-[-0.
 
     <template v-else>
       <section class="flex flex-col items-center gap-4 text-center">
-        <span class="inline-flex h-7 items-center rounded-full bg-tile px-3 text-small text-ink-soft">{{
-          domain
-        }}</span>
+        <span class="inline-flex h-7 items-center rounded-full bg-tile px-3 text-small text-ink-soft">
+          {{ domain }}
+        </span>
         <h1
           class="max-w-full font-display text-[44px] leading-none font-bold tracking-[-0.045em] wrap-anywhere @xl:text-[56px]"
         >

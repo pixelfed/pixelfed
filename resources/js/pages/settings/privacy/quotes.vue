@@ -74,7 +74,9 @@ function confirmPending() {
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="truncate text-[15px] font-semibold">{{ caption(item) }}</span>
           <span class="truncate text-caption text-mute">
-            Quoted<template v-if="item.account"> by {{ item.account.acct }}</template> · {{ timeAgo(item.created_at) }}
+            Quoted
+            <template v-if="item.account">by {{ item.account.acct }}</template>
+            · {{ timeAgo(item.created_at) }}
           </span>
           <a
             :href="item.quote_url"

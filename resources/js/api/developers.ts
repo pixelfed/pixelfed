@@ -76,7 +76,9 @@ export function createToken(input: {
   return postJson('/oauth/personal-access-tokens', input)
 }
 
-export function renewToken(id: string): Promise<{ accessToken: string; token: PersonalAccessToken; renewedTokenId: string }> {
+export function renewToken(
+  id: string,
+): Promise<{ accessToken: string; token: PersonalAccessToken; renewedTokenId: string }> {
   return postJson(`/oauth/personal-access-tokens/${encodeURIComponent(id)}/renew`)
 }
 

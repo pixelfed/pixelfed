@@ -144,8 +144,9 @@ function confirmAction() {
         <span
           class="flex size-11 shrink-0 items-center justify-center rounded-full bg-tile text-[18px] font-semibold"
           aria-hidden="true"
-          >#</span
         >
+          #
+        </span>
         <RouterLink
           :to="{ name: 'tag', params: { name: tag.name } }"
           class="min-w-0 flex-1 truncate text-[15px] font-semibold"
@@ -195,9 +196,9 @@ function confirmAction() {
               @click="toggle"
             />
           </template>
-          <DropdownItem v-if="tab === 'followers'" icon="close" @select="ask('remove', account)"
-            >Remove follower</DropdownItem
-          >
+          <DropdownItem v-if="tab === 'followers'" icon="close" @select="ask('remove', account)">
+            Remove follower
+          </DropdownItem>
           <DropdownItem icon="eye-off-outline" @select="ask('mute', account)">Mute</DropdownItem>
           <DropdownItem icon="ban-outline" tone="danger" @select="ask('block', account)">Block</DropdownItem>
         </DropdownMenu>

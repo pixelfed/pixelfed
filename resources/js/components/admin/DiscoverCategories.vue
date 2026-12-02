@@ -91,8 +91,9 @@ function saved(message: string) {
             <span
               v-if="!category.active"
               class="shrink-0 rounded-full bg-surface px-2 text-[11px] font-semibold text-mute"
-              >Off</span
             >
+              Off
+            </span>
           </span>
           <span class="truncate text-caption text-mute">
             {{ category.hashtags.length ? category.hashtags.map((t) => `#${t}`).join(' ') : 'No hashtags yet' }}

@@ -92,9 +92,9 @@ watch(form, () => {
       <SettingsNotice v-if="!settings.verified">
         <p>
           This address is not verified yet.
-          <template v-if="settings.verification_required"
-            >Open the link in the verification email to keep using your account.</template
-          >
+          <template v-if="settings.verification_required">
+            Open the link in the verification email to keep using your account.
+          </template>
         </p>
         <div class="flex flex-wrap items-center gap-3">
           <button

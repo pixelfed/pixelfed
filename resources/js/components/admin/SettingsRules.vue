@@ -59,9 +59,9 @@ function move(index: number, by: number) {
   <div class="flex flex-col gap-2.5">
     <ol v-if="rules.length" class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Server rules">
       <li v-for="(rule, index) in rules" :key="index" class="flex flex-wrap items-start gap-2">
-        <span class="mt-3 w-6 shrink-0 text-right text-small font-semibold text-mute tabular-nums">{{
-          index + 1
-        }}</span>
+        <span class="mt-3 w-6 shrink-0 text-right text-small font-semibold text-mute tabular-nums">
+          {{ index + 1 }}
+        </span>
         <textarea
           :value="rule"
           rows="1"

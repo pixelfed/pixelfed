@@ -232,9 +232,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           </template>
           <div v-if="set.running" class="mt-3 flex flex-col gap-1.5 rounded-[18px] bg-surface p-3.5">
             <div class="flex items-center gap-2 text-small">
-              <span class="flex-1 font-semibold"
-                >{{ STATUS_LABEL[set.running.status] }} {{ set.running.source_name }}</span
-              >
+              <span class="flex-1 font-semibold">
+                {{ STATUS_LABEL[set.running.status] }} {{ set.running.source_name }}
+              </span>
               <span class="text-mute tabular-nums">{{ set.running.progress }}%</span>
             </div>
             <span class="h-2 overflow-hidden rounded-full bg-tile" aria-hidden="true">
@@ -260,9 +260,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <h2 id="ipd-upload" class="text-title">Upload new data</h2>
           <p class="m-0 text-small text-mute">
             Use the free country or network CSV from
-            <a :href="data.attribution" target="_blank" rel="noopener noreferrer" class="font-semibold text-accent"
-              >iplocate.io</a
-            >. The new data replaces the old one when the import finishes, and signups keep working during it.
+            <a :href="data.attribution" target="_blank" rel="noopener noreferrer" class="font-semibold text-accent">
+              iplocate.io
+            </a>
+            . The new data replaces the old one when the import finishes, and signups keep working during it.
           </p>
           <label
             for="ipd-file"
@@ -273,12 +274,12 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             @dragleave.prevent="dragging = false"
             @drop.prevent="dropped"
           >
-            <span class="font-semibold">{{
-              uploading ? `Uploading ${uploading.name}` : 'Drop a file or choose one'
-            }}</span>
-            <span class="text-small text-mute"
-              >.csv{{ data.zip ? ' or .csv.zip' : '' }}, up to {{ formatBytes(data.max_upload) }}</span
-            >
+            <span class="font-semibold">
+              {{ uploading ? `Uploading ${uploading.name}` : 'Drop a file or choose one' }}
+            </span>
+            <span class="text-small text-mute">
+              .csv{{ data.zip ? ' or .csv.zip' : '' }}, up to {{ formatBytes(data.max_upload) }}
+            </span>
             <input
               id="ipd-file"
               ref="fileInput"
@@ -357,9 +358,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       <section v-if="data.top_networks.length" aria-labelledby="ipd-top" class="flex flex-col gap-2">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="ipd-top" class="text-title">Signups by network this week</h2>
-          <RouterLink :to="{ name: 'adminNetworks', query: { range: '7' } }" :class="textButton"
-            >All networks</RouterLink
-          >
+          <RouterLink :to="{ name: 'adminNetworks', query: { range: '7' } }" :class="textButton">
+            All networks
+          </RouterLink>
         </div>
         <ul class="m-0 flex list-none flex-col p-0">
           <li
@@ -407,7 +408,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                   {{ row.source_size ? formatBytes(row.source_size) : '' }}
                 </td>
                 <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
-                  {{ timeAgo(row.created_at) }}<template v-if="row.by"> by @{{ row.by }}</template>
+                  {{ timeAgo(row.created_at) }}
+                  <template v-if="row.by">by @{{ row.by }}</template>
                 </td>
               </tr>
             </tbody>

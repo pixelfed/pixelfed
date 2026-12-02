@@ -110,9 +110,9 @@ onBeforeUnmount(() => {
             <button type="button" :class="secondaryButton" @click="fileEl?.click()">
               {{ file ? 'Choose another image' : 'Choose an image' }}
             </button>
-            <span class="text-small text-mute"
-              >PNG, JPG, GIF or WebP, up to {{ formatBytes(maxSize) }}. Square works best.</span
-            >
+            <span class="text-small text-mute">
+              PNG, JPG, GIF or WebP, up to {{ formatBytes(maxSize) }}. Square works best.
+            </span>
             <span v-if="errors.file" class="text-small text-like" role="alert">{{ errors.file }}</span>
           </div>
         </div>

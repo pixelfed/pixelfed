@@ -183,7 +183,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <span
               class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] tabular-nums sm:text-[56px]"
             >
-              {{ passing }}<span class="opacity-40">/{{ scored.length }}</span>
+              {{ passing }}
+              <span class="opacity-40">/{{ scored.length }}</span>
             </span>
             <span class="text-small opacity-60">Checked {{ timeAgo(data.checked_at) }}</span>
           </div>

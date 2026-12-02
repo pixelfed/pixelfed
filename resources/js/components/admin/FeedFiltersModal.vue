@@ -123,7 +123,7 @@ function unfilter(filter: FeedFilter) {
               <span v-else class="truncate font-semibold">@{{ filter.acct }}</span>
               <span class="truncate text-caption text-mute">
                 {{ filter.local ? 'On this server' : 'Remote' }} · {{ timeAgo(filter.created_at) }}
-                <template v-if="filter.note"> · {{ filter.note }}</template>
+                <template v-if="filter.note">· {{ filter.note }}</template>
               </span>
             </span>
             <button

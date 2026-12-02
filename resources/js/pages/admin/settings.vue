@@ -993,8 +993,9 @@ onBeforeUnmount(() => {
             >
               <dt class="text-mute">Mail server</dt>
               <dd class="m-0 min-w-0 truncate font-semibold">
-                {{ data.email.host }}<template v-if="data.email.port">:{{ data.email.port }}</template>
-                <template v-if="data.email.encryption"> ({{ data.email.encryption }})</template>
+                {{ data.email.host }}
+                <template v-if="data.email.port">:{{ data.email.port }}</template>
+                <template v-if="data.email.encryption">({{ data.email.encryption }})</template>
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3 border-t border-line py-2.5 text-[15px]">
@@ -1058,12 +1059,12 @@ onBeforeUnmount(() => {
           <fieldset class="m-0 flex flex-col gap-3 rounded-[20px] bg-surface p-4">
             <legend class="sr-only">Cloud storage</legend>
             <div class="flex flex-col">
-              <span class="font-semibold"
-                >Cloud storage ({{ data.storage.cloud_disk === 'spaces' ? 'Spaces' : 'S3' }})</span
-              >
-              <span class="text-small text-mute"
-                >The credentials are checked with a test upload before they are saved.</span
-              >
+              <span class="font-semibold">
+                Cloud storage ({{ data.storage.cloud_disk === 'spaces' ? 'Spaces' : 'S3' }})
+              </span>
+              <span class="text-small text-mute">
+                The credentials are checked with a test upload before they are saved.
+              </span>
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
               <FormField label="Access key" for="st-s3-key">

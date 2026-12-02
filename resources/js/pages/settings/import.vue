@@ -177,9 +177,9 @@ function thumb(status: Status): string | null {
         >
           Choose .zip file
         </button>
-        <a href="/site/kb/import" class="self-start text-small font-semibold text-accent"
-          >How to get your Instagram export</a
-        >
+        <a href="/site/kb/import" class="self-start text-small font-semibold text-accent">
+          How to get your Instagram export
+        </a>
       </section>
 
       <p v-if="importer.error.value" class="text-small text-like" role="alert">{{ importer.error.value }}</p>

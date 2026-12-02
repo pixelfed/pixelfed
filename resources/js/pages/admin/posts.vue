@@ -489,7 +489,7 @@ onBeforeUnmount(() => {
           </p>
           <div class="flex flex-wrap justify-center gap-x-5">
             <button v-if="canBlock" type="button" :class="textButton" @click="openBlock">Block {{ blockNoun }}</button>
-            <a v-if="post.url" :href="post.url" target="_blank" rel="noopener" :class="textButton"> Open post </a>
+            <a v-if="post.url" :href="post.url" target="_blank" rel="noopener" :class="textButton">Open post</a>
             <RouterLink v-if="post.reports && can('reports')" :to="{ name: 'adminReports' }" :class="textButton">
               Open reports
             </RouterLink>

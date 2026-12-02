@@ -761,9 +761,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <FormField label="Message" for="user-message">
             <textarea id="user-message" v-model="messageText" rows="6" maxlength="500" :class="textareaClass" />
           </FormField>
-          <span class="text-small text-mute">{{
-            pluralize(500 - messageText.length, 'character left', 'characters left')
-          }}</span>
+          <span class="text-small text-mute">
+            {{ pluralize(500 - messageText.length, 'character left', 'characters left') }}
+          </span>
         </div>
         <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
           <span v-if="messageError" class="mr-auto text-caption text-like" role="alert">{{ messageError }}</span>

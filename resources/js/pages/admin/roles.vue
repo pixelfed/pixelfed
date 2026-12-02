@@ -315,9 +315,9 @@ function confirmDelete() {
         >
           <span class="flex items-baseline justify-between gap-3">
             <span class="font-display text-[22px] font-extrabold tracking-[-0.035em]">Admin</span>
-            <span class="shrink-0 text-small font-semibold opacity-70">{{
-              pluralize(admins.length, 'person', 'people')
-            }}</span>
+            <span class="shrink-0 text-small font-semibold opacity-70">
+              {{ pluralize(admins.length, 'person', 'people') }}
+            </span>
           </span>
           <span class="text-body opacity-75">Everything, including settings and roles</span>
         </button>

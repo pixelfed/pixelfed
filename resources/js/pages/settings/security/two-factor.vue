@@ -183,7 +183,7 @@ function cancelSetup() {
       <SettingsNotice icon="shield-checkmark-outline">
         <p>
           <span class="font-semibold">Two-factor authentication is on.</span>
-          <template v-if="state.setup_at"> Set up {{ formatDate(state.setup_at) }}.</template>
+          <template v-if="state.setup_at">Set up {{ formatDate(state.setup_at) }}.</template>
           You'll be asked for a code from your authenticator app when you sign in.
         </p>
       </SettingsNotice>

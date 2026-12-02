@@ -58,7 +58,11 @@ function submitOther() {
       <span v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-2xl bg-tile motion-reduce:animate-none" />
     </div>
 
-    <div v-else-if="servers.isError.value" role="alert" class="flex flex-col items-start gap-3 rounded-2xl bg-tile px-4 py-4">
+    <div
+      v-else-if="servers.isError.value"
+      role="alert"
+      class="flex flex-col items-start gap-3 rounded-2xl bg-tile px-4 py-4"
+    >
       <p class="text-[15px]">Mastodon sign in isn't available right now.</p>
       <button type="button" class="text-small font-semibold text-accent" @click="servers.refetch()">Try again</button>
     </div>

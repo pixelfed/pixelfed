@@ -169,7 +169,7 @@ function removeWord(word: AutospamWord) {
               <span class="truncate font-mono text-[14px] font-semibold">{{ word.token }}</span>
               <span class="truncate text-caption text-mute">
                 {{ word.category === 'spam' ? 'Spam' : 'Not spam' }} · weight {{ word.weight }}
-                <template v-if="word.note"> · {{ word.note }}</template>
+                <template v-if="word.note">· {{ word.note }}</template>
               </span>
             </span>
             <AdminSwitch

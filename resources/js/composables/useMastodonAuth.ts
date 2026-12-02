@@ -1,5 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/vue-query'
-import { fetchMastodonConfig, fetchMastodonDomains, mastodonPreflightUrl, requestMastodonRedirect } from '@/api/mastodonAuth'
+import {
+  fetchMastodonConfig,
+  fetchMastodonDomains,
+  mastodonPreflightUrl,
+  requestMastodonRedirect,
+} from '@/api/mastodonAuth'
 import { keys } from '@/api/keys'
 
 export function useMastodonServers() {

@@ -224,7 +224,9 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
                 </span>
               </span>
               <span class="truncate font-mono text-caption text-mute">ID {{ client.id }}</span>
-              <span class="truncate text-caption text-mute">{{ client.redirect_uris.join(', ') || 'No redirect URL' }}</span>
+              <span class="truncate text-caption text-mute">
+                {{ client.redirect_uris.join(', ') || 'No redirect URL' }}
+              </span>
             </div>
             <div class="flex shrink-0 items-center gap-1">
               <button type="button" :class="textButton" class="px-2" @click="openApp(client)">Edit</button>
@@ -276,7 +278,8 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
 
       <p class="text-small text-mute">
         Apps you've signed in to with your account are listed in
-        <RouterLink :to="{ name: 'settingsApplications' }" class="font-semibold text-accent">Applications</RouterLink>.
+        <RouterLink :to="{ name: 'settingsApplications' }" class="font-semibold text-accent">Applications</RouterLink>
+        .
       </p>
     </template>
   </SettingsPage>
@@ -337,7 +340,10 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
       <legend class="mb-1.5 text-small font-semibold text-mute">Permissions</legend>
       <p v-if="scopes.isPending.value" class="text-small text-mute">Loading permissions...</p>
       <p v-else-if="scopes.isError.value" class="text-small text-like">Permissions did not load.</p>
-      <div v-else class="flex max-h-[260px] flex-col divide-y divide-line overflow-y-auto rounded-xl border border-line">
+      <div
+        v-else
+        class="flex max-h-[260px] flex-col divide-y divide-line overflow-y-auto rounded-xl border border-line"
+      >
         <label
           v-for="scope in scopes.data.value"
           :key="scope.id"

@@ -46,13 +46,18 @@ const limitText = computed(() => {
             class="-mx-3 flex min-h-[72px] items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-tile"
           >
             <Avatar v-if="child.account" :src="child.account.avatar" :name="child.account.username" :size="44" />
-            <span v-else class="flex size-11 shrink-0 items-center justify-center rounded-full bg-tile" aria-hidden="true">
+            <span
+              v-else
+              class="flex size-11 shrink-0 items-center justify-center rounded-full bg-tile"
+              aria-hidden="true"
+            >
               <AppIcon name="mail-outline" :size="22" />
             </span>
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="truncate text-[15px] font-semibold">{{ childTitle(child) }}</span>
               <span class="truncate text-caption text-mute">
-                {{ childStatus(child) }}<template v-if="child.updated_at"> · Updated {{ timeAgo(child.updated_at) }}</template>
+                {{ childStatus(child) }}
+                <template v-if="child.updated_at">· Updated {{ timeAgo(child.updated_at) }}</template>
               </span>
             </span>
             <span
@@ -68,11 +73,7 @@ const limitText = computed(() => {
 
       <div class="flex items-center justify-between gap-4">
         <span class="text-small text-mute">{{ limitText }}</span>
-        <RouterLink
-          v-if="overview.can_add"
-          :to="{ name: 'settingsParentalAdd' }"
-          :class="primaryButton"
-        >
+        <RouterLink v-if="overview.can_add" :to="{ name: 'settingsParentalAdd' }" :class="primaryButton">
           Add child
         </RouterLink>
         <span v-else class="text-small text-mute">

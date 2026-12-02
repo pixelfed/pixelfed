@@ -86,9 +86,9 @@ watch(
           aria-describedby="settings-new-password-hint"
           :class="inputClass"
         />
-        <span id="settings-new-password-hint" class="text-caption text-mute"
-          >At least {{ MIN_LENGTH }} characters.</span
-        >
+        <span id="settings-new-password-hint" class="text-caption text-mute">
+          At least {{ MIN_LENGTH }} characters.
+        </span>
       </FormField>
 
       <FormField

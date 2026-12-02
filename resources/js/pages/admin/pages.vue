@@ -232,9 +232,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         </ul>
         <p class="m-0 px-4 text-small text-mute">
           The About page uses the description in
-          <RouterLink v-if="can('settings')" :to="{ name: 'adminSettings' }" class="font-semibold text-accent"
-            >Settings</RouterLink
-          ><template v-else>Settings</template>.
+          <RouterLink v-if="can('settings')" :to="{ name: 'adminSettings' }" class="font-semibold text-accent">
+            Settings
+          </RouterLink>
+          <template v-else>Settings</template>
+          .
         </p>
       </div>
 
@@ -256,9 +258,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             {{ appConfig.domain }}{{ page.path }}
             <template v-if="page.status === 'custom' || page.status === 'default'">
               ·
-              <a :href="page.url" target="_blank" rel="noopener noreferrer" class="font-semibold text-accent"
-                >View page</a
-              >
+              <a :href="page.url" target="_blank" rel="noopener noreferrer" class="font-semibold text-accent">
+                View page
+              </a>
             </template>
           </span>
         </div>

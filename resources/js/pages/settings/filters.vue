@@ -95,9 +95,9 @@ function confirmDelete() {
       <li v-for="filter in filters" :key="filter.id" class="flex min-h-[72px] items-center gap-3 py-2">
         <button type="button" class="flex min-w-0 flex-1 flex-col gap-1 text-left" @click="editing = filter">
           <span class="truncate text-[15px] font-semibold">{{ filter.title }}</span>
-          <span class="truncate text-caption text-mute">{{
-            filter.keywords.map((keyword) => keyword.keyword).join(', ')
-          }}</span>
+          <span class="truncate text-caption text-mute">
+            {{ filter.keywords.map((keyword) => keyword.keyword).join(', ') }}
+          </span>
           <span class="truncate text-caption text-mute">{{ summary(filter) }}</span>
         </button>
         <DropdownMenu :label="`Options for ${filter.title}`" :title="filter.title">

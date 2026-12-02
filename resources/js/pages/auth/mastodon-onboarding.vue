@@ -75,9 +75,7 @@ const canContinue = computed(() => {
       return form.name.length <= NAME_MAX && form.bio.length <= BIO_MAX
     case 'account':
       return (
-        email.state === 'available' &&
-        form.password.length >= PASSWORD_MIN &&
-        form.password === form.passwordConfirm
+        email.state === 'available' && form.password.length >= PASSWORD_MIN && form.password === form.passwordConfirm
       )
     default:
       return true
@@ -150,7 +148,11 @@ async function signInExisting() {
     }
     window.location.assign('/')
   } catch (error) {
-    fail(isAxiosError(error) && error.response?.status === 403 && !error.response.data?.message ? '' : getErrorMessage(error, 'We could not sign you in. Please try again.'))
+    fail(
+      isAxiosError(error) && error.response?.status === 403 && !error.response.data?.message
+        ? ''
+        : getErrorMessage(error, 'We could not sign you in. Please try again.'),
+    )
   }
 }
 
@@ -385,7 +387,9 @@ const stepTitles: Record<Step, string> = {
     <div v-if="phase === 'checking' || phase === 'existing'" class="flex flex-col items-center gap-4 py-10 text-center">
       <span class="size-8 animate-spin rounded-full border-[3px] border-faint border-t-ink" aria-hidden="true" />
       <div role="status">
-        <p class="font-display text-title-sm">{{ phase === 'existing' ? 'Welcome back!' : 'Connecting to Mastodon' }}</p>
+        <p class="font-display text-title-sm">
+          {{ phase === 'existing' ? 'Welcome back!' : 'Connecting to Mastodon' }}
+        </p>
         <p class="mt-1 text-[15px] text-mute">
           {{ phase === 'existing' ? "One moment, we're signing you in." : 'Checking your account...' }}
         </p>
@@ -466,8 +470,8 @@ const stepTitles: Record<Step, string> = {
           You're moments away from joining {{ appConfig.name }}, a photo and video community connected to the fediverse.
         </p>
         <p class="text-small leading-[1.5] text-mute">
-          We'll bring over your avatar, bio, display name, username and the accounts you follow. You can change any of it
-          before your account is created.
+          We'll bring over your avatar, bio, display name, username and the accounts you follow. You can change any of
+          it before your account is created.
         </p>
       </div>
 
@@ -475,10 +479,15 @@ const stepTitles: Record<Step, string> = {
         <FormField
           label="Username"
           for="mastodon-username"
-          :error="serverErrors.username || (username.state === 'taken' || username.state === 'invalid' ? username.message : '')"
+          :error="
+            serverErrors.username ||
+            (username.state === 'taken' || username.state === 'invalid' ? username.message : '')
+          "
         >
           <div class="relative">
-            <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-[15px] text-mute">@</span>
+            <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-[15px] text-mute">
+              @
+            </span>
             <input
               id="mastodon-username"
               v-model="form.username"
@@ -487,7 +496,11 @@ const stepTitles: Record<Step, string> = {
               autocapitalize="off"
               spellcheck="false"
               maxlength="30"
-              :aria-invalid="username.state === 'taken' || username.state === 'invalid' || !!serverErrors.username ? 'true' : undefined"
+              :aria-invalid="
+                username.state === 'taken' || username.state === 'invalid' || !!serverErrors.username
+                  ? 'true'
+                  : undefined
+              "
               :class="[inputClass, 'pr-11 pl-8']"
             />
             <span class="absolute inset-y-0 right-3.5 flex items-center" aria-hidden="true">
@@ -495,7 +508,12 @@ const stepTitles: Record<Step, string> = {
                 v-if="username.state === 'checking'"
                 class="size-4 animate-spin rounded-full border-2 border-faint border-t-ink"
               />
-              <AppIcon v-else-if="username.state === 'available'" name="checkmark-circle" :size="20" class="text-[#1f9d55]" />
+              <AppIcon
+                v-else-if="username.state === 'available'"
+                name="checkmark-circle"
+                :size="20"
+                class="text-[#1f9d55]"
+              />
             </span>
           </div>
         </FormField>
@@ -513,7 +531,13 @@ const stepTitles: Record<Step, string> = {
       </div>
 
       <div v-else-if="step === 'profile'" class="flex flex-col gap-5">
-        <FormField label="Display name" for="mastodon-name" :error="serverErrors.name" :count="form.name.length" :max="NAME_MAX">
+        <FormField
+          label="Display name"
+          for="mastodon-name"
+          :error="serverErrors.name"
+          :count="form.name.length"
+          :max="NAME_MAX"
+        >
           <input id="mastodon-name" v-model="form.name" type="text" autocomplete="name" :class="inputClass" />
         </FormField>
         <FormField label="Bio" for="mastodon-bio" :count="form.bio.length" :max="BIO_MAX">
@@ -547,10 +571,19 @@ const stepTitles: Record<Step, string> = {
               <label class="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-tile">
                 <Avatar :src="account.avatar" :name="account.username" :size="36" />
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-[15px] font-semibold">{{ account.display_name || account.username }}</span>
-                  <span class="block truncate text-caption text-mute">@{{ account.username }}@{{ hostOf(account.url) }}</span>
+                  <span class="block truncate text-[15px] font-semibold">
+                    {{ account.display_name || account.username }}
+                  </span>
+                  <span class="block truncate text-caption text-mute">
+                    @{{ account.username }}@{{ hostOf(account.url) }}
+                  </span>
                 </span>
-                <input v-model="selected" type="checkbox" :value="account.url" class="size-[18px] shrink-0 cursor-pointer accent-ink" />
+                <input
+                  v-model="selected"
+                  type="checkbox"
+                  :value="account.url"
+                  class="size-[18px] shrink-0 cursor-pointer accent-ink"
+                />
               </label>
             </li>
           </ul>
@@ -571,7 +604,9 @@ const stepTitles: Record<Step, string> = {
             v-model="form.email"
             type="email"
             autocomplete="email"
-            :aria-invalid="email.state === 'taken' || email.state === 'invalid' || !!serverErrors.email ? 'true' : undefined"
+            :aria-invalid="
+              email.state === 'taken' || email.state === 'invalid' || !!serverErrors.email ? 'true' : undefined
+            "
             :class="inputClass"
           />
         </FormField>
@@ -589,7 +624,11 @@ const stepTitles: Record<Step, string> = {
             :class="inputClass"
           />
         </FormField>
-        <FormField label="Confirm password" for="mastodon-password-confirm" :error="passwordMismatch ? 'Passwords do not match.' : ''">
+        <FormField
+          label="Confirm password"
+          for="mastodon-password-confirm"
+          :error="passwordMismatch ? 'Passwords do not match.' : ''"
+        >
           <input
             id="mastodon-password-confirm"
             v-model="form.passwordConfirm"
@@ -606,7 +645,9 @@ const stepTitles: Record<Step, string> = {
           <Avatar :src="avatarUrl" :name="form.username" :size="80" />
           <div class="min-w-0">
             <p class="truncate font-display text-title-sm">{{ form.name || form.username }}</p>
-            <p class="truncate text-small text-mute">@{{ form.username.trim().toLowerCase() }}@{{ appConfig.domain }}</p>
+            <p class="truncate text-small text-mute">
+              @{{ form.username.trim().toLowerCase() }}@{{ appConfig.domain }}
+            </p>
           </div>
           <p v-if="form.bio" class="line-clamp-3 text-small whitespace-pre-line text-ink-soft">{{ form.bio }}</p>
         </div>

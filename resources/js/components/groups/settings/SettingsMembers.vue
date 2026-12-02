@@ -179,7 +179,8 @@ const pillButton =
           <span class="flex min-w-0 flex-col leading-[1.3]">
             <span class="truncate font-semibold">{{ member.account.username }}</span>
             <span class="truncate text-small text-mute">
-              {{ member.account.acct }}<template v-if="member.date"> · asked {{ timeAgo(member.date) }}</template>
+              {{ member.account.acct }}
+              <template v-if="member.date">· asked {{ timeAgo(member.date) }}</template>
             </span>
           </span>
         </RouterLink>

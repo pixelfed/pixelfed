@@ -47,9 +47,9 @@ const pill =
 
     <template v-else>
       <header class="flex flex-col items-center gap-3 text-center">
-        <span class="inline-flex h-7 items-center rounded-full bg-tile px-3 text-small text-ink-soft">{{
-          domain
-        }}</span>
+        <span class="inline-flex h-7 items-center rounded-full bg-tile px-3 text-small text-ink-soft">
+          {{ domain }}
+        </span>
         <h1
           class="max-w-full font-display text-[40px] leading-[1.05] font-bold tracking-[-0.04em] text-balance wrap-anywhere"
         >

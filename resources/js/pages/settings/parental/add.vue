@@ -88,7 +88,10 @@ function send({ password }: { password: string }) {
     <SettingsLoadError v-else-if="query.isError.value" @retry="query.refetch()" />
 
     <SettingsNotice v-else-if="query.data.value && !query.data.value.can_add">
-      <p>You've reached the limit of {{ query.data.value.limit }} child {{ query.data.value.limit === 1 ? 'account' : 'accounts' }}.</p>
+      <p>
+        You've reached the limit of {{ query.data.value.limit }} child
+        {{ query.data.value.limit === 1 ? 'account' : 'accounts' }}.
+      </p>
     </SettingsNotice>
 
     <form v-else-if="permissions" class="flex flex-col gap-6" novalidate @submit.prevent="review">

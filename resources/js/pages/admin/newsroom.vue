@@ -453,9 +453,9 @@ onBeforeUnmount(() => {
           class="col-span-2 flex min-w-0 flex-col gap-2 rounded-[28px] bg-ink p-[22px] text-bg sm:rounded-[32px] sm:p-7"
         >
           <template v-if="live">
-            <span class="text-small font-semibold opacity-75"
-              >Live now · published {{ timeAgo(live.published_at) }}</span
-            >
+            <span class="text-small font-semibold opacity-75">
+              Live now · published {{ timeAgo(live.published_at) }}
+            </span>
             <h2
               id="nr-live"
               class="font-display text-[32px] leading-[1.02] font-extrabold tracking-[-0.05em] break-words sm:text-[44px]"

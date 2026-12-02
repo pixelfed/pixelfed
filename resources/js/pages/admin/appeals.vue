@@ -215,9 +215,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 :name="appeal.account?.acct ?? 'Deleted account'"
                 :size="36"
               />
-              <span class="min-w-0 break-words"
-                >@{{ appeal.account?.acct ?? 'deleted account' }} asks you to look again</span
-              >
+              <span class="min-w-0 break-words">
+                @{{ appeal.account?.acct ?? 'deleted account' }} asks you to look again
+              </span>
             </h2>
             <figure class="m-0 flex flex-col gap-2 rounded-[20px] bg-surface px-5 py-[18px]">
               <blockquote class="m-0 text-[18px] leading-[1.4] break-words whitespace-pre-line">

@@ -289,7 +289,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <span class="min-w-0 flex-1 truncate font-semibold">{{ invite.name }}</span>
               <span class="text-caption whitespace-nowrap text-mute">
                 {{ usesLabel(invite) }} · {{ expiryLabel(invite) }}
-                <template v-if="invite.skip_email_verification"> · No email check</template>
+                <template v-if="invite.skip_email_verification">· No email check</template>
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2">

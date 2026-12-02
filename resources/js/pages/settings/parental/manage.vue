@@ -118,7 +118,9 @@ function passwordError(error: unknown): string {
 
     <SettingsNotice v-else-if="missing">
       <p>This child account wasn't found. It may have been removed.</p>
-      <RouterLink :to="{ name: 'settingsParental' }" class="font-semibold text-accent">Back to parental controls</RouterLink>
+      <RouterLink :to="{ name: 'settingsParental' }" class="font-semibold text-accent">
+        Back to parental controls
+      </RouterLink>
     </SettingsNotice>
 
     <SettingsLoadError v-else-if="query.isError.value" @retry="query.refetch()" />
@@ -126,7 +128,11 @@ function passwordError(error: unknown): string {
     <template v-else-if="child && draft">
       <div class="flex items-center gap-4 rounded-tile bg-tile p-5">
         <Avatar v-if="child.account" :src="child.account.avatar" :name="child.account.username" :size="56" />
-        <span v-else class="flex size-14 shrink-0 items-center justify-center rounded-full bg-screen" aria-hidden="true">
+        <span
+          v-else
+          class="flex size-14 shrink-0 items-center justify-center rounded-full bg-screen"
+          aria-hidden="true"
+        >
           <AppIcon name="mail-outline" :size="26" />
         </span>
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">

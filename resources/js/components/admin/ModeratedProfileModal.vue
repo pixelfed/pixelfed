@@ -126,7 +126,7 @@ function removeRules() {
             <span class="truncate font-semibold">{{ profile.name || profile.acct || profile.url }}</span>
             <span class="truncate text-small text-mute">
               @{{ profile.acct ?? profile.domain }}
-              <template v-if="profile.removed"> · removed from this server</template>
+              <template v-if="profile.removed">· removed from this server</template>
             </span>
           </span>
         </div>

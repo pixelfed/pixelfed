@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
             <span v-if="profile.removed" class="shrink-0 text-caption text-mute">Removed here</span>
           </span>
           <span class="truncate text-caption text-mute">
-            <span class="sm:hidden">{{ rulesOf(profile).join(', ') }} · </span>
+            <span class="sm:hidden">{{ rulesOf(profile).join(', ') }} ·</span>
             {{ profile.note || `Added ${formatDate(profile.created_at)}` }}
           </span>
         </span>

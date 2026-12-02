@@ -181,7 +181,7 @@ function submit() {
           <ul class="m-0 list-none p-0 text-small">
             <li v-for="item in skipped" :key="item.shortcode">
               <span class="font-semibold">:{{ item.shortcode }}:</span>
-              <span class="text-mute"> {{ item.reason }}</span>
+              <span class="text-mute">{{ item.reason }}</span>
             </li>
           </ul>
         </div>

@@ -151,12 +151,12 @@ function submit() {
             <template v-else>Nothing to change. Every server in this list is already restricted.</template>
           </span>
           <span v-if="preview.counts.same || preview.skipped || preview.truncated" class="text-small text-mute">
-            <template v-if="preview.counts.same">{{ formatCount(preview.counts.same) }} already match. </template>
+            <template v-if="preview.counts.same">{{ formatCount(preview.counts.same) }} already match.</template>
             <template v-if="preview.skipped">
               {{ pluralize(preview.skipped, 'line was', 'lines were') }} skipped, like hidden domains or your own
               server.
             </template>
-            <template v-if="preview.truncated"> Only the first {{ formatCount(preview.total) }} are used.</template>
+            <template v-if="preview.truncated">Only the first {{ formatCount(preview.total) }} are used.</template>
           </span>
           <ul v-if="changes.length" class="m-0 flex list-none flex-col p-0">
             <li

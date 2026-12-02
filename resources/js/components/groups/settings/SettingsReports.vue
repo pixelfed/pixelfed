@@ -112,7 +112,7 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
           </span>
           <span class="ml-auto text-caption text-mute">
             {{ pluralize(report.total, 'report', 'reports') }}
-            <template v-if="report.latest_at"> · {{ timeAgo(report.latest_at, 'short') }}</template>
+            <template v-if="report.latest_at">· {{ timeAgo(report.latest_at, 'short') }}</template>
           </span>
         </div>
 
@@ -121,7 +121,7 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <span class="text-small">
               <strong class="font-semibold">{{ account(report)?.acct }}</strong>
-              <span class="text-mute"> · {{ report.item_type === 'post' ? 'Post' : 'Comment' }}</span>
+              <span class="text-mute">· {{ report.item_type === 'post' ? 'Post' : 'Comment' }}</span>
             </span>
             <p v-if="text(report)" class="line-clamp-4 text-[15px] wrap-anywhere whitespace-pre-line">
               {{ text(report) }}

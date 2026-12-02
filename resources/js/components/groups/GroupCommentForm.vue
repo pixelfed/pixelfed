@@ -73,7 +73,8 @@ defineExpose({ focus: () => field.value?.focus() })
   <form class="flex flex-col gap-1.5" @submit.prevent="submit">
     <div v-if="replyTo" class="flex items-center gap-2 px-4 text-caption text-mute">
       <span class="min-w-0 truncate">
-        Replying to <strong class="font-semibold text-ink">{{ replyTo.account.acct }}</strong>
+        Replying to
+        <strong class="font-semibold text-ink">{{ replyTo.account.acct }}</strong>
       </span>
       <button
         type="button"

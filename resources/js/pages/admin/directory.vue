@@ -432,7 +432,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               {{ missing.length === 1 ? 'One thing' : `${missing.length} things` }} left before you can submit.
             </template>
             <template v-else>Everything is ready. Pixelfed {{ data.version }}.</template>
-            <template v-if="dirty"> The checklist updates when you save.</template>
+            <template v-if="dirty">The checklist updates when you save.</template>
           </p>
         </section>
       </div>

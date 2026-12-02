@@ -112,14 +112,15 @@ function confirmMove() {
           <li class="flex gap-3">
             <span
               class="flex size-7 shrink-0 items-center justify-center rounded-full bg-ink text-caption font-semibold text-bg"
-              >1</span
             >
+              1
+            </span>
             <div class="flex min-w-0 flex-col gap-1.5">
               <span class="text-[15px]">On your new account, add this account as an alias.</span>
               <code class="truncate rounded-lg bg-tile px-3 py-2 font-mono text-small">{{ handle }}</code>
-              <span class="text-caption text-mute"
-                >Some servers ask for the full address instead: {{ settings.profile_url }}</span
-              >
+              <span class="text-caption text-mute">
+                Some servers ask for the full address instead: {{ settings.profile_url }}
+              </span>
               <button type="button" :class="[textButton, 'self-start']" @click="copyHandle">
                 {{ copied ? 'Copied' : 'Copy handle' }}
               </button>
@@ -128,8 +129,9 @@ function confirmMove() {
           <li class="flex gap-3">
             <span
               class="flex size-7 shrink-0 items-center justify-center rounded-full bg-ink text-caption font-semibold text-bg"
-              >2</span
             >
+              2
+            </span>
             <span class="text-[15px]">Enter the new account below and confirm with your password.</span>
           </li>
         </ol>

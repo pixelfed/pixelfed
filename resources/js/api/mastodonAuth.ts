@@ -74,10 +74,14 @@ export async function storeMastodonAvatar(avatarUrl: string): Promise<void> {
 }
 
 export async function followWithToken(id: string, token: string): Promise<void> {
-  await http.post(`/api/v1/accounts/${encodeURIComponent(id)}/follow`, {}, {
-    ...quiet,
-    headers: { Authorization: `Bearer ${token}` },
-  })
+  await http.post(
+    `/api/v1/accounts/${encodeURIComponent(id)}/follow`,
+    {},
+    {
+      ...quiet,
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  )
 }
 
 export async function finishMastodonSignup(): Promise<void> {
