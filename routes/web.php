@@ -20,7 +20,6 @@ use App\Http\Controllers\FederationController;
 use App\Http\Controllers\FollowerController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\Groups\GroupsTopicController;
-use App\Http\Controllers\ImportController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\InternalApiController;
 use App\Http\Controllers\LandingController;
@@ -48,7 +47,6 @@ use App\Http\Controllers\StatusController;
 use App\Http\Controllers\StoryController;
 use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\UserEmailForgotController;
-use App\Http\Controllers\UserInviteController;
 use App\Http\Controllers\WebUiController;
 use App\Http\Middleware\OauthHeldClient;
 use Illuminate\Support\Facades\Route;
@@ -100,6 +98,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::post('auth/raw/mastodon/start', [RemoteAuthController::class, 'start']);
     Route::post('auth/raw/mastodon/redirect', [RemoteAuthController::class, 'redirect']);
     Route::get('auth/raw/mastodon/preflight', [RemoteAuthController::class, 'preflight']);
+    Route::get('auth/mastodon/start', [RemoteAuthController::class, 'startPage']);
     Route::get('auth/mastodon/callback', [RemoteAuthController::class, 'handleCallback']);
     Route::get('auth/mastodon/getting-started', [RemoteAuthController::class, 'onboarding']);
     Route::post('auth/raw/mastodon/s/check', [RemoteAuthController::class, 'sessionCheck']);
@@ -156,34 +155,36 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             Route::delete('/tokens/{token_id}', [AuthorizedAccessTokenController::class, 'destroy'])
                 ->name('tokens.destroy');
 
-            Route::get('/clients', [ClientController::class, 'forUser'])
-                ->name('clients.index');
+            Route::middleware('dangerzone')->group(function () {
+                Route::get('/clients', [ClientController::class, 'forUser'])
+                    ->name('clients.index');
 
-            Route::post('/clients', [ClientController::class, 'store'])
-                ->name('clients.store');
+                Route::post('/clients', [ClientController::class, 'store'])
+                    ->name('clients.store');
 
-            Route::put('/clients/{client_id}', [ClientController::class, 'update'])
-                ->name('clients.update');
+                Route::put('/clients/{client_id}', [ClientController::class, 'update'])
+                    ->name('clients.update');
 
-            Route::delete('/clients/{client_id}', [OAuthClientController::class, 'destroy'])
-                ->name('clients.destroy');
+                Route::delete('/clients/{client_id}', [OAuthClientController::class, 'destroy'])
+                    ->name('clients.destroy');
 
-            Route::get('/scopes', [PersonalAccessTokenController::class, 'scopes'])
-                ->name('scopes.index');
+                Route::get('/scopes', [PersonalAccessTokenController::class, 'scopes'])
+                    ->name('scopes.index');
 
-            Route::get('/personal-access-tokens', [PersonalAccessTokenController::class, 'index'])
-                ->name('personal.tokens.index');
+                Route::get('/personal-access-tokens', [PersonalAccessTokenController::class, 'index'])
+                    ->name('personal.tokens.index');
 
-            Route::post('/personal-access-tokens', [PersonalAccessTokenController::class, 'store'])
-                ->name('personal.tokens.store')
-                ->middleware('throttle:oauth-pat');
+                Route::post('/personal-access-tokens', [PersonalAccessTokenController::class, 'store'])
+                    ->name('personal.tokens.store')
+                    ->middleware('throttle:oauth-pat');
 
-            Route::post('/personal-access-tokens/{token_id}/renew', [PersonalAccessTokenController::class, 'renew'])
-                ->name('personal.tokens.renew')
-                ->middleware('throttle:oauth-pat');
+                Route::post('/personal-access-tokens/{token_id}/renew', [PersonalAccessTokenController::class, 'renew'])
+                    ->name('personal.tokens.renew')
+                    ->middleware('throttle:oauth-pat');
 
-            Route::delete('/personal-access-tokens/{token_id}', [PersonalAccessTokenController::class, 'destroy'])
-                ->name('personal.tokens.destroy');
+                Route::delete('/personal-access-tokens/{token_id}', [PersonalAccessTokenController::class, 'destroy'])
+                    ->name('personal.tokens.destroy');
+            });
         });
     });
 
@@ -252,14 +253,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('web/profile/_/{id}', [InternalApiController::class, 'remoteProfile']);
         Route::get('web/post/_/{profileId}/{statusid}', [InternalApiController::class, 'remoteStatus']);
 
-        Route::prefix('import')->middleware('dangerzone')->group(function () {
-            Route::get('job/{uuid}/1', [ImportController::class, 'instagramStepOne']);
-            Route::post('job/{uuid}/1', [ImportController::class, 'instagramStepOneStore']);
-            Route::get('job/{uuid}/2', [ImportController::class, 'instagramStepTwo']);
-            Route::post('job/{uuid}/2', [ImportController::class, 'instagramStepTwoStore']);
-            Route::get('job/{uuid}/3', [ImportController::class, 'instagramStepThree']);
-            Route::post('job/{uuid}/3', [ImportController::class, 'instagramStepThreeStore']);
-        });
+        Route::get('import/job/{uuid}/{step}', [WebUiController::class, 'redirect'])->whereIn('step', ['1', '2', '3'])->defaults('to', '/settings/import');
 
         Route::get('redirect', [SiteController::class, 'redirectUrl']);
 
@@ -315,6 +309,10 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             Route::get('data-export', [WebUiController::class, 'show'])->name('settings.dataexport');
             Route::get('aliases', [WebUiController::class, 'show']);
             Route::get('migration', [WebUiController::class, 'show']);
+            Route::get('parental-controls', [WebUiController::class, 'show'])->name('settings.parental-controls');
+            Route::get('parental-controls/add', [WebUiController::class, 'show'])->name('settings.pc.add');
+            Route::get('parental-controls/manage/{id}', [WebUiController::class, 'show'])->whereNumber('id');
+            Route::get('developers', [WebUiController::class, 'show'])->name('settings.developers')->middleware('dangerzone');
         });
 
         Route::get('home', [WebUiController::class, 'redirect'])->defaults('to', '/settings');
@@ -331,6 +329,14 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('relationships/home', [WebUiController::class, 'redirect'])->defaults('to', '/settings/relationships');
         Route::get('account/aliases/manage', [WebUiController::class, 'redirect'])->defaults('to', '/settings/aliases');
         Route::get('account/migration/manage', [WebUiController::class, 'redirect'])->defaults('to', '/settings/migration');
+        Route::get('remove/request/temporary', [WebUiController::class, 'redirect'])->defaults('to', '/settings/security')->name('settings.remove.temporary');
+        Route::get('remove/request/permanent', [WebUiController::class, 'redirect'])->defaults('to', '/settings/security')->name('settings.remove.permanent');
+        Route::get('parental-controls/manage/{id}/cancel-invite', [WebUiController::class, 'parentalManage'])->whereNumber('id')->name('settings.pc.cancel-invite');
+        Route::get('parental-controls/manage/{id}/stop-managing', [WebUiController::class, 'parentalManage'])->whereNumber('id')->name('settings.pc.stop-managing');
+        Route::get('invites', [WebUiController::class, 'redirect'])->defaults('to', '/settings')->name('settings.invites');
+        Route::get('invites/create', [WebUiController::class, 'redirect'])->defaults('to', '/settings')->name('settings.invites.create');
+        Route::get('import/instagram', [WebUiController::class, 'redirect'])->defaults('to', '/settings/import')->name('settings.import.ig');
+        Route::get('import/mastodon', [WebUiController::class, 'redirect'])->defaults('to', '/settings/import')->name('settings.import.mastodon');
 
         Route::post('home', [SettingsController::class, 'homeUpdate']);
         Route::post('avatar', [AvatarController::class, 'store']);
@@ -347,9 +353,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::post('privacy/quotes', [SettingsController::class, 'quotesRevoke']);
         Route::post('privacy/account', [SettingsController::class, 'privateAccountOptions'])->name('settings.privacy.account')->middleware('dangerzone');
         Route::prefix('remove')->middleware('dangerzone')->group(function () {
-            Route::get('request/temporary', [SettingsController::class, 'removeAccountTemporary'])->name('settings.remove.temporary');
             Route::post('request/temporary', [SettingsController::class, 'removeAccountTemporarySubmit']);
-            Route::get('request/permanent', [SettingsController::class, 'removeAccountPermanent'])->name('settings.remove.permanent');
             Route::post('request/permanent', [SettingsController::class, 'removeAccountPermanentSubmit']);
         });
 
@@ -359,41 +363,18 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             Route::post('2fa/recovery-codes', [SettingsController::class, 'securityTwoFactorRecoveryCodesRegenerate']);
         });
 
-        Route::get('parental-controls', [ParentalControlsController::class, 'index'])->name('settings.parental-controls')->middleware('dangerzone');
-        Route::get('parental-controls/add', [ParentalControlsController::class, 'add'])->name('settings.pc.add')->middleware('dangerzone');
-        Route::post('parental-controls/add', [ParentalControlsController::class, 'store'])->middleware('dangerzone');
-        Route::get('parental-controls/manage/{id}', [ParentalControlsController::class, 'view'])->middleware('dangerzone');
-        Route::post('parental-controls/manage/{id}', [ParentalControlsController::class, 'update'])->middleware('dangerzone');
-        Route::get('parental-controls/manage/{id}/cancel-invite', [ParentalControlsController::class, 'cancelInvite'])->name('settings.pc.cancel-invite')->middleware('dangerzone');
-        Route::post('parental-controls/manage/{id}/cancel-invite', [ParentalControlsController::class, 'cancelInviteHandle'])->middleware('dangerzone');
-        Route::get('parental-controls/manage/{id}/stop-managing', [ParentalControlsController::class, 'stopManaging'])->name('settings.pc.stop-managing')->middleware('dangerzone');
-        Route::post('parental-controls/manage/{id}/stop-managing', [ParentalControlsController::class, 'stopManagingHandle'])->middleware('dangerzone');
-
         Route::post('data-export/following', [SettingsController::class, 'exportFollowing'])->middleware('dangerzone');
         Route::post('data-export/followers', [SettingsController::class, 'exportFollowers'])->middleware('dangerzone');
         Route::post('data-export/mute-block-list', [SettingsController::class, 'exportMuteBlockList'])->middleware('dangerzone');
         Route::post('data-export/account', [SettingsController::class, 'exportAccount'])->middleware('dangerzone');
         Route::post('data-export/statuses', [SettingsController::class, 'exportStatuses'])->middleware('dangerzone');
-        Route::get('developers', [SettingsController::class, 'developers'])->name('settings.developers')->middleware('dangerzone');
         Route::get('labs', [SettingsController::class, 'labs'])->name('settings.labs');
         Route::post('labs', [SettingsController::class, 'labsStore']);
 
         Route::post('accessibility', [SettingsController::class, 'accessibilityStore']);
 
-        Route::get('invites/create', [UserInviteController::class, 'create'])->name('settings.invites.create');
-        Route::post('invites/create', [UserInviteController::class, 'store']);
-        Route::get('invites', [UserInviteController::class, 'show'])->name('settings.invites');
         // Route::get('sponsor', [SettingsController::class, 'sponsor'])->name('settings.sponsor');
         // Route::post('sponsor', [SettingsController::class, 'sponsorStore']);
-        Route::prefix('import')->middleware('dangerzone')->group(function () {
-            Route::prefix('instagram')->group(function () {
-                Route::get('/', [ImportController::class, 'instagram'])->name('settings.import.ig');
-                Route::post('/', [ImportController::class, 'instagramStart']);
-            });
-            Route::prefix('mastodon')->group(function () {
-                Route::get('/', [ImportController::class, 'mastodon'])->name('settings.import.mastodon');
-            });
-        });
 
         Route::post('timeline', [SettingsController::class, 'updateTimelineSettings']);
         Route::post('media', [SettingsController::class, 'updateMediaSettings']);
@@ -489,6 +470,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     });
 
     Route::get('auth/invite/a/{code}', [AdminInviteController::class, 'index']);
+    Route::post('auth/invite/a/{code}', [AdminInviteController::class, 'register'])->middleware(['throttle:10,60', 'registration.ip', ProtectAgainstSpam::class]);
     Route::post('api/v1.1/auth/invite/admin/re', [AdminInviteController::class, 'apiRegister'])->middleware(['throttle:5,1440', 'registration.ip']);
 
     Route::get('groups', [GroupController::class, 'index']);
