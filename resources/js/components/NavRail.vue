@@ -8,6 +8,7 @@ import MoreMenu from '@/components/MoreMenu.vue'
 import { useComposeModal } from '@/composables/useCompose'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
+import { loginUrl } from '@/lib/auth'
 import type { IconName } from '@/utils/ionicons'
 
 interface RailItem {
@@ -33,7 +34,7 @@ const items = computed<RailItem[]>(() => [
 const menuOpen = ref(false)
 const composer = useComposeModal()
 
-const profilePath = computed(() => (user.value ? `/@${user.value.username}` : '/login'))
+const profilePath = computed(() => (user.value ? `/@${user.value.username}` : ''))
 const composeOpen = computed(() => composer.isOpen.value)
 
 function isActive(path: string): boolean {
@@ -85,13 +86,22 @@ function isActive(path: string): boolean {
     </button>
 
     <RouterLink
+      v-if="user"
       :to="profilePath"
       aria-label="Profile"
       :aria-current="isActive(profilePath) ? 'page' : undefined"
       class="flex size-nav-item items-center justify-center rounded-2xl hover:bg-tile aria-[current=page]:bg-tile"
     >
-      <Avatar :src="user?.avatar" :name="user?.username" :size="28" />
+      <Avatar :src="user.avatar" :name="user.username" :size="28" />
     </RouterLink>
+    <a
+      v-else
+      :href="loginUrl(route.fullPath)"
+      aria-label="Log in"
+      class="flex size-nav-item items-center justify-center rounded-2xl hover:bg-tile"
+    >
+      <Avatar :size="28" />
+    </a>
   </div>
 
   <div class="relative">
