@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/vue-query'
 import { keys } from '@/api/keys'
+import { requireSignIn } from '@/lib/auth'
 import { bookmark, favourite, reblog, unbookmark, unfavourite, unreblog } from '@/api/statuses'
 import type { Paginated } from '@/lib/pagination'
 import type { Status, StatusContext } from '@/types/pixelfed'
@@ -56,6 +57,9 @@ function useOptimisticAction(run: (status: Status) => Promise<Status>, patch: Pa
   return useMutation({
     mutationFn: run,
     onMutate: async (status: Status) => {
+      if (!requireSignIn()) {
+        throw new Error('Sign in required')
+      }
       await Promise.all([
         queryClient.cancelQueries({ queryKey: keys.timelines() }),
         queryClient.cancelQueries({ queryKey: keys.statuses() }),

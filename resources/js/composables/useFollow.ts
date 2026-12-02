@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { fetchRelationship, followAccount, unfollowAccount } from '@/api/accounts'
 import { keys } from '@/api/keys'
+import { requireSignIn } from '@/lib/auth'
 import type { Account, Relationship } from '@/types/pixelfed'
 
 type FollowState = 'following' | 'requested' | 'none'
@@ -44,7 +45,9 @@ export function useFollow() {
   }
 
   function toggle(account: Account) {
-    mutation.mutate({ account, previous: stateOf(account.id) })
+    if (requireSignIn()) {
+      mutation.mutate({ account, previous: stateOf(account.id) })
+    }
   }
 
   function labelOf(id: string): string {

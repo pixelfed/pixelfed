@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
+import { requireSignIn } from '@/lib/auth'
 import { fetchTag, fetchTagTimeline, followTag, unfollowTag } from '@/api/tags'
 import { keepPe } from '@/lib/pagination'
 import type { Tag } from '@/types/pixelfed'
@@ -28,6 +29,9 @@ export function useTagFollow() {
   return useMutation({
     mutationFn: (tag: Tag) => (tag.following ? unfollowTag(tag.name) : followTag(tag.name)),
     onMutate: (tag) => {
+      if (!requireSignIn()) {
+        throw new Error('Sign in required')
+      }
       queryClient.setQueryData<Tag>(keys.tag(tag.name), (old) => (old ? { ...old, following: !tag.following } : old))
     },
     onError: (_error, tag) => {

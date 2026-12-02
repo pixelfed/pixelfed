@@ -19,7 +19,11 @@ function olderThan(id: string): string {
   }
 }
 
-export function useAccountStatuses(id: MaybeRefOrGetter<string | undefined>, feed: MaybeRefOrGetter<AccountFeed>) {
+export function useAccountStatuses(
+  id: MaybeRefOrGetter<string | undefined>,
+  feed: MaybeRefOrGetter<AccountFeed>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
   return useInfiniteQuery({
     queryKey: computed(() => [...keys.accountStatuses(toValue(id) ?? ''), toValue(feed)]),
     queryFn: ({ pageParam }) => fetchAccountStatuses(toValue(id) ?? '', toValue(feed), pageParam),
@@ -28,6 +32,6 @@ export function useAccountStatuses(id: MaybeRefOrGetter<string | undefined>, fee
       const last = lastPage.data.at(-1)
       return last ? olderThan(last.id) : null
     },
-    enabled: computed(() => !!toValue(id)),
+    enabled: computed(() => !!toValue(id) && toValue(enabled)),
   })
 }
