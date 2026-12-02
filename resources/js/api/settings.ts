@@ -6,14 +6,17 @@ import type {
   AccountLogEntry,
   AccountSettings,
   AliasSettings,
+  ChildPermissions,
   EmailSettings,
   ExportType,
   FeaturedCollection,
   LoginActivity,
+  ManagedChild,
   MediaSettings,
   MigrationSettings,
   NotificationPatch,
   NotificationSettings,
+  ParentalControlsOverview,
   PrivacyPatch,
   PrivacySettings,
   PrivateMode,
@@ -219,4 +222,39 @@ export async function downloadExport(input: {
     blob: res.data,
     filename: match ? decodeURIComponent(match[1]) : `pixelfed-${type}.json`,
   }
+}
+
+export function fetchParentalControls(): Promise<ParentalControlsOverview> {
+  return getJson<ParentalControlsOverview>(`${BASE}/parental-controls`)
+}
+
+export function fetchManagedChild(id: string): Promise<ManagedChild> {
+  return getJson<ManagedChild>(`${BASE}/parental-controls/${encodeURIComponent(id)}`)
+}
+
+export function inviteChild(input: {
+  email: string
+  permissions: ChildPermissions
+  password: string
+}): Promise<ManagedChild> {
+  return postJson<ManagedChild>(`${BASE}/parental-controls`, input)
+}
+
+export function updateChildPermissions(input: {
+  id: string
+  permissions: ChildPermissions
+  password: string
+}): Promise<ManagedChild> {
+  return putJson<ManagedChild>(`${BASE}/parental-controls/${encodeURIComponent(input.id)}`, {
+    permissions: input.permissions,
+    password: input.password,
+  })
+}
+
+export function cancelChildInvite(id: string): Promise<unknown> {
+  return deleteJson(`${BASE}/parental-controls/${encodeURIComponent(id)}/invite`)
+}
+
+export function stopManagingChild(input: { id: string; password: string }): Promise<unknown> {
+  return postJson(`${BASE}/parental-controls/${encodeURIComponent(input.id)}/stop`, { password: input.password })
 }

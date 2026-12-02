@@ -1,6 +1,7 @@
 export const keys = {
   all: ['pixelfed'] as const,
   session: () => [...keys.all, 'session'] as const,
+  mastodonAuth: () => [...keys.all, 'mastodon-auth'] as const,
   timelines: () => [...keys.all, 'timeline'] as const,
   timeline: (name: string) => [...keys.timelines(), name] as const,
   accounts: () => [...keys.all, 'account'] as const,

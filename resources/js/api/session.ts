@@ -1,15 +1,7 @@
 import { isAxiosError } from 'axios'
-import { getJson, http, refreshCsrf } from '@/lib/http'
+import { getJson, http } from '@/lib/http'
 import type { Account } from '@/types/pixelfed'
 import { keys } from './keys'
-
-export interface LoginInput {
-  email: string
-  password: string
-  remember?: boolean
-}
-
-export type LoginResult = { status: 'ok' } | { status: 'pending'; step: string; url: string }
 
 export async function fetchSession(): Promise<Account | null> {
   try {
@@ -27,22 +19,6 @@ export const sessionQuery = {
   queryFn: fetchSession,
   staleTime: 5 * 60_000,
   retry: false,
-}
-
-function pendingStep(responseUrl: string | undefined): { step: string; url: string } | null {
-  if (!responseUrl) {
-    return null
-  }
-  const landed = new URL(responseUrl, window.location.origin)
-  const step = landed.pathname === '/login' ? landed.searchParams.get('step') : null
-  return step ? { step, url: `${landed.pathname}${landed.search}` } : null
-}
-
-export async function login(input: LoginInput): Promise<LoginResult> {
-  await refreshCsrf()
-  const res = await http.post('/login', input, { skipAuthRedirect: true })
-  const pending = pendingStep(res.request?.responseURL)
-  return pending ? { status: 'pending', ...pending } : { status: 'ok' }
 }
 
 export async function logout(): Promise<void> {
