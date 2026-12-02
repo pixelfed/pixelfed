@@ -1,0 +1,17 @@
+@import "tailwindcss" source(none);
+@import "./theme.css";
+@source "../views/layouts/auth.blade.php";
+@source "../views/components/auth";
+@source "../views/components/captcha.blade.php";
+@source "../views/auth/login.blade.php";
+@source "../views/auth/register.blade.php";
+@source "../views/auth/sudo.blade.php";
+@source "../views/auth/passwords";
+@source "../views/auth/email/forgot.blade.php";
+@source "../views/auth/oauth";
+@source "../views/auth/curated-register";
+@source "../views/auth/iar.blade.php";
+@source "../views/auth/iar-resend.blade.php";
+@source "../views/invite";
+@source "../views/settings/parental-controls/invite-register-form.blade.php";
+@source "../js/auth.ts";
