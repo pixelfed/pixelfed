@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { isAxiosError } from 'axios'
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import PostGridSkeleton from '@/components/PostGridSkeleton.vue'
 import PostViews from '@/components/PostViews.vue'
 import ViewSwitcher from '@/components/ViewSwitcher.vue'
+import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useTag, useTagFollow, useTagTimeline } from '@/composables/useTag'
+import { loginHereUrl } from '@/lib/auth'
 import { formatCount } from '@/utils/format'
 
 const props = defineProps<{
@@ -27,6 +30,11 @@ const cover = computed(() => {
 })
 const following = computed(() => !!tag.data.value?.following)
 const count = computed(() => tag.data.value?.count)
+const locked = computed(
+  () => isAxiosError(timeline.error.value) && [401, 403].includes(timeline.error.value.response?.status ?? 0),
+)
+
+useDocumentTitle(() => `#${props.name}`)
 
 function toggleFollow() {
   if (tag.data.value && !follow.isPending.value) {
@@ -105,6 +113,11 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
       </div>
 
       <PostGridSkeleton v-if="timeline.isPending.value" />
+
+      <p v-else-if="locked" class="py-10 text-center text-mute">
+        <a :href="loginHereUrl()" class="font-semibold text-accent">Log in</a>
+        to see posts tagged #{{ name }}.
+      </p>
 
       <p v-else-if="timeline.isError.value" class="py-10 text-center text-mute">Posts did not load.</p>
 

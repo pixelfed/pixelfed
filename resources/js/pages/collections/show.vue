@@ -12,6 +12,7 @@ import PostGrid from '@/components/PostGrid.vue'
 import PostGridSkeleton from '@/components/PostGridSkeleton.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useCollection, useCollectionItems, useRemoveCollectionItems } from '@/composables/useCollections'
+import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { getErrorMessage } from '@/lib/http'
@@ -65,6 +66,18 @@ const notFound = computed(
   () => isAxiosError(collection.error.value) && [403, 404].includes(collection.error.value.response?.status ?? 0),
 )
 const owner = computed(() => data.value?.account)
+
+useDocumentTitle(() => {
+  if (notFound.value) {
+    return 'Not found'
+  }
+  const value = data.value
+  if (!value) {
+    return null
+  }
+  const by = value.account.display_name?.trim() || `@${value.account.username}`
+  return `${value.title?.trim() || 'Collection'} by ${by}`
+})
 const profile = computed(() => ({
   name: 'profile',
   params: { username: owner.value?.acct ?? '' },

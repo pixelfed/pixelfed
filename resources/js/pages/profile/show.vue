@@ -2,16 +2,19 @@
 import { isAxiosError } from 'axios'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
 import CollectionList from '@/components/CollectionList.vue'
 import PostGrid from '@/components/PostGrid.vue'
 import ProfileHeader from '@/components/ProfileHeader.vue'
 import ProfileTabs, { type ProfileTab } from '@/components/ProfileTabs.vue'
 import { useAccount, useAccountStatuses } from '@/composables/useAccount'
+import { profileTitle, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useRelationship } from '@/composables/useFollow'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
 import { loginUrl } from '@/lib/auth'
+import { appConfig } from '@/lib/config'
 
 const props = defineProps<{
   username: string
@@ -29,18 +32,38 @@ const account = useAccount(() => props.username)
 const accountId = computed(() => account.data.value?.id)
 const isSelf = computed(() => !!user.value && user.value.id === accountId.value)
 const feed = computed(() => (tab.value === 'shares' ? 'shares' : 'posts'))
-const statuses = useAccountStatuses(accountId, feed)
 
-useRelationship(
+const relationship = useRelationship(
   accountId,
   computed(() => !!user.value && !isSelf.value),
 )
 
+const isPrivate = computed(() => {
+  const value = account.data.value
+  if (!value?.locked || isSelf.value) {
+    return false
+  }
+  return !user.value || relationship.data.value?.following !== true
+})
+const checkingAccess = computed(
+  () => !!account.data.value?.locked && !!user.value && !isSelf.value && relationship.isPending.value,
+)
+
+const statuses = useAccountStatuses(
+  accountId,
+  feed,
+  computed(() => !isPrivate.value && !checkingAccess.value),
+)
+
 const posts = computed(() => statuses.data.value?.pages.flatMap((page) => page.data) ?? [])
-const notFound = computed(() => isAxiosError(account.error.value) && account.error.value.response?.status === 404)
+const notFound = computed(
+  () => isAxiosError(account.error.value) && [400, 404, 410].includes(account.error.value.response?.status ?? 0),
+)
 const needsLogin = computed(
   () => isAxiosError(statuses.error.value) && [401, 403].includes(statuses.error.value.response?.status ?? 0),
 )
+
+useDocumentTitle(() => (account.data.value ? profileTitle(account.data.value) : notFound.value ? 'Not found' : null))
 
 watch(
   () => props.username,
@@ -70,13 +93,39 @@ useInfiniteScroll(sentinel, () => {
     <h1 class="font-display text-display">
       {{ notFound ? 'This page is not available.' : 'This profile did not load.' }}
     </h1>
+    <p v-if="notFound" class="text-mute">The link may be broken, or the account may have been removed.</p>
     <RouterLink :to="{ name: 'home' }" class="text-small font-semibold text-accent">Go home</RouterLink>
   </section>
 
   <div v-else class="flex flex-col" :class="active === 'dock' ? 'gap-10' : 'pt-10'">
-    <ProfileHeader :account="account.data.value" :variant="active" :is-self="isSelf" :can-follow="!!user" />
+    <ProfileHeader :account="account.data.value" :variant="active" :is-self="isSelf" />
 
-    <div class="flex flex-col" :class="active === 'dock' ? 'gap-4' : ''">
+    <section
+      v-if="isPrivate"
+      class="flex flex-col items-center gap-3 border-t border-line py-14 text-center"
+      aria-labelledby="private-heading"
+    >
+      <span class="mb-1 flex size-16 items-center justify-center rounded-full border-[1.5px] border-ink">
+        <AppIcon name="lock-closed-outline" :size="28" />
+      </span>
+      <h2 id="private-heading" class="font-display text-title">This account is private</h2>
+      <p class="max-w-[34ch] text-mute">
+        <template v-if="appConfig.guest">Log in and follow {{ account.data.value.acct }} to see their posts.</template>
+        <template v-else-if="relationship.data.value?.requested">
+          Your follow request is pending. You will see their posts once they approve it.
+        </template>
+        <template v-else>Follow {{ account.data.value.acct }} to see their posts.</template>
+      </p>
+      <a
+        v-if="appConfig.guest"
+        :href="loginUrl($route.fullPath)"
+        class="mt-2 inline-flex h-touch items-center justify-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+      >
+        Log in
+      </a>
+    </section>
+
+    <div v-else class="flex flex-col" :class="active === 'dock' ? 'gap-4' : ''">
       <ProfileTabs v-model="tab" />
 
       <CollectionList
@@ -88,7 +137,7 @@ useInfiniteScroll(sentinel, () => {
 
       <template v-else>
         <div
-          v-if="statuses.isPending.value"
+          v-if="checkingAccess || statuses.isPending.value"
           class="grid animate-pulse grid-cols-3 gap-1 motion-reduce:animate-none"
           aria-hidden="true"
         >
