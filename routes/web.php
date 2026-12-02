@@ -26,7 +26,6 @@ use App\Http\Controllers\InternalApiController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LikeController;
 use App\Http\Controllers\LiveStreamController;
-use App\Http\Controllers\MediaBlocklistController;
 use App\Http\Controllers\MobileController;
 use App\Http\Controllers\NewsroomController;
 use App\Http\Controllers\OAuth\ApiTokenController;
@@ -51,6 +50,7 @@ use App\Http\Controllers\StoryController;
 use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\UserEmailForgotController;
 use App\Http\Controllers\UserInviteController;
+use App\Http\Middleware\OauthHeldClient;
 use Illuminate\Support\Facades\Route;
 use Laravel\Passport\Http\Controllers\AuthorizationController;
 use Laravel\Passport\Http\Controllers\AuthorizedAccessTokenController;
@@ -130,7 +130,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
 
         Route::get('/authorize', [AuthorizationController::class, 'authorize'])
             ->name('authorizations.authorize')
-            ->middleware('throttle:10,1');
+            ->middleware(['throttle:10,1', OauthHeldClient::class]);
 
         Route::middleware(['auth:web'])->group(function () {
             Route::post('/token/refresh', [TransientTokenController::class, 'refresh'])
@@ -254,8 +254,6 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         });
 
         Route::get('redirect', [SiteController::class, 'redirectUrl']);
-        Route::post('admin/media/block/add', [MediaBlocklistController::class, 'add']);
-        Route::post('admin/media/block/delete', [MediaBlocklistController::class, 'delete']);
 
         Route::get('warning', [AccountInterstitialController::class, 'get']);
         Route::post('warning', [AccountInterstitialController::class, 'read']);
@@ -500,14 +498,15 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::get('auth/invite/a/{code}', [AdminInviteController::class, 'index']);
     Route::post('api/v1.1/auth/invite/admin/re', [AdminInviteController::class, 'apiRegister'])->middleware(['throttle:5,1440', 'registration.ip']);
 
-    Route::redirect('groups/', '/groups/home');
-    Route::redirect('groups/home', '/groups/feed');
+    Route::get('groups', [GroupController::class, 'index']);
+    Route::redirect('groups/home', '/groups');
 
     Route::prefix('groups')->group(function () {
         // Route::get('feed', [GroupController::class, 'index']);
         Route::get('{id}/invite/claim', [GroupController::class, 'groupInviteClaim']);
         Route::get('{id}/invite', [GroupController::class, 'groupInviteLanding']);
         Route::get('{id}/settings', [GroupController::class, 'groupSettings']);
+        Route::get('{id}/settings/{section}', [GroupController::class, 'groupSettings']);
         Route::get('{gid}/topics/{topic}', [GroupsTopicController::class, 'showTopicFeed']);
         Route::get('{gid}/p/{sid}.json', [GroupController::class, 'getStatusObject']);
         Route::get('{gid}/p/{sid}', [GroupController::class, 'showStatus']);
@@ -522,6 +521,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('search', [GroupController::class, 'index']);
         Route::get('joins', [GroupController::class, 'index']);
         Route::get('notifications', [GroupController::class, 'index']);
+        Route::get('invites', [GroupController::class, 'index']);
         Route::get('{id}', [GroupController::class, 'show']);
     });
     Route::get('g/{hid}', [GroupController::class, 'groupShortLinkRedirect']);
@@ -530,18 +530,20 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::redirect('/horizon/dashboard', '/admin/horizon/dashboard');
     Route::redirect('/horizon/failed', '/admin/horizon/failed');
 
-    Route::get('stories/{username}', [ProfileController::class, 'stories']);
-    Route::get('p/{id}', [StatusController::class, 'shortcodeRedirect']);
-    Route::get('c/{collection}', [CollectionController::class, 'show']);
-    Route::get('p/{username}/{id}/c', [CommentController::class, 'showAll']);
-    Route::get('p/{username}/{id}/embed', [StatusController::class, 'showEmbed']);
-    Route::get('p/{username}/{id}/edit', [StatusController::class, 'edit']);
-    Route::post('p/{username}/{id}/edit', [StatusController::class, 'editStore']);
-    Route::get('p/{username}/{id}.json', [StatusController::class, 'showObject']);
-    Route::get('p/{username}/{id}', [StatusController::class, 'show']);
-    Route::get('{username}/embed', [ProfileController::class, 'embed']);
-    Route::get('{username}/live', [LiveStreamController::class, 'showProfilePlayer']);
-    Route::get('@{username}@{domain}', [SiteController::class, 'legacyWebfingerRedirect']);
-    Route::get('@{username}', [SiteController::class, 'legacyProfileRedirect']);
-    Route::get('{username}', [ProfileController::class, 'show']);
+    // Route::get('stories/{username}', [ProfileController::class, 'stories']);
+    // Route::get('p/{id}', [StatusController::class, 'shortcodeRedirect']);
+    // Route::get('c/{collection}', [CollectionController::class, 'show']);
+    // Route::get('p/{username}/{id}/c', [CommentController::class, 'showAll']);
+    // Route::get('p/{username}/{id}/embed', [StatusController::class, 'showEmbed']);
+    // Route::get('p/{username}/{id}/edit', [StatusController::class, 'edit']);
+    // Route::post('p/{username}/{id}/edit', [StatusController::class, 'editStore']);
+    // Route::get('p/{username}/{id}.json', [StatusController::class, 'showObject']);
+    // Route::get('p/{username}/{id}', [StatusController::class, 'show']);
+    // Route::get('{username}/embed', [ProfileController::class, 'embed']);
+    // Route::get('{username}/live', [LiveStreamController::class, 'showProfilePlayer']);
+    // Route::get('@{username}@{domain}', [SiteController::class, 'legacyWebfingerRedirect']);
+    // Route::get('@{username}', [SiteController::class, 'legacyProfileRedirect']);
+    // Route::get('{username}', [ProfileController::class, 'show']);
+
+    Route::view('/next/{any?}', 'webui', ['base' => '/next'])->where('any', '.*');
 });
