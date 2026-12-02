@@ -25,9 +25,9 @@ use App\Http\Controllers\Api\V1Dot2\Admin\GroupsController as AdminGroupsV1Dot2C
 use App\Http\Controllers\Api\V1Dot2\Admin\HashtagsController as AdminHashtagsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\InvitesController as AdminInvitesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\IpDataController as AdminIpDataV1Dot2Controller;
-use App\Http\Controllers\Api\V1Dot2\Admin\NetworksController as AdminNetworksV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\MessagesController as AdminMessagesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\ModeratedProfilesController as AdminModeratedProfilesV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\NetworksController as AdminNetworksV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\NewsroomController as AdminNewsroomV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\OnboardingController as AdminOnboardingV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\OverviewController as AdminOverviewV1Dot2Controller;
@@ -322,7 +322,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('two-factor', [ApiV1Dot1Controller::class, 'accountTwoFactor'])->middleware($middleware);
             Route::get('emails-from-pixelfed', [ApiV1Dot1Controller::class, 'accountEmailsFromPixelfed'])->middleware($middleware);
             Route::get('apps-and-applications', [ApiV1Dot1Controller::class, 'accountApps'])->middleware($middleware);
-            Route::post('apps-and-applications/{id}/revoke', [ApiV1Dot1Controller::class, 'accountAppRevoke'])->middleware($middleware);
+            Route::post('apps-and-applications/{id}/revoke', [ApiV1Dot1Controller::class, 'accountAppRevoke'])->middleware(array_merge($middleware, ['throttle:20,10']));
             Route::get('mutuals/{id}', [ApiV1Dot1Controller::class, 'getMutualAccounts'])->middleware($middleware);
             Route::get('username/{username}', [ApiV1Dot1Controller::class, 'accountUsernameToId'])->middleware($middleware);
         });
