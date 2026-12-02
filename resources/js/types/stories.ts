@@ -1,3 +1,21 @@
+import type { Account } from '@/types/pixelfed'
+
+export type StoryOverlayType = 'text' | 'mention' | 'hashtag' | 'url'
+
+export interface StoryOverlay {
+  type: StoryOverlayType
+  content: string
+  x?: number
+  y?: number
+  absoluteX?: number
+  absoluteY?: number
+  scale?: number
+  absoluteScale?: number
+  rotation?: number
+  fontSize?: number
+  color?: string
+}
+
 export interface StoryItem {
   id: string
   type: 'photo' | 'video'
@@ -5,6 +23,7 @@ export interface StoryItem {
   duration: number
   viewed: boolean
   created_at: string
+  overlays?: StoryOverlay[]
   view_count?: number
 }
 
@@ -22,4 +41,15 @@ export interface StoryNode {
 
 export interface StoryCarouselResponse {
   nodes: StoryNode[]
+}
+
+export interface StoryViewer extends Account {
+  viewed_at: string
+}
+
+export interface StoryViewersPage {
+  data: StoryViewer[]
+  meta?: {
+    next_cursor?: string | null
+  }
 }

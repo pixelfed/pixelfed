@@ -1,0 +1,972 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import { useModalStack } from '@/composables/useModalStack'
+import { useSiteConfig } from '@/composables/useSiteConfig'
+import { usePublishStory, useStoryComposerState, useStoryMentions } from '@/composables/useStoryComposer'
+import { appConfig } from '@/lib/config'
+import { getErrorMessage } from '@/lib/http'
+import type { Account } from '@/types/pixelfed'
+import {
+  clamp,
+  drawScene,
+  hitSticker,
+  loadStickerFonts,
+  loadStoryPhoto,
+  MAX_PHOTO_ZOOM,
+  MAX_STICKER_SCALE,
+  MAX_STICKERS,
+  MAX_TEXT_LENGTH,
+  MIN_STICKER_SCALE,
+  minPhotoZoom,
+  normalizeHashtag,
+  PHOTO_BACKGROUNDS,
+  renderStory,
+  STICKER_BACKGROUNDS,
+  STICKER_COLORS,
+  STICKER_FONTS,
+  STORY_HEIGHT,
+  STORY_WIDTH,
+  textError,
+  type Sticker,
+  type StickerFont,
+  type StickerType,
+  type StoryScene,
+} from '@/utils/storyCanvas'
+
+type Panel = 'text' | 'mention' | 'hashtag' | 'discard'
+
+interface Point {
+  x: number
+  y: number
+}
+
+interface Drag {
+  target: 'photo' | 'sticker'
+  id: string | null
+  start: Point
+  origin: Point
+}
+
+interface Pinch {
+  target: 'photo' | 'sticker'
+  id: string | null
+  distance: number
+  angle: number
+  scale: number
+  rotation: number
+}
+
+const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp']
+const DEFAULT_MAX_KB = 15000
+
+const composer = useStoryComposerState()
+const publish = usePublishStory()
+const { config } = useSiteConfig()
+const stack = useModalStack()
+
+const root = ref<HTMLElement | null>(null)
+const area = ref<HTMLElement | null>(null)
+const canvas = ref<HTMLCanvasElement | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+const textField = ref<HTMLTextAreaElement | null>(null)
+const tagField = ref<HTMLInputElement | null>(null)
+const mentionField = ref<HTMLInputElement | null>(null)
+const discardButton = ref<HTMLButtonElement | null>(null)
+
+const size = reactive({ width: 0, height: 0 })
+const source = shallowRef<{ source: CanvasImageSource; width: number; height: number } | null>(null)
+const photo = reactive({ x: STORY_WIDTH / 2, y: STORY_HEIGHT / 2, zoom: 1 })
+const background = ref(PHOTO_BACKGROUNDS[0].value)
+const stickers = ref<Sticker[]>([])
+const selectedId = ref<string | null>(null)
+const panel = ref<Panel | null>(null)
+const editingId = ref<string | null>(null)
+const draftText = ref('')
+const draftTag = ref('')
+const mentionInput = ref('')
+const mentionTerm = ref('')
+const fieldError = ref('')
+const notice = ref('')
+const opening = ref(false)
+const preparing = ref(false)
+const dragOver = ref(false)
+
+const mentions = useStoryMentions(mentionTerm)
+
+const measureCtx = document.createElement('canvas').getContext('2d')
+const pointers = new Map<number, Point>()
+let drag: Drag | null = null
+let pinch: Pinch | null = null
+let frame = 0
+let counter = 0
+let mentionTimer: ReturnType<typeof setTimeout> | undefined
+let observer: ResizeObserver | null = null
+let restore: HTMLElement | null = null
+
+const selected = computed(() => stickers.value.find((sticker) => sticker.id === selectedId.value) ?? null)
+const full = computed(() => stickers.value.length >= MAX_STICKERS)
+const busy = computed(() => preparing.value || publish.isPending.value)
+const minZoom = computed(() => (source.value ? minPhotoZoom(source.value) : 1))
+const maxBytes = computed(() => (Number(config.value?.uploader?.max_photo_size) || DEFAULT_MAX_KB) * 1024)
+const results = computed<Account[]>(() => (mentionTerm.value ? (mentions.data.value ?? []) : []))
+
+const scene = computed<StoryScene>(() => ({
+  photo: source.value ? { ...source.value, x: photo.x, y: photo.y, zoom: photo.zoom } : null,
+  background: background.value,
+  stickers: stickers.value,
+}))
+
+const stageLabel = computed(() => {
+  const parts = stickers.value.map((sticker) => sticker.content.replace(/\s+/g, ' '))
+  return parts.length ? `Story preview with ${parts.join(', ')}` : 'Story preview'
+})
+
+const backgroundLabel = computed(
+  () => STICKER_BACKGROUNDS.find((option) => option.value === selected.value?.background)?.label ?? 'No background',
+)
+
+function schedule() {
+  if (frame) {
+    return
+  }
+  frame = requestAnimationFrame(() => {
+    frame = 0
+    draw()
+  })
+}
+
+function draw() {
+  const el = canvas.value
+  if (!el || !size.width || !source.value) {
+    return
+  }
+  const ratio = Math.min(window.devicePixelRatio || 1, 2)
+  const width = Math.round(size.width * ratio)
+  const height = Math.round(size.height * ratio)
+  if (el.width !== width) {
+    el.width = width
+  }
+  if (el.height !== height) {
+    el.height = height
+  }
+  const ctx = el.getContext('2d')
+  if (ctx) {
+    drawScene(ctx, scene.value, { scale: width / STORY_WIDTH, selectedId: panel.value ? null : selectedId.value })
+  }
+}
+
+function measure() {
+  const el = area.value
+  if (!el) {
+    return
+  }
+  const rect = el.getBoundingClientRect()
+  const height = Math.max(0, Math.min(rect.height, ((rect.width - 24) * 16) / 9))
+  size.height = Math.floor(height)
+  size.width = Math.floor((height * 9) / 16)
+}
+
+function pickFile() {
+  fileInput.value?.click()
+}
+
+async function useFile(file: File | null | undefined) {
+  if (!file) {
+    return
+  }
+  if (!ACCEPTED.includes(file.type)) {
+    notice.value = 'Choose a JPEG, PNG or WebP photo.'
+    return
+  }
+  opening.value = true
+  notice.value = ''
+  try {
+    const loaded = await loadStoryPhoto(file)
+    source.value = { source: loaded.source, width: loaded.width, height: loaded.height }
+    resetPhoto()
+    await nextTick()
+    canvas.value?.focus()
+  } catch (error) {
+    notice.value = getErrorMessage(error, 'This photo could not be opened.')
+  } finally {
+    opening.value = false
+  }
+}
+
+function onFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  useFile(input.files?.[0])
+  input.value = ''
+}
+
+function onDrop(event: DragEvent) {
+  dragOver.value = false
+  useFile(event.dataTransfer?.files?.[0])
+}
+
+function resetPhoto() {
+  photo.x = STORY_WIDTH / 2
+  photo.y = STORY_HEIGHT / 2
+  photo.zoom = 1
+}
+
+function update(patch: Partial<Sticker>) {
+  const id = selectedId.value
+  stickers.value = stickers.value.map((sticker) => (sticker.id === id ? { ...sticker, ...patch } : sticker))
+}
+
+function bringToFront(id: string) {
+  const target = stickers.value.find((sticker) => sticker.id === id)
+  if (target && stickers.value.at(-1)?.id !== id) {
+    stickers.value = [...stickers.value.filter((sticker) => sticker.id !== id), target]
+  }
+}
+
+function addSticker(type: StickerType, content: string) {
+  counter += 1
+  const sticker: Sticker = {
+    id: `sticker-${counter}`,
+    type,
+    content,
+    x: STORY_WIDTH / 2,
+    y: STORY_HEIGHT * 0.38 + stickers.value.length * 190,
+    scale: 1,
+    rotation: 0,
+    fontSize: type === 'text' ? 84 : 64,
+    color: type === 'text' ? '#FFFFFF' : '#0A84FF',
+    background: type === 'text' ? 'transparent' : '#FFFFFF',
+    font: type === 'text' ? 'default' : 'bold',
+  }
+  stickers.value = [...stickers.value, sticker]
+  selectedId.value = sticker.id
+}
+
+function removeSelected() {
+  const id = selectedId.value
+  stickers.value = stickers.value.filter((sticker) => sticker.id !== id)
+  selectedId.value = null
+  canvas.value?.focus()
+}
+
+function cycleBackground() {
+  const current = selected.value
+  if (!current) {
+    return
+  }
+  const index = STICKER_BACKGROUNDS.findIndex((option) => option.value === current.background)
+  update({ background: STICKER_BACKGROUNDS[(index + 1) % STICKER_BACKGROUNDS.length].value })
+}
+
+function cycleFont() {
+  const current = selected.value
+  if (!current) {
+    return
+  }
+  const fonts = Object.keys(STICKER_FONTS) as StickerFont[]
+  update({ font: fonts[(fonts.indexOf(current.font) + 1) % fonts.length] })
+}
+
+async function openPanel(name: Panel) {
+  fieldError.value = ''
+  panel.value = name
+  await nextTick()
+  if (name === 'text') {
+    textField.value?.focus()
+  } else if (name === 'hashtag') {
+    tagField.value?.focus()
+  } else if (name === 'mention') {
+    mentionField.value?.focus()
+  } else if (name === 'discard') {
+    discardButton.value?.focus()
+  }
+}
+
+function closePanel() {
+  const wasDiscard = panel.value === 'discard'
+  panel.value = null
+  editingId.value = null
+  draftText.value = ''
+  draftTag.value = ''
+  mentionInput.value = ''
+  mentionTerm.value = ''
+  fieldError.value = ''
+  nextTick(() => (wasDiscard ? root.value : canvas.value)?.focus())
+}
+
+function openText(sticker?: Sticker) {
+  editingId.value = sticker?.id ?? null
+  draftText.value = sticker?.content ?? ''
+  openPanel('text')
+}
+
+function saveText() {
+  const error = textError(draftText.value)
+  if (error) {
+    fieldError.value = error
+    return
+  }
+  const content = draftText.value.trim()
+  if (editingId.value) {
+    const id = editingId.value
+    stickers.value = stickers.value.map((sticker) => (sticker.id === id ? { ...sticker, content } : sticker))
+    selectedId.value = id
+  } else {
+    addSticker('text', content)
+  }
+  closePanel()
+}
+
+function saveHashtag() {
+  const tag = normalizeHashtag(draftTag.value)
+  if (!tag) {
+    fieldError.value = 'Use up to 29 letters, numbers or underscores, with no spaces.'
+    return
+  }
+  addSticker('hashtag', tag)
+  closePanel()
+}
+
+function addMention(account: Account) {
+  addSticker('mention', `@${account.acct}`)
+  closePanel()
+}
+
+function requestClose() {
+  if (busy.value) {
+    return
+  }
+  if (source.value || stickers.value.length > 0) {
+    openPanel('discard')
+    return
+  }
+  composer.close()
+}
+
+function storyPoint(event: PointerEvent | WheelEvent): Point {
+  const rect = canvas.value?.getBoundingClientRect()
+  if (!rect || !rect.width) {
+    return { x: 0, y: 0 }
+  }
+  return {
+    x: ((event.clientX - rect.left) * STORY_WIDTH) / rect.width,
+    y: ((event.clientY - rect.top) * STORY_HEIGHT) / rect.height,
+  }
+}
+
+function startPinch() {
+  const [a, b] = [...pointers.values()]
+  const sticker = selected.value
+  pinch = {
+    target: sticker ? 'sticker' : 'photo',
+    id: sticker?.id ?? null,
+    distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+    angle: Math.atan2(b.y - a.y, b.x - a.x),
+    scale: sticker ? sticker.scale : photo.zoom,
+    rotation: sticker ? sticker.rotation : 0,
+  }
+  drag = null
+}
+
+function onPointerDown(event: PointerEvent) {
+  if (!source.value || !measureCtx) {
+    return
+  }
+  canvas.value?.setPointerCapture(event.pointerId)
+  const point = storyPoint(event)
+  pointers.set(event.pointerId, point)
+
+  if (pointers.size >= 2) {
+    startPinch()
+    return
+  }
+
+  const hit = hitSticker(measureCtx, stickers.value, point.x, point.y)
+  if (hit) {
+    selectedId.value = hit.id
+    bringToFront(hit.id)
+    drag = { target: 'sticker', id: hit.id, start: point, origin: { x: hit.x, y: hit.y } }
+  } else {
+    selectedId.value = null
+    drag = { target: 'photo', id: null, start: point, origin: { x: photo.x, y: photo.y } }
+  }
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (!pointers.has(event.pointerId)) {
+    return
+  }
+  const point = storyPoint(event)
+  pointers.set(event.pointerId, point)
+
+  if (pinch && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()]
+    const ratio = Math.hypot(b.x - a.x, b.y - a.y) / pinch.distance
+    if (pinch.target === 'sticker') {
+      const turn = ((Math.atan2(b.y - a.y, b.x - a.x) - pinch.angle) * 180) / Math.PI
+      update({
+        scale: clamp(pinch.scale * ratio, MIN_STICKER_SCALE, MAX_STICKER_SCALE),
+        rotation: Math.round(pinch.rotation + turn),
+      })
+    } else {
+      photo.zoom = clamp(pinch.scale * ratio, minZoom.value, MAX_PHOTO_ZOOM)
+    }
+    return
+  }
+
+  if (!drag) {
+    return
+  }
+  const x = clamp(drag.origin.x + point.x - drag.start.x, 0, STORY_WIDTH)
+  const y = clamp(drag.origin.y + point.y - drag.start.y, 0, STORY_HEIGHT)
+  if (drag.target === 'sticker') {
+    update({ x, y })
+  } else {
+    photo.x = x
+    photo.y = y
+  }
+}
+
+function onPointerUp(event: PointerEvent) {
+  pointers.delete(event.pointerId)
+  if (pointers.size < 2) {
+    pinch = null
+  }
+  if (pointers.size === 0) {
+    drag = null
+  }
+}
+
+function onWheel(event: WheelEvent) {
+  if (!source.value) {
+    return
+  }
+  const factor = Math.exp(-event.deltaY * 0.0015)
+  const sticker = selected.value
+  if (sticker) {
+    update({ scale: clamp(sticker.scale * factor, MIN_STICKER_SCALE, MAX_STICKER_SCALE) })
+  } else {
+    photo.zoom = clamp(photo.zoom * factor, minZoom.value, MAX_PHOTO_ZOOM)
+  }
+}
+
+function onStageKeydown(event: KeyboardEvent) {
+  const sticker = selected.value
+  const step = event.shiftKey ? 60 : 12
+  const moves: Record<string, Point> = {
+    ArrowUp: { x: 0, y: -step },
+    ArrowDown: { x: 0, y: step },
+    ArrowLeft: { x: -step, y: 0 },
+    ArrowRight: { x: step, y: 0 },
+  }
+  const move = moves[event.key]
+
+  if (move) {
+    event.preventDefault()
+    if (sticker) {
+      update({
+        x: clamp(sticker.x + move.x, 0, STORY_WIDTH),
+        y: clamp(sticker.y + move.y, 0, STORY_HEIGHT),
+      })
+    } else {
+      photo.x = clamp(photo.x + move.x, 0, STORY_WIDTH)
+      photo.y = clamp(photo.y + move.y, 0, STORY_HEIGHT)
+    }
+  } else if (event.key === '+' || event.key === '=' || event.key === '-') {
+    event.preventDefault()
+    const factor = event.key === '-' ? 1 / 1.08 : 1.08
+    if (sticker) {
+      update({ scale: clamp(sticker.scale * factor, MIN_STICKER_SCALE, MAX_STICKER_SCALE) })
+    } else {
+      photo.zoom = clamp(photo.zoom * factor, minZoom.value, MAX_PHOTO_ZOOM)
+    }
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && sticker) {
+    event.preventDefault()
+    removeSelected()
+  } else if (event.key === 'Enter' && sticker?.type === 'text') {
+    event.preventDefault()
+    openText(sticker)
+  }
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !stack.isTop()) {
+    return
+  }
+  event.preventDefault()
+  if (panel.value) {
+    closePanel()
+  } else if (selectedId.value) {
+    selectedId.value = null
+  } else {
+    requestClose()
+  }
+}
+
+async function share() {
+  if (!source.value || busy.value) {
+    return
+  }
+  notice.value = ''
+  selectedId.value = null
+  preparing.value = true
+  try {
+    await loadStickerFonts()
+    const image = await renderStory(scene.value, maxBytes.value)
+    publish.mutate(
+      { image, stickers: stickers.value },
+      {
+        onError: (error) => {
+          notice.value = getErrorMessage(error, 'Your story was not shared. Try again.')
+        },
+      },
+    )
+  } catch (error) {
+    notice.value = getErrorMessage(error, 'Your story was not shared. Try again.')
+  } finally {
+    preparing.value = false
+  }
+}
+
+watch(mentionInput, (value) => {
+  clearTimeout(mentionTimer)
+  mentionTimer = setTimeout(() => {
+    mentionTerm.value = value.trim().replace(/^@+/, '')
+  }, 250)
+})
+
+watch([scene, selectedId, panel, () => size.width, () => size.height], schedule, { deep: true })
+
+onMounted(() => {
+  restore = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  stack.push()
+  window.addEventListener('keydown', onKeydown)
+  if (area.value) {
+    observer = new ResizeObserver(measure)
+    observer.observe(area.value)
+  }
+  measure()
+  root.value?.focus()
+  loadStickerFonts().then(schedule)
+})
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  clearTimeout(mentionTimer)
+  observer?.disconnect()
+  window.removeEventListener('keydown', onKeydown)
+  stack.pop()
+  restore?.focus()
+})
+
+const iconButton = 'flex size-touch shrink-0 items-center justify-center rounded-full text-white hover:bg-white/15'
+const toolButton =
+  'flex size-11 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm hover:bg-black/65 disabled:opacity-40'
+const chip =
+  'inline-flex h-9 items-center justify-center rounded-full bg-white/12 px-4 text-small font-semibold text-white hover:bg-white/20'
+const panelBar = 'flex items-center justify-between gap-2 p-2'
+const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-white/10'
+</script>
+
+<template>
+  <Teleport to="body">
+    <div
+      ref="root"
+      role="dialog"
+      aria-modal="true"
+      aria-label="New story"
+      tabindex="-1"
+      class="fixed inset-0 z-50 flex flex-col bg-[#0b0b0c] text-white outline-none"
+    >
+      <header class="flex h-16 shrink-0 items-center gap-3 px-3 sm:px-6">
+        <button type="button" aria-label="Close" :class="iconButton" :disabled="busy" @click="requestClose">
+          <AppIcon name="close" :size="28" />
+        </button>
+        <h1 class="flex-1 text-center text-[17px] font-semibold">New story</h1>
+        <button
+          type="button"
+          class="inline-flex h-10 min-w-[92px] items-center justify-center rounded-full bg-white px-5 text-[15px] font-semibold text-black disabled:opacity-40"
+          :disabled="!source || busy || !!panel"
+          :aria-busy="busy"
+          @click="share"
+        >
+          {{ busy ? 'Sharing' : 'Share' }}
+        </button>
+      </header>
+
+      <div ref="area" class="relative flex min-h-0 flex-1 items-center justify-center px-3">
+        <div
+          class="relative overflow-hidden rounded-xl bg-[#1c1c1e]"
+          :style="{ width: `${size.width}px`, height: `${size.height}px` }"
+          @dragover.prevent="dragOver = true"
+          @dragleave="dragOver = false"
+          @drop.prevent="onDrop"
+        >
+          <canvas
+            v-show="source"
+            ref="canvas"
+            tabindex="0"
+            role="img"
+            :aria-label="stageLabel"
+            aria-describedby="story-stage-help"
+            class="block size-full cursor-grab touch-none outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:cursor-grabbing"
+            @pointerdown="onPointerDown"
+            @pointermove="onPointerMove"
+            @pointerup="onPointerUp"
+            @pointercancel="onPointerUp"
+            @wheel.prevent="onWheel"
+            @keydown="onStageKeydown"
+          />
+          <p id="story-stage-help" class="sr-only">
+            Drag to move the photo or a sticker. Use the arrow keys to move, plus and minus to resize, and Delete to
+            remove the selected sticker.
+          </p>
+
+          <div
+            v-if="!source"
+            class="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center"
+            :class="dragOver ? 'bg-white/10' : ''"
+          >
+            <span class="flex size-16 items-center justify-center rounded-full bg-white/10">
+              <AppIcon name="image-outline" :size="30" />
+            </span>
+            <p class="text-[19px] font-semibold">Add a photo</p>
+            <p class="max-w-[260px] text-small text-white/70">
+              Drag a photo here or choose one. Stories disappear after 24 hours.
+            </p>
+            <button
+              type="button"
+              class="inline-flex h-11 items-center justify-center rounded-full bg-white px-6 text-[15px] font-semibold text-black disabled:opacity-60"
+              :disabled="opening"
+              @click="pickFile"
+            >
+              {{ opening ? 'Opening' : 'Choose a photo' }}
+            </button>
+          </div>
+
+          <div
+            v-if="source && !panel"
+            role="toolbar"
+            aria-label="Add to your story"
+            aria-orientation="vertical"
+            class="absolute top-3 right-3 flex flex-col gap-2"
+          >
+            <button
+              type="button"
+              :class="toolButton"
+              :disabled="full"
+              aria-label="Add text"
+              :title="full ? `Up to ${MAX_STICKERS} stickers` : 'Add text'"
+              @click="openText()"
+            >
+              <span aria-hidden="true" class="text-[17px] font-bold">Aa</span>
+            </button>
+            <button
+              type="button"
+              :class="toolButton"
+              :disabled="full"
+              aria-label="Mention someone"
+              :title="full ? `Up to ${MAX_STICKERS} stickers` : 'Mention someone'"
+              @click="openPanel('mention')"
+            >
+              <span aria-hidden="true" class="text-[19px] font-bold">@</span>
+            </button>
+            <button
+              type="button"
+              :class="toolButton"
+              :disabled="full"
+              aria-label="Add a hashtag"
+              :title="full ? `Up to ${MAX_STICKERS} stickers` : 'Add a hashtag'"
+              @click="openPanel('hashtag')"
+            >
+              <span aria-hidden="true" class="text-[19px] font-bold">#</span>
+            </button>
+            <button
+              type="button"
+              :class="toolButton"
+              aria-label="Replace photo"
+              title="Replace photo"
+              @click="pickFile"
+            >
+              <AppIcon name="image-outline" :size="21" />
+            </button>
+          </div>
+
+          <form
+            v-if="panel === 'text'"
+            aria-label="Story text"
+            class="absolute inset-0 z-10 flex flex-col bg-black/80 backdrop-blur-sm"
+            @submit.prevent="saveText"
+          >
+            <div :class="panelBar">
+              <button type="button" :class="panelButton" @click="closePanel">Cancel</button>
+              <span class="text-[15px] font-semibold">{{ editingId ? 'Edit text' : 'Add text' }}</span>
+              <button type="submit" :class="panelButton">Done</button>
+            </div>
+            <label for="story-text" class="sr-only">Text</label>
+            <textarea
+              id="story-text"
+              ref="textField"
+              v-model="draftText"
+              :maxlength="MAX_TEXT_LENGTH"
+              rows="4"
+              placeholder="Type something"
+              :aria-invalid="fieldError ? 'true' : undefined"
+              aria-describedby="story-text-meta"
+              class="mx-4 min-h-0 flex-1 resize-none bg-transparent text-center text-[26px] leading-tight font-semibold outline-none placeholder:text-white/50"
+              @keydown.meta.enter.prevent="saveText"
+              @keydown.ctrl.enter.prevent="saveText"
+            />
+            <p id="story-text-meta" class="flex items-start justify-between gap-3 px-4 pt-2 pb-4 text-caption">
+              <span :class="fieldError ? 'text-[#ff8a80]' : 'text-white/60'">
+                {{ fieldError || 'Letters A to Z, numbers, punctuation and emoji.' }}
+              </span>
+              <span class="shrink-0 text-white/60 tabular-nums">{{ draftText.length }} / {{ MAX_TEXT_LENGTH }}</span>
+            </p>
+          </form>
+
+          <form
+            v-if="panel === 'hashtag'"
+            aria-label="Story hashtag"
+            class="absolute inset-0 z-10 flex flex-col bg-black/80 backdrop-blur-sm"
+            @submit.prevent="saveHashtag"
+          >
+            <div :class="panelBar">
+              <button type="button" :class="panelButton" @click="closePanel">Cancel</button>
+              <span class="text-[15px] font-semibold">Add a hashtag</span>
+              <button type="submit" :class="panelButton">Done</button>
+            </div>
+            <div class="flex flex-1 flex-col items-center justify-center gap-3 px-5">
+              <label class="flex h-14 w-full items-center rounded-full bg-white px-5 text-[#0A84FF]">
+                <span aria-hidden="true" class="text-[22px] font-bold">#</span>
+                <span class="sr-only">Hashtag</span>
+                <input
+                  ref="tagField"
+                  v-model="draftTag"
+                  maxlength="30"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="hashtag"
+                  :aria-invalid="fieldError ? 'true' : undefined"
+                  aria-describedby="story-tag-help"
+                  class="h-full min-w-0 flex-1 bg-transparent pl-1 text-[22px] font-bold outline-none placeholder:text-[#0A84FF]/40"
+                />
+              </label>
+              <p
+                id="story-tag-help"
+                class="text-center text-caption"
+                :class="fieldError ? 'text-[#ff8a80]' : 'text-white/60'"
+              >
+                {{ fieldError || 'Letters, numbers and underscores.' }}
+              </p>
+            </div>
+          </form>
+
+          <div
+            v-if="panel === 'mention'"
+            role="group"
+            aria-label="Mention someone"
+            class="absolute inset-0 z-10 flex flex-col bg-black/85 backdrop-blur-sm"
+          >
+            <div :class="panelBar">
+              <button type="button" :class="panelButton" @click="closePanel">Cancel</button>
+              <span class="text-[15px] font-semibold">Mention someone</span>
+              <span class="w-[72px]" aria-hidden="true" />
+            </div>
+            <div class="px-4">
+              <input
+                ref="mentionField"
+                v-model="mentionInput"
+                type="search"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="Search followers"
+                aria-label="Search followers"
+                class="h-11 w-full rounded-full bg-white/15 px-4 text-[15px] outline-none placeholder:text-white/60 focus-visible:bg-white/20 [&::-webkit-search-cancel-button]:hidden"
+              />
+              <p class="px-1 pt-2 text-caption text-white/60">
+                You can mention people on {{ appConfig.name }} who follow you.
+              </p>
+            </div>
+            <ul v-if="results.length" aria-label="Followers" class="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+              <li v-for="account in results" :key="account.id">
+                <button
+                  type="button"
+                  class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-white/10"
+                  @click="addMention(account)"
+                >
+                  <Avatar :src="account.avatar" :name="account.username" :size="36" />
+                  <span class="flex min-w-0 flex-col">
+                    <span class="truncate text-[15px] font-semibold">{{ account.acct }}</span>
+                    <span v-if="account.display_name" class="truncate text-small text-white/60">
+                      {{ account.display_name }}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            </ul>
+            <p v-else-if="mentionTerm && mentions.isFetching.value" class="px-5 pt-4 text-small text-white/60">
+              Searching.
+            </p>
+            <p v-else-if="mentionTerm && mentions.isError.value" class="px-5 pt-4 text-small text-white/60">
+              Search did not load. Try again.
+            </p>
+            <p v-else-if="mentionTerm" class="px-5 pt-4 text-small text-white/60">No followers match that name.</p>
+          </div>
+        </div>
+      </div>
+
+      <footer
+        class="flex min-h-[148px] shrink-0 flex-col items-center justify-center gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      >
+        <p v-if="notice" role="alert" class="max-w-[480px] text-center text-small font-medium text-[#ff8a80]">
+          {{ notice }}
+        </p>
+
+        <div v-if="selected && !panel" class="flex w-full max-w-[520px] flex-col gap-3">
+          <div role="radiogroup" aria-label="Color" class="flex flex-wrap justify-center gap-2.5">
+            <button
+              v-for="color in STICKER_COLORS"
+              :key="color.value"
+              type="button"
+              role="radio"
+              :aria-checked="selected.color === color.value"
+              :aria-label="color.label"
+              class="size-7 rounded-full border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c]"
+              :class="selected.color === color.value ? 'ring-white' : 'ring-transparent'"
+              :style="{ backgroundColor: color.value }"
+              @click="update({ color: color.value })"
+            />
+          </div>
+          <div class="flex items-center gap-4">
+            <label class="flex flex-1 items-center gap-2 text-small text-white/70">
+              Size
+              <input
+                type="range"
+                :min="MIN_STICKER_SCALE"
+                :max="MAX_STICKER_SCALE"
+                step="0.01"
+                :value="selected.scale"
+                class="min-w-0 flex-1 accent-white"
+                @input="update({ scale: Number(($event.target as HTMLInputElement).value) })"
+              />
+            </label>
+            <label class="flex flex-1 items-center gap-2 text-small text-white/70">
+              Angle
+              <input
+                type="range"
+                min="-180"
+                max="180"
+                step="1"
+                :value="selected.rotation"
+                class="min-w-0 flex-1 accent-white"
+                @input="update({ rotation: Number(($event.target as HTMLInputElement).value) })"
+              />
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" :class="chip" :aria-label="`${backgroundLabel}, change`" @click="cycleBackground">
+              {{ backgroundLabel }}
+            </button>
+            <button
+              type="button"
+              :class="chip"
+              :aria-label="`Font: ${STICKER_FONTS[selected.font].label}, change`"
+              @click="cycleFont"
+            >
+              {{ STICKER_FONTS[selected.font].label }}
+            </button>
+            <button v-if="selected.type === 'text'" type="button" :class="chip" @click="openText(selected)">
+              Edit
+            </button>
+            <button type="button" :class="[chip, 'text-[#ff8a80]']" @click="removeSelected">Remove</button>
+            <button type="button" :class="chip" @click="selectedId = null">Done</button>
+          </div>
+        </div>
+
+        <div v-else-if="source && !panel" class="flex w-full max-w-[520px] flex-col gap-3">
+          <label class="flex items-center gap-3 text-small text-white/70">
+            Zoom
+            <input
+              v-model.number="photo.zoom"
+              type="range"
+              :min="minZoom"
+              :max="MAX_PHOTO_ZOOM"
+              step="0.01"
+              class="min-w-0 flex-1 accent-white"
+            />
+          </label>
+          <div class="flex flex-wrap items-center justify-center gap-2.5">
+            <span id="story-background-label" class="text-small text-white/70">Background</span>
+            <div role="radiogroup" aria-labelledby="story-background-label" class="flex gap-2.5">
+              <button
+                v-for="option in PHOTO_BACKGROUNDS"
+                :key="option.value"
+                type="button"
+                role="radio"
+                :aria-checked="background === option.value"
+                :aria-label="option.label"
+                class="size-7 rounded-full border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c]"
+                :class="background === option.value ? 'ring-white' : 'ring-transparent'"
+                :style="{ backgroundColor: option.value }"
+                @click="background = option.value"
+              />
+            </div>
+            <button type="button" :class="chip" @click="resetPhoto">Reset</button>
+          </div>
+          <div v-if="stickers.length" role="group" aria-label="Stickers" class="flex flex-wrap justify-center gap-2">
+            <button
+              v-for="sticker in stickers"
+              :key="sticker.id"
+              type="button"
+              :class="[chip, 'max-w-[160px]']"
+              @click="selectedId = sticker.id"
+            >
+              <span class="truncate">{{ sticker.content.replace(/\s+/g, ' ') }}</span>
+            </button>
+          </div>
+          <p class="text-center text-caption text-white/60">
+            Drag the photo to move it. Add up to {{ MAX_STICKERS }} stickers.
+          </p>
+        </div>
+      </footer>
+
+      <input ref="fileInput" type="file" :accept="ACCEPTED.join(',')" class="hidden" @change="onFileChange" />
+
+      <div
+        v-if="panel === 'discard'"
+        class="absolute inset-0 z-20 flex items-center justify-center bg-black/70 p-6"
+        @click.self="closePanel"
+      >
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="story-discard-title"
+          aria-describedby="story-discard-body"
+          class="flex w-full max-w-[340px] flex-col gap-2 rounded-2xl bg-[#1c1c1e] p-6 text-center"
+        >
+          <h2 id="story-discard-title" class="text-[19px] font-semibold">Discard this story?</h2>
+          <p id="story-discard-body" class="text-small text-white/70">Your photo and stickers will not be saved.</p>
+          <button
+            ref="discardButton"
+            type="button"
+            class="mt-3 h-11 rounded-full bg-[#ff453a] text-[15px] font-semibold text-white"
+            @click="composer.close()"
+          >
+            Discard
+          </button>
+          <button
+            type="button"
+            class="h-11 rounded-full text-[15px] font-semibold hover:bg-white/10"
+            @click="closePanel"
+          >
+            Keep editing
+          </button>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>

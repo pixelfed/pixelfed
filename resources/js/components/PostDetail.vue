@@ -15,6 +15,7 @@ import { loginHereUrl, requireSignIn } from '@/lib/auth'
 import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
+import { placeRoute } from '@/utils/statuses'
 
 const props = withDefaults(
   defineProps<{
@@ -38,6 +39,7 @@ const profile = computed(() => ({ name: 'profile', params: { username: props.sta
 const place = computed(() =>
   props.status.place ? [props.status.place.name, props.status.place.country].filter(Boolean).join(', ') : '',
 )
+const placeLink = computed(() => placeRoute(props.status.place))
 const descendants = computed(() => context.data.value?.descendants ?? [])
 const comments = computed(() => descendants.value.filter((item) => item.in_reply_to_id === props.status.id))
 const isSelf = computed(() => user.value?.id === props.status.account.id)
@@ -97,7 +99,10 @@ defineExpose({ focusComposer })
         </RouterLink>
         <div class="flex min-w-0 flex-1 flex-col">
           <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ status.account.acct }}</RouterLink>
-          <span v-if="place" class="truncate text-caption text-mute">{{ place }}</span>
+          <RouterLink v-if="place && placeLink" :to="placeLink" class="truncate text-caption text-mute hover:text-ink">
+            {{ place }}
+          </RouterLink>
+          <span v-else-if="place" class="truncate text-caption text-mute">{{ place }}</span>
         </div>
         <FollowButton v-if="!isSelf" :account="status.account" variant="text" class="px-2" />
         <PostMenu :status="status" />

@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import PostDetail from '@/components/PostDetail.vue'
+import PostEditModal from '@/components/PostEditModal.vue'
+import ReportModal from '@/components/ReportModal.vue'
 import { postTitle, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useLayout } from '@/composables/useLayout'
+import { useSession } from '@/composables/useSession'
 import { useStatus } from '@/composables/useStatus'
 import { loginHereUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
+import { canEdit } from '@/utils/statuses'
 
 const props = defineProps<{
   username: string
@@ -21,6 +26,31 @@ const notFound = computed(
 )
 
 useDocumentTitle(() => (status.data.value ? postTitle(status.data.value) : notFound.value ? 'Not found' : null))
+
+const route = useRoute()
+const router = useRouter()
+const { user } = useSession()
+const action = ref<'report' | 'edit' | null>(null)
+const target = computed(() => (status.data.value ? (status.data.value.reblog ?? status.data.value) : null))
+
+watch(
+  target,
+  (value) => {
+    const wantsReport = route.query.report === '1'
+    const wantsEdit = route.query.edit === '1'
+    if (!value || (!wantsReport && !wantsEdit)) {
+      return
+    }
+    const viewerId = user.value?.id
+    if (wantsReport && viewerId && value.account.id !== viewerId) {
+      action.value = 'report'
+    } else if (wantsEdit && canEdit(value, viewerId)) {
+      action.value = 'edit'
+    }
+    router.replace({ query: { ...route.query, report: undefined, edit: undefined } })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -46,4 +76,13 @@ useDocumentTitle(() => (status.data.value ? postTitle(status.data.value) : notFo
       <PostDetail :status="status.data.value" variant="split" />
     </div>
   </div>
+
+  <ReportModal
+    v-if="action === 'report' && target"
+    object-type="post"
+    :object-id="target.id"
+    :name="target.account.acct"
+    @close="action = null"
+  />
+  <PostEditModal v-if="action === 'edit' && target" :status="target" @close="action = null" />
 </template>

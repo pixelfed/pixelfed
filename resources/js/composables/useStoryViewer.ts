@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
-import { computed, ref } from 'vue'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
+import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
-import { markStorySeen, replyToStory } from '@/api/stories'
+import { deleteStory, fetchStoryViewers, markStorySeen, replyToStory } from '@/api/stories'
 import { useStories } from '@/composables/useStories'
 import type { StoryCarouselResponse, StoryNode } from '@/types/stories'
 
@@ -16,11 +16,11 @@ function firstUnseen(node: StoryNode): number {
 export function useStoryViewerState() {
   return {
     isOpen: computed(() => openNodeId.value !== null),
-    open: (node: StoryNode) => {
+    open: (node: StoryNode, index?: number) => {
       if (node.stories.length === 0) {
         return
       }
-      itemIndex.value = firstUnseen(node)
+      itemIndex.value = index === undefined ? firstUnseen(node) : Math.min(Math.max(index, 0), node.stories.length - 1)
       openNodeId.value = node.id
     },
   }
@@ -99,6 +99,34 @@ export function useStoryViewer() {
     mutationFn: ({ id, caption }: { id: string; caption: string }) => replyToStory(id, caption),
   })
 
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteStory(id),
+    onSuccess: (_data, id) => {
+      const current = node.value
+      const remaining = current ? current.stories.filter((story) => story.id !== id) : []
+
+      queryClient.setQueryData<StoryCarouselResponse>(keys.stories(), (old) => {
+        if (!old) {
+          return old
+        }
+        return {
+          ...old,
+          nodes: old.nodes
+            .map((entry) => ({ ...entry, stories: entry.stories.filter((story) => story.id !== id) }))
+            .filter((entry) => entry.stories.length > 0),
+        }
+      })
+
+      if (remaining.length === 0) {
+        close()
+      } else if (itemIndex.value >= remaining.length) {
+        itemIndex.value = remaining.length - 1
+      }
+
+      queryClient.invalidateQueries({ queryKey: keys.stories() })
+    },
+  })
+
   return {
     node,
     item,
@@ -111,5 +139,17 @@ export function useStoryViewer() {
     jump,
     markSeen: (id: string) => seen.mutate(id),
     reply,
+    remove,
   }
+}
+
+export function useStoryViewers(id: MaybeRefOrGetter<string | null>, enabled: MaybeRefOrGetter<boolean>) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.storyViewers(toValue(id) ?? '')),
+    queryFn: ({ pageParam }) => fetchStoryViewers(toValue(id) ?? '', pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.meta?.next_cursor ?? null,
+    enabled: computed(() => !!toValue(id) && toValue(enabled)),
+    staleTime: 30_000,
+  })
 }

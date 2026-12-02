@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CollectionCard from '@/components/CollectionCard.vue'
 import CollectionEditor from '@/components/CollectionEditor.vue'
@@ -20,9 +20,24 @@ const props = withDefaults(
   },
 )
 
+const route = useRoute()
 const router = useRouter()
 const sentinel = ref<HTMLElement | null>(null)
 const creating = ref(false)
+
+watch(
+  () => props.isSelf,
+  (self) => {
+    if (route.query.create !== '1') {
+      return
+    }
+    if (self) {
+      creating.value = true
+    }
+    router.replace({ query: { ...route.query, create: undefined } })
+  },
+  { immediate: true },
+)
 const query = useAccountCollections(() => props.accountId)
 
 const collections = computed(() => query.data.value?.pages.flatMap((page) => page.data) ?? [])

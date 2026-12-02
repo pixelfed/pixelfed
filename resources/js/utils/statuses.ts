@@ -1,4 +1,6 @@
-import type { Status } from '@/types/pixelfed'
+import type { RouteLocationRaw } from 'vue-router'
+import { appConfig } from '@/lib/config'
+import type { Place, Status } from '@/types/pixelfed'
 
 export const EDITABLE_TYPES = ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album']
 
@@ -29,3 +31,10 @@ export function decodeEntities(value: string | null | undefined): string {
 }
 
 export const MAX_EDITS = 10
+
+export function placeRoute(place: Place | null | undefined): RouteLocationRaw | null {
+  if (!place?.id || !place.slug || appConfig.guest) {
+    return null
+  }
+  return { name: 'place', params: { id: String(place.id), slug: place.slug } }
+}

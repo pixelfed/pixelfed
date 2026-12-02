@@ -11,6 +11,7 @@ import RichText from '@/components/RichText.vue'
 import { usePostModal } from '@/composables/usePostModal'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
+import { placeRoute } from '@/utils/statuses'
 
 const props = withDefaults(
   defineProps<{
@@ -29,6 +30,7 @@ const profile = computed(() => ({ name: 'profile', params: { username: post.valu
 const place = computed(() =>
   post.value.place ? [post.value.place.name, post.value.place.country].filter(Boolean).join(', ') : '',
 )
+const placeLink = computed(() => placeRoute(post.value.place))
 const replies = computed(() => post.value.reply_count ?? 0)
 </script>
 
@@ -45,7 +47,10 @@ const replies = computed(() => post.value.reply_count ?? 0)
       </RouterLink>
       <div class="flex min-w-0 flex-1 flex-col justify-center">
         <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ post.account.acct }}</RouterLink>
-        <span v-if="place" class="truncate text-caption text-mute">{{ place }}</span>
+        <RouterLink v-if="place && placeLink" :to="placeLink" class="truncate text-caption text-mute hover:text-ink">
+          {{ place }}
+        </RouterLink>
+        <span v-else-if="place" class="truncate text-caption text-mute">{{ place }}</span>
       </div>
       <div class="-mr-3 flex">
         <PostMenu :status="status" />

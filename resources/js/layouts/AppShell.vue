@@ -7,12 +7,14 @@ import DockHeader from '@/components/DockHeader.vue'
 import NavDock from '@/components/NavDock.vue'
 import NavRail from '@/components/NavRail.vue'
 import PostModal from '@/components/PostModal.vue'
+import StoryComposer from '@/components/StoryComposer.vue'
 import StoryViewer from '@/components/StoryViewer.vue'
 import { useAppearance } from '@/composables/useAppearance'
 import { useComposeModal } from '@/composables/useCompose'
 import { useLayout } from '@/composables/useLayout'
 import { usePostModal } from '@/composables/usePostModal'
 import { useSession } from '@/composables/useSession'
+import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
 import LandingPage from '@/pages/LandingPage.vue'
 import DockLayout from './DockLayout.vue'
@@ -27,6 +29,7 @@ const { backgroundPath } = usePostModal()
 const appearance = useAppearance()
 const composer = useComposeModal()
 const stories = useStoryViewerState()
+const storyComposer = useStoryComposerState()
 
 const view = computed<RouteLocationNormalizedLoaded>(() =>
   backgroundPath.value ? (router.resolve(backgroundPath.value) as RouteLocationNormalizedLoaded) : route,
@@ -68,4 +71,5 @@ const showGuest = computed(() => !!view.value.meta.guestStandalone && !user.valu
   <AppearanceModal v-if="appearance.isOpen.value" />
   <ComposeModal v-if="composer.isOpen.value" />
   <StoryViewer v-if="stories.isOpen.value" />
+  <StoryComposer v-if="storyComposer.isOpen.value && user" />
 </template>

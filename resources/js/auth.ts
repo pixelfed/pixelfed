@@ -1,5 +1,3 @@
-import '../css/auth.css'
-
 function lockForm(form: HTMLFormElement) {
   form.dataset.submitting = '1'
   window.setTimeout(() => {

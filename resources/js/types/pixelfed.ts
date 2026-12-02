@@ -78,6 +78,8 @@ export interface Place {
   name: string
   country?: string | null
   url?: string
+  lat?: number | null
+  long?: number | null
 }
 
 export interface Relationship {

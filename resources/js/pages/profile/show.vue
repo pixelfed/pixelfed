@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CollectionList from '@/components/CollectionList.vue'
 import PostGrid from '@/components/PostGrid.vue'
 import ProfileHeader from '@/components/ProfileHeader.vue'
 import ProfileTabs, { type ProfileTab } from '@/components/ProfileTabs.vue'
+import ReportModal from '@/components/ReportModal.vue'
 import { useAccount, useAccountStatuses } from '@/composables/useAccount'
 import { profileTitle, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useRelationship } from '@/composables/useFollow'
@@ -24,6 +25,8 @@ const { active } = useLayout()
 const { user } = useSession()
 
 const route = useRoute()
+const router = useRouter()
+const reporting = ref(false)
 
 const tab = ref<ProfileTab>(route.query.tab === 'collections' ? 'collections' : 'posts')
 const sentinel = ref<HTMLElement | null>(null)
@@ -70,6 +73,18 @@ watch(
   () => {
     tab.value = 'posts'
   },
+)
+
+watch(
+  () => account.data.value?.id,
+  (id) => {
+    if (!id || route.query.report !== '1') {
+      return
+    }
+    reporting.value = !!user.value && !isSelf.value
+    router.replace({ query: { ...route.query, report: undefined } })
+  },
+  { immediate: true },
 )
 
 useInfiniteScroll(sentinel, () => {
@@ -161,4 +176,12 @@ useInfiniteScroll(sentinel, () => {
 
     <div ref="sentinel" class="h-px" />
   </div>
+
+  <ReportModal
+    v-if="reporting && account.data.value"
+    object-type="user"
+    :object-id="account.data.value.id"
+    :name="account.data.value.acct"
+    @close="reporting = false"
+  />
 </template>

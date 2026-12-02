@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
-import { useStoryViewer } from '@/composables/useStoryViewer'
+import { useStoryComposerState } from '@/composables/useStoryComposer'
+import { useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
 import type { StoryNode } from '@/types/stories'
-import { timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 
-const DEFAULT_DURATION = 5
+const DEFAULT_DURATION_MS = 5000
 
-const { node, item, itemIndex, previousNode, nextNode, close, next, previous, jump, markSeen, reply } = useStoryViewer()
+interface StoryLink {
+  key: string
+  label: string
+  to?: RouteLocationRaw
+  href?: string
+}
+
+const { node, item, itemIndex, previousNode, nextNode, close, next, previous, jump, markSeen, reply, remove } =
+  useStoryViewer()
+const composer = useStoryComposerState()
 
 const root = ref<HTMLElement | null>(null)
 const video = ref<HTMLVideoElement | null>(null)
@@ -18,15 +29,65 @@ const paused = ref(false)
 const typing = ref(false)
 const text = ref('')
 const sent = ref(false)
+const sheet = ref<'viewers' | 'delete' | null>(null)
+const sheetRoot = ref<HTMLElement | null>(null)
+const ownBar = ref<HTMLElement | null>(null)
 
 let frame = 0
 let last = 0
 let restore: HTMLElement | null = null
 
-const halted = computed(() => paused.value || typing.value || reply.isPending.value)
-const duration = computed(() =>
-  item.value?.duration && item.value.duration > 0 ? item.value.duration : DEFAULT_DURATION,
+const halted = computed(() => paused.value || typing.value || reply.isPending.value || sheet.value !== null)
+const duration = computed(() => {
+  const value = item.value?.duration ?? 0
+  if (value <= 0) {
+    return DEFAULT_DURATION_MS
+  }
+  return value < 1000 ? value * 1000 : value
+})
+const viewers = useStoryViewers(
+  () => item.value?.id ?? null,
+  () => sheet.value === 'viewers',
 )
+const viewerList = computed(() => viewers.data.value?.pages.flatMap((page) => page.data) ?? [])
+const viewsLabel = computed(() => {
+  const count = item.value?.view_count
+  if (count === undefined) {
+    return 'Viewers'
+  }
+  return count === 1 ? 'Seen by 1' : `Seen by ${formatCount(count)}`
+})
+const altText = computed(() =>
+  (item.value?.overlays ?? [])
+    .filter((overlay) => overlay.type === 'text' && overlay.content)
+    .map((overlay) => overlay.content.replace(/\s+/g, ' ').trim())
+    .join('. '),
+)
+const links = computed<StoryLink[]>(() =>
+  (item.value?.overlays ?? []).flatMap((overlay, index): StoryLink[] => {
+    const content = overlay.content?.trim() ?? ''
+    if (!content) {
+      return []
+    }
+    if (overlay.type === 'mention') {
+      const username = content.replace(/^@+/, '')
+      return [{ key: `m${index}`, label: `@${username}`, to: { name: 'profile', params: { username } } }]
+    }
+    if (overlay.type === 'hashtag') {
+      const name = content.replace(/^#+/, '')
+      return [{ key: `h${index}`, label: `#${name}`, to: { name: 'tag', params: { name } } }]
+    }
+    if (overlay.type === 'url' && /^https:\/\//i.test(content)) {
+      let label = content
+      try {
+        label = new URL(content).host
+      } catch {}
+      return [{ key: `u${index}`, label, href: content }]
+    }
+    return []
+  }),
+)
+const deleteError = computed(() => (remove.isError.value ? 'This story was not deleted. Try again.' : ''))
 const profile = computed(() =>
   node.value ? { name: 'profile', params: { username: node.value.username_acct } } : null,
 )
@@ -40,7 +101,7 @@ function tick(now: number) {
   last = now
 
   if (item.value?.type === 'photo' && !halted.value) {
-    progress.value = Math.min(1, progress.value + delta / (duration.value * 1000))
+    progress.value = Math.min(1, progress.value + delta / duration.value)
     if (progress.value >= 1) {
       next()
     }
@@ -79,9 +140,44 @@ function submit() {
   )
 }
 
+async function openSheet(name: 'viewers' | 'delete') {
+  remove.reset()
+  sheet.value = name
+  await nextTick()
+  sheetRoot.value?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+}
+
+function closeSheet() {
+  sheet.value = null
+  nextTick(() => ownBar.value?.querySelector<HTMLElement>('button')?.focus())
+}
+
+function addMore() {
+  close()
+  composer.open()
+}
+
+function confirmDelete() {
+  if (!item.value || remove.isPending.value) {
+    return
+  }
+  remove.mutate(item.value.id, {
+    onSuccess: () => {
+      sheet.value = null
+    },
+  })
+}
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
-    close()
+    if (sheet.value) {
+      closeSheet()
+    } else {
+      close()
+    }
+    return
+  }
+  if (sheet.value) {
     return
   }
   if (event.target instanceof HTMLInputElement) {
@@ -102,6 +198,7 @@ watch(
   (id) => {
     progress.value = 0
     sent.value = false
+    sheet.value = null
     reply.reset()
     if (id && !item.value?.viewed) {
       markSeen(id)
@@ -212,7 +309,13 @@ const arrow =
           @timeupdate="onVideoTime"
           @ended="next"
         />
-        <img v-else :key="`photo-${item.id}`" :src="item.url" alt="" class="absolute inset-0 size-full object-cover" />
+        <img
+          v-else
+          :key="`photo-${item.id}`"
+          :src="item.url"
+          :alt="altText"
+          class="absolute inset-0 size-full object-cover"
+        />
 
         <div
           aria-hidden="true"
@@ -249,6 +352,144 @@ const arrow =
             </button>
             <button type="button" aria-label="Close stories" class="sm:hidden" :class="control" @click="close">
               <AppIcon name="close" :size="28" />
+            </button>
+          </div>
+        </div>
+
+        <ul
+          v-if="links.length"
+          aria-label="In this story"
+          class="absolute inset-x-0 bottom-[84px] flex flex-wrap justify-center gap-2 px-4"
+        >
+          <li v-for="link in links" :key="link.key">
+            <RouterLink
+              v-if="link.to"
+              :to="link.to"
+              class="inline-flex h-8 max-w-[220px] items-center rounded-full bg-white/90 px-3 text-small font-semibold text-black hover:bg-white"
+              @click="close"
+            >
+              <span class="truncate">{{ link.label }}</span>
+            </RouterLink>
+            <a
+              v-else
+              :href="link.href"
+              target="_blank"
+              rel="noopener noreferrer nofollow ugc"
+              class="inline-flex h-8 max-w-[220px] items-center gap-1.5 rounded-full bg-white/90 px-3 text-small font-semibold text-black hover:bg-white"
+            >
+              <AppIcon name="link-outline" :size="16" />
+              <span class="truncate">{{ link.label }}</span>
+            </a>
+          </li>
+        </ul>
+
+        <div
+          v-if="node.is_author"
+          ref="ownBar"
+          class="absolute inset-x-0 bottom-0 flex items-center gap-1 pr-2 pb-4 pl-3"
+        >
+          <button
+            type="button"
+            class="inline-flex h-11 items-center gap-2 rounded-full bg-black/40 px-4 text-[15px] font-semibold backdrop-blur-sm hover:bg-black/60"
+            aria-haspopup="dialog"
+            @click="openSheet('viewers')"
+          >
+            <AppIcon name="people-outline" :size="20" />
+            {{ viewsLabel }}
+          </button>
+          <span class="flex-1" />
+          <button type="button" aria-label="Add to your story" :class="control" @click="addMore">
+            <AppIcon name="add-circle-outline" :size="26" />
+          </button>
+          <button
+            type="button"
+            aria-label="Delete this story"
+            aria-haspopup="dialog"
+            :class="control"
+            @click="openSheet('delete')"
+          >
+            <AppIcon name="trash-outline" :size="24" />
+          </button>
+        </div>
+
+        <section
+          v-if="node.is_author && sheet === 'viewers'"
+          ref="sheetRoot"
+          role="dialog"
+          aria-label="Viewers"
+          class="absolute inset-x-0 bottom-0 z-10 flex max-h-[72%] flex-col rounded-t-2xl bg-[#1c1c1e] pb-3"
+        >
+          <header class="flex items-center justify-between gap-3 py-2 pr-2 pl-5">
+            <h2 class="text-[17px] font-semibold">{{ viewsLabel }}</h2>
+            <button type="button" aria-label="Close viewers" data-autofocus :class="control" @click="closeSheet">
+              <AppIcon name="close" :size="24" />
+            </button>
+          </header>
+          <p v-if="viewers.isPending.value" class="px-5 py-6 text-small text-white/70">Loading viewers.</p>
+          <p v-else-if="viewers.isError.value" class="px-5 py-6 text-small text-white/70">Viewers did not load.</p>
+          <p v-else-if="viewerList.length === 0" class="px-5 py-6 text-small text-white/70">
+            No one has seen this story yet.
+          </p>
+          <ul v-else class="min-h-0 flex-1 overflow-y-auto px-2">
+            <li v-for="viewer in viewerList" :key="viewer.id">
+              <RouterLink
+                :to="{ name: 'profile', params: { username: viewer.acct } }"
+                class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-white/10"
+                @click="close"
+              >
+                <Avatar :src="viewer.avatar" :name="viewer.username" :size="40" />
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="truncate text-[15px] font-semibold">{{ viewer.acct }}</span>
+                  <span v-if="viewer.display_name" class="truncate text-small text-white/60">
+                    {{ viewer.display_name }}
+                  </span>
+                </span>
+                <span class="shrink-0 text-small text-white/60">{{ timeAgo(viewer.viewed_at, 'short') }}</span>
+              </RouterLink>
+            </li>
+          </ul>
+          <button
+            v-if="viewers.hasNextPage.value"
+            type="button"
+            class="mx-auto mt-2 h-10 rounded-full px-4 text-small font-semibold hover:bg-white/10 disabled:opacity-60"
+            :disabled="viewers.isFetchingNextPage.value"
+            @click="viewers.fetchNextPage()"
+          >
+            {{ viewers.isFetchingNextPage.value ? 'Loading' : 'Show more' }}
+          </button>
+        </section>
+
+        <div
+          v-if="node.is_author && sheet === 'delete'"
+          class="absolute inset-0 z-10 flex items-end bg-black/50 sm:items-center sm:justify-center"
+          @click.self="closeSheet"
+        >
+          <div
+            ref="sheetRoot"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="story-delete-title"
+            aria-describedby="story-delete-body"
+            class="flex w-full flex-col gap-2 rounded-t-2xl bg-[#1c1c1e] p-6 text-center sm:max-w-[320px] sm:rounded-2xl"
+          >
+            <h2 id="story-delete-title" class="text-[17px] font-semibold">Delete this story?</h2>
+            <p id="story-delete-body" class="text-small text-white/70">It will be removed for everyone right away.</p>
+            <p v-if="deleteError" role="alert" class="text-small font-medium text-[#ff8a80]">{{ deleteError }}</p>
+            <button
+              type="button"
+              data-autofocus
+              class="mt-3 h-11 rounded-full bg-[#ff453a] text-[15px] font-semibold text-white disabled:opacity-60"
+              :disabled="remove.isPending.value"
+              @click="confirmDelete"
+            >
+              {{ remove.isPending.value ? 'Deleting' : 'Delete' }}
+            </button>
+            <button
+              type="button"
+              class="h-11 rounded-full text-[15px] font-semibold hover:bg-white/10"
+              @click="closeSheet"
+            >
+              Cancel
             </button>
           </div>
         </div>
