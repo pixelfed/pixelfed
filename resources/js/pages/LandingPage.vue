@@ -122,16 +122,16 @@ const secondary =
           </p>
         </div>
         <div v-if="rules.length" class="flex flex-col gap-4 rounded-tile bg-tile p-9">
-          <h2 class="font-display text-[28px] leading-[1.1] font-bold tracking-[-0.03em]">House rules.</h2>
+          <h2 class="font-display text-[28px] leading-[1.1] font-bold tracking-[-0.03em]">Community rules.</h2>
           <ol class="flex flex-col gap-3">
             <li v-for="(rule, index) in rules" :key="rule.id" class="flex gap-3 text-[15px] leading-[1.45]">
               <span class="font-semibold text-mute">{{ index + 1 }}</span>
               <span>{{ rule.text }}</span>
             </li>
           </ol>
-          <RouterLink :to="{ name: 'communityGuidelines' }" class="text-[15px] font-semibold text-accent"
-            >Read all rules</RouterLink
-          >
+          <RouterLink :to="{ name: 'communityGuidelines' }" class="text-[15px] font-semibold text-accent">
+            Read all rules
+          </RouterLink>
         </div>
       </section>
     </main>
