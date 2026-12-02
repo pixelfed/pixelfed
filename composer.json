@@ -117,7 +117,7 @@
         ],
         "build": [
             "npm ci",
-            "npm run production"
+            "npm run build"
         ]
 
     },
