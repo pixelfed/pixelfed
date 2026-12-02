@@ -1,13 +1,24 @@
 import { deleteJson, getJson, patchJson, postJson, putJson } from '@/lib/http'
 import type {
+  AdminApp,
+  AdminAppAction,
+  AdminAppFilter,
+  AdminAppSettings,
+  AdminAppsPage,
   AdminCounts,
+  AdminDiagnostics,
   AdminEmoji,
   AdminGroup,
   AdminHashtag,
+  AdminInvite,
+  AdminInvitesPage,
   AdminOverview,
   AdminPostDetail,
+  AdminQueuesPage,
   AdminSearchResults,
   AdminSession,
+  AdminSettings,
+  AdminSitePage,
   AdminStory,
   AdminUserDetail,
   AdminUserNote,
@@ -23,6 +34,15 @@ import type {
   AutospamSettings,
   AutospamStats,
   AutospamStatus,
+  AutospamWord,
+  AutospamWordInput,
+  BlockedMedia,
+  BlockedMediaInput,
+  BlockedMediaPage,
+  RemoteAccountAction,
+  RemoteAccountDetail,
+  RemoteAccountFilter,
+  RemoteAccountsPage,
   BlocklistEntry,
   BlocklistImportResult,
   BlocklistPreview,
@@ -32,8 +52,12 @@ import type {
   DirectoryListing,
   DirectoryPage,
   DirectoryPost,
+  DiscoverCategory,
+  DiscoverCategoryInput,
+  EmailChecksPage,
   EmojiFilter,
   EmojiPage,
+  FeedFilter,
   GroupAction,
   GroupFilter,
   GroupSettings,
@@ -42,6 +66,10 @@ import type {
   HashtagFlags,
   HashtagSort,
   HashtagsPage,
+  InviteInput,
+  IpDataPage,
+  IpDataset,
+  IpLookup,
   MemberCapability,
   MemberRole,
   MemberRoleSlug,
@@ -51,7 +79,12 @@ import type {
   ModeratedProfile,
   ModeratedProfileRules,
   ModeratedProfilesPage,
+  NewsroomAction,
+  NewsroomInput,
+  NewsroomPage,
+  NewsroomPost,
   OnboardingTemplate,
+  OnboardingTemplateInput,
   PostAction,
   PostFilter,
   PostsPage,
@@ -68,6 +101,7 @@ import type {
   ServerRestrictions,
   ServerUpdate,
   ServersPage,
+  SettingsUpdate,
   SignupImportInput,
   SignupImportResult,
   SignupRule,
@@ -76,6 +110,7 @@ import type {
   SignupRuleInput,
   SignupRulesPage,
   SignupTestResult,
+  SitePageKey,
   StaffMember,
   StaffRole,
   StaffRoleInput,
@@ -85,6 +120,7 @@ import type {
   StorySettings,
   UserAction,
   UserBulkAction,
+  UserDetailsInput,
   UserFilter,
   UsersPage,
 } from '@/types/admin'
@@ -561,4 +597,255 @@ export function submitDirectory(): Promise<DirectoryPage> {
 
 export function removeFromDirectory(): Promise<DirectoryPage> {
   return postJson<DirectoryPage>(`${BASE}/directory/remove`)
+}
+
+export function fetchSettings(): Promise<AdminSettings> {
+  return getJson<AdminSettings>(`${BASE}/settings`)
+}
+
+export function updateSettings(input: SettingsUpdate): Promise<AdminSettings> {
+  return putJson<AdminSettings>(`${BASE}/settings`, input)
+}
+
+export function sendTestEmail(): Promise<{ sent_to: string }> {
+  return postJson<{ sent_to: string }>(`${BASE}/settings/test-email`)
+}
+
+export function fetchSitePages(): Promise<{ data: AdminSitePage[] }> {
+  return getJson<{ data: AdminSitePage[] }>(`${BASE}/pages`)
+}
+
+export function saveSitePage(
+  key: SitePageKey,
+  input: { title: string | null; content: string; active: boolean },
+): Promise<AdminSitePage> {
+  return putJson<AdminSitePage>(`${BASE}/pages/${key}`, input)
+}
+
+export function resetSitePage(key: SitePageKey): Promise<AdminSitePage> {
+  return deleteJson<AdminSitePage>(`${BASE}/pages/${key}`)
+}
+
+export function fetchNewsroom(page: number): Promise<NewsroomPage> {
+  return getJson<NewsroomPage>(`${BASE}/newsroom`, { params: { page } })
+}
+
+export function fetchNewsroomPost(id: string): Promise<NewsroomPost> {
+  return getJson<NewsroomPost>(`${BASE}/newsroom/${id}`)
+}
+
+export function createNewsroomPost(input: NewsroomInput): Promise<NewsroomPost> {
+  return postJson<NewsroomPost>(`${BASE}/newsroom`, input)
+}
+
+export function updateNewsroomPost(id: string, input: NewsroomInput): Promise<NewsroomPost> {
+  return putJson<NewsroomPost>(`${BASE}/newsroom/${id}`, input)
+}
+
+export function actOnNewsroomPost(id: string, action: NewsroomAction): Promise<NewsroomPost> {
+  return postJson<NewsroomPost>(`${BASE}/newsroom/${id}/action`, { action })
+}
+
+export function deleteNewsroomPost(id: string): Promise<{ deleted: boolean }> {
+  return deleteJson<{ deleted: boolean }>(`${BASE}/newsroom/${id}`)
+}
+
+export function fetchApps(filter: AdminAppFilter, q: string, page: number): Promise<AdminAppsPage> {
+  return getJson<AdminAppsPage>(`${BASE}/apps`, {
+    params: { filter: filter === 'all' ? undefined : filter, q: q || undefined, page },
+  })
+}
+
+export function actOnApp(id: string, action: AdminAppAction): Promise<AdminApp> {
+  return postJson<AdminApp>(`${BASE}/apps/${id}/${action}`)
+}
+
+export function saveAppSettings(settings: AdminAppSettings): Promise<AdminAppSettings> {
+  return putJson<AdminAppSettings>(`${BASE}/apps/settings`, settings)
+}
+
+export function fetchQueues(page: number, queue: string | null): Promise<AdminQueuesPage> {
+  return getJson<AdminQueuesPage>(`${BASE}/queues`, { params: { page, queue: queue || undefined } })
+}
+
+export function retryFailedJob(uuid: string): Promise<{ retried: number }> {
+  return postJson<{ retried: number }>(`${BASE}/queues/failed/${uuid}/retry`)
+}
+
+export function retryAllFailedJobs(queue: string | null): Promise<{ retried: number; queued: boolean }> {
+  return postJson<{ retried: number; queued: boolean }>(`${BASE}/queues/failed/retry`, { queue })
+}
+
+export function clearFailedJobs(queue: string | null): Promise<{ deleted: number }> {
+  return deleteJson<{ deleted: number }>(`${BASE}/queues/failed`, { data: { queue } })
+}
+
+export function fetchDiagnostics(fresh = false): Promise<AdminDiagnostics> {
+  return getJson<AdminDiagnostics>(`${BASE}/diagnostics`, { params: { fresh: fresh ? 1 : undefined } })
+}
+
+export function decryptErrorCode(payload: string): Promise<{ message: string }> {
+  return postJson<{ message: string }>(`${BASE}/diagnostics/decrypt`, { payload })
+}
+
+export function updateUserDetails(id: string, input: UserDetailsInput): Promise<AdminUserDetail> {
+  return putJson<AdminUserDetail>(`${BASE}/users/${id}`, input)
+}
+
+export function fetchEmailChecks(): Promise<EmailChecksPage> {
+  return getJson<EmailChecksPage>(`${BASE}/users/email-checks`)
+}
+
+export function verifyEmailCheck(profileId: string): Promise<{ verified: boolean }> {
+  return postJson<{ verified: boolean }>(`${BASE}/users/email-checks/${profileId}/verify`)
+}
+
+export function ignoreEmailCheck(profileId: string): Promise<{ ignored: boolean }> {
+  return postJson<{ ignored: boolean }>(`${BASE}/users/email-checks/${profileId}/ignore`)
+}
+
+export function restoreIgnoredEmailChecks(): Promise<{ restored: boolean }> {
+  return deleteJson<{ restored: boolean }>(`${BASE}/users/email-checks/ignored`)
+}
+
+export function fetchFeedFilters(): Promise<{ data: FeedFilter[] }> {
+  return getJson<{ data: FeedFilter[] }>(`${BASE}/users/feed-filters`)
+}
+
+export function createFeedFilter(account: string, note: string | null): Promise<FeedFilter> {
+  return postJson<FeedFilter>(`${BASE}/users/feed-filters`, { account, note })
+}
+
+export function deleteFeedFilter(id: string): Promise<{ removed: boolean }> {
+  return deleteJson<{ removed: boolean }>(`${BASE}/users/feed-filters/${id}`)
+}
+
+export function fetchInvites(page: number, show: 'active' | 'all'): Promise<AdminInvitesPage> {
+  return getJson<AdminInvitesPage>(`${BASE}/invites`, { params: { page, show } })
+}
+
+export function createInvite(input: InviteInput): Promise<AdminInvite> {
+  return postJson<AdminInvite>(`${BASE}/invites`, input)
+}
+
+export function expireInvite(id: string): Promise<AdminInvite> {
+  return postJson<AdminInvite>(`${BASE}/invites/${id}/expire`)
+}
+
+export function fetchIpData(): Promise<IpDataPage> {
+  return getJson<IpDataPage>(`${BASE}/ip-data`)
+}
+
+export function lookupIp(ip: string): Promise<IpLookup> {
+  return getJson<IpLookup>(`${BASE}/ip-data/lookup`, { params: { ip } })
+}
+
+export function uploadIpChunk(
+  form: FormData,
+): Promise<{ received: number; expected_offset: number | null; dataset: IpDataset | null }> {
+  return postJson<{ received: number; expected_offset: number | null; dataset: IpDataset | null }>(
+    `${BASE}/ip-data/upload`,
+    form,
+  )
+}
+
+export function cancelIpImport(id: string): Promise<IpDataPage> {
+  return postJson<IpDataPage>(`${BASE}/ip-data/${id}/cancel`)
+}
+
+export function fetchAllOnboardingTemplates(): Promise<OnboardingTemplate[]> {
+  return getJson<OnboardingTemplate[]>(`${BASE}/onboarding/templates`, { params: { all: 1 } })
+}
+
+export function createOnboardingTemplate(input: OnboardingTemplateInput): Promise<OnboardingTemplate> {
+  return postJson<OnboardingTemplate>(`${BASE}/onboarding/templates`, input)
+}
+
+export function updateOnboardingTemplate(id: string, input: OnboardingTemplateInput): Promise<OnboardingTemplate> {
+  return putJson<OnboardingTemplate>(`${BASE}/onboarding/templates/${id}`, input)
+}
+
+export function deleteOnboardingTemplate(id: string): Promise<{ deleted: boolean }> {
+  return deleteJson<{ deleted: boolean }>(`${BASE}/onboarding/templates/${id}`)
+}
+
+export function orderOnboardingTemplates(ids: string[]): Promise<OnboardingTemplate[]> {
+  return putJson<OnboardingTemplate[]>(`${BASE}/onboarding/templates/order`, { ids })
+}
+
+export function fetchAutospamWords(): Promise<{ data: AutospamWord[] }> {
+  return getJson<{ data: AutospamWord[] }>(`${BASE}/autospam/words`)
+}
+
+export function createAutospamWord(input: AutospamWordInput): Promise<AutospamWord> {
+  return postJson<AutospamWord>(`${BASE}/autospam/words`, input)
+}
+
+export function updateAutospamWord(id: string, input: AutospamWordInput): Promise<AutospamWord> {
+  return putJson<AutospamWord>(`${BASE}/autospam/words/${id}`, input)
+}
+
+export function deleteAutospamWord(id: string): Promise<{ deleted: boolean }> {
+  return deleteJson<{ deleted: boolean }>(`${BASE}/autospam/words/${id}`)
+}
+
+export function fetchDiscoverCategories(): Promise<{ data: DiscoverCategory[] }> {
+  return getJson<{ data: DiscoverCategory[] }>(`${BASE}/hashtags/categories`)
+}
+
+export function createDiscoverCategory(input: DiscoverCategoryInput): Promise<DiscoverCategory> {
+  return postJson<DiscoverCategory>(`${BASE}/hashtags/categories`, input)
+}
+
+export function updateDiscoverCategory(id: string, input: DiscoverCategoryInput): Promise<DiscoverCategory> {
+  return putJson<DiscoverCategory>(`${BASE}/hashtags/categories/${id}`, input)
+}
+
+export function deleteDiscoverCategory(id: string): Promise<{ deleted: boolean }> {
+  return deleteJson<{ deleted: boolean }>(`${BASE}/hashtags/categories/${id}`)
+}
+
+export function orderDiscoverCategories(ids: string[]): Promise<{ data: DiscoverCategory[] }> {
+  return putJson<{ data: DiscoverCategory[] }>(`${BASE}/hashtags/categories/order`, { ids })
+}
+
+export function fetchBlockedMedia(page: number): Promise<BlockedMediaPage> {
+  return getJson<BlockedMediaPage>(`${BASE}/posts/blocked-media`, { params: { page } })
+}
+
+export function blockMediaHash(input: BlockedMediaInput): Promise<BlockedMedia> {
+  return postJson<BlockedMedia>(`${BASE}/posts/blocked-media`, input)
+}
+
+export function unblockMedia(id: string): Promise<{ removed: boolean }> {
+  return deleteJson<{ removed: boolean }>(`${BASE}/posts/blocked-media/${id}`)
+}
+
+export function blockPostMedia(
+  id: string,
+  note: string | null,
+): Promise<{ blocked: number; media_hashes: { total: number; blocked: number } }> {
+  return postJson<{ blocked: number; media_hashes: { total: number; blocked: number } }>(
+    `${BASE}/posts/${id}/block-media`,
+    { note },
+  )
+}
+
+export function fetchRemoteAccounts(filter: RemoteAccountFilter, q: string, page: number): Promise<RemoteAccountsPage> {
+  return getJson<RemoteAccountsPage>(`${BASE}/users/remote`, { params: { filter, q: q || undefined, page } })
+}
+
+export function fetchRemoteAccount(id: string): Promise<RemoteAccountDetail> {
+  return getJson<RemoteAccountDetail>(`${BASE}/users/remote/${id}`)
+}
+
+export function actOnRemoteAccount(
+  id: string,
+  action: RemoteAccountAction,
+  reason: string | null,
+): Promise<RemoteAccountDetail | { removed: true; id: string }> {
+  return postJson<RemoteAccountDetail | { removed: true; id: string }>(`${BASE}/users/remote/${id}/action`, {
+    action,
+    reason,
+  })
 }
