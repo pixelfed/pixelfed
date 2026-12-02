@@ -103,6 +103,14 @@ const remote = computed<Result[]>(() => {
       icon: 'earth-outline' as IconName,
       to: { name: 'adminServer', params: { domain: server.domain } },
     })),
+    ...(data.networks ?? []).map((network) => ({
+      id: `network-${network.asn}`,
+      group: 'Networks',
+      label: network.label ? `AS${network.asn} ${network.label}` : `AS${network.asn}`,
+      sub: network.signups === 1 ? '1 signup' : `${network.signups} signups`,
+      icon: 'git-network-outline' as IconName,
+      to: { name: 'adminNetwork', params: { asn: String(network.asn) } },
+    })),
   ]
 })
 
@@ -197,7 +205,7 @@ onBeforeUnmount(() => {
             aria-controls="admin-search-results"
             :aria-expanded="results.length > 0"
             :aria-activedescendant="results.length ? `admin-search-${active}` : undefined"
-            placeholder="Search people, posts, servers and pages"
+            placeholder="Search people, posts, servers, networks and pages"
             class="h-full min-w-0 flex-1 bg-transparent text-body-lg outline-none placeholder:text-mute"
             @keydown="onKeydown"
           />
