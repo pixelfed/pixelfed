@@ -44,7 +44,7 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SpaController;
 use App\Http\Controllers\StatusController;
-use App\Http\Controllers\StoryController;
+use App\Http\Controllers\StoryPageController;
 use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\UserEmailForgotController;
 use App\Http\Controllers\WebUiController;
@@ -188,12 +188,10 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         });
     });
 
-    Route::get('discover', [DiscoverController::class, 'home'])->name('discover');
+    Route::redirect('discover', '/search')->name('discover');
 
     Route::get('discover/tags/{hashtag}', [DiscoverController::class, 'showTags']);
-    Route::get('discover/places', [PlaceController::class, 'directoryHome'])->name('discover.places');
-    Route::get('discover/places/{id}/{slug}', [PlaceController::class, 'show']);
-    Route::get('discover/location/country/{country}', [PlaceController::class, 'directoryCities']);
+    Route::get('discover/places/{id}/{slug}', [PlaceController::class, 'show'])->whereNumber('id');
 
     Route::get('/i/app-email-verify', [AppRegisterController::class, 'index'])->middleware('registration.ip');
     Route::post('/i/app-email-verify', [AppRegisterController::class, 'store'])->middleware(['throttle:app-signup', 'registration.ip']);
@@ -230,26 +228,19 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::prefix('report')->group(function () {
             Route::get('/', [ReportController::class, 'showForm'])->name('report.form');
             Route::post('/', [ReportController::class, 'formStore']);
-            Route::get('not-interested', [ReportController::class, 'notInterestedForm'])->name('report.not-interested');
-            Route::get('spam', [ReportController::class, 'spamForm'])->name('report.spam');
-            Route::get('spam/comment', [ReportController::class, 'spamCommentForm'])->name('report.spam.comment');
-            Route::get('spam/post', [ReportController::class, 'spamPostForm'])->name('report.spam.post');
-            Route::get('spam/profile', [ReportController::class, 'spamProfileForm'])->name('report.spam.profile');
-            Route::get('sensitive/comment', [ReportController::class, 'sensitiveCommentForm'])->name('report.sensitive.comment');
-            Route::get('sensitive/post', [ReportController::class, 'sensitivePostForm'])->name('report.sensitive.post');
-            Route::get('sensitive/profile', [ReportController::class, 'sensitiveProfileForm'])->name('report.sensitive.profile');
-            Route::get('abusive/comment', [ReportController::class, 'abusiveCommentForm'])->name('report.abusive.comment');
-            Route::get('abusive/post', [ReportController::class, 'abusivePostForm'])->name('report.abusive.post');
-            Route::get('abusive/profile', [ReportController::class, 'abusiveProfileForm'])->name('report.abusive.profile');
+            Route::get('{reason}', [ReportController::class, 'showForm'])->whereIn('reason', ['not-interested', 'spam', 'sensitive', 'abusive']);
+            Route::get('{reason}/{object}', [ReportController::class, 'showForm'])
+                ->whereIn('reason', ['spam', 'sensitive', 'abusive'])
+                ->whereIn('object', ['comment', 'post', 'profile']);
         });
 
-        Route::get('collections/create', [CollectionController::class, 'create']);
+        Route::get('collections/create', [CollectionController::class, 'create'])->middleware('auth');
 
         Route::get('me', [ProfileController::class, 'meRedirect']);
         Route::get('intent/follow', [SiteController::class, 'followIntent']);
-        Route::get('rs/{id}', [StoryController::class, 'remoteStory']);
-        Route::get('stories/new', [StoryController::class, 'compose']);
-        Route::get('my/story', [StoryController::class, 'iRedirect']);
+        Route::get('rs/{id}', [StoryPageController::class, 'remote']);
+        Route::get('stories/new', [StoryPageController::class, 'compose']);
+        Route::get('my/story', [StoryPageController::class, 'mine']);
         Route::get('web/profile/_/{id}', [InternalApiController::class, 'remoteProfile']);
         Route::get('web/post/_/{profileId}/{statusid}', [InternalApiController::class, 'remoteStatus']);
 
@@ -505,7 +496,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::redirect('/horizon/dashboard', '/admin/horizon/dashboard');
     Route::redirect('/horizon/failed', '/admin/horizon/failed');
 
-    Route::get('stories/{username}', [ProfileController::class, 'stories']);
+    Route::get('stories/{username}', [StoryPageController::class, 'show']);
     Route::get('p/{id}', [StatusController::class, 'shortcodeRedirect']);
     Route::get('c/{collection}', [CollectionController::class, 'show']);
     Route::get('p/{username}/{id}/c', [CommentController::class, 'showAll']);
