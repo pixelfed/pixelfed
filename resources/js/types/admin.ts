@@ -22,7 +22,7 @@ export type StaffArea =
 
 export type AdminArea = StaffArea | 'settings' | 'roles' | 'diagnostics'
 
-export type AdminCountKey = 'reports' | 'autospam' | 'appeals' | 'messages' | 'onboarding' | 'email'
+export type AdminCountKey = 'reports' | 'autospam' | 'appeals' | 'messages' | 'onboarding' | 'email' | 'apps'
 
 export type AdminCounts = Partial<Record<AdminCountKey, number>>
 
@@ -431,6 +431,8 @@ export type UserAction =
   | 'autolink_on'
   | 'unlist'
   | 'relist'
+  | 'feed_hide'
+  | 'feed_show'
   | 'delete'
   | 'block_delete'
 
@@ -513,7 +515,8 @@ export interface AdminUserDetail extends AdminUserRow {
   }[]
   history: AdminUserEvent[]
   notes: AdminUserNote[]
-  flags: { cw: boolean; no_autolink: boolean; unlisted: boolean }
+  flags: { cw: boolean; no_autolink: boolean; unlisted: boolean; feed_hidden: boolean }
+  details: { name: string; bio: string; website: string }
   roles: {
     member: MemberRoleSlug | 'parental'
     new_until: string | null
@@ -584,6 +587,16 @@ export interface OnboardingTemplate {
   id: string
   name: string
   content: string
+  description?: string | null
+  active?: boolean
+  order?: number
+}
+
+export interface OnboardingTemplateInput {
+  name: string
+  description: string | null
+  content: string
+  active: boolean
 }
 
 export type SignupRuleType = 'ip' | 'email' | 'email_domain' | 'username' | 'asn' | 'country'
@@ -713,6 +726,7 @@ export interface AdminPostDetail {
   shares: number
   reports: number
   protected: string | null
+  media_hashes: { total: number; blocked: number }
 }
 
 export interface PostsStats {
@@ -1100,4 +1114,535 @@ export interface DirectoryPage {
   checks: DirectoryCheck[]
   eligible: boolean
   status: { state: DirectoryState; submitted: boolean; synced_at: string | null }
+}
+
+export type RegistrationModeSetting = 'open' | 'approval' | 'closed'
+
+export type CaptchaDriver = 'hcaptcha' | 'turnstile' | 'cap'
+
+export type CaptchaPlace =
+  'login' | 'register' | 'forgot_password' | 'password_reset' | 'forgot_email' | 'curated_register'
+
+export interface SettingsGeneral {
+  name: string
+  short_description: string
+  description: string
+  contact_email: string
+  admin: string | null
+  show_directory: boolean
+  show_explore: boolean
+  rules: string[]
+}
+
+export interface SettingsCaptcha {
+  enabled: boolean
+  driver: CaptchaDriver
+  places: CaptchaPlace[]
+  hcaptcha_sitekey: string
+  hcaptcha_secret: string
+  turnstile_sitekey: string
+  turnstile_secret: string
+  cap_endpoint: string
+  cap_sitekey: string
+  cap_secret: string
+}
+
+export interface SettingsRegistration {
+  mode: RegistrationModeSetting
+  email_verification: boolean
+  min_age: number
+  app_signup: boolean
+  app_signup_attempts: number
+  app_signup_decay: number
+  app_confirm_attempts: number
+  app_confirm_decay: number
+  captcha: SettingsCaptcha
+}
+
+export interface SettingsMedia {
+  max_photo_size: number
+  max_album_length: number
+  max_caption_length: number
+  max_altext_length: number
+  media_types: string[]
+  image_quality: number
+  optimize_image: boolean
+  optimize_video: boolean
+  post_embeds: boolean
+  profile_embeds: boolean
+}
+
+export interface SettingsFederation {
+  activitypub: boolean
+  authorized_fetch: boolean
+  migration: boolean
+}
+
+export interface SettingsModeration {
+  max_user_blocks: number
+  max_user_mutes: number
+  max_domain_blocks: number
+  autofollow: boolean
+  autofollow_accounts: string[]
+}
+
+export interface SettingsEmail {
+  mailer: string
+  host: string
+  port: number | null
+  encryption: string
+  from_address: string
+  from_name: string
+}
+
+export interface SettingsCloud {
+  key: string
+  secret: string
+  region: string
+  bucket: string
+  visibility: 'public' | 'private'
+  endpoint: string
+  url: string
+  path_style: boolean
+}
+
+export interface SettingsStorage {
+  primary: 'local' | 'cloud'
+  cloud_disk: string
+  cloud_ready: boolean
+  cloud: SettingsCloud
+  enforce_limit: boolean
+  max_account_size: number
+}
+
+export interface SettingsAdvanced {
+  oauth: boolean
+  instagram_import: boolean
+  custom_css: string
+  show_custom_css: boolean
+}
+
+export interface AdminSettings {
+  general: SettingsGeneral
+  registration: SettingsRegistration
+  media: SettingsMedia
+  federation: SettingsFederation
+  moderation: SettingsModeration
+  email: SettingsEmail
+  storage: SettingsStorage
+  advanced: SettingsAdvanced
+  options: {
+    admins: { profile_id: string; username: string; avatar: string | null }[]
+    suggested_rules: string[]
+    media_types: string[]
+    captcha_drivers: CaptchaDriver[]
+    captcha_places: CaptchaPlace[]
+    max_rules: number
+    max_autofollow: number
+    domain: string
+  }
+  changed?: number
+}
+
+export type SettingsSection =
+  'general' | 'registration' | 'media' | 'federation' | 'moderation' | 'email' | 'storage' | 'advanced'
+
+export type SettingsUpdate = Partial<{
+  general: Partial<SettingsGeneral>
+  registration: Partial<SettingsRegistration>
+  media: Partial<SettingsMedia>
+  federation: Partial<SettingsFederation>
+  moderation: Partial<SettingsModeration>
+  storage: Partial<Omit<SettingsStorage, 'cloud_disk' | 'cloud_ready'>>
+  advanced: Partial<SettingsAdvanced>
+}>
+
+export type SitePageKey = 'terms' | 'privacy' | 'community-guidelines' | 'legal-notice'
+
+export type SitePageStatus = 'custom' | 'off' | 'default' | 'none'
+
+export interface AdminSitePage {
+  key: SitePageKey
+  path: string
+  url: string
+  default_title: string
+  title: string
+  content: string
+  status: SitePageStatus
+  has_default: boolean
+  updated_at: string | null
+}
+
+export type NewsroomState = 'draft' | 'scheduled' | 'live' | 'archived'
+
+export interface NewsroomPost {
+  id: string
+  title: string
+  summary: string
+  body?: string
+  state: NewsroomState
+  show_timeline: boolean
+  notify: boolean
+  notified_at: string | null
+  auth_only: boolean
+  published_at: string | null
+  updated_at: string | null
+  url: string | null
+  seen: number
+}
+
+export interface NewsroomPage {
+  data: NewsroomPost[]
+  meta: AdminPageMeta
+  stats: {
+    live: NewsroomPost | null
+    active: number
+    drafts: number
+    last_draft_at: string | null
+    scheduled: number
+    next_at: string | null
+  }
+  domain: string
+}
+
+export interface NewsroomInput {
+  title: string
+  summary: string
+  body: string
+  show_timeline: boolean
+  notify: boolean
+  auth_only: boolean
+  state: 'draft' | 'publish'
+  publish_at: string | null
+}
+
+export type NewsroomAction = 'unpublish' | 'archive' | 'unarchive'
+
+export type AdminAppStatus = 'approved' | 'pending' | 'revoked' | 'builtin'
+
+export type AdminAppFilter = 'all' | 'week' | 'unused' | 'pending' | 'revoked'
+
+export type AdminAppAction = 'approve' | 'revoke' | 'restore'
+
+export interface AdminApp {
+  id: string
+  name: string
+  website: string | null
+  redirects: string[]
+  status: AdminAppStatus
+  scopes: string[]
+  people: number
+  week_people: number
+  clients: number
+  last_used_at: string | null
+  created_at: string | null
+  reviewed_at: string | null
+  owner: { id: string; username: string } | null
+}
+
+export interface AdminAppSettings {
+  open: boolean
+  review: boolean
+}
+
+export interface AdminAppsPage {
+  data: AdminApp[]
+  meta: AdminPageMeta
+  stats: {
+    registered: number
+    new_week: number
+    sessions: number | null
+    sessions_at: string | null
+    active_week: number
+    pending: number
+    top: { id: string; name: string; people: number; share: number }[]
+  }
+  settings: AdminAppSettings
+}
+
+export type QueueState = 'ok' | 'slow' | 'failing'
+
+export interface AdminQueue {
+  name: string
+  waiting: number
+  per_minute: number
+  wait: number | null
+  processes: number | null
+  failed_hour: number
+  state: QueueState
+}
+
+export interface AdminFailedJob {
+  id: string
+  uuid: string | null
+  job: string
+  queue: string
+  error: string
+  trace: string
+  attempts: number | null
+  failed_at: string
+}
+
+export interface AdminQueuesPage {
+  series: { at: string; done: number; failed: number }[]
+  per_minute: number | null
+  failed_hour: number
+  failed_total: number
+  failed_queues: Record<string, number>
+  workers: {
+    horizon: boolean
+    status: 'running' | 'paused' | 'stopped' | 'unknown'
+    processes: number
+    supervisors: number
+    paused: number
+  }
+  queues: AdminQueue[]
+  failed: {
+    data: AdminFailedJob[]
+    meta: AdminPageMeta & { queue: string | null }
+  }
+}
+
+export type DiagnosticState = 'ok' | 'warn' | 'bad' | 'info'
+
+export interface DiagnosticCheck {
+  key: string
+  label: string
+  value: string
+  state: DiagnosticState
+  hint: string | null
+  action: string | null
+}
+
+export interface AdminDiagnostics {
+  checked_at: string
+  groups: { key: string; name: string; checks: DiagnosticCheck[] }[]
+  version: {
+    current: string
+    commit: string | null
+    latest: string | null
+    latest_url: string | null
+    latest_at: string | null
+    running_latest: boolean | null
+  }
+  deploy: { at: string | null }
+  config: [string, string, string][]
+}
+
+export interface EmailCheck {
+  id: string
+  profile_id: string
+  username: string
+  avatar: string | null
+  email: string | null
+  posts: number
+  created_at: string | null
+}
+
+export interface EmailChecksPage {
+  data: EmailCheck[]
+  ignored: number
+}
+
+export interface FeedFilter {
+  id: string
+  profile_id: string
+  user_id: string | null
+  acct: string
+  avatar: string | null
+  local: boolean
+  note: string | null
+  created_at: string | null
+}
+
+export interface UserDetailsInput {
+  name: string
+  email: string | null
+  bio: string
+  website: string
+}
+
+export interface AdminInvite {
+  id: string
+  name: string
+  message: string | null
+  url: string
+  uses: number
+  max_uses: number | null
+  skip_email_verification: boolean
+  expires_at: string | null
+  active: boolean
+  created_at: string | null
+  used_by: { user_id: string | null; username: string }[]
+  emailed?: boolean
+}
+
+export interface AdminInvitesPage {
+  data: AdminInvite[]
+  meta: AdminPageMeta
+  enabled: boolean
+  registration_open: boolean
+}
+
+export interface InviteInput {
+  name: string
+  message: string | null
+  max_uses: number
+  expires_in: number
+  skip_email_verification: boolean
+  email: string | null
+}
+
+export interface IpDataset {
+  id: string
+  type: 'country' | 'asn'
+  label: string
+  status: 'pending' | 'importing' | 'active' | 'replaced' | 'failed' | 'cancelled'
+  source_name: string | null
+  source_size: number | null
+  progress: number
+  rows_imported: number | null
+  rows_estimated: number | null
+  networks_v4: number | null
+  networks_v6: number | null
+  entities: number | null
+  error: string | null
+  duration: number | null
+  started_at: string | null
+  finished_at: string | null
+  activated_at: string | null
+  created_at: string | null
+  by?: string | null
+}
+
+export interface IpDataPage {
+  datasets: { type: 'country' | 'asn'; active: IpDataset | null; running: IpDataset | null }[]
+  available: boolean
+  history: IpDataset[]
+  top_networks: { value: number; label: string | null; total: number; removed: number }[]
+  chunk_size: number
+  chunk_min: number
+  max_upload: number
+  zip: boolean
+  columns: string
+  attribution: string
+}
+
+export interface IpLookup {
+  ip: string
+  result: {
+    ip: string
+    country: { code: string; name: string; continent: string | null; network: string } | null
+    asn: {
+      number: number
+      name: string | null
+      org: string | null
+      domain: string | null
+      country: string | null
+      network: string
+    } | null
+  } | null
+  signups: number
+}
+
+export interface AutospamWord {
+  id: string
+  token: string
+  category: 'spam' | 'ham'
+  weight: number
+  note: string | null
+  active: boolean
+  created_at: string | null
+}
+
+export type AutospamWordInput = Omit<AutospamWord, 'id' | 'created_at'>
+
+export interface DiscoverCategory {
+  id: string
+  name: string
+  slug: string
+  active: boolean
+  order: number
+  cover: string | null
+  cover_post_id: string | null
+  hashtags: string[]
+  url: string
+}
+
+export interface DiscoverCategoryInput {
+  name: string
+  active: boolean
+  cover: string | null
+  hashtags: string[]
+}
+
+export interface BlockedMedia {
+  id: string
+  hash: string
+  name: string | null
+  note: string | null
+  active: boolean
+  by: string | null
+  post_id: string | null
+  created_at: string | null
+}
+
+export interface BlockedMediaPage {
+  data: BlockedMedia[]
+  meta: AdminPageMeta
+  total: number
+}
+
+export interface BlockedMediaInput {
+  hash: string
+  name: string | null
+  note: string | null
+}
+
+export type RemoteAccountFilter = 'all' | 'rules' | 'filtered' | 'reported' | 'new'
+
+export type RemoteAccountAction = 'feed_hide' | 'feed_show' | 'refresh' | 'remove'
+
+export interface RemoteAccountRule {
+  id: string
+  blocked: boolean
+  sensitive: boolean
+  unlisted: boolean
+  note: string | null
+}
+
+export interface RemoteAccountRow {
+  id: string
+  acct: string
+  display_name: string
+  avatar: string | null
+  domain: string
+  url: string | null
+  posts: number
+  followers: number
+  following: number
+  first_seen_at: string | null
+  last_post_at: string | null
+  rule: RemoteAccountRule | null
+  feed_hidden: boolean
+  open_reports: number
+}
+
+export interface RemoteAccountsPage {
+  data: RemoteAccountRow[]
+  meta: AdminPageMeta
+  stats: { total: number; new: number; rules: number; filtered: number; reported: number }
+}
+
+export interface RemoteAccountDetail extends RemoteAccountRow {
+  bio: string | null
+  website: string | null
+  last_fetched_at: string | null
+  moved_to: string | null
+  server: { domain: string; software: string | null; blocked: boolean; limited: boolean }
+  local: { followers: number; following: number }
+  posts_preview: AdminUserDetail['posts_preview']
+  reports_list: AdminUserDetail['reports_list']
+  history: AdminUserEvent[]
+  can: { act: boolean; rules: boolean; refresh: boolean }
 }

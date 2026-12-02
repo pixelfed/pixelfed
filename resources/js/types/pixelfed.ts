@@ -208,7 +208,18 @@ export type NotificationType =
   | 'tagged'
   | 'story:react'
   | 'story:comment'
+  | 'newsroom'
   | (string & {})
+
+export interface Announcement {
+  id: string
+  content: string
+  published_at: string | null
+  read: boolean
+  title?: string
+  summary?: string
+  url?: string | null
+}
 
 export interface Notification {
   id: string
@@ -218,6 +229,7 @@ export interface Notification {
   status?: Status
   relationship?: Relationship
   direct?: { conversation_id: string; message_id: string }
+  newsroom?: { id: string; title: string; url: string }
 }
 
 export interface SiteConfig {
