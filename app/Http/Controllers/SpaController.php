@@ -8,8 +8,6 @@ use App\Services\WebUiUrls;
 use App\Util\Localization\Localization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
-use League\CommonMark\CommonMarkConverter;
 
 class SpaController extends Controller
 {
@@ -120,20 +118,6 @@ class SpaController extends Controller
         session()->put('locale', $lang);
 
         return ['language' => $lang];
-    }
-
-    protected function markdownToHtml($src, $ttl = 600)
-    {
-        return Cache::remember(
-            'pf:doc_cache:markdown:'.$src,
-            $ttl,
-            function () use ($src) {
-                $path = resource_path($src);
-                $file = file_get_contents($path);
-                $converter = new CommonMarkConverter;
-
-                return (string) $converter->convertToHtml($file);
-            });
     }
 
     public function usernameRedirect(Request $request, $username): RedirectResponse
