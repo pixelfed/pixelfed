@@ -1,18 +1,8 @@
-@php
-$rules = json_decode(config_cache('app.rules'), true)
-@endphp
-
-<div class="list-group pt-4">
-    @foreach($rules as $id => $rule)
-    <div class="list-group-item bg-transparent border-dark d-flex align-items-center gap-1">
-        <div style="display: block;width: 40px; height:40px;">
-            <div class="border border-primary text-white font-weight-bold rounded-circle d-flex justify-content-center align-items-center" style="display: block;width: 40px; height:40px;">
-                {{ $id + 1 }}
-            </div>
-        </div>
-        <div class="flex-shrink-1">
-            <p class="mb-0 flex-shrink-1 flex-wrap">{{ $rule }}</p>
-        </div>
-    </div>
+<ol class="flex flex-col divide-y divide-line rounded-2xl border border-line">
+    @foreach ($rules as $index => $rule)
+        <li class="flex items-start gap-3 px-4 py-3.5">
+            <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-tile text-small font-semibold tabular-nums">{{ $index + 1 }}</span>
+            <p class="min-w-0 flex-1 pt-0.5 text-[15px] leading-[1.45] break-words">{{ $rule }}</p>
+        </li>
     @endforeach
-</div>
+</ol>

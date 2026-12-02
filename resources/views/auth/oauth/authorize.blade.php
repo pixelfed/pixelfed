@@ -1,358 +1,134 @@
-<!DOCTYPE html>
-<html lang="en">
+@extends('layouts.auth')
 
-<head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ config_cache('app.name') }} - Authorization</title>
-    <link href="{{ mix('/css/app.css') }}" rel="stylesheet">
-    <style>
-        .passport-authorize {
-            background-color: #f5f6f8;
-            min-height: 100vh;
-        }
-
-        .passport-authorize .authorize-wrap {
-            max-width: 460px;
-            margin: 0 auto;
-            padding: 40px 16px 32px;
-        }
-
-        .passport-authorize .authorize-card {
-            border-radius: 14px;
-        }
-
-        .passport-authorize .authorize-card .card-body {
-            padding: 2rem;
-        }
-
-        /* App -> account handoff */
-        .passport-authorize .handoff {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 1.25rem;
-        }
-
-        .passport-authorize .handoff-tile {
-            width: 64px;
-            height: 64px;
-            flex: 0 0 64px;
-        }
-
-        .passport-authorize .handoff-app {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 16px;
-            background-color: #343a40;
-            color: #fff;
-            font-size: 1.5rem;
-            font-weight: 700;
-        }
-
-        .passport-authorize .handoff-app-official {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 16px;
-            background-color: #fff;
-            color: #fff;
-            font-size: 1.5rem;
-            font-weight: 700;
-        }
-
-        .passport-authorize .handoff-avatar {
-            border-radius: 50%;
-            object-fit: cover;
-            background-color: #fff;
-            border: 1px solid #e9ecef;
-        }
-
-        .passport-authorize .handoff-link {
-            position: relative;
-            width: 94px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #adb5bd;
-        }
-
-        .passport-authorize .handoff-link::before {
-            content: '';
-            position: absolute;
-            left: 6px;
-            right: 6px;
-            top: 50%;
-            border-top: 2px dashed #dee2e6;
-        }
-
-        .passport-authorize .handoff-link i {
-            position: relative;
-            padding: 0 6px;
-            background-color: #fff;
-            font-size: 0.875rem;
-        }
-
-        /* Scope list */
-        .passport-authorize .scope-list {
-            border: 1px solid #e9ecef;
-            border-radius: 10px;
-            overflow: hidden;
-        }
-
-        .passport-authorize .scope-item {
-            display: flex;
-            align-items: center;
-            padding: 12px 14px;
-            border-top: 1px solid #e9ecef;
-        }
-
-        .passport-authorize .scope-list>.scope-item:first-child {
-            border-top: 0;
-        }
-
-        .passport-authorize .scope-icon {
-            flex: 0 0 38px;
-            width: 38px;
-            height: 38px;
-            margin-right: 12px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 15px;
-            background-color: #eef1f4;
-            color: #495057;
-        }
-
-        .passport-authorize .scope-icon-warning {
-            background-color: #fff3cd;
-            color: #856404;
-        }
-
-        .passport-authorize .scope-icon-danger {
-            background-color: #f8d7da;
-            color: #842029;
-        }
-
-        .passport-authorize .scope-body {
-            flex: 1 1 auto;
-            min-width: 0;
-        }
-
-        .passport-authorize .scope-desc {
-            margin: 0;
-            font-size: 0.9375rem;
-            line-height: 1.3;
-        }
-
-        .passport-authorize .scope-id {
-            display: block;
-            margin-top: 2px;
-            font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.75rem;
-            color: #868e96;
-        }
-
-        /* Expander for extra scopes (no JS needed) */
-        .passport-authorize .scope-more>summary {
-            list-style: none;
-            cursor: pointer;
-            user-select: none;
-            padding: 10px 14px;
-            border-top: 1px solid #e9ecef;
-            text-align: center;
-            font-size: 0.875rem;
-            font-weight: 600;
-            color: #007bff;
-        }
-
-        .passport-authorize .scope-more>summary::-webkit-details-marker {
-            display: none;
-        }
-
-        .passport-authorize .scope-more>summary:hover {
-            background-color: #f8f9fa;
-        }
-
-        .passport-authorize .scope-more>summary:focus-visible {
-            outline: 2px solid #007bff;
-            outline-offset: -2px;
-        }
-
-        .passport-authorize .scope-more>summary .fa-chevron-down {
-            margin-left: 6px;
-            font-size: 0.75rem;
-            transition: transform 0.15s ease;
-        }
-
-        .passport-authorize .scope-more[open]>summary .fa-chevron-down {
-            transform: rotate(180deg);
-        }
-
-        .passport-authorize .scope-more:not([open]) .when-open,
-        .passport-authorize .scope-more[open] .when-closed {
-            display: none;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .passport-authorize .scope-more>summary .fa-chevron-down {
-                transition: none;
-            }
-        }
-
-        /* Actions */
-        .passport-authorize form {
-            margin: 0;
-        }
-
-        .passport-authorize .btn-block {
-            padding-top: 0.6rem;
-            padding-bottom: 0.6rem;
-        }
-    </style>
-</head>
-
-<body class="passport-authorize">
-    @php
+@php
     $user = request()->user();
 
-    $scopeIcons = [
-    'read' => 'fas fa-eye',
-    'write' => 'fas fa-pen',
-    'follow' => 'fas fa-user-plus',
-    'push' => 'fas fa-bell',
-    'admin:read' => 'fas fa-server',
-    'admin:read:domain_blocks' => 'fas fa-globe',
-    'admin:write' => 'fas fa-tools',
-    'admin:write:domain_blocks' => 'fas fa-gavel',
-    'security:read' => 'fas fa-shield-alt',
-    'security:write' => 'fas fa-key',
-    ];
+    $scopeIcon = function (string $id): string {
+        return match (true) {
+            $id === 'follow' => 'person-add-outline',
+            $id === 'push' => 'notifications-outline',
+            $id === 'security:read' => 'shield-checkmark-outline',
+            $id === 'security:write' => 'key-outline',
+            $id === 'admin:read:domain_blocks' => 'globe-outline',
+            $id === 'admin:write:domain_blocks' => 'hammer-outline',
+            str_starts_with($id, 'admin:read') => 'server-outline',
+            str_starts_with($id, 'admin:write') => 'construct-outline',
+            str_starts_with($id, 'read') => 'eye-outline',
+            str_starts_with($id, 'write') => 'create-outline',
+            default => 'lock-open-outline',
+        };
+    };
+
+    $scopeLevel = function (string $id): string {
+        if (\App\Passport\ScopeRepository::isAdminScope($id)) {
+            return 'danger';
+        }
+
+        return in_array($id, ['write', 'security:write'], true) ? 'warning' : 'default';
+    };
 
     $requestedScopes = collect($scopes);
     $grantableScopes = $user->is_admin
-    ? $requestedScopes
-    : $requestedScopes->reject(fn ($scope) => \App\Passport\ScopeRepository::isAdminScope($scope->id));
+        ? $requestedScopes
+        : $requestedScopes->reject(fn ($scope) => \App\Passport\ScopeRepository::isAdminScope($scope->id));
     $droppedAdminScopes = $requestedScopes->count() - $grantableScopes->count();
-
-    $scopeLevel = function ($id) {
-    if (\App\Passport\ScopeRepository::isAdminScope($id)) {
-    return 'danger';
-    }
-    if (in_array($id, ['write', 'security:write'])) {
-    return 'warning';
-    }
-    return 'default';
-    };
 
     $levelRank = ['danger' => 0, 'warning' => 1, 'default' => 2];
     $sortedScopes = $grantableScopes
-    ->sortBy(fn ($scope) => $levelRank[$scopeLevel($scope->id)])
-    ->values();
+        ->sortBy(fn ($scope) => $levelRank[$scopeLevel($scope->id)])
+        ->values();
 
     $visibleCount = 3;
-    $hiddenCount = max($sortedScopes->count() - $visibleCount, 0);
-    $moreLabel = 'Show ' . $hiddenCount . ' more ' . \Illuminate\Support\Str::plural('permission', $hiddenCount);
-    @endphp
+    $visibleScopes = $sortedScopes->take($visibleCount);
+    $hiddenScopes = $sortedScopes->slice($visibleCount);
+    $official = in_array($client->name, ['Pixelfed for iOS', 'Pixelfed for Android'], true);
+@endphp
 
-    <div class="authorize-wrap">
-        <div class="card authorize-card shadow-sm border-0">
-            <div class="card-body">
-                <div class="handoff" aria-hidden="true">
-                    @if(in_array($client->name, ['Pixelfed for iOS', 'Pixelfed for Android']))
-                    <img class="handoff-tile handoff-app-official" src=" /img/pixelfed-icon-color.svg" width="48" height="48" alt="{{ config_cache('app.name') }}">
-                    @else
-                    <div class="handoff-tile handoff-app">{{ mb_strtoupper(mb_substr($client->name, 0, 1)) }}</div>
-                    @endif
-                    <div class="handoff-link"><i class="fas fa-link"></i></div>
-                    <img class="handoff-tile handoff-avatar" src="{{ $user->profile->avatarUrl() }}" alt="">
-                </div>
+@section('title', __('Authorize :app', ['app' => $client->name]))
+@section('wide', true)
 
-                <h1 class="h4 font-weight-bold text-center mb-2">Authorize {{ $client->name }}</h1>
-                <p class="text-muted text-center mb-4">
-                    {{ $client->name }} wants to access your
-                    <strong>{{ '@' . $user->username }}</strong> account.
-                </p>
-
-                @if ($sortedScopes->count() > 0)
-                <p class="small text-muted mb-2">This app will be able to:</p>
-
-                <div class="scope-list">
-                    @foreach ($sortedScopes as $scope)
-                    @if ($loop->index === $visibleCount)
-                    <details class="scope-more">
-                        <summary>
-                            <span class="when-closed">{{ $moreLabel }}</span>
-                            <span class="when-open">Show fewer permissions</span>
-                            <i class="fas fa-chevron-down"></i>
-                        </summary>
-                        @endif
-
-                        @php $level = $scopeLevel($scope->id); @endphp
-                        <div class="scope-item">
-                            <div class="scope-icon {{ $level !== 'default' ? 'scope-icon-' . $level : '' }}">
-                                <i class="{{ $scopeIcons[$scope->id] ?? 'fas fa-unlock' }}"></i>
-                            </div>
-                            <div class="scope-body small">
-                                <p class="scope-desc">{{ $scope->description }}</p>
-                                <span class="scope-id">{{ $scope->id }}</span>
-                            </div>
-                        </div>
-                        @endforeach
-
-                        @if ($hiddenCount > 0)
-                    </details>
-                    @endif
-                </div>
-                @endif
-
-                @if ($droppedAdminScopes > 0)
-                <p class="small text-muted mt-2 mb-0">
-                    This app also asked for admin permissions, which don't apply to your account.
-                </p>
-                @endif
-
-                <div class="row no-gutters mt-4">
-                    <div class="col-6 pr-2">
-                        <form method="post" action="{{ route('passport.authorizations.deny') }}">
-                            @csrf
-                            @method('DELETE')
-                            <input type="hidden" name="state" value="{{ $request->state }}">
-                            <input type="hidden" name="client_id" value="{{ $client->id }}">
-                            <input type="hidden" name="auth_token" value="{{ $authToken }}">
-                            <button type="submit" class="btn btn-outline-secondary btn-block font-weight-bold">Cancel</button>
-                        </form>
-                    </div>
-                    <div class="col-6 pl-2">
-                        <form method="post" action="{{ route('passport.authorizations.approve') }}">
-                            @csrf
-                            <input type="hidden" name="state" value="{{ $request->state }}">
-                            <input type="hidden" name="client_id" value="{{ $client->id }}">
-                            <input type="hidden" name="auth_token" value="{{ $authToken }}">
-                            <button type="submit" class="btn btn-primary btn-block font-weight-bold">Authorize</button>
-                        </form>
-                    </div>
-                </div>
-
-                <p class="small text-muted text-center mt-3 mb-0">
-                    You can revoke this access at any time from your account settings.
-                </p>
-            </div>
+@section('content')
+    <div class="mb-6 flex items-center justify-center" aria-hidden="true">
+        @if ($official)
+            <img src="/img/pixelfed-icon-color.svg" alt="" width="64" height="64" class="size-16 rounded-2xl">
+        @else
+            <div class="flex size-16 items-center justify-center rounded-2xl bg-ink font-display text-[26px] font-bold text-bg">{{ mb_strtoupper(mb_substr($client->name, 0, 1)) }}</div>
+        @endif
+        <div class="relative flex w-20 items-center justify-center text-dim">
+            <span class="absolute inset-x-2 top-1/2 border-t-2 border-dashed border-line"></span>
+            <x-auth.icon name="link-outline" class="relative size-5 bg-bg px-0.5 sm:bg-surface" />
         </div>
+        <img src="{{ $user->profile?->avatarUrl() ?? url('/storage/avatars/default.jpg') }}" alt="" width="64" height="64" class="size-16 rounded-full border border-line bg-screen object-cover">
+    </div>
 
-        <p class="small text-muted text-center mt-4 mb-0">
-            Signed in as <strong>{{ '@' . $user->username }}</strong>.
-            Not you?
-            <a href="{{ route('logout') }}" class="font-weight-bold" onclick="event.preventDefault();document.getElementById('logout_auth').submit();">Log out</a>
-        </p>
+    <x-auth.heading :title="__('Authorize :app', ['app' => $client->name])" class="items-center text-center">
+        {{ __(':app wants to access your', ['app' => $client->name]) }} <span class="font-semibold text-ink">{{ '@'.$user->username }}</span> {{ __('account.') }}
+    </x-auth.heading>
 
-        <form id="logout_auth" action="{{ route('logout') }}" method="POST" class="d-none">
+    @if ($sortedScopes->isNotEmpty())
+        <p class="mb-2 text-small font-semibold text-mute">{{ __('This app will be able to:') }}</p>
+
+        @php
+            $renderScope = function ($scope) use ($scopeIcon, $scopeLevel) {
+                return ['icon' => $scopeIcon($scope->id), 'level' => $scopeLevel($scope->id), 'scope' => $scope];
+            };
+        @endphp
+
+        <div class="overflow-hidden rounded-2xl border border-line">
+            <ul class="divide-y divide-line">
+                @foreach ($visibleScopes->map($renderScope) as $row)
+                    @include('auth.oauth.partials.scope', $row)
+                @endforeach
+            </ul>
+
+            @if ($hiddenScopes->isNotEmpty())
+                <details class="group border-t border-line">
+                    <summary class="flex cursor-pointer list-none items-center justify-center gap-1.5 px-4 py-3 text-small font-semibold text-accent select-none hover:bg-tile [&::-webkit-details-marker]:hidden">
+                        <span class="group-open:hidden">{{ trans_choice('{1} Show :count more permission|[2,*] Show :count more permissions', $hiddenScopes->count()) }}</span>
+                        <span class="hidden group-open:inline">{{ __('Show fewer permissions') }}</span>
+                        <x-auth.icon name="chevron-down-outline" class="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                    </summary>
+                    <ul class="divide-y divide-line border-t border-line">
+                        @foreach ($hiddenScopes->map($renderScope) as $row)
+                            @include('auth.oauth.partials.scope', $row)
+                        @endforeach
+                    </ul>
+                </details>
+            @endif
+        </div>
+    @endif
+
+    @if ($droppedAdminScopes > 0)
+        <p class="mt-2 text-small text-mute">{{ __("This app also asked for admin permissions, which don't apply to your account.") }}</p>
+    @endif
+
+    <div class="mt-7 grid grid-cols-2 gap-3">
+        <form method="POST" action="{{ route('passport.authorizations.deny') }}">
             @csrf
+            @method('DELETE')
+            <input type="hidden" name="state" value="{{ $request->state }}">
+            <input type="hidden" name="client_id" value="{{ $client->id }}">
+            <input type="hidden" name="auth_token" value="{{ $authToken }}">
+            <x-auth.button variant="secondary">{{ __('Cancel') }}</x-auth.button>
+        </form>
+        <form method="POST" action="{{ route('passport.authorizations.approve') }}">
+            @csrf
+            <input type="hidden" name="state" value="{{ $request->state }}">
+            <input type="hidden" name="client_id" value="{{ $client->id }}">
+            <input type="hidden" name="auth_token" value="{{ $authToken }}">
+            <x-auth.button>{{ __('Authorize') }}</x-auth.button>
         </form>
     </div>
-</body>
 
-</html>
+    <p class="mt-5 text-center text-small text-mute">
+        {{ __('You can revoke this access at any time from') }} <a href="/settings/applications" class="font-semibold text-accent hover:underline">{{ __('your settings') }}</a>.
+    </p>
+@endsection
+
+@section('after')
+    <form method="POST" action="{{ route('logout') }}">
+        @csrf
+        {{ __('Signed in as') }} <span class="font-semibold text-ink">{{ '@'.$user->username }}</span>. {{ __('Not you?') }}
+        <button type="submit" class="font-semibold text-ink hover:underline">{{ __('Log out') }}</button>
+    </form>
+@endsection

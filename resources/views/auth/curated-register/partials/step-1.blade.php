@@ -1,147 +1,41 @@
 @php
-$id = Str::random(14);
+    $rules = json_decode((string) config_cache('app.rules'), true);
+    $rules = is_array($rules) ? array_values(array_filter($rules, fn ($rule) => is_string($rule) && trim($rule) !== '')) : [];
+    $minAge = (int) config('pixelfed.min_registration_age', 16);
 @endphp
-<h1 class="text-center">Before you continue.</h1>
-@if(config_cache('app.rules') && strlen(config_cache('app.rules')) > 5)
-<p class="lead text-center">Let's go over a few basic guidelines established by the server's administrators.</p>
 
-@include('auth.curated-register.partials.server-rules')
-@else
-<p class="lead text-center mt-4"><span class="opacity-5">The admins have not specified any community rules, however we suggest you review the</span> <a href="/site/terms" target="_blank" class="text-white font-weight-bold">Terms of Use</a> <span class="opacity-5">and</span> <a href="/site/privacy" target="_blank" class="text-white font-weight-bold">Privacy Policy</a>.</p>
+<x-auth.heading :title="__('Before you continue')">
+    @if (count($rules))
+        {{ __('Please read the rules set by the admins of :domain.', ['domain' => config('pixelfed.domain.app')]) }}
+    @else
+        {{ __("The admins haven't set community rules, but please review our") }}
+        <a href="{{ route('site.terms') }}" class="font-semibold text-ink underline underline-offset-2">{{ __('Terms of Use') }}</a>
+        {{ __('and') }}
+        <a href="{{ route('site.privacy') }}" class="font-semibold text-ink underline underline-offset-2">{{ __('Privacy Policy') }}</a>.
+    @endif
+</x-auth.heading>
+
+<x-auth.errors :except="['dob']" />
+
+@if (count($rules))
+    @include('auth.curated-register.partials.server-rules', ['rules' => $rules])
 @endif
 
-<div class="action-btns">
-    <form method="post" id="{{$id}}" class="flex-grow-1">
-        @csrf
-        <input type="hidden" name="step" value="1">
-        <input type="hidden" name="age_verified" id="{{$id}}-age-verified" value="">
-        <button type="button" class="btn btn-primary rounded-pill font-weight-bold btn-block flex-grow-1" onclick="onSubmit()">Accept</button>
-    </form>
+<form method="POST" action="/auth/sign_up" class="mt-7 flex flex-col gap-5">
+    @csrf
+    <input type="hidden" name="step" value="1">
 
-    <a class="btn btn-outline-muted rounded-pill" href="/">Go back</a>
-</div>
+    <x-auth.input
+        name="dob"
+        type="date"
+        :label="__('Date of birth')"
+        :value="''"
+        :hint="__('Only used to check that you are at least :age. We do not store it.', ['age' => $minAge])"
+        min="{{ now()->subYears(120)->toDateString() }}"
+        max="{{ now()->toDateString() }}"
+        autocomplete="bday"
+        required
+    />
 
-<div class="small-links">
-    <a href="/login">Login</a>
-    <span>·</span>
-    <a href="/auth/sign_up/resend-confirmation">Re-send confirmation</a>
-    <span>·</span>
-    <a href="{{route('help.curated-onboarding')}}" target="_blank">Help</a>
-</div>
-
-@push('scripts')
-<script>
-    const minAge = {{ (int) config('pixelfed.min_registration_age', 16) }};
-
-    function onSubmit() {
-        // Age verification must always run before advancing past step 1, even
-        // when the page re-rendered with step 2 validation errors. The server
-        // also enforces the age_verified flag, so this cannot be bypassed by
-        // skipping the prompt.
-        promptDateOfBirth();
-    }
-
-    function submitAgeVerified() {
-        document.getElementById('{{$id}}-age-verified').value = '1';
-        document.getElementById('{{$id}}').submit();
-    }
-
-    function promptDateOfBirth() {
-        swal({
-            title: "Enter Your Date of Birth",
-            text: "We require your birthdate solely to confirm that you meet our age requirement.\n\n Rest assured, this information is not stored or used for any other purpose.",
-            content: {
-                element: "input",
-                attributes: {
-                    placeholder: "Enter your birthday in YYYY-MM-DD format",
-                    type: "date",
-                    min: '1900-01-01',
-                    max: getToday(),
-                    pattern: "\d{4}-\d{2}-\d{2}",
-                    required: true
-                }
-            },
-            buttons: {
-                cancel: false,
-                confirm: {
-                    text: 'Confirm Birthdate',
-                    className: "swal-button--cancel",
-                }
-            }
-        }).then((inputValue) => {
-            if (inputValue === false) return;
-
-            if (inputValue === "") {
-                swal("Oops!", "You need to provide your date of birth to proceed!", "error");
-                return false;
-            }
-
-            const dob = new Date(inputValue);
-            if (isValidDate(dob)) {
-                const age = calculateAge(dob);
-                // swal(`Your age is ${age}`);
-                if(age >= 120 || age <= 5) {
-                    swal({
-                        title: "Ineligible to join",
-                        text: "Sorry, the birth date you provided is not valid and we cannot process your request at this time.\n\nIf you entered your birthdate incorrectly you can try again, otherwise if you attempt to bypass our minimum age requirements, your account may be suspended.",
-                        icon: "error",
-                        buttons: {
-                            cancel: "I understand"
-                        }
-                    }).then(() => {
-                        window.location.href = '/'
-                    });
-                    return;
-                }
-                if (age >= minAge) {
-                    submitAgeVerified();
-                } else {
-                    swal({
-                        title: "Ineligible to join",
-                        text: `Sorry, you must be at least ${minAge} years old to join this server.`,
-                        icon: "error",
-                        buttons: {
-                            cancel: "I understand"
-                        }
-                    }).then(() => {
-                        window.location.href = '/'
-                    });
-                }
-            } else {
-                swal("Invalid date format!");
-                return false;
-            }
-        });
-    }
-
-    function calculateAge(dob) {
-        const diff_ms = Date.now() - dob.getTime();
-        console.log(diff_ms);
-        const age_dt = new Date(diff_ms);
-        return Math.abs(age_dt.getUTCFullYear() - 1970);
-    }
-
-    function getToday() {
-        var today = new Date();
-        var dd = today.getDate();
-        var mm = today.getMonth() + 1;
-        var yyyy = today.getFullYear();
-
-        if (dd < 10) {
-           dd = '0' + dd;
-        }
-
-        if (mm < 10) {
-           mm = '0' + mm;
-        }
-
-        yyyy = yyyy - 10;
-
-        return yyyy + '-' + mm + '-' + dd;
-    }
-
-    function isValidDate(d) {
-        return d instanceof Date && !isNaN(d);
-    }
-</script>
-@endpush
+    <x-auth.button>{{ __('Accept rules and continue') }}</x-auth.button>
+</form>

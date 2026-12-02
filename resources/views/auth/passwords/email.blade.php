@@ -1,106 +1,48 @@
-@extends('layouts.blank')
+@extends('layouts.auth')
 
-@push('styles')
-<link href="{{ mix('css/landing.css') }}" rel="stylesheet">
-<link rel="preload" as="image" href="{{ url('/_landing/bg.jpg')}}" />
-@endpush
+@php
+    $emailError = $errors->first('email');
+    $generic = $emailError === __('passwords.user');
+@endphp
+
+@section('title', __('auth.reset'))
 
 @section('content')
-<div class="page-wrapper">
-	<div class="container mt-4">
-	    <div class="row justify-content-center">
-	        <div class="col-xl-6 col-lg-5 col-md-7 col-12">
-	        	<div class="text-center">
-	                <a href="/">
-	                	<img src="/img/pixelfed-icon-white.svg" height="60px">
-	            	</a>
-	                <h1 class="pt-4 pb-1">Reset Password</h1>
-	                <p class="font-weight-light pb-2">Send a password reset mail to reset your password</p>
-	            </div>
+    <x-auth.heading :title="__('auth.reset')">
+        {{ __('Enter the email address on your account and we will send you a link to reset your password.') }}
+    </x-auth.heading>
 
-                @if(session('status') || $errors->has('email'))
-                    <div class="alert alert-info">
-                    	<div class="d-flex align-items-center font-weight-bold" style="gap:1rem;">
-                    		<i class="far fa-exclamation-triangle fa-2x" style="opacity:70%"></i>
+    @if (session('status') || $generic)
+        <x-auth.alert tone="success">{{ session('status') ?? $emailError }}</x-auth.alert>
+    @endif
 
-                        	{{ session('status') ?? $errors->first('email') }}
-                        </div>
-                    </div>
-                @endif
+    <x-auth.errors :except="['email']" />
 
-	            <div class="card bg-glass">
-	                <div class="card-header bg-transparent p-3 text-center font-weight-bold" style="border-bottom:1px solid #ffffff20">{{ __('Reset Password') }}</div>
+    <form method="POST" action="{{ route('password.email') }}" class="flex flex-col gap-5">
+        @csrf
 
-	                <div class="card-body">
+        <x-auth.input
+            name="email"
+            type="email"
+            :label="__('auth.emailAddress')"
+            :error="$generic ? '' : null"
+            autocomplete="email"
+            required
+            autofocus
+        />
 
-	                    <form id="passwordReset" method="POST" action="{{ route('password.email') }}">
-	                        @csrf
+        <x-captcha surface="forgot_password" wrapperClass="flex justify-center" />
 
-	                        <div class="form-group row">
-	                            <div class="col-md-12">
-	                            	<label class="font-weight-bold small text-muted">Email</label>
-	                                <input
-                                        id="email"
-                                        type="email"
-                                        class="form-control form-control-lg bg-glass text-white"
-                                        name="email"
-                                        placeholder="{{ __('E-Mail Address') }}"
-                                        required>
-	                                 @if ($errors->has('email') && $errors->first('email') === 'The email must be a valid email address.')
-	                                    <span class="text-danger small mb-3">
-	                                        <strong>{{ $errors->first('email') }}</strong>
-	                                    </span>
-	                                 @endif
-	                            </div>
-	                        </div>
+        <x-auth.button>{{ __('auth.sendReset') }}</x-auth.button>
+    </form>
 
-							<x-captcha surface="forgot_password" theme="dark" :label="true" :show-error="true" wrapperClass="d-flex flex-grow-1" />
-
-	                        <div class="form-group row pt-4 mb-0">
-	                            <div class="col-md-12">
-	                                <button type="button" id="sbtn" class="btn btn-primary btn-block rounded-pill font-weight-bold" onclick="event.preventDefault();handleSubmit()">
-	                                    {{ __('Send Password Reset Link') }}
-	                                </button>
-	                            </div>
-	                        </div>
-	                    </form>
-	                </div>
-	            </div>
-
-	            <div class="mt-3 d-flex justify-content-between align-items-center">
-                    <a class="btn btn-link text-white font-weight-bold text-decoration-none" href="{{ route('login') }}">
-                        <i class="far fa-long-arrow-left fa-lg mr-1"></i> {{ __('Back to Login') }}
-                    </a>
-
-                    <a href="{{route('email.forgot')}}" class="text-white font-weight-bold text-decoration-none">Forgot email?</a>
-	            </div>
-	        </div>
-	    </div>
-	</div>
-</div>
+    @if (config('security.forgot-email.enabled'))
+        <p class="mt-5 text-center text-small">
+            <a href="{{ route('email.forgot') }}" class="font-semibold text-accent hover:underline">{{ __('auth.forgotEmail') }}</a>
+        </p>
+    @endif
 @endsection
 
-@push('scripts')
-<script type="text/javascript">
-	function handleSubmit() {
-		let email = document.getElementById('email');
-		email.classList.add('disabled');
-
-		let btn = document.getElementById('sbtn');
-		btn.classList.add('disabled');
-		btn.setAttribute('disabled', 'disabled');
-		btn.innerHTML = '<div class="spinner-border spinner-border-sm" role="status"><span class="sr-only">Loading...</span></div>';
-		document.getElementById('passwordReset').submit()
-	}
-</script>
-@endpush
-
-@push('styles')
-<style>
-    .bg-glass:focus {
-        background: rgba(255, 255, 255, 0.05) !important;
-        box-shadow: none !important;
-        border-color: rgba(255, 255, 255, 0.3);
-    }
-</style>
-@endpush
+@section('after')
+    <a href="{{ route('login') }}" class="font-semibold text-ink hover:underline">{{ __('auth.backLogin') }}</a>
+@endsection
