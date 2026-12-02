@@ -87,7 +87,13 @@ export const keys = {
   adminMessageList: (status: string) => [...keys.adminMessages(), 'list', status] as const,
   adminMessage: (id: string) => [...keys.adminMessages(), 'detail', id] as const,
   adminUsers: () => [...keys.admin(), 'users'] as const,
-  adminUserList: (filter: string, q: string, page: number) => [...keys.adminUsers(), 'list', filter, q, page] as const,
+  adminUserList: (filter: string, q: string, page: number, network = '', country = '') =>
+    [...keys.adminUsers(), 'list', filter, q, page, network, country] as const,
+  adminNetworks: () => [...keys.admin(), 'networks'] as const,
+  adminNetworkList: (range: string, q: string, page: number, limit: number) =>
+    [...keys.adminNetworks(), 'list', range, q, page, limit] as const,
+  adminNetwork: (asn: string) => [...keys.adminNetworks(), 'detail', asn] as const,
+  adminNetworkCountries: (q: string) => [...keys.adminNetworks(), 'countries', q] as const,
   adminUser: (id: string) => [...keys.adminUsers(), 'detail', id] as const,
   adminOnboarding: () => [...keys.admin(), 'onboarding'] as const,
   adminApplicationList: (status: string) => [...keys.adminOnboarding(), 'list', status] as const,
