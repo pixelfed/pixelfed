@@ -38,10 +38,12 @@ export function useAdminUsers(
   filter: MaybeRefOrGetter<UserFilter>,
   q: MaybeRefOrGetter<string>,
   page: MaybeRefOrGetter<number>,
+  enabled: MaybeRefOrGetter<boolean> = true,
 ) {
   return useQuery({
     queryKey: computed(() => keys.adminUserList(toValue(filter), toValue(q), toValue(page))),
     queryFn: () => fetchUsers(toValue(filter), toValue(q), toValue(page)),
+    enabled: computed(() => toValue(enabled)),
     staleTime: 15_000,
     placeholderData: keepPreviousData,
   })
