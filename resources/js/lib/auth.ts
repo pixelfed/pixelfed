@@ -17,6 +17,19 @@ export function redirectToLogin(fullPath?: string): void {
   window.location.assign(loginUrl(fullPath))
 }
 
+export function loginHereUrl(): string {
+  const here = `${window.location.pathname}${window.location.search}`
+  return here === '/' ? '/login' : `/login?next=${encodeURIComponent(here)}`
+}
+
+export function requireSignIn(): boolean {
+  if (!appConfig.guest) {
+    return true
+  }
+  window.location.assign(loginHereUrl())
+  return false
+}
+
 let leavingForSudo = false
 
 export function redirectToSudo(): void {

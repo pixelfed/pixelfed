@@ -4,4 +4,9 @@ export const appConfig = {
   base: el?.dataset.base || '/',
   name: el?.dataset.name || 'Pixelfed',
   domain: el?.dataset.domain || window.location.host,
+  guest: el?.dataset.guest === '1',
+}
+
+export function pageTitle(title?: string | null): string {
+  return title ? `${title} · ${appConfig.name}` : appConfig.name
 }
