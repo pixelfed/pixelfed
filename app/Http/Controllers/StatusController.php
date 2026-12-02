@@ -2,10 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\SharePipeline\SharePipeline;
-use App\Jobs\SharePipeline\UndoSharePipeline;
-use App\Jobs\StatusPipeline\RemoteStatusDelete;
-use App\Jobs\StatusPipeline\StatusDelete;
 use App\Models\AccountInterstitial;
 use App\Models\Profile;
 use App\Models\Status;
@@ -13,7 +9,6 @@ use App\Models\StatusView;
 use App\Services\AccountService;
 use App\Services\HashidService;
 use App\Services\PublicContentService;
-use App\Services\ReblogService;
 use App\Services\StatusService;
 use App\Services\WebUiMeta;
 use App\Services\WebUiUrls;
@@ -161,110 +156,6 @@ class StatusController extends Controller
         return $this->showActivityPub($request, $status);
     }
 
-    public function compose(): View
-    {
-        $this->authCheck();
-
-        return view('status.compose');
-    }
-
-    public function delete(Request $request): JsonResponse|RedirectResponse
-    {
-        $this->authCheck();
-
-        $this->validate($request, [
-            'item' => 'required|integer|min:1',
-        ]);
-
-        $user = $request->user();
-        $pid = $user->profile_id;
-
-        $status = Status::whereNull('reblog_of_id')->findOrFail($request->input('item'));
-
-        $isOwner = $status->profile_id == $pid;
-        $isParentOwner = false;
-
-        if ($status->in_reply_to_id) {
-            $parent = Status::find($status->in_reply_to_id);
-            $isParentOwner = $parent && $parent->profile_id == $pid;
-        }
-
-        abort_unless($isOwner || $isParentOwner || $user->is_admin, 403);
-
-        if ($user->is_admin && ! $isOwner && $status->uri === null) {
-            AccountInterstitial::createFromStatus($status, 'post.removed', 'account.moderation.post.removed');
-        }
-
-        Cache::forget('_api:statuses:recent_9:'.$status->profile_id);
-        Cache::forget('profile:status_count:'.$status->profile_id);
-        Cache::forget('profile:embed:'.$status->profile_id);
-        StatusService::del($status->id, true);
-
-        $status->uri ? RemoteStatusDelete::dispatch($status) : StatusDelete::dispatch($status);
-
-        if ($request->wantsJson()) {
-            return response()->json(['Status successfully deleted.']);
-        }
-
-        return redirect($user->url());
-    }
-
-    public function storeShare(Request $request): JsonResponse|RedirectResponse
-    {
-        $this->authCheck();
-
-        $this->validate($request, [
-            'item' => 'required|integer|min:1',
-        ]);
-
-        $user = $request->user();
-        $profile = $user->profile;
-
-        $status = Status::whereScope('public')->findOrFail($request->input('item'));
-
-        $statusAccount = AccountService::get($status->profile_id);
-        abort_if(! $statusAccount || isset($statusAccount['moved']['id']), 422, 'Account moved');
-
-        $count = $status->reblogs_count;
-
-        $shares = Status::whereProfileId($profile->id)
-            ->whereReblogOfId($status->id)
-            ->get();
-
-        if ($shares->isNotEmpty()) {
-            foreach ($shares as $share) {
-                UndoSharePipeline::dispatch($share);
-                $count--;
-            }
-            ReblogService::del($profile->id, $status->id);
-        } else {
-            // A share carries no caption. Empty string is valid whether the
-            // column is nullable or NOT NULL (it is NOT NULL on MySQL/MariaDB),
-            // so use it regardless of driver rather than inserting null.
-            $share = new Status;
-            $share->caption = '';
-            $share->rendered = '';
-            $share->profile_id = $profile->id;
-            $share->reblog_of_id = $status->id;
-            $share->in_reply_to_profile_id = $status->profile_id;
-            $share->type = 'share';
-            $share->save();
-            $count++;
-
-            SharePipeline::dispatch($share);
-            ReblogService::add($profile->id, $status->id);
-        }
-
-        Cache::forget('status:'.$status->id.':sharedby:userid:'.$user->id);
-        StatusService::del($status->id);
-
-        if ($request->ajax()) {
-            return response()->json(['code' => 200, 'msg' => 'Share saved', 'count' => $count]);
-        }
-
-        return redirect($status->url());
-    }
-
     public function showActivityPub(Request $request, Status|array $status): JsonResponse
     {
         $id = $status instanceof Status ? $status->id : $status['id'];
@@ -287,53 +178,6 @@ class StatusController extends Controller
         abort_unless($url, 404);
 
         return redirect($url.'?edit=1');
-    }
-
-    public function editStore(Request $request, string $username, string $id): RedirectResponse
-    {
-        $this->authCheck();
-
-        $this->validate($request, [
-            'license' => 'nullable|integer|min:1|max:16',
-        ]);
-
-        $status = Status::whereProfileId($request->user()->profile_id)
-            ->with('media')
-            ->findOrFail($id);
-
-        $licenseId = $request->input('license');
-
-        $status->media->each(function ($media) use ($licenseId) {
-            $media->license = $licenseId;
-            $media->save();
-        });
-
-        Cache::forget('status:transformer:media:attachments:'.$status->id);
-        StatusService::del($status->id);
-
-        return redirect($status->url());
-    }
-
-    public function toggleVisibility(Request $request): JsonResponse
-    {
-        $this->authCheck();
-
-        $this->validate($request, [
-            'item' => 'required|string|min:1|max:20',
-            'disableComments' => 'required|boolean',
-        ]);
-
-        $user = $request->user();
-        $status = Status::findOrFail($request->input('item'));
-
-        abort_if($status->profile_id != $user->profile_id && ! $user->is_admin, 403);
-
-        $status->comments_disabled = ! $status->comments_disabled;
-        $status->save();
-
-        StatusService::del($status->id);
-
-        return response()->json([200]);
     }
 
     public function storeView(Request $request): JsonResponse

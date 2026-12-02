@@ -297,9 +297,4 @@ class StoryController extends StoryComposeController
 
         return response()->json($res, 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     }
-
-    public function showSystemStory(): void
-    {
-        // return view('stories.system');
-    }
 }

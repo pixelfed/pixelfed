@@ -115,11 +115,6 @@ class DiscoverController extends Controller
         return $res;
     }
 
-    public function profilesDirectory(Request $request): RedirectResponse
-    {
-        return redirect('/')->with('statusRedirect', 'The Profile Directory is unavailable at this time.');
-    }
-
     public function profilesDirectoryApi(Request $request): array
     {
         return ['error' => 'Temporarily unavailable.'];

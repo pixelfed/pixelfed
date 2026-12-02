@@ -51,11 +51,6 @@ class SiteController extends Controller
         return view('webui', ['meta' => WebUiMeta::page(__('About'), '/site/about', WebUiMeta::home()->description)]);
     }
 
-    public function language(): View
-    {
-        return view('site.language');
-    }
-
     public function communityGuidelines(): View
     {
         return view('webui', ['meta' => WebUiMeta::page(__('Community guidelines'), '/site/kb/community-guidelines')]);

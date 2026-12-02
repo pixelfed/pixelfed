@@ -335,8 +335,8 @@ class ApiV1Controller extends Controller
 
         $this->validate($request, [
             'avatar' => 'sometimes|mimetypes:image/jpeg,image/jpg,image/png|max:'.config('pixelfed.max_avatar_size'),
-            'display_name' => 'nullable|string|max:30',
-            'note' => 'nullable|string|max:200',
+            'display_name' => 'nullable|string|max:'.config('pixelfed.max_name_length'),
+            'note' => 'nullable|string|max:'.config('pixelfed.max_bio_length'),
             'locked' => 'nullable',
             'website' => 'nullable|string|max:120',
             // 'source.privacy'    => 'nullable|in:unlisted,public,private',
@@ -1994,6 +1994,11 @@ class ApiV1Controller extends Controller
         $profile->following_count++;
         $profile->save();
         AccountService::del($profile->id);
+
+        Cache::forget('profile:follower_count:'.$pid);
+        Cache::forget('profile:following_count:'.$pid);
+        Cache::forget('profile:follower_count:'.$follower->id);
+        Cache::forget('profile:following_count:'.$follower->id);
 
         if ($follower->domain != null && $follower->private_key === null) {
             FollowAcceptPipeline::dispatch($followRequest)->onQueue('follow');

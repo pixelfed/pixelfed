@@ -8,7 +8,6 @@ use App\Jobs\VideoPipeline\VideoThumbnail;
 use App\Models\Hashtag;
 use App\Models\Media;
 use App\Models\MediaTag;
-use App\Models\Notification;
 use App\Models\Poll;
 use App\Models\Profile;
 use App\Models\Status;
@@ -29,7 +28,6 @@ use App\Services\UserStorageService;
 use App\Transformer\Api\MediaTransformer;
 use App\Util\Media\Filter;
 use App\Util\Media\License;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -48,11 +46,6 @@ class ComposeController extends Controller
         $this->middleware('auth');
         $this->fractal = new Fractal\Manager;
         $this->fractal->setSerializer(new ArraySerializer);
-    }
-
-    public function show(Request $request): View
-    {
-        return view('status.compose');
     }
 
     public function mediaUpload(Request $request): JsonResponse
@@ -310,41 +303,6 @@ class ComposeController extends Controller
             });
 
         return $results;
-    }
-
-    public function searchUntag(Request $request): array
-    {
-        abort_if(! $request->user(), 403);
-
-        $this->validate($request, [
-            'status_id' => 'required',
-            'profile_id' => 'required',
-        ]);
-
-        abort_if(UserRoleService::denies($request->user(), 'can-post'), 403, 'Invalid permissions for this action');
-
-        $user = $request->user();
-        $status_id = $request->input('status_id');
-        $profile_id = (int) $request->input('profile_id');
-
-        abort_if((int) $user->profile_id !== $profile_id, 400);
-
-        $tag = MediaTag::whereStatusId($status_id)
-            ->whereProfileId($profile_id)
-            ->first();
-
-        if (! $tag) {
-            return [];
-        }
-        Notification::whereItemType(MediaTag::class)
-            ->whereItemId($tag->id)
-            ->whereProfileId($profile_id)
-            ->whereAction('tagged')
-            ->delete();
-
-        MediaTagService::untag($status_id, $profile_id);
-
-        return [200];
     }
 
     public function searchLocation(Request $request)

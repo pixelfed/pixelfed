@@ -19,6 +19,7 @@ use App\Services\GroupPostService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use App\Services\HashidService;
+use App\Services\WebUiMeta;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -42,21 +43,13 @@ class GroupController extends GroupFederationController
         return view('webui');
     }
 
-    public function home(Request $request): View
-    {
-        abort_unless(config_cache('groups.enabled'), 404);
-        abort_if(! $request->user(), 404);
-
-        return view('webui');
-    }
-
     public function show(Request $request, $id, $path = false)
     {
         abort_unless(config_cache('groups.enabled'), 404);
         $group = Group::find($id);
 
         if (! $group || $group->status) {
-            return response()->view('groups.unavailable')->setStatusCode(404);
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
         if ($request->wantsJson()) {
@@ -74,7 +67,7 @@ class GroupController extends GroupFederationController
         $group = Group::find($gid);
 
         if (! $group || $group->status) {
-            return response()->view('groups.unavailable')->setStatusCode(404);
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
         abort_if(! $request->user(), 404);
@@ -197,7 +190,8 @@ class GroupController extends GroupFederationController
             $avatar = $request->file('avatar');
 
             if ($avatar) {
-                if (isset($metadata['avatar']) &&
+                if (
+                    isset($metadata['avatar']) &&
                     isset($metadata['avatar']['path']) &&
                     Storage::exists($metadata['avatar']['path'])
                 ) {
@@ -219,7 +213,8 @@ class GroupController extends GroupFederationController
             $header = $request->file('header');
 
             if ($header) {
-                if (isset($metadata['header']) &&
+                if (
+                    isset($metadata['header']) &&
                     isset($metadata['header']['path']) &&
                     Storage::exists($metadata['header']['path'])
                 ) {
@@ -580,7 +575,7 @@ class GroupController extends GroupFederationController
         $group = Group::find($id);
 
         if (! $group || $group->status) {
-            return response()->view('groups.unavailable')->setStatusCode(404);
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
         return view('webui');
@@ -598,7 +593,7 @@ class GroupController extends GroupFederationController
         $cid = $request->user()->profile_id;
 
         if (! $group || $group->status) {
-            return response()->view('groups.unavailable')->setStatusCode(404);
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
         if (! $group->isMember($cid)) {

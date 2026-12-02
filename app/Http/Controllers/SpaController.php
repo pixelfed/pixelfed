@@ -122,26 +122,6 @@ class SpaController extends Controller
         return ['language' => $lang];
     }
 
-    public function getPrivacy(Request $request): array
-    {
-        abort_unless($request->user(), 404);
-        $body = $this->markdownToHtml('views/page/privacy.md');
-
-        return [
-            'body' => $body,
-        ];
-    }
-
-    public function getTerms(Request $request): array
-    {
-        abort_unless($request->user(), 404);
-        $body = $this->markdownToHtml('views/page/terms.md');
-
-        return [
-            'body' => $body,
-        ];
-    }
-
     protected function markdownToHtml($src, $ttl = 600)
     {
         return Cache::remember(
