@@ -569,7 +569,12 @@ onBeforeUnmount(() => {
               class="flex flex-col gap-1.5 border-t border-line pt-2.5"
             >
               <div class="flex justify-between gap-3 text-[14px]">
-                <span class="min-w-0 truncate font-semibold">{{ network.name }}</span>
+                <RouterLink
+                  :to="{ name: 'adminNetwork', params: { asn: String(network.asn) } }"
+                  class="min-w-0 truncate font-semibold hover:underline"
+                >
+                  {{ network.name }}
+                </RouterLink>
                 <span class="shrink-0 text-mute">
                   {{ formatCount(network.allowed) }} allowed, {{ formatCount(network.stopped) }} stopped
                 </span>

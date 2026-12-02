@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, type RouteLocationRaw } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -101,14 +101,23 @@ const signupFacts = computed(() => {
   if (!d) {
     return []
   }
-  return [
+  const facts: { k: string; v: string; to?: RouteLocationRaw }[] = [
     { k: 'Email', v: d.email ?? 'None' },
     { k: 'IP address', v: d.signup.ip ?? 'Not recorded' },
-    { k: 'Country', v: d.signup.country ?? 'Unknown' },
-    { k: 'Network', v: d.signup.network ?? 'Unknown' },
+    {
+      k: 'Country',
+      v: d.signup.country ?? 'Unknown',
+      to: d.signup.country_code ? { name: 'adminUsers', query: { country: d.signup.country_code } } : undefined,
+    },
+    {
+      k: 'Network',
+      v: d.signup.network ?? 'Unknown',
+      to: d.signup.asn ? { name: 'adminNetwork', params: { asn: String(d.signup.asn) } } : undefined,
+    },
     { k: 'Joined via', v: d.signup.source },
     { k: 'Joined', v: d.created_at ? formatDate(d.created_at) : 'Unknown' },
   ]
+  return facts
 })
 
 const heldCount = computed(() => data.value?.posts_preview.filter((post) => post.held).length ?? 0)
@@ -442,7 +451,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               class="flex justify-between gap-4 border-t border-line py-3 text-body"
             >
               <dt class="text-mute">{{ fact.k }}</dt>
-              <dd class="m-0 text-right font-semibold break-all">{{ fact.v }}</dd>
+              <dd class="m-0 text-right font-semibold break-all">
+                <RouterLink v-if="fact.to" :to="fact.to" class="text-accent">{{ fact.v }}</RouterLink>
+                <template v-else>{{ fact.v }}</template>
+              </dd>
             </div>
           </dl>
           <div
@@ -463,7 +475,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               }}
             </span>
             <div class="-mb-2 -ml-0.5 flex flex-wrap gap-x-4">
-              <RouterLink :to="{ name: 'adminUsers', query: { q: `asn:${data.similar.asn}` } }" :class="textButton">
+              <RouterLink :to="{ name: 'adminNetwork', params: { asn: String(data.similar.asn) } }" :class="textButton">
+                Open network
+              </RouterLink>
+              <RouterLink
+                :to="{ name: 'adminUsers', query: { network: String(data.similar.asn) } }"
+                :class="textButton"
+              >
                 See accounts
               </RouterLink>
               <RouterLink

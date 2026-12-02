@@ -12,6 +12,7 @@ import { usersExportUrl } from '@/api/admin'
 import EmailChecksModal from '@/components/admin/EmailChecksModal.vue'
 import FeedFiltersModal from '@/components/admin/FeedFiltersModal.vue'
 import RemoteAccounts from '@/components/admin/RemoteAccounts.vue'
+import UserFilterPicker from '@/components/admin/UserFilterPicker.vue'
 import { useAdminCounts, useAdminSession } from '@/composables/useAdmin'
 import { useAdminUsers, useBulkUsers, useUserAction } from '@/composables/useAdminPeople'
 import { appConfig } from '@/lib/config'
@@ -81,8 +82,20 @@ const filter = computed<UserFilter>(() => {
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+const network = computed(() =>
+  typeof route.query.network === 'string' && /^\d{1,10}$/.test(route.query.network) ? route.query.network : '',
+)
+const country = computed(() =>
+  typeof route.query.country === 'string' && /^[a-z]{2}$/i.test(route.query.country)
+    ? route.query.country.toUpperCase()
+    : '',
+)
 
-const list = useAdminUsers(filter, q, page, () => scope.value === 'local')
+const list = useAdminUsers(
+  () => ({ filter: filter.value, q: q.value, page: page.value, network: network.value, country: country.value }),
+  () => scope.value === 'local',
+)
+const picking = ref<'network' | 'country' | null>(null)
 const bulk = useBulkUsers()
 const act = useUserAction()
 
@@ -98,6 +111,15 @@ const rows = computed(() => list.data.value?.data ?? [])
 const meta = computed(() => list.data.value?.meta ?? null)
 const stats = computed(() => list.data.value?.stats ?? null)
 const canAct = computed(() => can('users.act'))
+const chips = computed<Record<'network' | 'country', string>>(() => {
+  const filters = list.data.value?.filters
+  const label = filters?.network?.asn === Number(network.value) ? filters.network.label : null
+  const name = filters?.country?.code === country.value ? filters.country.name : null
+  return {
+    network: network.value ? (label ? `AS${network.value} ${label}` : `AS${network.value}`) : '',
+    country: country.value ? (name ? `${name} (${country.value})` : country.value) : '',
+  }
+})
 const domain = appConfig.domain
 
 const tiles = computed(() => {
@@ -175,6 +197,12 @@ function update(patch: Record<string, string | null>) {
 function pickFilter(key: UserFilter) {
   selected.value = []
   update({ filter: key === 'all' ? null : key, page: null })
+}
+
+function setNetworkFilter(key: 'network' | 'country', value: string | null) {
+  selected.value = []
+  picking.value = null
+  update({ [key]: value, page: null })
 }
 
 function goPage(next: number) {
@@ -275,14 +303,6 @@ function confirmRun() {
   }
 }
 
-function networkLabel(row: AdminUserRow): string {
-  const n = row.network
-  if (!n) {
-    return ''
-  }
-  return [n.country, n.asn ? `AS${n.asn}` : ''].filter(Boolean).join(' · ')
-}
-
 watch(search, (value) => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
@@ -338,7 +358,7 @@ onBeforeUnmount(() => {
       </template>
       <a
         v-if="session?.is_admin && scope === 'local'"
-        :href="usersExportUrl(filter, q)"
+        :href="usersExportUrl({ filter, q, network, country })"
         :class="secondaryButton"
         download
       >
@@ -405,6 +425,43 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <span class="text-small text-mute">Newest first</span>
+      </div>
+      <div role="group" aria-label="Signup network" class="-mt-3 flex flex-wrap items-center gap-1.5">
+        <span class="mr-1 text-small text-mute">Signed up from</span>
+        <template v-for="kind in ['network', 'country'] as const" :key="kind">
+          <span
+            v-if="chips[kind]"
+            class="inline-flex h-9 max-w-[360px] items-center gap-1 rounded-full bg-ink pr-1 pl-3.5 text-small font-semibold text-bg"
+          >
+            <button type="button" class="min-w-0 truncate" @click="picking = kind">
+              {{ chips[kind] }}
+            </button>
+            <button
+              type="button"
+              class="flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-bg/15"
+              :aria-label="kind === 'network' ? 'Remove network filter' : 'Remove country filter'"
+              @click="setNetworkFilter(kind, null)"
+            >
+              <AppIcon name="close-outline" :size="16" />
+            </button>
+          </span>
+          <button
+            v-else
+            type="button"
+            class="inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-edge px-3.5 text-small font-semibold text-ink-soft hover:bg-tile"
+            @click="picking = kind"
+          >
+            <AppIcon name="add-outline" :size="16" />
+            {{ kind === 'network' ? 'Network' : 'Country' }}
+          </button>
+        </template>
+        <RouterLink
+          v-if="network"
+          :to="{ name: 'adminNetwork', params: { asn: network } }"
+          class="inline-flex h-9 items-center px-2 text-small font-semibold text-accent"
+        >
+          Network page
+        </RouterLink>
       </div>
 
       <p
@@ -505,7 +562,38 @@ onBeforeUnmount(() => {
               <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
                 {{ timeAgo(row.created_at) }}
               </td>
-              <td class="border-b border-line px-2 py-2.5 text-ink-soft">{{ networkLabel(row) || 'Unknown' }}</td>
+              <td class="border-b border-line px-2 py-2.5 text-ink-soft">
+                <span
+                  v-if="row.network && (row.network.country || row.network.asn)"
+                  class="inline-flex items-center gap-1.5"
+                >
+                  <button
+                    v-if="row.network.country"
+                    type="button"
+                    class="hover:text-ink hover:underline"
+                    :title="`Show accounts from ${row.network.country}`"
+                    :disabled="!row.network.country_code"
+                    @click="row.network.country_code && setNetworkFilter('country', row.network.country_code)"
+                  >
+                    {{ row.network.country }}
+                  </button>
+                  <span v-if="row.network.country && row.network.asn" aria-hidden="true">·</span>
+                  <button
+                    v-if="row.network.asn"
+                    type="button"
+                    class="tabular-nums hover:text-ink hover:underline"
+                    :title="
+                      row.network.asn_name
+                        ? `Show accounts from AS${row.network.asn} ${row.network.asn_name}`
+                        : `Show accounts from AS${row.network.asn}`
+                    "
+                    @click="setNetworkFilter('network', String(row.network.asn))"
+                  >
+                    AS{{ row.network.asn }}
+                  </button>
+                </span>
+                <template v-else>Unknown</template>
+              </td>
               <td class="border-b border-line px-2 py-2.5">
                 <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap">
                   <span class="size-2 rounded-full" :class="USER_STATUS[row.status].dot" aria-hidden="true" />
@@ -554,6 +642,15 @@ onBeforeUnmount(() => {
         <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
           <span class="font-display text-title">Nobody here</span>
           <span class="text-body text-mute">No accounts match this search or filter.</span>
+          <button
+            v-if="network || country"
+            type="button"
+            :class="textButton"
+            class="self-center"
+            @click="update({ network: null, country: null, page: null })"
+          >
+            Clear network filters
+          </button>
         </div>
       </div>
 
@@ -576,6 +673,12 @@ onBeforeUnmount(() => {
       :error="confirmError"
       @confirm="confirmRun"
       @close="confirming = null"
+    />
+    <UserFilterPicker
+      v-if="picking"
+      :kind="picking"
+      @pick="(value) => picking && setNetworkFilter(picking, value)"
+      @close="picking = null"
     />
     <EmailChecksModal v-if="emailChecksOpen" @close="closeEmailChecks" />
     <FeedFiltersModal v-if="feedFiltersOpen" @close="closeFeedFilters" />

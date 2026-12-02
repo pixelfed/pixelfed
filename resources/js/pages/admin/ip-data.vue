@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { lookupIp, uploadIpChunk } from '@/api/admin'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useCancelIpImport, useIpData } from '@/composables/useAdminTools'
@@ -331,9 +332,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <dd class="m-0 font-semibold">{{ lookup.result?.country?.name ?? 'Unknown' }}</dd>
             <dt class="text-mute">Network</dt>
             <dd class="m-0 font-semibold break-words">
-              <template v-if="lookup.result?.asn">
+              <RouterLink
+                v-if="lookup.result?.asn"
+                :to="{ name: 'adminNetwork', params: { asn: String(lookup.result.asn.number) } }"
+                class="text-accent"
+              >
                 AS{{ lookup.result.asn.number }} {{ lookup.result.asn.name ?? lookup.result.asn.org ?? '' }}
-              </template>
+              </RouterLink>
               <template v-else>Unknown</template>
             </dd>
             <dt class="text-mute">Range</dt>
@@ -350,14 +355,24 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       </div>
 
       <section v-if="data.top_networks.length" aria-labelledby="ipd-top" class="flex flex-col gap-2">
-        <h2 id="ipd-top" class="text-title">Signups by network this week</h2>
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="ipd-top" class="text-title">Signups by network this week</h2>
+          <RouterLink :to="{ name: 'adminNetworks', query: { range: '7' } }" :class="textButton"
+            >All networks</RouterLink
+          >
+        </div>
         <ul class="m-0 flex list-none flex-col p-0">
           <li
             v-for="row in data.top_networks"
             :key="row.value"
             class="flex items-center gap-3 border-b border-line py-2.5 text-[14px]"
           >
-            <span class="min-w-0 flex-1 truncate font-semibold">AS{{ row.value }} {{ row.label ?? '' }}</span>
+            <RouterLink
+              :to="{ name: 'adminNetwork', params: { asn: String(row.value) } }"
+              class="min-w-0 flex-1 truncate font-semibold hover:underline"
+            >
+              AS{{ row.value }} {{ row.label ?? '' }}
+            </RouterLink>
             <span class="tabular-nums">{{ formatCount(row.total) }}</span>
             <span class="w-[120px] text-right text-caption text-mute tabular-nums">
               {{ row.removed ? `${formatCount(row.removed)} removed` : '' }}

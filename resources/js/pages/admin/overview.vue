@@ -224,7 +224,12 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
       >
         <div class="flex items-baseline justify-between gap-3">
           <h2 id="admin-networks" class="text-title">Where signups come from</h2>
-          <span class="shrink-0 text-small text-mute">This week</span>
+          <span class="flex shrink-0 items-baseline gap-3 text-small">
+            <span class="text-mute">This week</span>
+            <RouterLink :to="{ name: 'adminNetworks', query: { range: '7' } }" class="font-semibold text-accent">
+              All networks
+            </RouterLink>
+          </span>
         </div>
         <p v-if="!data.networks.items.length" class="text-body text-mute">No signups with network data this week.</p>
         <ul v-else class="flex flex-col gap-3">
@@ -233,9 +238,13 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
             :key="network.asn"
             class="grid grid-cols-[minmax(0,180px)_1fr_44px] items-center gap-3.5 text-body"
           >
-            <span class="truncate font-semibold" :title="network.label ?? undefined">
+            <RouterLink
+              :to="{ name: 'adminNetwork', params: { asn: String(network.asn) } }"
+              class="truncate font-semibold hover:underline"
+              :title="network.label ?? undefined"
+            >
               AS{{ network.asn }} {{ network.label ?? '' }}
-            </span>
+            </RouterLink>
             <span class="h-2.5 overflow-hidden rounded-full bg-screen">
               <span class="block h-full rounded-full bg-ink" :style="{ width: `${Math.max(2, network.share)}%` }" />
             </span>
