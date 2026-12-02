@@ -3,30 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Models\AccountInterstitial;
-use App\Models\Follower;
-use App\Models\FollowRequest;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\Story;
 use App\Models\User;
-use App\Models\UserFilter;
 use App\Models\UserSetting;
 use App\Services\AccountService;
 use App\Services\FollowerService;
 use App\Services\StatusService;
-use App\Services\WebUiUrls;
 use App\Transformer\ActivityPub\ProfileTransformer;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use League\Fractal;
 
 class ProfileController extends Controller
 {
-    public function show(Request $request, $username)
+    public function show(Request $request, $username): RedirectResponse|Response
     {
         if ($request->wantsJson() && (bool) config_cache('federation.activitypub.enabled')) {
             $user = $this->getCachedUser($username, true);
@@ -35,115 +30,11 @@ class ProfileController extends Controller
             return $this->showActivityPub($request, $user);
         }
 
-        if ($request->user() && ! $request->filled('carousel')) {
-            if (! $request->has('fs') || $request->input('fs') != '1') {
-                $pid = AccountService::usernameToId($username);
-                $path = $pid ? WebUiUrls::profileById($pid) : null;
-                if ($path) {
-                    return redirect($path);
-                }
-            }
-        }
-
         $user = $this->getCachedUser($username);
 
         abort_unless($user, 404);
 
-        $aiCheck = Cache::remember('profile:ai-check:spam-login:'.$user->id, 3600, function () use ($user) {
-            $exists = AccountInterstitial::whereUserId($user->user_id)->where('is_spam', 1)->count();
-            if ($exists) {
-                return true;
-            }
-
-            return false;
-        });
-        if ($aiCheck) {
-            return redirect('/login');
-        }
-
-        return $this->buildProfile($request, $user);
-    }
-
-    protected function buildProfile(Request $request, $user): ViewContract
-    {
-        $carousel = (bool) $request->filled('carousel');
-        $username = $user->username;
-        $loggedIn = $request->user() !== null;
-        $isPrivate = false;
-        $isBlocked = false;
-        if (! $loggedIn) {
-            $key = 'profile:settings:'.$user->id;
-            $ttl = now()->addHours(6);
-            $settings = Cache::remember($key, $ttl, function () use ($user) {
-                $s = $user->user?->settings;
-
-                return [
-                    'crawlable' => $s->crawlable ?? true,
-                    'following' => [
-                        'count' => $s->show_profile_following_count ?? true,
-                        'list' => $s->show_profile_following ?? false,
-                    ],
-                    'followers' => [
-                        'count' => $s->show_profile_follower_count ?? true,
-                        'list' => $s->show_profile_followers ?? false,
-                    ],
-                ];
-            });
-
-            if ($user->is_private == true) {
-                $profile = null;
-
-                return view('profile.private', ['user' => $user]);
-            }
-
-            $owner = false;
-            $is_following = false;
-
-            $profile = $user;
-
-            if ($carousel) {
-                return view('profile.show_carousel', ['profile' => $profile, 'settings' => $settings]);
-            }
-
-            return view('profile.show', ['profile' => $profile, 'settings' => $settings]);
-        }
-        $key = 'profile:settings:'.$user->id;
-        $ttl = now()->addHours(6);
-        $settings = Cache::remember($key, $ttl, function () use ($user) {
-            $s = $user->user?->settings;
-
-            return [
-                'crawlable' => $s->crawlable ?? true,
-                'following' => [
-                    'count' => $s->show_profile_following_count ?? true,
-                    'list' => $s->show_profile_following ?? false,
-                ],
-                'followers' => [
-                    'count' => $s->show_profile_follower_count ?? true,
-                    'list' => $s->show_profile_followers ?? false,
-                ],
-            ];
-        });
-        if ($user->is_private == true) {
-            $isPrivate = $this->privateProfileCheck($user, $loggedIn);
-        }
-        $isBlocked = $this->blockedProfileCheck($user);
-        $owner = $loggedIn && Auth::id() === $user->user_id;
-        $is_following = ($owner === false && $request->user() !== null) ? $user->followedBy($request->user()->profile) : false;
-        if ($isPrivate === true || $isBlocked === true) {
-            $requested = $request->user() !== null ? FollowRequest::whereFollowerId($request->user()->profile_id)
-                ->whereFollowingId($user->id)
-                ->exists() : false;
-
-            return view('profile.private', ['user' => $user, 'is_following' => $is_following, 'requested' => $requested]);
-        }
-        $is_admin = is_null($user->domain) ? $user->user->is_admin : false;
-        $profile = $user;
-        if ($carousel) {
-            return view('profile.show_carousel', ['profile' => $profile, 'settings' => $settings]);
-        }
-
-        return view('profile.show', ['profile' => $profile, 'settings' => $settings]);
+        return redirect('/@'.$user->username);
     }
 
     protected function getCachedUser($username, $withTrashed = false)
@@ -184,53 +75,9 @@ class ProfileController extends Controller
         return redirect($user->url());
     }
 
-    protected function privateProfileCheck(Profile $profile, $loggedIn): bool
+    public static function accountCheck(Profile $profile): never
     {
-        if (! request()->user()) {
-            return true;
-        }
-
-        $user = request()->user()->profile;
-        if ($user->id == $profile->id || ! $profile->is_private) {
-            return false;
-        }
-
-        $follows = Follower::whereProfileId($user->id)->whereFollowingId($profile->id)->exists();
-        if ($follows == false) {
-            return true;
-        }
-
-        return false;
-    }
-
-    public static function accountCheck(Profile $profile): ViewContract
-    {
-        switch ($profile->status) {
-            case 'disabled':
-            case 'suspended':
-            case 'delete':
-                return view('profile.disabled');
-
-            default:
-                break;
-        }
-
-        return abort(404);
-    }
-
-    protected function blockedProfileCheck(Profile $profile): bool
-    {
-        $pid = request()->user()->profile->id;
-        $blocks = UserFilter::whereUserId($profile->id)
-            ->whereFilterType('block')
-            ->whereIn('filterable_type', ['App\Profile', Profile::class])
-            ->pluck('filterable_id')
-            ->toArray();
-        if (in_array($pid, $blocks)) {
-            return true;
-        }
-
-        return false;
+        abort(in_array($profile->status, ['suspended', 'delete', 'deleted'], true) ? 410 : 404);
     }
 
     public function showActivityPub(Request $request, $user)

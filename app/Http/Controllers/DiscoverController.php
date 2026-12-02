@@ -38,20 +38,9 @@ class DiscoverController extends Controller
         return view('discover.home');
     }
 
-    public function showTags(Request $request, $hashtag): RedirectResponse|View
+    public function showTags(Request $request, $hashtag): RedirectResponse
     {
-        if ($request->user()) {
-            return redirect(WebUiUrls::tag($hashtag));
-        }
-        abort_if(! config('instance.discover.tags.is_public') && ! $request->user(), 403);
-
-        $tag = Hashtag::whereName($hashtag)
-            ->orWhere('slug', $hashtag)
-            ->where('is_banned', '!=', true)
-            ->firstOrFail();
-        $tagCount = $tag->cached_count ?? 0;
-
-        return view('discover.tags.show', ['tag' => $tag, 'tagCount' => $tagCount]);
+        return redirect(WebUiUrls::tag($hashtag), 301);
     }
 
     public function getHashtags(Request $request)

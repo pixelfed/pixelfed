@@ -167,10 +167,6 @@ class SpaController extends Controller
 
     public function hashtagRedirect(Request $request, $tag): RedirectResponse
     {
-        if (! $request->user()) {
-            return redirect('/discover/tags/'.rawurlencode($tag));
-        }
-
         return redirect(WebUiUrls::tag($tag));
     }
 }

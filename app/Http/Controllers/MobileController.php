@@ -2,30 +2,27 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\ManagesCachedPages;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\View;
+use App\Services\SitePageService;
+use Illuminate\Contracts\View\View;
 
 class MobileController extends Controller
 {
-    use ManagesCachedPages;
-
-    public function terms(Request $request)
+    public function terms(): View
     {
-        $page = Cache::remember('site:terms', now()->addDays(120), function () {
-            return $this->cachedPage('/site/terms');
-        });
-
-        return View::make('mobile.terms')->with(['page' => $page])->render();
+        return $this->page('terms');
     }
 
-    public function privacy(Request $request)
+    public function privacy(): View
     {
-        $page = Cache::remember('site:privacy', now()->addDays(120), function () {
-            return $this->cachedPage('/site/privacy');
-        });
+        return $this->page('privacy');
+    }
 
-        return View::make('mobile.privacy')->with(['page' => $page])->render();
+    protected function page(string $key): View
+    {
+        $page = SitePageService::get($key);
+
+        abort_unless($page, 404);
+
+        return view('mobile.page', ['page' => $page]);
     }
 }

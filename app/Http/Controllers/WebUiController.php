@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PublicContentService;
+use App\Services\WebUiMeta;
 use App\Services\WebUiUrls;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -27,13 +29,11 @@ class WebUiController extends Controller
         return redirect('/settings/parental-controls/manage/'.$id);
     }
 
-    public function tag(Request $request, string $name): RedirectResponse|View
+    public function tag(Request $request, string $name): View
     {
-        if (! $request->user()) {
-            return redirect('/discover/tags/'.rawurlencode($name));
-        }
+        $tag = PublicContentService::hashtag($name);
 
-        return view('webui');
+        return view('webui', ['meta' => WebUiMeta::tag($tag ?? $name)]);
     }
 
     public function searchResults(Request $request): RedirectResponse

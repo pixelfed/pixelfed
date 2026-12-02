@@ -9,8 +9,10 @@ use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\FollowerService;
 use App\Services\StatusService;
+use App\Services\WebUiMeta;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class CollectionController extends Controller
 {
@@ -29,17 +31,20 @@ class CollectionController extends Controller
         return view('collection.create', ['collection' => $collection]);
     }
 
-    public function show(Request $request, $id): View
+    public function show(Request $request, $id): Response|View
     {
+        $collection = is_numeric($id) ? Collection::query()->find($id) : null;
+        $public = $collection && CollectionService::canView($collection, null) ? CollectionService::toApi($collection) : null;
+
         if ($request->user()) {
-            return view('webui');
+            return view('webui', $public ? ['meta' => WebUiMeta::collection($public)] : []);
         }
 
-        $collection = CollectionService::getCollection($id);
-        abort_if(! $collection, 404);
-        abort_if($collection['published_at'] == null || $collection['visibility'] != 'public', 404);
+        if (! $public) {
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
+        }
 
-        return view('collection.show', ['collection' => $collection]);
+        return view('webui', ['meta' => WebUiMeta::collection($public)]);
     }
 
     public function store(Request $request, $id)

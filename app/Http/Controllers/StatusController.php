@@ -12,8 +12,10 @@ use App\Models\Status;
 use App\Models\StatusView;
 use App\Services\AccountService;
 use App\Services\HashidService;
+use App\Services\PublicContentService;
 use App\Services\ReblogService;
 use App\Services\StatusService;
+use App\Services\WebUiMeta;
 use App\Transformer\ActivityPub\Verb\Note;
 use App\Transformer\ActivityPub\Verb\Question;
 use App\Util\Media\License;
@@ -27,12 +29,31 @@ use League\Fractal;
 
 class StatusController extends Controller
 {
-    public function show(Request $request, string $username, string $id): View|JsonResponse|RedirectResponse
+    public function show(Request $request, string $username, string $id): View|JsonResponse|Response
     {
-        if ($request->user() && $request->input('fs') !== '1' && ! $request->wantsJson()) {
-            return view('webui');
+        if ($request->wantsJson() && (bool) config_cache('federation.activitypub.enabled')) {
+            return $this->showActivityPub($request, $this->findForActivityPub($request, $username, $id));
         }
 
+        $status = PublicContentService::status($id);
+        $matches = $status
+            && ($status['local'] ?? false)
+            && strcasecmp((string) ($status['account']['username'] ?? ''), $username) === 0
+            && (empty($status['in_reply_to_id']) || StatusService::get($status['in_reply_to_id'], false));
+
+        if ($request->user()) {
+            return view('webui', $matches ? ['meta' => WebUiMeta::post($status)] : []);
+        }
+
+        if (! $matches) {
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
+        }
+
+        return view('webui', ['meta' => WebUiMeta::post($status)]);
+    }
+
+    protected function findForActivityPub(Request $request, string $username, string $id): Status
+    {
         $statusData = StatusService::get($id, false);
 
         abort_if(
@@ -46,7 +67,7 @@ class StatusController extends Controller
         $user = Profile::whereNull('domain')->whereUsername($username)->firstOrFail();
 
         if ($user->status !== null) {
-            return ProfileController::accountCheck($user);
+            ProfileController::accountCheck($user);
         }
 
         $status = Status::whereProfileId($user->id)
@@ -58,13 +79,7 @@ class StatusController extends Controller
 
         abort_unless($status->in_reply_to_id ? $status->parent() : true, 404);
 
-        if ($request->wantsJson() && (bool) config_cache('federation.activitypub.enabled')) {
-            return $this->showActivityPub($request, $status);
-        }
-
-        $template = $status->in_reply_to_id ? 'status.reply' : 'status.show';
-
-        return view($template, ['user' => $user, 'status' => $status]);
+        return $status;
     }
 
     public function shortcodeRedirect(Request $request, string $id): RedirectResponse
@@ -132,7 +147,7 @@ class StatusController extends Controller
         $user = Profile::whereNull('domain')->whereUsername($username)->firstOrFail();
 
         if ($user->status !== null) {
-            return ProfileController::accountCheck($user);
+            ProfileController::accountCheck($user);
         }
 
         $status = Status::whereProfileId($user->id)
