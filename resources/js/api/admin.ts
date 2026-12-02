@@ -12,6 +12,7 @@ import type {
   AdminHashtag,
   AdminInvite,
   AdminInvitesPage,
+  AdminNetworkDetail,
   AdminOverview,
   AdminPostDetail,
   AdminQueuesPage,
@@ -79,6 +80,9 @@ import type {
   ModeratedProfile,
   ModeratedProfileRules,
   ModeratedProfilesPage,
+  NetworkCountry,
+  NetworkRange,
+  NetworksPage,
   NewsroomAction,
   NewsroomInput,
   NewsroomPage,
@@ -121,7 +125,7 @@ import type {
   UserAction,
   UserBulkAction,
   UserDetailsInput,
-  UserFilter,
+  UserListParams,
   UsersPage,
 } from '@/types/admin'
 
@@ -262,13 +266,45 @@ export function updateMemberRole(slug: MemberRoleSlug, permissions: MemberCapabi
   return putJson<MemberRole>(`${BASE}/member-roles/${slug}`, { permissions })
 }
 
-export function fetchUsers(filter: UserFilter, q: string, page: number): Promise<UsersPage> {
-  return getJson<UsersPage>(`${BASE}/users`, { params: { filter, page, ...(q ? { q } : {}) } })
+function userListQuery(params: Omit<UserListParams, 'page'>): Record<string, string> {
+  return {
+    filter: params.filter,
+    ...(params.q ? { q: params.q } : {}),
+    ...(params.network ? { network: params.network } : {}),
+    ...(params.country ? { country: params.country } : {}),
+  }
 }
 
-export function usersExportUrl(filter: UserFilter, q: string): string {
-  const params = new URLSearchParams({ filter, ...(q ? { q } : {}) })
-  return `${BASE}/users/export?${params.toString()}`
+export function fetchUsers(params: UserListParams): Promise<UsersPage> {
+  return getJson<UsersPage>(`${BASE}/users`, { params: { ...userListQuery(params), page: params.page } })
+}
+
+export function usersExportUrl(params: Omit<UserListParams, 'page'>): string {
+  return `${BASE}/users/export?${new URLSearchParams(userListQuery(params)).toString()}`
+}
+
+export function fetchNetworks(params: {
+  range: NetworkRange
+  q: string
+  page: number
+  limit?: number
+}): Promise<NetworksPage> {
+  return getJson<NetworksPage>(`${BASE}/networks`, {
+    params: {
+      range: params.range,
+      page: params.page,
+      ...(params.q ? { q: params.q } : {}),
+      ...(params.limit ? { limit: params.limit } : {}),
+    },
+  })
+}
+
+export function fetchNetworkCountries(q: string): Promise<{ data: NetworkCountry[] }> {
+  return getJson<{ data: NetworkCountry[] }>(`${BASE}/networks/countries`, { params: q ? { q } : {} })
+}
+
+export function fetchNetwork(asn: string): Promise<AdminNetworkDetail> {
+  return getJson<AdminNetworkDetail>(`${BASE}/networks/${encodeURIComponent(asn)}`)
 }
 
 export function bulkUsers(
