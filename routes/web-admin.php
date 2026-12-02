@@ -26,6 +26,8 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::get('users', [AdminWebController::class, 'index'])->middleware('staff:users.view')->name('admin.users');
     Route::get('users/{id}', [AdminWebController::class, 'index'])->middleware('staff:users.view')->whereNumber('id')->name('admin.users.show');
     Route::get('users/remote/{id}', [AdminWebController::class, 'index'])->middleware('staff:users.view')->whereNumber('id')->name('admin.users.remote');
+    Route::get('networks', [AdminWebController::class, 'index'])->middleware('staff:users.view')->name('admin.networks');
+    Route::get('networks/{asn}', [AdminWebController::class, 'index'])->middleware('staff:users.view')->whereNumber('asn')->name('admin.networks.show');
     Route::get('roles', [AdminWebController::class, 'index'])->middleware('staff:roles')->name('admin.roles');
     Route::get('onboarding', [AdminWebController::class, 'index'])->middleware('staff:onboarding')->name('admin.onboarding');
     Route::get('invites', [AdminWebController::class, 'index'])->middleware('staff:settings')->name('admin.invites');
