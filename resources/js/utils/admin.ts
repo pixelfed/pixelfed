@@ -90,6 +90,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         route: 'adminOnboarding',
         count: 'onboarding',
       },
+      { key: 'invites', label: 'Invites', icon: 'link-outline', area: 'settings', route: 'adminInvites' },
       {
         key: 'signups',
         label: 'Signup protection',
@@ -132,23 +133,17 @@ export const ADMIN_NAV: AdminNavSection[] = [
   {
     label: 'Server',
     items: [
-      { key: 'settings', label: 'Settings', icon: 'settings-outline', area: 'settings', legacy: '/i/admin/settings' },
-      { key: 'pages', label: 'Pages', icon: 'document-text-outline', area: 'pages', legacy: '/i/admin/settings/pages' },
-      { key: 'newsroom', label: 'Newsroom', icon: 'megaphone-outline', area: 'newsroom', legacy: '/i/admin/newsroom' },
-      { key: 'apps', label: 'Apps', icon: 'apps-outline', area: 'apps', legacy: '/i/admin/apps/home' },
-      {
-        key: 'queues',
-        label: 'Queues',
-        icon: 'layers-outline',
-        area: 'queues',
-        legacy: (session) => session.links.horizon,
-      },
+      { key: 'settings', label: 'Settings', icon: 'settings-outline', area: 'settings', route: 'adminSettings' },
+      { key: 'pages', label: 'Pages', icon: 'document-text-outline', area: 'pages', route: 'adminPages' },
+      { key: 'newsroom', label: 'Newsroom', icon: 'megaphone-outline', area: 'newsroom', route: 'adminNewsroom' },
+      { key: 'apps', label: 'Apps', icon: 'apps-outline', area: 'apps', route: 'adminApps', count: 'apps' },
+      { key: 'queues', label: 'Queues', icon: 'layers-outline', area: 'queues', route: 'adminQueues' },
       {
         key: 'diagnostics',
         label: 'Diagnostics',
         icon: 'pulse-outline',
         area: 'diagnostics',
-        legacy: '/i/admin/diagnostics/home',
+        route: 'adminDiagnostics',
       },
     ],
   },
@@ -240,6 +235,7 @@ export const COUNT_LABELS: Record<AdminCountKey, string> = {
   onboarding: 'Onboarding',
   email: 'Email checks',
   messages: 'Messages',
+  apps: 'Apps to review',
 }
 
 export const RULE_TYPE_LABELS: Record<string, string> = {
@@ -523,6 +519,15 @@ export function userActionCopy(action: UserAction, username: string): UserAction
       return { label: 'Hide from public feeds', done: 'Hidden from public feeds' }
     case 'relist':
       return { label: 'Return to public feeds', done: 'Back in public feeds' }
+    case 'feed_hide':
+      return {
+        label: 'Filter from feeds quietly',
+        done: `${who} is quietly filtered from feeds`,
+        confirm: 'Filter quietly',
+        body: `${who}'s posts stay public, but they stop showing in the public and network feeds, trending and discover. They are not told.`,
+      }
+    case 'feed_show':
+      return { label: 'Stop filtering from feeds', done: `${who} shows in feeds again` }
     case 'delete':
       return {
         label: 'Delete account and posts',

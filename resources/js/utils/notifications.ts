@@ -8,6 +8,7 @@ export interface NotificationEntry {
   status?: Status
   createdAt: string
   conversationId?: string
+  newsroom?: { title: string; url: string }
 }
 
 export interface NotificationSection {
@@ -64,6 +65,7 @@ export function groupNotifications(items: Notification[], now: number = Date.now
       status: item.status,
       createdAt: item.created_at,
       conversationId: item.direct?.conversation_id,
+      newsroom: item.newsroom ? { title: item.newsroom.title, url: item.newsroom.url } : undefined,
     })
   }
 
