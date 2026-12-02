@@ -20,6 +20,7 @@ use App\Services\Admin\AdminPresenter;
 use App\Services\Admin\FeedFilterService;
 use App\Services\Admin\ModerationService;
 use App\Services\Admin\StaffService;
+use App\Services\IpDataService;
 use App\Services\MemberRoleService;
 use App\Services\ModLogService;
 use App\Services\RegistrationBlockService;
@@ -77,11 +78,13 @@ class UsersController extends AdminApiController
         $data = $request->validate([
             'q' => 'sometimes|nullable|string|max:100',
             'filter' => ['sometimes', Rule::in(self::FILTERS)],
+            'network' => 'sometimes|nullable|integer|min:1|max:4294967295',
+            'country' => 'sometimes|nullable|string|size:2|alpha',
             'page' => 'sometimes|integer|min:1|max:4000',
         ]);
 
         $page = (int) ($data['page'] ?? 1);
-        $query = $this->filtered($data['filter'] ?? 'all', trim((string) ($data['q'] ?? '')));
+        $query = $this->filtered($data['filter'] ?? 'all', trim((string) ($data['q'] ?? '')), $data);
         $total = (clone $query)->count();
 
         $users = $query
@@ -99,6 +102,7 @@ class UsersController extends AdminApiController
                 'has_more' => $page * self::PER_PAGE < $total,
             ],
             'stats' => $this->stats($actor),
+            'filters' => $this->networkFilters($data),
         ]);
     }
 
@@ -111,9 +115,11 @@ class UsersController extends AdminApiController
         $data = $request->validate([
             'q' => 'sometimes|nullable|string|max:100',
             'filter' => ['sometimes', Rule::in(self::FILTERS)],
+            'network' => 'sometimes|nullable|integer|min:1|max:4294967295',
+            'country' => 'sometimes|nullable|string|size:2|alpha',
         ]);
 
-        $query = $this->filtered($data['filter'] ?? 'all', trim((string) ($data['q'] ?? '')))
+        $query = $this->filtered($data['filter'] ?? 'all', trim((string) ($data['q'] ?? '')), $data)
             ->leftJoin('profiles', 'profiles.id', '=', 'users.profile_id')
             ->select([
                 'users.id',
@@ -134,6 +140,8 @@ class UsersController extends AdminApiController
         $this->audit($actor, 'user.export', null, null, array_filter([
             'filter' => $data['filter'] ?? 'all',
             'q' => $data['q'] ?? null,
+            'network' => $data['network'] ?? null,
+            'country' => isset($data['country']) ? strtoupper($data['country']) : null,
         ]));
 
         $filename = 'users-'.now()->format('Y-m-d').'.csv';
@@ -475,7 +483,7 @@ class UsersController extends AdminApiController
         return $user;
     }
 
-    protected function filtered(string $filter, string $q): Builder
+    protected function filtered(string $filter, string $q, array $filters = []): Builder
     {
         $query = User::query()->where(function ($w) use ($filter) {
             if ($filter === 'suspended') {
@@ -495,7 +503,26 @@ class UsersController extends AdminApiController
             default => null,
         };
 
+        if (! empty($filters['network'])) {
+            $query->where('users.signup_asn', (int) $filters['network']);
+        }
+
+        if (! empty($filters['country'])) {
+            $query->where('users.signup_country', strtoupper((string) $filters['country']));
+        }
+
         return $q === '' ? $query : $this->search($query, $q);
+    }
+
+    protected function networkFilters(array $data): array
+    {
+        $asn = ! empty($data['network']) ? (int) $data['network'] : null;
+        $country = ! empty($data['country']) ? strtoupper((string) $data['country']) : null;
+
+        return [
+            'network' => $asn ? ['asn' => $asn, 'label' => IpDataService::asnLabels([$asn])[$asn] ?? null] : null,
+            'country' => $country ? ['code' => $country, 'name' => IpDataService::countryLabels([$country])[$country] ?? null] : null,
+        ];
     }
 
     protected function search(Builder $query, string $search): Builder
@@ -691,7 +718,9 @@ class UsersController extends AdminApiController
             'signup' => [
                 'ip' => $this->maskIp($user->app_register_ip, $actor),
                 'country' => $network['country'] ?? null,
+                'country_code' => $network['country_code'] ?? null,
                 'network' => $network && $network['asn'] ? trim('AS'.$network['asn'].' '.($network['asn_name'] ?? '')) : null,
+                'asn' => $network['asn'] ?? null,
                 'source' => $this->source($user),
             ],
             'similar' => $this->similar($user),

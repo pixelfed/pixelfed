@@ -6,9 +6,12 @@ use App\Models\Instance;
 use App\Models\Profile;
 use App\Services\Admin\AdminPresenter;
 use App\Services\Admin\StaffService;
+use App\Services\RegistrationBlockService;
 use App\Services\StatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class SearchController extends AdminApiController
 {
@@ -27,6 +30,7 @@ class SearchController extends AdminApiController
             'accounts' => in_array('users.view', $areas, true) ? $this->accounts($q) : [],
             'posts' => in_array('posts', $areas, true) ? $this->posts($q) : [],
             'servers' => in_array('servers', $areas, true) ? $this->servers($q) : [],
+            'networks' => in_array('users.view', $areas, true) ? $this->networks($q) : [],
         ]);
     }
 
@@ -95,6 +99,49 @@ class SearchController extends AdminApiController
             'preview' => $status['media_attachments'][0]['preview_url'] ?? null,
             'url' => $status['url'] ?? null,
         ]];
+    }
+
+    protected function networks(string $q): array
+    {
+        $asn = preg_match('/^as\s*\d+$/i', $q) ? RegistrationBlockService::normalizeAsn($q) : null;
+
+        if ($asn === null && mb_strlen($q) < 3) {
+            return [];
+        }
+
+        try {
+            $rows = DB::table('ip_asns')
+                ->when(
+                    $asn !== null,
+                    fn ($w) => $w->where('asn', $asn),
+                    fn ($w) => $w->where(fn ($s) => $s->where('org', 'like', $this->like($q).'%')->orWhere('name', 'like', $this->like($q).'%'))
+                )
+                ->limit(5)
+                ->get(['asn', 'name', 'org']);
+        } catch (Throwable) {
+            $rows = collect();
+        }
+
+        if ($asn !== null && $rows->isEmpty() && DB::table('users')->where('signup_asn', $asn)->exists()) {
+            $rows = collect([(object) ['asn' => $asn, 'name' => null, 'org' => null]]);
+        }
+
+        $counts = $rows->isEmpty() ? [] : DB::table('users')
+            ->whereIn('signup_asn', $rows->pluck('asn')->all())
+            ->selectRaw('signup_asn, count(*) as total')
+            ->groupBy('signup_asn')
+            ->pluck('total', 'signup_asn')
+            ->all();
+
+        return $rows
+            ->map(fn ($row) => [
+                'asn' => (int) $row->asn,
+                'label' => $row->org ?: $row->name,
+                'signups' => (int) ($counts[$row->asn] ?? 0),
+            ])
+            ->sortByDesc('signups')
+            ->values()
+            ->all();
     }
 
     protected function servers(string $q): array
