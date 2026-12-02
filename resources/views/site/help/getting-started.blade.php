@@ -1,86 +1,45 @@
-@extends('site.help.partial.template', ['breadcrumb'=>__('helpcenter.gettingStarted')])
+@extends('layouts.docs')
 
-@section('section')
+@section('title', __('helpcenter.gettingStarted'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Welcome to '.(config_cache('app.name') ?: 'Pixelfed').'. Here is how to set up your account and find your way around.')
+@section('description', 'How to create an account, update your profile and get started.')
 
-<div class="title">
-	<h3 class="font-weight-bold">{{__('helpcenter.gettingStarted')}}</h3>
+@section('content')
+<div class="prose-doc">
+    <details>
+        <summary>How do I create an account?</summary>
+        <ol>
+            <li>Go to <a href="{{ config('app.url') }}">{{ config('pixelfed.domain.app') }}</a>.</li>
+            <li>Select <strong>Create account</strong>.</li>
+            <li>Enter your email address, username and password.</li>
+            @if ((bool) config_cache('pixelfed.enforce_email_verification'))
+                <li>Open the confirmation email we send you. It can take a few minutes to arrive.</li>
+            @endif
+        </ol>
+        @unless ((bool) config_cache('pixelfed.open_registration'))
+            <p>This server is not open for new accounts right now.</p>
+        @endunless
+    </details>
+    <details>
+        <summary>How do I update my name, bio or email?</summary>
+        <p>Open <a href="/settings">Settings</a>. Your name, bio, website and pronouns are on the first page. Your email address is under <a href="/settings/email">Email</a>.</p>
+    </details>
+    <details>
+        <summary>The username I want is taken. What can I do?</summary>
+        <p>Add underscores, dashes or numbers to make it unique. Usernames can't be reused, even if the account looks inactive.</p>
+    </details>
+    <details>
+        <summary>Why can't I change my username?</summary>
+        <p>Pixelfed is part of the <a href="/site/fediverse">fediverse</a>, and other servers identify you by your username. Changing it would break your follows and posts on those servers. To use a different username, create a new account and <a href="/site/kb/account-migration">move your followers</a> to it.</p>
+    </details>
+    <details>
+        <summary>I got an email about an account I never created.</summary>
+        <p>Someone may have typed your email address by mistake. <a href="/site/contact">Contact the admins</a> and ask them to remove your email from the account.</p>
+    </details>
+    <details>
+        <summary>An account with my email already exists.</summary>
+        <p>You may have signed up before. Try <a href="/password/reset">resetting your password</a>. If that doesn't work, <a href="/site/contact">contact the admins</a>.</p>
+    </details>
 </div>
-<hr>
-<p class="lead ">Welcome to Pixelfed!</p>
-<hr>
-<p>
-	<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse1" role="button" aria-expanded="false" aria-controls="collapse1">
-		<i class="fas fa-chevron-down mr-2"></i>
-		How do I create a Pixelfed account?
-	</a>
-	<div class="collapse" id="collapse1">
-		<div>
-			To create an account using a web browser:
-			<ol>
-				<li>Go to <a href="{{config('app.url')}}">{{config('app.url')}}</a>.</li>
-				<li>Click on the register link at the top of the page.</li>
-				<li>Enter your name, email address, username and password.</li>
-				@if(config_cache('pixelfed.enforce_email_verification') != true)
-				<li>Wait for an account verification email, it may take a few minutes.</li>
-				@endif
-			</ol>
-		</div>
-	</div>
-</p>
-<p>
-	<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse2" role="button" aria-expanded="false" aria-controls="collapse2">
-		<i class="fas fa-chevron-down mr-2"></i>
-		How to I update profile info like name, bio, email?
-	</a>
-	<div class="collapse" id="collapse2">
-		<div>
-			You can update your account by visiting the <a href="{{route('settings')}}">account settings</a> page.
-		</div>
-	</div>
-</p>
-<p>
-	<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse3" role="button" aria-expanded="false" aria-controls="collapse3">
-		<i class="fas fa-chevron-down mr-2"></i>
-		What can I do if a username I want is taken but seems inactive?
-	</a>
-	<div class="collapse" id="collapse3">
-		<div class="mt-2">
-			If your desired username is taken you can add underscores, dashes, or numbers to make it unique.
-		</div>
-	</div>
-</p>
-<p>
-	<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse4" role="button" aria-expanded="false" aria-controls="collapse4">
-		<i class="fas fa-chevron-down mr-2"></i>
-		Why can't I change my username?
-	</a>
-	<div class="collapse" id="collapse4">
-		<div class="mt-2">
-			Pixelfed is a federated application, changing your username is not supported in every <a href="https://en.wikipedia.org/wiki/ActivityPub">federated software</a> so we cannot allow username changes. Your best option is to create a new account with your desired username.
-		</div>
-	</div>
-</p>
-<p>
-	<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse5" role="button" aria-expanded="false" aria-controls="collapse5">
-		<i class="fas fa-chevron-down mr-2"></i>
-		I received an email that I created an account, but I never signed up for one.
-	</a>
-	<div class="collapse" id="collapse5">
-		<div class="mt-2">
-			Someone may have registered your email by mistake. If you would like your email to be removed from the account please contact an admin of this instance.
-		</div>
-	</div>
-</p>
-<p>
-	<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse6" role="button" aria-expanded="false" aria-controls="collapse6">
-		<i class="fas fa-chevron-down mr-2"></i>
-		I can't create a new account because an account with this email already exists.
-	</a>
-	<div class="collapse" id="collapse6">
-		<div class="mt-2">
-			You might have registered before, or someone may have used your email by mistake. Please contact an admin of this instance.
-		</div>
-	</div>
-</p>
-
 @endsection

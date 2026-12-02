@@ -1,10 +1,5 @@
-@extends('layouts.app')
+@extends('errors.layout')
 
-@section('content')
-<div class="container">
-  <div class="error-page py-5 my-5 text-center">
-    <h3 class="font-weight-bold">{!! $title ?? config('instance.page.404.header')!!}</h3>
-    <p class="lead">{!! $body ?? config('instance.page.404.body')!!}</p>
-  </div>
-</div>
-@endsection
+@section('title', $title ?? __('Not available'))
+@section('heading', $title ?? __('This page is not available'))
+@section('message', $body ?? __('The link may be broken, or the page may have been removed.'))

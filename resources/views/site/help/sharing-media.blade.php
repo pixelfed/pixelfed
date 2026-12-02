@@ -1,225 +1,72 @@
-@extends('site.help.partial.template', ['breadcrumb'=>'Sharing Photos & Videos'])
+@extends('layouts.docs')
 
-@section('section')
+@php
+    $types = collect(explode(',', (string) config_cache('pixelfed.media_types')))
+        ->map(fn ($type) => strtoupper(trim(\Illuminate\Support\Str::after($type, '/'))))
+        ->filter()
+        ->unique()
+        ->values();
+    $maxSize = (int) config_cache('pixelfed.max_photo_size');
+@endphp
 
-	<div class="title">
-		<h3 class="font-weight-bold">Sharing Photos & Videos</h3>
-	</div>
-	<hr>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse1" role="button" aria-expanded="false" aria-controls="collapse1">
-			<i class="fas fa-chevron-down mr-2"></i>
-			How do I create a post?
-		</a>
-		<div class="collapse" id="collapse1">
-			<div>
-				To create a post using a desktop web browser:
-				<ol>
-					<li>Go to <a href="{{config('app.url')}}">{{config('app.url')}}</a>.</li>
-					<li>Click on the <i class="fas fa-camera-retro text-primary"></i> link at the top of the page.</li>
-					<li>Upload your photo(s) or video(s), add an optional caption and set other options.</li>
-					<li>Click on the <span class="font-weight-bold">Create Post</span> button.</li>
-				</ol>
-			</div>
-			<div class="pt-3">
-				To create a post using a mobile web browser:
-				<ol>
-					<li>Go to <a href="{{config('app.url')}}">{{config('app.url')}}</a>.</li>
-					<li>Click on the <i class="far fa-plus-square fa-lg"></i> button at the bottom of the page.</li>
-					<li>Upload your photo(s) or video(s), add an optional caption and set other options.</li>
-					<li>Click on the <span class="font-weight-bold">Create Post</span> button.</li>
-				</ol>
-			</div>
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse2" role="button" aria-expanded="false" aria-controls="collapse2">
-			<i class="fas fa-chevron-down mr-2"></i>
-			How do I share a post with multiple photos or videos?
-		</a>
-		<div class="collapse" id="collapse2">
-			<div>
-				During the compose process, you can select multiple files at a single time, or add each photo/video individually.
-			</div>
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse3" role="button" aria-expanded="false" aria-controls="collapse3">
-			<i class="fas fa-chevron-down mr-2"></i>
-			How do I add a caption before sharing my photos or videos on Pixelfed?
-		</a>
-		<div class="collapse" id="collapse3">
-			<div>
-				During the compose process, you will see the <span class="font-weight-bold">Caption</span> input. Captions are optional and limited to <span class="font-weight-bold">{{config_cache('pixelfed.max_caption_length')}}</span> characters.
-			</div>
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse4" role="button" aria-expanded="false" aria-controls="collapse4">
-			<i class="fas fa-chevron-down mr-2"></i>
-			How do I add a filter to my photos?
-		</a>
-		<div class="collapse" id="collapse4">
-			<div>
-				<p class="text-center">
-					<span class="alert alert-warning py-2 font-weight-bold">This is an experimental feature, filters are not federated yet!</span>
-				</p>
-				To add a filter to media during the compose post process:
-				<ol>
-					<li>
-						Click the <span class="btn btn-sm btn-outline-primary py-0">Options <i class="fas fa-chevron-down fa-sm"></i></span> button if media preview is not displayed.
-					</li>
-					<li>Select a filter from the <span class="font-weight-bold small text-muted">Select Filter</span> dropdown.</li>
-				</ol>
-			</div>
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse5" role="button" aria-expanded="false" aria-controls="collapse5">
-			<i class="fas fa-chevron-down mr-2"></i>
-			How do I add a description to each photo or video for the visually impaired?
-		</a>
-		<div class="collapse" id="collapse5">
-			<div>
-				<p class="text-center">
-					<span class="alert alert-warning py-2 font-weight-bold">This is an experimental feature!</span>
-				</p>
-				<p>
-					You need to use the experimental compose UI found <a href="/i/compose">here</a>.
-				</p>
-				<ol>
-					<li>Add media by clicking the <span class="btn btn-outline-secondary btn-sm py-0">Add Photo/Video</span> button.</li>
-					<li>Set a image description by clicking the <span class="btn btn-outline-secondary btn-sm py-0">Media Description</span> button.</li>
-				</ol>
-				<p class="small text-muted"><i class="fas fa-info-circle mr-1"></i> Image descriptions are federated to instances where supported.</p>
-			</div>
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse6" role="button" aria-expanded="false" aria-controls="collapse6">
-			<i class="fas fa-chevron-down mr-2"></i>
-			What types of photos or videos can I upload?
-		</a>
-		<div class="collapse" id="collapse6">
-			<div>
-				You can upload the following media types:
-				<ul>
-					@foreach(explode(',', config_cache('pixelfed.media_types')) as $type)
-					<li class="font-weight-bold">{{$type}}</li>
-					@endforeach
-				</ul>
-			</div>
-		</div>
-	</p>
-	{{-- <p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse7" role="button" aria-expanded="false" aria-controls="collapse7">
-			<i class="fas fa-chevron-down mr-2"></i>
-			What is the limit for photo and video file sizes?
-		</a>
-		<div class="collapse" id="collapse7">
-			<div>
+@section('title', __('helpcenter.sharingMedia'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Post photos and videos, add captions and descriptions, and choose who sees them.')
+@section('description', 'How to share photos and videos, write captions and alt text, and control who can comment.')
 
-			</div>
-		</div>
-	</p> --}}
-	{{-- <p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse8" role="button" aria-expanded="false" aria-controls="collapse8">
-			<i class="fas fa-chevron-down mr-2"></i>
-			When I share a photo, what's the image resolution?
-		</a>
-		<div class="collapse" id="collapse8">
-			<div>
-
-			</div>
-		</div>
-	</p> --}}
-	{{-- <p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse9" role="button" aria-expanded="false" aria-controls="collapse9">
-			<i class="fas fa-chevron-down mr-2"></i>
-			Can I edit my post captions, photos or videos after sharing them?
-		</a>
-		<div class="collapse" id="collapse9">
-			<div>
-
-			</div>
-		</div>
-	</p> --}}
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse10" role="button" aria-expanded="false" aria-controls="collapse10">
-			<i class="fas fa-chevron-down mr-2"></i>
-			How can I disable comments/replies on my post?
-		</a>
-		<div class="collapse" id="collapse10">
-			<div>
-				To enable or disable comments/replies using a desktop or mobile browser:
-				<ul>
-					<li>Open the menu, click the <i class="fas fa-ellipsis-v text-muted mx-2 cursor-pointer"></i> button</li>
-					<li>Click on <span class="small font-weight-bold cursor-pointer">Enable Comments</span> or <span class="small font-weight-bold cursor-pointer">Disable Comments</span></li>
-				</ul>
-			</div>
-		</div>
-	</p>
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse11" role="button" aria-expanded="false" aria-controls="collapse11">
-			<i class="fas fa-chevron-down mr-2"></i>
-			How many people can I tag or mention in my comments or posts?
-		</a>
-		<div class="collapse" id="collapse11">
-			<div>
-				You can tag or mention up to 5 profiles per comment or post.
-			</div>
-		</div>
-	</p>
-
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse12" role="button" aria-expanded="false" aria-controls="collapse11">
-			<i class="fas fa-chevron-down mr-2"></i>
-			What does archive mean?
-		</a>
-		<div class="collapse" id="collapse12">
-			<div>
-				You can archive your posts which prevents anyone from interacting or viewing it.
-				<br />
-				<strong class="text-danger">Archived posts cannot be deleted or otherwise interacted with. You may not recieve interactions (comments, likes, shares) from other servers while a post is archived.</strong>
-				<br />
-			</div>
-		</div>
-	</p>
-
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse13" role="button" aria-expanded="false" aria-controls="collapse11">
-			<i class="fas fa-chevron-down mr-2"></i>
-			How can I archive my posts?
-		</a>
-		<div class="collapse" id="collapse13">
-			<div>
-				To archive your posts:
-				<ul>
-					<li>Navigate to the post</li>
-					<li>Open the menu, click the <i class="fas fa-ellipsis-v text-muted mx-2 cursor-pointer"></i> or <i class="fas fa-ellipsis-h text-muted mx-2 cursor-pointer"></i> button</li>
-					<li>Click on <span class="small font-weight-bold cursor-pointer">Archive</span></li>
-				</ul>
-			</div>
-		</div>
-	</p>
-
-	<p>
-		<a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse14" role="button" aria-expanded="false" aria-controls="collapse11">
-			<i class="fas fa-chevron-down mr-2"></i>
-			How do I unarchive my posts?
-		</a>
-		<div class="collapse" id="collapse14">
-			<div>
-				To unarchive your posts:
-				<ul>
-					<li>Navigate to your profile</li>
-					<li>Click on the <strong>ARCHIVES</strong> tab</li>
-					<li>Scroll to the post you want to unarchive</li>
-					<li>Open the menu, click the <i class="fas fa-ellipsis-v text-muted mx-2 cursor-pointer"></i> or <i class="fas fa-ellipsis-h text-muted mx-2 cursor-pointer"></i> button</li>
-					<li>Click on <span class="small font-weight-bold cursor-pointer">Unarchive</span></li>
-				</ul>
-			</div>
-		</div>
-	</p>
-
+@section('content')
+<div class="prose-doc">
+    <details>
+        <summary>How do I create a post?</summary>
+        <ol>
+            <li>Select the camera button in the navigation, or go to <a href="/compose">{{ config('pixelfed.domain.app') }}/compose</a>.</li>
+            <li>Choose the photos or videos you want to share.</li>
+            <li>Add a caption, descriptions, a place and anything else you like.</li>
+            <li>Select <strong>Share</strong>.</li>
+        </ol>
+    </details>
+    <details>
+        <summary>How many photos or videos can I add to one post?</summary>
+        <p>Up to <strong>{{ (int) config_cache('pixelfed.max_album_length') }}</strong>. Select several files at once, or add them one at a time.</p>
+    </details>
+    <details>
+        <summary>How long can a caption be?</summary>
+        <p>Captions are optional and can be up to <strong>{{ (int) config_cache('pixelfed.max_caption_length') }}</strong> characters. You can mention up to {{ \App\Models\Status::MAX_MENTIONS }} people and use up to {{ \App\Models\Status::MAX_HASHTAGS }} hashtags.</p>
+    </details>
+    <details>
+        <summary>How do I describe a photo for people who can't see it?</summary>
+        <p>Each photo and video has a description field, sometimes called alt text. Screen readers read it aloud, and other servers receive it with your post. Descriptions can be up to {{ (int) config_cache('pixelfed.max_altext_length') }} characters.</p>
+        <p>To always require a description before you share, turn on <strong>Require image descriptions</strong> in <a href="/settings/media">Media settings</a>.</p>
+    </details>
+    <details>
+        <summary>What can I upload?</summary>
+        <p>This server accepts {{ $types->join(', ', ' and ') }} files@if ($maxSize > 0) up to {{ $maxSize >= 1024 ? round($maxSize / 1024).' MB' : $maxSize.' KB' }} each@endif.</p>
+    </details>
+    <details>
+        <summary>Who can see my post?</summary>
+        <p>Pick an audience before you share:</p>
+        <ul>
+            <li><strong>Public</strong>: anyone, including people on other servers. Public posts can show up in hashtag and discover pages.</li>
+            <li><strong>Unlisted</strong>: anyone with the link and your followers, but not in public feeds.</li>
+            <li><strong>Followers only</strong>: only people who follow you.</li>
+        </ul>
+        <p>Read more about <a href="/site/kb/controlling-visibility">controlling visibility</a>.</p>
+    </details>
+    <details>
+        <summary>How do I mark a post as sensitive?</summary>
+        <p>Turn on <strong>Sensitive content</strong> before you share. People will see a warning and choose whether to show the post.</p>
+    </details>
+    <details>
+        <summary>How do I turn off comments?</summary>
+        <p>Turn off <strong>Allow comments</strong> before you share.</p>
+    </details>
+    <details>
+        <summary>Can I edit a post after sharing it?</summary>
+        <p>Yes. Open the <strong>More</strong> menu on your post and select <strong>Edit</strong>. You can change the caption, descriptions, place, sensitive setting and content warning. Edits are shown with an <strong>Edited</strong> label, and people can see earlier versions.</p>
+    </details>
+    <details>
+        <summary>How do I add a post to a collection?</summary>
+        <p>Choose a collection while composing, or open the <strong>More</strong> menu on any post and select <strong>Add to collection</strong>.</p>
+    </details>
+</div>
 @endsection

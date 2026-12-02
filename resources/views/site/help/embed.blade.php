@@ -1,26 +1,32 @@
-@extends('site.help.partial.template', ['breadcrumb'=>'Embed'])
+@extends('layouts.docs')
 
-@section('section')
+@php
+    $postEmbeds = (bool) config_cache('instance.embed.post');
+    $profileEmbeds = (bool) config_cache('instance.embed.profile');
+    $domain = config('app.url');
+@endphp
 
-  <div class="title">
-    <h3 class="font-weight-bold">Embed</h3>
-  </div>
-  <hr>
-  <div class="card">
-    <div class="card-body">
-      <div class="row">
-        <div class="col-12 col-md-3 text-center">
-          <div class="icon-wrapper">
-            <i class="far fa-question-circle fa-3x text-light"></i>
-          </div>
-        </div>
-        <div class="col-12 col-md-9 d-flex align-items-center">
-          <div class="text-center">
-            <p class="h3 font-weight-bold mb-0">This page isn't available</p>
-            <p class="font-weight-light mb-0">We haven't finished it yet, it will be updated soon!</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+@section('title', __('helpcenter.embed'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Show public posts and profiles on your own website.')
+@section('description', 'How to embed posts and profiles from '.config('pixelfed.domain.app').' on another website.')
+
+@section('content')
+<div class="prose-doc">
+    @if (! $postEmbeds && ! $profileEmbeds)
+        <p><strong>Embeds are turned off on this server.</strong></p>
+    @else
+        <p>Only public posts and public profiles can be embedded. Anyone can turn off embeds for their own posts in <a href="/settings/privacy">Privacy settings</a>.</p>
+        @if ($postEmbeds)
+            <h2>Embed a post</h2>
+            <p>Copy the post link, add <code>/embed</code> to the end and use it in an iframe:</p>
+            <pre><code>&lt;iframe src="{{ $domain }}/p/username/123/embed" width="400" height="600" style="border:0" allowfullscreen&gt;&lt;/iframe&gt;</code></pre>
+        @endif
+        @if ($profileEmbeds)
+            <h2>Embed a profile</h2>
+            <p>Use the profile address with <code>/embed</code> at the end:</p>
+            <pre><code>&lt;iframe src="{{ $domain }}/username/embed" width="400" height="600" style="border:0"&gt;&lt;/iframe&gt;</code></pre>
+        @endif
+    @endif
+</div>
 @endsection

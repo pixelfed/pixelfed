@@ -1,26 +1,20 @@
-@extends('site.help.partial.template', ['breadcrumb'=>'Stories'])
+@extends('layouts.docs')
 
-@section('section')
+@section('title', __('helpcenter.stories'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Stories are photos and videos that disappear after 24 hours.')
+@section('description', 'How stories work and who can see them.')
 
-  <div class="title">
-    <h3 class="font-weight-bold">Stories</h3>
-  </div>
-  <hr>
-  <div class="card">
-  	<div class="card-body">
-  		<div class="row">
-  			<div class="col-12 col-md-3 text-center">
-  				<div class="icon-wrapper">
-  					<i class="far fa-question-circle fa-3x text-light"></i>
-  				</div>
-  			</div>
-  			<div class="col-12 col-md-9 d-flex align-items-center">
-  				<div class="text-center">
-	  				<p class="h3 font-weight-bold mb-0">This page isn't available</p>
-	  				<p class="font-weight-light mb-0">We haven't finished it yet, it will be updated soon!</p>
-  				</div>
-  			</div>
-  		</div>
-  	</div>
-  </div>
+@section('content')
+<div class="prose-doc">
+    @unless ((bool) config_cache('instance.stories.enabled'))
+        <p><strong>Stories are turned off on this server.</strong></p>
+    @endunless
+    <ul>
+        <li>Stories from people you follow appear at the top of your home feed. Select one to watch it.</li>
+        <li>A story disappears 24 hours after it's posted.</li>
+        <li>Only your followers can see your stories.</li>
+        <li>People can reply to a story if you allow it. Replies arrive as direct messages.</li>
+    </ul>
+</div>
 @endsection

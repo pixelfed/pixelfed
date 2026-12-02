@@ -1,10 +1,49 @@
+@php
+    $meta ??= \App\Services\WebUiMeta::basic();
+@endphp
 <!doctype html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name', 'Pixelfed') }}</title>
+    <title>{{ $meta->title }}</title>
+@if ($meta->description)
+    <meta name="description" content="{{ $meta->description }}">
+@endif
+@if ($meta->robots)
+    <meta name="robots" content="{{ $meta->robots }}">
+@endif
+@if ($meta->canonical)
+    <link rel="canonical" href="{{ $meta->canonical }}">
+@endif
+    <meta property="og:site_name" content="{{ $meta->siteName }}">
+    <meta property="og:title" content="{{ $meta->ogTitle ?? $meta->title }}">
+    <meta property="og:type" content="{{ $meta->type }}">
+@if ($meta->canonical)
+    <meta property="og:url" content="{{ $meta->canonical }}">
+@endif
+@if ($meta->description)
+    <meta property="og:description" content="{{ $meta->description }}">
+@endif
+@if ($meta->image)
+    <meta property="og:image" content="{{ $meta->image }}">
+@if ($meta->imageAlt)
+    <meta property="og:image:alt" content="{{ $meta->imageAlt }}">
+@endif
+@endif
+    <meta name="twitter:card" content="{{ $meta->card }}">
+@foreach ($meta->properties as $property => $content)
+    <meta property="{{ $property }}" content="{{ $content }}">
+@endforeach
+@foreach ($meta->links as $link)
+    <link rel="{{ $link['rel'] }}"{!! isset($link['type']) ? ' type="'.e($link['type']).'"' : '' !!} href="{{ $link['href'] }}"{!! isset($link['title']) ? ' title="'.e($link['title']).'"' : '' !!}>
+@endforeach
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+    <link rel="icon" type="image/png" href="/img/favicon.png?v=2">
+    <link rel="apple-touch-icon" type="image/png" href="/img/favicon.png?v=2">
+    <link rel="manifest" href="/manifest.json">
     <script>
         (function () {
             var root = document.documentElement;
@@ -25,8 +64,9 @@
     <div
         id="app"
         data-base="{{ $base ?? '/' }}"
-        data-name="{{ config('app.name', 'Pixelfed') }}"
+        data-name="{{ $meta->siteName }}"
         data-domain="{{ config('pixelfed.domain.app') }}"
+        data-guest="{{ auth()->check() ? '0' : '1' }}"
     ></div>
 </body>
 </html>

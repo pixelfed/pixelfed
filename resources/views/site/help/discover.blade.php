@@ -1,35 +1,25 @@
-@extends('site.help.partial.template', ['breadcrumb'=>'Discover'])
+@extends('layouts.docs')
 
-@section('section')
+@section('title', __('helpcenter.discover'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Find new posts, people and topics on this server and across the fediverse.')
+@section('description', 'How to find trending posts, popular accounts and hashtags.')
 
-  <div class="title">
-    <h3 class="font-weight-bold">Discover</h3>
-  </div>
-  <hr>
-  <p class="lead">Discover new posts, people and topics.</p>
-  <div class="py-4">
-    <p class="font-weight-bold h5 pb-3">How to use Discover</p>
+@section('content')
+<div class="prose-doc">
+    <h2>Use Search</h2>
+    <p>Select <strong>Search</strong> in the navigation. Before you type anything, you'll see:</p>
     <ul>
-      <li class="mb-3 ">Click the <i class="far fa-compass fa-sm"></i> icon.</li>
-      <li class="mb-3 ">View the latest posts.</li>
+        <li><strong>Popular accounts</strong> worth following.</li>
+        <li><strong>Trending</strong> posts from today, this month or this year.</li>
     </ul>
-  </div>
-  <div class="py-4">
-    <p class="font-weight-bold h5 pb-3">Discover Categories <span class="badge badge-success">NEW</span></p>
-    <p>Discover Categories are a new feature that may not be supported on every Pixelfed instance.</p>
-    <ul>
-      <li class="mb-3 ">Click the <i class="far fa-compass fa-sm"></i> icon.</li>
-      <li class="mb-3 ">On the discover page, you will see a list of Category cards that links to each Discover Category.</li>
-    </ul>
-  </div>
-  <div class="card bg-primary border-primary" style="box-shadow: none !important;border: 3px solid #08d!important;">
-    <div class="card-header text-light font-weight-bold h4 p-4 bg-primary">Discover Tips</div>
-    <div class="card-body bg-white p-3">
-      <ul class="pt-3">
-        <li class="lead  mb-4">To make your posts more discoverable, add hashtags to your posts.</li>
-        <li class="lead  mb-4">Any public posts that contain a hashtag may be included in discover pages.</li>
+    <p>Type a name, username, hashtag or link to search. To find someone on another server, search their full address, like <code>@name@example.social</code>.</p>
 
-      </ul>
-    </div>
-  </div>
+    <h2>Tips</h2>
+    <ul>
+        <li>Add a few relevant <a href="/site/kb/hashtags">hashtags</a> to make your posts easier to find.</li>
+        <li>Only public posts appear in trending and hashtag pages.</li>
+        <li>Follow hashtags to see new posts about topics you like in your home feed.</li>
+    </ul>
+</div>
 @endsection
