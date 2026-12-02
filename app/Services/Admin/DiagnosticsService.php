@@ -4,6 +4,7 @@ namespace App\Services\Admin;
 
 use App\Models\InstanceActor;
 use App\Services\Internal\SoftwareUpdateService;
+use App\Services\WebUiBuildService;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
@@ -98,6 +99,7 @@ class DiagnosticsService
         return [
             self::check('php', 'PHP', PHP_VERSION, version_compare(PHP_VERSION, '8.4.0', '>=') ? 'ok' : 'bad', version_compare(PHP_VERSION, '8.4.0', '>=') ? null : 'Pixelfed needs PHP 8.4 or newer.'),
             self::check('laravel', 'Laravel', app()->version(), 'ok'),
+            self::webui(),
             self::safely('opcache', 'OPcache', function () {
                 $status = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
                 $on = is_array($status) && ! empty($status['opcache_enabled']);
@@ -139,6 +141,30 @@ class DiagnosticsService
                 $unwritable ? 'bad' : 'ok',
             ),
         ];
+    }
+
+    /**
+     * @return array{key: string, label: string, value: string, state: string, hint: string|null, action: string|null}
+     */
+    private static function webui(): array
+    {
+        return self::safely('webui', 'Web UI build', function () {
+            $built = WebUiBuildService::builtAt();
+
+            if ($built === null) {
+                return self::check('webui', 'Web UI build', 'Not built', 'bad', 'Run npm ci and npm run build in the Pixelfed folder.');
+            }
+
+            $stale = WebUiBuildService::isStale();
+
+            return self::check(
+                'webui',
+                'Web UI build',
+                'Built '.Carbon::createFromTimestamp($built)->diffForHumans(),
+                $stale ? 'warn' : 'ok',
+                $stale ? 'Files changed after the last build. Run npm ci and npm run build.' : null,
+            );
+        });
     }
 
     /**
