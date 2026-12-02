@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Newsroom;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Redis;
@@ -54,6 +55,65 @@ class NewsroomService
             'published_at' => $post->published_at?->toIso8601String(),
             'updated_at' => $post->updated_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * @return Builder<Newsroom>
+     */
+    public static function publishedQuery(bool $signedIn): Builder
+    {
+        return Newsroom::query()
+            ->whereNotNull('published_at')
+            ->where('published_at', '<=', now())
+            ->when(! $signedIn, fn ($query) => $query->where('auth_only', false));
+    }
+
+    public static function findPublished(int|string $year, int|string $month, string $slug, bool $signedIn): ?Newsroom
+    {
+        if (! ctype_digit((string) $year) || ! ctype_digit((string) $month) || $slug === '' || strlen($slug) > 200) {
+            return null;
+        }
+
+        return self::publishedQuery($signedIn)
+            ->where('slug', $slug)
+            ->whereYear('published_at', (int) $year)
+            ->whereMonth('published_at', (int) $month)
+            ->first();
+    }
+
+    public static function path(Newsroom $post): string
+    {
+        return '/site/newsroom/'.$post->published_at?->format('Y/m').'/'.$post->slug;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function presentPublic(Newsroom $post, bool $full = false): array
+    {
+        $body = filled($post->body) ? trim(SitePageService::clean((string) $post->body)) : '';
+        $header = $post->header_photo_url;
+
+        $out = [
+            'id' => (string) $post->id,
+            'title' => (string) $post->title,
+            'slug' => (string) $post->slug,
+            'summary' => (string) ($post->summary ?? ''),
+            'category' => filled($post->category) && $post->category !== 'update' ? (string) $post->category : null,
+            'header_photo_url' => is_string($header) && preg_match('#^https?://#i', $header) ? $header : null,
+            'path' => self::path($post),
+            'url' => $post->permalink(),
+            'has_body' => trim(strip_tags($body)) !== '',
+            'auth_only' => (bool) $post->auth_only,
+            'published_at' => $post->published_at?->toIso8601String(),
+            'updated_at' => $post->updated_at?->toIso8601String(),
+        ];
+
+        if ($full) {
+            $out['body'] = $out['has_body'] ? $body : '';
+        }
+
+        return $out;
     }
 
     /**
