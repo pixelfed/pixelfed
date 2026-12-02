@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AdminMediaPreview from '@/components/admin/AdminMediaPreview.vue'
+import AutospamWordsModal from '@/components/admin/AutospamWordsModal.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -49,6 +50,21 @@ const error = ref<{ id: string; message: string } | null>(null)
 const confirming = ref<{ item: AutospamItem; action: AutospamAction } | null>(null)
 const confirmError = ref('')
 const settingsOpen = ref(false)
+const wordsOpen = ref(useRoute().query.words === '1')
+
+function openWords() {
+  settingsOpen.value = false
+  wordsOpen.value = true
+}
+
+function closeWords() {
+  wordsOpen.value = false
+  const url = new URL(window.location.href)
+  if (url.searchParams.has('words')) {
+    url.searchParams.delete('words')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }
+}
 const settingsError = ref('')
 const trainMessage = ref('')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
@@ -523,16 +539,16 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             />
           </div>
           <p v-if="settingsError" class="pb-2 text-small text-like" role="alert">{{ settingsError }}</p>
-          <a
-            v-if="session?.is_admin"
-            href="/i/admin/autospam/home"
+          <button
+            type="button"
             class="inline-flex min-h-touch items-center gap-1.5 border-t border-line text-small font-semibold text-accent"
+            @click="openWords"
           >
-            Custom tokens and more training tools
-            <AppIcon name="open-outline" :size="14" />
-          </a>
+            Custom words
+          </button>
         </div>
       </div>
     </ModalShell>
+    <AutospamWordsModal v-if="wordsOpen" @close="closeWords" />
   </div>
 </template>

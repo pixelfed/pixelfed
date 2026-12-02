@@ -5,12 +5,15 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminMediaPreview from '@/components/admin/AdminMediaPreview.vue'
+import BlockedMediaModal from '@/components/admin/BlockedMediaModal.vue'
+import FormField from '@/components/FormField.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { usePost, usePostAction, usePosts } from '@/composables/useAdminContent'
+import { useBlockPostMedia } from '@/composables/useAdminTools'
 import { getErrorMessage } from '@/lib/http'
 import type { AdminPostTile, PostAction, PostFilter } from '@/types/admin'
 import { compactNumber } from '@/utils/admin'
-import { textButton } from '@/utils/form'
+import { secondaryButton, textareaClass, textButton } from '@/utils/form'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
 
 const FILTERS: { key: PostFilter; label: string }[] = [
@@ -61,6 +64,20 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
 const canAct = computed(() => can('posts'))
+const blockMedia = useBlockPostMedia()
+const blockedOpen = ref(route.query.blocked === '1')
+const blocking = ref(false)
+const blockNote = ref('')
+const blockError = ref('')
+const canBlock = computed(() => {
+  const p = post.value
+  return !!p && canAct.value && !p.protected && p.media_hashes.total > p.media_hashes.blocked
+})
+const allBlocked = computed(() => {
+  const p = post.value
+  return !!p && p.media_hashes.total > 0 && p.media_hashes.blocked >= p.media_hashes.total
+})
+const blockNoun = computed(() => (post.value?.media_hashes.total === 1 ? 'this image' : 'these images'))
 
 const statTiles = computed(() => {
   const s = stats.value
@@ -121,6 +138,43 @@ function setQuery(patch: Record<string, string | null>) {
     }
   }
   router.replace({ query })
+}
+
+function openBlock() {
+  blockNote.value = ''
+  blockError.value = ''
+  blocking.value = true
+}
+
+function confirmBlock() {
+  const p = post.value
+  if (!p || blockMedia.isPending.value) {
+    return
+  }
+  blockError.value = ''
+  blockMedia.mutate(
+    { id: p.id, note: blockNote.value.trim() || null },
+    {
+      onSuccess: (result) => {
+        blocking.value = false
+        showNotice(
+          result.blocked === 1
+            ? 'Blocked 1 image from new uploads.'
+            : `Blocked ${result.blocked} images from new uploads.`,
+        )
+      },
+      onError: (error) => (blockError.value = getErrorMessage(error, 'The images could not be blocked.')),
+    },
+  )
+}
+
+function closeBlocked() {
+  blockedOpen.value = false
+  const url = new URL(window.location.href)
+  if (url.searchParams.has('blocked')) {
+    url.searchParams.delete('blocked')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }
 }
 
 function showNotice(message: string) {
@@ -211,9 +265,12 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
-    <div class="flex flex-col gap-2">
-      <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Posts</h1>
-      <p class="text-body-lg text-ink-soft">Everything posted here, and what we keep from other servers</p>
+    <div class="flex flex-wrap items-end gap-4">
+      <div class="flex min-w-0 flex-1 flex-col gap-2">
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Posts</h1>
+        <p class="text-body-lg text-ink-soft">Everything posted here, and what we keep from other servers</p>
+      </div>
+      <button v-if="canAct" type="button" :class="secondaryButton" @click="blockedOpen = true">Blocked images</button>
     </div>
 
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4" :aria-busy="!stats">
@@ -427,7 +484,11 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <p v-if="actionError" class="-mt-2 text-small text-like" role="alert">{{ actionError }}</p>
+          <p v-if="allBlocked" class="m-0 -mt-1 text-center text-small text-mute">
+            {{ post.media_hashes.total === 1 ? 'This image is' : 'These images are' }} blocked from new uploads
+          </p>
           <div class="flex flex-wrap justify-center gap-x-5">
+            <button v-if="canBlock" type="button" :class="textButton" @click="openBlock">Block {{ blockNoun }}</button>
             <a v-if="post.url" :href="post.url" target="_blank" rel="noopener" :class="textButton"> Open post </a>
             <RouterLink v-if="post.reports && can('reports')" :to="{ name: 'adminReports' }" :class="textButton">
               Open reports
@@ -462,5 +523,22 @@ onBeforeUnmount(() => {
       @confirm="run('delete')"
       @close="removing = false"
     />
+    <ConfirmModal
+      v-if="blocking && post"
+      :title="`Block ${blockNoun}`"
+      :body="`New uploads of the exact same ${post.media_hashes.total === 1 ? 'file are' : 'files are'} refused everywhere on this server. This post stays up until you remove it.`"
+      confirm-label="Block"
+      pending-label="Blocking"
+      tone="danger"
+      :pending="blockMedia.isPending.value"
+      :error="blockError"
+      @confirm="confirmBlock"
+      @close="blocking = false"
+    >
+      <FormField label="Note (only staff see this)" for="block-note">
+        <textarea id="block-note" v-model="blockNote" rows="2" maxlength="500" :class="textareaClass" />
+      </FormField>
+    </ConfirmModal>
+    <BlockedMediaModal v-if="blockedOpen" @close="closeBlocked" />
   </div>
 </template>

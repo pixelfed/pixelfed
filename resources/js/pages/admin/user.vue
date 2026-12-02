@@ -10,6 +10,7 @@ import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import UserEditModal from '@/components/admin/UserEditModal.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { useAdminUser, useMessageUser, useUserAction, useUserNotes, useUserRoles } from '@/composables/useAdminPeople'
 import { getErrorMessage } from '@/lib/http'
@@ -130,6 +131,7 @@ const moreActions = computed<UserAction[]>(() => {
   out.push(d.flags.cw ? 'uncw' : 'cw')
   out.push(d.flags.no_autolink ? 'autolink_on' : 'autolink_off')
   out.push(d.flags.unlisted ? 'relist' : 'unlist')
+  out.push(d.flags.feed_hidden ? 'feed_show' : 'feed_hide')
   return out
 })
 
@@ -148,6 +150,26 @@ const activity = computed(() => {
 })
 
 const staffRoleIds = computed(() => data.value?.roles.staff.map((role) => role.id) ?? [])
+
+const editing = ref(false)
+
+function editSaved(message: string) {
+  editing.value = false
+  showNotice(message)
+}
+
+watch(
+  () => [data.value?.id, data.value?.can.edit, route.query.edit] as const,
+  ([id, canEdit, flag]) => {
+    if (id && canEdit && flag) {
+      editing.value = true
+      const url = new URL(window.location.href)
+      url.searchParams.delete('edit')
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    }
+  },
+  { immediate: true },
+)
 
 function showNotice(text: string) {
   notice.value = text
@@ -176,7 +198,11 @@ function perform(action: UserAction) {
     return
   }
   act.mutate(
-    { id: d.id, action, reason: action === 'suspend' ? reason.value.trim() || undefined : undefined },
+    {
+      id: d.id,
+      action,
+      reason: action === 'suspend' || action === 'feed_hide' ? reason.value.trim() || undefined : undefined,
+    },
     {
       onSuccess: () => {
         confirming.value = null
@@ -373,11 +399,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <DropdownItem v-for="action in moreActions" :key="action" @select="run(action)">
               {{ userActionCopy(action, data.username).label }}
             </DropdownItem>
-            <DropdownItem
-              v-if="data.can.edit"
-              :href="`/i/admin/users/edit/${data.id}`"
-              :divided="moreActions.length > 0"
-            >
+            <DropdownItem v-if="data.can.edit" :divided="moreActions.length > 0" @select="editing = true">
               Edit name, email and bio
             </DropdownItem>
           </DropdownMenu>
@@ -700,7 +722,12 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       <FormField v-if="confirming === 'suspend'" label="Reason (only staff see this)" for="suspend-reason">
         <textarea id="suspend-reason" v-model="reason" rows="3" maxlength="500" :class="textareaClass" />
       </FormField>
+      <FormField v-else-if="confirming === 'feed_hide'" label="Note (only staff see this)" for="feed-note">
+        <textarea id="feed-note" v-model="reason" rows="3" maxlength="500" :class="textareaClass" />
+      </FormField>
     </ConfirmModal>
+
+    <UserEditModal v-if="editing && data" :user="data" @close="editing = false" @saved="editSaved" />
 
     <ModalShell v-if="messageOpen && data" :label="`Email @${data.username}`" @close="messageOpen = false">
       <form

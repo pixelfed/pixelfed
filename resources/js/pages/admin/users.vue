@@ -6,9 +6,13 @@ import Avatar from '@/components/Avatar.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import IconButton from '@/components/IconButton.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { usersExportUrl } from '@/api/admin'
-import { useAdminSession } from '@/composables/useAdmin'
+import EmailChecksModal from '@/components/admin/EmailChecksModal.vue'
+import FeedFiltersModal from '@/components/admin/FeedFiltersModal.vue'
+import RemoteAccounts from '@/components/admin/RemoteAccounts.vue'
+import { useAdminCounts, useAdminSession } from '@/composables/useAdmin'
 import { useAdminUsers, useBulkUsers, useUserAction } from '@/composables/useAdminPeople'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
@@ -32,8 +36,43 @@ const BULK_BUTTONS: { key: UserBulkAction; label: string }[] = [
   { key: 'suspend', label: 'Suspend' },
 ]
 
+const SCOPES: { key: 'local' | 'remote'; label: string }[] = [
+  { key: 'local', label: 'On this server' },
+  { key: 'remote', label: 'From other servers' },
+]
+
 const route = useRoute()
 const router = useRouter()
+const counts = useAdminCounts()
+const scope = computed<'local' | 'remote'>({
+  get: () => (route.query.scope === 'remote' ? 'remote' : 'local'),
+  set: (value) => {
+    selected.value = []
+    router.replace({ query: value === 'remote' ? { scope: 'remote' } : {} })
+  },
+})
+const emailChecksOpen = ref(route.query.email_checks === '1')
+const feedFiltersOpen = ref(route.query.hidden === '1')
+
+function closeEmailChecks() {
+  emailChecksOpen.value = false
+  clearOpenFlags()
+}
+
+function closeFeedFilters() {
+  feedFiltersOpen.value = false
+  clearOpenFlags()
+}
+
+function clearOpenFlags() {
+  const url = new URL(window.location.href)
+  if (url.searchParams.has('email_checks') || url.searchParams.has('hidden')) {
+    url.searchParams.delete('email_checks')
+    url.searchParams.delete('hidden')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }
+}
+
 const { session, can } = useAdminSession()
 
 const filter = computed<UserFilter>(() => {
@@ -43,7 +82,7 @@ const filter = computed<UserFilter>(() => {
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 
-const list = useAdminUsers(filter, q, page)
+const list = useAdminUsers(filter, q, page, () => scope.value === 'local')
 const bulk = useBulkUsers()
 const act = useUserAction()
 
@@ -271,222 +310,261 @@ onBeforeUnmount(() => {
         <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Users</h1>
         <p class="text-body-lg text-ink-soft">
           {{
-            stats
-              ? `${pluralize(stats.total, 'person has', 'people have')} an account on ${domain}`
-              : 'Accounts on this server'
+            scope === 'remote'
+              ? 'People from other servers that this server knows about'
+              : stats
+                ? `${pluralize(stats.total, 'person has', 'people have')} an account on ${domain}`
+                : 'Accounts on this server'
           }}
         </p>
       </div>
-      <a v-if="session?.is_admin" :href="usersExportUrl(filter, q)" :class="secondaryButton" download>Export</a>
-    </div>
-
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]" :aria-busy="!stats">
-      <template v-if="stats">
-        <component
-          :is="tile.filter ? 'button' : tile.to ? RouterLink : 'div'"
-          v-for="tile in tiles"
-          :key="tile.label"
-          v-bind="tile.filter ? { type: 'button' } : tile.to ? { to: tile.to } : {}"
-          class="flex flex-col gap-1.5 rounded-[28px] px-[22px] py-5 text-left"
-          :class="[
-            tile.dark ? 'bg-ink text-bg' : 'bg-tile',
-            tile.filter || tile.to ? (tile.dark ? '' : 'hover:bg-screen') : '',
-          ]"
-          @click="tile.filter ? pickFilter(tile.filter) : undefined"
-        >
-          <span class="text-small font-semibold opacity-75">{{ tile.label }}</span>
-          <span class="font-display text-[32px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
-            {{ tile.value }}
-          </span>
-        </component>
-      </template>
-      <template v-else>
-        <div v-for="n in 5" :key="n" class="h-[92px] rounded-[28px] bg-tile" />
-      </template>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2.5">
-      <label
-        class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[360px]"
-      >
-        <AppIcon name="search-outline" :size="18" />
-        <span class="sr-only">Search users</span>
-        <input
-          v-model="search"
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="Username, name or email"
-          class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
-        />
-      </label>
-      <div role="group" aria-label="Filter users" class="flex flex-1 flex-wrap gap-1.5">
+      <template v-if="can('users.act')">
         <button
-          v-for="f in FILTERS"
-          :key="f.key"
+          v-if="scope === 'local'"
           type="button"
-          :aria-pressed="filter === f.key"
-          class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
-          :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
-          @click="pickFilter(f.key)"
+          :class="secondaryButton"
+          class="gap-2"
+          @click="emailChecksOpen = true"
         >
-          {{ f.label }}
+          Email checks
+          <span
+            v-if="counts.data.value?.email"
+            class="rounded-full bg-accent px-2 text-caption leading-5 text-on-accent tabular-nums"
+          >
+            {{ formatCount(counts.data.value.email) }}
+          </span>
+        </button>
+        <button type="button" :class="secondaryButton" @click="feedFiltersOpen = true">Filtered from feeds</button>
+      </template>
+      <a
+        v-if="session?.is_admin && scope === 'local'"
+        :href="usersExportUrl(filter, q)"
+        :class="secondaryButton"
+        download
+      >
+        Export
+      </a>
+    </div>
+
+    <SegmentedTabs v-model="scope" :options="SCOPES" label="Local or remote accounts" />
+
+    <RemoteAccounts v-if="scope === 'remote'" />
+
+    <template v-else>
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]" :aria-busy="!stats">
+        <template v-if="stats">
+          <component
+            :is="tile.filter ? 'button' : tile.to ? RouterLink : 'div'"
+            v-for="tile in tiles"
+            :key="tile.label"
+            v-bind="tile.filter ? { type: 'button' } : tile.to ? { to: tile.to } : {}"
+            class="flex flex-col gap-1.5 rounded-[28px] px-[22px] py-5 text-left"
+            :class="[
+              tile.dark ? 'bg-ink text-bg' : 'bg-tile',
+              tile.filter || tile.to ? (tile.dark ? '' : 'hover:bg-screen') : '',
+            ]"
+            @click="tile.filter ? pickFilter(tile.filter) : undefined"
+          >
+            <span class="text-small font-semibold opacity-75">{{ tile.label }}</span>
+            <span class="font-display text-[32px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
+              {{ tile.value }}
+            </span>
+          </component>
+        </template>
+        <template v-else>
+          <div v-for="n in 5" :key="n" class="h-[92px] rounded-[28px] bg-tile" />
+        </template>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label
+          class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[360px]"
+        >
+          <AppIcon name="search-outline" :size="18" />
+          <span class="sr-only">Search users</span>
+          <input
+            v-model="search"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Username, name, email, bio: or website:"
+            class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
+          />
+        </label>
+        <div role="group" aria-label="Filter users" class="flex flex-1 flex-wrap gap-1.5">
+          <button
+            v-for="f in FILTERS"
+            :key="f.key"
+            type="button"
+            :aria-pressed="filter === f.key"
+            class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
+            :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+            @click="pickFilter(f.key)"
+          >
+            {{ f.label }}
+          </button>
+        </div>
+        <span class="text-small text-mute">Newest first</span>
+      </div>
+
+      <p
+        v-if="notice"
+        role="status"
+        class="inline-flex h-10 items-center self-start rounded-full bg-tile px-4 text-body font-semibold"
+      >
+        {{ notice }}
+      </p>
+
+      <div
+        v-if="selected.length && canAct"
+        role="region"
+        aria-label="Bulk actions"
+        class="flex flex-wrap items-center gap-2 rounded-[28px] bg-ink py-2 pr-2 pl-[22px] text-bg sm:rounded-full"
+      >
+        <span class="flex-1 font-semibold">{{ formatCount(selected.length) }} selected</span>
+        <button
+          v-for="action in BULK_BUTTONS"
+          :key="action.key"
+          type="button"
+          class="h-10 rounded-full bg-white/15 px-[18px] text-body font-semibold disabled:opacity-40"
+          :disabled="bulk.isPending.value"
+          @click="runBulk(action.key)"
+        >
+          {{ action.label }}
+        </button>
+        <button type="button" class="h-10 px-4 text-body font-semibold text-accent" @click="selected = []">
+          Clear
         </button>
       </div>
-      <span class="text-small text-mute">Newest first</span>
-    </div>
 
-    <p
-      v-if="notice"
-      role="status"
-      class="inline-flex h-10 items-center self-start rounded-full bg-tile px-4 text-body font-semibold"
-    >
-      {{ notice }}
-    </p>
+      <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
+        <p class="text-body-lg font-semibold">Users could not be loaded.</p>
+        <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
+        <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      </div>
 
-    <div
-      v-if="selected.length && canAct"
-      role="region"
-      aria-label="Bulk actions"
-      class="flex flex-wrap items-center gap-2 rounded-[28px] bg-ink py-2 pr-2 pl-[22px] text-bg sm:rounded-full"
-    >
-      <span class="flex-1 font-semibold">{{ formatCount(selected.length) }} selected</span>
-      <button
-        v-for="action in BULK_BUTTONS"
-        :key="action.key"
-        type="button"
-        class="h-10 rounded-full bg-white/15 px-[18px] text-body font-semibold disabled:opacity-40"
-        :disabled="bulk.isPending.value"
-        @click="runBulk(action.key)"
-      >
-        {{ action.label }}
-      </button>
-      <button type="button" class="h-10 px-4 text-body font-semibold text-accent" @click="selected = []">Clear</button>
-    </div>
-
-    <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Users could not be loaded.</p>
-      <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
-    </div>
-
-    <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
-      <table class="w-full min-w-[920px] border-collapse text-body">
-        <thead>
-          <tr class="text-left text-caption font-semibold text-mute">
-            <th class="w-9 border-b border-line px-2 py-3">
-              <button
-                v-if="canAct"
-                type="button"
-                role="checkbox"
-                :aria-checked="allChecked ? 'true' : someChecked ? 'mixed' : 'false'"
-                aria-label="Select everyone on this page"
-                class="flex size-[22px] items-center justify-center rounded-[7px]"
-                :class="allChecked || someChecked ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
-                @click="toggleAll"
-              >
-                <AppIcon v-if="allChecked" name="checkmark-outline" :size="14" />
-                <span v-else-if="someChecked" class="block h-0.5 w-2.5 rounded bg-bg" />
-              </button>
-            </th>
-            <th class="border-b border-line px-2 py-3">Account</th>
-            <th class="border-b border-line px-2 py-3">Role</th>
-            <th class="border-b border-line px-2 py-3 text-right">Posts</th>
-            <th class="border-b border-line px-2 py-3 text-right">Followers</th>
-            <th class="border-b border-line px-2 py-3">Joined</th>
-            <th class="border-b border-line px-2 py-3">Signed up from</th>
-            <th class="border-b border-line px-2 py-3">Status</th>
-            <th class="border-b border-line px-2 py-3"><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody v-if="!list.isPending.value">
-          <tr v-for="row in rows" :key="row.id" :class="selected.includes(row.id) ? 'bg-tile' : ''">
-            <td class="border-b border-line px-2 py-2.5">
-              <button
-                v-if="canAct && !row.is_admin"
-                type="button"
-                role="checkbox"
-                :aria-checked="selected.includes(row.id)"
-                :aria-label="`Select @${row.username}`"
-                class="flex size-[22px] items-center justify-center rounded-[7px]"
-                :class="selected.includes(row.id) ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
-                @click="toggle(row)"
-              >
-                <AppIcon v-if="selected.includes(row.id)" name="checkmark-outline" :size="14" />
-              </button>
-            </td>
-            <td class="border-b border-line px-2 py-2.5">
-              <RouterLink :to="{ name: 'adminUser', params: { id: row.id } }" class="flex items-center gap-3">
-                <Avatar :src="row.avatar" :name="row.username" :size="36" />
-                <span class="flex min-w-0 flex-col leading-tight">
-                  <span class="max-w-[220px] truncate font-semibold">{{ row.display_name || row.username }}</span>
-                  <span class="text-small text-mute">@{{ row.username }}</span>
+      <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
+        <table class="w-full min-w-[920px] border-collapse text-body">
+          <thead>
+            <tr class="text-left text-caption font-semibold text-mute">
+              <th class="w-9 border-b border-line px-2 py-3">
+                <button
+                  v-if="canAct"
+                  type="button"
+                  role="checkbox"
+                  :aria-checked="allChecked ? 'true' : someChecked ? 'mixed' : 'false'"
+                  aria-label="Select everyone on this page"
+                  class="flex size-[22px] items-center justify-center rounded-[7px]"
+                  :class="allChecked || someChecked ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
+                  @click="toggleAll"
+                >
+                  <AppIcon v-if="allChecked" name="checkmark-outline" :size="14" />
+                  <span v-else-if="someChecked" class="block h-0.5 w-2.5 rounded bg-bg" />
+                </button>
+              </th>
+              <th class="border-b border-line px-2 py-3">Account</th>
+              <th class="border-b border-line px-2 py-3">Role</th>
+              <th class="border-b border-line px-2 py-3 text-right">Posts</th>
+              <th class="border-b border-line px-2 py-3 text-right">Followers</th>
+              <th class="border-b border-line px-2 py-3">Joined</th>
+              <th class="border-b border-line px-2 py-3">Signed up from</th>
+              <th class="border-b border-line px-2 py-3">Status</th>
+              <th class="border-b border-line px-2 py-3"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody v-if="!list.isPending.value">
+            <tr v-for="row in rows" :key="row.id" :class="selected.includes(row.id) ? 'bg-tile' : ''">
+              <td class="border-b border-line px-2 py-2.5">
+                <button
+                  v-if="canAct && !row.is_admin"
+                  type="button"
+                  role="checkbox"
+                  :aria-checked="selected.includes(row.id)"
+                  :aria-label="`Select @${row.username}`"
+                  class="flex size-[22px] items-center justify-center rounded-[7px]"
+                  :class="selected.includes(row.id) ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
+                  @click="toggle(row)"
+                >
+                  <AppIcon v-if="selected.includes(row.id)" name="checkmark-outline" :size="14" />
+                </button>
+              </td>
+              <td class="border-b border-line px-2 py-2.5">
+                <RouterLink :to="{ name: 'adminUser', params: { id: row.id } }" class="flex items-center gap-3">
+                  <Avatar :src="row.avatar" :name="row.username" :size="36" />
+                  <span class="flex min-w-0 flex-col leading-tight">
+                    <span class="max-w-[220px] truncate font-semibold">{{ row.display_name || row.username }}</span>
+                    <span class="text-small text-mute">@{{ row.username }}</span>
+                  </span>
+                </RouterLink>
+              </td>
+              <td class="border-b border-line px-2 py-2.5 text-ink-soft">{{ row.role }}</td>
+              <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ compactNumber(row.posts) }}</td>
+              <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">
+                {{ compactNumber(row.followers) }}
+              </td>
+              <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
+                {{ timeAgo(row.created_at) }}
+              </td>
+              <td class="border-b border-line px-2 py-2.5 text-ink-soft">{{ networkLabel(row) || 'Unknown' }}</td>
+              <td class="border-b border-line px-2 py-2.5">
+                <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap">
+                  <span class="size-2 rounded-full" :class="USER_STATUS[row.status].dot" aria-hidden="true" />
+                  {{ USER_STATUS[row.status].label }}
                 </span>
-              </RouterLink>
-            </td>
-            <td class="border-b border-line px-2 py-2.5 text-ink-soft">{{ row.role }}</td>
-            <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ compactNumber(row.posts) }}</td>
-            <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ compactNumber(row.followers) }}</td>
-            <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
-              {{ timeAgo(row.created_at) }}
-            </td>
-            <td class="border-b border-line px-2 py-2.5 text-ink-soft">{{ networkLabel(row) || 'Unknown' }}</td>
-            <td class="border-b border-line px-2 py-2.5">
-              <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap">
-                <span class="size-2 rounded-full" :class="USER_STATUS[row.status].dot" aria-hidden="true" />
-                {{ USER_STATUS[row.status].label }}
-              </span>
-            </td>
-            <td class="border-b border-line px-2 py-1 text-right">
-              <DropdownMenu label="Account actions" :width="260" :title="`@${row.username}`">
-                <template #trigger="{ toggle: open, expanded }">
-                  <IconButton
-                    icon="ellipsis-horizontal"
-                    :label="`More actions for @${row.username}`"
-                    :size="20"
-                    aria-haspopup="menu"
-                    :aria-expanded="expanded"
-                    @click="open"
-                  />
-                </template>
-                <DropdownItem :to="{ name: 'adminUser', params: { id: row.id } }">Open account</DropdownItem>
-                <template v-if="canAct && !row.is_admin">
-                  <DropdownItem v-if="!row.email_verified" @select="rowAction(row, 'verify_email')">
-                    Mark email as verified
-                  </DropdownItem>
-                  <DropdownItem
-                    v-if="row.member_role !== 'parental'"
-                    @select="rowAction(row, row.member_role === 'limited' ? 'unlimit' : 'limit')"
-                  >
-                    {{ row.member_role === 'limited' ? 'Remove limit' : 'Limit' }}
-                  </DropdownItem>
-                  <DropdownItem
-                    v-if="row.status !== 'deleting'"
-                    :tone="row.status === 'suspended' ? 'default' : 'danger'"
-                    @select="rowAction(row, row.status === 'suspended' ? 'unsuspend' : 'suspend')"
-                  >
-                    {{ row.status === 'suspended' ? 'Lift suspension' : 'Suspend' }}
-                  </DropdownItem>
-                </template>
-              </DropdownMenu>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-if="list.isPending.value" class="flex flex-col gap-1 pt-2" aria-busy="true">
-        <div v-for="n in 8" :key="n" class="h-[58px] rounded-[16px] bg-tile" />
+              </td>
+              <td class="border-b border-line px-2 py-1 text-right">
+                <DropdownMenu label="Account actions" :width="260" :title="`@${row.username}`">
+                  <template #trigger="{ toggle: open, expanded }">
+                    <IconButton
+                      icon="ellipsis-horizontal"
+                      :label="`More actions for @${row.username}`"
+                      :size="20"
+                      aria-haspopup="menu"
+                      :aria-expanded="expanded"
+                      @click="open"
+                    />
+                  </template>
+                  <DropdownItem :to="{ name: 'adminUser', params: { id: row.id } }">Open account</DropdownItem>
+                  <template v-if="canAct && !row.is_admin">
+                    <DropdownItem v-if="!row.email_verified" @select="rowAction(row, 'verify_email')">
+                      Mark email as verified
+                    </DropdownItem>
+                    <DropdownItem
+                      v-if="row.member_role !== 'parental'"
+                      @select="rowAction(row, row.member_role === 'limited' ? 'unlimit' : 'limit')"
+                    >
+                      {{ row.member_role === 'limited' ? 'Remove limit' : 'Limit' }}
+                    </DropdownItem>
+                    <DropdownItem
+                      v-if="row.status !== 'deleting'"
+                      :tone="row.status === 'suspended' ? 'default' : 'danger'"
+                      @select="rowAction(row, row.status === 'suspended' ? 'unsuspend' : 'suspend')"
+                    >
+                      {{ row.status === 'suspended' ? 'Lift suspension' : 'Suspend' }}
+                    </DropdownItem>
+                  </template>
+                </DropdownMenu>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-if="list.isPending.value" class="flex flex-col gap-1 pt-2" aria-busy="true">
+          <div v-for="n in 8" :key="n" class="h-[58px] rounded-[16px] bg-tile" />
+        </div>
+        <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
+          <span class="font-display text-title">Nobody here</span>
+          <span class="text-body text-mute">No accounts match this search or filter.</span>
+        </div>
       </div>
-      <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-        <span class="font-display text-title">Nobody here</span>
-        <span class="text-body text-mute">No accounts match this search or filter.</span>
-      </div>
-    </div>
 
-    <div class="flex flex-wrap items-center gap-2.5">
-      <span class="flex-1 text-small text-mute">{{ footer }}</span>
-      <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="goPage(page - 1)">Previous</button>
-      <button type="button" :class="secondaryButton" :disabled="!meta?.has_more" @click="goPage(page + 1)">Next</button>
-    </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="flex-1 text-small text-mute">{{ footer }}</span>
+        <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="goPage(page - 1)">Previous</button>
+        <button type="button" :class="secondaryButton" :disabled="!meta?.has_more" @click="goPage(page + 1)">
+          Next
+        </button>
+      </div>
+    </template>
 
     <ConfirmModal
       v-if="confirming && confirmCopy"
@@ -499,5 +577,7 @@ onBeforeUnmount(() => {
       @confirm="confirmRun"
       @close="confirming = null"
     />
+    <EmailChecksModal v-if="emailChecksOpen" @close="closeEmailChecks" />
+    <FeedFiltersModal v-if="feedFiltersOpen" @close="closeFeedFilters" />
   </div>
 </template>

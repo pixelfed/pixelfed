@@ -6,6 +6,7 @@ import DropdownMenu from '@/components/DropdownMenu.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import OnboardingTemplatesModal from '@/components/admin/OnboardingTemplatesModal.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import {
   useApplication,
@@ -39,6 +40,16 @@ const NEXT_LIMIT = 5
 
 const route = useRoute()
 const router = useRouter()
+const templatesOpen = ref(route.query.templates === '1')
+
+function closeTemplates() {
+  templatesOpen.value = false
+  if (route.query.templates) {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('templates')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }
+}
 const { session } = useAdminSession()
 
 const status = computed<ApplicationStatus>({
@@ -432,16 +443,22 @@ onBeforeUnmount(() => {
         Keys
         <kbd
           class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
-          >A</kbd
-        >approve
+        >
+          A
+        </kbd>
+        approve
         <kbd
           class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
-          >Q</kbd
-        >ask
+        >
+          Q
+        </kbd>
+        ask
         <kbd
           class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
-          >R</kbd
-        >reject
+        >
+          R
+        </kbd>
+        reject
       </p>
     </div>
 
@@ -484,8 +501,7 @@ onBeforeUnmount(() => {
 
         <div class="flex items-center gap-4 sm:gap-[18px]">
           <span
-            class="flex size-16 shrink-0 items-center justify-center rounded-full font-display text-[28px] font-extrabold text-[#111113] sm:size-20 sm:text-[34px]"
-            :class="tone(current.username)"
+            class="flex size-16 shrink-0 items-center justify-center rounded-full bg-gray-300 font-display text-[28px] font-extrabold text-[#111113] sm:size-20 sm:text-[34px] dark:bg-gray-700 dark:text-gray-200"
             aria-hidden="true"
           >
             {{ initial(current.username) }}
@@ -555,9 +571,9 @@ onBeforeUnmount(() => {
 
         <form v-if="asking" class="flex flex-col gap-2.5" @submit.prevent="runAsk">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label for="onboarding-question" class="text-body font-semibold"
-              >Ask @{{ current.username }} a question</label
-            >
+            <label for="onboarding-question" class="text-body font-semibold">
+              Ask @{{ current.username }} a question
+            </label>
             <DropdownMenu v-if="templates.data.value?.length" label="Message templates" title="Templates" :width="280">
               <template #trigger="{ toggle, expanded }">
                 <button
@@ -676,8 +692,7 @@ onBeforeUnmount(() => {
               @click="select(row.id)"
             >
               <span
-                class="flex size-9 shrink-0 items-center justify-center rounded-full font-bold text-[#111113]"
-                :class="tone(row.username)"
+                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-gray-300 font-bold text-[#111113] dark:bg-gray-700 dark:text-gray-200"
                 aria-hidden="true"
               >
                 {{ initial(row.username) }}
@@ -732,14 +747,9 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <a
-          v-if="session?.is_admin"
-          href="/i/admin/curated-onboarding/templates"
-          :class="textButton"
-          class="self-start px-1"
-        >
-          Edit question templates
-        </a>
+        <button type="button" :class="textButton" class="self-start px-1" @click="templatesOpen = true">
+          Edit message templates
+        </button>
       </aside>
     </div>
 
@@ -757,5 +767,6 @@ onBeforeUnmount(() => {
     >
       <SwitchRow v-model="notify" label="Email them" hint="Let them know their application was not approved." />
     </ConfirmModal>
+    <OnboardingTemplatesModal v-if="templatesOpen" @close="closeTemplates" />
   </div>
 </template>

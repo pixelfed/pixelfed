@@ -19,10 +19,10 @@ const registrationError = ref('')
 const data = computed(() => overview.data.value ?? null)
 const today = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
 
-const COUNT_ORDER: AdminCountKey[] = ['reports', 'autospam', 'appeals', 'onboarding', 'email', 'messages']
+const COUNT_ORDER: AdminCountKey[] = ['reports', 'autospam', 'appeals', 'onboarding', 'email', 'messages', 'apps']
 
 interface QueueLink {
-  to: { name: string } | null
+  to: { name: string; query?: Record<string, string> } | null
   href: string | null
 }
 
@@ -36,9 +36,7 @@ const queueLinks = computed<Partial<Record<AdminCountKey, QueueLink>>>(() => {
       links[item.count] = item.route ? { to: { name: item.route }, href: null } : { to: null, href: item.href }
     }
   }
-  if (session.value.is_admin) {
-    links.email = { to: null, href: '/i/admin/reports/email-verifications' }
-  }
+  links.email = { to: { name: 'adminUsers', query: { email_checks: '1' } }, href: null }
   return links
 })
 
@@ -256,13 +254,9 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
             : `jobs a minute · ${formatCount(data.queues.failed)} failed this hour`
         "
       >
-        <a
-          v-if="session?.is_admin"
-          :href="session.links.horizon"
-          class="mt-auto pt-3 text-small font-semibold text-accent"
-        >
-          Open Horizon
-        </a>
+        <RouterLink :to="{ name: 'adminQueues' }" class="mt-auto pt-3 text-small font-semibold text-accent">
+          Open queues
+        </RouterLink>
       </AdminStatTile>
 
       <AdminStatTile v-if="data.storage" label="Media storage" :value="formatBytes(storageTotal)">

@@ -6,6 +6,7 @@ import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminSwitch from '@/components/admin/AdminSwitch.vue'
 import ModeratedProfilesPanel from '@/components/admin/ModeratedProfilesPanel.vue'
 import ServerBlockModal from '@/components/admin/ServerBlockModal.vue'
+import { useAdminSession } from '@/composables/useAdmin'
 import { useRefreshServer, useRetryServer, useServer, useUpdateServer } from '@/composables/useAdminFederation'
 import { getErrorMessage, getErrorStatus } from '@/lib/http'
 import type { ServerDetail } from '@/types/admin'
@@ -38,6 +39,7 @@ const FLAGS: { key: Flag; label: string; hint: string }[] = [
 ]
 
 const route = useRoute()
+const { can } = useAdminSession()
 const domain = computed(() => (typeof route.params.domain === 'string' ? route.params.domain.toLowerCase() : ''))
 
 const server = useServer(domain)
@@ -300,6 +302,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             {{ compactNumber(data.known) }}
           </span>
           <span class="text-small text-ink-soft">People from there we have seen</span>
+          <RouterLink
+            v-if="can('users.view') && data.known"
+            :to="{ name: 'adminUsers', query: { scope: 'remote', q: `server:${data.domain}` } }"
+            class="mt-auto text-small font-semibold text-accent"
+          >
+            See accounts
+          </RouterLink>
         </section>
         <section aria-label="Followed here" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
           <span class="text-small font-semibold text-mute">Followed here</span>

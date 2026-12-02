@@ -384,9 +384,9 @@ onBeforeUnmount(() => {
               ipData.value
             }}</span>
             <span class="text-body text-ink-soft">{{ ipData.body }}</span>
-            <a v-if="session?.is_admin" href="/i/admin/ip-data" :class="textButton" class="mt-auto">{{
+            <RouterLink v-if="session?.is_admin" :to="{ name: 'adminIpData' }" :class="textButton" class="mt-auto">{{
               ipData.action
-            }}</a>
+            }}</RouterLink>
           </section>
         </template>
         <template v-else>
