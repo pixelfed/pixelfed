@@ -69,7 +69,6 @@ const remote = computed<Result[]>(() => {
   if (!data || !session.value) {
     return []
   }
-  const admin = session.value.is_admin
   return [
     ...data.accounts.map((account) => ({
       id: `account-${account.id}`,
@@ -77,12 +76,11 @@ const remote = computed<Result[]>(() => {
       label: account.display_name || account.acct,
       sub: `@${account.acct}`,
       avatar: account.avatar,
-      href: !account.user_id && admin ? `/i/admin/profiles/edit/${account.id}` : undefined,
       to: account.user_id
         ? { name: 'adminUser', params: { id: account.user_id } }
-        : admin
-          ? undefined
-          : `/@${account.acct}`,
+        : account.local
+          ? `/@${account.acct}`
+          : { name: 'adminRemoteAccount', params: { id: account.id } },
     })),
     ...data.posts.map((post) => ({
       id: `post-${post.id}`,

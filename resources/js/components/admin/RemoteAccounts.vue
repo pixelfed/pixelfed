@@ -1,0 +1,242 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import { useRemoteAccounts } from '@/composables/useAdminTools'
+import { getErrorMessage } from '@/lib/http'
+import type { RemoteAccountFilter, RemoteAccountRow } from '@/types/admin'
+import { compactNumber } from '@/utils/admin'
+import { secondaryButton, textButton } from '@/utils/form'
+import { formatCount, timeAgo } from '@/utils/format'
+
+const FILTERS: { key: RemoteAccountFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'new', label: 'New this week' },
+  { key: 'reported', label: 'Reported' },
+  { key: 'rules', label: 'With profile rules' },
+  { key: 'filtered', label: 'Filtered from feeds' },
+]
+
+const route = useRoute()
+const router = useRouter()
+
+const filter = computed<RemoteAccountFilter>(() => {
+  const value = route.query.filter
+  return typeof value === 'string' && FILTERS.some((f) => f.key === value) ? (value as RemoteAccountFilter) : 'all'
+})
+const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
+const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+
+const list = useRemoteAccounts(filter, q, page)
+const search = ref(q.value)
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+const rows = computed(() => list.data.value?.data ?? [])
+const stats = computed(() => list.data.value?.stats ?? null)
+const meta = computed(() => list.data.value?.meta ?? null)
+
+const tiles = computed(() => {
+  const s = stats.value
+  if (!s) {
+    return []
+  }
+  return [
+    { label: 'Remote accounts', value: compactNumber(s.total), filter: 'all' as const, dark: true },
+    { label: 'New this week', value: compactNumber(s.new), filter: 'new' as const, dark: false },
+    { label: 'With open reports', value: compactNumber(s.reported), filter: 'reported' as const, dark: false },
+    { label: 'With profile rules', value: compactNumber(s.rules), filter: 'rules' as const, dark: false },
+    { label: 'Filtered from feeds', value: compactNumber(s.filtered), filter: 'filtered' as const, dark: false },
+  ]
+})
+
+function setQuery(patch: Record<string, string | null>) {
+  const query: Record<string, string> = {}
+  for (const [key, value] of Object.entries({ ...route.query, ...patch })) {
+    if (typeof value === 'string' && value !== '') {
+      query[key] = value
+    }
+  }
+  router.replace({ query })
+}
+
+function pickFilter(key: RemoteAccountFilter) {
+  setQuery({ filter: key === 'all' ? null : key, page: null })
+}
+
+function flags(row: RemoteAccountRow): string[] {
+  const out: string[] = []
+  if (row.rule?.sensitive) {
+    out.push('Sensitive')
+  }
+  if (row.rule?.unlisted) {
+    out.push('Hidden from feeds')
+  }
+  if (row.feed_hidden) {
+    out.push('Filtered')
+  }
+  if (row.open_reports) {
+    out.push(row.open_reports === 1 ? '1 report' : `${formatCount(row.open_reports)} reports`)
+  }
+  return out
+}
+
+watch(search, (value) => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => setQuery({ q: value.trim() || null, page: null }), 400)
+})
+
+watch(q, (value) => {
+  if (value !== search.value.trim()) {
+    search.value = value
+  }
+})
+
+onBeforeUnmount(() => clearTimeout(searchTimer))
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]" :aria-busy="!stats">
+      <template v-if="stats">
+        <button
+          v-for="tile in tiles"
+          :key="tile.label"
+          type="button"
+          class="flex flex-col gap-1.5 rounded-[28px] px-[22px] py-5 text-left"
+          :class="tile.dark ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'"
+          @click="pickFilter(tile.filter)"
+        >
+          <span class="text-small font-semibold opacity-75">{{ tile.label }}</span>
+          <span class="font-display text-[32px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
+            {{ tile.value }}
+          </span>
+        </button>
+      </template>
+      <template v-else>
+        <div v-for="n in 5" :key="n" class="h-[92px] rounded-[28px] bg-tile" />
+      </template>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <label
+        class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[360px]"
+      >
+        <AppIcon name="search-outline" :size="18" />
+        <span class="sr-only">Search remote accounts</span>
+        <input
+          v-model="search"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="name@server, server or profile link"
+          class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
+        />
+      </label>
+      <div role="group" aria-label="Filter remote accounts" class="flex flex-1 flex-wrap gap-1.5">
+        <button
+          v-for="f in FILTERS"
+          :key="f.key"
+          type="button"
+          :aria-pressed="filter === f.key"
+          class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
+          :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+          @click="pickFilter(f.key)"
+        >
+          {{ f.label }}
+        </button>
+      </div>
+      <span class="text-small text-mute">Newest first</span>
+    </div>
+
+    <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
+      <p class="text-body-lg font-semibold">Remote accounts could not be loaded.</p>
+      <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
+      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+    </div>
+
+    <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
+      <table class="w-full min-w-[860px] border-collapse text-body">
+        <thead>
+          <tr class="text-left text-caption font-semibold text-mute">
+            <th class="border-b border-line px-2 py-3">Account</th>
+            <th class="border-b border-line px-2 py-3">Server</th>
+            <th class="border-b border-line px-2 py-3 text-right">Posts here</th>
+            <th class="border-b border-line px-2 py-3 text-right">Followers</th>
+            <th class="border-b border-line px-2 py-3">First seen</th>
+            <th class="border-b border-line px-2 py-3">Moderation</th>
+          </tr>
+        </thead>
+        <tbody v-if="!list.isPending.value">
+          <tr v-for="row in rows" :key="row.id">
+            <td class="border-b border-line px-2 py-2.5">
+              <RouterLink :to="{ name: 'adminRemoteAccount', params: { id: row.id } }" class="flex items-center gap-3">
+                <Avatar :src="row.avatar" :name="row.acct" :size="36" />
+                <span class="flex min-w-0 flex-col leading-tight">
+                  <span class="max-w-[260px] truncate font-semibold">{{ row.display_name || row.acct }}</span>
+                  <span class="max-w-[260px] truncate text-small text-mute">@{{ row.acct }}</span>
+                </span>
+              </RouterLink>
+            </td>
+            <td class="border-b border-line px-2 py-2.5 text-ink-soft">
+              <RouterLink
+                :to="{ name: 'adminServer', params: { domain: row.domain } }"
+                class="hover:underline"
+                :aria-label="`Server ${row.domain}`"
+              >
+                {{ row.domain }}
+              </RouterLink>
+            </td>
+            <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ compactNumber(row.posts) }}</td>
+            <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ compactNumber(row.followers) }}</td>
+            <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
+              {{ timeAgo(row.first_seen_at) }}
+            </td>
+            <td class="border-b border-line px-2 py-2.5">
+              <span v-if="flags(row).length" class="flex flex-wrap gap-1">
+                <span
+                  v-for="flag in flags(row)"
+                  :key="flag"
+                  class="rounded-full bg-tile px-2 text-caption leading-6 font-semibold whitespace-nowrap"
+                  :class="flag.includes('report') ? 'text-like' : 'text-ink-soft'"
+                >
+                  {{ flag }}
+                </span>
+              </span>
+              <span v-else class="text-mute">None</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div v-if="list.isPending.value" class="flex flex-col gap-1 pt-2" aria-busy="true">
+        <div v-for="n in 8" :key="n" class="h-[58px] rounded-[16px] bg-tile" />
+      </div>
+      <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
+        <span class="font-display text-title">Nobody here</span>
+        <span class="text-body text-mute">
+          {{ q ? 'No remote accounts match this search.' : 'No remote accounts match this filter.' }}
+        </span>
+      </div>
+    </div>
+
+    <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
+      <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+      <button
+        type="button"
+        :class="secondaryButton"
+        :disabled="page <= 1"
+        @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
+      >
+        Previous
+      </button>
+      <button
+        type="button"
+        :class="secondaryButton"
+        :disabled="!meta?.has_more"
+        @click="setQuery({ page: String(page + 1) })"
+      >
+        Next
+      </button>
+    </div>
+  </div>
+</template>

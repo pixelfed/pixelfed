@@ -53,6 +53,8 @@ const message = computed(() => {
       return 'reacted to your story.'
     case 'story:comment':
       return 'replied to your story.'
+    case 'newsroom':
+      return props.entry.newsroom ? `posted an announcement: ${props.entry.newsroom.title}` : 'posted an announcement.'
     default:
       return 'sent you a notification.'
   }
@@ -108,6 +110,14 @@ const parts = computed<Part[]>(() => {
     >
       Open
     </RouterLink>
+
+    <a
+      v-else-if="entry.type === 'newsroom' && entry.newsroom"
+      :href="entry.newsroom.url"
+      class="flex min-h-touch shrink-0 items-center pl-2 text-small font-semibold text-accent"
+    >
+      Read
+    </a>
 
     <PostLink
       v-else-if="entry.status"
