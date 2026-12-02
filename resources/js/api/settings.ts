@@ -99,7 +99,11 @@ export function updatePrivacySettings(patch: PrivacyPatch): Promise<PrivacySetti
   return putJson<PrivacySettings>(`${BASE}/privacy`, patch)
 }
 
-export function makeAccountPrivate(input: { mode: PrivateMode; duration?: number }): Promise<PrivacySettings> {
+export function makeAccountPrivate(input: {
+  mode: PrivateMode
+  duration?: number
+  password: string
+}): Promise<PrivacySettings> {
   return postJson<PrivacySettings>(`${BASE}/privacy/private`, input)
 }
 
@@ -203,8 +207,12 @@ export function startMigration(input: { acct: string; password: string }): Promi
   return postJson<MigrationSettings>(`${BASE}/migration`, input)
 }
 
-export async function downloadExport(type: ExportType): Promise<{ blob: Blob; filename: string }> {
-  const res = await http.post<Blob>(`${BASE}/export/${type}`, undefined, { responseType: 'blob', timeout: 0 })
+export async function downloadExport(input: {
+  type: ExportType
+  password: string
+}): Promise<{ blob: Blob; filename: string }> {
+  const { type, password } = input
+  const res = await http.post<Blob>(`${BASE}/export/${type}`, { password }, { responseType: 'blob', timeout: 0 })
   const disposition = String(res.headers['content-disposition'] ?? '')
   const match = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)
   return {
