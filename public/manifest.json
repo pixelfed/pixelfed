@@ -3,23 +3,23 @@
   "short_name": "Pixelfed",
   "start_url": "/?source=pwa",
   "display": "standalone",
-  "background_color": "#f5f8fa",
+  "background_color": "#ffffff",
   "description": "Federated Image Sharing",
   "categories": ["social", "photo"],
   "shortcuts": [
     {
       "name": "Notifications",
-      "url": "/account/activity",
+      "url": "/notifications",
       "description": "Keep up with your interactions"
     },
     {
-      "name": "Direct Messages",
-      "url": "/account/direct",
+      "name": "Messages",
+      "url": "/messages",
       "description": "Communicate directly with people"
     },
     {
-      "name": "Discover",
-      "url": "/discover",
+      "name": "Search",
+      "url": "/search",
       "description": "Find new posts and profiles"
     },
     {
