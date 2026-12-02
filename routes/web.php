@@ -41,7 +41,6 @@ use App\Http\Controllers\ProfileMigrationController;
 use App\Http\Controllers\RemoteAuthController;
 use App\Http\Controllers\RemoteOidcController;
 use App\Http\Controllers\ReportController;
-use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SpaController;
