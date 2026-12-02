@@ -62,6 +62,7 @@ use App\Http\Controllers\Api\V1Dot2\Settings\ExportController as SettingsExportC
 use App\Http\Controllers\Api\V1Dot2\Settings\MediaController as SettingsMediaController;
 use App\Http\Controllers\Api\V1Dot2\Settings\MigrationController as SettingsMigrationController;
 use App\Http\Controllers\Api\V1Dot2\Settings\NotificationsController as SettingsNotificationsController;
+use App\Http\Controllers\Api\V1Dot2\Settings\ParentalControlsController as SettingsParentalControlsController;
 use App\Http\Controllers\Api\V1Dot2\Settings\PasswordController as SettingsPasswordController;
 use App\Http\Controllers\Api\V1Dot2\Settings\PortfolioController as SettingsPortfolioController;
 use App\Http\Controllers\Api\V1Dot2\Settings\PrivacyController as SettingsPrivacyController;
@@ -722,6 +723,13 @@ Route::prefix('api')->group(function () use ($middleware) {
 
             Route::get('migration', [SettingsMigrationController::class, 'show']);
             Route::post('migration', [SettingsMigrationController::class, 'store'])->middleware('throttle:5,60');
+
+            Route::get('parental-controls', [SettingsParentalControlsController::class, 'index']);
+            Route::post('parental-controls', [SettingsParentalControlsController::class, 'store'])->middleware('throttle:10,60');
+            Route::get('parental-controls/{id}', [SettingsParentalControlsController::class, 'show'])->whereNumber('id');
+            Route::put('parental-controls/{id}', [SettingsParentalControlsController::class, 'update'])->whereNumber('id')->middleware('throttle:30,10');
+            Route::delete('parental-controls/{id}/invite', [SettingsParentalControlsController::class, 'cancelInvite'])->whereNumber('id');
+            Route::post('parental-controls/{id}/stop', [SettingsParentalControlsController::class, 'stopManaging'])->whereNumber('id')->middleware('throttle:10,60');
 
             Route::post('export/{type}', [SettingsExportController::class, 'download'])
                 ->whereIn('type', SettingsExportController::TYPES)
