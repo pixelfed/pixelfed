@@ -17,7 +17,6 @@ use App\Http\Controllers\DiscoverController;
 use App\Http\Controllers\FederationController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\Groups\GroupsTopicController;
-use App\Http\Controllers\InstallController;
 use App\Http\Controllers\InternalApiController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MobileController;
@@ -370,14 +369,6 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('{username}/stamps/{id}', [FederationController::class, 'userFeatureAuthorization'])->where('id', '[0-9]+');
         Route::get('{username}/quote_authorizations/{id}', [FederationController::class, 'userQuoteAuthorization'])->where('id', '[0-9]+');
         Route::get('{username}', [ProfileController::class, 'permalinkRedirect']);
-    });
-
-    Route::prefix('installer')->group(function () {
-        Route::get('api/requirements', [InstallController::class, 'getRequirements'])->withoutMiddleware(['web']);
-        Route::post('precheck/database', [InstallController::class, 'precheckDatabase'])->withoutMiddleware(['web']);
-        Route::post('store', [InstallController::class, 'store'])->withoutMiddleware(['web']);
-        Route::get('/', [InstallController::class, 'index'])->withoutMiddleware(['web']);
-        Route::get('/{q}', [InstallController::class, 'index'])->withoutMiddleware(['web'])->where('q', '.*');
     });
 
     Route::prefix('e')->group(function () {
