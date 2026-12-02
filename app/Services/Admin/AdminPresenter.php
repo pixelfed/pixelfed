@@ -3,11 +3,15 @@
 namespace App\Services\Admin;
 
 use App\Models\Profile;
+use App\Models\RegistrationBlock;
 use App\Models\User;
 use App\Services\AccountService;
 use App\Services\IpDataService;
+use App\Services\RegistrationBlockService;
 use App\Services\StatusService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 class AdminPresenter
 {
@@ -156,5 +160,64 @@ class AdminPresenter
         $tld = str_contains($domain, '.') ? substr($domain, strrpos($domain, '.')) : '';
 
         return $local.'@••••'.$tld;
+    }
+
+    public static function signupRules(array $rules): array
+    {
+        if (! $rules) {
+            return [];
+        }
+
+        $collection = collect($rules);
+        $labels = [
+            'asn' => IpDataService::asnLabels($collection->where('type', 'asn')->pluck('pattern')->all()),
+            'country' => IpDataService::countryLabels($collection->where('type', 'country')->pluck('pattern')->all()),
+        ];
+        $week = self::ruleWeekHits($collection->pluck('id')->all());
+        $creators = User::query()->whereIn('id', $collection->pluck('created_by')->filter()->unique())->pluck('username', 'id');
+
+        return $collection->map(fn (RegistrationBlock $rule) => [
+            'id' => (string) $rule->id,
+            'type' => $rule->type,
+            'match_type' => $rule->match_type,
+            'pattern' => $rule->pattern,
+            'label' => match ($rule->type) {
+                'asn' => $labels['asn'][(int) $rule->pattern] ?? null,
+                'country' => $labels['country'][strtoupper($rule->pattern)] ?? null,
+                default => null,
+            },
+            'note' => $rule->note,
+            'status' => $rule->status(),
+            'is_active' => (bool) $rule->is_active,
+            'block_logins' => (bool) $rule->block_logins,
+            'can_block_logins' => in_array($rule->type, RegistrationBlockService::LOGIN_TYPES, true),
+            'expires_at' => $rule->expires_at?->toJSON(),
+            'hits' => (int) $rule->hits,
+            'hits_week' => (int) ($week[$rule->id] ?? 0),
+            'last_hit_at' => $rule->last_hit_at?->toJSON(),
+            'created_by' => $rule->created_by ? ($creators[$rule->created_by] ?? null) : null,
+            'created_at' => $rule->created_at?->toJSON(),
+        ])->values()->all();
+    }
+
+    public static function ruleWeekHits(array $ids): array
+    {
+        if (! $ids) {
+            return [];
+        }
+
+        try {
+            return DB::table('registration_block_daily')
+                ->whereIn('registration_block_id', $ids)
+                ->where('day', '>=', now()->subDays(6)->toDateString())
+                ->where('is_login', false)
+                ->selectRaw('registration_block_id, sum(hits) as total')
+                ->groupBy('registration_block_id')
+                ->pluck('total', 'registration_block_id')
+                ->map(fn ($v) => (int) $v)
+                ->all();
+        } catch (Throwable) {
+            return [];
+        }
     }
 }
