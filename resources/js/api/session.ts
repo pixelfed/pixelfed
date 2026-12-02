@@ -1,9 +1,13 @@
 import { isAxiosError } from 'axios'
+import { appConfig } from '@/lib/config'
 import { getJson, http } from '@/lib/http'
 import type { Account } from '@/types/pixelfed'
 import { keys } from './keys'
 
 export async function fetchSession(): Promise<Account | null> {
+  if (appConfig.guest) {
+    return null
+  }
   try {
     return await getJson<Account>('/api/v1/accounts/verify_credentials?_pe=1', { skipAuthRedirect: true })
   } catch (error) {

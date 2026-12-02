@@ -1,3 +1,4 @@
+import { appConfig } from '@/lib/config'
 import { getJson, postJson } from '@/lib/http'
 import { getPaginated, type Paginated } from '@/lib/pagination'
 import type { Account, Relationship, Status } from '@/types/pixelfed'
@@ -18,7 +19,8 @@ export function lookupAccount(acct: string): Promise<Account> {
 export function fetchAccountStatuses(id: string, feed: AccountFeed, maxId: string | null): Promise<Paginated<Status>> {
   const filter = feed === 'shares' ? 'only_reposts=1' : 'only_media=1&exclude_replies=1'
   const cursor = maxId ? `&max_id=${encodeURIComponent(maxId)}` : ''
-  return getPaginated<Status>(`/api/v1/accounts/${id}/statuses?_pe=1&${filter}&limit=21${cursor}`, {
+  const base = appConfig.guest ? `/api/v1.2/public/accounts/${id}/statuses` : `/api/v1/accounts/${id}/statuses`
+  return getPaginated<Status>(`${base}?_pe=1&${filter}&limit=21${cursor}`, {
     skipAuthRedirect: true,
   })
 }

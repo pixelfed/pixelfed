@@ -1,7 +1,7 @@
 import { getJson, postJson } from '@/lib/http'
 import type { Announcement, Instance, Status } from '@/types/pixelfed'
 
-export const LANDING_POSTS_PATH = '/api/v1/timelines/public?local=1&limit=6&_pe=1'
+export const LANDING_POSTS_PATH = '/api/v1.2/public/landing'
 
 export function fetchInstance(): Promise<Instance> {
   return getJson<Instance>('/api/v1/instance', { skipAuthRedirect: true })

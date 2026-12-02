@@ -1,9 +1,11 @@
+import { appConfig } from '@/lib/config'
 import { getJson, postJson } from '@/lib/http'
 import { getPaginated, type Paginated } from '@/lib/pagination'
 import type { Status, Tag } from '@/types/pixelfed'
 
 export function fetchTag(name: string): Promise<Tag> {
-  return getJson<Tag>(`/api/v1/tags/${encodeURIComponent(name)}?_pe=1`)
+  const base = appConfig.guest ? '/api/v1.2/public/tags' : '/api/v1/tags'
+  return getJson<Tag>(`${base}/${encodeURIComponent(name)}?_pe=1`, { skipAuthRedirect: true })
 }
 
 export function followTag(name: string): Promise<unknown> {
@@ -15,7 +17,8 @@ export function unfollowTag(name: string): Promise<unknown> {
 }
 
 export function fetchTagTimeline(name: string, pageUrl: string | null): Promise<Paginated<Status>> {
-  return getPaginated<Status>(
-    pageUrl ?? `/api/v1/timelines/tag/${encodeURIComponent(name)}?_pe=1&only_media=1&limit=24`,
-  )
+  const first = appConfig.guest
+    ? `/api/v1.2/public/tags/${encodeURIComponent(name)}/statuses?_pe=1&limit=24`
+    : `/api/v1/timelines/tag/${encodeURIComponent(name)}?_pe=1&only_media=1&limit=24`
+  return getPaginated<Status>(pageUrl ?? first, { skipAuthRedirect: true })
 }

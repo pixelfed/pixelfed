@@ -1,3 +1,4 @@
+import { appConfig } from '@/lib/config'
 import { getJson, postJson, putJson } from '@/lib/http'
 import type { Status, StatusContext, StatusRevision } from '@/types/pixelfed'
 
@@ -26,12 +27,16 @@ export const unreblog = (id: string) => action(id, 'unreblog')
 export const bookmark = (id: string) => action(id, 'bookmark')
 export const unbookmark = (id: string) => action(id, 'unbookmark')
 
+function statusBase(id: string): string {
+  return appConfig.guest ? `/api/v1.2/public/statuses/${id}` : `/api/v1/statuses/${id}`
+}
+
 export function fetchStatus(id: string): Promise<Status> {
-  return getJson<Status>(`/api/v1/statuses/${id}?_pe=1`, { skipAuthRedirect: true })
+  return getJson<Status>(`${statusBase(id)}?_pe=1`, { skipAuthRedirect: true })
 }
 
 export function fetchContext(id: string): Promise<StatusContext> {
-  return getJson<StatusContext>(`/api/v1/statuses/${id}/context?_pe=1`, { skipAuthRedirect: true })
+  return getJson<StatusContext>(`${statusBase(id)}/context?_pe=1`, { skipAuthRedirect: true })
 }
 
 export function postReply(id: string, status: string): Promise<Status> {
