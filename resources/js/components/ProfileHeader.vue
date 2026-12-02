@@ -8,6 +8,7 @@ import IconButton from '@/components/IconButton.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import RichText from '@/components/RichText.vue'
 import { usePortfolioLink } from '@/composables/usePortfolio'
+import { appConfig } from '@/lib/config'
 import type { Account } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
 
@@ -25,6 +26,7 @@ const props = withDefaults(
   },
 )
 
+const guest = appConfig.guest
 const menuOpen = ref(false)
 const portfolio = usePortfolioLink(() => props.account)
 const followList = ref<FollowListKind | null>(null)
@@ -35,9 +37,9 @@ const stats = computed<{ label: string; value: number; list: FollowListKind | nu
   {
     label: props.account.followers_count === 1 ? 'follower' : 'followers',
     value: props.account.followers_count,
-    list: 'followers',
+    list: guest ? null : 'followers',
   },
-  { label: 'following', value: props.account.following_count, list: 'following' },
+  { label: 'following', value: props.account.following_count, list: guest ? null : 'following' },
 ])
 
 const secondary =
@@ -56,7 +58,7 @@ const secondary =
         <RouterLink v-if="isSelf" to="/settings" :class="secondary">Edit profile</RouterLink>
         <template v-else-if="canFollow">
           <FollowButton :account="account" variant="pill" />
-          <RouterLink to="/messages" :class="secondary">Message</RouterLink>
+          <RouterLink v-if="!guest" to="/messages" :class="secondary">Message</RouterLink>
         </template>
         <a v-if="portfolio.data.value" :href="portfolio.data.value" :class="secondary">Portfolio</a>
         <div class="relative">
@@ -134,7 +136,7 @@ const secondary =
       <RouterLink v-if="isSelf" to="/settings" :class="secondary">Edit profile</RouterLink>
       <template v-else-if="canFollow">
         <FollowButton :account="account" variant="pill" />
-        <RouterLink to="/messages" :class="secondary">Message</RouterLink>
+        <RouterLink v-if="!guest" to="/messages" :class="secondary">Message</RouterLink>
       </template>
       <a v-if="portfolio.data.value" :href="portfolio.data.value" :class="secondary">Portfolio</a>
       <div class="relative">

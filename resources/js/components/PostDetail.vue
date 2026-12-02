@@ -11,6 +11,7 @@ import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
 import { useSession } from '@/composables/useSession'
 import { useReply, useStatusContext } from '@/composables/useStatus'
+import { loginHereUrl, requireSignIn } from '@/lib/auth'
 import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
@@ -47,6 +48,9 @@ function repliesTo(id: string): Status[] {
 }
 
 async function focusComposer(comment: Status | null = null) {
+  if (!requireSignIn()) {
+    return
+  }
   target.value = comment
   await nextTick()
   input.value?.focus()
@@ -95,7 +99,7 @@ defineExpose({ focusComposer })
           <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ status.account.acct }}</RouterLink>
           <span v-if="place" class="truncate text-caption text-mute">{{ place }}</span>
         </div>
-        <FollowButton v-if="user && !isSelf" :account="status.account" variant="text" class="px-2" />
+        <FollowButton v-if="!isSelf" :account="status.account" variant="text" class="px-2" />
         <PostMenu :status="status" />
       </header>
 
@@ -182,6 +186,15 @@ defineExpose({ focusComposer })
           </button>
         </div>
       </form>
+
+      <p
+        v-else
+        class="flex h-[60px] shrink-0 items-center border-t border-line text-[15px] text-mute"
+        :class="variant === 'split' ? 'px-4' : ''"
+      >
+        <a :href="loginHereUrl()" class="mr-1 font-semibold text-accent">Log in</a>
+        to like or comment.
+      </p>
     </div>
   </div>
 </template>

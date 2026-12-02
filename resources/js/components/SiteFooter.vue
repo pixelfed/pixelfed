@@ -6,6 +6,7 @@ const { config } = useSiteConfig()
 
 const links = computed(() => [
   { name: 'about', label: 'About' },
+  { name: 'newsroom', label: 'Newsroom' },
   { name: 'terms', label: 'Terms of use' },
   { name: 'privacy', label: 'Privacy policy' },
   { name: 'communityGuidelines', label: 'Community guidelines' },
