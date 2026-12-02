@@ -50,6 +50,7 @@ use App\Http\Controllers\StoryController;
 use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\UserEmailForgotController;
 use App\Http\Controllers\UserInviteController;
+use App\Http\Controllers\WebUiController;
 use App\Http\Middleware\OauthHeldClient;
 use Illuminate\Support\Facades\Route;
 use Laravel\Passport\Http\Controllers\AuthorizationController;
@@ -62,6 +63,14 @@ use Spatie\Honeypot\ProtectAgainstSpam;
 Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->group(function () {
     Route::get('/', [SiteController::class, 'home'])->name('timeline.personal');
     Route::redirect('/home', '/')->name('home');
+    Route::get('tags/{name}', [WebUiController::class, 'tag']);
+    Route::middleware('auth')->group(function () {
+        Route::get('search', [WebUiController::class, 'show']);
+        Route::get('compose', [WebUiController::class, 'show']);
+        Route::get('notifications', [WebUiController::class, 'show']);
+        Route::get('messages/{id?}', [WebUiController::class, 'show'])->whereNumber('id');
+        Route::get('bookmarks', [WebUiController::class, 'show']);
+    });
     Route::get('web/directory', [LandingController::class, 'directoryRedirect']);
     Route::get('web/explore', [LandingController::class, 'exploreRedirect']);
     Route::get('authorize_interaction', [AuthorizeInteractionController::class, 'get']);
@@ -193,7 +202,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
 
     Route::prefix('i')->group(function () {
         Route::redirect('/', '/');
-        Route::get('compose', [StatusController::class, 'compose'])->name('compose');
+        Route::get('compose', [WebUiController::class, 'redirect'])->defaults('to', '/compose')->name('compose');
         Route::post('comment', [CommentController::class, 'store']);
         Route::post('delete', [StatusController::class, 'delete']);
         Route::post('mute', [AccountController::class, 'mute']);
@@ -213,7 +222,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('auth/sudo', [AccountController::class, 'confirmPassword'])->name('password.confirm');
         Route::post('auth/sudo', [AccountController::class, 'confirmPasswordStore'])->middleware('throttle:5,1');
 
-        Route::get('results', [SearchController::class, 'results']);
+        Route::get('results', [WebUiController::class, 'searchResults']);
         Route::post('visibility', [StatusController::class, 'toggleVisibility']);
 
         Route::post('metro/dark-mode', [SettingsController::class, 'metroDarkMode']);
@@ -272,10 +281,10 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
 
     Route::prefix('account')->group(function () {
         Route::redirect('/', '/');
-        Route::get('direct', [AccountController::class, 'direct']);
-        Route::get('direct/t/{id}', [AccountController::class, 'directMessage']);
-        Route::get('activity', [AccountController::class, 'notifications'])->name('notifications');
-        Route::get('follow-requests', [AccountController::class, 'followRequests'])->name('follow-requests');
+        Route::get('direct', [WebUiController::class, 'redirect'])->defaults('to', '/messages');
+        Route::get('direct/t/{id}', [WebUiController::class, 'directThread'])->middleware('auth');
+        Route::get('activity', [WebUiController::class, 'redirect'])->defaults('to', '/notifications')->name('notifications');
+        Route::get('follow-requests', [WebUiController::class, 'followRequests'])->name('follow-requests');
         Route::post('follow-requests', [AccountController::class, 'followRequestHandle']);
         Route::get('follow-requests.json', [AccountController::class, 'followRequestsJson']);
         Route::get('portfolio/{username}.json', [PortfolioController::class, 'getApFeed']);
@@ -283,33 +292,59 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     });
 
     Route::prefix('settings')->group(function () {
-        Route::redirect('/', '/settings/home');
-        Route::get('home', [SettingsController::class, 'home'])
-            ->name('settings');
+        Route::middleware('auth')->group(function () {
+            Route::get('/', [WebUiController::class, 'show'])->name('settings');
+            Route::get('email', [WebUiController::class, 'show'])->name('settings.email');
+            Route::get('password', [WebUiController::class, 'show'])->name('settings.password');
+            Route::get('privacy', [WebUiController::class, 'show'])->name('settings.privacy');
+            Route::get('privacy/muted', [WebUiController::class, 'show']);
+            Route::get('privacy/blocked', [WebUiController::class, 'show']);
+            Route::get('privacy/domains', [WebUiController::class, 'show']);
+            Route::get('privacy/featured', [WebUiController::class, 'show']);
+            Route::get('privacy/quotes', [WebUiController::class, 'show'])->name('settings.privacy.quotes');
+            Route::get('security', [WebUiController::class, 'show'])->name('settings.security');
+            Route::get('security/two-factor', [WebUiController::class, 'show']);
+            Route::get('notifications', [WebUiController::class, 'show'])->name('settings.notifications');
+            Route::get('media', [WebUiController::class, 'show'])->name('settings.media');
+            Route::get('portfolio', [WebUiController::class, 'show']);
+            Route::get('filters', [WebUiController::class, 'show'])->name('settings.filters');
+            Route::get('timeline', [WebUiController::class, 'show'])->name('settings.timeline');
+            Route::get('relationships', [WebUiController::class, 'show'])->name('settings.relationships');
+            Route::get('accessibility', [WebUiController::class, 'show'])->name('settings.accessibility');
+            Route::get('applications', [WebUiController::class, 'show'])->name('settings.applications');
+            Route::get('import', [WebUiController::class, 'show'])->name('settings.import');
+            Route::get('data-export', [WebUiController::class, 'show'])->name('settings.dataexport');
+            Route::get('aliases', [WebUiController::class, 'show']);
+            Route::get('migration', [WebUiController::class, 'show']);
+        });
+
+        Route::get('home', [WebUiController::class, 'redirect'])->defaults('to', '/settings');
+        Route::get('avatar', [WebUiController::class, 'redirect'])->defaults('to', '/settings')->name('settings.avatar');
+        Route::get('privacy/muted-users', [WebUiController::class, 'redirect'])->defaults('to', '/settings/privacy/muted')->name('settings.privacy.muted-users');
+        Route::get('privacy/blocked-users', [WebUiController::class, 'redirect'])->defaults('to', '/settings/privacy/blocked')->name('settings.privacy.blocked-users');
+        Route::get('privacy/domain-blocks', [WebUiController::class, 'redirect'])->defaults('to', '/settings/privacy/domains')->name('settings.privacy.domain-blocks');
+        Route::get('privacy/blocked-instances', [WebUiController::class, 'redirect'])->defaults('to', '/settings/privacy/domains')->name('settings.privacy.blocked-instances');
+        Route::get('privacy/blocked-keywords', [WebUiController::class, 'redirect'])->defaults('to', '/settings/filters')->name('settings.privacy.blocked-keywords');
+        Route::get('privacy/featured-collections', [WebUiController::class, 'redirect'])->defaults('to', '/settings/privacy/featured')->name('settings.privacy.featured-collections');
+        Route::get('security/2fa/setup', [WebUiController::class, 'redirect'])->defaults('to', '/settings/security/two-factor')->name('settings.security.2fa.setup');
+        Route::get('security/2fa/edit', [WebUiController::class, 'redirect'])->defaults('to', '/settings/security/two-factor')->name('settings.security.2fa.edit');
+        Route::get('security/2fa/recovery-codes', [WebUiController::class, 'redirect'])->defaults('to', '/settings/security/two-factor')->name('settings.security.2fa.recovery');
+        Route::get('relationships/home', [WebUiController::class, 'redirect'])->defaults('to', '/settings/relationships');
+        Route::get('account/aliases/manage', [WebUiController::class, 'redirect'])->defaults('to', '/settings/aliases');
+        Route::get('account/migration/manage', [WebUiController::class, 'redirect'])->defaults('to', '/settings/migration');
+
         Route::post('home', [SettingsController::class, 'homeUpdate']);
-        Route::get('avatar', [SettingsController::class, 'avatar'])->name('settings.avatar');
         Route::post('avatar', [AvatarController::class, 'store']);
         Route::delete('avatar', [AvatarController::class, 'deleteAvatar']);
-        Route::get('password', [SettingsController::class, 'password'])->name('settings.password')->middleware('dangerzone');
         Route::post('password', [SettingsController::class, 'passwordUpdate'])->middleware('dangerzone');
-        Route::get('email', [SettingsController::class, 'email'])->name('settings.email')->middleware('dangerzone');
         Route::post('email', [SettingsController::class, 'emailUpdate'])->middleware(['dangerzone', 'throttle:3,10']);
         Route::post('email/resend', [SettingsController::class, 'emailVerificationResend'])->name('settings.email.resend')->middleware(['dangerzone', 'throttle:3,10']);
-        Route::get('notifications', [SettingsController::class, 'notifications'])->name('settings.notifications');
-        Route::get('privacy', [SettingsController::class, 'privacy'])->name('settings.privacy');
         Route::post('privacy', [SettingsController::class, 'privacyStore']);
-        Route::get('privacy/muted-users', [SettingsController::class, 'mutedUsers'])->name('settings.privacy.muted-users');
         Route::post('privacy/muted-users', [SettingsController::class, 'mutedUsersUpdate']);
-        Route::get('privacy/blocked-users', [SettingsController::class, 'blockedUsers'])->name('settings.privacy.blocked-users');
         Route::post('privacy/blocked-users', [SettingsController::class, 'blockedUsersUpdate']);
-        Route::get('privacy/domain-blocks', [SettingsController::class, 'domainBlocks'])->name('settings.privacy.domain-blocks');
-        Route::get('privacy/blocked-instances', [SettingsController::class, 'blockedInstances'])->name('settings.privacy.blocked-instances');
         Route::post('privacy/blocked-instances', [SettingsController::class, 'blockedInstanceStore']);
         Route::post('privacy/blocked-instances/unblock', [SettingsController::class, 'blockedInstanceUnblock'])->name('settings.privacy.blocked-instances.unblock');
-        Route::get('privacy/blocked-keywords', [SettingsController::class, 'blockedKeywords'])->name('settings.privacy.blocked-keywords');
-        Route::get('privacy/featured-collections', [SettingsController::class, 'featuredCollections'])->name('settings.privacy.featured-collections');
         Route::post('privacy/featured-collections', [SettingsController::class, 'featuredCollectionsRemove']);
-        Route::get('privacy/quotes', [SettingsController::class, 'quotes'])->name('settings.privacy.quotes');
         Route::post('privacy/quotes', [SettingsController::class, 'quotesRevoke']);
         Route::post('privacy/account', [SettingsController::class, 'privateAccountOptions'])->name('settings.privacy.account')->middleware('dangerzone');
         Route::prefix('remove')->middleware('dangerzone')->group(function () {
@@ -320,34 +355,9 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         });
 
         Route::prefix('security')->middleware('dangerzone')->group(function () {
-            Route::get(
-                '/',
-                [SettingsController::class, 'security']
-            )->name('settings.security');
-            Route::get(
-                '2fa/setup',
-                [SettingsController::class, 'securityTwoFactorSetup']
-            )->name('settings.security.2fa.setup');
-            Route::post(
-                '2fa/setup',
-                [SettingsController::class, 'securityTwoFactorSetupStore']
-            );
-            Route::get(
-                '2fa/edit',
-                [SettingsController::class, 'securityTwoFactorEdit']
-            )->name('settings.security.2fa.edit');
-            Route::post(
-                '2fa/edit',
-                [SettingsController::class, 'securityTwoFactorUpdate']
-            );
-            Route::get(
-                '2fa/recovery-codes',
-                [SettingsController::class, 'securityTwoFactorRecoveryCodes']
-            )->name('settings.security.2fa.recovery');
-            Route::post(
-                '2fa/recovery-codes',
-                [SettingsController::class, 'securityTwoFactorRecoveryCodesRegenerate']
-            );
+            Route::post('2fa/setup', [SettingsController::class, 'securityTwoFactorSetupStore']);
+            Route::post('2fa/edit', [SettingsController::class, 'securityTwoFactorUpdate']);
+            Route::post('2fa/recovery-codes', [SettingsController::class, 'securityTwoFactorRecoveryCodesRegenerate']);
         });
 
         Route::get('parental-controls', [ParentalControlsController::class, 'index'])->name('settings.parental-controls')->middleware('dangerzone');
@@ -360,8 +370,6 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('parental-controls/manage/{id}/stop-managing', [ParentalControlsController::class, 'stopManaging'])->name('settings.pc.stop-managing')->middleware('dangerzone');
         Route::post('parental-controls/manage/{id}/stop-managing', [ParentalControlsController::class, 'stopManagingHandle'])->middleware('dangerzone');
 
-        Route::get('applications', [SettingsController::class, 'applications'])->name('settings.applications')->middleware('dangerzone');
-        Route::get('data-export', [SettingsController::class, 'dataExport'])->name('settings.dataexport')->middleware('dangerzone');
         Route::post('data-export/following', [SettingsController::class, 'exportFollowing'])->middleware('dangerzone');
         Route::post('data-export/followers', [SettingsController::class, 'exportFollowers'])->middleware('dangerzone');
         Route::post('data-export/mute-block-list', [SettingsController::class, 'exportMuteBlockList'])->middleware('dangerzone');
@@ -371,20 +379,14 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('labs', [SettingsController::class, 'labs'])->name('settings.labs');
         Route::post('labs', [SettingsController::class, 'labsStore']);
 
-        Route::get('accessibility', [SettingsController::class, 'accessibility'])->name('settings.accessibility');
         Route::post('accessibility', [SettingsController::class, 'accessibilityStore']);
 
-        Route::prefix('relationships')->group(function () {
-            Route::redirect('/', '/settings/relationships/home');
-            Route::get('home', [SettingsController::class, 'relationshipsHome'])->name('settings.relationships');
-        });
         Route::get('invites/create', [UserInviteController::class, 'create'])->name('settings.invites.create');
         Route::post('invites/create', [UserInviteController::class, 'store']);
         Route::get('invites', [UserInviteController::class, 'show'])->name('settings.invites');
         // Route::get('sponsor', [SettingsController::class, 'sponsor'])->name('settings.sponsor');
         // Route::post('sponsor', [SettingsController::class, 'sponsorStore']);
         Route::prefix('import')->middleware('dangerzone')->group(function () {
-            Route::get('/', [SettingsController::class, 'dataImport'])->name('settings.import');
             Route::prefix('instagram')->group(function () {
                 Route::get('/', [ImportController::class, 'instagram'])->name('settings.import.ig');
                 Route::post('/', [ImportController::class, 'instagramStart']);
@@ -394,24 +396,16 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             });
         });
 
-        Route::get('timeline', [SettingsController::class, 'timelineSettings'])->name('settings.timeline');
         Route::post('timeline', [SettingsController::class, 'updateTimelineSettings']);
-        Route::get('media', [SettingsController::class, 'mediaSettings'])->name('settings.media');
         Route::post('media', [SettingsController::class, 'updateMediaSettings']);
 
         Route::prefix('account/aliases')->middleware('dangerzone')->group(function () {
-            Route::get('manage', [ProfileAliasController::class, 'index']);
             Route::post('manage', [ProfileAliasController::class, 'store']);
             Route::post('manage/delete', [ProfileAliasController::class, 'delete']);
         });
 
         Route::prefix('account/migration')->middleware('dangerzone')->group(function () {
-            Route::get('manage', [ProfileMigrationController::class, 'index']);
             Route::post('manage', [ProfileMigrationController::class, 'store']);
-        });
-
-        Route::prefix('filters')->group(function () {
-            Route::get('/', [SettingsController::class, 'filtersHome'])->name('settings.filters');
         });
     });
 
@@ -530,20 +524,18 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::redirect('/horizon/dashboard', '/admin/horizon/dashboard');
     Route::redirect('/horizon/failed', '/admin/horizon/failed');
 
-    // Route::get('stories/{username}', [ProfileController::class, 'stories']);
-    // Route::get('p/{id}', [StatusController::class, 'shortcodeRedirect']);
-    // Route::get('c/{collection}', [CollectionController::class, 'show']);
-    // Route::get('p/{username}/{id}/c', [CommentController::class, 'showAll']);
-    // Route::get('p/{username}/{id}/embed', [StatusController::class, 'showEmbed']);
-    // Route::get('p/{username}/{id}/edit', [StatusController::class, 'edit']);
-    // Route::post('p/{username}/{id}/edit', [StatusController::class, 'editStore']);
-    // Route::get('p/{username}/{id}.json', [StatusController::class, 'showObject']);
-    // Route::get('p/{username}/{id}', [StatusController::class, 'show']);
-    // Route::get('{username}/embed', [ProfileController::class, 'embed']);
-    // Route::get('{username}/live', [LiveStreamController::class, 'showProfilePlayer']);
-    // Route::get('@{username}@{domain}', [SiteController::class, 'legacyWebfingerRedirect']);
-    // Route::get('@{username}', [SiteController::class, 'legacyProfileRedirect']);
-    // Route::get('{username}', [ProfileController::class, 'show']);
-
-    Route::view('/next/{any?}', 'webui', ['base' => '/next'])->where('any', '.*');
+    Route::get('stories/{username}', [ProfileController::class, 'stories']);
+    Route::get('p/{id}', [StatusController::class, 'shortcodeRedirect']);
+    Route::get('c/{collection}', [CollectionController::class, 'show']);
+    Route::get('p/{username}/{id}/c', [CommentController::class, 'showAll']);
+    Route::get('p/{username}/{id}/embed', [StatusController::class, 'showEmbed']);
+    Route::get('p/{username}/{id}/edit', [StatusController::class, 'edit']);
+    Route::post('p/{username}/{id}/edit', [StatusController::class, 'editStore']);
+    Route::get('p/{username}/{id}.json', [StatusController::class, 'showObject']);
+    Route::get('p/{username}/{id}', [StatusController::class, 'show']);
+    Route::get('{username}/embed', [ProfileController::class, 'embed']);
+    Route::get('{username}/live', [LiveStreamController::class, 'showProfilePlayer']);
+    Route::get('@{username}@{domain}', [SiteController::class, 'remoteProfile']);
+    Route::get('@{username}', [SiteController::class, 'profile']);
+    Route::get('{username}', [ProfileController::class, 'show']);
 });
