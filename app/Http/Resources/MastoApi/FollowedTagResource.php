@@ -3,6 +3,7 @@
 namespace App\Http\Resources\MastoApi;
 
 use App\Services\HashtagService;
+use App\Services\WebUiUrls;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -28,7 +29,7 @@ class FollowedTagResource extends JsonResource
 
         return [
             'name' => $tag['name'],
-            'url' => config('app.url').'/i/web/hashtag/'.$tag['slug'],
+            'url' => config('app.url').WebUiUrls::tag($tag['slug']),
             'history' => [],
             'following' => true,
         ];
