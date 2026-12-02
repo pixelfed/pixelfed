@@ -4,11 +4,12 @@ import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import { useSession } from '@/composables/useSession'
+import { loginUrl } from '@/lib/auth'
 
 const route = useRoute()
 const { user } = useSession()
 
-const profilePath = computed(() => (user.value ? `/@${user.value.username}` : '/login'))
+const profilePath = computed(() => (user.value ? `/@${user.value.username}` : ''))
 
 function isActive(path: string): boolean {
   return path === '/' ? route.path === '/' : route.path.startsWith(path)
@@ -41,12 +42,16 @@ const item = 'flex size-nav-item items-center justify-center rounded-full hover:
       <AppIcon :name="isActive('/notifications') ? 'notifications' : 'notifications-outline'" :size="26" />
     </RouterLink>
     <RouterLink
+      v-if="user"
       :to="profilePath"
       aria-label="Profile"
       :aria-current="isActive(profilePath) ? 'page' : undefined"
       :class="item"
     >
-      <Avatar :src="user?.avatar" :name="user?.username" :size="28" />
+      <Avatar :src="user.avatar" :name="user.username" :size="28" />
     </RouterLink>
+    <a v-else :href="loginUrl(route.fullPath)" aria-label="Log in" :class="item">
+      <Avatar :size="28" />
+    </a>
   </div>
 </template>
