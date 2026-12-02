@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import { useInstance } from '@/composables/useInstance'
+import { loginUrl } from '@/lib/auth'
 
+const route = useRoute()
 const instance = useInstance()
 
 const canRegister = computed(() => instance.data.value?.registrations !== false)
@@ -22,7 +25,7 @@ const small = 'inline-flex h-touch items-center justify-center rounded-full px-[
       <span class="max-[420px]:sr-only">Pixelfed</span>
     </RouterLink>
     <nav aria-label="Account" class="flex items-center gap-2">
-      <RouterLink :to="{ name: 'login' }" :class="[small, 'border-[1.5px] border-ink']">Log in</RouterLink>
+      <a :href="loginUrl(route.fullPath)" :class="[small, 'border-[1.5px] border-ink']">Log in</a>
       <a v-if="canRegister" href="/register" :class="[small, 'bg-ink text-bg']">Create account</a>
     </nav>
   </header>
