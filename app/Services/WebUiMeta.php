@@ -278,4 +278,27 @@ class WebUiMeta
 
         return trim((string) preg_replace('/\s+/u', ' ', $plain));
     }
+
+    public static function place(Place $place): PageMeta
+    {
+        $name = implode(', ', array_filter([$place->name, $place->country]));
+
+        return new PageMeta(
+            title: self::title($name),
+            siteName: self::siteName(),
+            ogTitle: $name,
+            canonical: url('/discover/places/'.$place->id.'/'.$place->slug),
+            robots: 'noindex',
+        );
+    }
+
+    public static function stories(string $path): PageMeta
+    {
+        return new PageMeta(
+            title: self::title('Stories'),
+            siteName: self::siteName(),
+            canonical: url($path),
+            robots: 'noindex',
+        );
+    }
 }
