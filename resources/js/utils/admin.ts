@@ -81,6 +81,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
     label: 'People',
     items: [
       { key: 'users', label: 'Users', icon: 'people-outline', area: 'users.view', route: 'adminUsers' },
+      { key: 'networks', label: 'Networks', icon: 'git-network-outline', area: 'users.view', route: 'adminNetworks' },
       { key: 'roles', label: 'Roles', icon: 'key-outline', area: 'roles', route: 'adminRoles' },
       {
         key: 'onboarding',
