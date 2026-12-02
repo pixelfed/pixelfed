@@ -45,7 +45,7 @@
     <header class="border-b border-line">
         <div class="mx-auto flex min-h-[72px] w-full max-w-[75rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6">
             <a href="/" class="flex min-h-11 items-center gap-2.5 font-display text-[21px] font-bold tracking-[-0.03em]">
-                <x-auth.mark class="size-7" />
+                <x-auth.mark class="size-7" width="28" height="28" />
                 <span class="max-[420px]:sr-only">{{ $siteName }}</span>
             </a>
             <nav aria-label="{{ __('Account') }}" class="flex items-center gap-2">
@@ -66,7 +66,7 @@
             <details class="mb-8 rounded-2xl border border-line lg:hidden">
                 <summary class="flex h-12 cursor-pointer list-none items-center justify-between px-4 font-semibold [&::-webkit-details-marker]:hidden">
                     {{ __('Browse topics') }}
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                 </summary>
                 <div class="border-t border-line p-2">
                     <x-docs.nav />

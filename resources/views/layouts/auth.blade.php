@@ -23,13 +23,13 @@
             document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         })();
     </script>
-    @vite('resources/js/auth.ts')
+    @vite(['resources/css/auth.css', 'resources/js/auth.ts'])
 </head>
 <body class="bg-bg sm:bg-tile">
     <div class="flex min-h-dvh flex-col items-center px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div class="flex w-full flex-1 flex-col items-center sm:justify-center">
             <a href="/" class="mb-8 flex flex-col items-center gap-3 rounded-2xl text-ink">
-                <x-auth.mark class="size-12" />
+                <x-auth.mark class="size-12" width="48" height="48" />
                 <span class="font-display text-title-sm">{{ $siteName }}</span>
             </a>
 
@@ -55,7 +55,7 @@
             @if (count($locales) > 1)
                 <label class="relative inline-flex items-center gap-1.5 hover:text-ink">
                     <span class="sr-only">{{ __('Language') }}</span>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.75 5.6 3.75 9S14.5 18.4 12 21c-2.5-2.6-3.75-5.6-3.75-9S9.5 5.6 12 3Z"/></svg>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.75 5.6 3.75 9S14.5 18.4 12 21c-2.5-2.6-3.75-5.6-3.75-9S9.5 5.6 12 3Z"/></svg>
                     <select data-locale class="cursor-pointer appearance-none bg-transparent pr-1 text-small outline-none">
                         @foreach ($locales as $locale)
                             <option value="{{ $locale['code'] }}" @selected($locale['code'] === $currentLocale)>{{ $locale['nativeName'] ?? $locale['name'] }}</option>

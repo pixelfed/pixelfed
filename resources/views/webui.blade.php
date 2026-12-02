@@ -58,7 +58,7 @@
             root.dataset.layout = layout === 'dock' ? 'dock' : 'rail';
         })();
     </script>
-    @vite('resources/js/main.ts')
+    @vite(['resources/css/app.css', 'resources/js/main.ts'])
 </head>
 <body>
     <div

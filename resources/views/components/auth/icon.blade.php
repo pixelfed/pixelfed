@@ -27,4 +27,4 @@
     ];
 @endphp
 
-<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true" {{ $attributes }}>{!! $paths[$name] ?? '' !!}</svg>
+<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true" {{ $attributes->merge(['width' => 20, 'height' => 20]) }}>{!! $paths[$name] ?? '' !!}</svg>
