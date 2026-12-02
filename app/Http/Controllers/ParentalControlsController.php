@@ -3,9 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Auth\RegisterController;
-use App\Jobs\ParentalControlsPipeline\DispatchChildInvitePipeline;
 use App\Models\ParentalControls;
-use App\Models\Profile;
 use App\Models\User;
 use App\Models\UserRoles;
 use App\Services\UserRoleService;
@@ -15,7 +13,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Sleep;
-use Illuminate\Support\Str;
 
 class ParentalControlsController extends Controller
 {
@@ -40,71 +37,6 @@ class ParentalControlsController extends Controller
                 abort_if($limit && $limit <= $count, 404);
             }
         }
-    }
-
-    public function index(Request $request): View
-    {
-        $this->authPreflight($request);
-        $children = ParentalControls::whereParentId($request->user()->id)->latest()->paginate(5);
-
-        return view('settings.parental-controls.index', ['children' => $children]);
-    }
-
-    public function add(Request $request): View
-    {
-        $this->authPreflight($request, true);
-
-        return view('settings.parental-controls.add');
-    }
-
-    public function view(Request $request, $id): View
-    {
-        $this->authPreflight($request);
-        $uid = $request->user()->id;
-        $pc = ParentalControls::whereParentId($uid)->findOrFail($id);
-
-        return view('settings.parental-controls.manage', ['pc' => $pc]);
-    }
-
-    public function update(Request $request, $id): RedirectResponse
-    {
-        $this->authPreflight($request);
-        $uid = $request->user()->id;
-        $ff = $this->requestFormFields($request);
-        $pc = ParentalControls::whereParentId($uid)->findOrFail($id);
-        $pc->permissions = $ff;
-        $pc->save();
-
-        $roles = UserRoleService::mapActions($pc->child_id, $ff);
-        if (isset($roles['account-force-private'])) {
-            $c = Profile::whereUserId($pc->child_id)->first();
-            $c->is_private = $roles['account-force-private'];
-            $c->save();
-        }
-        UserRoles::whereUserId($pc->child_id)->update(['roles' => $roles]);
-
-        return redirect($pc->manageUrl().'?permissions');
-    }
-
-    public function store(Request $request): RedirectResponse
-    {
-        $this->authPreflight($request, true);
-        $this->validate($request, [
-            'email' => 'required|email|unique:parental_controls,email|unique:users,email',
-        ]);
-
-        $state = $this->requestFormFields($request);
-
-        $pc = new ParentalControls;
-        $pc->parent_id = $request->user()->id;
-        $pc->email = $request->input('email');
-        $pc->verify_code = Str::random(32);
-        $pc->permissions = $state;
-        $pc->save();
-
-        DispatchChildInvitePipeline::dispatch($pc);
-
-        return redirect($pc->manageUrl());
     }
 
     public function inviteRegister(Request $request, $id, $code): View
@@ -167,79 +99,5 @@ class ParentalControlsController extends Controller
         Auth::guard()->login($user);
 
         return redirect('/');
-    }
-
-    public function cancelInvite(Request $request, $id): View
-    {
-        $this->authPreflight($request);
-        $pc = ParentalControls::whereParentId($request->user()->id)
-            ->whereNull(['email_verified_at', 'child_id'])
-            ->findOrFail($id);
-
-        return view('settings.parental-controls.delete-invite', ['pc' => $pc]);
-    }
-
-    public function cancelInviteHandle(Request $request, $id): RedirectResponse
-    {
-        $this->authPreflight($request);
-        $pc = ParentalControls::whereParentId($request->user()->id)
-            ->whereNull(['email_verified_at', 'child_id'])
-            ->findOrFail($id);
-
-        $pc->delete();
-
-        return redirect('/settings/parental-controls');
-    }
-
-    public function stopManaging(Request $request, $id): View
-    {
-        $this->authPreflight($request);
-        $pc = ParentalControls::whereParentId($request->user()->id)
-            ->whereNotNull(['email_verified_at', 'child_id'])
-            ->findOrFail($id);
-
-        return view('settings.parental-controls.stop-managing', ['pc' => $pc]);
-    }
-
-    public function stopManagingHandle(Request $request, $id): RedirectResponse
-    {
-        $this->authPreflight($request);
-        $pc = ParentalControls::whereParentId($request->user()->id)
-            ->whereNotNull(['email_verified_at', 'child_id'])
-            ->findOrFail($id);
-        $pc->child()->update([
-            'has_roles' => false,
-            'parent_id' => null,
-        ]);
-        $pc->delete();
-
-        return redirect('/settings/parental-controls');
-    }
-
-    protected function requestFormFields($request): array
-    {
-        $state = [];
-        $fields = [
-            'post',
-            'comment',
-            'like',
-            'share',
-            'follow',
-            'bookmark',
-            'story',
-            'collection',
-            'discovery_feeds',
-            'dms',
-            'federation',
-            'hide_network',
-            'private',
-            'hide_cw',
-        ];
-
-        foreach ($fields as $field) {
-            $state[$field] = $request->input($field) == 'on';
-        }
-
-        return $state;
     }
 }

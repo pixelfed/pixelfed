@@ -33,7 +33,37 @@ class AdminInviteController extends Controller
             return redirect('/');
         }
 
-        return view('invite.admin_invite', ['code' => $code]);
+        $invite = $this->inviteForCode($code);
+
+        return view('invite.admin_invite', [
+            'code' => $code,
+            'invite' => $invite,
+            'state' => $this->inviteState($invite),
+        ]);
+    }
+
+    public function register(Request $request, $code): RedirectResponse
+    {
+        if ($request->user()) {
+            return redirect('/');
+        }
+
+        $invite = $this->inviteForCode($code);
+
+        if ($this->inviteState($invite) !== 'ok') {
+            return redirect()->back();
+        }
+
+        $this->validate($request, $this->registrationRules() + [
+            'password' => 'required|string|min:'.config('pixelfed.min_password_length').'|confirmed',
+        ]);
+
+        $user = $this->registerWithInvite($request, $invite);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->intended('/');
     }
 
     public function apiVerifyCheck(Request $request): JsonResponse
@@ -125,8 +155,35 @@ class AdminInviteController extends Controller
 
     public function apiRegister(Request $request): JsonResponse|RedirectResponse
     {
-        $this->validate($request, [
-            'token' => 'required|string|max:255',
+        $this->validate($request, ['token' => 'required|string|max:255'] + $this->registrationRules() + [
+            'password' => 'required|string|min:'.config('pixelfed.min_password_length'),
+            'password_confirm' => 'required|same:password',
+        ]);
+
+        $invite = $this->findInvite($request) ?? throw (new ModelNotFoundException)->setModel(AdminInvite::class);
+        abort_if($invite->expires_at && $invite->expires_at->lt(now()), 400, 'Invite expired');
+        abort_if($invite->max_uses && $invite->uses >= $invite->max_uses, 400, 'Maximum invites reached.');
+
+        $this->registerWithInvite($request, $invite);
+
+        if (Auth::attempt([
+            'email' => $request->input('email'),
+            'password' => $request->input('password'),
+        ])) {
+            $request->session()->regenerate();
+
+            return redirect()->intended('/');
+        }
+
+        return response()->json([], 400);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function registrationRules(): array
+    {
+        return [
             'username' => [
                 'required',
                 'min:2',
@@ -150,14 +207,11 @@ class AdminInviteController extends Controller
                 },
                 new NotRegistrationBlocked('email'),
             ],
-            'password' => 'required|string|min:'.config('pixelfed.min_password_length'),
-            'password_confirm' => 'required',
-        ]);
+        ];
+    }
 
-        $invite = $this->findInvite($request) ?? throw (new ModelNotFoundException)->setModel(AdminInvite::class);
-        abort_if($invite->expires_at && $invite->expires_at->lt(now()), 400, 'Invite expired');
-        abort_if($invite->max_uses && $invite->uses >= $invite->max_uses, 400, 'Maximum invites reached.');
-
+    protected function registerWithInvite(Request $request, AdminInvite $invite): User
+    {
         $invite->uses = $invite->uses + 1;
 
         event(new Registered($user = User::create([
@@ -183,32 +237,32 @@ class AdminInviteController extends Controller
             EmailVerificationService::send($user);
         }
 
-        if (Auth::attempt([
-            'email' => $request->input('email'),
-            'password' => $request->input('password'),
-        ])) {
-            $request->session()->regenerate();
+        return $user;
+    }
 
-            return redirect()->intended('/');
+    protected function inviteForCode(mixed $code): ?AdminInvite
+    {
+        if (! is_string($code) || $code === '' || strlen($code) > 255) {
+            return null;
         }
 
-        return response()->json([], 400);
+        $invite = AdminInvite::whereInviteCode($code)->first();
+
+        return $invite && hash_equals((string) $invite->invite_code, $code) ? $invite : null;
+    }
+
+    protected function inviteState(?AdminInvite $invite): string
+    {
+        return match (true) {
+            ! $invite => 'invalid',
+            $invite->expires_at && $invite->expires_at->lt(now()) => 'expired',
+            $invite->max_uses && $invite->uses >= $invite->max_uses => 'used',
+            default => 'ok',
+        };
     }
 
     protected function findInvite(Request $request): ?AdminInvite
     {
-        $token = $request->input('token');
-
-        if (! is_string($token) || $token === '') {
-            return null;
-        }
-
-        $invite = AdminInvite::whereInviteCode($token)->first();
-
-        if (! $invite || ! hash_equals((string) $invite->invite_code, $token)) {
-            return null;
-        }
-
-        return $invite;
+        return $this->inviteForCode($request->input('token'));
     }
 }

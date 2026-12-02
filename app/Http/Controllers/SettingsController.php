@@ -91,20 +91,6 @@ class SettingsController extends Controller
         abort(404);
     }
 
-    public function developers(): View
-    {
-        return view('settings.developers');
-    }
-
-    public function removeAccountTemporary(Request $request): View
-    {
-        $user = $request->user();
-        abort_if(! config('pixelfed.account_deletion'), 403);
-        abort_if($user->is_admin, 403);
-
-        return view('settings.remove.temporary');
-    }
-
     public function removeAccountTemporarySubmit(Request $request): RedirectResponse
     {
         $user = $request->user();
@@ -133,14 +119,6 @@ class SettingsController extends Controller
         Cache::forget('profiles:private');
 
         return redirect('/');
-    }
-
-    public function removeAccountPermanent(Request $request): View
-    {
-        $user = $request->user();
-        abort_if($user->is_admin, 403);
-
-        return view('settings.remove.permanent');
     }
 
     public function removeAccountPermanentSubmit(Request $request): RedirectResponse

@@ -147,7 +147,20 @@ class AccountController extends BaseSettingsController
             'aliases_enabled' => $activityPub,
             'migration_enabled' => $activityPub && (bool) config_cache('federation.migration'),
             'can_delete' => (bool) config('pixelfed.account_deletion') && ! $user->is_admin,
+            'parental_controls' => $this->parentalControlsAvailable($user),
+            'developers' => (bool) config_cache('pixelfed.oauth_enabled'),
+            'personal_tokens' => (bool) config('instance.oauth.pat_enabled'),
         ];
+    }
+
+    protected function parentalControlsAvailable(User $user): bool
+    {
+        if (! config('instance.parental_controls.enabled') || (int) $user->has_roles !== 0) {
+            return false;
+        }
+
+        return (bool) config_cache('pixelfed.open_registration') ||
+            ! config('instance.parental_controls.limits.respect_open_registration');
     }
 
     protected function storage(int $pid): ?array

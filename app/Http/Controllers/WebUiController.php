@@ -22,6 +22,11 @@ class WebUiController extends Controller
         return redirect($query ? $to.'?'.$query : $to);
     }
 
+    public function parentalManage(Request $request, string $id): RedirectResponse
+    {
+        return redirect('/settings/parental-controls/manage/'.$id);
+    }
+
     public function tag(Request $request, string $name): RedirectResponse|View
     {
         if (! $request->user()) {

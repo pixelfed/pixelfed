@@ -620,13 +620,9 @@ class GroupController extends GroupFederationController
         abort(404, 'Invalid username');
     }
 
-    public function groupInviteLanding(Request $request, $id): View
+    public function groupInviteLanding(Request $request, $id): RedirectResponse
     {
-        abort_unless(config_cache('groups.enabled'), 404);
-        abort(404, 'Not yet implemented');
-        $group = Group::findOrFail($id);
-
-        return view('groups.invite', ['group' => $group]);
+        return $this->groupInvitesRedirect($request);
     }
 
     public function groupShortLinkRedirect(Request $request, $hid): RedirectResponse
@@ -638,13 +634,20 @@ class GroupController extends GroupFederationController
         return redirect($group->url());
     }
 
-    public function groupInviteClaim(Request $request, $id): View
+    public function groupInviteClaim(Request $request, $id): RedirectResponse
+    {
+        return $this->groupInvitesRedirect($request);
+    }
+
+    protected function groupInvitesRedirect(Request $request): RedirectResponse
     {
         abort_unless(config_cache('groups.enabled'), 404);
-        $group = GroupService::get($id);
-        abort_if(! $group, 404);
 
-        return view('groups.invite-claim', ['group' => $group]);
+        if (! $request->user()) {
+            return redirect()->guest(route('login'));
+        }
+
+        return redirect('/groups/invites');
     }
 
     public function groupMemberInviteCheck(Request $request, $id): JsonResponse

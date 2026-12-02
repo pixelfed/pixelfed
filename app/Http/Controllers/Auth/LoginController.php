@@ -9,6 +9,7 @@ use App\Services\BouncerService;
 use App\Services\EmailVerificationService;
 use App\Services\PendingLoginService;
 use App\Services\RegistrationBlockService;
+use App\Support\LocalPath;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\RedirectResponse;
@@ -60,6 +61,10 @@ class LoginController extends Controller
         $pendingStep = PendingLoginService::step($request);
 
         if (! in_array($step, [PendingLoginService::STEP_2FA, PendingLoginService::STEP_VERIFY], true)) {
+            if ($next = LocalPath::from($request->query('next'))) {
+                redirect()->setIntendedUrl($next);
+            }
+
             return view('auth.login', [
                 'step' => 'credentials',
                 'pendingUser' => null,

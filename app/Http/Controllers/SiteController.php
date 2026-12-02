@@ -6,12 +6,14 @@ use App\Models\Profile;
 use App\Services\AccountService;
 use App\Services\FollowerService;
 use App\Services\SitePageService;
+use App\Support\LocalPath;
 use App\Util\ActivityPub\Helpers;
 use App\Util\Localization\Localization;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\ViewErrorBag;
 
 class SiteController extends Controller
 {
@@ -45,6 +47,10 @@ class SiteController extends Controller
                 $user->save();
             }
             session()->put('locale', $locale);
+        }
+
+        if ($next = LocalPath::from($request->query('next'))) {
+            return redirect($next);
         }
 
         return redirect(route('site.language'));
@@ -159,6 +165,27 @@ class SiteController extends Controller
             }
         }
 
-        return view('auth.curated-register.index', ['step' => 1]);
+        return view('auth.curated-register.index', ['step' => $this->curatedStep($request)]);
+    }
+
+    protected function curatedStep(Request $request): int
+    {
+        $errors = $request->session()->get('errors');
+
+        if (! $errors instanceof ViewErrorBag) {
+            return 1;
+        }
+
+        $bag = $errors->getBag('default');
+
+        if ($bag->has('dob') || $bag->has('step')) {
+            return 1;
+        }
+
+        return match ((int) $request->session()->get('cur-step')) {
+            1 => 2,
+            2 => 3,
+            default => 1,
+        };
     }
 }

@@ -15,6 +15,7 @@ use App\Services\FollowerService;
 use App\Services\NotificationService;
 use App\Services\RelationshipService;
 use App\Services\UserFilterService;
+use App\Support\LocalPath;
 use App\Transformer\Api\Mastodon\v1\AccountTransformer;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -419,8 +420,7 @@ class AccountController extends Controller
         // Honor a same-origin return path so XHR callers (e.g. the privacy
         // modal) that hit the 423 JSON branch can round-trip back after
         // confirming. Only relative paths are accepted to avoid open redirects.
-        $redirect = $request->input('redirect');
-        if ($redirect && str_starts_with($redirect, '/') && ! str_starts_with($redirect, '//')) {
+        if ($redirect = LocalPath::from($request->input('redirect'))) {
             redirect()->setIntendedUrl($redirect);
         }
 

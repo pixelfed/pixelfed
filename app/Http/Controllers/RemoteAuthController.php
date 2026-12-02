@@ -10,6 +10,7 @@ use App\Rules\ValidUsername;
 use App\Services\Account\RemoteAuthService;
 use App\Services\EmailService;
 use App\Services\MediaStorageService;
+use App\Services\PendingLoginService;
 use App\Services\RegistrationBlockService;
 use App\Services\SanitizeService;
 use App\Util\ActivityPub\Helpers;
@@ -27,7 +28,7 @@ use Purify;
 
 class RemoteAuthController extends Controller
 {
-    public function start(Request $request): RedirectResponse|View
+    public function start(Request $request): RedirectResponse
     {
         abort_unless((
             config_cache('pixelfed.open_registration') &&
@@ -40,7 +41,39 @@ class RemoteAuthController extends Controller
             return redirect('/');
         }
 
-        return view('auth.remote.start');
+        return redirect('/auth/mastodon/start');
+    }
+
+    public function startPage(Request $request): RedirectResponse|View
+    {
+        abort_unless((
+            config_cache('pixelfed.open_registration') &&
+            config('remote-auth.mastodon.enabled')
+        ) || (
+            config('remote-auth.mastodon.ignore_closed_state') &&
+            config('remote-auth.mastodon.enabled')
+        ), 404);
+        if ($request->user()) {
+            return redirect('/');
+        }
+
+        return view('webui');
+    }
+
+    public function getConfig(Request $request): JsonResponse
+    {
+        abort_unless((
+            config_cache('pixelfed.open_registration') &&
+            config('remote-auth.mastodon.enabled')
+        ) || (
+            config('remote-auth.mastodon.ignore_closed_state') &&
+            config('remote-auth.mastodon.enabled')
+        ), 404);
+
+        return response()->json([
+            'default_only' => (bool) config('remote-auth.mastodon.domains.only_default'),
+            'custom_only' => (bool) config('remote-auth.mastodon.domains.only_custom'),
+        ]);
     }
 
     public function startRedirect(Request $request): RedirectResponse
@@ -258,7 +291,7 @@ class RemoteAuthController extends Controller
             return redirect('/');
         }
 
-        return view('auth.remote.onboarding');
+        return view('webui');
     }
 
     public function sessionCheck(Request $request): JsonResponse
@@ -654,7 +687,18 @@ class RemoteAuthController extends Controller
         $user = User::findOrFail($ra->user_id);
         abort_if($user->is_admin || $user->status != null, 422, 'Invalid auth action');
         abort_if(RegistrationBlockService::loginBlocked($request->ip(), $user), 403, RegistrationBlockService::LOGIN_MESSAGE);
-        Auth::loginUsingId($ra->user_id);
+
+        if ((bool) $user->{'2fa_enabled'}) {
+            PendingLoginService::start($request, $user, false, PendingLoginService::STEP_2FA);
+
+            return [
+                'action' => '2fa',
+                'redirect' => route('login', ['step' => PendingLoginService::STEP_2FA], false),
+            ];
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
 
         return [200];
     }
