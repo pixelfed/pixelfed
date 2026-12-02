@@ -96,7 +96,6 @@ use App\Http\Controllers\Groups\GroupsTopicController;
 use App\Http\Controllers\HealthCheckController;
 use App\Http\Controllers\InstanceActorController;
 use App\Http\Controllers\LandingController;
-use App\Http\Controllers\LiveStreamController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\PixelfedDirectoryController;
 use App\Http\Controllers\StatusEditController;
@@ -769,24 +768,6 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('account/timeline/settings', [ApiV2Dot1Controller::class, 'accountTimelineSettings'])->middleware($middleware);
         Route::post('account/timeline/settings', [ApiV2Dot1Controller::class, 'updateAccountTimelineSettings'])->middleware($middleware);
         Route::post('account/remove/permanent', [ApiV2Dot1Controller::class, 'accountPermanentDelete'])->middleware($middleware);
-    });
-
-    Route::prefix('live')->group(function () {
-        // Route::post('create_stream', [LiveStreamController::class, 'createStream'])->middleware($middleware);
-        // Route::post('stream/edit', [LiveStreamController::class, 'editStream'])->middleware($middleware);
-        // Route::get('active/list', [LiveStreamController::class, 'getActiveStreams'])->middleware($middleware);
-        // Route::get('accounts/stream', [LiveStreamController::class, 'getUserStream'])->middleware($middleware);
-        // Route::get('accounts/stream/guest', [LiveStreamController::class, 'getUserStreamAsGuest']);
-        // Route::delete('accounts/stream', [LiveStreamController::class, 'deleteStream'])->middleware($middleware);
-        // Route::get('chat/latest', [LiveStreamController::class, 'getLatestChat'])->middleware($middleware);
-        // Route::post('chat/message', [LiveStreamController::class, 'addChatComment'])->middleware($middleware);
-        // Route::post('chat/delete', [LiveStreamController::class, 'deleteChatComment'])->middleware($middleware);
-        // Route::post('chat/ban-user', [LiveStreamController::class, 'banChatUser'])->middleware($middleware);
-        // Route::post('chat/pin', [LiveStreamController::class, 'pinChatComment'])->middleware($middleware);
-        // Route::post('chat/unpin', [LiveStreamController::class, 'unpinChatComment'])->middleware($middleware);
-        // Route::get('config', [LiveStreamController::class, 'getConfig']);
-        // Route::post('broadcast/publish', [LiveStreamController::class, 'clientBroadcastPublish'])->middleware($middleware);
-        // Route::post('broadcast/finish', [LiveStreamController::class, 'clientBroadcastFinish'])->middleware($middleware);
     });
 
     Route::prefix('admin')->group(function () use ($middleware) {
