@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { NotificationFilter } from '@/api/notifications'
 import AppIcon from '@/components/AppIcon.vue'
 import AvatarPair from '@/components/AvatarPair.vue'
@@ -20,10 +21,12 @@ const FILTERS: { key: NotificationFilter; label: string }[] = [
 ]
 
 const { active } = useLayout()
+const route = useRoute()
+const router = useRouter()
 
 const filter = ref<NotificationFilter>('all')
 const sentinel = ref<HTMLElement | null>(null)
-const requestsOpen = ref(false)
+const requestsOpen = ref(route.query.requests === '1')
 
 const notifications = useNotifications(filter)
 const followRequests = useFollowRequests()
@@ -49,6 +52,15 @@ watchEffect(() => {
     }
   }
 })
+
+function closeRequests() {
+  requestsOpen.value = false
+  if (route.query.requests) {
+    const query = { ...route.query }
+    delete query.requests
+    router.replace({ query })
+  }
+}
 
 useInfiniteScroll(sentinel, () => {
   if (notifications.hasNextPage.value && !notifications.isFetchingNextPage.value) {
@@ -127,5 +139,5 @@ useInfiniteScroll(sentinel, () => {
     <div ref="sentinel" class="h-px" />
   </div>
 
-  <FollowRequestsModal v-if="requestsOpen" :requests="requests" @close="requestsOpen = false" />
+  <FollowRequestsModal v-if="requestsOpen" :requests="requests" @close="closeRequests" />
 </template>
