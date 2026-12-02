@@ -30,10 +30,12 @@ class AccountInterstitialController extends Controller
             return redirect('/');
         }
 
-        $meta = json_decode($interstitial->meta);
-        $view = $interstitial->view;
+        $meta = json_decode((string) $interstitial->meta, true);
 
-        return view($view, ['interstitial' => $interstitial, 'meta' => $meta]);
+        return view('account.warning', [
+            'interstitial' => $interstitial,
+            'meta' => is_array($meta) ? $meta : [],
+        ]);
     }
 
     public function read(Request $request): RedirectResponse

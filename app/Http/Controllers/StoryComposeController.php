@@ -20,7 +20,6 @@ use App\Services\UserFilterService;
 use App\Services\UserRoleService;
 use App\Util\Media\ImageDriverManager;
 use FFMpeg;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -307,15 +306,6 @@ class StoryComposeController extends Controller
             'code' => 200,
             'msg' => 'Successfully deleted',
         ];
-    }
-
-    public function compose(Request $request): View
-    {
-        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
-        $user = $request->user();
-        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
-
-        return view('stories.compose');
     }
 
     public function publishStoryPoll(Request $request): array

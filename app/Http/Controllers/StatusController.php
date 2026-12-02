@@ -16,9 +16,9 @@ use App\Services\PublicContentService;
 use App\Services\ReblogService;
 use App\Services\StatusService;
 use App\Services\WebUiMeta;
+use App\Services\WebUiUrls;
 use App\Transformer\ActivityPub\Verb\Note;
 use App\Transformer\ActivityPub\Verb\Question;
-use App\Util\Media\License;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -277,17 +277,16 @@ class StatusController extends Controller
         );
     }
 
-    public function edit(Request $request, string $username, string $id): View
+    public function edit(Request $request, string $username, string $id): RedirectResponse
     {
         $this->authCheck();
 
-        $user = $request->user()->profile;
-        $status = Status::whereProfileId($user->id)
-            ->with('media')
-            ->findOrFail($id);
-        $licenses = License::get();
+        $status = Status::whereProfileId($request->user()->profile_id)->findOrFail($id);
+        $url = WebUiUrls::postById($status->id);
 
-        return view('status.edit', ['user' => $user, 'status' => $status, 'licenses' => $licenses]);
+        abort_unless($url, 404);
+
+        return redirect($url.'?edit=1');
     }
 
     public function editStore(Request $request, string $username, string $id): RedirectResponse

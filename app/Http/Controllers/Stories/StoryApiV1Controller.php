@@ -18,6 +18,7 @@ use App\Services\MediaPathService;
 use App\Services\StoryIndexService;
 use App\Services\StoryService;
 use App\Services\StoryViewService;
+use App\Services\UserRoleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -430,6 +431,8 @@ class StoryApiV1Controller extends Controller
 
         $user = $request->user();
         $pid = $user->profile_id;
+
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
 
         if (StoryService::reachedDailyLimit((int) $user->profile_id)) {
             return response()->json([

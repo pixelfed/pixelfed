@@ -11,7 +11,9 @@ use App\Services\FollowerService;
 use App\Services\MemberRoleService;
 use App\Services\StatusService;
 use App\Services\UserRoleService;
+use App\Services\WebUiUrls;
 use App\Transformer\Api\StatusTransformer;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use League\Fractal;
@@ -20,9 +22,13 @@ use Purify;
 
 class CommentController extends Controller
 {
-    public function showAll(Request $request, $username, int $id): void
+    public function showAll(Request $request, string $username, string $id): RedirectResponse
     {
-        abort(404);
+        $url = WebUiUrls::postById($id);
+
+        abort_unless($url, 404);
+
+        return redirect($url);
     }
 
     public function store(Request $request)

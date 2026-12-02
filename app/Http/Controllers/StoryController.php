@@ -13,7 +13,6 @@ use App\Services\StoryService;
 use App\Services\StoryViewService;
 use App\Services\UserRoleService;
 use App\Transformer\ActivityPub\Verb\StoryVerb;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -223,17 +222,6 @@ class StoryController extends StoryComposeController
             ->exists());
     }
 
-    public function iRedirect(Request $request): RedirectResponse
-    {
-        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
-
-        $user = $request->user();
-        abort_if(! $user, 404);
-        $username = $user->username;
-
-        return redirect("/stories/{$username}");
-    }
-
     public function viewers(Request $request): JsonResponse
     {
         abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
@@ -263,19 +251,6 @@ class StoryController extends StoryComposeController
             ->values();
 
         return response()->json($viewers, 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-    }
-
-    public function remoteStory(Request $request, $id): RedirectResponse|View
-    {
-        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
-
-        $profile = Profile::findOrFail($id);
-        if ($profile->user_id != null || $profile->domain == null) {
-            return redirect('/stories/'.$profile->username);
-        }
-        $pid = $profile->id;
-
-        return view('stories.show_remote', ['pid' => $pid]);
     }
 
     public function pollResults(Request $request)

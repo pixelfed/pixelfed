@@ -22,7 +22,6 @@ use App\Services\StatusService;
 use App\Services\TrendingHashtagService;
 use App\Services\UserFilterService;
 use App\Services\WebUiUrls;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,13 +30,6 @@ use Illuminate\Support\Facades\DB;
 
 class DiscoverController extends Controller
 {
-    public function home(Request $request): View
-    {
-        abort_if(! $request->user() && config('instance.discover.public') == false, 403);
-
-        return view('discover.home');
-    }
-
     public function showTags(Request $request, $hashtag): RedirectResponse
     {
         return redirect(WebUiUrls::tag($hashtag), 301);

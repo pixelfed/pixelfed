@@ -10,25 +10,21 @@ use App\Services\CollectionService;
 use App\Services\FollowerService;
 use App\Services\StatusService;
 use App\Services\WebUiMeta;
+use App\Services\WebUiUrls;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 class CollectionController extends Controller
 {
-    public function create(Request $request): View
+    public function create(Request $request): RedirectResponse
     {
-        abort_if(! $request->user(), 403);
-        $profile = $request->user()->profile;
+        $url = WebUiUrls::profile(AccountService::get($request->user()->profile_id, true) ?: null);
 
-        $collection = Collection::firstOrCreate([
-            'profile_id' => $profile->id,
-            'published_at' => null,
-        ]);
-        $collection->visibility = 'draft';
-        $collection->save();
+        abort_unless($url, 404);
 
-        return view('collection.create', ['collection' => $collection]);
+        return redirect($url.'?tab=collections&create=1');
     }
 
     public function show(Request $request, $id): Response|View

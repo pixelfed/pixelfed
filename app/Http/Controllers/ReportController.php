@@ -9,7 +9,7 @@ use App\Models\Group;
 use App\Models\Profile;
 use App\Models\Report;
 use App\Models\Status;
-use Illuminate\Contracts\View\View;
+use App\Services\WebUiUrls;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,92 +24,27 @@ class ReportController extends Controller
         $this->middleware('auth');
     }
 
-    public function showForm(Request $request): View
+    public function showForm(Request $request): RedirectResponse
     {
-        $this->validate($request, [
-            'type' => 'required|alpha_dash|in:comment,group,post,user',
-            'id' => 'required|integer|min:1',
-        ]);
+        $type = (string) $request->query('type', '');
+        $id = (string) $request->query('id', '');
 
-        $type = $request->input('type');
-        $id = $request->input('id');
-        $pid = $request->user()->profile_id;
-
-        switch ($request->input('type')) {
-            case 'post':
-            case 'comment':
-                Status::findOrFail($id);
-                break;
-
-            case 'user':
-                Profile::findOrFail($id);
-                break;
-
-            case 'group':
-                Group::where('profile_id', '!=', $pid)->findOrFail($id);
-                break;
-
-            default:
-                // code...
-                break;
+        if (! ctype_digit($id)) {
+            return redirect('/');
         }
 
-        return view('report.form');
-    }
+        $url = match ($type) {
+            'post', 'comment' => WebUiUrls::postById($id),
+            'user' => WebUiUrls::profileById($id),
+            'group' => '/groups/'.$id,
+            default => null,
+        };
 
-    public function notInterestedForm(Request $request): View
-    {
-        return view('report.not-interested');
-    }
+        if (! $url) {
+            return redirect('/');
+        }
 
-    public function spamForm(Request $request): View
-    {
-        return view('report.spam');
-    }
-
-    public function spamCommentForm(Request $request): View
-    {
-        return view('report.spam.comment');
-    }
-
-    public function spamPostForm(Request $request): View
-    {
-        return view('report.spam.post');
-    }
-
-    public function spamProfileForm(Request $request): View
-    {
-        return view('report.spam.profile');
-    }
-
-    public function sensitiveCommentForm(Request $request): View
-    {
-        return view('report.sensitive.comment');
-    }
-
-    public function sensitivePostForm(Request $request): View
-    {
-        return view('report.sensitive.post');
-    }
-
-    public function sensitiveProfileForm(Request $request): View
-    {
-        return view('report.sensitive.profile');
-    }
-
-    public function abusiveCommentForm(Request $request): View
-    {
-        return view('report.abusive.comment');
-    }
-
-    public function abusivePostForm(Request $request): View
-    {
-        return view('report.abusive.post');
-    }
-
-    public function abusiveProfileForm(Request $request): View
-    {
-        return view('report.abusive.profile');
+        return redirect($type === 'group' ? $url : $url.'?report=1');
     }
 
     public function formStore(Request $request): JsonResponse|RedirectResponse

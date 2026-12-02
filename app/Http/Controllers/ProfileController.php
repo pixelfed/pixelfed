@@ -5,14 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\AccountInterstitial;
 use App\Models\Profile;
 use App\Models\Status;
-use App\Models\Story;
 use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\AccountService;
-use App\Services\FollowerService;
 use App\Services\StatusService;
 use App\Transformer\ActivityPub\ProfileTransformer;
-use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -224,20 +221,5 @@ class ProfileController extends Controller
         $res = view('profile.embed', ['profile' => $profile]);
 
         return response($res)->withHeaders(['X-Frame-Options' => 'ALLOWALL']);
-    }
-
-    public function stories(Request $request, $username): ViewContract
-    {
-        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
-        $profile = Profile::whereNull(['domain', 'status'])->whereUsername($username)->firstOrFail();
-        $pid = $profile->id;
-        $authed = $request->user()->profile_id;
-        abort_if($pid != $authed && ! FollowerService::follows($authed, $pid), 404);
-        $exists = Story::whereProfileId($pid)
-            ->whereActive(true)
-            ->exists();
-        abort_unless($exists, 404);
-
-        return view('profile.story', ['pid' => $pid, 'profile' => $profile]);
     }
 }
