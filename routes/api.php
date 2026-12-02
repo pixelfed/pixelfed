@@ -54,6 +54,7 @@ use App\Http\Controllers\Api\V1Dot2\Groups\GroupPostsController as GroupPostsV1D
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupReportsController as GroupReportsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupsController as GroupsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\NewsroomController as NewsroomPublicController;
+use App\Http\Controllers\Api\V1Dot2\PlaceController as PlaceApiController;
 use App\Http\Controllers\Api\V1Dot2\PortfolioController as PortfolioApiController;
 use App\Http\Controllers\Api\V1Dot2\PublicContentController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccessibilityController as SettingsAccessibilityController;
@@ -428,6 +429,11 @@ Route::prefix('api')->group(function () use ($middleware) {
     Route::prefix('v1.2')->group(function () use ($middleware) {
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('accounts/popular', [ApiV1Controller::class, 'discoverAccountsPopularV2'])->middleware($middleware);
+        });
+
+        Route::prefix('places')->group(function () use ($middleware) {
+            Route::get('{id}', [PlaceApiController::class, 'show'])->whereNumber('id')->middleware($middleware);
+            Route::get('{id}/statuses', [PlaceApiController::class, 'statuses'])->whereNumber('id')->middleware($middleware);
         });
 
         Route::prefix('stories')->group(function () use ($middleware) {
