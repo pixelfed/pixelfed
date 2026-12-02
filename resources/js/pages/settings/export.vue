@@ -4,12 +4,19 @@ import { isAxiosError } from 'axios'
 import { ref } from 'vue'
 import { downloadExport } from '@/api/settings'
 import AppIcon from '@/components/AppIcon.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import type { ExportType } from '@/types/settings'
 import { saveBlob } from '@/utils/download'
 import { secondaryButton } from '@/utils/form'
 
-const EXPORTS: { type: ExportType; label: string; hint: string }[] = [
+interface ExportItem {
+  type: ExportType
+  label: string
+  hint: string
+}
+
+const EXPORTS: ExportItem[] = [
   { type: 'account', label: 'Profile', hint: 'Your profile as an ActivityPub actor.' },
   { type: 'statuses', label: 'Posts', hint: 'Everything you have posted, with captions and media links.' },
   { type: 'following', label: 'Following', hint: 'Accounts you follow.' },
@@ -17,7 +24,8 @@ const EXPORTS: { type: ExportType; label: string; hint: string }[] = [
   { type: 'mutes-blocks', label: 'Muted and blocked', hint: 'Accounts you have muted or blocked.' },
 ]
 
-const failure = ref<{ type: ExportType; message: string } | null>(null)
+const pending = ref<ExportItem | null>(null)
+const failure = ref('')
 const done = ref<ExportType[]>([])
 
 async function messageFrom(error: unknown): Promise<string> {
@@ -27,7 +35,7 @@ async function messageFrom(error: unknown): Promise<string> {
   if (isAxiosError(error) && error.response?.data instanceof Blob) {
     try {
       const data = JSON.parse(await error.response.data.text())
-      return data?.message || data?.error || 'The download failed.'
+      return data?.errors?.password?.[0] || data?.message || data?.error || 'The download failed.'
     } catch {
       return 'The download failed.'
     }
@@ -37,22 +45,33 @@ async function messageFrom(error: unknown): Promise<string> {
 
 const download = useMutation({
   mutationFn: downloadExport,
-  onMutate: (type) => {
-    if (failure.value?.type === type) {
-      failure.value = null
-    }
+  onMutate: () => {
+    failure.value = ''
   },
-  onSuccess: ({ blob, filename }, type) => {
+  onSuccess: ({ blob, filename }, { type }) => {
     saveBlob(blob, filename)
     done.value = [...new Set([...done.value, type])]
+    pending.value = null
   },
-  onError: async (error, type) => {
-    failure.value = { type, message: await messageFrom(error) }
+  onError: async (error) => {
+    failure.value = await messageFrom(error)
   },
 })
 
 function isBusy(type: ExportType): boolean {
-  return download.isPending.value && download.variables.value === type
+  return download.isPending.value && download.variables.value?.type === type
+}
+
+function ask(item: ExportItem) {
+  failure.value = ''
+  download.reset()
+  pending.value = item
+}
+
+function confirmDownload({ password }: { password: string }) {
+  if (pending.value) {
+    download.mutate({ type: pending.value.type, password })
+  }
 }
 </script>
 
@@ -68,16 +87,13 @@ function isBusy(type: ExportType): boolean {
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="text-[15px] font-semibold">{{ item.label }}</span>
           <span class="text-caption text-pretty text-mute">{{ item.hint }}</span>
-          <span v-if="failure?.type === item.type" class="text-caption text-like" role="alert">{{
-            failure.message
-          }}</span>
         </div>
         <button
           type="button"
           :class="secondaryButton"
           :disabled="download.isPending.value"
           :aria-label="`Download ${item.label}`"
-          @click="download.mutate(item.type)"
+          @click="ask(item)"
         >
           <AppIcon
             v-if="!isBusy(item.type)"
@@ -90,4 +106,17 @@ function isBusy(type: ExportType): boolean {
       </li>
     </ul>
   </SettingsPage>
+
+  <ConfirmModal
+    v-if="pending"
+    :title="`Download ${pending.label}`"
+    body="Enter your password to download this file."
+    confirm-label="Download"
+    pending-label="Preparing"
+    require-password
+    :pending="download.isPending.value"
+    :error="failure"
+    @confirm="confirmDownload"
+    @close="pending = null"
+  />
 </template>

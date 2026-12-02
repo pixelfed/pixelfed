@@ -77,12 +77,13 @@ function onPrivateToggle(value: boolean) {
   }
 }
 
-function confirmPrivate() {
+function confirmPrivate({ password }: { password: string }) {
   if (!mode.value) {
     return
   }
   goPrivate.mutate({
     mode: mode.value,
+    password,
     ...(mode.value === 'only-followers' ? { duration: Number(duration.value) } : {}),
   })
 }
@@ -258,6 +259,7 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
     body="Only approved followers will see your posts. What should happen to people who already follow you?"
     confirm-label="Make private"
     pending-label="Saving"
+    require-password
     :pending="goPrivate.isPending.value"
     :error="goPrivate.isError.value ? getErrorMessage(goPrivate.error.value) : ''"
     @confirm="confirmPrivate"

@@ -32,8 +32,8 @@ const list = useSettingsList(
 )
 
 const revoke = useMutation({
-  mutationFn: (app: AuthorizedApp) => revokeAuthorizedApp(app.id),
-  onSuccess: (_result, app) => {
+  mutationFn: ({ app, password }: { app: AuthorizedApp; password: string }) => revokeAuthorizedApp(app.id, password),
+  onSuccess: (_result, { app }) => {
     list.removeWhere((entry) => entry.id === app.id)
     queryClient.invalidateQueries({ queryKey: keys.settingsList('applications', 'revoked') })
     pending.value = null
@@ -57,9 +57,9 @@ function ask(app: AuthorizedApp) {
   pending.value = app
 }
 
-function confirmRevoke() {
+function confirmRevoke({ password }: { password: string }) {
   if (pending.value) {
-    revoke.mutate(pending.value)
+    revoke.mutate({ app: pending.value, password })
   }
 }
 </script>
@@ -129,6 +129,7 @@ function confirmRevoke() {
     confirm-label="Revoke"
     pending-label="Revoking"
     tone="danger"
+    require-password
     :pending="revoke.isPending.value"
     :error="revoke.isError.value ? getErrorMessage(revoke.error.value) : ''"
     @confirm="confirmRevoke"
