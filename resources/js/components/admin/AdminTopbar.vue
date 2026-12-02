@@ -57,8 +57,11 @@ const profilePath = computed(() => (user.value ? `/@${user.value.username}` : '/
 
     <span class="hidden flex-1 sm:block" />
 
-    <RouterLink to="/" class="hidden shrink-0 text-small font-semibold text-accent md:inline">
-      View {{ appConfig.domain }}
+    <RouterLink to="/" class="hidden shrink-0 font-semibold md:inline">
+      <div class="flex items-center gap-2">
+        <AppIcon name="home-outline" :size="20" />
+        Home
+      </div>
     </RouterLink>
     <RouterLink :to="profilePath" :aria-label="`Your profile, ${user?.username ?? ''}`" class="shrink-0">
       <Avatar :src="user?.avatar" :name="user?.username" :size="36" />
