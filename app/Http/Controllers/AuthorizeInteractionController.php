@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\WebUiUrls;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,14 +32,14 @@ class AuthorizeInteractionController extends Controller
 
         $status = Helpers::statusFetch($uri);
         if ($status && isset($status['id'])) {
-            return redirect('/i/web/post/'.$status['id']);
+            return redirect(WebUiUrls::postById($status['id']) ?? '/');
         }
 
         $profile = Helpers::profileFetch($uri);
         if ($profile && isset($profile['id'])) {
-            return redirect('/i/web/profile/'.$profile['id']);
+            return redirect(WebUiUrls::profileById($profile['id']) ?? '/');
         }
 
-        return redirect('/i/web');
+        return redirect('/');
     }
 }

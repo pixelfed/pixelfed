@@ -14,6 +14,7 @@ use App\Models\UserSetting;
 use App\Services\AccountService;
 use App\Services\FollowerService;
 use App\Services\StatusService;
+use App\Services\WebUiUrls;
 use App\Transformer\ActivityPub\ProfileTransformer;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +22,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\View;
 use League\Fractal;
 
 class ProfileController extends Controller
@@ -35,13 +35,12 @@ class ProfileController extends Controller
             return $this->showActivityPub($request, $user);
         }
 
-        // redirect authed users to Metro 2.0
         if ($request->user() && ! $request->filled('carousel')) {
-            // unless they force static view
             if (! $request->has('fs') || $request->input('fs') != '1') {
                 $pid = AccountService::usernameToId($username);
-                if ($pid) {
-                    return redirect('/i/web/profile/'.$pid);
+                $path = $pid ? WebUiUrls::profileById($pid) : null;
+                if ($path) {
+                    return redirect($path);
                 }
             }
         }

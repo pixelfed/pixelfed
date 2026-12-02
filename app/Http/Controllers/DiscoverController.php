@@ -21,6 +21,7 @@ use App\Services\StatusHashtagService;
 use App\Services\StatusService;
 use App\Services\TrendingHashtagService;
 use App\Services\UserFilterService;
+use App\Services\WebUiUrls;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -40,7 +41,7 @@ class DiscoverController extends Controller
     public function showTags(Request $request, $hashtag): RedirectResponse|View
     {
         if ($request->user()) {
-            return redirect('/i/web/hashtag/'.$hashtag.'?src=pd');
+            return redirect(WebUiUrls::tag($hashtag));
         }
         abort_if(! config('instance.discover.tags.is_public') && ! $request->user(), 403);
 

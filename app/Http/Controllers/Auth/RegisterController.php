@@ -39,7 +39,7 @@ class RegisterController extends Controller
      *
      * @var string
      */
-    protected $redirectTo = '/i/web';
+    protected $redirectTo = '/';
 
     /**
      * Create a new controller instance.

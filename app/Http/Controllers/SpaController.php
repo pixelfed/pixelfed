@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Services\AccountService;
 use App\Services\StatusService;
+use App\Services\WebUiUrls;
 use App\Util\Localization\Localization;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -13,21 +13,56 @@ use League\CommonMark\CommonMarkConverter;
 
 class SpaController extends Controller
 {
-    public function index(Request $req): RedirectResponse|View
+    public function index(Request $request, ?string $q = null): RedirectResponse
     {
-        abort_unless(config('exp.spa'), 404);
-        if (! $req->user()) {
-            return redirect('/login');
-        }
+        $segments = array_values(array_filter(explode('/', (string) $q), fn ($segment) => $segment !== ''));
 
-        return view('layouts.spa');
+        return redirect($this->legacyPath($request, $segments));
     }
 
-    public function webPost(Request $request, $id): RedirectResponse|View
+    /**
+     * @param  list<string>  $segments
+     */
+    protected function legacyPath(Request $request, array $segments): string
     {
-        abort_unless(config('exp.spa'), 404);
+        $user = $request->user();
+
+        return match ($segments[0] ?? '') {
+            'compose' => '/compose',
+            'notifications' => '/notifications',
+            'bookmarks' => '/bookmarks',
+            'groups' => '/groups',
+            'settings', 'language' => '/settings',
+            'direct' => $user && ($segments[1] ?? '') === 'thread' && isset($segments[2])
+                ? WebUiUrls::messagesWith((int) $user->profile_id, $segments[2])
+                : '/messages',
+            'profile' => isset($segments[1]) ? ($this->profilePath($request, $segments[1]) ?? '/') : '/',
+            'post' => isset($segments[1]) ? (WebUiUrls::postById($segments[1]) ?? '/') : '/',
+            'hashtag' => isset($segments[1]) ? WebUiUrls::tag($segments[1]) : '/',
+            default => '/',
+        };
+    }
+
+    protected function profilePath(Request $request, string $id): ?string
+    {
+        if ($id === 'me') {
+            return $request->user() ? WebUiUrls::profileById((int) $request->user()->profile_id) : null;
+        }
+
+        if (str_starts_with($id, '@')) {
+            $id = (string) AccountService::usernameToId(substr($id, 1));
+        }
+
+        return WebUiUrls::profileById($id);
+    }
+
+    public function webPost(Request $request, $id): RedirectResponse
+    {
         if ($request->user()) {
-            return view('layouts.spa');
+            $path = WebUiUrls::postById($id);
+            abort_unless($path, 404);
+
+            return redirect($path);
         }
 
         $post = StatusService::get($id, false);
@@ -48,17 +83,13 @@ class SpaController extends Controller
         return redirect('/login');
     }
 
-    public function webProfile(Request $request, $id): RedirectResponse|View
+    public function webProfile(Request $request, $id): RedirectResponse
     {
-        abort_unless(config('exp.spa'), 404);
         if ($request->user()) {
-            if (str_starts_with($id, '@')) {
-                $id = AccountService::usernameToId(substr($id, 1));
+            $path = $this->profilePath($request, (string) $id);
+            abort_unless($path, 404);
 
-                return redirect("/i/web/profile/{$id}");
-            }
-
-            return view('layouts.spa');
+            return redirect($path);
         }
 
         $account = AccountService::get($id);
@@ -128,20 +159,18 @@ class SpaController extends Controller
     public function usernameRedirect(Request $request, $username): RedirectResponse
     {
         abort_unless($request->user(), 404);
-        $id = AccountService::usernameToId($username);
-        if (! $id) {
-            return redirect('/i/web/404');
-        }
+        $path = WebUiUrls::profileById((string) AccountService::usernameToId($username));
+        abort_unless($path, 404);
 
-        return redirect('/i/web/profile/'.$id);
+        return redirect($path);
     }
 
-    public function hashtagRedirect(Request $request, $tag): RedirectResponse|View
+    public function hashtagRedirect(Request $request, $tag): RedirectResponse
     {
         if (! $request->user()) {
-            return redirect('/discover/tags/'.$tag);
+            return redirect('/discover/tags/'.rawurlencode($tag));
         }
 
-        return view('layouts.spa');
+        return redirect(WebUiUrls::tag($tag));
     }
 }

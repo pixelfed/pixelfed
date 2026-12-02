@@ -197,7 +197,7 @@ class GroupsMemberController extends Controller
                 if (GroupService::isMember($gid, $id)) {
                     $res['url'] = url("/groups/{$gid}/user/{$id}");
                 } elseif (! $res['local']) {
-                    $res['url'] = url("/i/web/profile/_/{$id}");
+                    $res['url'] = url('/@'.$res['acct']);
                 }
 
                 return $res;

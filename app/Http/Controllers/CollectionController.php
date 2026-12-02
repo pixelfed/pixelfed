@@ -31,18 +31,13 @@ class CollectionController extends Controller
 
     public function show(Request $request, $id): View
     {
-        $user = $request->user();
+        if ($request->user()) {
+            return view('webui');
+        }
+
         $collection = CollectionService::getCollection($id);
         abort_if(! $collection, 404);
-        if ($collection['published_at'] == null || $collection['visibility'] != 'public') {
-            abort_if(! $user, 404);
-            if ($user->profile_id != $collection['pid']) {
-                if (! $user->is_admin) {
-                    abort_if($collection['visibility'] != 'private', 404);
-                    abort_if(! FollowerService::follows($user->profile_id, $collection['pid']), 404);
-                }
-            }
-        }
+        abort_if($collection['published_at'] == null || $collection['visibility'] != 'public', 404);
 
         return view('collection.show', ['collection' => $collection]);
     }

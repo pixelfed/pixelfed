@@ -166,7 +166,7 @@ class ParentalControlsController extends Controller
         Sleep::sleep(2);
         Auth::guard()->login($user);
 
-        return redirect('/i/web');
+        return redirect('/');
     }
 
     public function cancelInvite(Request $request, $id): View

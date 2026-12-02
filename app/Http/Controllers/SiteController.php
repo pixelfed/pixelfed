@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Profile;
+use App\Services\AccountService;
 use App\Services\FollowerService;
 use App\Services\SitePageService;
 use App\Util\ActivityPub\Helpers;
@@ -10,7 +11,7 @@ use App\Util\Localization\Localization;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Http\Response;
 
 class SiteController extends Controller
 {
@@ -28,13 +29,9 @@ class SiteController extends Controller
         return view('site.index');
     }
 
-    public function homeTimeline(Request $request): RedirectResponse|View
+    public function homeTimeline(Request $request): View
     {
-        if ($request->has('force_old_ui')) {
-            return view('timeline.home', ['layout' => 'feed']);
-        }
-
-        return redirect('/i/web');
+        return view('webui');
     }
 
     public function changeLocale(Request $request, $locale): RedirectResponse
@@ -103,42 +100,37 @@ class SiteController extends Controller
         return view('site.intents.follow', ['profile' => $profile, 'user' => $user, 'following' => $following]);
     }
 
-    public function legacyProfileRedirect(Request $request, $username): RedirectResponse
+    public function profile(Request $request, string $username): RedirectResponse|Response|View
     {
-        $username = Str::contains($username, '@') ? '@'.$username : $username;
-        if (str_contains($username, '@')) {
-            $profile = Profile::whereUsername($username)
-                ->firstOrFail();
+        if (! $request->user() || $request->wantsJson()) {
+            $profile = Profile::query()->where('username', $username)->first();
+            abort_unless($profile && $profile->domain === null, 404);
 
-            if ($profile->domain == null) {
-                $url = "/$profile->username";
-            } else {
-                $url = "/i/web/profile/_/{$profile->id}";
-            }
-
-        } else {
-            $profile = Profile::whereUsername($username)
-                ->whereNull('domain')
-                ->firstOrFail();
-            $url = "/$profile->username";
+            return redirect($profile->url());
         }
 
-        return redirect($url);
+        if (! AccountService::usernameToId($username)) {
+            return response()->view('webui', [], 404);
+        }
+
+        return view('webui');
     }
 
-    public function legacyWebfingerRedirect(Request $request, $username, $domain): RedirectResponse
+    public function remoteProfile(Request $request, string $username, string $domain): RedirectResponse|Response|View
     {
-        $un = '@'.$username.'@'.$domain;
-        $profile = Profile::whereUsername($un)
-            ->firstOrFail();
-
-        if ($profile->domain == null) {
-            $url = "/$profile->username";
-        } else {
-            $url = $request->user() ? "/i/web/profile/_/{$profile->id}" : $profile->url();
+        if (strtolower($domain) === strtolower((string) config('pixelfed.domain.app'))) {
+            return redirect('/@'.$username);
         }
 
-        return redirect($url);
+        $profile = Profile::query()->where('username', '@'.$username.'@'.$domain)->first();
+
+        if (! $request->user() || $request->wantsJson()) {
+            abort_unless($profile, 404);
+
+            return redirect($profile->url());
+        }
+
+        return $profile ? view('webui') : response()->view('webui', [], 404);
     }
 
     public function legalNotice(): View
@@ -151,7 +143,7 @@ class SiteController extends Controller
     public function curatedOnboarding(Request $request): RedirectResponse|View
     {
         if ($request->user()) {
-            return redirect('/i/web');
+            return redirect('/');
         }
 
         $regOpen = (bool) config_cache('pixelfed.open_registration');

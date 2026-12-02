@@ -58,8 +58,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Laravel\Passport\RefreshToken;
 use Laravel\Passport\Token;
+use Laravel\Passport\TransientToken;
 use League\Fractal;
 use League\Fractal\Serializer\ArraySerializer;
 
@@ -625,6 +627,18 @@ class ApiV1Dot1Controller extends Controller
 
         $accessToken = $request->user()->token();
         $currentId = $accessToken instanceof Token ? $accessToken->id : null;
+
+        if ($accessToken instanceof TransientToken) {
+            $request->validate([
+                'password' => 'required|string|max:1000',
+            ]);
+
+            if (! Hash::check((string) $request->input('password'), (string) $user->password)) {
+                throw ValidationException::withMessages([
+                    'password' => 'The password you entered is incorrect.',
+                ]);
+            }
+        }
 
         $token = $user->tokens()->with('client')->whereKey($id)->first();
         abort_if(! $token, 404);

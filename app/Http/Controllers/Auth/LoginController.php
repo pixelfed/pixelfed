@@ -41,7 +41,7 @@ class LoginController extends Controller
      *
      * @var string
      */
-    protected $redirectTo = '/i/web';
+    protected $redirectTo = '/';
 
     protected $maxAttempts = 5;
 

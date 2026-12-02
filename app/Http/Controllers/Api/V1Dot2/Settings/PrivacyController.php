@@ -150,6 +150,8 @@ class PrivacyController extends BaseSettingsController
             'duration' => 'required_if:mode,only-followers|integer|min:60|max:525600',
         ]);
 
+        $this->confirmPassword($request, $user);
+
         $this->makePrivate(
             $user,
             $this->userSettings($user),

@@ -29,8 +29,8 @@ class StatusController extends Controller
 {
     public function show(Request $request, string $username, string $id): View|JsonResponse|RedirectResponse
     {
-        if ($request->user() && $request->input('fs') !== '1') {
-            return redirect('/i/web/post/'.$id);
+        if ($request->user() && $request->input('fs') !== '1' && ! $request->wantsJson()) {
+            return view('webui');
         }
 
         $statusData = StatusService::get($id, false);

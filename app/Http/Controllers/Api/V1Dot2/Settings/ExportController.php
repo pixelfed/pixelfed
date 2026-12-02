@@ -28,6 +28,8 @@ class ExportController extends BaseSettingsController
 
         abort_unless(in_array($type, self::TYPES, true), 404);
 
+        $this->confirmPassword($request, $user);
+
         return match ($type) {
             'account' => $this->account($profile),
             'following' => $this->relations($profile, 'following'),
