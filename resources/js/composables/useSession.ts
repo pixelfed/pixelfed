@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed } from 'vue'
-import { login, logout, sessionQuery } from '@/api/session'
+import { logout, sessionQuery } from '@/api/session'
 
 export function useSession() {
   const query = useQuery(sessionQuery)
@@ -13,19 +13,6 @@ export function useSession() {
     isLoading: query.isLoading,
     refetch: query.refetch,
   }
-}
-
-export function useLogin() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: login,
-    onSuccess: async (result) => {
-      if (result.status === 'ok') {
-        await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 })
-      }
-    },
-  })
 }
 
 export function useLogout() {

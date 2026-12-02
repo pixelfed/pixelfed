@@ -5,6 +5,7 @@ import type { AdminArea } from '@/types/admin'
 declare module 'axios' {
   interface AxiosRequestConfig {
     skipAuthRedirect?: boolean
+    skipSudoRedirect?: boolean
     csrfRetried?: boolean
   }
 }

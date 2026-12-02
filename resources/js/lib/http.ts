@@ -1,6 +1,7 @@
 import axios, { AxiosHeaders, isAxiosError, type AxiosRequestConfig } from 'axios'
 
 let onUnauthorized: (() => void) | null = null
+let onSudoRequired: (() => void) | null = null
 let csrfRefresh: Promise<void> | null = null
 
 export const http = axios.create({
@@ -15,6 +16,10 @@ export const http = axios.create({
 
 export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler
+}
+
+export function setSudoHandler(handler: () => void) {
+  onSudoRequired = handler
 }
 
 export function refreshCsrf(): Promise<void> {
@@ -46,6 +51,10 @@ http.interceptors.response.use(
 
     if (status === 401 && !config.skipAuthRedirect) {
       onUnauthorized?.()
+    }
+
+    if (status === 423 && !config.skipSudoRedirect) {
+      onSudoRequired?.()
     }
 
     return Promise.reject(error)
