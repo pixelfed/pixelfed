@@ -30,6 +30,7 @@ class GroupContentService
         GroupMediaService::del($post->id);
 
         $comments = GroupComment::whereGroupId($group->id)->whereStatusId($post->id)->pluck('id');
+        self::deleteCommentMedia($comments->all());
         GroupNotificationService::forgetPost($post, $comments);
         GroupLike::whereGroupId($group->id)->whereIn('comment_id', $comments->all())->delete();
         GroupComment::whereGroupId($group->id)->whereStatusId($post->id)->delete();
@@ -67,6 +68,8 @@ class GroupContentService
 
         $ids = GroupComment::whereGroupId($group->id)->whereInReplyToId($comment->id)->pluck('id')->push($comment->id);
 
+        self::deleteCommentMedia($ids->all());
+
         GroupLike::whereGroupId($group->id)->whereIn('comment_id', $ids->all())->delete();
         GroupComment::whereGroupId($group->id)->whereIn('id', $ids->all())->delete();
 
@@ -92,6 +95,31 @@ class GroupContentService
 
         if ($post) {
             self::recount($group, $post, $parent);
+        }
+    }
+
+    /**
+     * @param  array<int, int|string>  $commentIds
+     */
+    public static function deleteCommentMedia(array $commentIds): void
+    {
+        if ($commentIds === []) {
+            return;
+        }
+
+        $media = GroupMedia::query()->whereIn('status_id', $commentIds)->where('is_comment', true)->get();
+
+        foreach ($media as $item) {
+            /** @var GroupMedia $item */
+            if (Storage::exists($item->media_path)) {
+                Storage::delete($item->media_path);
+            }
+            ImageS3DeletePipeline::dispatch($item)->onQueue('groups');
+            $item->delete();
+        }
+
+        foreach ($commentIds as $id) {
+            GroupMediaService::delComment((int) $id);
         }
     }
 

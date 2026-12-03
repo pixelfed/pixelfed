@@ -36,6 +36,10 @@ class GroupsController extends GroupsApiController
                 'description' => self::DESCRIPTION_LENGTH,
                 'avatar' => (int) config('pixelfed.max_avatar_size'),
                 'header' => (int) config('pixelfed.max_photo_size'),
+                'comment' => GroupCommentsController::MAX_LENGTH,
+                'comment_warning' => GroupCommentsController::MAX_SPOILER,
+                'photo' => (int) config_cache('pixelfed.max_photo_size'),
+                'alt' => (int) config_cache('pixelfed.max_altext_length'),
             ],
             'categories' => GroupApiService::categories(),
         ]);

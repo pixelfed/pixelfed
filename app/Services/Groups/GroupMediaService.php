@@ -4,6 +4,7 @@ namespace App\Services\Groups;
 
 use App\Models\GroupMedia;
 use App\Services\HashidService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class GroupMediaService
@@ -29,31 +30,56 @@ class GroupMediaService
     public static function get($statusId)
     {
         return Cache::remember(self::CACHE_KEY.$statusId, 21600, function () use ($statusId) {
+            /** @var Collection<int, GroupMedia> $media */
             $media = GroupMedia::whereStatusId($statusId)->orderBy('order')->get();
-            if (! $media) {
-                return [];
-            }
-            $medias = $media->map(function ($media) {
-                return [
-                    'id' => (string) $media->id,
-                    'type' => 'Document',
-                    'url' => $media->url(),
-                    'preview_url' => $media->url(),
-                    'remote_url' => $media->url,
-                    'description' => $media->cw_summary,
-                    'blurhash' => $media->blurhash ?? 'U4Rfzst8?bt7ogayj[j[~pfQ9Goe%Mj[WBay',
-                    'meta' => $media->width && $media->height ? [
-                        'original' => [
-                            'width' => (int) $media->width,
-                            'height' => (int) $media->height,
-                            'aspect' => round($media->width / $media->height, 4),
-                        ],
-                    ] : null,
-                ];
-            });
 
-            return $medias->toArray();
+            return $media->map(fn (GroupMedia $item) => self::entity($item))->toArray();
         });
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function comment(int $commentId): array
+    {
+        return Cache::remember(self::CACHE_KEY.'c:'.$commentId, 21600, function () use ($commentId): array {
+            /** @var Collection<int, GroupMedia> $items */
+            $items = GroupMedia::query()
+                ->where('status_id', $commentId)
+                ->where('is_comment', true)
+                ->orderBy('order')
+                ->get();
+
+            return $items->map(fn (GroupMedia $media) => self::entity($media))->values()->all();
+        });
+    }
+
+    public static function delComment(int $commentId): void
+    {
+        Cache::forget(self::CACHE_KEY.'c:'.$commentId);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function entity(GroupMedia $media): array
+    {
+        return [
+            'id' => (string) $media->id,
+            'type' => 'Document',
+            'url' => $media->url(),
+            'preview_url' => $media->url(),
+            'remote_url' => $media->url,
+            'description' => $media->cw_summary,
+            'blurhash' => $media->blurhash ?? 'U4Rfzst8?bt7ogayj[j[~pfQ9Goe%Mj[WBay',
+            'meta' => $media->width && $media->height ? [
+                'original' => [
+                    'width' => (int) $media->width,
+                    'height' => (int) $media->height,
+                    'aspect' => round($media->width / $media->height, 4),
+                ],
+            ] : null,
+        ];
     }
 
     public static function getMastodon($id)

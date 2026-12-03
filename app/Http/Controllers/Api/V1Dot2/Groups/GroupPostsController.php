@@ -12,6 +12,7 @@ use App\Models\GroupMedia;
 use App\Models\GroupPost;
 use App\Models\GroupPostHashtag;
 use App\Models\User;
+use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
 use App\Services\Groups\GroupFeedService;
@@ -99,6 +100,34 @@ class GroupPostsController extends GroupsApiController
         abort_unless($res, 404, 'Record not found');
 
         return response()->json($res);
+    }
+
+    public function likes(Request $request, int|string $id, int|string $postId): JsonResponse
+    {
+        $user = $this->viewer($request);
+        $group = $this->joined($id, $user);
+
+        abort_unless($this->canSeeMembers($group, $user), 403, 'The admins keep the member list private.');
+
+        $post = $this->findPost($group, $postId);
+        $this->validatePage($request);
+        $filtered = $this->filtered($user);
+
+        $page = GroupLike::query()
+            ->where('group_id', $group->id)
+            ->where('status_id', $post->id)
+            ->whereNull('comment_id')
+            ->when($filtered, fn ($q) => $q->whereNotIn('profile_id', $filtered))
+            ->orderByDesc('id')
+            ->cursorPaginate($this->limit($request, 40));
+
+        $data = collect($page->items())
+            ->map(fn (GroupLike $like) => AccountService::get($like->profile_id, true))
+            ->filter()
+            ->values()
+            ->all();
+
+        return $this->respond($data, $this->cursor($page));
     }
 
     public function store(Request $request, $id): JsonResponse

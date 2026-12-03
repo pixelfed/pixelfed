@@ -2,20 +2,35 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Groups;
 
+use App\Jobs\GroupsPipeline\ImageResizePipeline;
+use App\Jobs\GroupsPipeline\ImageS3UploadPipeline;
 use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupLike;
+use App\Models\GroupMedia;
 use App\Models\User;
+use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
+use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 
 class GroupCommentsController extends GroupsApiController
 {
     const MAX_LENGTH = 1500;
+
+    const MAX_SPOILER = 140;
+
+    const SORTS = ['top', 'newest', 'oldest'];
+
+    const MENTION_LIMIT = 8;
+
+    const MENTION_SCAN = 5000;
 
     public function index(Request $request, $id, $postId): JsonResponse
     {
@@ -25,10 +40,12 @@ class GroupCommentsController extends GroupsApiController
 
         $this->validatePage($request, [
             'parent' => 'sometimes|nullable|integer|min:1',
+            'sort' => 'sometimes|in:'.implode(',', self::SORTS),
         ]);
 
         $filtered = $this->filtered($user);
         $parent = $request->input('parent');
+        $sort = $parent ? 'oldest' : (string) $request->input('sort', 'oldest');
 
         $page = GroupComment::whereGroupId($group->id)
             ->whereStatusId($post->id)
@@ -38,7 +55,9 @@ class GroupCommentsController extends GroupsApiController
                 fn ($q) => $q->whereNull('in_reply_to_id')
             )
             ->when($filtered, fn ($q) => $q->whereNotIn('profile_id', $filtered))
-            ->orderBy('id')
+            ->when($sort === 'top', fn ($q) => $q->orderByDesc('likes_count')->orderBy('id'))
+            ->when($sort === 'newest', fn ($q) => $q->orderByDesc('id'))
+            ->when($sort === 'oldest', fn ($q) => $q->orderBy('id'))
             ->cursorPaginate($this->limit($request, 20));
 
         return $this->respond(GroupApiService::comments($page->items(), $user ? (int) $user->profile_id : null), $this->cursor($page));
@@ -55,12 +74,20 @@ class GroupCommentsController extends GroupsApiController
         abort_if($post->comments_disabled, 422, 'Comments are turned off for this post.');
 
         $this->validate($request, [
-            'content' => 'required|string|min:1|max:'.self::MAX_LENGTH,
+            'content' => 'sometimes|nullable|string|max:'.self::MAX_LENGTH,
             'in_reply_to_id' => 'sometimes|nullable|integer|min:1',
+            'sensitive' => 'sometimes|boolean',
+            'spoiler_text' => 'sometimes|nullable|string|max:'.self::MAX_SPOILER,
+            'media' => 'sometimes|image|mimes:jpeg,png|max:'.(int) config_cache('pixelfed.max_photo_size'),
+            'alt' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
         ]);
 
-        $content = trim((string) $request->input('content'));
-        abort_if($content === '', 422, 'Write a comment first.');
+        $content = trim((string) $request->input('content', ''));
+        $file = $request->file('media');
+        $file = $file instanceof UploadedFile ? $file : null;
+        $spoiler = trim(strip_tags((string) $request->input('spoiler_text', '')));
+
+        abort_if($content === '' && ! $file, 422, 'Write a comment or add a photo.');
 
         $parent = null;
 
@@ -83,10 +110,17 @@ class GroupCommentsController extends GroupsApiController
         $comment->in_reply_to_id = $parent?->id;
         $comment->caption = e($content);
         $comment->visibility = 'public';
-        $comment->type = 'text';
-        $comment->is_nsfw = false;
+        $comment->type = $file ? 'photo' : 'text';
+        $comment->is_nsfw = (int) ($request->boolean('sensitive') || $spoiler !== '');
+        $comment->cw_summary = $spoiler !== '' ? $spoiler : null;
         $comment->local = true;
         $comment->save();
+
+        if ($file) {
+            $media = $this->storeMedia($group, $comment, $file, $request->input('alt'));
+            $comment->media_ids = (string) json_encode([(string) $media->id]);
+            $comment->saveQuietly();
+        }
 
         GroupContentService::recount($group, $post, $parent);
 
@@ -111,6 +145,64 @@ class GroupCommentsController extends GroupsApiController
         );
 
         return response()->json(GroupApiService::comment($comment, false), 201);
+    }
+
+    public function mentions(Request $request, int|string $id): JsonResponse
+    {
+        $user = $this->viewer($request);
+        $group = $this->joined($id, $user);
+
+        $this->validate($request, [
+            'q' => 'required|string|min:1|max:60',
+            'post' => 'sometimes|nullable|integer|min:1',
+        ]);
+
+        $term = strtolower(ltrim(trim((string) $request->input('q')), '@'));
+        $pid = (int) $user->profile_id;
+        $found = [];
+
+        if ($term === '') {
+            return response()->json([]);
+        }
+
+        if ($request->filled('post')) {
+            $post = $this->findPost($group, $request->input('post'));
+            $participants = GroupComment::whereGroupId($group->id)
+                ->whereStatusId($post->id)
+                ->orderByDesc('id')
+                ->limit(200)
+                ->pluck('profile_id')
+                ->prepend($post->profile_id)
+                ->unique();
+
+            foreach ($participants as $participant) {
+                $account = AccountService::get($participant, true);
+
+                if ($this->mentionMatches($account, $term) && (int) $participant !== $pid) {
+                    $found[(string) $account['id']] = $account;
+                }
+
+                if (count($found) >= self::MENTION_LIMIT) {
+                    break;
+                }
+            }
+        }
+
+        if (count($found) < self::MENTION_LIMIT && $this->canSeeMembers($group, $user)) {
+            foreach ($this->memberIds($group, $term, $pid) as $memberId) {
+                $account = AccountService::get($memberId, true);
+
+                if ($this->mentionMatches($account, $term)) {
+                    $found[(string) $account['id']] = $account;
+                }
+
+                if (count($found) >= self::MENTION_LIMIT) {
+                    break;
+                }
+            }
+        }
+
+        return response()->json(array_values($found));
     }
 
     public function destroy(Request $request, $id, $commentId): JsonResponse
@@ -194,5 +286,81 @@ class GroupCommentsController extends GroupsApiController
         abort_unless($comment, 404, 'Record not found');
 
         return $comment;
+    }
+
+    protected function storeMedia(Group $group, GroupComment $comment, UploadedFile $file, mixed $alt): GroupMedia
+    {
+        $path = $file->storePublicly(GroupMediaService::path($group->id, $comment->profile_id, $comment->id));
+        abort_if($path === false, 500, 'The photo could not be saved.');
+        $alt = is_string($alt) ? trim(strip_tags($alt)) : '';
+
+        $media = new GroupMedia;
+        $media->group_id = $group->id;
+        $media->status_id = $comment->id;
+        $media->profile_id = (int) $comment->profile_id;
+        $media->media_path = (string) $path;
+        $media->size = $file->getSize();
+        $media->mime = $file->getMimeType();
+        $media->order = 1;
+        $media->is_comment = 1;
+        $media->cw_summary = $alt !== '' ? $alt : null;
+        $media->save();
+
+        ImageResizePipeline::dispatchSync($media);
+
+        $local = storage_path('app/'.$media->media_path);
+        $size = is_file($local) ? @getimagesize($local) : false;
+
+        if ($size) {
+            $media->width = $size[0];
+            $media->height = $size[1];
+            $media->save();
+        }
+
+        ImageS3UploadPipeline::dispatchSync($media);
+        GroupMediaService::delComment((int) $comment->id);
+
+        return $media;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $account
+     */
+    protected function mentionMatches(?array $account, string $term): bool
+    {
+        if (! is_array($account) || ! isset($account['id'])) {
+            return false;
+        }
+
+        $username = strtolower((string) ($account['username'] ?? ''));
+        $acct = strtolower((string) ($account['acct'] ?? ''));
+
+        return str_starts_with($username, $term) || str_starts_with($acct, $term);
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function memberIds(Group $group, string $term, int $exclude): array
+    {
+        $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
+        $large = (int) (GroupApiService::group($group->id)['member_count'] ?? 0) > self::MENTION_SCAN;
+
+        $query = DB::table('group_members')
+            ->join('profiles', 'profiles.id', '=', 'group_members.profile_id')
+            ->where('group_members.group_id', $group->id)
+            ->where('group_members.join_request', false)
+            ->where('group_members.profile_id', '!=', $exclude)
+            ->whereNull('profiles.deleted_at')
+            ->whereNull('profiles.status')
+            ->where(fn ($q) => $q->where('profiles.username', 'like', $like)->orWhere('profiles.username', 'like', '@'.$like));
+
+        if ($large) {
+            $query->orderBy('profiles.username');
+        } else {
+            $query->orderByDesc('group_members.id');
+        }
+
+        return array_values($query->limit(self::MENTION_LIMIT * 2)->pluck('group_members.profile_id')->map(fn ($id): int => (int) $id)->all());
     }
 }

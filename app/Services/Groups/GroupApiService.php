@@ -210,8 +210,10 @@ class GroupApiService
             ? collect(self::groups($models->pluck('group_id')->unique(), null))->keyBy('id')
             : collect();
 
+        $roles = self::commentRoles($comments->values());
+
         return $models
-            ->map(function ($gp) use ($liked, $comments, $groups, $pid, $withGroup) {
+            ->map(function ($gp) use ($liked, $comments, $groups, $pid, $withGroup, $roles) {
                 $post = self::post($gp->group_id, $gp->id, $pid, in_array((string) $gp->id, $liked, true));
 
                 if (! $post) {
@@ -219,7 +221,7 @@ class GroupApiService
                 }
 
                 $comment = $comments->get($gp->id);
-                $post['latest_comment'] = $comment ? self::comment($comment, false) : null;
+                $post['latest_comment'] = $comment ? self::comment($comment, false, $roles[$comment->group_id.':'.$comment->profile_id] ?? null) : null;
 
                 if ($withGroup) {
                     $group = $groups->get((string) $gp->group_id);
@@ -278,14 +280,45 @@ class GroupApiService
             ? GroupLike::whereProfileId($pid)->whereIn('comment_id', $ids)->pluck('comment_id')->map(fn ($id) => (string) $id)->all()
             : [];
 
+        $roles = self::commentRoles($models);
+
         return $models
-            ->map(fn ($comment) => self::comment($comment, in_array((string) $comment->id, $liked, true)))
+            ->map(fn ($comment) => self::comment(
+                $comment,
+                in_array((string) $comment->id, $liked, true),
+                $roles[$comment->group_id.':'.$comment->profile_id] ?? null
+            ))
             ->filter()
             ->values()
             ->all();
     }
 
-    public static function comment(GroupComment $comment, bool $liked): ?array
+    /**
+     * @param  iterable<int, GroupComment>  $comments
+     * @return array<string, string>
+     */
+    public static function commentRoles(iterable $comments): array
+    {
+        $comments = collect($comments);
+
+        if ($comments->isEmpty()) {
+            return [];
+        }
+
+        return DB::table('group_members')
+            ->whereIn('group_id', $comments->pluck('group_id')->unique()->values()->all())
+            ->whereIn('profile_id', $comments->pluck('profile_id')->unique()->values()->all())
+            ->whereIn('role', self::MODERATOR_ROLES)
+            ->where('join_request', false)
+            ->get(['group_id', 'profile_id', 'role'])
+            ->mapWithKeys(fn ($row) => [$row->group_id.':'.$row->profile_id => (string) $row->role])
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public static function comment(GroupComment $comment, bool $liked, ?string $role = null): ?array
     {
         $account = AccountService::get($comment->profile_id, true);
 
@@ -302,6 +335,10 @@ class GroupApiService
             'favourites_count' => (int) $comment->likes_count,
             'favourited' => $liked,
             'reply_count' => (int) $comment->replies_count,
+            'sensitive' => (bool) $comment->is_nsfw,
+            'spoiler_text' => $comment->cw_summary ? (self::plain($comment->cw_summary) ?? '') : '',
+            'media_attachments' => $comment->type === 'photo' ? GroupMediaService::comment((int) $comment->id) : [],
+            'role' => $role,
             'account' => $account,
         ];
     }
