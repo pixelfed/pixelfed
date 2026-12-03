@@ -38,12 +38,12 @@ class CountsController extends Controller
             'last_read_id' => 'sometimes|integer|min:0',
         ]);
 
-        UnreadCountService::markNotificationsRead(
+        $marker = UnreadCountService::markNotificationsRead(
             (int) $user->profile_id,
             $request->filled('last_read_id') ? (int) $request->input('last_read_id') : null
         );
 
-        return response()->json(UnreadCountService::all($user));
+        return response()->json(array_merge(UnreadCountService::all($user), ['marker' => $marker]));
     }
 
     protected function viewer(Request $request, string $scope = 'read'): User

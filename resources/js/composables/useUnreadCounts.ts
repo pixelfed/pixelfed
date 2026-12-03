@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/vue-query'
 import { computed, onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue'
-import { fetchCounts, markNotificationsRead, type UnreadCounts } from '@/api/counts'
+import { fetchCounts, markNotificationsRead, type NotificationsMarker, type UnreadCounts } from '@/api/counts'
 import { keys } from '@/api/keys'
 import { useSession } from '@/composables/useSession'
 import { clearTitleCount, setAppBadge, setTitleCount } from '@/lib/titleBadge'
@@ -48,12 +48,14 @@ export function refreshCounts(queryClient: QueryClient): Promise<void> {
     .catch(() => {})
 }
 
-export async function readNotifications(queryClient: QueryClient): Promise<number> {
-  const before = await queryClient.ensureQueryData({ queryKey: keys.counts(), queryFn: fetchCounts }).catch(() => null)
-  await markNotificationsRead()
-    .then((counts) => shareCounts(queryClient, counts))
-    .catch(() => {})
-  return before?.notifications ?? 0
+export async function readNotifications(queryClient: QueryClient): Promise<NotificationsMarker | null> {
+  try {
+    const { marker, ...counts } = await markNotificationsRead()
+    shareCounts(queryClient, counts)
+    return marker
+  } catch {
+    return null
+  }
 }
 
 export function useUnreadBadges() {

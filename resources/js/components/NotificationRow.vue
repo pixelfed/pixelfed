@@ -11,9 +11,11 @@ const props = withDefaults(
   defineProps<{
     entry: NotificationEntry
     variant?: 'rail' | 'dock'
+    unread?: boolean
   }>(),
   {
     variant: 'rail',
+    unread: false,
   },
 )
 
@@ -88,12 +90,20 @@ const parts = computed<Part[]>(() => {
 </script>
 
 <template>
-  <div class="flex items-center gap-3.5 py-1.5" :class="variant === 'dock' ? 'min-h-[72px]' : 'min-h-[60px]'">
+  <div class="relative flex items-center gap-3.5 py-1.5" :class="variant === 'dock' ? 'min-h-[72px]' : 'min-h-[60px]'">
+    <span
+      v-if="unread"
+      aria-hidden="true"
+      data-unread-dot
+      class="absolute top-1/2 size-2 -translate-y-1/2 rounded-full bg-accent"
+      :class="variant === 'dock' ? '-left-[11px]' : '-left-3.5'"
+    />
     <RouterLink :to="profile(first.acct)" :aria-label="first.acct">
       <AvatarPair :accounts="entry.accounts" :size="variant === 'dock' ? 52 : 44" />
     </RouterLink>
 
     <p class="line-clamp-3 min-w-0 flex-1 text-pretty wrap-anywhere" :class="variant === 'dock' ? 'text-[15px]' : ''">
+      <span v-if="unread" class="sr-only">New:</span>
       <template v-for="(part, index) in parts" :key="index">
         <RouterLink v-if="part.to" :to="part.to" class="font-semibold">{{ part.text }}</RouterLink>
         <template v-else>{{ part.text }}</template>

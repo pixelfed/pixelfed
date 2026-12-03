@@ -15,7 +15,7 @@ import { useLayout } from '@/composables/useLayout'
 import { useFollowRequests, useNotifications } from '@/composables/useNotifications'
 import { readNotifications, useUnreadCounts } from '@/composables/useUnreadCounts'
 import { formatBadge, formatCount } from '@/utils/format'
-import { groupNotifications } from '@/utils/notifications'
+import { groupNotifications, idAfter, type NotificationEntry } from '@/utils/notifications'
 
 const FILTERS: { key: NotificationFilter; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -35,11 +35,21 @@ const requestsOpen = ref(route.query.requests === '1')
 const notifications = useNotifications(filter)
 const followRequests = useFollowRequests()
 const counts = useUnreadCounts()
-const fresh = ref(0)
+const since = ref<string | null>(null)
+let opened = false
 let reading = false
 
 const items = computed(() => notifications.data.value?.pages.flatMap((page) => page.data) ?? [])
 const sections = computed(() => groupNotifications(items.value))
+const caughtUpAfter = computed(() => {
+  const entries = sections.value.flatMap((section) => section.entries)
+  for (let index = entries.length - 1; index >= 0; index--) {
+    if (isUnread(entries[index])) {
+      return index === entries.length - 1 && notifications.hasNextPage.value ? null : entries[index].key
+    }
+  }
+  return null
+})
 const requests = computed(() => followRequests.data.value ?? [])
 const requestCount = computed(() => Math.max(requests.value.length, counts.data.value?.follow_requests ?? 0))
 const requestSummary = computed(() => {
@@ -61,18 +71,26 @@ watchEffect(() => {
   }
 })
 
+function isUnread(entry: NotificationEntry): boolean {
+  return since.value !== null && idAfter(entry.newestId, since.value)
+}
+
 async function catchUp() {
   if (reading) {
     return
   }
   reading = true
-  const unread = await readNotifications(queryClient)
+  const marker = await readNotifications(queryClient)
   reading = false
-  if (unread > 0) {
-    fresh.value += unread
-    if (!notifications.isFetching.value) {
-      queryClient.invalidateQueries({ queryKey: keys.notifications() })
-    }
+  if (!marker) {
+    return
+  }
+  if (!opened) {
+    opened = true
+    since.value = marker.previous_read_id
+  }
+  if (marker.previous_read_id !== marker.last_read_id && !notifications.isFetching.value) {
+    queryClient.invalidateQueries({ queryKey: keys.notifications() })
   }
 }
 
@@ -165,20 +183,21 @@ useInfiniteScroll(sentinel, () => {
       {{ filter === 'all' ? 'Nothing here yet.' : 'Nothing matches this filter yet.' }}
     </p>
 
-    <template v-else>
-      <div
-        v-if="fresh > 0 && filter === 'all'"
-        class="flex items-center gap-2.5 pt-5 text-small font-semibold text-accent"
-      >
-        <span aria-hidden="true" class="h-px flex-1 bg-accent/40" />
-        {{ formatBadge(fresh) }} new
-        <span aria-hidden="true" class="h-px flex-1 bg-accent/40" />
-      </div>
-      <section v-for="section in sections" :key="section.key" :aria-label="section.label" class="flex flex-col">
-        <h2 class="pt-6 pb-1.5 text-[16px] font-semibold">{{ section.label }}</h2>
-        <NotificationRow v-for="entry in section.entries" :key="entry.key" :entry="entry" :variant="active" />
-      </section>
-    </template>
+    <section v-for="section in sections" v-else :key="section.key" :aria-label="section.label" class="flex flex-col">
+      <h2 class="pt-6 pb-1.5 text-[16px] font-semibold">{{ section.label }}</h2>
+      <template v-for="entry in section.entries" :key="entry.key">
+        <NotificationRow :entry="entry" :variant="active" :unread="isUnread(entry)" />
+        <p
+          v-if="entry.key === caughtUpAfter"
+          class="flex items-center gap-2.5 pt-3.5 pb-0.5 text-small font-semibold text-mute"
+        >
+          <span aria-hidden="true" class="h-px flex-1 bg-line" />
+          <AppIcon name="checkmark-circle" :size="18" class="text-accent" />
+          You're caught up
+          <span aria-hidden="true" class="h-px flex-1 bg-line" />
+        </p>
+      </template>
+    </section>
 
     <div ref="sentinel" class="h-px" />
   </div>

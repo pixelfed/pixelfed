@@ -2,6 +2,7 @@ import type { Account, Notification, Status } from '@/types/pixelfed'
 
 export interface NotificationEntry {
   key: string
+  newestId: string
   type: string
   accounts: Account[]
   total: number
@@ -12,7 +13,7 @@ export interface NotificationEntry {
 }
 
 export interface NotificationSection {
-  key: 'new' | 'week' | 'earlier'
+  key: 'today' | 'week' | 'earlier'
   label: string
   entries: NotificationEntry[]
 }
@@ -23,14 +24,14 @@ const GROUPED_TYPES = ['favourite', 'share', 'reblog']
 function sectionOf(createdAt: string, now: number): NotificationSection['key'] {
   const age = now - new Date(createdAt).getTime()
   if (age < DAY) {
-    return 'new'
+    return 'today'
   }
   return age < DAY * 7 ? 'week' : 'earlier'
 }
 
 export function groupNotifications(items: Notification[], now: number = Date.now()): NotificationSection[] {
   const sections: NotificationSection[] = [
-    { key: 'new', label: 'New', entries: [] },
+    { key: 'today', label: 'Today', entries: [] },
     { key: 'week', label: 'This week', entries: [] },
     { key: 'earlier', label: 'Earlier', entries: [] },
   ]
@@ -59,6 +60,7 @@ export function groupNotifications(items: Notification[], now: number = Date.now
 
     section.entries.push({
       key: item.id,
+      newestId: item.id,
       type: item.type,
       accounts: [item.account],
       total: 1,
@@ -70,4 +72,8 @@ export function groupNotifications(items: Notification[], now: number = Date.now
   }
 
   return sections.filter((section) => section.entries.length > 0)
+}
+
+export function idAfter(id: string, than: string): boolean {
+  return id.length === than.length ? id > than : id.length > than.length
 }

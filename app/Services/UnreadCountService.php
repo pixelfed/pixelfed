@@ -80,16 +80,22 @@ class UnreadCountService
         return min($count, $limit);
     }
 
-    public static function markNotificationsRead(int $profileId, ?int $lastReadId = null): void
+    /**
+     * @return array{last_read_id: string, previous_read_id: string|null}
+     */
+    public static function markNotificationsRead(int $profileId, ?int $lastReadId = null): array
     {
         $lastReadId ??= (int) Notification::whereProfileId($profileId)->max('id');
         $current = self::currentMarker($profileId);
 
-        if ($current !== null && $current >= $lastReadId) {
-            return;
+        if ($current === null || $current < $lastReadId) {
+            MarkerService::set($profileId, 'notifications', (string) $lastReadId);
         }
 
-        MarkerService::set($profileId, 'notifications', (string) $lastReadId);
+        return [
+            'last_read_id' => (string) max($current ?? 0, $lastReadId),
+            'previous_read_id' => $current === null ? null : (string) $current,
+        ];
     }
 
     public static function followRequests(int $profileId): int
