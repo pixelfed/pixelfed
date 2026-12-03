@@ -44,6 +44,7 @@ export function useSettingsResource<T extends object, P extends object = Partial
   fetch: () => Promise<T>
   update: (patch: P) => Promise<T>
   invalidateSession?: boolean
+  onSaved?: (data: T) => void
 }) {
   const queryClient = useQueryClient()
   const queryKey = keys.settings(options.section)
@@ -74,6 +75,7 @@ export function useSettingsResource<T extends object, P extends object = Partial
       if (options.invalidateSession) {
         queryClient.invalidateQueries({ queryKey: keys.session() })
       }
+      options.onSaved?.(data)
     },
   })
 

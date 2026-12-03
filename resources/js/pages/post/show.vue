@@ -2,6 +2,7 @@
 import { isAxiosError } from 'axios'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import ConversationView from '@/components/ConversationView.vue'
 import PostDetail from '@/components/PostDetail.vue'
 import PostEditModal from '@/components/PostEditModal.vue'
 import ReportModal from '@/components/ReportModal.vue'
@@ -32,6 +33,7 @@ const router = useRouter()
 const { user } = useSession()
 const action = ref<'report' | 'edit' | null>(null)
 const target = computed(() => (status.data.value ? (status.data.value.reblog ?? status.data.value) : null))
+const textOnly = computed(() => !!target.value && !target.value.media_attachments?.length)
 
 watch(
   target,
@@ -68,6 +70,10 @@ watch(
       <RouterLink :to="{ name: 'home' }" class="text-small font-semibold text-accent">Go home</RouterLink>
     </template>
   </section>
+
+  <div v-else-if="textOnly && target" class="py-7">
+    <ConversationView :status="target" />
+  </div>
 
   <PostDetail v-else-if="isCompact" :status="status.data.value" variant="stack" />
 

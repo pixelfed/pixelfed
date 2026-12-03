@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { useQueryClient } from '@tanstack/vue-query'
 import { computed } from 'vue'
+import { keys } from '@/api/keys'
 import { fetchTimelineSettings, updateTimelineSettings } from '@/api/settings'
 import SettingsLoadError from '@/components/Settings/SettingsLoadError.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
@@ -8,10 +10,13 @@ import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useSettingsResource } from '@/composables/useSettings'
 
+const queryClient = useQueryClient()
+
 const timelines = useSettingsResource({
   section: 'timelines',
   fetch: fetchTimelineSettings,
   update: updateTimelineSettings,
+  onSaved: () => queryClient.resetQueries({ queryKey: keys.timeline('home') }),
 })
 
 const settings = computed(() => timelines.data.value)

@@ -1,6 +1,6 @@
 import { appConfig } from '@/lib/config'
 import { getJson, postJson, putJson } from '@/lib/http'
-import type { Status, StatusContext, StatusRevision } from '@/types/pixelfed'
+import type { Status, StatusRevision } from '@/types/pixelfed'
 
 export interface StatusLocation {
   id: string | number
@@ -35,8 +35,19 @@ export function fetchStatus(id: string): Promise<Status> {
   return getJson<Status>(`${statusBase(id)}?_pe=1`, { skipAuthRedirect: true })
 }
 
-export function fetchContext(id: string): Promise<StatusContext> {
-  return getJson<StatusContext>(`${statusBase(id)}/context?_pe=1`, { skipAuthRedirect: true })
+export type CommentSort = 'oldest' | 'newest' | 'popular'
+
+export interface CommentPage {
+  data: Status[]
+  meta: { next_cursor: string | null }
+}
+
+export function fetchComments(id: string, sort: CommentSort, cursor: string | null, limit = 20): Promise<CommentPage> {
+  const params = new URLSearchParams({ sort, limit: String(limit) })
+  if (cursor) {
+    params.set('cursor', cursor)
+  }
+  return getJson<CommentPage>(`/api/v1.2/statuses/${id}/comments?${params.toString()}`, { skipAuthRedirect: true })
 }
 
 export function postReply(id: string, status: string): Promise<Status> {

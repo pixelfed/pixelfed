@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/vue-query'
 import { keys } from '@/api/keys'
 import { requireSignIn } from '@/lib/auth'
-import { bookmark, favourite, reblog, unbookmark, unfavourite, unreblog } from '@/api/statuses'
+import { bookmark, favourite, reblog, unbookmark, unfavourite, unreblog, type CommentPage } from '@/api/statuses'
+import { useToast } from '@/composables/useToast'
 import type { Paginated } from '@/lib/pagination'
-import type { Status, StatusContext } from '@/types/pixelfed'
+import type { Status } from '@/types/pixelfed'
 
 type TimelineData = InfiniteData<Paginated<Status>, string | null>
+type CommentData = InfiniteData<CommentPage, string | null>
 type Patch = (status: Status) => Status
 type Snapshot = [QueryKey, unknown][]
 
@@ -32,13 +34,13 @@ export function patchStatus(queryClient: QueryClient, id: string, patch: Patch) 
 
   queryClient.setQueriesData<Status>({ queryKey: keys.statuses() }, (old) => (old ? apply(old) : old))
 
-  queryClient.setQueriesData<StatusContext>({ queryKey: keys.contexts() }, (old) => {
+  queryClient.setQueriesData<CommentData>({ queryKey: keys.comments() }, (old) => {
     if (!old) {
       return old
     }
     return {
-      ancestors: old.ancestors.map(apply),
-      descendants: old.descendants.map(apply),
+      ...old,
+      pages: old.pages.map((page) => ({ ...page, data: page.data.map(apply) })),
     }
   })
 }
@@ -47,7 +49,7 @@ function snapshot(queryClient: QueryClient): Snapshot {
   return [
     ...queryClient.getQueriesData({ queryKey: keys.timelines() }),
     ...queryClient.getQueriesData({ queryKey: keys.statuses() }),
-    ...queryClient.getQueriesData({ queryKey: keys.contexts() }),
+    ...queryClient.getQueriesData({ queryKey: keys.comments() }),
   ]
 }
 
@@ -63,7 +65,7 @@ function useOptimisticAction(run: (status: Status) => Promise<Status>, patch: Pa
       await Promise.all([
         queryClient.cancelQueries({ queryKey: keys.timelines() }),
         queryClient.cancelQueries({ queryKey: keys.statuses() }),
-        queryClient.cancelQueries({ queryKey: keys.contexts() }),
+        queryClient.cancelQueries({ queryKey: keys.comments() }),
       ])
       const previous = snapshot(queryClient)
       patchStatus(queryClient, status.id, patch)
@@ -95,6 +97,37 @@ export function useReblog() {
       reblogs_count: Math.max(0, status.reblogs_count + (status.reblogged ? -1 : 1)),
     }),
   )
+}
+
+export function useShareToggle() {
+  const share = useReblog()
+  const toast = useToast()
+
+  return (status: Status) => {
+    const sharing = !status.reblogged
+
+    share.mutate(status, {
+      onSuccess: () => {
+        if (!sharing) {
+          return
+        }
+        toast.show({
+          message: 'Shared to your followers',
+          icon: 'sync',
+          action: {
+            label: 'Undo',
+            run: () => share.mutate({ ...status, reblogged: true, reblogs_count: status.reblogs_count + 1 }),
+          },
+        })
+      },
+      onError: (error) => {
+        if (error instanceof Error && error.message === 'Sign in required') {
+          return
+        }
+        toast.show({ message: sharing ? 'Not shared. Try again.' : 'Share not removed. Try again.' })
+      },
+    })
+  }
 }
 
 export function useBookmark() {

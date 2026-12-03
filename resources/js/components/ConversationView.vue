@@ -1,0 +1,203 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import CommentList from '@/components/CommentList.vue'
+import EditedLabel from '@/components/EditedLabel.vue'
+import IconButton from '@/components/IconButton.vue'
+import PostLink from '@/components/PostLink.vue'
+import PostMenu from '@/components/PostMenu.vue'
+import RichText from '@/components/RichText.vue'
+import { provideCommentThreads } from '@/composables/useCommentThreads'
+import { useReplyForm } from '@/composables/useReplyForm'
+import { useSession } from '@/composables/useSession'
+import { useStatus } from '@/composables/useStatus'
+import { useFavourite } from '@/composables/useStatusActions'
+import { useToast } from '@/composables/useToast'
+import { loginHereUrl } from '@/lib/auth'
+import type { Status } from '@/types/pixelfed'
+import { pluralize, timeAgo } from '@/utils/format'
+
+const props = withDefaults(
+  defineProps<{
+    status: Status
+    scrollRoot?: HTMLElement | null
+  }>(),
+  {
+    scrollRoot: null,
+  },
+)
+
+const { user } = useSession()
+const toast = useToast()
+const like = useFavourite()
+const threads = provideCommentThreads()
+const commentsOff = computed(() => !!props.status.comments_disabled)
+const { text, target, input, error, pending, focus, submit } = useReplyForm(() => props.status.id, threads, commentsOff)
+
+const parentId = computed(() => props.status.in_reply_to_id ?? '')
+const parent = useStatus(parentId, () => !!parentId.value)
+
+const original = computed(() => (parent.data.value ? (parent.data.value.reblog ?? parent.data.value) : null))
+const originalMedia = computed(() => original.value?.media_attachments?.[0])
+const originalThumb = computed(() => originalMedia.value?.preview_url || originalMedia.value?.url || '')
+const originalText = computed(() => {
+  const value = original.value
+  if (!value) {
+    return ''
+  }
+  if (value.content_text) {
+    return value.content_text.split('\n')[0]
+  }
+  return new DOMParser().parseFromString(value.content ?? '', 'text/html').body.textContent?.trim() ?? ''
+})
+
+const profile = computed(() => ({ name: 'profile', params: { username: props.status.account.acct } }))
+const originalProfile = computed(() =>
+  original.value ? { name: 'profile', params: { username: original.value.account.acct } } : null,
+)
+
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(props.status.url || window.location.href)
+    toast.show({ message: 'Link copied', icon: 'link-outline' })
+  } catch {
+    toast.show({ message: 'Link not copied. Try again.' })
+  }
+}
+</script>
+
+<template>
+  <article class="mx-auto flex w-full max-w-[600px] flex-col">
+    <template v-if="status.in_reply_to_id">
+      <PostLink
+        v-if="original"
+        :status="original"
+        class="flex items-center gap-3 rounded-2xl border border-line py-2.5 pr-3 pl-2.5 hover:bg-tile"
+      >
+        <img
+          v-if="originalThumb"
+          :src="originalThumb"
+          alt=""
+          loading="lazy"
+          class="size-14 shrink-0 rounded-md bg-tile object-cover"
+        />
+        <span v-else class="flex size-14 shrink-0 items-center justify-center">
+          <Avatar :src="original.account.avatar" :name="original.account.username" :size="40" />
+        </span>
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span class="truncate font-semibold">{{ original.account.acct }}</span>
+          <span v-if="originalText" class="truncate text-mute">{{ originalText }}</span>
+        </span>
+        <span class="text-mute"><AppIcon name="chevron-forward" :size="16" /></span>
+      </PostLink>
+      <div v-else-if="parent.isPending.value" aria-hidden="true" class="h-[78px] rounded-2xl bg-tile" />
+      <p v-else class="rounded-2xl border border-line px-4 py-5 text-small text-mute">
+        The post this replies to is not available.
+      </p>
+      <span aria-hidden="true" class="ml-[30px] block h-6 w-0.5 bg-line" />
+    </template>
+
+    <header class="flex items-center gap-3">
+      <RouterLink :to="profile" :aria-label="status.account.acct">
+        <Avatar :src="status.account.avatar" :name="status.account.username" :size="40" />
+      </RouterLink>
+      <div class="flex min-w-0 flex-1 flex-col">
+        <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ status.account.acct }}</RouterLink>
+        <span v-if="original && originalProfile" class="truncate text-caption text-mute">
+          Replying to
+          <RouterLink :to="originalProfile" class="text-accent hover:underline">
+            @{{ original.account.acct }}
+          </RouterLink>
+        </span>
+      </div>
+      <div class="-mr-3 flex">
+        <PostMenu :status="status" />
+      </div>
+    </header>
+
+    <RichText
+      :html="status.content"
+      :text="status.content_text"
+      :mentions="status.mentions"
+      :tags="status.tags"
+      class="mt-3 text-body-lg"
+    />
+
+    <p class="mt-3 flex flex-wrap items-center gap-1.5 text-micro text-mute uppercase">
+      <time :datetime="status.created_at">{{ timeAgo(status.created_at, 'long') }}</time>
+      <template v-if="status.favourites_count > 0">
+        <span aria-hidden="true">·</span>
+        <span>{{ pluralize(status.favourites_count, 'like', 'likes') }}</span>
+      </template>
+      <EditedLabel :status="status" />
+    </p>
+
+    <div class="mt-3 border-y border-line">
+      <div class="-mx-[9px] flex h-12 items-center gap-0.5">
+        <IconButton
+          :icon="status.favourited ? 'heart' : 'heart-outline'"
+          :label="status.favourited ? 'Unlike' : 'Like'"
+          :pressed="status.favourited"
+          :tone="status.favourited ? 'like' : 'default'"
+          :size="25"
+          @click="like.mutate(status)"
+        />
+        <IconButton v-if="!commentsOff" icon="chatbubble-outline" label="Reply" :size="23" @click="focus()" />
+        <IconButton icon="link-outline" label="Copy link" :size="24" @click="copyLink" />
+      </div>
+    </div>
+
+    <p v-if="commentsOff" class="flex h-14 items-center border-b border-line text-[15px] text-mute">
+      Replies are turned off.
+    </p>
+
+    <form v-else-if="user" class="flex flex-col border-b border-line" @submit.prevent="submit">
+      <p v-if="target" class="flex items-center justify-between pt-2 text-caption text-mute">
+        Replying to {{ target.account.acct }}
+        <button
+          type="button"
+          aria-label="Cancel reply"
+          class="flex size-6 items-center justify-center"
+          @click="target = null"
+        >
+          <AppIcon name="close" :size="14" />
+        </button>
+      </p>
+      <p v-if="error" role="alert" class="pt-2 text-caption">{{ error }}</p>
+      <div class="flex h-14 items-center gap-2">
+        <Avatar :src="user.avatar" :name="user.username" :size="28" />
+        <input
+          ref="input"
+          v-model="text"
+          type="text"
+          :placeholder="`Reply to ${status.account.acct}`"
+          :aria-label="`Reply to ${status.account.acct}`"
+          class="h-touch min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-mute"
+        />
+        <button
+          type="submit"
+          class="min-h-touch px-2 text-small font-semibold text-accent disabled:text-mute"
+          :disabled="!text.trim() || pending"
+        >
+          Post
+        </button>
+      </div>
+    </form>
+
+    <p v-else class="flex h-14 items-center border-b border-line text-[15px] text-mute">
+      <a :href="loginHereUrl()" class="mr-1 font-semibold text-accent">Log in</a>
+      to like or reply.
+    </p>
+
+    <CommentList
+      :status="status"
+      noun="replies"
+      :sortable="false"
+      :can-interact="!!user"
+      :scroll-root="scrollRoot"
+      class="mt-5"
+      @reply="focus"
+    />
+  </article>
+</template>
