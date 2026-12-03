@@ -1,6 +1,6 @@
 import { appConfig } from '@/lib/config'
 import { getJson, postJson, putJson } from '@/lib/http'
-import type { Status, StatusRevision } from '@/types/pixelfed'
+import type { Account, Status, StatusRevision } from '@/types/pixelfed'
 
 export interface StatusLocation {
   id: string | number
@@ -48,6 +48,22 @@ export function fetchComments(id: string, sort: CommentSort, cursor: string | nu
     params.set('cursor', cursor)
   }
   return getJson<CommentPage>(`/api/v1.2/statuses/${id}/comments?${params.toString()}`, { skipAuthRedirect: true })
+}
+
+export interface LikesPage {
+  data: Account[]
+  meta: { next_cursor: string | null }
+}
+
+export function fetchLikes(id: string, query: string, cursor: string | null, limit = 40): Promise<LikesPage> {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (query) {
+    params.set('q', query)
+  }
+  if (cursor) {
+    params.set('cursor', cursor)
+  }
+  return getJson<LikesPage>(`/api/v1.2/statuses/${id}/likes?${params.toString()}`, { skipAuthRedirect: true })
 }
 
 export function postReply(id: string, status: string): Promise<Status> {
