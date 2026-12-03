@@ -10,6 +10,7 @@ const DEFAULTS = {
   bioLength: 125,
   nameLength: 30,
   mimeTypes: ['image/jpeg', 'image/png'],
+  maxUploadKb: 15000,
 }
 
 export function useSiteConfig() {
@@ -31,6 +32,7 @@ export function useSiteConfig() {
       bioLength: config?.account?.max_bio_length || DEFAULTS.bioLength,
       nameLength: config?.account?.max_name_length || DEFAULTS.nameLength,
       mimeTypes: mimeTypes.length > 0 ? mimeTypes : DEFAULTS.mimeTypes,
+      maxUploadBytes: (config?.uploader?.max_photo_size || DEFAULTS.maxUploadKb) * 1024,
     }
   })
 

@@ -11,6 +11,7 @@ import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
+import { uploadableTypes } from '@/lib/videoTools'
 import type { Status } from '@/types/pixelfed'
 
 const props = withDefaults(
@@ -31,9 +32,10 @@ const router = useRouter()
 const toast = useToast()
 const { user } = useSession()
 const { limits } = useSiteConfig()
-const { draft, notice, isEmpty, isUploading, hasFailed, addFiles, reset, publish } = useCompose()
+const { items, draft, notice, isEmpty, isUploading, isOptimizing, hasFailed, addFiles, reset, publish } = useCompose()
 
 const isModal = computed(() => props.variant === 'modal')
+const accept = computed(() => uploadableTypes(limits.value.mimeTypes))
 const audience = computed(() => VISIBILITIES.find((option) => option.value === draft.visibility)?.label ?? '')
 const tooLong = computed(() => draft.caption.length > limits.value.captionLength)
 const canShare = computed(
@@ -41,17 +43,27 @@ const canShare = computed(
 )
 const failure = computed(() => (publish.isError.value ? getErrorMessage(publish.error.value) : ''))
 const status = computed(() => {
+  if (isOptimizing.value) {
+    return 'Optimizing video'
+  }
   if (isUploading.value) {
     return 'Uploading'
   }
   if (hasFailed.value) {
+    const problems = items.value.map((item) => (item.state === 'error' ? item.video?.problem : null))
+    if (problems.includes('too-long')) {
+      return 'Trim or remove the video to share.'
+    }
+    if (problems.includes('unsupported')) {
+      return 'Remove the video to share.'
+    }
     return 'Remove or retry the failed upload to share.'
   }
   return `Posting to ${audience.value} as ${user.value?.username ?? ''}`
 })
 
 function onFiles(files: File[]) {
-  addFiles(files, limits.value.albumLimit, limits.value.mimeTypes)
+  addFiles(files, limits.value.albumLimit, limits.value.mimeTypes, limits.value.maxUploadBytes)
 }
 
 function share() {
@@ -92,14 +104,14 @@ const secondary =
     </header>
 
     <div v-if="isEmpty" class="flex flex-col gap-3 p-5">
-      <ComposeDropzone :limit="limits.albumLimit" :accept="limits.mimeTypes" @files="onFiles" />
+      <ComposeDropzone :limit="limits.albumLimit" :accept="accept" @files="onFiles" />
       <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
     </div>
 
     <template v-else>
       <div class="flex min-h-0 flex-wrap overflow-y-auto">
         <div class="flex min-w-0 flex-[1_1_480px] flex-col gap-3 p-5">
-          <ComposeMedia :limit="limits.albumLimit" :accept="limits.mimeTypes" variant="rail" @files="onFiles" />
+          <ComposeMedia :limit="limits.albumLimit" :accept="accept" variant="rail" @files="onFiles" />
           <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
         </div>
         <div class="min-w-0 flex-[1_1_360px] border-line px-7 pt-5 lg:border-l">
@@ -126,13 +138,13 @@ const secondary =
   </div>
 
   <div v-else-if="isEmpty" class="mx-auto flex w-full max-w-[600px] flex-col gap-3">
-    <ComposeDropzone :limit="limits.albumLimit" :accept="limits.mimeTypes" @files="onFiles" />
+    <ComposeDropzone :limit="limits.albumLimit" :accept="accept" @files="onFiles" />
     <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
   </div>
 
   <div v-else class="flex w-full flex-wrap items-start gap-x-12 gap-y-8">
     <div class="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
-      <ComposeMedia :limit="limits.albumLimit" :accept="limits.mimeTypes" variant="dock" @files="onFiles" />
+      <ComposeMedia :limit="limits.albumLimit" :accept="accept" variant="dock" @files="onFiles" />
       <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
     </div>
 
