@@ -15,6 +15,7 @@ import { useSession } from '@/composables/useSession'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { Account, Relationship } from '@/types/pixelfed'
+import { remoteOrigin } from '@/utils/origin'
 
 const props = withDefaults(
   defineProps<{
@@ -41,6 +42,7 @@ const reporting = ref(false)
 const confirmBlock = ref(false)
 
 const signedIn = computed(() => !!user.value)
+const origin = computed(() => remoteOrigin(props.account.url))
 const relationship = useRelationship(
   () => props.account.id,
   () => signedIn.value && !props.isSelf,
@@ -148,6 +150,9 @@ function onBlock() {
       {{ copied ? 'Link copied' : 'Copy link' }}
     </DropdownItem>
     <DropdownItem v-if="canShare" icon="share-outline" @select="share">Share profile</DropdownItem>
+    <DropdownItem v-if="origin" icon="earth-outline" :href="origin.url" :sub="origin.host" external>
+      View original profile
+    </DropdownItem>
     <template v-if="signedIn">
       <DropdownItem icon="volume-mute-outline" divided :disabled="mute.isPending.value" @select="mute.mutate()">
         {{ muting ? 'Unmute' : 'Mute' }}

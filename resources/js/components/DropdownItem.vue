@@ -11,6 +11,8 @@ const props = withDefaults(
     tone?: 'default' | 'danger'
     to?: RouteLocationRaw | null
     href?: string
+    external?: boolean
+    sub?: string
     disabled?: boolean
     keepOpen?: boolean
     divided?: boolean
@@ -20,6 +22,8 @@ const props = withDefaults(
     tone: 'default',
     to: null,
     href: '',
+    external: false,
+    sub: '',
     disabled: false,
     keepOpen: false,
     divided: false,
@@ -39,7 +43,7 @@ const attrs = computed(() => {
     return { to: props.to }
   }
   if (props.href) {
-    return { href: props.href }
+    return props.external ? { href: props.href, target: '_blank', rel: 'noopener noreferrer' } : { href: props.href }
   }
   return { type: 'button', disabled: props.disabled }
 })
@@ -64,13 +68,18 @@ function onClick(event: MouseEvent) {
     role="menuitem"
     class="flex w-full shrink-0 items-center gap-3 text-left outline-none hover:bg-tile focus-visible:bg-tile disabled:opacity-40"
     :class="[
-      isModal ? 'h-14 rounded-2xl px-4 text-[16px]' : 'h-12 rounded-xl px-3 text-[15px]',
+      isModal ? 'min-h-14 rounded-2xl px-4 text-[16px]' : 'min-h-12 rounded-xl px-3 text-[15px]',
+      sub ? 'py-1.5' : '',
       tone === 'danger' ? 'font-semibold text-like' : '',
     ]"
     @click="onClick"
   >
     <AppIcon v-if="icon" :name="icon" :size="22" />
-    <span class="min-w-0 flex-1 truncate">
+    <span v-if="sub" class="flex min-w-0 flex-1 flex-col leading-[1.3]">
+      <span class="truncate"><slot /></span>
+      <span class="truncate text-caption text-mute">{{ sub }}</span>
+    </span>
+    <span v-else class="min-w-0 flex-1 truncate">
       <slot />
     </span>
   </component>

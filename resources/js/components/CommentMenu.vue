@@ -7,6 +7,7 @@ import ReportModal from '@/components/ReportModal.vue'
 import { usePostModal } from '@/composables/usePostModal'
 import { useSession } from '@/composables/useSession'
 import type { Status } from '@/types/pixelfed'
+import { remoteOrigin } from '@/utils/origin'
 
 const props = defineProps<{
   comment: Status
@@ -20,6 +21,7 @@ const copied = ref(false)
 const reporting = ref(false)
 
 const canReport = computed(() => !!user.value && user.value.id !== props.comment.account.id)
+const origin = computed(() => remoteOrigin(props.comment.url))
 
 async function copyLink() {
   try {
@@ -55,6 +57,9 @@ async function copyLink() {
       {{ copied ? 'Link copied' : 'Copy link' }}
     </DropdownItem>
     <DropdownItem icon="open-outline" @select="open(comment)">Open comment</DropdownItem>
+    <DropdownItem v-if="origin" icon="earth-outline" :href="origin.url" :sub="origin.host" external>
+      View original comment
+    </DropdownItem>
     <DropdownItem v-if="canReport" icon="flag-outline" tone="danger" divided @select="reporting = true">
       Report
     </DropdownItem>

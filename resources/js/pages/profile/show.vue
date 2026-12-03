@@ -16,6 +16,7 @@ import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
 import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
+import { remoteOrigin } from '@/utils/origin'
 
 const props = defineProps<{
   username: string
@@ -33,6 +34,7 @@ const sentinel = ref<HTMLElement | null>(null)
 
 const profile = useProfile(() => props.username)
 const account = computed(() => profile.data.value?.account)
+const origin = computed(() => remoteOrigin(account.value?.url))
 const accountId = computed(() => account.value?.id)
 const isSelf = computed(() => !!user.value && user.value.id === accountId.value)
 const feed = computed(() => (tab.value === 'shares' ? 'shares' : 'posts'))
@@ -180,6 +182,16 @@ useInfiniteScroll(sentinel, () => {
         </p>
 
         <PostGrid v-else :statuses="posts" :pinned="pinnedIds" :variant="active === 'dock' ? 'masonry' : 'square'" />
+
+        <p
+          v-if="origin && tab === 'posts' && statuses.isSuccess.value && !statuses.hasNextPage.value"
+          class="flex flex-wrap items-center justify-center gap-x-1.5 py-8 text-center text-small text-mute"
+        >
+          Older posts may be missing here.
+          <a :href="origin.url" target="_blank" rel="noopener noreferrer" class="font-semibold text-accent">
+            See their profile on {{ origin.host }}
+          </a>
+        </p>
       </template>
     </div>
 

@@ -15,6 +15,7 @@ import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
 import { canCollect } from '@/utils/collections'
+import { remoteOrigin } from '@/utils/origin'
 import { canEdit } from '@/utils/statuses'
 
 const props = withDefaults(
@@ -49,6 +50,7 @@ const postRoute = computed(() => ({
   params: { username: post.value.account.acct, id: post.value.id },
 }))
 const profileRoute = computed(() => ({ name: 'profile', params: { username: post.value.account.acct } }))
+const origin = computed(() => remoteOrigin(post.value.url))
 const pinnable = computed(() => isSelf.value && post.value.visibility === 'public' && !props.status.reblog)
 const pinnedNow = ref<boolean | null>(null)
 const isPinned = computed(() => pinnedNow.value ?? !!post.value.pinned)
@@ -92,6 +94,9 @@ async function copyLink() {
 
     <DropdownItem icon="open-outline" :to="postRoute">Go to post</DropdownItem>
     <DropdownItem icon="person-outline" :to="profileRoute">View profile</DropdownItem>
+    <DropdownItem v-if="origin" icon="earth-outline" :href="origin.url" :sub="origin.host" external>
+      View original post
+    </DropdownItem>
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}
     </DropdownItem>
