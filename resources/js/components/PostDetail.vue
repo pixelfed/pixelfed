@@ -6,6 +6,7 @@ import Avatar from '@/components/Avatar.vue'
 import CommentList from '@/components/CommentList.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import FollowButton from '@/components/FollowButton.vue'
+import LikesLine from '@/components/LikesLine.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
@@ -14,7 +15,7 @@ import { useReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
 import { loginHereUrl } from '@/lib/auth'
 import type { Status } from '@/types/pixelfed'
-import { pluralize, timeAgo } from '@/utils/format'
+import { timeAgo } from '@/utils/format'
 import { placeRoute } from '@/utils/statuses'
 
 const props = withDefaults(
@@ -112,9 +113,7 @@ defineExpose({ focusComposer })
 
       <div class="flex shrink-0 flex-col border-t border-line pt-1 pb-3" :class="variant === 'split' ? 'px-4' : ''">
         <ActionBar :status="status" variant="rail" @comment="focusComposer()" />
-        <p v-if="status.favourites_count > 0" class="font-semibold">
-          {{ pluralize(status.favourites_count, 'like', 'likes') }}
-        </p>
+        <LikesLine :status="status" />
         <p class="mt-1 flex flex-wrap items-center gap-1.5 text-micro text-mute uppercase">
           <time :datetime="status.created_at">{{ timeAgo(status.created_at, 'long') }}</time>
           <EditedLabel :status="status" />

@@ -2,9 +2,10 @@
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import PostMenu from '@/components/PostMenu.vue'
+import { useLikesModal } from '@/composables/useLikes'
 import { useBookmark, useFavourite, useShareToggle } from '@/composables/useStatusActions'
 import type { Status } from '@/types/pixelfed'
-import { formatCount } from '@/utils/format'
+import { formatCount, pluralize } from '@/utils/format'
 
 const props = withDefaults(
   defineProps<{
@@ -23,6 +24,7 @@ const emit = defineEmits<{
 const like = useFavourite()
 const toggleShare = useShareToggle()
 const save = useBookmark()
+const likes = useLikesModal()
 </script>
 
 <template>
@@ -55,18 +57,28 @@ const save = useBookmark()
   </div>
 
   <div v-else class="-mr-2.5 flex max-w-full flex-wrap items-center">
-    <button
-      type="button"
-      :aria-label="`${status.favourited ? 'Unlike' : 'Like'}, ${formatCount(status.favourites_count)} likes`"
-      :aria-pressed="status.favourited"
-      class="flex min-h-touch items-center gap-1.5 rounded-full px-2 text-label hover:bg-tile"
-      @click="like.mutate(status)"
-    >
-      <span :class="status.favourited ? 'text-like' : ''">
+    <span class="flex items-center rounded-full">
+      <button
+        type="button"
+        :aria-label="status.favourited ? 'Unlike' : 'Like'"
+        :aria-pressed="status.favourited"
+        class="flex min-h-touch items-center rounded-full pr-1 pl-2 hover:bg-tile"
+        :class="status.favourited ? 'text-like' : ''"
+        @click="like.mutate(status)"
+      >
         <AppIcon :name="status.favourited ? 'heart' : 'heart-outline'" :size="24" />
-      </span>
-      {{ formatCount(status.favourites_count) }}
-    </button>
+      </button>
+      <button
+        v-if="status.favourites_count > 0"
+        type="button"
+        :aria-label="`See who liked this, ${pluralize(status.favourites_count, 'like', 'likes')}`"
+        class="flex min-h-touch min-w-8 items-center rounded-full pr-2 pl-1 text-label hover:bg-tile"
+        @click="likes.open(status)"
+      >
+        {{ formatCount(status.favourites_count) }}
+      </button>
+      <span v-else aria-hidden="true" class="pr-2 pl-1 text-label text-mute">0</span>
+    </span>
     <button
       type="button"
       :aria-label="`Comment, ${formatCount(status.reply_count)} comments`"

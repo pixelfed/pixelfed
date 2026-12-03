@@ -9,6 +9,7 @@ import PostLink from '@/components/PostLink.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
 import { provideCommentThreads } from '@/composables/useCommentThreads'
+import { useLikesModal } from '@/composables/useLikes'
 import { useReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
 import { useStatus } from '@/composables/useStatus'
@@ -31,6 +32,7 @@ const props = withDefaults(
 const { user } = useSession()
 const toast = useToast()
 const like = useFavourite()
+const likes = useLikesModal()
 const threads = provideCommentThreads()
 const commentsOff = computed(() => !!props.status.comments_disabled)
 const { text, target, input, error, pending, focus, submit } = useReplyForm(() => props.status.id, threads, commentsOff)
@@ -128,7 +130,13 @@ async function copyLink() {
       <time :datetime="status.created_at">{{ timeAgo(status.created_at, 'long') }}</time>
       <template v-if="status.favourites_count > 0">
         <span aria-hidden="true">·</span>
-        <span>{{ pluralize(status.favourites_count, 'like', 'likes') }}</span>
+        <button
+          type="button"
+          class="uppercase hover:text-ink"
+          @click="likes.open(status, status.in_reply_to_id ? 'comment' : 'post')"
+        >
+          {{ pluralize(status.favourites_count, 'like', 'likes') }}
+        </button>
       </template>
       <EditedLabel :status="status" />
     </p>

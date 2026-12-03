@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import RichText from '@/components/RichText.vue'
 import { useCommentThreads } from '@/composables/useCommentThreads'
+import { useLikesModal } from '@/composables/useLikes'
 import { useComments } from '@/composables/useStatus'
 import { useFavourite } from '@/composables/useStatusActions'
 import type { Status } from '@/types/pixelfed'
@@ -26,6 +27,7 @@ const emit = defineEmits<{
 }>()
 
 const like = useFavourite()
+const likes = useLikesModal()
 const threads = useCommentThreads()
 
 const open = computed(() => threads.isOpen(props.comment.id))
@@ -88,7 +90,14 @@ function onThread() {
       </RichText>
       <div class="flex gap-3.5 text-caption text-mute">
         <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
-        <span v-if="comment.favourites_count > 0">{{ pluralize(comment.favourites_count, 'like', 'likes') }}</span>
+        <button
+          v-if="comment.favourites_count > 0"
+          type="button"
+          class="font-semibold underline-offset-2 hover:underline"
+          @click="likes.open(comment, 'comment')"
+        >
+          {{ pluralize(comment.favourites_count, 'like', 'likes') }}
+        </button>
         <button v-if="canInteract" type="button" class="font-semibold" @click="emit('reply', comment)">Reply</button>
       </div>
 

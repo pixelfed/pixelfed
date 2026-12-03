@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import Avatar from '@/components/Avatar.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
+import LikesLine from '@/components/LikesLine.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
@@ -58,9 +59,7 @@ const replies = computed(() => post.value.reply_count ?? 0)
 
     <ActionBar :status="post" variant="rail" @comment="open(status, siblings)" />
 
-    <p v-if="post.favourites_count > 0" class="font-semibold">
-      {{ pluralize(post.favourites_count, 'like', 'likes') }}
-    </p>
+    <LikesLine :status="post" />
 
     <RichText
       v-if="post.content || post.content_text"
