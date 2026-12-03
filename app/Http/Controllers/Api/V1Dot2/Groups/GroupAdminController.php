@@ -81,6 +81,7 @@ class GroupAdminController extends GroupsApiController
             'remove_header' => 'sometimes|boolean',
             'signed_in_only' => 'sometimes|boolean',
             'hide_members' => 'sometimes|boolean',
+            'media_layout' => 'sometimes|string|in:'.implode(',', GroupApiService::MEDIA_LAYOUTS),
         ]);
 
         $changed = [];
@@ -149,6 +150,11 @@ class GroupAdminController extends GroupsApiController
                 $metadata[$flag] = $request->boolean($flag);
                 $changed[] = $flag === 'signed_in_only' ? 'visibility' : 'members';
             }
+        }
+
+        if ($request->filled('media_layout') && GroupApiService::mediaLayout($group) !== $request->input('media_layout')) {
+            $metadata['media_layout'] = (string) $request->input('media_layout');
+            $changed[] = 'media';
         }
 
         foreach (['avatar', 'header'] as $kind) {

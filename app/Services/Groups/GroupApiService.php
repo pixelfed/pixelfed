@@ -22,6 +22,8 @@ class GroupApiService
 
     const MODERATOR_ROLES = ['founder', 'admin', 'moderator'];
 
+    const MEDIA_LAYOUTS = ['strip', 'collage', 'carousel', 'thumbnails', 'photo'];
+
     const ADMIN_ROLES = ['founder', 'admin'];
 
     public static function key(string $name): string
@@ -100,6 +102,7 @@ class GroupApiService
                 'sensitive' => (bool) $group->is_nsfw,
                 'signed_in_only' => self::signedInOnly($group),
                 'members_hidden' => self::membersHidden($group),
+                'media_layout' => self::mediaLayout($group),
                 'founder_id' => $group->profile_id ? (string) $group->profile_id : null,
                 'created_at' => $group->created_at?->toAtomString(),
                 'last_active_at' => $group->last_active_at?->toAtomString(),
@@ -131,6 +134,14 @@ class GroupApiService
         $metadata = is_array($group->metadata) ? $group->metadata : [];
 
         return ! $group->is_private && (bool) ($metadata['signed_in_only'] ?? false);
+    }
+
+    public static function mediaLayout(Group $group): string
+    {
+        $metadata = is_array($group->metadata) ? $group->metadata : [];
+        $layout = $metadata['media_layout'] ?? null;
+
+        return is_string($layout) && in_array($layout, self::MEDIA_LAYOUTS, true) ? $layout : self::MEDIA_LAYOUTS[0];
     }
 
     public static function membersHidden(Group $group): bool
@@ -303,6 +314,7 @@ class GroupApiService
             'url' => $group['url'],
             'avatar' => $group['avatar'],
             'membership' => $group['membership'],
+            'media_layout' => $group['media_layout'] ?? self::MEDIA_LAYOUTS[0],
         ];
     }
 
