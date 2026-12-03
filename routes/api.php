@@ -630,10 +630,21 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('messages/{id}/resolve', [AdminMessagesV1Dot2Controller::class, 'resolve'])->whereNumber('id');
         });
 
-        Route::prefix('groups')->middleware($middleware)->group(function () {
+        Route::prefix('groups')->group(function () {
             Route::get('config', [GroupsV1Dot2Controller::class, 'config']);
-            Route::get('self', [GroupsV1Dot2Controller::class, 'mine']);
             Route::get('discover', [GroupsV1Dot2Controller::class, 'discover']);
+            Route::get('{id}', [GroupsV1Dot2Controller::class, 'show'])->whereNumber('id');
+            Route::get('{id}/topics', [GroupsV1Dot2Controller::class, 'topics'])->whereNumber('id');
+            Route::get('{id}/topics/{tag}', [GroupPostsV1Dot2Controller::class, 'topic'])->whereNumber('id')->where('tag', '[^/]+');
+            Route::get('{id}/members', [GroupMembersV1Dot2Controller::class, 'index'])->whereNumber('id');
+            Route::get('{id}/media', [GroupPostsV1Dot2Controller::class, 'media'])->whereNumber('id');
+            Route::get('{id}/posts', [GroupPostsV1Dot2Controller::class, 'index'])->whereNumber('id');
+            Route::get('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'show'])->whereNumber(['id', 'postId']);
+            Route::get('{id}/posts/{postId}/comments', [GroupCommentsV1Dot2Controller::class, 'index'])->whereNumber(['id', 'postId']);
+        });
+
+        Route::prefix('groups')->middleware($middleware)->group(function () {
+            Route::get('self', [GroupsV1Dot2Controller::class, 'mine']);
             Route::get('feed', [GroupsV1Dot2Controller::class, 'feed']);
             Route::get('counts', [GroupNotificationsV1Dot2Controller::class, 'counts']);
             Route::get('notifications', [GroupNotificationsV1Dot2Controller::class, 'index']);
@@ -642,7 +653,6 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('invites/{inviteId}/accept', [GroupInvitesV1Dot2Controller::class, 'accept'])->whereNumber('inviteId');
             Route::post('invites/{inviteId}/decline', [GroupInvitesV1Dot2Controller::class, 'decline'])->whereNumber('inviteId');
             Route::post('/', [GroupsV1Dot2Controller::class, 'store']);
-            Route::get('{id}', [GroupsV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::delete('{id}', [GroupAdminV1Dot2Controller::class, 'destroy'])->whereNumber('id');
             Route::get('{id}/admin', [GroupAdminV1Dot2Controller::class, 'summary'])->whereNumber('id');
             Route::post('{id}/settings', [GroupAdminV1Dot2Controller::class, 'update'])->whereNumber('id');
@@ -662,19 +672,12 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('{id}/join', [GroupsV1Dot2Controller::class, 'join'])->whereNumber('id');
             Route::delete('{id}/join', [GroupsV1Dot2Controller::class, 'cancelRequest'])->whereNumber('id');
             Route::post('{id}/leave', [GroupsV1Dot2Controller::class, 'leave'])->whereNumber('id');
-            Route::get('{id}/topics', [GroupsV1Dot2Controller::class, 'topics'])->whereNumber('id');
-            Route::get('{id}/topics/{tag}', [GroupPostsV1Dot2Controller::class, 'topic'])->whereNumber('id')->where('tag', '[^/]+');
-            Route::get('{id}/members', [GroupMembersV1Dot2Controller::class, 'index'])->whereNumber('id');
             Route::get('{id}/requests', [GroupMembersV1Dot2Controller::class, 'requests'])->whereNumber('id');
             Route::post('{id}/requests/{profileId}', [GroupMembersV1Dot2Controller::class, 'handleRequest'])->whereNumber(['id', 'profileId']);
-            Route::get('{id}/media', [GroupPostsV1Dot2Controller::class, 'media'])->whereNumber('id');
-            Route::get('{id}/posts', [GroupPostsV1Dot2Controller::class, 'index'])->whereNumber('id');
             Route::post('{id}/posts', [GroupPostsV1Dot2Controller::class, 'store'])->whereNumber('id');
-            Route::get('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'show'])->whereNumber(['id', 'postId']);
             Route::delete('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'destroy'])->whereNumber(['id', 'postId']);
             Route::post('{id}/posts/{postId}/like', [GroupPostsV1Dot2Controller::class, 'like'])->whereNumber(['id', 'postId']);
             Route::delete('{id}/posts/{postId}/like', [GroupPostsV1Dot2Controller::class, 'unlike'])->whereNumber(['id', 'postId']);
-            Route::get('{id}/posts/{postId}/comments', [GroupCommentsV1Dot2Controller::class, 'index'])->whereNumber(['id', 'postId']);
             Route::post('{id}/posts/{postId}/comments', [GroupCommentsV1Dot2Controller::class, 'store'])->whereNumber(['id', 'postId']);
             Route::delete('{id}/comments/{commentId}', [GroupCommentsV1Dot2Controller::class, 'destroy'])->whereNumber(['id', 'commentId']);
             Route::post('{id}/comments/{commentId}/like', [GroupCommentsV1Dot2Controller::class, 'like'])->whereNumber(['id', 'commentId']);
