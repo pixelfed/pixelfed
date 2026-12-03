@@ -5,11 +5,10 @@ import AppIcon from '@/components/AppIcon.vue'
 import ConversationView from '@/components/ConversationView.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import PostDetail from '@/components/PostDetail.vue'
+import { measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { openModalCount } from '@/composables/useModalStack'
 import { usePostModal } from '@/composables/usePostModal'
 import { useStatus } from '@/composables/useStatus'
-import type { MediaAttachment } from '@/types/pixelfed'
-import { aspectFor, isVideo } from '@/utils/media'
 
 const SIDEBAR_WIDTH = 420
 const MAX_WIDTH = 1180
@@ -25,7 +24,6 @@ const id = computed(() => String(route.params.id ?? ''))
 const status = useStatus(id)
 
 const viewport = ref({ width: window.innerWidth, height: window.innerHeight })
-const measured = ref<Record<string, number>>({})
 
 const media = computed(() => status.data.value?.media_attachments?.[0])
 const conversation = computed(() => {
@@ -34,33 +32,9 @@ const conversation = computed(() => {
   return post && !post.media_attachments?.length ? post : null
 })
 const panel = ref<HTMLElement | null>(null)
-const aspect = computed(() => (media.value && measured.value[media.value.id]) || aspectFor(media.value))
+const aspect = computed(() => mediaAspect(media.value))
 
-function hasDimensions(item: MediaAttachment): boolean {
-  const original = item.meta?.original
-  return !!(original?.aspect || (original?.width && original?.height))
-}
-
-watch(
-  media,
-  (item) => {
-    if (!item || hasDimensions(item) || measured.value[item.id]) {
-      return
-    }
-    const src = isVideo(item) ? item.preview_url : item.url
-    if (!src) {
-      return
-    }
-    const probe = new Image()
-    probe.onload = () => {
-      if (probe.naturalWidth > 0 && probe.naturalHeight > 0) {
-        measured.value = { ...measured.value, [item.id]: probe.naturalWidth / probe.naturalHeight }
-      }
-    }
-    probe.src = src
-  },
-  { immediate: true },
-)
+watch(media, (item) => measureMedia(item), { immediate: true })
 
 const size = computed(() => {
   const maxHeight = Math.max(0, viewport.value.height - GUTTER_Y)
