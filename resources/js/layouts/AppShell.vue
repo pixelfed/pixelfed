@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterView, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
 import AppearanceModal from '@/components/AppearanceModal.vue'
+import AppToast from '@/components/AppToast.vue'
 import ComposeModal from '@/components/ComposeModal.vue'
 import DockHeader from '@/components/DockHeader.vue'
 import NavDock from '@/components/NavDock.vue'
@@ -72,4 +73,5 @@ const showGuest = computed(() => !!view.value.meta.guestStandalone && !user.valu
   <ComposeModal v-if="composer.isOpen.value" />
   <StoryViewer v-if="stories.isOpen.value" />
   <StoryComposer v-if="storyComposer.isOpen.value && user" />
+  <AppToast />
 </template>
