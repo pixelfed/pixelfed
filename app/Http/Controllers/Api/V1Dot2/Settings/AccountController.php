@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1Dot2\Settings;
 use App\Jobs\DeletePipeline\DeleteAccountPipeline;
 use App\Models\Media;
 use App\Models\OauthClient;
+use App\Models\Profile;
 use App\Models\User;
 use App\Services\AccountService;
 use App\Services\PronounService;
@@ -36,6 +37,7 @@ class AccountController extends BaseSettingsController
             'pronouns' => 'sometimes|array|max:'.self::MAX_PRONOUNS,
             'pronouns.*' => ['string', Rule::in(PronounService::pronouns())],
             'language' => ['sometimes', 'string', Rule::in(Localization::languages())],
+            'profile_layout' => ['sometimes', 'string', Rule::in(Profile::LAYOUTS)],
         ]);
 
         $pid = (int) $user->profile_id;
@@ -48,6 +50,11 @@ class AccountController extends BaseSettingsController
             } else {
                 PronounService::clear($pid);
             }
+        }
+
+        if ($request->filled('profile_layout') && $user->profile) {
+            $user->profile->profile_layout = (string) $request->input('profile_layout');
+            $user->profile->save();
         }
 
         if ($request->filled('language') && $user->language !== $request->input('language')) {
@@ -135,6 +142,8 @@ class AccountController extends BaseSettingsController
             'pronoun_options' => PronounService::pronouns(),
             'pronoun_limit' => self::MAX_PRONOUNS,
             'language' => $user->language ?? 'en',
+            'profile_layout' => Profile::headerLayout($user->profile?->profile_layout, true),
+            'profile_layouts' => Profile::LAYOUTS,
             'languages' => collect(Localization::locales())
                 ->map(fn ($locale) => [
                     'code' => $locale['code'],
