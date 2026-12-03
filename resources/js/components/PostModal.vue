@@ -29,7 +29,7 @@ const media = computed(() => status.data.value?.media_attachments?.[0])
 const conversation = computed(() => {
   const value = status.data.value
   const post = value ? (value.reblog ?? value) : null
-  return post && !post.media_attachments?.length ? post : null
+  return post && (!post.media_attachments?.length || post.in_reply_to_id) ? post : null
 })
 const panel = ref<HTMLElement | null>(null)
 const aspect = computed(() => mediaAspect(media.value))

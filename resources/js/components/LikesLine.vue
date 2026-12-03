@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useLikesModal } from '@/composables/useLikes'
+import { useReactionsModal } from '@/composables/useReactions'
 import { useSession } from '@/composables/useSession'
 import type { Status } from '@/types/pixelfed'
-import { formatCount, pluralize } from '@/utils/format'
 
 const props = defineProps<{
   status: Status
 }>()
 
 const { user } = useSession()
-const likes = useLikesModal()
+const reactions = useReactionsModal()
 
 const count = computed(() => Math.max(0, props.status.favourites_count ?? 0))
 const first = computed<{ name: string; acct: string } | null>(() => {
@@ -21,39 +20,21 @@ const first = computed<{ name: string; acct: string } | null>(() => {
   const url = typeof by.url === 'string' ? by.url : ''
   return { name: by.username, acct: url.startsWith('/@') ? url.slice(2) : by.username }
 })
-const others = computed(() => count.value - 1)
-
-function open() {
-  likes.open(props.status)
-}
+const visible = computed(() => count.value > 0 && (props.status.favourited || first.value !== null))
 </script>
 
 <template>
-  <p v-if="count > 0 && status.favourited">
+  <p v-if="visible">
     Liked by
-    <span class="font-semibold">you</span>
-    <template v-if="others > 0">
-      and
-      <button type="button" class="font-semibold hover:underline" @click="open">
-        {{ formatCount(others) }} {{ others === 1 ? 'other' : 'others' }}
-      </button>
-    </template>
-  </p>
-  <p v-else-if="count > 0 && first">
-    Liked by
-    <RouterLink :to="{ name: 'profile', params: { username: first.acct } }" class="font-semibold">
+    <span v-if="status.favourited" class="font-semibold">you</span>
+    <RouterLink v-else-if="first" :to="{ name: 'profile', params: { username: first.acct } }" class="font-semibold">
       {{ first.name }}
     </RouterLink>
-    <template v-if="others > 0">
+    <template v-if="count > 1">
       and
-      <button type="button" class="font-semibold hover:underline" @click="open">
-        {{ formatCount(others) }} {{ others === 1 ? 'other' : 'others' }}
+      <button type="button" class="font-semibold hover:underline" @click="reactions.open(status, 'likes')">
+        others
       </button>
     </template>
-  </p>
-  <p v-else-if="count > 0">
-    <button type="button" class="font-semibold hover:underline" @click="open">
-      {{ pluralize(count, 'like', 'likes') }}
-    </button>
   </p>
 </template>

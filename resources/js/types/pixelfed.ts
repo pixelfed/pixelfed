@@ -31,7 +31,7 @@ export interface MediaAttachment {
   blurhash?: string
   description?: string | null
   meta?: {
-    original?: { width: number; height: number; aspect: number }
+    original?: { width: number; height: number; aspect: number; duration?: number }
     [key: string]: any
   }
   [key: string]: any

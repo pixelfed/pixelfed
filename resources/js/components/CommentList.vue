@@ -77,7 +77,7 @@ watch(
 </script>
 
 <template>
-  <section :aria-label="words.label" class="flex flex-col gap-[18px]">
+  <section :aria-label="words.label" data-comment-thread class="flex flex-col gap-[18px]">
     <div v-if="total > 0" class="flex items-center justify-between">
       <h2 class="text-label">{{ pluralize(total, words.one, words.many) }}</h2>
       <DropdownMenu v-if="sortable" :label="`Sort ${words.many}`" mode="menu" :width="200">

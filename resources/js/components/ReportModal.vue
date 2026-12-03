@@ -10,19 +10,26 @@ import {
   type ReportType,
 } from '@/api/reports'
 import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import type { Status } from '@/types/pixelfed'
 import { textareaClass } from '@/utils/form'
 import type { IconName } from '@/utils/ionicons'
+import { plainText } from '@/utils/statuses'
 
 const props = withDefaults(
   defineProps<{
     objectType: ReportObject
     objectId: string
     name?: string
+    noun?: string
+    preview?: Status | null
   }>(),
   {
     name: '',
+    noun: '',
+    preview: null,
   },
 )
 
@@ -51,7 +58,7 @@ const report = useMutation({
   mutationFn: createReport,
 })
 
-const noun = computed(() => NOUNS[props.objectType])
+const noun = computed(() => props.noun || NOUNS[props.objectType])
 const heading = computed(() => {
   if (props.objectType === 'user') {
     return props.name ? `Report ${props.name}` : 'Report account'
@@ -151,6 +158,14 @@ const primary =
 
       <form v-else class="flex min-h-0 flex-col" @submit.prevent="submit">
         <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
+          <div v-if="preview" class="flex items-start gap-2.5 rounded-[14px] bg-tile p-3">
+            <Avatar :src="preview.account.avatar" :name="preview.account.username" :size="24" />
+            <p class="line-clamp-2 min-w-0 flex-1 text-pretty">
+              <span class="font-semibold">{{ preview.account.acct }}</span>
+              {{ plainText(preview) }}
+            </p>
+          </div>
+
           <fieldset class="flex flex-col">
             <legend class="pb-2 text-small font-semibold text-mute">Why are you reporting this {{ noun }}?</legend>
             <label

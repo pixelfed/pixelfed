@@ -6,12 +6,12 @@ import AppIcon from '@/components/AppIcon.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
-import { useLikes, useLikesModal } from '@/composables/useLikes'
+import { useReactions, useReactionsModal } from '@/composables/useReactions'
 import { useSession } from '@/composables/useSession'
 
 const route = useRoute()
 const { user } = useSession()
-const { status, noun, close } = useLikesModal()
+const { status, kind, noun, close } = useReactionsModal()
 
 const text = ref('')
 const query = ref('')
@@ -19,12 +19,17 @@ const scroller = ref<HTMLElement | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const statusId = computed(() => status.value?.id ?? '')
-const list = useLikes(statusId, query)
+const list = useReactions(statusId, kind, query)
 
 const accounts = computed(() => list.data.value?.pages.flatMap((page) => page.data) ?? [])
-const empty = computed(() =>
-  query.value ? `No one matching “${query.value}” liked this ${noun.value}.` : `No likes on this ${noun.value} yet.`,
-)
+const title = computed(() => (kind.value === 'shares' ? 'Shares' : 'Likes'))
+const verb = computed(() => (kind.value === 'shares' ? 'shared' : 'liked'))
+const empty = computed(() => {
+  if (query.value) {
+    return `No one matching “${query.value}” ${verb.value} this ${noun.value}.`
+  }
+  return kind.value === 'shares' ? `No one has shared this ${noun.value} yet.` : `No likes on this ${noun.value} yet.`
+})
 
 function loadMore() {
   if (list.hasNextPage.value && !list.isFetchingNextPage.value) {
@@ -63,10 +68,10 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <ModalShell v-if="status" label="Likes" panel="w-full max-w-[420px]" @close="close">
+  <ModalShell v-if="status" :label="title" panel="w-full max-w-[420px]" @close="close">
     <div class="flex h-[min(640px,calc(100dvh-3rem))] w-full flex-col overflow-hidden rounded-2xl bg-surface">
       <header class="relative flex h-14 shrink-0 items-center justify-center border-b border-line">
-        <h2 class="text-[16px] font-semibold">Likes</h2>
+        <h2 class="text-[16px] font-semibold">{{ title }}</h2>
         <span class="absolute top-1.5 right-1.5">
           <IconButton icon="close" label="Close" @click="close" />
         </span>
@@ -79,7 +84,7 @@ onBeforeUnmount(() => clearTimeout(timer))
             v-model="text"
             type="search"
             placeholder="Search"
-            :aria-label="`Search people who liked this ${noun}`"
+            :aria-label="`Search people who ${verb} this ${noun}`"
             class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute [&::-webkit-search-cancel-button]:hidden"
           />
           <button
@@ -108,7 +113,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         </div>
 
         <div v-else-if="list.isError.value" class="flex flex-col items-center gap-2 py-8 text-center text-mute">
-          <p>Likes did not load.</p>
+          <p>{{ title }} did not load.</p>
           <button type="button" class="min-h-touch font-semibold text-accent" @click="list.refetch()">Try again</button>
         </div>
 

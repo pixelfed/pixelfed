@@ -1,23 +1,23 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { RouterView, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
+import { computed, shallowRef, watch } from 'vue'
+import { loadRouteLocation, RouterView, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
 import AppearanceModal from '@/components/AppearanceModal.vue'
 import AppToast from '@/components/AppToast.vue'
 import ComposeModal from '@/components/ComposeModal.vue'
 import DockHeader from '@/components/DockHeader.vue'
-import LikesModal from '@/components/LikesModal.vue'
 import MediaViewer from '@/components/MediaViewer.vue'
 import NavDock from '@/components/NavDock.vue'
 import NavRail from '@/components/NavRail.vue'
 import PostModal from '@/components/PostModal.vue'
+import ReactionsModal from '@/components/ReactionsModal.vue'
 import StoryComposer from '@/components/StoryComposer.vue'
 import StoryViewer from '@/components/StoryViewer.vue'
 import { useAppearance } from '@/composables/useAppearance'
 import { useComposeModal } from '@/composables/useCompose'
 import { useLayout } from '@/composables/useLayout'
-import { useLikesModal } from '@/composables/useLikes'
 import { useMediaViewer } from '@/composables/useMediaViewer'
 import { usePostModal } from '@/composables/usePostModal'
+import { useReactionsModal } from '@/composables/useReactions'
 import { useSession } from '@/composables/useSession'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
@@ -32,35 +32,58 @@ const { active } = useLayout()
 const { user } = useSession()
 const { backgroundPath } = usePostModal()
 const appearance = useAppearance()
-const likes = useLikesModal()
+const reactions = useReactionsModal()
 const viewer = useMediaViewer()
 const composer = useComposeModal()
 const stories = useStoryViewerState()
 const storyComposer = useStoryComposerState()
 
-const view = computed<RouteLocationNormalizedLoaded>(() =>
-  backgroundPath.value ? (router.resolve(backgroundPath.value) as RouteLocationNormalizedLoaded) : route,
+const background = shallowRef<{ path: string; route: RouteLocationNormalizedLoaded } | null>(null)
+
+watch(
+  backgroundPath,
+  async (path) => {
+    if (!path || background.value?.path === path) {
+      return
+    }
+    try {
+      const loaded = await loadRouteLocation(router.resolve(path))
+      if (backgroundPath.value === path) {
+        background.value = { path, route: loaded }
+      }
+    } catch {
+      background.value = null
+    }
+  },
+  { immediate: true },
 )
-const wide = computed(() => !!view.value.meta.wide)
-const full = computed(() => !!view.value.meta.full)
-const showLanding = computed(() => !!view.value.meta.guestLanding && !user.value)
-const showGuest = computed(() => !!view.value.meta.guestStandalone && !user.value)
+
+const view = computed<RouteLocationNormalizedLoaded | null>(() => {
+  if (!backgroundPath.value) {
+    return route
+  }
+  return background.value?.path === backgroundPath.value ? background.value.route : null
+})
+const wide = computed(() => !!view.value?.meta.wide)
+const full = computed(() => !!view.value?.meta.full)
+const showLanding = computed(() => !!view.value?.meta.guestLanding && !user.value)
+const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.value)
 </script>
 
 <template>
   <LandingPage v-if="showLanding" />
 
   <GuestLayout v-else-if="showGuest">
-    <RouterView :route="view" />
+    <RouterView v-if="view" :route="view" />
   </GuestLayout>
 
   <RailLayout v-else-if="active === 'rail'" :wide="wide" :full="full">
     <template #nav>
       <NavRail />
     </template>
-    <RouterView :route="view" />
+    <RouterView v-if="view" :route="view" />
     <template #aside>
-      <RouterView :route="view" name="aside" />
+      <RouterView v-if="view" :route="view" name="aside" />
     </template>
   </RailLayout>
 
@@ -68,7 +91,7 @@ const showGuest = computed(() => !!view.value.meta.guestStandalone && !user.valu
     <template #header>
       <DockHeader />
     </template>
-    <RouterView :route="view" />
+    <RouterView v-if="view" :route="view" />
     <template #nav>
       <NavDock />
     </template>
@@ -79,7 +102,7 @@ const showGuest = computed(() => !!view.value.meta.guestStandalone && !user.valu
   <ComposeModal v-if="composer.isOpen.value" />
   <StoryViewer v-if="stories.isOpen.value" />
   <StoryComposer v-if="storyComposer.isOpen.value && user" />
-  <LikesModal v-if="likes.status.value" />
+  <ReactionsModal v-if="reactions.status.value" />
   <MediaViewer v-if="viewer.status.value" />
   <AppToast />
 </template>

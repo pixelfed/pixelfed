@@ -1,7 +1,14 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
-import { fetchComments, fetchStatus, postReply, type CommentPage, type CommentSort } from '@/api/statuses'
+import {
+  fetchComments,
+  fetchStatus,
+  postReply,
+  type CommentPage,
+  type CommentSort,
+  type ReplyInput,
+} from '@/api/statuses'
 import { patchStatus } from '@/composables/useStatusActions'
 import type { Paginated } from '@/lib/pagination'
 import type { Status } from '@/types/pixelfed'
@@ -72,7 +79,7 @@ export function useReply(postId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ parentId, text }: { parentId: string; text: string }) => postReply(parentId, text),
+    mutationFn: ({ parentId, input }: { parentId: string; input: ReplyInput }) => postReply(parentId, input),
     onSuccess: (reply, { parentId }) => {
       const topLevel = parentId === toValue(postId)
 

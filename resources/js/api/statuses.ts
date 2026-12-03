@@ -1,3 +1,4 @@
+import type { Visibility } from '@/api/compose'
 import { appConfig } from '@/lib/config'
 import { getJson, postJson, putJson } from '@/lib/http'
 import type { Account, Status, StatusRevision } from '@/types/pixelfed'
@@ -50,12 +51,20 @@ export function fetchComments(id: string, sort: CommentSort, cursor: string | nu
   return getJson<CommentPage>(`/api/v1.2/statuses/${id}/comments?${params.toString()}`, { skipAuthRedirect: true })
 }
 
-export interface LikesPage {
+export type ReactionKind = 'likes' | 'shares'
+
+export interface PeoplePage {
   data: Account[]
   meta: { next_cursor: string | null }
 }
 
-export function fetchLikes(id: string, query: string, cursor: string | null, limit = 40): Promise<LikesPage> {
+export function fetchReactions(
+  id: string,
+  kind: ReactionKind,
+  query: string,
+  cursor: string | null,
+  limit = 40,
+): Promise<PeoplePage> {
   const params = new URLSearchParams({ limit: String(limit) })
   if (query) {
     params.set('q', query)
@@ -63,11 +72,19 @@ export function fetchLikes(id: string, query: string, cursor: string | null, lim
   if (cursor) {
     params.set('cursor', cursor)
   }
-  return getJson<LikesPage>(`/api/v1.2/statuses/${id}/likes?${params.toString()}`, { skipAuthRedirect: true })
+  return getJson<PeoplePage>(`/api/v1.2/statuses/${id}/${kind}?${params.toString()}`, { skipAuthRedirect: true })
 }
 
-export function postReply(id: string, status: string): Promise<Status> {
-  return postJson<Status>('/api/v1/statuses?_pe=1', { status, in_reply_to_id: id })
+export interface ReplyInput {
+  status: string
+  visibility: Visibility
+  sensitive?: boolean
+  spoiler_text?: string
+  media_ids?: string[]
+}
+
+export function postReply(id: string, input: ReplyInput): Promise<Status> {
+  return postJson<Status>('/api/v1/statuses?_pe=1', { ...input, in_reply_to_id: id })
 }
 
 export function updateStatus(id: string, input: StatusUpdateInput): Promise<Status> {

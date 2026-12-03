@@ -2,20 +2,23 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/vue-query'
 import { computed, ref, shallowRef, toValue, type MaybeRefOrGetter } from 'vue'
 import { fetchRelationships } from '@/api/follows'
 import { keys } from '@/api/keys'
-import { fetchLikes } from '@/api/statuses'
+import { fetchReactions, type ReactionKind } from '@/api/statuses'
 import { seedFollowState } from '@/composables/useFollow'
 import { useSession } from '@/composables/useSession'
 import type { Status } from '@/types/pixelfed'
 
 const target = shallowRef<Status | null>(null)
+const kind = ref<ReactionKind>('likes')
 const noun = ref<'post' | 'comment'>('post')
 
-export function useLikesModal() {
+export function useReactionsModal() {
   return {
     status: target,
+    kind,
     noun,
-    open: (status: Status, kind: 'post' | 'comment' = 'post') => {
-      noun.value = kind
+    open: (status: Status, which: ReactionKind = 'likes', what: 'post' | 'comment' = 'post') => {
+      kind.value = which
+      noun.value = what
       target.value = status.reblog ?? status
     },
     close: () => {
@@ -24,13 +27,17 @@ export function useLikesModal() {
   }
 }
 
-export function useLikes(statusId: MaybeRefOrGetter<string>, query: MaybeRefOrGetter<string>) {
+export function useReactions(
+  statusId: MaybeRefOrGetter<string>,
+  which: MaybeRefOrGetter<ReactionKind>,
+  query: MaybeRefOrGetter<string>,
+) {
   const { user } = useSession()
 
   return useInfiniteQuery({
-    queryKey: computed(() => keys.likeList(toValue(statusId), toValue(query))),
+    queryKey: computed(() => keys.reactionList(toValue(statusId), toValue(which), toValue(query))),
     queryFn: async ({ pageParam }) => {
-      const page = await fetchLikes(toValue(statusId), toValue(query), pageParam)
+      const page = await fetchReactions(toValue(statusId), toValue(which), toValue(query), pageParam)
 
       if (user.value) {
         const ids = page.data.map((account) => account.id).filter((id) => id !== user.value?.id)

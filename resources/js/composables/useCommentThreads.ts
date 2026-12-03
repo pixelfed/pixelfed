@@ -1,16 +1,20 @@
-import { inject, provide, reactive, type InjectionKey } from 'vue'
+import { inject, provide, reactive, ref, type InjectionKey, type Ref } from 'vue'
 
 export interface CommentThreads {
   isOpen: (id: string) => boolean
   open: (id: string) => void
   close: (id: string) => void
   clear: () => void
+  flashing: Ref<string | null>
+  flash: (id: string) => void
 }
 
 const threadsKey: InjectionKey<CommentThreads> = Symbol('comment-threads')
 
 function createThreads(): CommentThreads {
   const openIds = reactive(new Set<string>())
+  const flashing = ref<string | null>(null)
+  let timer: ReturnType<typeof setTimeout> | undefined
 
   return {
     isOpen: (id) => openIds.has(id),
@@ -22,6 +26,14 @@ function createThreads(): CommentThreads {
     },
     clear: () => {
       openIds.clear()
+    },
+    flashing,
+    flash: (id) => {
+      clearTimeout(timer)
+      flashing.value = id
+      timer = setTimeout(() => {
+        flashing.value = null
+      }, 1600)
     },
   }
 }

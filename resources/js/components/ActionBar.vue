@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import PostMenu from '@/components/PostMenu.vue'
-import { useLikesModal } from '@/composables/useLikes'
+import { useReactionsModal } from '@/composables/useReactions'
 import { useBookmark, useFavourite, useShareToggle } from '@/composables/useStatusActions'
 import type { Status } from '@/types/pixelfed'
 import { formatCount, pluralize } from '@/utils/format'
@@ -24,84 +25,104 @@ const emit = defineEmits<{
 const like = useFavourite()
 const toggleShare = useShareToggle()
 const save = useBookmark()
-const likes = useLikesModal()
+const reactions = useReactionsModal()
+
+const rail = computed(() => props.variant === 'rail')
+const size = computed(() =>
+  rail.value
+    ? { heart: 27, comment: 25, share: 27, bookmark: 25 }
+    : { heart: 24, comment: 22, share: 24, bookmark: 22 },
+)
+const likes = computed(() => Math.max(0, props.status.favourites_count ?? 0))
+const comments = computed(() => Math.max(0, props.status.reply_count ?? 0))
+const shares = computed(() => Math.max(0, props.status.reblogs_count ?? 0))
+const showComments = computed(() => comments.value > 0 || !rail.value)
+
+const pill = 'flex h-[34px] items-center rounded-full group-has-[:focus-visible]:bg-hover group-hover:bg-hover'
+const part = 'flex h-touch shrink-0 items-center focus-visible:outline-none'
+const focus = 'group-focus-visible/part:ring-2 group-focus-visible/part:ring-accent'
+const half = `flex h-[34px] items-center group-hover/part:bg-hover-strong group-focus-visible/part:bg-hover-strong ${focus}`
+const solo = `flex h-[34px] items-center rounded-full group-hover/part:bg-hover group-focus-visible/part:bg-hover ${focus}`
 </script>
 
 <template>
-  <div v-if="props.variant === 'rail'" class="-mx-[9px] flex h-12 items-center gap-0.5">
-    <IconButton
-      :icon="status.favourited ? 'heart' : 'heart-outline'"
-      :label="status.favourited ? 'Unlike' : 'Like'"
-      :pressed="status.favourited"
-      :tone="status.favourited ? 'like' : 'default'"
-      :size="27"
-      @click="like.mutate(status)"
-    />
-    <IconButton icon="chatbubble-outline" label="Comment" :size="25" @click="emit('comment')" />
-    <IconButton
-      icon="sync"
-      :label="status.reblogged ? 'Undo share' : 'Share'"
-      :pressed="status.reblogged"
-      :size="27"
-      :class="status.reblogged ? 'text-accent' : ''"
-      @click="toggleShare(status)"
-    />
-    <span class="flex-1" />
-    <IconButton
-      :icon="status.bookmarked ? 'bookmark' : 'bookmark-outline'"
-      :label="status.bookmarked ? 'Remove bookmark' : 'Bookmark'"
-      :pressed="!!status.bookmarked"
-      :size="25"
-      @click="save.mutate(status)"
-    />
-  </div>
-
-  <div v-else class="-mr-2.5 flex max-w-full flex-wrap items-center">
-    <span class="flex items-center rounded-full">
-      <button
-        type="button"
-        :aria-label="status.favourited ? 'Unlike' : 'Like'"
-        :aria-pressed="status.favourited"
-        class="flex min-h-touch items-center rounded-full pr-1 pl-2 hover:bg-tile"
-        :class="status.favourited ? 'text-like' : ''"
-        @click="like.mutate(status)"
-      >
-        <AppIcon :name="status.favourited ? 'heart' : 'heart-outline'" :size="24" />
-      </button>
-      <button
-        v-if="status.favourites_count > 0"
-        type="button"
-        :aria-label="`See who liked this, ${pluralize(status.favourites_count, 'like', 'likes')}`"
-        class="flex min-h-touch min-w-8 items-center rounded-full pr-2 pl-1 text-label hover:bg-tile"
-        @click="likes.open(status)"
-      >
-        {{ formatCount(status.favourites_count) }}
-      </button>
-      <span v-else aria-hidden="true" class="pr-2 pl-1 text-label text-mute">0</span>
+  <div class="flex items-center" :class="rail ? '-mx-[9px] h-12 gap-0.5' : '-mr-2.5 max-w-full flex-wrap'">
+    <span class="group flex h-touch items-center">
+      <span :class="pill">
+        <button
+          type="button"
+          :aria-label="status.favourited ? 'Unlike' : 'Like'"
+          :aria-pressed="status.favourited"
+          class="group/part"
+          :class="[part, status.favourited ? 'text-like' : '']"
+          @click="like.mutate(status)"
+        >
+          <span :class="likes > 0 || !rail ? [half, 'rounded-l-full pr-1 pl-2'] : [solo, 'px-2']">
+            <AppIcon :name="status.favourited ? 'heart' : 'heart-outline'" :size="size.heart" />
+          </span>
+        </button>
+        <button
+          v-if="likes > 0"
+          type="button"
+          :aria-label="`See who liked this, ${pluralize(likes, 'like', 'likes')}`"
+          class="group/part"
+          :class="part"
+          @click="reactions.open(status, 'likes')"
+        >
+          <span :class="half" class="min-w-7 rounded-r-full pr-2.5 pl-1 text-label">{{ formatCount(likes) }}</span>
+        </button>
+        <span v-else-if="!rail" aria-hidden="true" class="pr-2.5 pl-1 text-label text-mute">0</span>
+      </span>
     </span>
+
     <button
       type="button"
-      :aria-label="`Comment, ${formatCount(status.reply_count)} comments`"
-      class="flex min-h-touch items-center gap-1.5 rounded-full px-2 text-label hover:bg-tile"
+      :aria-label="showComments ? `Comment, ${pluralize(comments, 'comment', 'comments')}` : 'Comment'"
+      class="group/part"
+      :class="part"
       @click="emit('comment')"
     >
-      <AppIcon name="chatbubble-outline" :size="22" />
-      {{ formatCount(status.reply_count) }}
+      <span :class="[solo, showComments ? 'gap-1.5 pr-2.5 pl-2 text-label' : 'px-2']">
+        <AppIcon name="chatbubble-outline" :size="size.comment" />
+        <template v-if="showComments">{{ formatCount(comments) }}</template>
+      </span>
     </button>
-    <IconButton
-      icon="sync"
-      :label="status.reblogged ? 'Undo share' : 'Share'"
-      :pressed="status.reblogged"
-      :class="status.reblogged ? 'text-accent' : ''"
-      @click="toggleShare(status)"
-    />
+
+    <span class="group flex h-touch items-center">
+      <span :class="pill">
+        <button
+          type="button"
+          :aria-label="status.reblogged ? 'Undo share' : 'Share'"
+          :aria-pressed="status.reblogged"
+          class="group/part"
+          :class="[part, status.reblogged ? 'text-accent' : '']"
+          @click="toggleShare(status)"
+        >
+          <span :class="shares > 0 ? [half, 'rounded-l-full pr-1 pl-2'] : [solo, 'px-2']">
+            <AppIcon name="sync" :size="size.share" />
+          </span>
+        </button>
+        <button
+          v-if="shares > 0"
+          type="button"
+          :aria-label="`See who shared this, ${pluralize(shares, 'share', 'shares')}`"
+          class="group/part"
+          :class="part"
+          @click="reactions.open(status, 'shares')"
+        >
+          <span :class="half" class="min-w-7 rounded-r-full pr-2.5 pl-1 text-label">{{ formatCount(shares) }}</span>
+        </button>
+      </span>
+    </span>
+
+    <span v-if="rail" class="flex-1" />
     <IconButton
       :icon="status.bookmarked ? 'bookmark' : 'bookmark-outline'"
       :label="status.bookmarked ? 'Remove bookmark' : 'Bookmark'"
       :pressed="!!status.bookmarked"
-      :size="22"
+      :size="size.bookmark"
       @click="save.mutate(status)"
     />
-    <PostMenu :status="status" />
+    <PostMenu v-if="!rail" :status="status" />
   </div>
 </template>

@@ -1,23 +1,74 @@
-import { computed, nextTick, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import type { Visibility } from '@/api/compose'
+import { updateMediaDescription, uploadMedia } from '@/api/media'
 import type { CommentThreads } from '@/composables/useCommentThreads'
+import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useReply } from '@/composables/useStatus'
 import { requireSignIn } from '@/lib/auth'
 import { getErrorMessage } from '@/lib/http'
-import type { Status } from '@/types/pixelfed'
+import type { MediaAttachment, Status } from '@/types/pixelfed'
+
+const ORDER: Visibility[] = ['public', 'unlisted', 'private']
+
+export interface ReplyAttachment {
+  file: File
+  preview: string
+  media: MediaAttachment | null
+  progress: number
+  failed: boolean
+  alt: string
+}
+
+function narrowest(a: Visibility, b: Visibility): Visibility {
+  return ORDER.indexOf(a) >= ORDER.indexOf(b) ? a : b
+}
 
 export function useReplyForm(
   rootId: MaybeRefOrGetter<string>,
   threads: CommentThreads,
   disabled: MaybeRefOrGetter<boolean> = false,
+  rootVisibility: MaybeRefOrGetter<string | undefined> = undefined,
 ) {
   const reply = useReply(rootId)
+  const { user } = useSession()
+  const { limits } = useSiteConfig()
 
   const text = ref('')
   const target = ref<Status | null>(null)
-  const input = ref<HTMLInputElement | null>(null)
+  const input = ref<HTMLTextAreaElement | null>(null)
+  const spoiler = ref<string | null>(null)
+  const chosen = ref<Visibility | null>(null)
+  const attachment = shallowRef<ReplyAttachment | null>(null)
+  const uploadError = ref('')
 
-  const error = computed(() => (reply.error.value ? getErrorMessage(reply.error.value) : ''))
+  const ceiling = computed<Visibility>(() => {
+    if (user.value?.locked) {
+      return 'private'
+    }
+    const scope = toValue(rootVisibility)
+    return scope === 'private' || scope === 'unlisted' ? scope : 'public'
+  })
+  const options = computed(() => ORDER.slice(ORDER.indexOf(ceiling.value)))
+  const visibility = computed<Visibility>({
+    get: () => narrowest(chosen.value ?? 'public', ceiling.value),
+    set: (value) => {
+      chosen.value = value
+    },
+  })
+
+  const remaining = computed(() => limits.value.captionLength - text.value.length)
+  const uploading = computed(() => !!attachment.value && !attachment.value.media && !attachment.value.failed)
+  const error = computed(() => uploadError.value || (reply.error.value ? getErrorMessage(reply.error.value) : ''))
   const pending = computed(() => reply.isPending.value)
+  const canSubmit = computed(
+    () =>
+      (!!text.value.trim() || !!attachment.value?.media) &&
+      remaining.value >= 0 &&
+      !uploading.value &&
+      !attachment.value?.failed &&
+      !pending.value,
+  )
 
   async function focus(comment: Status | null = null) {
     if (!requireSignIn() || toValue(disabled)) {
@@ -28,31 +79,123 @@ export function useReplyForm(
     input.value?.focus()
   }
 
+  function toggleWarning() {
+    spoiler.value = spoiler.value === null ? '' : null
+  }
+
+  function removeAttachment() {
+    if (attachment.value) {
+      URL.revokeObjectURL(attachment.value.preview)
+    }
+    attachment.value = null
+    uploadError.value = ''
+  }
+
+  async function attach(file: File) {
+    removeAttachment()
+    const current: ReplyAttachment = {
+      file,
+      preview: URL.createObjectURL(file),
+      media: null,
+      progress: 0,
+      failed: false,
+      alt: '',
+    }
+    attachment.value = current
+    try {
+      const media = await uploadMedia(file, (fraction) => {
+        if (attachment.value?.file === file) {
+          attachment.value = { ...attachment.value, progress: fraction }
+        }
+      })
+      if (attachment.value?.file === file) {
+        attachment.value = { ...attachment.value, media, progress: 1 }
+      }
+    } catch (failure) {
+      if (attachment.value?.file === file) {
+        attachment.value = { ...attachment.value, failed: true }
+        uploadError.value = getErrorMessage(failure)
+      }
+    }
+  }
+
+  function setAlt(value: string) {
+    if (attachment.value) {
+      attachment.value = { ...attachment.value, alt: value }
+    }
+  }
+
+  function reset() {
+    text.value = ''
+    target.value = null
+    spoiler.value = null
+    removeAttachment()
+  }
+
   async function submit() {
-    const body = text.value.trim()
-    if (!body || reply.isPending.value) {
+    if (!canSubmit.value) {
       return
     }
     const root = toValue(rootId)
     const parentId = target.value?.id ?? root
-    const result = await reply.mutateAsync({ parentId, text: body }).catch(() => null)
+    const media = attachment.value?.media ?? null
+    const alt = attachment.value?.alt.trim() ?? ''
+    const warning = spoiler.value?.trim() ?? ''
+
+    if (media && alt && alt !== (media.description ?? '')) {
+      await updateMediaDescription(media.id, alt).catch(() => null)
+    }
+
+    const result = await reply
+      .mutateAsync({
+        parentId,
+        input: {
+          status: text.value.trim(),
+          visibility: visibility.value,
+          ...(spoiler.value !== null ? { sensitive: true, spoiler_text: warning } : {}),
+          ...(media ? { media_ids: [media.id] } : {}),
+        },
+      })
+      .catch(() => null)
+
     if (result) {
       if (parentId !== root) {
         threads.open(parentId)
       }
-      text.value = ''
-      target.value = null
+      reset()
     }
   }
 
   watch(
     () => toValue(rootId),
     () => {
-      text.value = ''
-      target.value = null
+      reset()
       threads.clear()
     },
   )
 
-  return { text, target, input, error, pending, focus, submit }
+  onBeforeUnmount(removeAttachment)
+
+  return {
+    text,
+    target,
+    input,
+    error,
+    pending,
+    spoiler,
+    visibility,
+    options,
+    attachment,
+    uploading,
+    remaining,
+    canSubmit,
+    focus,
+    submit,
+    toggleWarning,
+    attach,
+    removeAttachment,
+    setAlt,
+  }
 }
+
+export type ReplyForm = ReturnType<typeof useReplyForm>

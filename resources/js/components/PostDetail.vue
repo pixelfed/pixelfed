@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import CommentComposer from '@/components/CommentComposer.vue'
 import CommentList from '@/components/CommentList.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import FollowButton from '@/components/FollowButton.vue'
@@ -31,15 +32,13 @@ const props = withDefaults(
 const { user } = useSession()
 const threads = provideCommentThreads()
 const commentsOff = computed(() => !!props.status.comments_disabled)
-const {
-  text,
-  target,
-  input,
-  error,
-  pending,
-  focus: focusComposer,
-  submit,
-} = useReplyForm(() => props.status.id, threads, commentsOff)
+const reply = useReplyForm(
+  () => props.status.id,
+  threads,
+  commentsOff,
+  () => props.status.visibility,
+)
+const focusComposer = reply.focus
 
 const scroller = ref<HTMLElement | null>(null)
 
@@ -128,43 +127,9 @@ defineExpose({ focusComposer })
         Comments are turned off.
       </p>
 
-      <form
-        v-else-if="user"
-        class="flex shrink-0 flex-col border-t border-line"
-        :class="variant === 'split' ? 'pr-2 pl-4' : ''"
-        @submit.prevent="submit"
-      >
-        <p v-if="target" class="flex items-center justify-between pt-2 text-caption text-mute">
-          Replying to {{ target.account.acct }}
-          <button
-            type="button"
-            aria-label="Cancel reply"
-            class="flex size-6 items-center justify-center"
-            @click="target = null"
-          >
-            <AppIcon name="close" :size="14" />
-          </button>
-        </p>
-        <p v-if="error" role="alert" class="pt-2 text-caption">{{ error }}</p>
-        <div class="flex h-[60px] items-center gap-2">
-          <Avatar :src="user.avatar" :name="user.username" :size="28" />
-          <input
-            ref="input"
-            v-model="text"
-            type="text"
-            placeholder="Add a comment"
-            aria-label="Add a comment"
-            class="h-touch min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-mute"
-          />
-          <button
-            type="submit"
-            class="min-h-touch px-2 text-small font-semibold text-accent disabled:text-mute"
-            :disabled="!text.trim() || pending"
-          >
-            Post
-          </button>
-        </div>
-      </form>
+      <div v-else-if="user" class="shrink-0 border-t border-line" :class="variant === 'split' ? 'pr-2 pl-4' : ''">
+        <CommentComposer :form="reply" />
+      </div>
 
       <p
         v-else

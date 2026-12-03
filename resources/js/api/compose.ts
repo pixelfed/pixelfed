@@ -1,5 +1,5 @@
 import { getJson, postJson } from '@/lib/http'
-import type { Place, Status } from '@/types/pixelfed'
+import type { Account, Hashtag, Place, Status } from '@/types/pixelfed'
 
 export type Visibility = 'public' | 'unlisted' | 'private'
 
@@ -25,4 +25,19 @@ export function createStatus(input: StatusInput): Promise<Status> {
 
 export function searchPlaces(query: string): Promise<Place[]> {
   return getJson<Place[]>(`/api/v1.1/compose/search/location?q=${encodeURIComponent(query)}`)
+}
+
+interface SuggestResults {
+  accounts?: Account[]
+  hashtags?: Hashtag[]
+}
+
+export function suggestAccounts(query: string): Promise<Account[]> {
+  const q = encodeURIComponent(query)
+  return getJson<SuggestResults>(`/api/v2/search?q=${q}&type=accounts&limit=6&_pe=1`).then((res) => res.accounts ?? [])
+}
+
+export function suggestHashtags(query: string): Promise<Hashtag[]> {
+  const q = encodeURIComponent(query)
+  return getJson<SuggestResults>(`/api/v2/search?q=${q}&type=hashtags&limit=6&_pe=1`).then((res) => res.hashtags ?? [])
 }

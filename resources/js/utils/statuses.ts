@@ -30,6 +30,26 @@ export function decodeEntities(value: string | null | undefined): string {
   return area.value
 }
 
+export function plainText(status: Pick<Status, 'content' | 'content_text'>): string {
+  if (status.content_text) {
+    return status.content_text
+  }
+  if (!status.content) {
+    return ''
+  }
+  return new DOMParser().parseFromString(status.content, 'text/html').body.textContent?.trim() ?? ''
+}
+
+export function contentWarning(
+  status: Pick<Status, 'sensitive' | 'spoiler_text' | 'media_attachments'>,
+): string | null {
+  const text = status.spoiler_text?.trim() ?? ''
+  if (text) {
+    return text
+  }
+  return status.sensitive && !status.media_attachments?.length ? 'Sensitive content' : null
+}
+
 export const MAX_EDITS = 10
 
 export function placeRoute(place: Place | null | undefined): RouteLocationRaw | null {
