@@ -153,8 +153,10 @@ const secondary =
             {{ domain }}
           </h1>
           <p class="line-clamp-4 text-[15px] leading-[1.45] text-pretty text-ink-soft sm:text-[16px]">
-            Share your photos with no ads and no third-party tracking.
             <template v-if="description">{{ description }}</template>
+            <template v-else>
+              Share your photography with a community that values creativity, authenticity, and privacy.
+            </template>
           </p>
           <div class="flex w-full flex-col gap-2.5">
             <a v-if="canRegister" href="/register" :class="primary">Create account</a>
