@@ -1,7 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/vue-query'
+import { useQuery } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
-import { fetchTrending, search, type DiscoverRange, type TrendingKind } from '@/api/discover'
+import { fetchTrending, lookupHost, search, type DiscoverRange, type TrendingKind } from '@/api/discover'
 import { keys } from '@/api/keys'
+import { retryQuery } from '@/lib/queryClient'
 
 export function useTrending(
   range: MaybeRefOrGetter<DiscoverRange>,
@@ -20,12 +21,15 @@ export function useTrending(
 
 export function useSearch(query: MaybeRefOrGetter<string>) {
   const term = computed(() => toValue(query).trim())
+  const lookup = computed(() => lookupHost(term.value) !== null)
 
   return useQuery({
     queryKey: computed(() => keys.search(term.value)),
-    queryFn: () => search(term.value),
+    queryFn: ({ signal }) => search(term.value, signal),
     enabled: computed(() => term.value.length >= 1),
-    placeholderData: keepPreviousData,
+    placeholderData: <T>(previous: T | undefined) => (lookup.value ? undefined : previous),
     staleTime: 60_000,
+    gcTime: computed(() => (lookup.value ? 0 : 5 * 60_000)),
+    retry: computed(() => (lookup.value ? false : retryQuery)),
   })
 }

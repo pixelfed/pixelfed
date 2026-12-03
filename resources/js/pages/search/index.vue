@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { RANGES, type DiscoverRange, type TrendingKind } from '@/api/discover'
+import { lookupHost, RANGES, type DiscoverRange, type TrendingKind } from '@/api/discover'
 import AccountCard from '@/components/AccountCard.vue'
 import AccountRow from '@/components/AccountRow.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -69,6 +69,10 @@ watch(
 const isDock = computed(() => active.value === 'dock')
 const searching = computed(() => query.value.length > 0)
 const lookup = computed(() => /^https?:\/\//i.test(query.value))
+const lookupDomain = computed(() => lookupHost(query.value))
+const remoteHost = computed(() =>
+  lookupDomain.value && lookupDomain.value !== appConfig.domain ? lookupDomain.value : null,
+)
 
 const results = useSearch(query)
 const popular = useSuggestedAccounts()
@@ -85,8 +89,9 @@ const statuses = computed(() => results.data.value?.statuses ?? [])
 const popularAccounts = computed(() =>
   (popular.data.value ?? []).filter((account) => account.id !== user.value?.id).slice(0, 5),
 )
+const checking = computed(() => results.isPending.value || (!!lookupDomain.value && results.isFetching.value))
 const empty = computed(
-  () => !results.isPending.value && !accounts.value.length && !hashtags.value.length && !statuses.value.length,
+  () => !checking.value && !accounts.value.length && !hashtags.value.length && !statuses.value.length,
 )
 
 const opened = computed(() => (lookup.value ? statuses.value : []))
@@ -183,8 +188,18 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
         </button>
       </div>
 
-      <p v-if="results.isPending.value" class="text-mute">Searching.</p>
-      <p v-else-if="results.isError.value" class="text-mute">Search did not load.</p>
+      <p v-if="checking" class="text-mute" role="status">
+        {{ remoteHost ? `Checking ${remoteHost}.` : 'Searching.' }}
+      </p>
+      <p
+        v-else-if="results.isError.value || (empty && lookupDomain)"
+        class="flex flex-wrap items-center gap-x-3 text-mute"
+      >
+        {{ results.isError.value ? 'Search did not load.' : `No results for “${query}”.` }}
+        <button type="button" class="min-h-touch text-small font-semibold text-accent" @click="results.refetch()">
+          Try again
+        </button>
+      </p>
       <p v-else-if="empty" class="text-mute">No results for “{{ query }}”.</p>
 
       <template v-else>
