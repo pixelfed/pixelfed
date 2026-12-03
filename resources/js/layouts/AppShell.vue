@@ -5,6 +5,8 @@ import AppearanceModal from '@/components/AppearanceModal.vue'
 import AppToast from '@/components/AppToast.vue'
 import ComposeModal from '@/components/ComposeModal.vue'
 import DockHeader from '@/components/DockHeader.vue'
+import LikesModal from '@/components/LikesModal.vue'
+import MediaViewer from '@/components/MediaViewer.vue'
 import NavDock from '@/components/NavDock.vue'
 import NavRail from '@/components/NavRail.vue'
 import PostModal from '@/components/PostModal.vue'
@@ -13,6 +15,8 @@ import StoryViewer from '@/components/StoryViewer.vue'
 import { useAppearance } from '@/composables/useAppearance'
 import { useComposeModal } from '@/composables/useCompose'
 import { useLayout } from '@/composables/useLayout'
+import { useLikesModal } from '@/composables/useLikes'
+import { useMediaViewer } from '@/composables/useMediaViewer'
 import { usePostModal } from '@/composables/usePostModal'
 import { useSession } from '@/composables/useSession'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
@@ -28,6 +32,8 @@ const { active } = useLayout()
 const { user } = useSession()
 const { backgroundPath } = usePostModal()
 const appearance = useAppearance()
+const likes = useLikesModal()
+const viewer = useMediaViewer()
 const composer = useComposeModal()
 const stories = useStoryViewerState()
 const storyComposer = useStoryComposerState()
@@ -73,5 +79,7 @@ const showGuest = computed(() => !!view.value.meta.guestStandalone && !user.valu
   <ComposeModal v-if="composer.isOpen.value" />
   <StoryViewer v-if="stories.isOpen.value" />
   <StoryComposer v-if="storyComposer.isOpen.value && user" />
+  <LikesModal v-if="likes.status.value" />
+  <MediaViewer v-if="viewer.status.value" />
   <AppToast />
 </template>
