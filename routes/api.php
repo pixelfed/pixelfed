@@ -72,6 +72,7 @@ use App\Http\Controllers\Api\V1Dot2\Settings\PrivacyController as SettingsPrivac
 use App\Http\Controllers\Api\V1Dot2\Settings\SecurityController as SettingsSecurityController;
 use App\Http\Controllers\Api\V1Dot2\SitePagesController;
 use App\Http\Controllers\Api\V1Dot2\StatusCommentsController;
+use App\Http\Controllers\Api\V1Dot2\StatusLikesController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\AppRegisterController;
 use App\Http\Controllers\CollectionController;
@@ -458,6 +459,7 @@ Route::prefix('api')->group(function () use ($middleware) {
 
         Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->whereNumber('id');
         Route::get('statuses/{id}/comments', [StatusCommentsController::class, 'index'])->whereNumber('id');
+        Route::get('statuses/{id}/likes', [StatusLikesController::class, 'index'])->whereNumber('id');
 
         Route::prefix('admin')->middleware(array_merge($middleware, ['staff']))->group(function () {
             Route::get('session', [AdminSessionV1Dot2Controller::class, 'show']);
