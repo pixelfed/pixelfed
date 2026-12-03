@@ -232,7 +232,7 @@ class AppServiceProvider extends ServiceProvider
             'push',
         ]);
 
-        URL::forceRootUrl(config('app.url'));
+        URL::useOrigin(config('app.url'));
 
         // Enable strict testing in dev/test only (false in production)
         // Model::preventLazyLoading(! $this->app->isProduction());
