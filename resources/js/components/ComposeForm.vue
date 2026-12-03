@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { VISIBILITIES } from '@/api/compose'
 import ComposeDetails from '@/components/ComposeDetails.vue'
 import ComposeDropzone from '@/components/ComposeDropzone.vue'
@@ -8,6 +9,7 @@ import IconButton from '@/components/IconButton.vue'
 import { useCompose } from '@/composables/useCompose'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
+import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
 
@@ -25,6 +27,8 @@ const emit = defineEmits<{
   done: [status: Status]
 }>()
 
+const router = useRouter()
+const toast = useToast()
 const { user } = useSession()
 const { limits } = useSiteConfig()
 const { draft, notice, isEmpty, isUploading, hasFailed, addFiles, reset, publish } = useCompose()
@@ -55,7 +59,17 @@ function share() {
     return
   }
   publish.mutate(undefined, {
-    onSuccess: (created) => emit('done', created),
+    onSuccess: (created) => {
+      emit('done', created)
+      const username = created.account?.acct ?? user.value?.username
+      toast.show({
+        message: 'Your post is up',
+        icon: 'checkmark-circle',
+        action: username
+          ? { label: 'View', run: () => router.push({ name: 'post', params: { username, id: created.id } }) }
+          : undefined,
+      })
+    },
   })
 }
 

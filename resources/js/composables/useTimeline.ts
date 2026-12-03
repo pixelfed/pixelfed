@@ -19,7 +19,7 @@ async function homeReblogs(queryClient: QueryClient): Promise<boolean> {
 }
 
 export function timelineKey(feed: FeedType, tag: string | null = null): string {
-  return feed === 'tags' ? `tag:${(tag ?? '').toLowerCase()}` : feed
+  return feed === 'tags' ? `feed-tag:${(tag ?? '').toLowerCase()}` : feed
 }
 
 export function useTimeline(feed: MaybeRefOrGetter<FeedType> = 'home', tag: MaybeRefOrGetter<string | null> = null) {

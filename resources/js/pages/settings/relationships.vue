@@ -104,6 +104,7 @@ const unfollow = useMutation({
   mutationFn: unfollowTag,
   onSuccess: (_result, name) => {
     tags.removeWhere((tag) => tag.name === name)
+    queryClient.invalidateQueries({ queryKey: keys.followedTags() })
   },
 })
 

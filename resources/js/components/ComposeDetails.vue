@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { VISIBILITIES } from '@/api/compose'
 import AppIcon from '@/components/AppIcon.vue'
+import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useSelfCollections } from '@/composables/useCollections'
 import { useCompose } from '@/composables/useCompose'
 import { usePlaces } from '@/composables/usePlaces'
@@ -17,6 +19,9 @@ defineProps<{
 
 const { user } = useSession()
 const { draft, selected, selectedIndex, toggleCollection, maxCollections } = useCompose()
+
+const captionInput = ref<HTMLTextAreaElement | null>(null)
+const suggest = useAutocomplete(toRef(draft, 'caption'), captionInput)
 
 const placeOpen = ref(false)
 const placeQuery = ref('')
@@ -51,13 +56,28 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         <span class="truncate text-[15px] font-semibold">{{ user?.username }}</span>
       </div>
       <label for="compose-caption" class="sr-only">Caption</label>
-      <textarea
-        id="compose-caption"
-        v-model="draft.caption"
-        rows="4"
-        placeholder="Write a caption"
-        class="block w-full resize-none bg-transparent text-[16px] leading-[1.45] outline-none placeholder:text-mute"
-      />
+      <div class="relative">
+        <textarea
+          id="compose-caption"
+          ref="captionInput"
+          v-model="draft.caption"
+          rows="4"
+          role="combobox"
+          aria-multiline="true"
+          aria-autocomplete="list"
+          :aria-expanded="suggest.open.value"
+          :aria-controls="`${suggest.uid}-list`"
+          :aria-activedescendant="suggest.activeId.value"
+          placeholder="Write a caption"
+          class="block w-full resize-none bg-transparent text-[16px] leading-[1.45] outline-none placeholder:text-mute"
+          @input="suggest.detect"
+          @click="suggest.detect"
+          @keyup="suggest.onKeyup"
+          @keydown="suggest.onKeydown"
+          @blur="suggest.onBlur"
+        />
+        <AutocompleteList :autocomplete="suggest" placement="below" />
+      </div>
       <span class="self-end text-caption" :class="draft.caption.length > captionLimit ? 'text-like' : 'text-mute'">
         {{ draft.caption.length }} / {{ captionLimit }}
       </span>

@@ -1,25 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { suggestAccounts, suggestHashtags, type Visibility } from '@/api/compose'
+import { computed, nextTick, ref, watch } from 'vue'
+import type { Visibility } from '@/api/compose'
 import AppIcon from '@/components/AppIcon.vue'
+import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import { useAutocomplete } from '@/composables/useAutocomplete'
 import type { ReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
-import { formatCount } from '@/utils/format'
 import type { IconName } from '@/utils/ionicons'
 
 const MAX_HEIGHT = 140
-
-interface Suggestion {
-  key: string
-  value: string
-  label: string
-  sub: string
-  avatar: string | null
-  username: string
-}
 
 const props = withDefaults(
   defineProps<{
@@ -75,17 +67,12 @@ const picker = ref<HTMLInputElement | null>(null)
 const focused = ref(false)
 const menuOpen = ref(false)
 const editingAlt = ref(false)
-const items = ref<Suggestion[]>([])
-const highlighted = ref(0)
-const token = ref<{ sigil: '@' | '#'; term: string; start: number; end: number } | null>(null)
-let timer: ReturnType<typeof setTimeout> | undefined
-let sequence = 0
+const suggest = useAutocomplete(text, input)
 
 const active = computed(
   () => focused.value || menuOpen.value || !!text.value || !!attachment.value || spoiler.value !== null,
 )
 const imageTypes = computed(() => limits.value.mimeTypes.filter((type) => type.startsWith('image/')))
-const listOpen = computed(() => !!token.value && items.value.length > 0)
 const altText = computed({
   get: () => attachment.value?.alt ?? '',
   set: (value: string) => setAlt(value),
@@ -102,95 +89,9 @@ function resize() {
 
 watch(text, () => nextTick(resize))
 
-function closeList() {
-  clearTimeout(timer)
-  sequence++
-  token.value = null
-  items.value = []
-}
-
-function detect() {
-  const el = input.value
-  if (!el || el.selectionStart !== el.selectionEnd) {
-    closeList()
-    return
-  }
-  const caret = el.selectionStart ?? 0
-  const match = text.value.slice(0, caret).match(/(^|[\s(])([@#])([\p{L}\p{N}_.@-]{1,60})$/u)
-  if (!match || (match[2] === '#' && match[3]?.includes('@'))) {
-    closeList()
-    return
-  }
-  const sigil = match[2] as '@' | '#'
-  const term = match[3] ?? ''
-  token.value = { sigil, term, start: caret - term.length - 1, end: caret }
-  clearTimeout(timer)
-  const id = ++sequence
-  timer = setTimeout(async () => {
-    const found =
-      sigil === '@'
-        ? (await suggestAccounts(term).catch(() => [])).map<Suggestion>((account) => ({
-            key: account.id,
-            value: account.acct,
-            label: account.acct,
-            sub: account.display_name || '',
-            avatar: account.avatar,
-            username: account.username,
-          }))
-        : (await suggestHashtags(term).catch(() => [])).map<Suggestion>((tag) => ({
-            key: tag.name,
-            value: tag.name,
-            label: `#${tag.name}`,
-            sub: typeof tag.count === 'number' ? `${formatCount(tag.count)} posts` : '',
-            avatar: null,
-            username: tag.name,
-          }))
-    if (id === sequence && token.value) {
-      items.value = found
-      highlighted.value = 0
-    }
-  }, 180)
-}
-
-async function choose(item: Suggestion) {
-  const current = token.value
-  if (!current) {
-    return
-  }
-  const inserted = `${current.sigil}${item.value} `
-  text.value = text.value.slice(0, current.start) + inserted + text.value.slice(current.end)
-  closeList()
-  await nextTick()
-  const el = input.value
-  if (el) {
-    const caret = current.start + inserted.length
-    el.focus()
-    el.setSelectionRange(caret, caret)
-  }
-}
-
 function onKeydown(event: KeyboardEvent) {
-  if (listOpen.value) {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      highlighted.value = (highlighted.value + step + items.value.length) % items.value.length
-      return
-    }
-    if (event.key === 'Enter' || event.key === 'Tab') {
-      const item = items.value[highlighted.value]
-      if (item) {
-        event.preventDefault()
-        choose(item)
-      }
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      closeList()
-      return
-    }
+  if (suggest.onKeydown(event)) {
+    return
   }
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
     event.preventDefault()
@@ -204,7 +105,7 @@ function onFocusOut(event: FocusEvent) {
     return
   }
   focused.value = false
-  setTimeout(closeList, 120)
+  suggest.onBlur()
 }
 
 function pick() {
@@ -234,8 +135,6 @@ function setVisibility(option: Visibility, close: () => void) {
 function setInput(el: unknown) {
   input.value = el instanceof HTMLTextAreaElement ? el : null
 }
-
-onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
@@ -283,52 +182,21 @@ onBeforeUnmount(() => clearTimeout(timer))
           role="combobox"
           aria-multiline="true"
           aria-autocomplete="list"
-          :aria-expanded="listOpen"
-          :aria-controls="`${uid}-list`"
-          :aria-activedescendant="listOpen ? `${uid}-option-${highlighted}` : undefined"
+          :aria-expanded="suggest.open.value"
+          :aria-controls="`${suggest.uid}-list`"
+          :aria-activedescendant="suggest.activeId.value"
           :aria-describedby="`${uid}-keys`"
           :placeholder="placeholder"
           :aria-label="placeholder"
           class="block max-h-[140px] w-full resize-none overflow-y-auto bg-transparent py-[3px] text-[15px] leading-[22px] outline-none placeholder:text-mute"
-          @input="detect"
-          @click="detect"
-          @keyup="(event) => (event.key.startsWith('Arrow') && !listOpen ? detect() : undefined)"
+          @input="suggest.detect"
+          @click="suggest.detect"
+          @keyup="suggest.onKeyup"
           @keydown="onKeydown"
         />
         <span :id="`${uid}-keys`" class="sr-only">Enter adds a new line. Control or Command and Enter posts.</span>
 
-        <ul
-          v-show="listOpen"
-          :id="`${uid}-list`"
-          role="listbox"
-          :aria-label="token?.sigil === '#' ? 'Suggested hashtags' : 'Suggested people'"
-          class="absolute bottom-full left-0 z-30 mb-2 flex w-[300px] max-w-[calc(100vw-2rem)] flex-col rounded-2xl border border-line bg-surface p-1.5 shadow-dock"
-        >
-          <li
-            v-for="(item, position) in items"
-            :id="`${uid}-option-${position}`"
-            :key="item.key"
-            role="option"
-            :aria-selected="position === highlighted"
-            class="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5"
-            :class="position === highlighted ? 'bg-tile' : 'hover:bg-tile'"
-            @mousedown.prevent="choose(item)"
-            @mouseenter="highlighted = position"
-          >
-            <Avatar v-if="token?.sigil === '@'" :src="item.avatar" :name="item.username" :size="32" />
-            <span
-              v-else
-              aria-hidden="true"
-              class="flex size-8 shrink-0 items-center justify-center rounded-full bg-tile font-bold text-mute"
-            >
-              #
-            </span>
-            <span class="flex min-w-0 flex-col">
-              <span class="truncate font-semibold">{{ item.label }}</span>
-              <span v-if="item.sub" class="truncate text-caption text-mute">{{ item.sub }}</span>
-            </span>
-          </li>
-        </ul>
+        <AutocompleteList :autocomplete="suggest" />
       </div>
       <button v-if="!active" type="submit" disabled class="min-h-[28px] px-2 text-small font-semibold text-mute">
         Post
