@@ -142,6 +142,8 @@ class Profile extends Model
 {
     use HasFactory, HasSnowflakePrimary, SoftDeletes;
 
+    public const LAYOUTS = ['classic', 'centered', 'banner', 'compact'];
+
     /**
      * Indicates if the IDs are auto-incrementing.
      *
@@ -162,6 +164,11 @@ class Profile extends Model
             'last_fetched_at' => 'datetime',
             'last_status_at' => 'datetime',
         ];
+    }
+
+    public static function headerLayout(?string $value, bool $local): string
+    {
+        return $local && in_array($value, self::LAYOUTS, true) ? $value : 'classic';
     }
 
     public function user(): BelongsTo
