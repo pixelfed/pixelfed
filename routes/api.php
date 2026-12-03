@@ -75,6 +75,7 @@ use App\Http\Controllers\Api\V1Dot2\SitePagesController;
 use App\Http\Controllers\Api\V1Dot2\StatusCommentsController;
 use App\Http\Controllers\Api\V1Dot2\StatusLikesController;
 use App\Http\Controllers\Api\V1Dot2\StatusSharesController;
+use App\Http\Controllers\Api\V1Dot2\TrendingController as TrendingV1Dot2Controller;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\AppRegisterController;
 use App\Http\Controllers\CollectionController;
@@ -432,6 +433,7 @@ Route::prefix('api')->group(function () use ($middleware) {
     Route::prefix('v1.2')->group(function () use ($middleware) {
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('accounts/popular', [ApiV1Controller::class, 'discoverAccountsPopularV2'])->middleware($middleware);
+            Route::get('posts/trending/text', [TrendingV1Dot2Controller::class, 'text'])->middleware($middleware);
         });
 
         Route::prefix('places')->group(function () use ($middleware) {
