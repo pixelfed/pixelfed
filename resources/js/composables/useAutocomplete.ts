@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, type Ref } from 'vue'
 import { suggestAccounts, suggestHashtags } from '@/api/compose'
+import type { Account } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
 
 export interface Suggestion {
@@ -18,7 +19,15 @@ export interface AutocompleteToken {
   end: number
 }
 
-export function useAutocomplete(text: Ref<string>, input: Ref<HTMLTextAreaElement | null>) {
+export interface AutocompleteSources {
+  accounts?: (term: string) => Promise<Account[]>
+}
+
+export function useAutocomplete(
+  text: Ref<string>,
+  input: Ref<HTMLTextAreaElement | null>,
+  sources: AutocompleteSources = {},
+) {
   const uid = `autocomplete-${Math.random().toString(36).slice(2, 8)}`
   const items = ref<Suggestion[]>([])
   const highlighted = ref(0)
@@ -56,7 +65,7 @@ export function useAutocomplete(text: Ref<string>, input: Ref<HTMLTextAreaElemen
     timer = setTimeout(async () => {
       const found =
         sigil === '@'
-          ? (await suggestAccounts(term).catch(() => [])).map<Suggestion>((account) => ({
+          ? (await (sources.accounts ?? suggestAccounts)(term).catch(() => [])).map<Suggestion>((account) => ({
               key: account.id,
               value: account.acct,
               label: account.acct,

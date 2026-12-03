@@ -237,6 +237,7 @@ const chip = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px
         :has-next="feed.hasNextPage.value"
         :fetching-next="feed.isFetchingNextPage.value"
         can-interact
+        can-comment
         show-group
         empty="Nothing new in your groups yet."
         @more="feed.fetchNextPage()"

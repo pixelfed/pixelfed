@@ -4,7 +4,9 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
-import GroupCommentForm from '@/components/groups/GroupCommentForm.vue'
+import DropdownItem from '@/components/DropdownItem.vue'
+import DropdownMenu from '@/components/DropdownMenu.vue'
+import GroupCommentComposer from '@/components/groups/GroupCommentComposer.vue'
 import GroupCommentItem from '@/components/groups/GroupCommentItem.vue'
 import GroupPostCard from '@/components/groups/GroupPostCard.vue'
 import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
@@ -12,7 +14,7 @@ import { useGroup, useGroupComments, useGroupPost } from '@/composables/useGroup
 import { useLayout } from '@/composables/useLayout'
 import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
-import type { GroupComment } from '@/types/groups'
+import type { GroupComment, GroupCommentSort } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
 import { groupRoute } from '@/utils/groups'
 
@@ -28,12 +30,21 @@ const post = useGroupPost(
   () => props.id,
   () => props.postId,
 )
+const SORTS: { value: GroupCommentSort; label: string; hint: string }[] = [
+  { value: 'top', label: 'Top comments', hint: 'The most liked comments first' },
+  { value: 'newest', label: 'Newest', hint: 'The latest comments first' },
+  { value: 'oldest', label: 'Oldest', hint: 'In the order they were posted' },
+]
+
+const sort = ref<GroupCommentSort>('top')
 const comments = useGroupComments(
   () => props.id,
   () => props.postId,
   null,
   () => post.isSuccess.value,
+  sort,
 )
+const sortLabel = computed(() => SORTS.find((option) => option.value === sort.value)?.label ?? 'Top comments')
 
 const replyTo = ref<GroupComment | null>(null)
 
@@ -103,7 +114,33 @@ const signInWall = computed(() => appConfig.guest && !!group.data.value?.signed_
       />
 
       <section class="flex flex-col gap-4" aria-labelledby="group-post-comments">
-        <h2 id="group-post-comments" class="font-display text-title-sm">Comments</h2>
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="group-post-comments" class="sr-only">Comments</h2>
+          <DropdownMenu label="Sort comments" align="start" :width="280">
+            <template #trigger="{ toggle, expanded }">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                :aria-expanded="expanded"
+                :aria-label="`Sort comments: ${sortLabel}`"
+                class="-ml-2 flex min-h-touch items-center gap-1 rounded-full px-2 text-[15px] font-bold hover:bg-tile"
+                @click="toggle"
+              >
+                {{ sortLabel }}
+                <AppIcon name="chevron-down" :size="15" />
+              </button>
+            </template>
+            <DropdownItem
+              v-for="option in SORTS"
+              :key="option.value"
+              :sub="option.hint"
+              :checked="sort === option.value"
+              @select="sort = option.value"
+            >
+              {{ option.label }}
+            </DropdownItem>
+          </DropdownMenu>
+        </div>
 
         <div v-if="comments.isPending.value" class="flex flex-col gap-4" aria-busy="true">
           <div v-for="index in 3" :key="index" class="flex items-center gap-2.5">
@@ -115,7 +152,7 @@ const signInWall = computed(() => appConfig.guest && !!group.data.value?.signed_
         <p v-else-if="comments.isError.value" class="text-mute">Comments did not load.</p>
 
         <p v-else-if="list.length === 0" class="text-[15px] text-mute">
-          {{ canComment ? 'No comments yet. Start the conversation.' : 'No comments yet.' }}
+          {{ canComment ? 'No comments yet. Be the first to say something.' : 'No comments yet.' }}
         </p>
 
         <div v-else class="flex flex-col gap-4">
@@ -124,9 +161,12 @@ const signInWall = computed(() => appConfig.guest && !!group.data.value?.signed_
             :key="comment.id"
             :comment="comment"
             :group-id="id"
+            :post-author-id="post.data.value.account.id"
             :can-interact="canComment"
             :can-moderate="canModerate"
+            :reply-target="replyTo"
             @reply="replyTo = $event"
+            @clear-reply="replyTo = null"
           />
           <button
             v-if="comments.hasNextPage.value"
@@ -139,13 +179,11 @@ const signInWall = computed(() => appConfig.guest && !!group.data.value?.signed_
           </button>
         </div>
 
-        <GroupCommentForm
+        <GroupCommentComposer
           v-if="canComment"
           :group-id="id"
           :post-id="postId"
-          :reply-to="replyTo"
-          class="sticky bottom-24 z-[1] bg-bg pt-2 rail:bottom-4"
-          @clear-reply="replyTo = null"
+          class="sticky bottom-24 z-[1] bg-bg py-2 rail:bottom-0 dock:after:absolute dock:after:inset-x-0 dock:after:top-full dock:after:h-24 dock:after:bg-bg"
         />
         <p v-else-if="post.data.value.comments_disabled" class="text-small text-mute">Comments are turned off.</p>
         <p v-else-if="!self" class="text-small text-mute">

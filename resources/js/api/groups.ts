@@ -5,6 +5,8 @@ import type {
   GroupAdminSummary,
   GroupBlock,
   GroupComment,
+  GroupCommentInput,
+  GroupCommentSort,
   GroupCounts,
   GroupInput,
   GroupInvite,
@@ -23,7 +25,7 @@ import type {
   GroupsConfig,
   GroupTopic,
 } from '@/types/groups'
-import type { CursorPage } from '@/types/pixelfed'
+import type { Account, CursorPage } from '@/types/pixelfed'
 
 const BASE = '/api/v1.2/groups'
 
@@ -166,22 +168,43 @@ export function fetchGroupComments(
   postId: string,
   parent: string | null,
   cursor: string | null,
+  sort: GroupCommentSort = 'oldest',
 ): Promise<CursorPage<GroupComment>> {
-  return getJson<CursorPage<GroupComment>>(`${BASE}/${id}/posts/${postId}/comments${query({ parent, cursor })}`, {
-    skipAuthRedirect: true,
-  })
+  return getJson<CursorPage<GroupComment>>(
+    `${BASE}/${id}/posts/${postId}/comments${query({ parent, cursor, sort: parent ? null : sort })}`,
+    { skipAuthRedirect: true },
+  )
 }
 
-export function createGroupComment(
-  id: string,
-  postId: string,
-  content: string,
-  inReplyTo: string | null,
-): Promise<GroupComment> {
-  return postJson<GroupComment>(`${BASE}/${id}/posts/${postId}/comments`, {
-    content,
-    in_reply_to_id: inReplyTo,
-  })
+export function createGroupComment(id: string, postId: string, input: GroupCommentInput): Promise<GroupComment> {
+  const body = new FormData()
+  if (input.content) {
+    body.set('content', input.content)
+  }
+  if (input.inReplyTo) {
+    body.set('in_reply_to_id', input.inReplyTo)
+  }
+  if (input.sensitive) {
+    body.set('sensitive', '1')
+  }
+  if (input.spoilerText) {
+    body.set('spoiler_text', input.spoilerText)
+  }
+  if (input.media) {
+    body.set('media', input.media)
+    if (input.alt) {
+      body.set('alt', input.alt)
+    }
+  }
+  return postJson<GroupComment>(`${BASE}/${id}/posts/${postId}/comments`, body)
+}
+
+export function fetchGroupPostLikes(id: string, postId: string, cursor: string | null): Promise<CursorPage<Account>> {
+  return getJson<CursorPage<Account>>(`${BASE}/${id}/posts/${postId}/likes${query({ cursor })}`)
+}
+
+export function fetchGroupMentions(id: string, term: string, postId: string | null): Promise<Account[]> {
+  return getJson<Account[]>(`${BASE}/${id}/mentions${query({ q: term, post: postId })}`, { skipAuthRedirect: true })
 }
 
 export function deleteGroupComment(id: string, commentId: string): Promise<{ id: string; deleted: boolean }> {

@@ -1,55 +1,127 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import CommentMedia from '@/components/CommentMedia.vue'
+import DropdownItem from '@/components/DropdownItem.vue'
+import DropdownMenu from '@/components/DropdownMenu.vue'
+import GroupCommentComposer from '@/components/groups/GroupCommentComposer.vue'
 import GroupReportModal from '@/components/groups/GroupReportModal.vue'
 import RichText from '@/components/RichText.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useDeleteGroupComment, useGroupCommentLike, useGroupComments } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
+import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupComment } from '@/types/groups'
-import { pluralize, timeAgo } from '@/utils/format'
-import { groupTopicRoute } from '@/utils/groups'
+import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { groupPostUrl, groupTopicRoute, roleLabel } from '@/utils/groups'
 
 const props = withDefaults(
   defineProps<{
     comment: GroupComment
     groupId: string
+    postAuthorId?: string | null
     canInteract?: boolean
     canModerate?: boolean
+    replyTarget?: GroupComment | null
+    thread?: boolean
   }>(),
   {
+    postAuthorId: null,
     canInteract: false,
     canModerate: false,
+    replyTarget: null,
+    thread: true,
   },
 )
 
 const emit = defineEmits<{
   reply: [comment: GroupComment]
+  clearReply: []
 }>()
 
 const { user } = useSession()
+const toast = useToast()
 const like = useGroupCommentLike(() => props.groupId)
 const remove = useDeleteGroupComment(() => props.groupId)
 
 const expanded = ref(false)
 const confirming = ref(false)
 const reporting = ref(false)
+const revealed = ref(false)
 
 const isRoot = computed(() => !props.comment.in_reply_to_id)
 const replies = useGroupComments(
   () => props.groupId,
   () => props.comment.post_id,
   () => props.comment.id,
-  () => expanded.value && isRoot.value,
+  () => props.thread && expanded.value && isRoot.value,
 )
 const replyList = computed(() => replies.data.value?.pages.flatMap((page) => page.data) ?? [])
 const profileRoute = computed(() => ({ name: 'profile', params: { username: props.comment.account.acct } }))
-const canDelete = computed(
-  () => user.value?.id === props.comment.account.id || props.canModerate || !!user.value?.is_admin,
-)
+const isOwn = computed(() => user.value?.id === props.comment.account.id)
+const canDelete = computed(() => isOwn.value || props.canModerate || !!user.value?.is_admin)
+const canReport = computed(() => props.canInteract && !isOwn.value)
+const warning = computed(() => {
+  const text = props.comment.spoiler_text?.trim()
+  if (text) {
+    return text
+  }
+  return props.comment.sensitive ? 'Sensitive content' : null
+})
+const hidden = computed(() => !!warning.value && !revealed.value)
+const media = computed(() => props.comment.media_attachments ?? [])
+const stripPost = computed(() => ({ ...props.comment, media_attachments: media.value, sensitive: false }))
+const badges = computed(() => {
+  const out: string[] = []
+  if (props.postAuthorId && props.comment.account.id === props.postAuthorId) {
+    out.push('Author')
+  }
+  if (props.comment.role && props.comment.role !== 'member') {
+    out.push(roleLabel(props.comment.role))
+  }
+  return out
+})
+const replying = computed(() => {
+  const target = props.replyTarget
+  if (!target || !isRoot.value || !props.thread) {
+    return false
+  }
+  return target.id === props.comment.id || target.in_reply_to_id === props.comment.id
+})
+const showReplyToggle = computed(() => props.thread && isRoot.value && props.comment.reply_count > 0 && !expanded.value)
+const rows = computed(() => {
+  const out: ({ kind: 'reply'; item: GroupComment } | { kind: 'toggle' | 'more' | 'composer' })[] = []
+  if (!isRoot.value || !props.thread) {
+    return out
+  }
+  if (expanded.value) {
+    for (const item of replyList.value) {
+      out.push({ kind: 'reply', item })
+    }
+    if (replies.hasNextPage.value) {
+      out.push({ kind: 'more' })
+    }
+  } else if (showReplyToggle.value) {
+    out.push({ kind: 'toggle' })
+  }
+  if (replying.value) {
+    out.push({ kind: 'composer' })
+  }
+  return out
+})
 const tagRoute = (name: string) => groupTopicRoute(props.groupId, name)
+
+watch(replying, (value) => {
+  if (value && props.comment.reply_count > 0) {
+    expanded.value = true
+  }
+})
+
+function reply() {
+  emit('reply', props.comment)
+}
 
 function onDelete() {
   remove.mutate(props.comment, {
@@ -59,93 +131,185 @@ function onDelete() {
   })
 }
 
-function reply() {
-  emit('reply', props.comment)
-  if (isRoot.value) {
-    expanded.value = true
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(
+      `${groupPostUrl(props.groupId, props.comment.post_id)}?comment=${props.comment.id}`,
+    )
+    toast.show({ message: 'Link copied', icon: 'link-outline' })
+  } catch {
+    toast.show({ message: 'Link not copied. Try again.' })
   }
 }
+
+const avatarSize = computed(() => (isRoot.value ? 32 : 28))
+const metaButton = 'min-h-7 font-bold hover:underline'
 </script>
 
 <template>
-  <div class="flex items-start gap-2.5">
-    <RouterLink :to="profileRoute" :aria-label="comment.account.acct" class="shrink-0">
-      <Avatar :src="comment.account.avatar" :name="comment.account.username" :size="isRoot ? 32 : 28" />
-    </RouterLink>
+  <div class="flex flex-col" :data-comment="comment.id">
+    <div class="relative flex items-start gap-2">
+      <span
+        v-if="rows.length"
+        aria-hidden="true"
+        class="absolute bottom-0 left-[15px] w-0.5 bg-line"
+        :style="{ top: `${avatarSize + 4}px` }"
+      />
+      <RouterLink :to="profileRoute" :aria-label="comment.account.acct" class="relative shrink-0">
+        <Avatar :src="comment.account.avatar" :name="comment.account.username" :size="avatarSize" />
+      </RouterLink>
 
-    <div class="flex min-w-0 flex-1 flex-col gap-1">
-      <div class="flex items-start gap-1">
-        <div class="min-w-0 rounded-[4px_18px_18px_18px] bg-tile px-3.5 py-2">
-          <RouterLink :to="profileRoute" class="text-body font-semibold hover:underline">
-            {{ comment.account.acct }}
-          </RouterLink>
-          <RichText
-            :text="comment.content_text"
-            :tag-route="tagRoute"
-            :max-lines="8"
-            class="text-body leading-[1.45]"
-          />
+      <div class="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <div
+          class="group/bubble flex max-w-full items-center"
+          :class="comment.favourites_count > 0 ? 'gap-3.5' : 'gap-1'"
+        >
+          <div class="relative min-w-0 rounded-[18px] bg-tile px-3 py-2">
+            <span v-if="badges.length" class="flex items-center gap-1.5 text-[11px] font-semibold text-mute">
+              <span v-for="badge in badges" :key="badge" class="inline-flex items-center gap-0.5">
+                <AppIcon :name="badge === 'Author' ? 'person-outline' : 'shield-checkmark-outline'" :size="12" />
+                {{ badge }}
+              </span>
+            </span>
+            <RouterLink :to="profileRoute" class="block text-[13px] font-bold hover:underline">
+              {{ comment.account.acct }}
+            </RouterLink>
+            <p v-if="hidden" class="flex flex-wrap items-center gap-x-1.5 py-0.5 text-[14px]">
+              <AppIcon name="warning-outline" :size="14" class="text-mute" />
+              <span class="font-semibold">{{ warning }}</span>
+              <button type="button" class="font-semibold text-accent" :aria-expanded="false" @click="revealed = true">
+                Show
+              </button>
+            </p>
+            <template v-else>
+              <p v-if="warning" class="flex items-center gap-1 text-caption text-mute">
+                <AppIcon name="warning-outline" :size="12" />
+                {{ warning }}
+                <button type="button" class="font-semibold" :aria-expanded="true" @click="revealed = false">
+                  Hide
+                </button>
+              </p>
+              <RichText
+                v-if="comment.content_text"
+                :text="comment.content_text"
+                :tag-route="tagRoute"
+                :max-lines="5"
+                more-label="See more"
+                class="text-[15px] leading-[1.4] wrap-anywhere"
+              />
+            </template>
+            <span
+              v-if="comment.favourites_count > 0"
+              class="absolute -right-3 -bottom-2.5 flex h-[22px] items-center gap-1 rounded-full bg-surface pr-1.5 pl-[3px] text-caption text-mute shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
+            >
+              <span aria-hidden="true" class="flex size-4 items-center justify-center rounded-full bg-like text-white">
+                <AppIcon name="heart" :size="10" />
+              </span>
+              <span class="sr-only">{{ pluralize(comment.favourites_count, 'like', 'likes') }}</span>
+              <span aria-hidden="true">{{ formatCount(comment.favourites_count) }}</span>
+            </span>
+          </div>
+
+          <DropdownMenu
+            v-if="canReport || canDelete"
+            label="Comment options"
+            align="start"
+            :title="`Comment by ${comment.account.acct}`"
+          >
+            <template #trigger="{ toggle, expanded: open }">
+              <button
+                type="button"
+                aria-label="Comment options"
+                aria-haspopup="menu"
+                :aria-expanded="open"
+                class="flex size-8 shrink-0 items-center justify-center rounded-full text-mute opacity-0 group-hover/bubble:opacity-100 hover:bg-tile focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                :class="open ? 'bg-tile opacity-100' : ''"
+                @click="toggle"
+              >
+                <AppIcon name="ellipsis-horizontal" :size="16" />
+              </button>
+            </template>
+            <DropdownItem icon="link-outline" @select="copyLink">Copy link</DropdownItem>
+            <DropdownItem v-if="canReport" icon="flag-outline" tone="danger" @select="reporting = true">
+              Report comment
+            </DropdownItem>
+            <DropdownItem v-if="canDelete" icon="trash-outline" tone="danger" @select="confirming = true">
+              Delete comment
+            </DropdownItem>
+          </DropdownMenu>
         </div>
-        <button
-          v-if="canInteract"
-          type="button"
-          :aria-label="comment.favourited ? 'Unlike comment' : 'Like comment'"
-          :aria-pressed="comment.favourited"
-          class="-mt-1 ml-auto flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-tile"
-          :class="comment.favourited ? 'text-like' : 'text-mute'"
-          @click="like.mutate(comment)"
-        >
-          <AppIcon :name="comment.favourited ? 'heart' : 'heart-outline'" :size="16" />
-        </button>
-      </div>
 
-      <div class="flex flex-wrap items-center gap-x-3.5 px-3.5 text-caption text-mute">
-        <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
-        <span v-if="comment.favourites_count > 0">{{ pluralize(comment.favourites_count, 'like', 'likes') }}</span>
-        <button v-if="canInteract" type="button" class="min-h-7 font-semibold" @click="reply">Reply</button>
-        <button v-if="canDelete" type="button" class="min-h-7 font-semibold" @click="confirming = true">Delete</button>
-        <button
-          v-else-if="canInteract && user?.id !== comment.account.id"
-          type="button"
-          class="min-h-7 font-semibold"
-          @click="reporting = true"
-        >
-          Report
-        </button>
-      </div>
+        <CommentMedia v-if="media.length && !hidden" :status="stripPost" :height="160" class="-my-1 max-w-full" />
 
+        <div class="flex flex-wrap items-center gap-x-3.5 pl-3 text-caption text-mute">
+          <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
+          <button
+            v-if="canInteract"
+            type="button"
+            :class="[metaButton, comment.favourited ? 'text-like' : '']"
+            :aria-pressed="comment.favourited"
+            @click="like.mutate(comment)"
+          >
+            Like
+          </button>
+          <button v-if="canInteract" type="button" :class="metaButton" @click="reply">Reply</button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-for="(row, index) in rows"
+      :key="row.kind === 'reply' ? row.item.id : row.kind"
+      class="relative pt-2 pl-[42px]"
+    >
+      <span
+        v-if="index < rows.length - 1"
+        aria-hidden="true"
+        class="absolute top-0 bottom-0 left-[15px] w-0.5 bg-line"
+      />
+      <span
+        aria-hidden="true"
+        class="absolute top-0 left-[15px] h-[22px] w-[18px] rounded-bl-[12px] border-b-2 border-l-2 border-line"
+      />
+      <GroupCommentItem
+        v-if="row.kind === 'reply'"
+        :comment="row.item"
+        :group-id="groupId"
+        :post-author-id="postAuthorId"
+        :can-interact="canInteract"
+        :can-moderate="canModerate"
+        @reply="emit('reply', $event)"
+      />
       <button
-        v-if="isRoot && comment.reply_count > 0"
+        v-else-if="row.kind === 'toggle'"
         type="button"
-        class="flex min-h-8 items-center gap-2.5 px-3.5 text-caption font-semibold text-mute"
-        :aria-expanded="expanded"
-        @click="expanded = !expanded"
+        class="flex min-h-8 items-center gap-2 text-[14px] font-semibold text-mute hover:text-ink"
+        :aria-expanded="false"
+        @click="expanded = true"
       >
-        <span class="h-px w-6 bg-edge" />
-        {{ expanded ? 'Hide replies' : `View ${pluralize(comment.reply_count, 'reply', 'replies')}` }}
+        <AppIcon name="return-down-forward-outline" :size="16" />
+        View {{ pluralize(comment.reply_count, 'reply', 'replies') }}
       </button>
-
-      <div v-if="expanded && isRoot" class="flex flex-col gap-3 pt-1">
-        <p v-if="replies.isPending.value" class="px-3.5 text-caption text-mute">Loading replies</p>
-        <GroupCommentItem
-          v-for="item in replyList"
-          :key="item.id"
-          :comment="item"
-          :group-id="groupId"
-          :can-interact="canInteract"
-          :can-moderate="canModerate"
-          @reply="emit('reply', $event)"
-        />
-        <button
-          v-if="replies.hasNextPage.value"
-          type="button"
-          class="self-start px-3.5 text-caption font-semibold text-accent"
-          :disabled="replies.isFetchingNextPage.value"
-          @click="replies.fetchNextPage()"
-        >
-          More replies
-        </button>
-      </div>
+      <button
+        v-else-if="row.kind === 'more'"
+        type="button"
+        class="flex min-h-8 items-center gap-2 text-[14px] font-semibold text-mute hover:text-ink"
+        :disabled="replies.isFetchingNextPage.value"
+        @click="replies.fetchNextPage()"
+      >
+        <AppIcon name="return-down-forward-outline" :size="16" />
+        {{ replies.isFetchingNextPage.value ? 'Loading' : 'View more replies' }}
+      </button>
+      <GroupCommentComposer
+        v-else-if="row.kind === 'composer' && replyTarget"
+        :group-id="groupId"
+        :post-id="comment.post_id"
+        :reply-to="replyTarget"
+        :size="28"
+        placement="below"
+        @posted="expanded = true"
+        @clear-reply="emit('clearReply')"
+      />
     </div>
   </div>
 

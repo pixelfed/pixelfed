@@ -21,6 +21,7 @@ import {
   fetchGroupMedia,
   fetchGroupMembers,
   fetchGroupPost,
+  fetchGroupPostLikes,
   fetchGroupPosts,
   fetchGroupRequests,
   fetchGroupsConfig,
@@ -36,7 +37,16 @@ import {
   type GroupSort,
 } from '@/api/groups'
 import { keys } from '@/api/keys'
-import type { Group, GroupComment, GroupInput, GroupMember, GroupPost, GroupPostInput } from '@/types/groups'
+import type {
+  Group,
+  GroupComment,
+  GroupCommentInput,
+  GroupCommentSort,
+  GroupInput,
+  GroupMember,
+  GroupPost,
+  GroupPostInput,
+} from '@/types/groups'
 import type { CursorPage } from '@/types/pixelfed'
 
 type Pages<T> = InfiniteData<CursorPage<T>, string | null>
@@ -262,10 +272,16 @@ export function useGroupComments(
   postId: MaybeRefOrGetter<string>,
   parent: MaybeRefOrGetter<string | null> = null,
   enabled: MaybeRefOrGetter<boolean> = true,
+  sort: MaybeRefOrGetter<GroupCommentSort> = 'oldest',
 ) {
   return useInfiniteQuery({
-    queryKey: computed(() => keys.groupComments(toValue(id), toValue(postId), toValue(parent) ?? 'root')),
-    queryFn: ({ pageParam }) => fetchGroupComments(toValue(id), toValue(postId), toValue(parent), pageParam),
+    queryKey: computed(() =>
+      toValue(parent)
+        ? keys.groupComments(toValue(id), toValue(postId), toValue(parent) ?? 'root')
+        : [...keys.groupComments(toValue(id), toValue(postId), 'root'), toValue(sort)],
+    ),
+    queryFn: ({ pageParam }) =>
+      fetchGroupComments(toValue(id), toValue(postId), toValue(parent), pageParam, toValue(sort)),
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled)),
@@ -364,15 +380,24 @@ export function useCreateGroupComment(groupId: MaybeRefOrGetter<string>, postId:
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ content, inReplyTo }: { content: string; inReplyTo: string | null }) =>
-      createGroupComment(toValue(groupId), toValue(postId), content, inReplyTo),
+    mutationFn: (input: GroupCommentInput) => createGroupComment(toValue(groupId), toValue(postId), input),
     onSuccess: (comment) => {
       const gid = toValue(groupId)
       const parent = comment.in_reply_to_id
-      queryClient.setQueryData<Pages<GroupComment>>(
-        keys.groupComments(gid, comment.post_id, parent ?? 'root'),
-        (data) => append(data, comment),
-      )
+      if (parent) {
+        queryClient.setQueryData<Pages<GroupComment>>(keys.groupComments(gid, comment.post_id, parent), (data) =>
+          append(data, comment),
+        )
+      } else {
+        for (const [key] of queryClient.getQueriesData<Pages<GroupComment>>({
+          queryKey: keys.groupComments(gid, comment.post_id, 'root'),
+        })) {
+          const sort = key[key.length - 1]
+          queryClient.setQueryData<Pages<GroupComment>>(key, (data) =>
+            sort === 'oldest' ? append(data, comment) : prepend(data, comment),
+          )
+        }
+      }
       if (parent) {
         patchComments(queryClient, gid, comment.post_id, (item) =>
           item.id === parent ? { ...item, reply_count: item.reply_count + 1 } : item,
@@ -384,6 +409,21 @@ export function useCreateGroupComment(groupId: MaybeRefOrGetter<string>, postId:
         latest_comment: parent ? post.latest_comment : comment,
       }))
     },
+  })
+}
+
+export function useGroupPostLikes(
+  id: MaybeRefOrGetter<string>,
+  postId: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => [...keys.groupPost(toValue(id), toValue(postId)), 'likes']),
+    queryFn: ({ pageParam }) => fetchGroupPostLikes(toValue(id), toValue(postId), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
   })
 }
 

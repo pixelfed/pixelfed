@@ -1,0 +1,360 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { fetchGroupMentions } from '@/api/groups'
+import AppIcon from '@/components/AppIcon.vue'
+import AutocompleteList from '@/components/AutocompleteList.vue'
+import Avatar from '@/components/Avatar.vue'
+import { useAutocomplete } from '@/composables/useAutocomplete'
+import { useCreateGroupComment, useGroupsConfig } from '@/composables/useGroups'
+import { useSession } from '@/composables/useSession'
+import { getErrorMessage } from '@/lib/http'
+import type { GroupComment } from '@/types/groups'
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png']
+
+const props = withDefaults(
+  defineProps<{
+    groupId: string
+    postId: string
+    replyTo?: GroupComment | null
+    placement?: 'above' | 'below'
+    size?: number
+  }>(),
+  {
+    replyTo: null,
+    placement: 'above',
+    size: 32,
+  },
+)
+
+const emit = defineEmits<{
+  clearReply: []
+  posted: [comment: GroupComment]
+}>()
+
+const { user } = useSession()
+const config = useGroupsConfig()
+const create = useCreateGroupComment(
+  () => props.groupId,
+  () => props.postId,
+)
+
+const uid = `group-composer-${Math.random().toString(36).slice(2, 8)}`
+const form = ref<HTMLFormElement | null>(null)
+const field = ref<HTMLTextAreaElement | null>(null)
+const picker = ref<HTMLInputElement | null>(null)
+const text = ref('')
+const spoiler = ref<string | null>(null)
+const file = ref<File | null>(null)
+const preview = ref<string | null>(null)
+const alt = ref('')
+const editingAlt = ref(false)
+const focused = ref(false)
+const failure = ref('')
+
+const suggest = useAutocomplete(text, field, {
+  accounts: (term) => fetchGroupMentions(props.groupId, term, props.postId),
+})
+
+const limits = computed(() => config.data.value?.limits)
+const maxLength = computed(() => limits.value?.comment ?? 1500)
+const maxWarning = computed(() => limits.value?.comment_warning ?? 140)
+const maxPhotoKb = computed(() => limits.value?.photo ?? 15000)
+const maxAlt = computed(() => limits.value?.alt ?? 2000)
+const length = computed(() => [...text.value].length)
+const remaining = computed(() => maxLength.value - length.value)
+const active = computed(
+  () => focused.value || !!text.value || !!file.value || spoiler.value !== null || !!props.replyTo,
+)
+const canSend = computed(
+  () =>
+    (text.value.trim().length > 0 || !!file.value) &&
+    remaining.value >= 0 &&
+    [...(spoiler.value ?? '')].length <= maxWarning.value &&
+    !create.isPending.value,
+)
+const placeholder = computed(() => (props.replyTo ? `Reply to ${props.replyTo.account.username}` : 'Write a comment…'))
+
+watch(
+  () => props.replyTo?.id,
+  async (id) => {
+    if (!id || !props.replyTo) {
+      return
+    }
+    const mention = `@${props.replyTo.account.acct} `
+    if (!text.value.startsWith(mention) && props.replyTo.account.id !== user.value?.id) {
+      text.value = mention + text.value.replace(/^@\S+\s/, '')
+    }
+    await nextTick()
+    const el = field.value
+    if (el) {
+      el.focus()
+      el.setSelectionRange(text.value.length, text.value.length)
+    }
+  },
+  { immediate: true },
+)
+
+function onKeydown(event: KeyboardEvent) {
+  if (suggest.onKeydown(event)) {
+    return
+  }
+  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+    event.preventDefault()
+    submit()
+  }
+  if (event.key === 'Escape' && props.replyTo) {
+    event.preventDefault()
+    cancelReply()
+  }
+}
+
+function onFocusOut(event: FocusEvent) {
+  const next = event.relatedTarget
+  if (next instanceof Node && form.value?.contains(next)) {
+    return
+  }
+  focused.value = false
+  suggest.onBlur()
+}
+
+function clearPhoto() {
+  if (preview.value) {
+    URL.revokeObjectURL(preview.value)
+  }
+  file.value = null
+  preview.value = null
+  alt.value = ''
+  editingAlt.value = false
+}
+
+function onFile(event: Event) {
+  const el = event.target as HTMLInputElement
+  const picked = el.files?.[0] ?? null
+  el.value = ''
+  failure.value = ''
+  if (!picked) {
+    return
+  }
+  if (!IMAGE_TYPES.includes(picked.type)) {
+    failure.value = 'Add a JPEG or PNG photo.'
+    return
+  }
+  if (picked.size > maxPhotoKb.value * 1024) {
+    failure.value = `Photos can be up to ${Math.round(maxPhotoKb.value / 1024)} MB.`
+    return
+  }
+  clearPhoto()
+  file.value = picked
+  preview.value = URL.createObjectURL(picked)
+  field.value?.focus()
+}
+
+function toggleWarning() {
+  spoiler.value = spoiler.value === null ? '' : null
+}
+
+function cancelReply() {
+  if (props.replyTo) {
+    text.value = text.value.replace(`@${props.replyTo.account.acct} `, '')
+  }
+  emit('clearReply')
+}
+
+function reset() {
+  text.value = ''
+  spoiler.value = null
+  clearPhoto()
+}
+
+function submit() {
+  if (!canSend.value) {
+    return
+  }
+  failure.value = ''
+  create.mutate(
+    {
+      content: text.value.trim(),
+      inReplyTo: props.replyTo?.id ?? null,
+      sensitive: spoiler.value !== null,
+      spoilerText: spoiler.value?.trim() || undefined,
+      media: file.value,
+      alt: alt.value.trim() || undefined,
+    },
+    {
+      onSuccess: (comment) => {
+        reset()
+        emit('posted', comment)
+        emit('clearReply')
+      },
+      onError: (error) => {
+        failure.value = getErrorMessage(error, 'Your comment did not go through.')
+      },
+    },
+  )
+}
+
+onBeforeUnmount(clearPhoto)
+
+defineExpose({ focus: () => field.value?.focus() })
+
+const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hover'
+</script>
+
+<template>
+  <form
+    ref="form"
+    class="flex flex-col gap-1.5"
+    :aria-label="replyTo ? `Reply to ${replyTo.account.acct}` : 'Write a comment'"
+    @submit.prevent="submit"
+    @focusin="focused = true"
+    @focusout="onFocusOut"
+  >
+    <p
+      v-if="replyTo"
+      class="flex items-center gap-1.5 text-caption text-mute"
+      :style="{ paddingLeft: `${size + 8}px` }"
+    >
+      Replying to
+      <strong class="font-semibold text-ink">{{ replyTo.account.acct }}</strong>
+      <span aria-hidden="true">·</span>
+      <button type="button" class="font-semibold hover:text-ink" @click="cancelReply">Cancel</button>
+    </p>
+
+    <div class="flex items-start gap-2">
+      <Avatar v-if="user" :src="user.avatar" :name="user.username" :size="size" class="mt-0.5" />
+      <div class="relative min-w-0 flex-1 rounded-[20px] bg-tile" :class="active ? 'ring-1 ring-edge' : ''">
+        <label v-if="spoiler !== null" class="flex h-10 items-center gap-2 border-b border-line px-3.5">
+          <span class="shrink-0 text-mute">
+            <AppIcon name="warning-outline" :size="15" />
+          </span>
+          <input
+            v-model="spoiler"
+            type="text"
+            :maxlength="maxWarning"
+            placeholder="Content warning, what is this about?"
+            aria-label="Content warning"
+            class="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-normal placeholder:text-mute"
+          />
+        </label>
+
+        <div class="flex items-end">
+          <textarea
+            ref="field"
+            v-model="text"
+            rows="1"
+            role="combobox"
+            aria-multiline="true"
+            aria-autocomplete="list"
+            :aria-expanded="suggest.open.value"
+            :aria-controls="`${suggest.uid}-list`"
+            :aria-activedescendant="suggest.activeId.value"
+            :aria-describedby="`${uid}-keys`"
+            :aria-label="placeholder"
+            :placeholder="placeholder"
+            class="block [field-sizing:content] max-h-60 min-h-10 w-full flex-1 resize-none overflow-y-auto bg-transparent px-3.5 py-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
+            @input="suggest.detect"
+            @click="suggest.detect"
+            @keyup="suggest.onKeyup"
+            @keydown="onKeydown"
+          />
+          <button
+            v-if="!active"
+            type="button"
+            aria-label="Add a photo"
+            class="mr-1 mb-0.5 shrink-0 text-mute hover:text-ink"
+            :class="tool"
+            @click="picker?.click()"
+          >
+            <AppIcon name="image-outline" :size="19" />
+          </button>
+        </div>
+        <span :id="`${uid}-keys`" class="sr-only">Enter adds a new line. Control or Command and Enter posts.</span>
+
+        <div v-if="preview" class="flex flex-col gap-2 px-3.5 pb-2">
+          <div class="relative size-[88px] overflow-hidden rounded-[12px] bg-screen">
+            <img :src="preview" :alt="alt" class="size-full object-cover" />
+            <button
+              type="button"
+              aria-label="Remove photo"
+              class="absolute top-1 right-1 flex size-[22px] items-center justify-center rounded-full bg-black/60 text-white"
+              @click="clearPhoto"
+            >
+              <AppIcon name="close" :size="13" />
+            </button>
+            <button
+              type="button"
+              :aria-expanded="editingAlt"
+              class="absolute bottom-1 left-1 flex h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
+              @click="editingAlt = !editingAlt"
+            >
+              {{ alt ? 'ALT' : '+ ALT' }}
+            </button>
+          </div>
+          <input
+            v-if="editingAlt"
+            v-model="alt"
+            type="text"
+            :maxlength="maxAlt"
+            placeholder="Describe this photo for people who can't see it"
+            aria-label="Alt text"
+            class="h-9 rounded-[10px] border border-edge bg-surface px-3 text-[14px] outline-none focus:border-ink"
+            @keydown.enter.prevent="editingAlt = false"
+          />
+        </div>
+
+        <div v-if="active" class="flex items-center gap-0.5 px-1.5 pb-1.5">
+          <button
+            type="button"
+            aria-label="Add a photo"
+            :class="[tool, file ? 'bg-hover text-ink' : 'text-mute hover:text-ink']"
+            @click="picker?.click()"
+          >
+            <AppIcon name="image-outline" :size="19" />
+          </button>
+          <button
+            type="button"
+            aria-label="Content warning"
+            :aria-pressed="spoiler !== null"
+            :class="[tool, spoiler !== null ? 'bg-hover text-ink' : 'text-mute hover:text-ink']"
+            @click="toggleWarning"
+          >
+            <AppIcon name="warning-outline" :size="19" />
+          </button>
+          <span class="flex-1" />
+          <span
+            class="mr-2 text-caption tabular-nums"
+            :class="remaining < 0 ? 'font-semibold text-like' : remaining <= 100 ? 'text-ink-soft' : 'text-mute'"
+            :aria-label="`${remaining} characters left`"
+          >
+            {{ remaining }}
+          </span>
+          <button
+            type="submit"
+            :disabled="!canSend"
+            class="h-8 rounded-full px-4 text-small font-semibold"
+            :class="canSend ? 'bg-accent text-on-accent' : 'bg-screen text-mute'"
+          >
+            {{ create.isPending.value ? 'Posting' : 'Post' }}
+          </button>
+        </div>
+
+        <AutocompleteList :autocomplete="suggest" :placement="placement" />
+      </div>
+    </div>
+
+    <p v-if="failure" role="alert" class="text-caption text-like" :style="{ paddingLeft: `${size + 8}px` }">
+      {{ failure }}
+    </p>
+
+    <input
+      ref="picker"
+      type="file"
+      class="hidden"
+      :accept="IMAGE_TYPES.join(',')"
+      tabindex="-1"
+      aria-hidden="true"
+      @change="onFile"
+    />
+  </form>
+</template>

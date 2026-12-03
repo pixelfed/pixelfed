@@ -59,7 +59,22 @@ export interface GroupComment {
   favourites_count: number
   favourited: boolean
   reply_count: number
+  sensitive?: boolean
+  spoiler_text?: string
+  media_attachments?: MediaAttachment[]
+  role?: GroupRole | null
   account: Account
+}
+
+export type GroupCommentSort = 'top' | 'newest' | 'oldest'
+
+export interface GroupCommentInput {
+  content: string
+  inReplyTo: string | null
+  sensitive?: boolean
+  spoilerText?: string
+  media?: File | null
+  alt?: string
 }
 
 export interface GroupPost {
@@ -101,6 +116,10 @@ export interface GroupsConfig {
     description: number
     avatar: number
     header: number
+    comment?: number
+    comment_warning?: number
+    photo?: number
+    alt?: number
   }
   categories: GroupCategory[]
 }

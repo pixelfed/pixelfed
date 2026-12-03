@@ -51,6 +51,7 @@ const canModerate = computed(() => !!props.group.self?.can_moderate)
       :has-next="posts.hasNextPage.value"
       :fetching-next="posts.isFetchingNextPage.value"
       :can-interact="canInteract"
+      :can-comment="canInteract && !!group.self?.can_comment"
       :can-moderate="canModerate"
       :layout="group.media_layout"
       empty="No posts with this topic yet."

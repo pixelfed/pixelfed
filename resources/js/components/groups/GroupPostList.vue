@@ -17,9 +17,11 @@ const props = withDefaults(
     showGroup?: boolean
     empty?: string
     layout?: GroupMediaLayout | null
+    canComment?: boolean
   }>(),
   {
     layout: null,
+    canComment: false,
     canInteract: false,
     canModerate: false,
     showGroup: false,
@@ -72,6 +74,7 @@ useInfiniteScroll(sentinel, () => {
         :can-moderate="canModerate"
         :show-group="showGroup"
         :layout="layout"
+        :can-comment="canComment"
         :class="index < posts.length - 1 ? 'mb-5 border-b border-line pb-5' : ''"
       />
       <p v-if="fetchingNext" class="py-6 text-center text-small text-mute">Loading more</p>
