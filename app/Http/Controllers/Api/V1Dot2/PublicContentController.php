@@ -160,8 +160,10 @@ class PublicContentController extends Controller
         $this->validate($request, [
             'limit' => 'sometimes|integer|min:1|max:40',
             'cursor' => 'sometimes|string|max:1000',
+            'only_media' => 'sometimes|boolean',
         ]);
 
+        $onlyMedia = $request->boolean('only_media', true);
         $tag = PublicContentService::hashtag($name);
 
         if (! $tag) {
@@ -170,7 +172,7 @@ class PublicContentController extends Controller
 
         $limit = (int) $request->input('limit', 24);
         $maxPages = (int) config('instance.timeline.tag.max_pages', 10);
-        $ctx = hash('sha256', 'public|tag-timeline|hashtag:'.$tag->id.'|limit:'.$limit);
+        $ctx = hash('sha256', 'public|tag-timeline|hashtag:'.$tag->id.'|limit:'.$limit.($onlyMedia ? '' : '|all'));
         $hops = 0;
         $boundary = null;
 
@@ -202,7 +204,7 @@ class PublicContentController extends Controller
             $last = $sid;
             $status = PublicContentService::status($sid);
 
-            if (! $status || $status['visibility'] !== 'public' || empty($status['media_attachments'])) {
+            if (! $status || $status['visibility'] !== 'public' || ($onlyMedia && empty($status['media_attachments']))) {
                 continue;
             }
 
@@ -218,7 +220,8 @@ class PublicContentController extends Controller
 
         if ($hasMore && $last && ($hops + 1) < $maxPages) {
             $token = CursorToken::encode((string) $last, $ctx, $hops + 1, (int) config('instance.timeline.tag.cursor_ttl', 3600));
-            $headers['Link'] = '<'.$request->url().'?'.http_build_query(['limit' => $limit, 'cursor' => $token]).'>; rel="next"';
+            $query = $onlyMedia ? ['limit' => $limit, 'cursor' => $token] : ['limit' => $limit, 'only_media' => 0, 'cursor' => $token];
+            $headers['Link'] = '<'.$request->url().'?'.http_build_query($query).'>; rel="next"';
         }
 
         return $this->json($data, 200, $headers);
