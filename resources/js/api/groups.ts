@@ -41,7 +41,7 @@ function query(params: Record<string, string | number | null | undefined>): stri
 }
 
 export function fetchGroupsConfig(): Promise<GroupsConfig> {
-  return getJson<GroupsConfig>(`${BASE}/config`)
+  return getJson<GroupsConfig>(`${BASE}/config`, { skipAuthRedirect: true })
 }
 
 export function fetchMyGroups(cursor: string | null): Promise<CursorPage<Group>> {
@@ -53,7 +53,7 @@ export function fetchDiscoverGroups(
   sort: GroupSort,
   cursor: string | null,
 ): Promise<CursorPage<Group>> {
-  return getJson<CursorPage<Group>>(`${BASE}/discover${query({ category, sort, cursor })}`)
+  return getJson<CursorPage<Group>>(`${BASE}/discover${query({ category, sort, cursor })}`, { skipAuthRedirect: true })
 }
 
 export function fetchGroupsFeed(cursor: string | null): Promise<CursorPage<GroupPost>> {
@@ -80,7 +80,7 @@ export function createGroup(input: GroupInput): Promise<Group> {
 }
 
 export function fetchGroup(id: string): Promise<Group> {
-  return getJson<Group>(`${BASE}/${id}`)
+  return getJson<Group>(`${BASE}/${id}`, { skipAuthRedirect: true })
 }
 
 export function joinGroup(id: string): Promise<Group> {
@@ -96,19 +96,21 @@ export function leaveGroup(id: string): Promise<Group> {
 }
 
 export function fetchGroupTopics(id: string): Promise<GroupTopic[]> {
-  return getJson<GroupTopic[]>(`${BASE}/${id}/topics`)
+  return getJson<GroupTopic[]>(`${BASE}/${id}/topics`, { skipAuthRedirect: true })
 }
 
 export function fetchGroupPosts(id: string, cursor: string | null): Promise<CursorPage<GroupPost>> {
-  return getJson<CursorPage<GroupPost>>(`${BASE}/${id}/posts${query({ cursor })}`)
+  return getJson<CursorPage<GroupPost>>(`${BASE}/${id}/posts${query({ cursor })}`, { skipAuthRedirect: true })
 }
 
 export function fetchGroupMedia(id: string, cursor: string | null): Promise<CursorPage<GroupPost>> {
-  return getJson<CursorPage<GroupPost>>(`${BASE}/${id}/media${query({ cursor })}`)
+  return getJson<CursorPage<GroupPost>>(`${BASE}/${id}/media${query({ cursor })}`, { skipAuthRedirect: true })
 }
 
 export function fetchGroupTopicPosts(id: string, tag: string, cursor: string | null): Promise<CursorPage<GroupPost>> {
-  return getJson<CursorPage<GroupPost>>(`${BASE}/${id}/topics/${encodeURIComponent(tag)}${query({ cursor })}`)
+  return getJson<CursorPage<GroupPost>>(`${BASE}/${id}/topics/${encodeURIComponent(tag)}${query({ cursor })}`, {
+    skipAuthRedirect: true,
+  })
 }
 
 export type MemberFilter = 'all' | 'staff' | 'admin' | 'moderator'
@@ -119,7 +121,9 @@ export function fetchGroupMembers(
   cursor: string | null,
   q: string | null = null,
 ): Promise<CursorPage<GroupMember>> {
-  return getJson<CursorPage<GroupMember>>(`${BASE}/${id}/members${query({ role, q, cursor })}`)
+  return getJson<CursorPage<GroupMember>>(`${BASE}/${id}/members${query({ role, q, cursor })}`, {
+    skipAuthRedirect: true,
+  })
 }
 
 export function fetchGroupRequests(id: string, cursor: string | null): Promise<CursorPage<GroupMember>> {
@@ -145,7 +149,7 @@ export function createGroupPost(id: string, input: GroupPostInput): Promise<Grou
 }
 
 export function fetchGroupPost(id: string, postId: string): Promise<GroupPost> {
-  return getJson<GroupPost>(`${BASE}/${id}/posts/${postId}`)
+  return getJson<GroupPost>(`${BASE}/${id}/posts/${postId}`, { skipAuthRedirect: true })
 }
 
 export function deleteGroupPost(id: string, postId: string): Promise<{ id: string; deleted: boolean }> {
@@ -163,7 +167,9 @@ export function fetchGroupComments(
   parent: string | null,
   cursor: string | null,
 ): Promise<CursorPage<GroupComment>> {
-  return getJson<CursorPage<GroupComment>>(`${BASE}/${id}/posts/${postId}/comments${query({ parent, cursor })}`)
+  return getJson<CursorPage<GroupComment>>(`${BASE}/${id}/posts/${postId}/comments${query({ parent, cursor })}`, {
+    skipAuthRedirect: true,
+  })
 }
 
 export function createGroupComment(

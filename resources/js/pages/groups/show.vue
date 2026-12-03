@@ -30,14 +30,16 @@ const { user } = useSession()
 const query = useGroup(() => props.id)
 
 const group = computed(() => query.data.value)
-const locked = computed(
-  () =>
-    !!group.value &&
-    group.value.membership === 'private' &&
-    !group.value.self?.is_member &&
-    !user.value?.is_admin &&
-    props.tab !== 'about',
-)
+const gate = computed<'private' | 'signed-in' | null>(() => {
+  const value = group.value
+  if (!value || props.tab === 'about') {
+    return null
+  }
+  if (value.membership === 'private' && !value.self?.is_member && !user.value?.is_admin) {
+    return 'private'
+  }
+  return !user.value && value.signed_in_only ? 'signed-in' : null
+})
 </script>
 
 <template>
@@ -58,7 +60,7 @@ const locked = computed(
     <template v-else>
       <GroupHeader :group="group" :tab="tab" />
 
-      <GroupGate v-if="locked" :group="group" />
+      <GroupGate v-if="gate" :group="group" :reason="gate" />
       <GroupDiscussion v-else-if="tab === 'discussion'" :group="group" />
       <GroupMediaGrid v-else-if="tab === 'media'" :group-id="group.id" />
       <GroupTopics v-else-if="tab === 'topics'" :group="group" :tag="tag" class="@container" />

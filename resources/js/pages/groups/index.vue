@@ -12,6 +12,7 @@ import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
 import { useGroupCounts } from '@/composables/useGroupAdmin'
 import { useDiscoverGroups, useGroupsConfig, useGroupsFeed, useMyGroups } from '@/composables/useGroups'
 import { useLayout } from '@/composables/useLayout'
+import { appConfig } from '@/lib/config'
 import { groupRoute } from '@/utils/groups'
 
 const props = withDefaults(
@@ -24,15 +25,16 @@ const props = withDefaults(
 )
 
 const { active } = useLayout()
+const guest = appConfig.guest
 const config = useGroupsConfig()
-const mine = useMyGroups()
+const mine = useMyGroups(!guest)
 
 const category = ref<string | null>(null)
 const sort = ref<GroupSort>('popular')
 const discover = useDiscoverGroups(category, sort)
 const feed = useGroupsFeed(() => props.tab === 'feed')
 
-const counts = useGroupCounts()
+const counts = useGroupCounts(!guest)
 
 const myGroups = computed(() => mine.data.value?.pages.flatMap((page) => page.data) ?? [])
 const discovered = computed(() => discover.data.value?.pages.flatMap((page) => page.data) ?? [])
@@ -101,7 +103,7 @@ const chip = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px
       </template>
     </header>
 
-    <GroupPills label="Groups sections" :items="pills" />
+    <GroupPills v-if="!guest" label="Groups sections" :items="pills" />
 
     <section
       v-if="myGroups.length && (tab === 'discover' || tab === 'feed')"

@@ -7,6 +7,8 @@ import GroupPostMedia from '@/components/groups/GroupPostMedia.vue'
 import GroupPostMenu from '@/components/groups/GroupPostMenu.vue'
 import RichText from '@/components/RichText.vue'
 import { useGroupPostLike } from '@/composables/useGroups'
+import { requireSignIn } from '@/lib/auth'
+import { appConfig } from '@/lib/config'
 import type { GroupPost } from '@/types/groups'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
 import { groupPostRoute, groupPostUrl, groupRoute, groupTopicRoute } from '@/utils/groups'
@@ -28,6 +30,7 @@ const props = withDefaults(
 )
 
 const like = useGroupPostLike()
+const guest = appConfig.guest
 const shared = ref(false)
 const revealed = ref(false)
 
@@ -36,6 +39,12 @@ const profileRoute = computed(() => ({ name: 'profile', params: { username: prop
 const topic = computed(() => props.post.content_text.match(/(?:^|\s)#([\p{L}\p{N}_]+)/u)?.[1] ?? null)
 const tagRoute = (name: string) => groupTopicRoute(props.post.group_id, name)
 const comment = computed(() => (props.detail ? null : props.post.latest_comment))
+
+function toggleLike() {
+  if (requireSignIn()) {
+    like.mutate(props.post)
+  }
+}
 
 async function share() {
   const url = groupPostUrl(props.post.group_id, props.post.id)
@@ -141,8 +150,8 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
         :class="[action, post.favourited ? 'text-like' : '']"
         :aria-pressed="post.favourited"
         :aria-label="post.favourited ? 'Unlike' : 'Like'"
-        :disabled="!canInteract"
-        @click="like.mutate(post)"
+        :disabled="!canInteract && !guest"
+        @click="toggleLike"
       >
         <AppIcon :name="post.favourited ? 'heart' : 'heart-outline'" :size="22" />
         <span v-if="post.favourites_count">{{ formatCount(post.favourites_count) }}</span>

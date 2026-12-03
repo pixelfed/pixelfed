@@ -59,7 +59,7 @@ const routes: RouteRecordRaw[] = [
         name: 'groups',
         component: () => import('@/pages/groups/index.vue'),
         props: { tab: 'discover' },
-        meta: { requiresAuth: true, wide: true, title: '' },
+        meta: { wide: true, guestStandalone: true, title: '' },
       },
       {
         path: 'groups/feed',
@@ -97,21 +97,21 @@ const routes: RouteRecordRaw[] = [
         name: 'group',
         component: () => import('@/pages/groups/show.vue'),
         props: true,
-        meta: { requiresAuth: true, wide: true, title: '' },
+        meta: { wide: true, guestStandalone: true, title: '' },
       },
       {
         path: 'groups/:id(\\d+)/:tab(media|topics|members|about)',
         name: 'groupTab',
         component: () => import('@/pages/groups/show.vue'),
         props: true,
-        meta: { requiresAuth: true, wide: true, title: '' },
+        meta: { wide: true, guestStandalone: true, title: '' },
       },
       {
         path: 'groups/:id(\\d+)/topics/:tag',
         name: 'groupTopic',
         component: () => import('@/pages/groups/show.vue'),
         props: (route) => ({ id: route.params.id, tab: 'topics', tag: route.params.tag }),
-        meta: { requiresAuth: true, wide: true, title: '' },
+        meta: { wide: true, guestStandalone: true, title: '' },
       },
       {
         path: 'groups/:id(\\d+)/settings/:section(general|membership|members|reports|blocked|limits|activity|delete)?',
@@ -125,7 +125,7 @@ const routes: RouteRecordRaw[] = [
         name: 'groupPost',
         component: () => import('@/pages/groups/post.vue'),
         props: true,
-        meta: { requiresAuth: true, wide: true, title: '' },
+        meta: { wide: true, guestStandalone: true, title: '' },
       },
       {
         path: 'groups/:id(\\d+)/:legacy(user|un|username)/:pid',

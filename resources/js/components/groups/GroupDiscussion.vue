@@ -25,16 +25,16 @@ const canPost = computed(() => !!self.value?.is_member && !!self.value.can_post)
         <GroupComposer v-if="canPost" :group="group" />
 
         <div
-          v-else-if="self && !self.is_member"
+          v-else-if="!self?.is_member"
           class="flex flex-wrap items-center justify-between gap-3 rounded-tile bg-tile py-3 pr-3 pl-5"
         >
           <p class="text-[15px] text-ink-soft">
-            {{ self.requested ? 'Waiting for an admin to approve your request.' : 'Join to post, comment and like.' }}
+            {{ self?.requested ? 'Waiting for an admin to approve your request.' : 'Join to post, comment and like.' }}
           </p>
           <GroupJoinButton :group="group" size="sm" />
         </div>
 
-        <p v-else-if="self?.is_member" class="rounded-tile bg-tile px-5 py-4 text-[15px] text-ink-soft">
+        <p v-else class="rounded-tile bg-tile px-5 py-4 text-[15px] text-ink-soft">
           Posting is paused for your account in this group.
         </p>
 

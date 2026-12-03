@@ -24,6 +24,20 @@ const facts = computed(() => {
       text: props.group.last_active_at ? `Last active ${formatDate(props.group.last_active_at)}` : 'No posts yet',
     },
   ]
+  if (props.group.membership !== 'private') {
+    rows.push(
+      props.group.signed_in_only
+        ? { icon: 'log-in-outline', title: 'Logged in only', text: 'Only people who are logged in can see posts' }
+        : { icon: 'eye-outline', title: 'Open to everyone', text: 'Anyone can see posts, even without an account' },
+    )
+  }
+  if (props.group.members_hidden) {
+    rows.push({
+      icon: 'people-circle-outline',
+      title: 'Private member list',
+      text: 'Only admins and moderators see who is in this group',
+    })
+  }
   if (props.group.category) {
     rows.push({ icon: 'pricetag-outline', title: props.group.category.name, text: 'Category' })
   }

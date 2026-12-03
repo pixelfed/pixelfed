@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import GroupCover from '@/components/groups/GroupCover.vue'
 import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
+import { appConfig } from '@/lib/config'
 import type { Group } from '@/types/groups'
 import { pluralize } from '@/utils/format'
 import { groupRoute, membershipLabel } from '@/utils/groups'
@@ -10,6 +11,7 @@ const props = defineProps<{
   group: Group
 }>()
 
+const guest = appConfig.guest
 const route = computed(() => groupRoute(props.group.id))
 const meta = computed(() =>
   [pluralize(props.group.member_count, 'member', 'members'), membershipLabel(props.group.membership)].join(' · '),
@@ -27,7 +29,7 @@ const meta = computed(() =>
         <span class="text-small text-mute">{{ meta }}</span>
         <span v-if="group.description" class="truncate text-body text-ink-soft">{{ group.description }}</span>
       </div>
-      <GroupJoinButton :group="group" size="sm" tone="outline" :menu="false" />
+      <GroupJoinButton v-if="!guest" :group="group" size="sm" tone="outline" :menu="false" />
     </div>
   </article>
 </template>

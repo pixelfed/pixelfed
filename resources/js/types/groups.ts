@@ -33,6 +33,8 @@ export interface Group {
   member_count: number
   discoverable: boolean
   sensitive: boolean
+  signed_in_only?: boolean
+  members_hidden?: boolean
   founder: Account | null
   created_at: string | null
   last_active_at: string | null
@@ -40,7 +42,7 @@ export interface Group {
   members_preview?: {
     accounts: Account[]
     followed_count: number
-  }
+  } | null
 }
 
 export type GroupSummary = Pick<Group, 'id' | 'name' | 'url' | 'avatar' | 'membership'>
@@ -224,4 +226,6 @@ export interface GroupSettingsInput {
   header?: File | null
   remove_avatar?: boolean
   remove_header?: boolean
+  signed_in_only?: boolean
+  hide_members?: boolean
 }

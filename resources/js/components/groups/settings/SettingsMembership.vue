@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import SwitchRow from '@/components/SwitchRow.vue'
 import { useGroupAdminSummary, useUpdateGroupSettings } from '@/composables/useGroupAdmin'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
@@ -17,18 +18,24 @@ const update = useUpdateGroupSettings(() => props.group.id)
 const summary = useGroupAdminSummary(() => props.group.id)
 
 const membership = ref<GroupMembership>(props.group.membership)
+const signedInOnly = ref(!!props.group.signed_in_only)
+const hideMembers = ref(!!props.group.members_hidden)
 const saved = ref(false)
 
 const options = computed<{ value: GroupMembership; title: string; text: string }[]>(() => [
-  { value: 'public', title: 'Public', text: 'Anyone can join and see posts' },
-  { value: 'local', title: 'This server only', text: `Only people on ${appConfig.domain} can join and see posts` },
+  { value: 'public', title: 'Public', text: 'Anyone can join' },
+  { value: 'local', title: 'This server only', text: `Only people on ${appConfig.domain} can join` },
   { value: 'private', title: 'Private', text: 'Admins approve requests and only members see posts' },
 ])
 
 const pending = computed(() => summary.data.value?.requests ?? 0)
 const opening = computed(() => props.group.membership === 'private' && membership.value !== 'private')
 const closing = computed(() => props.group.membership !== 'private' && membership.value === 'private')
-const dirty = computed(() => membership.value !== props.group.membership)
+const visibilityChanged = computed(() => signedInOnly.value !== !!props.group.signed_in_only)
+const membersChanged = computed(() => hideMembers.value !== !!props.group.members_hidden)
+const dirty = computed(
+  () => membership.value !== props.group.membership || visibilityChanged.value || membersChanged.value,
+)
 
 function submit() {
   if (!dirty.value || update.isPending.value) {
@@ -36,7 +43,11 @@ function submit() {
   }
   saved.value = false
   update.mutate(
-    { membership: membership.value },
+    {
+      ...(membership.value !== props.group.membership ? { membership: membership.value } : {}),
+      ...(visibilityChanged.value ? { signed_in_only: signedInOnly.value } : {}),
+      ...(membersChanged.value ? { hide_members: hideMembers.value } : {}),
+    },
     {
       onSuccess: () => {
         saved.value = true
@@ -49,7 +60,7 @@ function submit() {
 <template>
   <form class="flex flex-col gap-5" @submit.prevent="submit">
     <fieldset class="flex flex-col gap-2">
-      <legend class="pb-2 text-[15px] text-ink-soft">Choose who can join and who can see posts.</legend>
+      <legend class="pb-2 text-[15px] text-ink-soft">Choose who can join.</legend>
       <label
         v-for="option in options"
         :key="option.value"
@@ -68,6 +79,25 @@ function submit() {
           <span class="text-small text-mute">{{ option.text }}</span>
         </span>
       </label>
+    </fieldset>
+
+    <fieldset class="flex flex-col">
+      <legend class="pb-1 font-display text-[18px] font-bold tracking-[-0.03em]">Who can see this group</legend>
+      <SwitchRow
+        v-model="signedInOnly"
+        label="Only people who are logged in"
+        :hint="
+          membership === 'private'
+            ? 'Private groups only show posts to members'
+            : 'People without an account still see the name, description and member count'
+        "
+        :disabled="membership === 'private'"
+      />
+      <SwitchRow
+        v-model="hideMembers"
+        label="Hide the member list"
+        hint="Only admins and moderators can see who is in the group"
+      />
     </fieldset>
 
     <p v-if="opening && pending" class="rounded-2xl bg-tile px-4 py-3 text-small text-pretty text-ink-soft">

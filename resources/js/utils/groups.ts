@@ -16,12 +16,12 @@ const MEMBERSHIP: Record<GroupMembership, { label: string; icon: IconName; hint:
   public: {
     label: 'Public',
     icon: 'earth-outline',
-    hint: 'Anyone can join and see posts',
+    hint: 'Anyone can join',
   },
   local: {
     label: 'Server-only',
     icon: 'server-outline',
-    hint: 'Only people on this server can join and see posts',
+    hint: 'Only people on this server can join',
   },
   private: {
     label: 'Private',
@@ -157,6 +157,8 @@ const SETTING_NAMES: Record<string, string> = {
   discoverable: 'discovery setting',
   sensitive: 'content warning',
   membership: 'membership',
+  visibility: 'visibility',
+  members: 'member list setting',
   avatar: 'photo',
   header: 'cover',
 }

@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import AccountRow from '@/components/AccountRow.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import { useGroupMembers, useGroupRequestAction, useGroupRequests } from '@/composables/useGroups'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
+import { useSession } from '@/composables/useSession'
+import { loginUrl } from '@/lib/auth'
 import { getErrorMessage } from '@/lib/http'
 import type { Group, GroupMember } from '@/types/groups'
+import { primaryButton } from '@/utils/form'
 import { pluralize, timeAgo } from '@/utils/format'
 import { roleLabel } from '@/utils/groups'
 
@@ -12,10 +17,16 @@ const props = defineProps<{
   group: Group
 }>()
 
-const canManage = computed(() => props.group.self?.role === 'founder' || props.group.self?.role === 'admin')
+const route = useRoute()
+const { user } = useSession()
 
-const staff = useGroupMembers(() => props.group.id, 'staff')
-const members = useGroupMembers(() => props.group.id, 'all')
+const canManage = computed(() => props.group.self?.role === 'founder' || props.group.self?.role === 'admin')
+const listVisible = computed(
+  () => !!user.value && (!props.group.members_hidden || !!props.group.self?.can_moderate || !!user.value.is_admin),
+)
+
+const staff = useGroupMembers(() => props.group.id, 'staff', listVisible)
+const members = useGroupMembers(() => props.group.id, 'all', listVisible)
 const requests = useGroupRequests(
   () => props.group.id,
   () => canManage.value,
@@ -65,7 +76,31 @@ const small = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14p
 </script>
 
 <template>
-  <div class="flex flex-col gap-8">
+  <section
+    v-if="!listVisible"
+    class="flex flex-col items-center gap-3 rounded-tile bg-tile px-6 py-12 text-center"
+    aria-labelledby="group-members-count"
+  >
+    <span class="flex size-14 items-center justify-center rounded-full bg-surface dark:bg-screen">
+      <AppIcon name="people-outline" :size="26" />
+    </span>
+    <h2 id="group-members-count" class="font-display text-title-sm">
+      {{ pluralize(group.member_count, 'member', 'members') }}
+    </h2>
+    <p class="max-w-[380px] text-[15px] text-pretty text-ink-soft">
+      {{ group.members_hidden ? 'The admins keep the member list private.' : 'Log in to see who is in this group.' }}
+    </p>
+    <div v-if="!user && !group.members_hidden" class="pt-2">
+      <a :href="loginUrl(route.fullPath)" :class="primaryButton">Log in</a>
+    </div>
+  </section>
+
+  <div v-else class="flex flex-col gap-8">
+    <p v-if="group.members_hidden" class="flex items-center gap-2 text-small text-mute">
+      <AppIcon name="eye-off-outline" :size="16" />
+      Only admins and moderators can see this list.
+    </p>
+
     <section v-if="canManage && requestList.length" class="flex flex-col gap-3" aria-labelledby="group-requests">
       <div class="flex items-baseline justify-between gap-3">
         <h2 id="group-requests" :class="heading">Requests to join</h2>

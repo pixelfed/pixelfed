@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupCommentForm from '@/components/groups/GroupCommentForm.vue'
@@ -9,7 +10,10 @@ import GroupPostCard from '@/components/groups/GroupPostCard.vue'
 import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
 import { useGroup, useGroupComments, useGroupPost } from '@/composables/useGroups'
 import { useLayout } from '@/composables/useLayout'
+import { loginUrl } from '@/lib/auth'
+import { appConfig } from '@/lib/config'
 import type { GroupComment } from '@/types/groups'
+import { primaryButton } from '@/utils/form'
 import { groupRoute } from '@/utils/groups'
 
 const props = defineProps<{
@@ -17,6 +21,7 @@ const props = defineProps<{
   postId: string
 }>()
 
+const route = useRoute()
 const { active } = useLayout()
 const group = useGroup(() => props.id)
 const post = useGroupPost(
@@ -40,6 +45,7 @@ const list = computed(() => comments.data.value?.pages.flatMap((page) => page.da
 const forbidden = computed(() => isAxiosError(post.error.value) && post.error.value.response?.status === 403)
 const groupName = computed(() => group.data.value?.name ?? post.data.value?.group?.name ?? 'Group')
 const groupAvatar = computed(() => group.data.value?.avatar ?? post.data.value?.group?.avatar ?? null)
+const signInWall = computed(() => appConfig.guest && !!group.data.value?.signed_in_only)
 </script>
 
 <template>
@@ -63,10 +69,21 @@ const groupAvatar = computed(() => group.data.value?.avatar ?? post.data.value?.
     </div>
 
     <div v-else-if="forbidden" class="flex flex-col items-center gap-3 rounded-tile bg-tile px-6 py-12 text-center">
-      <AppIcon name="lock-closed-outline" :size="28" />
-      <h1 class="font-display text-title-sm">This post is in a private group</h1>
-      <p class="max-w-[340px] text-[15px] text-pretty text-ink-soft">Join the group to see what members share.</p>
-      <RouterLink :to="groupRoute(id)" class="mt-1 text-small font-semibold text-accent">Go to the group</RouterLink>
+      <AppIcon :name="signInWall ? 'log-in-outline' : 'lock-closed-outline'" :size="28" />
+      <h1 class="font-display text-title-sm">
+        {{ signInWall ? 'Log in to see this post' : 'This post is in a private group' }}
+      </h1>
+      <p class="max-w-[340px] text-[15px] text-pretty text-ink-soft">
+        {{
+          signInWall
+            ? 'The admins only share this group with people who are logged in.'
+            : 'Join the group to see what members share.'
+        }}
+      </p>
+      <a v-if="signInWall" :href="loginUrl(route.fullPath)" :class="[primaryButton, 'mt-1']">Log in</a>
+      <RouterLink v-else :to="groupRoute(id)" class="mt-1 text-small font-semibold text-accent">
+        Go to the group
+      </RouterLink>
     </div>
 
     <GroupUnavailable
@@ -130,7 +147,11 @@ const groupAvatar = computed(() => group.data.value?.avatar ?? post.data.value?.
           @clear-reply="replyTo = null"
         />
         <p v-else-if="post.data.value.comments_disabled" class="text-small text-mute">Comments are turned off.</p>
-        <p v-else-if="self && !self.is_member" class="text-small text-mute">
+        <p v-else-if="!self" class="text-small text-mute">
+          <a :href="loginUrl(route.fullPath)" class="font-semibold text-accent">Log in</a>
+          and join the group to comment.
+        </p>
+        <p v-else-if="!self.is_member" class="text-small text-mute">
           <RouterLink :to="groupRoute(id)" class="font-semibold text-accent">Join the group</RouterLink>
           to comment.
         </p>

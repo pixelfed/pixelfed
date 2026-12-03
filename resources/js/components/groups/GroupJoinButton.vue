@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useGroupMembership, type MembershipAction } from '@/composables/useGroups'
+import { loginUrl } from '@/lib/auth'
+import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { Group } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
@@ -26,7 +29,9 @@ const props = withDefaults(
   },
 )
 
+const route = useRoute()
 const membership = useGroupMembership()
+const guest = appConfig.guest
 const confirming = ref<MembershipAction | null>(null)
 const notice = ref('')
 
@@ -48,6 +53,7 @@ const joinLabel = computed(() => {
   }
   return props.size === 'sm' ? 'Join' : 'Join group'
 })
+const guestLabel = computed(() => (isPrivate.value ? 'Log in to ask to join' : 'Log in to join'))
 
 function run(action: MembershipAction) {
   membership.mutate(
@@ -107,6 +113,10 @@ function closeConfirm() {
       {{ joinLabel }}
     </button>
   </template>
+
+  <a v-else-if="guest" :href="loginUrl(route.fullPath)" :class="tone === 'solid' ? solid : outline">
+    {{ guestLabel }}
+  </a>
 
   <ConfirmModal
     v-if="confirming === 'leave'"

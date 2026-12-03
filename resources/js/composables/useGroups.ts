@@ -133,12 +133,13 @@ export function useGroupsConfig() {
   })
 }
 
-export function useMyGroups() {
+export function useMyGroups(enabled: MaybeRefOrGetter<boolean> = true) {
   return useInfiniteQuery({
     queryKey: keys.myGroups(),
     queryFn: ({ pageParam }) => fetchMyGroups(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
     staleTime: 60_000,
     retry: false,
   })

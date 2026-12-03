@@ -50,7 +50,7 @@ const categoryName = computed(
 )
 
 const options = computed<{ value: GroupMembership; title: string; text: string }[]>(() => [
-  { value: 'public', title: 'Public', text: 'Anyone can join and see posts' },
+  { value: 'public', title: 'Public', text: 'Anyone can join' },
   { value: 'local', title: 'This server only', text: `Only people on ${appConfig.domain} can join` },
   { value: 'private', title: 'Private', text: 'You approve requests, only members see posts' },
 ])
