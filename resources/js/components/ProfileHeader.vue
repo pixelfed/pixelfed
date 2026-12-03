@@ -41,5 +41,6 @@ const LAYOUTS: Record<ProfileLayout, Component> = {
     :is-self="isSelf"
     :wide="variant === 'rail'"
     :statuses="statuses"
+    data-hero-detail
   />
 </template>

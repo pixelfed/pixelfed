@@ -71,6 +71,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       :class="sidebar.pinned.value ? 'w-[264px]' : 'w-rail'"
     >
       <div
+        data-vt-nav
         class="sticky top-0 h-dvh border-r border-line bg-bg transition-[width,box-shadow] duration-200 motion-reduce:transition-none"
         :class="[
           sidebar.open.value ? 'w-[264px]' : 'w-rail',

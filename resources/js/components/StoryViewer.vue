@@ -18,7 +18,7 @@ interface StoryLink {
   href?: string
 }
 
-const { node, item, itemIndex, previousNode, nextNode, close, next, previous, jump, markSeen, reply, remove } =
+const { node, item, itemIndex, previousNode, nextNode, close, dismiss, next, previous, jump, markSeen, reply, remove } =
   useStoryViewer()
 const composer = useStoryComposerState()
 
@@ -153,7 +153,7 @@ function closeSheet() {
 }
 
 function addMore() {
-  close()
+  dismiss()
   composer.open()
 }
 
@@ -250,6 +250,7 @@ const arrow =
       aria-modal="true"
       :aria-label="`Story by ${node.username}`"
       tabindex="-1"
+      data-vt-overlay
       class="fixed inset-0 z-50 flex items-center justify-center gap-6 bg-[#0b0b0c] text-white outline-none sm:p-6"
     >
       <span class="absolute top-3.5 left-[22px] hidden size-nav-item items-center justify-center sm:flex">
@@ -269,6 +270,7 @@ const arrow =
         v-if="previousNode"
         type="button"
         :aria-label="`Stories from ${previousNode.username}`"
+        :data-hero="`story:${previousNode.id}`"
         :class="side"
         @click="jump(previousNode)"
       >
@@ -296,6 +298,8 @@ const arrow =
       </button>
 
       <article
+        data-hero-detail
+        :data-hero="`story:${node.id}`"
         class="relative h-full w-full shrink-0 overflow-hidden bg-[#1c1c1e] sm:aspect-[9/16] sm:w-auto sm:max-w-full sm:rounded-xl"
       >
         <video
@@ -529,6 +533,7 @@ const arrow =
         v-if="nextNode"
         type="button"
         :aria-label="`Stories from ${nextNode.username}`"
+        :data-hero="`story:${nextNode.id}`"
         :class="side"
         @click="jump(nextNode)"
       >

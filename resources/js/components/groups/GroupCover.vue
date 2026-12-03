@@ -20,7 +20,7 @@ const tint = computed(() => ({ backgroundImage: groupTint(props.id) }))
 </script>
 
 <template>
-  <div class="relative overflow-hidden bg-tile">
+  <div class="relative overflow-hidden bg-tile" :data-hero="`cover:${id}`">
     <img
       v-if="src && !failed"
       :src="src"

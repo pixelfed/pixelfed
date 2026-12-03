@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLayout } from '@/composables/useLayout'
+import { setRouteTransition } from '@/lib/viewTransition'
 import type { Status } from '@/types/pixelfed'
 
 interface PostRef {
@@ -48,6 +49,8 @@ export function usePostModal() {
 
   function go(target: PostRef | null) {
     if (target && backgroundPath.value) {
+      const position = list.value.findIndex((item) => item.id === target.id)
+      setRouteTransition({ kind: position < index.value ? 'prev' : 'next' })
       router.replace({ ...location(target), state: { backgroundView: backgroundPath.value } })
     }
   }
@@ -57,6 +60,7 @@ export function usePostModal() {
     if (window.history.state?.back) {
       router.back()
     } else {
+      setRouteTransition({ kind: 'back', heroes: 'return' })
       router.replace(background ?? '/')
     }
   }

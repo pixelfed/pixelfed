@@ -118,6 +118,7 @@ const stacks = computed(() => {
       :key="tile.key"
       :status="tile.item"
       :siblings="statuses"
+      :data-hero="`post:${(tile.item.reblog ?? tile.item).id}`"
       class="relative block aspect-square overflow-hidden bg-tile"
       :class="[corner('tile'), feature && index === 0 ? 'col-span-2 row-span-2' : '']"
     >
@@ -165,6 +166,7 @@ const stacks = computed(() => {
         :key="tile.key"
         :status="tile.item"
         :siblings="statuses"
+        :data-hero="`post:${(tile.item.reblog ?? tile.item).id}`"
         class="relative block overflow-hidden bg-tile"
         :class="corner('masonry')"
         :style="{ aspectRatio: String(tile.aspect) }"

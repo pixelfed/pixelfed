@@ -53,7 +53,7 @@ async function copyLink() {
 </script>
 
 <template>
-  <div class="flex flex-col" :class="active === 'dock' ? 'gap-3.5' : 'gap-[18px]'">
+  <div class="flex flex-col" :class="active === 'dock' ? 'gap-3.5' : 'gap-[18px]'" data-hero-detail>
     <GroupCover
       :id="group.id"
       :src="group.header"

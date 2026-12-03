@@ -32,6 +32,7 @@ const others = computed(() => nodes.value.filter((node) => !node.is_author))
       <span
         class="relative flex size-[68px] items-center justify-center rounded-full border-2"
         :class="own && !own.hasViewed ? 'border-accent' : 'border-transparent'"
+        :data-hero="own ? `story:${own.id}` : undefined"
       >
         <Avatar :src="user?.avatar" :name="user?.username" :size="56" />
         <span
@@ -54,6 +55,7 @@ const others = computed(() => nodes.value.filter((node) => !node.is_author))
       <span
         class="flex size-[68px] items-center justify-center rounded-full"
         :class="node.hasViewed ? 'border-[1.5px] border-edge' : 'border-2 border-accent'"
+        :data-hero="`story:${node.id}`"
       >
         <Avatar :src="node.avatar" :name="node.username" :size="56" />
       </span>

@@ -5,6 +5,7 @@ import { useFeedSettings } from '@/composables/useFeedSettings'
 import { hasAspect, measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaFit } from '@/composables/useMediaFit'
 import { useMediaViewer } from '@/composables/useMediaViewer'
+import { motionReduced } from '@/composables/useMotion'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { frameAspect, isVideo } from '@/utils/media'
@@ -106,17 +107,27 @@ function onScroll() {
   })
 }
 
-function go(position: number) {
+function go(position: number, instant = false) {
   const el = track.value
   const target = Math.min(count.value - 1, Math.max(0, position))
   if (!el) {
     index.value = target
     return
   }
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = instant || motionReduced()
   const direction = getComputedStyle(el).direction === 'rtl' ? -1 : 1
   el.scrollTo({ left: direction * target * el.clientWidth, behavior: reduced ? 'auto' : 'smooth' })
   index.value = target
+}
+
+watch(viewer.status, (now, before) => {
+  if (!now && before?.id === (props.status.reblog ?? props.status).id && viewer.index.value !== index.value) {
+    go(viewer.index.value, true)
+  }
+})
+
+function heroKey(item: MediaAttachment, position: number): string {
+  return position === 0 ? `media:${item.id} post:${(props.status.reblog ?? props.status).id}` : `media:${item.id}`
 }
 
 onBeforeUnmount(() => cancelAnimationFrame(frame))
@@ -162,6 +173,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
           v-if="isVideo(item)"
           :src="item.url"
           :poster="item.preview_url"
+          :data-hero="heroKey(item, position)"
           controls
           playsinline
           preload="metadata"
@@ -179,6 +191,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
           <img
             :src="item.url"
             :alt="item.description ?? ''"
+            :data-hero="heroKey(item, position)"
             loading="lazy"
             decoding="async"
             class="absolute inset-0 size-full"

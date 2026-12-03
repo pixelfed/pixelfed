@@ -32,6 +32,7 @@ function cover(node: StoryNode): string | null {
       <span
         class="relative flex aspect-[9/14] items-center justify-center overflow-hidden rounded-2xl bg-tile"
         :class="own && !own.hasViewed ? 'outline-2 outline-offset-2 outline-accent' : ''"
+        :data-hero="own ? `story:${own.id}` : undefined"
       >
         <img v-if="own && cover(own)" :src="cover(own) ?? ''" alt="" class="absolute inset-0 size-full object-cover" />
         <span v-else class="flex size-9 items-center justify-center rounded-full bg-accent text-on-accent">
@@ -52,6 +53,7 @@ function cover(node: StoryNode): string | null {
       <span
         class="relative flex aspect-[9/14] items-center justify-center overflow-hidden rounded-2xl bg-tile"
         :class="node.hasViewed ? '' : 'outline-2 outline-offset-2 outline-accent'"
+        :data-hero="`story:${node.id}`"
       >
         <img
           v-if="cover(node)"

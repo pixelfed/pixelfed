@@ -3,6 +3,7 @@ import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
 import { deleteStory, fetchStoryViewers, markStorySeen, replyToStory } from '@/api/stories'
 import { useStories } from '@/composables/useStories'
+import { transition } from '@/lib/viewTransition'
 import type { StoryCarouselResponse, StoryNode } from '@/types/stories'
 
 const openNodeId = ref<string | null>(null)
@@ -20,8 +21,14 @@ export function useStoryViewerState() {
       if (node.stories.length === 0) {
         return
       }
-      itemIndex.value = index === undefined ? firstUnseen(node) : Math.min(Math.max(index, 0), node.stories.length - 1)
-      openNodeId.value = node.id
+      void transition(
+        () => {
+          itemIndex.value =
+            index === undefined ? firstUnseen(node) : Math.min(Math.max(index, 0), node.stories.length - 1)
+          openNodeId.value = node.id
+        },
+        { kind: 'open', heroes: 'click' },
+      )
     },
   }
 }
@@ -39,9 +46,16 @@ export function useStoryViewer() {
     nodeIndex.value >= 0 && nodeIndex.value < nodes.value.length - 1 ? nodes.value[nodeIndex.value + 1] : null,
   )
 
-  function close() {
+  function dismiss() {
     openNodeId.value = null
     itemIndex.value = 0
+  }
+
+  function close() {
+    if (openNodeId.value === null) {
+      return
+    }
+    void transition(dismiss, { kind: 'close', heroes: 'return' })
   }
 
   function show(target: StoryNode, index: number) {
@@ -71,7 +85,7 @@ export function useStoryViewer() {
   }
 
   function jump(target: StoryNode) {
-    show(target, firstUnseen(target))
+    void transition(() => show(target, firstUnseen(target)), { kind: 'swap', heroes: 'click' })
   }
 
   const seen = useMutation({
@@ -134,6 +148,7 @@ export function useStoryViewer() {
     previousNode,
     nextNode,
     close,
+    dismiss,
     next,
     previous,
     jump,

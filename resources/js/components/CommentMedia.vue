@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer, type ViewerPost } from '@/composables/useMediaViewer'
+import { motionReduced } from '@/composables/useMotion'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { isVideo } from '@/utils/media'
@@ -74,7 +75,7 @@ function scrollBy(direction: 1 | -1) {
   if (!el) {
     return
   }
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = motionReduced()
   el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: reduced ? 'auto' : 'smooth' })
 }
 
@@ -109,6 +110,7 @@ const arrow =
         :key="item.id"
         type="button"
         :aria-label="label(item, position)"
+        :data-hero="`media:${item.id}`"
         class="relative shrink-0 snap-start overflow-hidden rounded-xl bg-tile shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)] last:snap-end"
         :style="{ width: `${widthOf(item)}px`, height: `${height}px` }"
         @click="blurred ? (revealed = true) : viewer.open(status, position)"

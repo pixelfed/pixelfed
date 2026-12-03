@@ -38,6 +38,7 @@ const altText = computed(() => `${userLabel.value}'s avatar'`)
     v-if="src && !failed"
     :src="src"
     :alt="altText"
+    :data-hero="`avatar:${encodeURI(src)}`"
     loading="lazy"
     class="block shrink-0 rounded-full bg-tile object-cover"
     :style="box"

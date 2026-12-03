@@ -15,6 +15,7 @@ withDefaults(
   <div class="flex min-h-dvh bg-bg text-ink">
     <nav
       aria-label="Main"
+      data-vt-nav
       class="sticky top-0 flex h-dvh w-rail shrink-0 flex-col items-center justify-between gap-2 border-r border-line py-3.5"
     >
       <slot name="nav" />

@@ -55,7 +55,12 @@ defineExpose({ focusComposer })
 <template>
   <div class="flex bg-surface" :class="variant === 'split' ? 'size-full flex-row' : 'flex-col'">
     <div :class="variant === 'split' ? 'relative min-w-0 flex-1' : ''">
-      <PostMedia :status="status" :fill="variant === 'split'" :rounded="variant === 'split' ? '' : 'rounded-md'" />
+      <PostMedia
+        :status="status"
+        :fill="variant === 'split'"
+        :rounded="variant === 'split' ? '' : 'rounded-md'"
+        data-hero-detail
+      />
     </div>
 
     <div class="flex min-w-0 flex-col" :class="variant === 'split' ? 'w-[420px] shrink-0 border-l border-line' : ''">

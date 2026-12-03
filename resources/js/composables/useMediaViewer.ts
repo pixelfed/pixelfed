@@ -1,4 +1,5 @@
 import { ref, shallowRef } from 'vue'
+import { transition } from '@/lib/viewTransition'
 import type { Status } from '@/types/pixelfed'
 
 export type ViewerPost = Pick<Status, 'id' | 'account' | 'created_at' | 'media_attachments'>
@@ -16,10 +17,26 @@ export function useMediaViewer() {
       if (count === 0) {
         return
       }
-      index.value = Math.min(Math.max(at, 0), count - 1)
-      target.value = post
+      void transition(
+        () => {
+          index.value = Math.min(Math.max(at, 0), count - 1)
+          target.value = post
+        },
+        { kind: 'open', heroes: 'click' },
+      )
     },
     close: () => {
+      if (!target.value) {
+        return
+      }
+      void transition(
+        () => {
+          target.value = null
+        },
+        { kind: 'close', heroes: 'return' },
+      )
+    },
+    dismiss: () => {
       target.value = null
     },
   }

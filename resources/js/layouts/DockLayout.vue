@@ -29,7 +29,7 @@ withDefaults(
       <slot />
     </main>
 
-    <nav aria-label="Main" class="sticky bottom-6 z-10 mb-6 shrink-0 self-center">
+    <nav aria-label="Main" data-vt-nav class="sticky bottom-6 z-10 mb-6 shrink-0 self-center">
       <slot name="nav" />
     </nav>
   </div>

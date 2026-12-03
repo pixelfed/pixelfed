@@ -26,6 +26,7 @@ withDefaults(
     <img
       :src="large ? item.url || item.preview_url : item.preview_url || item.url"
       :alt="item.description ?? ''"
+      :data-hero="`media:${item.id}`"
       loading="lazy"
       decoding="async"
       class="absolute inset-0 size-full object-contain"
@@ -35,6 +36,7 @@ withDefaults(
     v-else
     :src="large ? item.url || item.preview_url : item.preview_url || item.url"
     :alt="item.description ?? ''"
+    :data-hero="`media:${item.id}`"
     loading="lazy"
     decoding="async"
     class="absolute inset-0 size-full object-cover"

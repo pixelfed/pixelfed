@@ -45,6 +45,7 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div
+      data-vt-overlay
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 text-ink"
       :class="padding"
       @click.self="emit('close')"
@@ -56,6 +57,7 @@ onBeforeUnmount(() => {
         aria-modal="true"
         :aria-label="label"
         tabindex="-1"
+        data-vt-panel
         class="flex max-h-full outline-none"
         :class="panel"
       >

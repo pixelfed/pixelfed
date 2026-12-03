@@ -37,6 +37,7 @@ const box = computed(() => ({
     v-if="src && !failed"
     :src="src"
     alt=""
+    :data-hero="`avatar:${encodeURI(src)}`"
     loading="lazy"
     class="block shrink-0 bg-tile object-cover"
     :style="box"

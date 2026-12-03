@@ -6,6 +6,7 @@ import Avatar from '@/components/Avatar.vue'
 import { mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer } from '@/composables/useMediaViewer'
 import { useModalStack } from '@/composables/useModalStack'
+import { transition } from '@/lib/viewTransition'
 import { timeAgo } from '@/utils/format'
 import { isVideo } from '@/utils/media'
 
@@ -33,7 +34,7 @@ interface Gesture {
 
 const route = useRoute()
 const stack = useModalStack()
-const { status, index, close } = useMediaViewer()
+const { status, index, close, dismiss } = useMediaViewer()
 
 const root = ref<HTMLElement | null>(null)
 const stage = ref<HTMLElement | null>(null)
@@ -85,6 +86,11 @@ const imageStyle = computed(() => {
     height: fitted.value ? `${fitted.value.height}px` : undefined,
     transform: `translate3d(${x}px, ${y}px, 0) scale(${scale.value * (1 - dismissProgress.value * 0.2)})`,
     transition: dragging.value ? 'none' : 'transform 180ms ease-out',
+    backgroundImage:
+      natural.value === null && current.value?.preview_url
+        ? `url(${JSON.stringify(current.value.preview_url)})`
+        : undefined,
+    backgroundSize: '100% 100%',
   }
 })
 
@@ -158,10 +164,15 @@ function toggleZoom(point?: Point) {
 }
 
 function go(position: number) {
-  if (position < 0 || position >= count.value) {
+  if (position < 0 || position >= count.value || position === index.value) {
     return
   }
-  index.value = position
+  void transition(
+    () => {
+      index.value = position
+    },
+    { kind: position > index.value ? 'next' : 'prev', slide: () => stage.value?.querySelector('img, video') },
+  )
 }
 
 function distance(points: Point[]): number {
@@ -330,7 +341,7 @@ watch(
 
 watch(
   () => route.fullPath,
-  () => close(),
+  () => dismiss(),
 )
 
 onMounted(async () => {
@@ -340,6 +351,8 @@ onMounted(async () => {
   await nextTick()
   root.value?.focus()
   if (stage.value) {
+    const rect = stage.value.getBoundingClientRect()
+    stageSize.value = { width: rect.width, height: rect.height }
     observer = new ResizeObserver(([entry]) => {
       if (entry) {
         stageSize.value = { width: entry.contentRect.width, height: entry.contentRect.height }
@@ -370,6 +383,8 @@ const arrow =
       aria-modal="true"
       :aria-label="label"
       tabindex="-1"
+      data-vt-overlay
+      data-hero-detail
       class="fixed inset-0 z-50 flex flex-col overflow-hidden text-[#f5f5f7] outline-none"
       :style="{ backgroundColor: `rgba(5, 5, 6, ${1 - dismissProgress * 0.6})` }"
     >
@@ -418,6 +433,7 @@ const arrow =
           :key="current.id"
           :src="current.url"
           :poster="current.preview_url"
+          :data-hero="`media:${current.id}`"
           controls
           playsinline
           class="max-h-full max-w-full"
@@ -428,6 +444,7 @@ const arrow =
           :key="current.id"
           :src="current.url"
           :alt="description"
+          :data-hero="`media:${current.id}`"
           draggable="false"
           class="shrink-0 object-contain will-change-transform"
           :class="fitted ? 'max-w-none' : 'max-h-full max-w-full'"

@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import MediaFill from '@/components/groups/media/MediaFill.vue'
+import { motionReduced } from '@/composables/useMotion'
 import type { MediaAttachment } from '@/types/pixelfed'
 import { photoLabel } from '@/utils/groups'
 
@@ -37,7 +38,7 @@ function go(index: number) {
     return
   }
   const target = Math.min(props.media.length - 1, Math.max(0, index))
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = motionReduced()
   el.scrollTo({ left: target * el.clientWidth, behavior: reduced ? 'auto' : 'smooth' })
   current.value = target
 }

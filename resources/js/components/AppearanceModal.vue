@@ -2,18 +2,48 @@
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import SwitchRow from '@/components/SwitchRow.vue'
 import { useAppearance } from '@/composables/useAppearance'
 import { useLayout, type LayoutName } from '@/composables/useLayout'
+import { useMediaFit } from '@/composables/useMediaFit'
+import { useMotion } from '@/composables/useMotion'
 import { useTheme, type ThemePreference } from '@/composables/useTheme'
+import { transition } from '@/lib/viewTransition'
 import type { IconName } from '@/utils/ionicons'
+import type { MediaFit } from '@/utils/media'
 
 const { close } = useAppearance()
 const { layout, isCompact, setLayout } = useLayout()
 const { preference, setPreference } = useTheme()
+const { fit, setFit } = useMediaFit()
+const { reduceMotion, systemReduced, setReduceMotion } = useMotion()
+
+function pickLayout(key: LayoutName) {
+  if (key !== layout.value) {
+    void transition(() => setLayout(key), { kind: 'layout' })
+  }
+}
+
+function pickTheme(key: ThemePreference, event: MouseEvent) {
+  if (key === preference.value) {
+    return
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  void transition(() => setPreference(key), {
+    kind: 'theme',
+    origin: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+  })
+}
 
 const LAYOUTS: { key: LayoutName; label: string; hint: string }[] = [
   { key: 'rail', label: 'Rail', hint: 'Navigation on the left, suggestions beside the feed.' },
   { key: 'dock', label: 'Dock', hint: 'Navigation at the bottom, larger photos.' },
+]
+
+const FITS: { key: MediaFit; label: string; hint: string }[] = [
+  { key: 'crop', label: 'Crop', hint: 'Fills the frame, may trim the edges.' },
+  { key: 'fit', label: 'Fit', hint: 'The whole photo, with a blurred border.' },
+  { key: 'shape', label: 'True shape', hint: 'Each photo keeps its own shape.' },
 ]
 
 const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
@@ -42,7 +72,7 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
             :aria-checked="layout === option.key"
             class="flex min-w-0 flex-1 basis-0 flex-col gap-3 rounded-2xl border-2 p-3 text-left"
             :class="layout === option.key ? 'border-ink' : 'border-line'"
-            @click="setLayout(option.key)"
+            @click="pickLayout(option.key)"
           >
             <span aria-hidden="true" class="relative block h-[104px] overflow-hidden rounded-[10px] bg-tile">
               <template v-if="option.key === 'rail'">
@@ -85,12 +115,27 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
             :aria-checked="preference === option.key"
             class="flex h-touch flex-1 basis-0 items-center justify-center gap-2 rounded-full text-[15px] font-semibold"
             :class="preference === option.key ? 'bg-ink text-bg' : ''"
-            @click="setPreference(option.key)"
+            @click="pickTheme(option.key, $event)"
           >
             <AppIcon :name="option.icon" :size="18" />
             {{ option.label }}
           </button>
         </div>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <h3 class="text-small font-semibold text-mute">Motion</h3>
+        <SwitchRow
+          :model-value="reduceMotion || systemReduced"
+          label="Reduce motion"
+          :hint="
+            systemReduced
+              ? 'Your device asks for less motion, so animations are already off.'
+              : 'Turns off animated transitions on this device.'
+          "
+          :disabled="systemReduced"
+          @update:model-value="setReduceMotion"
+        />
       </div>
     </div>
   </ModalShell>

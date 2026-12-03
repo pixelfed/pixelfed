@@ -9,6 +9,7 @@ import ContentWarning from '@/components/ContentWarning.vue'
 import PostLink from '@/components/PostLink.vue'
 import RichText from '@/components/RichText.vue'
 import { useCommentThreads } from '@/composables/useCommentThreads'
+import { motionReduced } from '@/composables/useMotion'
 import { usePostModal } from '@/composables/usePostModal'
 import { useReactionsModal } from '@/composables/useReactions'
 import { useComments } from '@/composables/useStatus'
@@ -99,7 +100,7 @@ function jumpToParent(event: MouseEvent) {
     openPost(parent)
     return
   }
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = motionReduced()
   target.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
   threads.flash(parent.id)
 }
