@@ -14,6 +14,7 @@ import { useFeed } from '@/composables/useFeed'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useSiteConfig } from '@/composables/useSiteConfig'
+import { uniqueStatuses } from '@/composables/useStatus'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
 import { useTimeline } from '@/composables/useTimeline'
@@ -44,7 +45,7 @@ const storyComposer = useStoryComposerState()
 
 const sentinel = ref<HTMLElement | null>(null)
 
-const posts = computed(() => timeline.data.value?.pages.flatMap((page) => page.data) ?? [])
+const posts = computed(() => uniqueStatuses(timeline.data.value?.pages.flatMap((page) => page.data) ?? []))
 const isDock = computed(() => active.value === 'dock')
 const showStories = computed(() => feed.value === 'home' && config.value?.features?.stories === true)
 
