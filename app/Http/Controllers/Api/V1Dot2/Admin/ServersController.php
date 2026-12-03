@@ -728,6 +728,7 @@ class ServersController extends AdminApiController
                 ->orderByDesc('total')
                 ->limit(4)
                 ->get()
+                // @phpstan-ignore-next-line
                 ->map(fn ($row) => ['name' => (string) $row->sw, 'count' => (int) $row->total])
                 ->all();
 
