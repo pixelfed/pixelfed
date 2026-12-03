@@ -104,6 +104,17 @@ class PublicContentService
     }
 
     /**
+     * @param  array<string, mixed>|null  $account
+     */
+    public static function accountIsRemoteLocked(?array $account): bool
+    {
+        return is_array($account)
+            && ($account['local'] ?? null) === false
+            && ($account['locked'] ?? false)
+            && data_get($account, 'moved.id') === null;
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public static function status(int|string $id): ?array
@@ -138,7 +149,10 @@ class PublicContentService
             return false;
         }
 
-        return self::accountIsOpen(self::account($status['account']['id']));
+        $account = self::account($status['account']['id']);
+
+        return self::accountIsOpen($account)
+            || (! empty($status['in_reply_to_id']) && self::accountIsRemoteLocked($account));
     }
 
     /**
