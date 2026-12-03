@@ -139,11 +139,6 @@ export interface SitePage {
   updated_at: string | null
 }
 
-export interface StatusContext {
-  ancestors: Status[]
-  descendants: Status[]
-}
-
 export interface Tag {
   name: string
   url: string
