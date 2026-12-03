@@ -56,6 +56,7 @@ use App\Http\Controllers\Api\V1Dot2\Groups\GroupsController as GroupsV1Dot2Contr
 use App\Http\Controllers\Api\V1Dot2\NewsroomController as NewsroomPublicController;
 use App\Http\Controllers\Api\V1Dot2\PlaceController as PlaceApiController;
 use App\Http\Controllers\Api\V1Dot2\PortfolioController as PortfolioApiController;
+use App\Http\Controllers\Api\V1Dot2\ProfileController as ProfilePageController;
 use App\Http\Controllers\Api\V1Dot2\PublicContentController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccessibilityController as SettingsAccessibilityController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccountController as SettingsAccountController;
@@ -459,6 +460,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         });
 
         Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->whereNumber('id');
+        Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+');
         Route::get('statuses/{id}/comments', [StatusCommentsController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/likes', [StatusLikesController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/shares', [StatusSharesController::class, 'index'])->whereNumber('id');
