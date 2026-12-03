@@ -128,7 +128,7 @@ class ApiV2Dot1Controller extends Controller
         $other = is_array($userSettings->other) ? $userSettings->other : [];
 
         return [
-            'reblogs_enabled' => (bool) data_get($other, 'enable_reblogs', false),
+            'reblogs_enabled' => UserSetting::reblogsEnabled($other),
             'photo_reblogs_only' => (bool) data_get($other, 'photo_reblogs_only', false),
         ];
     }
