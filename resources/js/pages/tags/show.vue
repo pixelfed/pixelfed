@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import ChoiceChips from '@/components/ChoiceChips.vue'
 import PostGridSkeleton from '@/components/PostGridSkeleton.vue'
 import PostViews from '@/components/PostViews.vue'
 import ViewSwitcher from '@/components/ViewSwitcher.vue'
@@ -10,7 +11,9 @@ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useTag, useTagFollow, useTagTimeline } from '@/composables/useTag'
 import { loginHereUrl } from '@/lib/auth'
+import type { Status } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
+import { plainText } from '@/utils/statuses'
 
 const props = defineProps<{
   name: string
@@ -19,14 +22,42 @@ const props = defineProps<{
 const { active } = useLayout()
 const sentinel = ref<HTMLElement | null>(null)
 
+type TagFilter = 'all' | 'photos' | 'text'
+
+const FILTERS: { value: TagFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'photos', label: 'Photos' },
+  { value: 'text', label: 'Text' },
+]
+const TEXT_TARGET = 12
+const TEXT_AUTO_PAGES = 5
+
+const filter = ref<TagFilter>('photos')
+const autoPages = ref(0)
+
 const tag = useTag(() => props.name)
-const timeline = useTagTimeline(() => props.name)
+const timeline = useTagTimeline(
+  () => props.name,
+  () => filter.value === 'photos',
+)
 const follow = useTagFollow()
 
-const posts = computed(() => timeline.data.value?.pages.flatMap((page) => page.data) ?? [])
+function isText(status: Status): boolean {
+  const post = status.reblog ?? status
+  return !post.media_attachments?.length && plainText(post) !== ''
+}
+
+const loaded = computed(() => timeline.data.value?.pages.flatMap((page) => page.data) ?? [])
+const posts = computed(() => (filter.value === 'text' ? loaded.value.filter(isText) : loaded.value))
 const cover = computed(() => {
-  const media = posts.value[0]?.media_attachments?.[0]
+  const media = loaded.value.find((status) => status.media_attachments?.length)?.media_attachments?.[0]
   return media ? media.preview_url || media.url : null
+})
+const emptyText = computed(() => {
+  if (filter.value === 'photos') {
+    return 'No photos with this hashtag yet.'
+  }
+  return filter.value === 'text' ? 'No text posts with this hashtag yet.' : 'No posts with this hashtag yet.'
 })
 const following = computed(() => !!tag.data.value?.following)
 const count = computed(() => tag.data.value?.count)
@@ -41,6 +72,26 @@ function toggleFollow() {
     follow.mutate(tag.data.value)
   }
 }
+
+watch([filter, () => props.name], () => {
+  autoPages.value = 0
+})
+
+watch(
+  () =>
+    filter.value === 'text' &&
+    posts.value.length < TEXT_TARGET &&
+    timeline.hasNextPage.value &&
+    !timeline.isFetching.value &&
+    autoPages.value < TEXT_AUTO_PAGES,
+  (more) => {
+    if (more) {
+      autoPages.value += 1
+      timeline.fetchNextPage()
+    }
+  },
+  { immediate: true },
+)
 
 useInfiniteScroll(sentinel, () => {
   if (timeline.hasNextPage.value && !timeline.isFetchingNextPage.value) {
@@ -108,11 +159,16 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
     </header>
 
     <div class="flex flex-col" :class="active === 'dock' ? 'gap-4' : ''">
-      <div class="flex items-center justify-end" :class="active === 'dock' ? '' : 'border-t border-line py-1'">
+      <div
+        class="flex flex-wrap items-center justify-between gap-3"
+        :class="active === 'dock' ? '' : 'border-t border-line py-1'"
+      >
+        <ChoiceChips v-if="!locked" v-model="filter" label="Show" :options="FILTERS" />
+        <span v-else />
         <ViewSwitcher :variant="active" />
       </div>
 
-      <PostGridSkeleton v-if="timeline.isPending.value" />
+      <PostGridSkeleton v-if="timeline.isPending.value || (posts.length === 0 && timeline.isFetchingNextPage.value)" />
 
       <p v-else-if="locked" class="py-10 text-center text-mute">
         <a :href="loginHereUrl()" class="font-semibold text-accent">Log in</a>
@@ -121,9 +177,11 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
 
       <p v-else-if="timeline.isError.value" class="py-10 text-center text-mute">Posts did not load.</p>
 
-      <p v-else-if="posts.length === 0" class="py-10 text-center text-mute">No posts with this hashtag yet.</p>
+      <p v-else-if="posts.length === 0" class="py-10 text-center text-mute">
+        {{ emptyText }}
+      </p>
 
-      <PostViews v-else :statuses="posts" />
+      <PostViews v-else :statuses="posts" :show-text="filter !== 'photos'" />
     </div>
 
     <div ref="sentinel" class="h-px" />

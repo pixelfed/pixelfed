@@ -32,10 +32,10 @@ export function useTag(name: MaybeRefOrGetter<string>) {
   })
 }
 
-export function useTagTimeline(name: MaybeRefOrGetter<string>) {
+export function useTagTimeline(name: MaybeRefOrGetter<string>, media: MaybeRefOrGetter<boolean> = true) {
   return useInfiniteQuery({
-    queryKey: computed(() => keys.timeline(`tag:${toValue(name)}`)),
-    queryFn: ({ pageParam }) => fetchTagTimeline(toValue(name), pageParam),
+    queryKey: computed(() => keys.timeline(`${toValue(media) ? 'tag' : 'tag-all'}:${toValue(name)}`)),
+    queryFn: ({ pageParam }) => fetchTagTimeline(toValue(name), pageParam, toValue(media)),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => keepPe(lastPage.next),
   })

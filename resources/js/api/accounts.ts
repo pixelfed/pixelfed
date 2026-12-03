@@ -3,7 +3,7 @@ import { getJson, postJson } from '@/lib/http'
 import { getPaginated, type Paginated } from '@/lib/pagination'
 import type { Account, ProfilePage, Relationship, Status } from '@/types/pixelfed'
 
-export type AccountFeed = 'posts' | 'shares'
+export type AccountFeed = 'posts' | 'all' | 'shares'
 
 export async function fetchSuggestedAccounts(): Promise<Account[]> {
   const page = await getPaginated<Account>('/api/v1.2/discover/accounts/popular')
@@ -27,7 +27,8 @@ export function fetchMutuals(id: string): Promise<Account[]> {
 }
 
 export function fetchAccountStatuses(id: string, feed: AccountFeed, maxId: string | null): Promise<Paginated<Status>> {
-  const filter = feed === 'shares' ? 'only_reposts=1' : 'only_media=1&exclude_replies=1'
+  const filter =
+    feed === 'shares' ? 'only_reposts=1' : feed === 'all' ? 'exclude_replies=1' : 'only_media=1&exclude_replies=1'
   const cursor = maxId ? `&max_id=${encodeURIComponent(maxId)}` : ''
   const base = appConfig.guest ? `/api/v1.2/public/accounts/${id}/statuses` : `/api/v1/accounts/${id}/statuses`
   return getPaginated<Status>(`${base}?_pe=1&${filter}&limit=21${cursor}`, {

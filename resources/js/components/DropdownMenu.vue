@@ -47,7 +47,11 @@ const menuStyle = computed(() => ({
 }))
 
 function items(): HTMLElement[] {
-  return Array.from(menu.value?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])
+  return Array.from(
+    menu.value?.querySelectorAll<HTMLElement>(
+      '[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled])',
+    ) ?? [],
+  )
 }
 
 function place() {

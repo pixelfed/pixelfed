@@ -13,6 +13,7 @@ const props = withDefaults(
     href?: string
     external?: boolean
     sub?: string
+    checked?: boolean | null
     disabled?: boolean
     keepOpen?: boolean
     divided?: boolean
@@ -24,6 +25,7 @@ const props = withDefaults(
     href: '',
     external: false,
     sub: '',
+    checked: null,
     disabled: false,
     keepOpen: false,
     divided: false,
@@ -45,7 +47,9 @@ const attrs = computed(() => {
   if (props.href) {
     return props.external ? { href: props.href, target: '_blank', rel: 'noopener noreferrer' } : { href: props.href }
   }
-  return { type: 'button', disabled: props.disabled }
+  return props.checked === null
+    ? { type: 'button', disabled: props.disabled }
+    : { type: 'button', disabled: props.disabled, 'aria-checked': props.checked }
 })
 
 function onClick(event: MouseEvent) {
@@ -65,7 +69,7 @@ function onClick(event: MouseEvent) {
   <component
     :is="tag"
     v-bind="attrs"
-    role="menuitem"
+    :role="checked === null ? 'menuitem' : 'menuitemcheckbox'"
     class="flex w-full shrink-0 items-center gap-3 text-left outline-none hover:bg-tile focus-visible:bg-tile disabled:opacity-40"
     :class="[
       isModal ? 'min-h-14 rounded-2xl px-4 text-[16px]' : 'min-h-12 rounded-xl px-3 text-[15px]',
@@ -82,5 +86,6 @@ function onClick(event: MouseEvent) {
     <span v-else class="min-w-0 flex-1 truncate">
       <slot />
     </span>
+    <AppIcon v-if="checked" name="checkmark" :size="20" class="shrink-0" />
   </component>
 </template>

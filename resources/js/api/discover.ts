@@ -9,8 +9,12 @@ export const RANGES: { value: DiscoverRange; label: string }[] = [
   { value: 'yearly', label: 'This year' },
 ]
 
-export function fetchTrending(range: DiscoverRange): Promise<Status[]> {
-  return getJson<Status[]>(`/api/v1.1/discover/posts/trending?range=${range}`)
+export type TrendingKind = 'photos' | 'text'
+
+export function fetchTrending(range: DiscoverRange, kind: TrendingKind = 'photos'): Promise<Status[]> {
+  return kind === 'text'
+    ? getJson<Status[]>(`/api/v1.2/discover/posts/trending/text?range=${range}`)
+    : getJson<Status[]>(`/api/v1.1/discover/posts/trending?range=${range}`)
 }
 
 export function search(query: string): Promise<SearchResults> {

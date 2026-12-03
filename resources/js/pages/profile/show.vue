@@ -14,6 +14,7 @@ import { useRelationship } from '@/composables/useFollow'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
+import { useTextPosts } from '@/composables/useTextPosts'
 import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
 import { remoteOrigin } from '@/utils/origin'
@@ -37,7 +38,9 @@ const account = computed(() => profile.data.value?.account)
 const origin = computed(() => remoteOrigin(account.value?.url))
 const accountId = computed(() => account.value?.id)
 const isSelf = computed(() => !!user.value && user.value.id === accountId.value)
-const feed = computed(() => (tab.value === 'shares' ? 'shares' : 'posts'))
+const textPosts = useTextPosts()
+const showText = computed(() => textPosts.showFor(accountId.value))
+const feed = computed(() => (tab.value === 'shares' ? 'shares' : showText.value ? 'all' : 'posts'))
 
 const relationship = useRelationship(
   accountId,
@@ -181,7 +184,13 @@ useInfiniteScroll(sentinel, () => {
           {{ tab === 'shares' ? 'No shares yet.' : 'No posts yet.' }}
         </p>
 
-        <PostGrid v-else :statuses="posts" :pinned="pinnedIds" :variant="active === 'dock' ? 'masonry' : 'square'" />
+        <PostGrid
+          v-else
+          :statuses="posts"
+          :pinned="pinnedIds"
+          :variant="active === 'dock' ? 'masonry' : 'square'"
+          :show-text="showText && tab === 'posts'"
+        />
 
         <p
           v-if="origin && tab === 'posts' && statuses.isSuccess.value && !statuses.hasNextPage.value"

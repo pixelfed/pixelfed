@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { RANGES, type DiscoverRange } from '@/api/discover'
+import { RANGES, type DiscoverRange, type TrendingKind } from '@/api/discover'
 import AccountCard from '@/components/AccountCard.vue'
 import AccountRow from '@/components/AccountRow.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import ChoiceChips from '@/components/ChoiceChips.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import PostCardDock from '@/components/PostCardDock.vue'
 import PostCardRail from '@/components/PostCardRail.vue'
@@ -15,6 +16,7 @@ import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
 import { useSuggestedAccounts } from '@/composables/useSuggestedAccounts'
 import { appConfig } from '@/lib/config'
+import { TRENDING_TEXT_PICKER } from '@/lib/features'
 import type { Status } from '@/types/pixelfed'
 import { pluralize } from '@/utils/format'
 
@@ -36,6 +38,12 @@ const text = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const query = ref(text.value.trim())
 const filter = ref<Filter>('all')
 const range = ref<DiscoverRange>('daily')
+const trendingKind = ref<TrendingKind>('photos')
+
+const TRENDING_KINDS: { value: TrendingKind; label: string }[] = [
+  { value: 'photos', label: 'Photos' },
+  { value: 'text', label: 'Text' },
+]
 
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -67,7 +75,9 @@ const popular = useSuggestedAccounts()
 const trending = useTrending(
   range,
   computed(() => !searching.value),
+  computed(() => (TRENDING_TEXT_PICKER ? trendingKind.value : 'photos')),
 )
+const trendingText = computed(() => TRENDING_TEXT_PICKER && trendingKind.value === 'text')
 
 const accounts = computed(() => results.data.value?.accounts ?? [])
 const hashtags = computed(() => results.data.value?.hashtags ?? [])
@@ -112,19 +122,25 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
       <section aria-label="Trending posts" class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
           <h2 class="font-display text-title">Trending</h2>
-          <div role="tablist" aria-label="Range" class="flex gap-6">
-            <button
-              v-for="option in RANGES"
-              :key="option.value"
-              type="button"
-              role="tab"
-              :aria-selected="range === option.value"
-              class="h-touch text-[15px]"
-              :class="range === option.value ? 'font-semibold' : 'font-medium text-mute'"
-              @click="range = option.value"
-            >
-              {{ option.label }}
-            </button>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <template v-if="TRENDING_TEXT_PICKER">
+              <ChoiceChips v-model="trendingKind" label="Post type" :options="TRENDING_KINDS" />
+              <span v-if="!isDock" aria-hidden="true" class="h-5 w-px bg-line" />
+            </template>
+            <div role="tablist" aria-label="Range" class="flex gap-6">
+              <button
+                v-for="option in RANGES"
+                :key="option.value"
+                type="button"
+                role="tab"
+                :aria-selected="range === option.value"
+                class="h-touch text-[15px]"
+                :class="range === option.value ? 'font-semibold' : 'font-medium text-mute'"
+                @click="range = option.value"
+              >
+                {{ option.label }}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -136,8 +152,16 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
           <span v-for="n in 6" :key="n" class="aspect-square rounded-md bg-tile" />
         </div>
         <p v-else-if="trending.isError.value" class="py-10 text-mute">Trending posts did not load.</p>
-        <p v-else-if="!trending.data.value?.length" class="py-10 text-mute">Nothing is trending yet.</p>
-        <PostGrid v-else :statuses="trending.data.value" :variant="isDock ? 'masonry' : 'square'" :feature="!isDock" />
+        <p v-else-if="!trending.data.value?.length" class="py-10 text-mute">
+          {{ trendingText ? 'No text posts are trending yet.' : 'Nothing is trending yet.' }}
+        </p>
+        <PostGrid
+          v-else
+          :statuses="trending.data.value"
+          :variant="isDock ? 'masonry' : 'square'"
+          :feature="!isDock && !trendingText"
+          :show-text="trendingText"
+        />
       </section>
     </template>
 

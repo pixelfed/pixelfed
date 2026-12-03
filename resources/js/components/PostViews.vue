@@ -6,9 +6,15 @@ import { useGridView } from '@/composables/useGridView'
 import { useLayout } from '@/composables/useLayout'
 import type { Status } from '@/types/pixelfed'
 
-defineProps<{
-  statuses: Status[]
-}>()
+withDefaults(
+  defineProps<{
+    statuses: Status[]
+    showText?: boolean
+  }>(),
+  {
+    showText: false,
+  },
+)
 
 const { active } = useLayout()
 const { view } = useGridView()
@@ -23,5 +29,5 @@ const { view } = useGridView()
     <PostCardRail v-for="status in statuses" :key="status.id" :status="status" :siblings="statuses" />
   </div>
 
-  <PostGrid v-else :statuses="statuses" :variant="view === 'masonry' ? 'masonry' : 'square'" />
+  <PostGrid v-else :statuses="statuses" :variant="view === 'masonry' ? 'masonry' : 'square'" :show-text="showText" />
 </template>

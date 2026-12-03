@@ -1,12 +1,18 @@
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
-import { fetchTrending, search, type DiscoverRange } from '@/api/discover'
+import { fetchTrending, search, type DiscoverRange, type TrendingKind } from '@/api/discover'
 import { keys } from '@/api/keys'
 
-export function useTrending(range: MaybeRefOrGetter<DiscoverRange>, enabled: MaybeRefOrGetter<boolean> = true) {
+export function useTrending(
+  range: MaybeRefOrGetter<DiscoverRange>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+  kind: MaybeRefOrGetter<TrendingKind> = 'photos',
+) {
   return useQuery({
-    queryKey: computed(() => keys.discover(toValue(range))),
-    queryFn: () => fetchTrending(toValue(range)),
+    queryKey: computed(() =>
+      toValue(kind) === 'text' ? [...keys.discover(toValue(range)), 'text'] : keys.discover(toValue(range)),
+    ),
+    queryFn: () => fetchTrending(toValue(range), toValue(kind)),
     staleTime: 5 * 60_000,
     enabled: computed(() => toValue(enabled)),
   })
