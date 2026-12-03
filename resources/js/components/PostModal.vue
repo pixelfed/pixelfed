@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
+import ConversationView from '@/components/ConversationView.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import PostDetail from '@/components/PostDetail.vue'
 import { openModalCount } from '@/composables/useModalStack'
@@ -27,6 +28,12 @@ const viewport = ref({ width: window.innerWidth, height: window.innerHeight })
 const measured = ref<Record<string, number>>({})
 
 const media = computed(() => status.data.value?.media_attachments?.[0])
+const conversation = computed(() => {
+  const value = status.data.value
+  const post = value ? (value.reblog ?? value) : null
+  return post && !post.media_attachments?.length ? post : null
+})
+const panel = ref<HTMLElement | null>(null)
 const aspect = computed(() => (media.value && measured.value[media.value.id]) || aspectFor(media.value))
 
 function hasDimensions(item: MediaAttachment): boolean {
@@ -130,6 +137,15 @@ onBeforeUnmount(() => {
     </template>
 
     <div
+      v-if="conversation"
+      ref="panel"
+      class="max-h-[calc(100dvh-96px)] w-[680px] max-w-full overflow-y-auto rounded-2xl bg-surface px-6 py-7 sm:px-10"
+    >
+      <ConversationView :key="conversation.id" :status="conversation" :scroll-root="panel" />
+    </div>
+
+    <div
+      v-else
       class="max-w-full overflow-hidden rounded-2xl bg-surface transition-[width,height] duration-200 ease-out motion-reduce:transition-none"
       :style="size"
     >

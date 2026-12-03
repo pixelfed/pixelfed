@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
-import CommentItem from '@/components/CommentItem.vue'
+import CommentList from '@/components/CommentList.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
+import { provideCommentThreads } from '@/composables/useCommentThreads'
+import { useReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
-import { useReply, useStatusContext } from '@/composables/useStatus'
-import { loginHereUrl, requireSignIn } from '@/lib/auth'
-import { getErrorMessage } from '@/lib/http'
+import { loginHereUrl } from '@/lib/auth'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
 import { placeRoute } from '@/utils/statuses'
@@ -28,57 +28,26 @@ const props = withDefaults(
 )
 
 const { user } = useSession()
-const context = useStatusContext(() => props.status.id)
-const reply = useReply(() => props.status.id)
+const threads = provideCommentThreads()
+const commentsOff = computed(() => !!props.status.comments_disabled)
+const {
+  text,
+  target,
+  input,
+  error,
+  pending,
+  focus: focusComposer,
+  submit,
+} = useReplyForm(() => props.status.id, threads, commentsOff)
 
-const text = ref('')
-const target = ref<Status | null>(null)
-const input = ref<HTMLInputElement | null>(null)
+const scroller = ref<HTMLElement | null>(null)
 
 const profile = computed(() => ({ name: 'profile', params: { username: props.status.account.acct } }))
 const place = computed(() =>
   props.status.place ? [props.status.place.name, props.status.place.country].filter(Boolean).join(', ') : '',
 )
 const placeLink = computed(() => placeRoute(props.status.place))
-const descendants = computed(() => context.data.value?.descendants ?? [])
-const comments = computed(() => descendants.value.filter((item) => item.in_reply_to_id === props.status.id))
 const isSelf = computed(() => user.value?.id === props.status.account.id)
-const error = computed(() => (reply.error.value ? getErrorMessage(reply.error.value) : ''))
-
-function repliesTo(id: string): Status[] {
-  return descendants.value.filter((item) => item.in_reply_to_id === id)
-}
-
-async function focusComposer(comment: Status | null = null) {
-  if (!requireSignIn()) {
-    return
-  }
-  target.value = comment
-  await nextTick()
-  input.value?.focus()
-}
-
-async function submit() {
-  const body = text.value.trim()
-  if (!body || reply.isPending.value) {
-    return
-  }
-  const result = await reply
-    .mutateAsync({ parentId: target.value?.id ?? props.status.id, text: body })
-    .catch(() => null)
-  if (result) {
-    text.value = ''
-    target.value = null
-  }
-}
-
-watch(
-  () => props.status.id,
-  () => {
-    text.value = ''
-    target.value = null
-  },
-)
 
 defineExpose({ focusComposer })
 </script>
@@ -108,7 +77,11 @@ defineExpose({ focusComposer })
         <PostMenu :status="status" />
       </header>
 
-      <div class="flex min-h-0 flex-1 flex-col gap-5 py-4" :class="variant === 'split' ? 'overflow-y-auto px-4' : ''">
+      <div
+        ref="scroller"
+        class="flex min-h-0 flex-1 flex-col gap-5 py-4"
+        :class="variant === 'split' ? 'overflow-y-auto px-4' : ''"
+      >
         <div v-if="status.content || status.content_text" class="flex items-start gap-3">
           <Avatar :src="status.account.avatar" :name="status.account.username" :size="32" />
           <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -129,16 +102,10 @@ defineExpose({ focusComposer })
           </div>
         </div>
 
-        <p v-if="context.isPending.value" class="text-mute">Loading comments.</p>
-        <p v-else-if="context.isError.value" class="text-mute">Comments did not load.</p>
-        <p v-else-if="!comments.length" class="text-mute"></p>
-
-        <CommentItem
-          v-for="comment in comments"
-          :key="comment.id"
-          :comment="comment"
-          :replies="repliesTo(comment.id)"
+        <CommentList
+          :status="status"
           :can-interact="!!user"
+          :scroll-root="variant === 'split' ? scroller : null"
           @reply="focusComposer"
         />
       </div>
@@ -154,8 +121,16 @@ defineExpose({ focusComposer })
         </p>
       </div>
 
+      <p
+        v-if="commentsOff"
+        class="flex h-[60px] shrink-0 items-center border-t border-line text-[15px] text-mute"
+        :class="variant === 'split' ? 'px-4' : ''"
+      >
+        Comments are turned off.
+      </p>
+
       <form
-        v-if="user"
+        v-else-if="user"
         class="flex shrink-0 flex-col border-t border-line"
         :class="variant === 'split' ? 'pr-2 pl-4' : ''"
         @submit.prevent="submit"
@@ -185,7 +160,7 @@ defineExpose({ focusComposer })
           <button
             type="submit"
             class="min-h-touch px-2 text-small font-semibold text-accent disabled:text-mute"
-            :disabled="!text.trim() || reply.isPending.value"
+            :disabled="!text.trim() || pending"
           >
             Post
           </button>

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
-import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
+import SharedBy from '@/components/SharedBy.vue'
 import { usePostModal } from '@/composables/usePostModal'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
@@ -36,10 +36,7 @@ const replies = computed(() => post.value.reply_count ?? 0)
 
 <template>
   <article class="flex flex-col border-b border-line pt-3 pb-5">
-    <p v-if="status.reblog" class="flex items-center gap-1.5 pt-1 text-caption text-mute">
-      <AppIcon name="sync" :size="14" />
-      Shared by {{ status.account.acct }}
-    </p>
+    <SharedBy v-if="status.reblog" :status="status" class="pt-1" />
 
     <header class="flex h-14 items-center gap-2.5">
       <RouterLink :to="profile" :aria-label="post.account.acct">
@@ -72,6 +69,7 @@ const replies = computed(() => post.value.reply_count ?? 0)
       :mentions="post.mentions"
       :tags="post.tags"
       :max-lines="2"
+      less-label="less"
       class="mt-1"
     >
       <template #prefix>
