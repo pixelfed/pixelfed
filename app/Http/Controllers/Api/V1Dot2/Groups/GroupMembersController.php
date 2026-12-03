@@ -19,8 +19,10 @@ class GroupMembersController extends GroupsApiController
 {
     public function index(Request $request, $id): JsonResponse
     {
-        $user = $this->viewer($request);
-        $group = $this->readable($id, $user);
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
+
+        abort_unless($this->canSeeMembers($group, $user), 403, $user ? 'The admins keep the member list private.' : 'Log in to see who is in this group.');
 
         $this->validatePage($request, [
             'role' => 'sometimes|in:all,staff,admin,moderator',

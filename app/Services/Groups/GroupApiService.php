@@ -98,6 +98,8 @@ class GroupApiService
                 'member_count' => $group->members()->whereJoinRequest(false)->count(),
                 'discoverable' => (bool) $group->discoverable,
                 'sensitive' => (bool) $group->is_nsfw,
+                'signed_in_only' => self::signedInOnly($group),
+                'members_hidden' => self::membersHidden($group),
                 'founder_id' => $group->profile_id ? (string) $group->profile_id : null,
                 'created_at' => $group->created_at?->toAtomString(),
                 'last_active_at' => $group->last_active_at?->toAtomString(),
@@ -122,6 +124,20 @@ class GroupApiService
         }
 
         return $res;
+    }
+
+    public static function signedInOnly(Group $group): bool
+    {
+        $metadata = is_array($group->metadata) ? $group->metadata : [];
+
+        return ! $group->is_private && (bool) ($metadata['signed_in_only'] ?? false);
+    }
+
+    public static function membersHidden(Group $group): bool
+    {
+        $metadata = is_array($group->metadata) ? $group->metadata : [];
+
+        return (bool) ($metadata['hide_members'] ?? false);
     }
 
     public static function groups(iterable $ids, ?int $pid): array

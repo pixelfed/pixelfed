@@ -29,8 +29,8 @@ class GroupPostsController extends GroupsApiController
 
     public function index(Request $request, $id): JsonResponse
     {
-        $user = $this->viewer($request);
-        $group = $this->readable($id, $user);
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
         $this->validatePage($request);
 
         $filtered = $this->filtered($user);
@@ -41,13 +41,13 @@ class GroupPostsController extends GroupsApiController
             ->orderByDesc('id')
             ->cursorPaginate($this->limit($request, 10));
 
-        return $this->respond(GroupApiService::posts($page->items(), (int) $user->profile_id), $this->cursor($page));
+        return $this->respond(GroupApiService::posts($page->items(), $user ? (int) $user->profile_id : null), $this->cursor($page));
     }
 
     public function media(Request $request, $id): JsonResponse
     {
-        $user = $this->viewer($request);
-        $group = $this->readable($id, $user);
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
         $this->validatePage($request);
 
         $filtered = $this->filtered($user);
@@ -58,13 +58,13 @@ class GroupPostsController extends GroupsApiController
             ->orderByDesc('id')
             ->cursorPaginate($this->limit($request, 24));
 
-        return $this->respond(GroupApiService::posts($page->items(), (int) $user->profile_id), $this->cursor($page));
+        return $this->respond(GroupApiService::posts($page->items(), $user ? (int) $user->profile_id : null), $this->cursor($page));
     }
 
     public function topic(Request $request, $id, $tag): JsonResponse
     {
-        $user = $this->viewer($request);
-        $group = $this->readable($id, $user);
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
         $this->validatePage($request);
 
         $hashtag = GroupHashtag::whereName($tag)->whereBanned(false)->first();
@@ -85,16 +85,16 @@ class GroupPostsController extends GroupsApiController
             ->orderByDesc('id')
             ->cursorPaginate($this->limit($request, 10));
 
-        return $this->respond(GroupApiService::posts($page->items(), (int) $user->profile_id), $this->cursor($page));
+        return $this->respond(GroupApiService::posts($page->items(), $user ? (int) $user->profile_id : null), $this->cursor($page));
     }
 
     public function show(Request $request, $id, $postId): JsonResponse
     {
-        $user = $this->viewer($request);
-        $group = $this->readable($id, $user);
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
 
         $post = $this->findPost($group, $postId);
-        $res = GroupApiService::posts([$post], (int) $user->profile_id, true)[0] ?? null;
+        $res = GroupApiService::posts([$post], $user ? (int) $user->profile_id : null, true)[0] ?? null;
 
         abort_unless($res, 404, 'Record not found');
 

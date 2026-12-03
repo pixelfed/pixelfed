@@ -54,12 +54,11 @@ full argument and option list.
 
 ## Dev
 
-| Command                 | Description                                             |
-| ----------------------- | ------------------------------------------------------- |
-| `i18n:export`           | Build and export the JS localization files.             |
-| `localization:generate` | Generate JSON files for all available localizations.    |
-| `seed:devusers`         | Seed dev users (admin + regular) with random passwords. |
-| `seed:follows`          | Seed follow relationships for testing.                  |
+| Command         | Description                                                 |
+| --------------- | ----------------------------------------------------------- |
+| `i18n:export`   | Build the available locales manifest (`lang/locales.json`). |
+| `seed:devusers` | Seed dev users (admin + regular) with random passwords.     |
+| `seed:follows`  | Seed follow relationships for testing.                      |
 
 ## FixBugs
 

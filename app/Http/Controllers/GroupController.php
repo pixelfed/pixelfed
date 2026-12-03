@@ -32,13 +32,16 @@ class GroupController extends GroupFederationController
 {
     public function __construct()
     {
-        $this->middleware('auth');
+        $this->middleware('auth')->except(['index', 'show', 'showStatus']);
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         abort_unless(config_cache('groups.enabled'), 404);
-        abort_if(! $request->user(), 404);
+
+        if (! $request->user() && ! $request->is('groups', 'groups/discover')) {
+            return redirect()->guest('/login');
+        }
 
         return view('webui');
     }
@@ -53,12 +56,13 @@ class GroupController extends GroupFederationController
         }
 
         if ($request->wantsJson()) {
+            abort_unless($request->user(), 401);
             abort_if(! $group->local || ! $group->activitypub || $group->local_only, 404);
 
             return $this->showGroupObject($group);
         }
 
-        return view('webui');
+        return view('webui', ['meta' => WebUiMeta::group($group)]);
     }
 
     public function showStatus(Request $request, $gid, $sid)
@@ -70,11 +74,9 @@ class GroupController extends GroupFederationController
             return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
-        abort_if(! $request->user(), 404);
-
         GroupPost::whereGroupId($gid)->findOrFail($sid);
 
-        return view('webui');
+        return view('webui', ['meta' => WebUiMeta::group($group)]);
     }
 
     public function getGroup(Request $request, $id): JsonResponse

@@ -9,6 +9,7 @@ use App\Models\GroupPost;
 use App\Models\GroupPostHashtag;
 use App\Services\Groups\GroupPostService;
 use App\Services\Groups\GroupsLikeService;
+use App\Services\WebUiMeta;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ class GroupsTopicController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('auth');
+        $this->middleware('auth')->except('showTopicFeed');
     }
 
     public function groupTopics(Request $request): JsonResponse
@@ -118,10 +119,9 @@ class GroupsTopicController extends Controller
     public function showTopicFeed(Request $request, $gid, $tag): View
     {
         abort_unless(config_cache('groups.enabled'), 404);
-        abort_if(! $request->user(), 404);
 
-        Group::whereNull('status')->findOrFail($gid);
+        $group = Group::whereNull('status')->findOrFail($gid);
 
-        return view('webui');
+        return view('webui', ['meta' => WebUiMeta::group($group)]);
     }
 }

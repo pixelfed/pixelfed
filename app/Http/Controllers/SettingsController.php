@@ -2,12 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Settings\ExportSettings;
-use App\Http\Controllers\Settings\HomeSettings;
-use App\Http\Controllers\Settings\LabsSettings;
-use App\Http\Controllers\Settings\PrivacySettings;
-use App\Http\Controllers\Settings\RelationshipSettings;
-use App\Http\Controllers\Settings\SecuritySettings;
 use App\Jobs\DeletePipeline\DeleteAccountPipeline;
 use App\Jobs\MediaPipeline\MediaSyncLicensePipeline;
 use App\Models\OauthClient;
@@ -27,13 +21,6 @@ use Illuminate\Support\Str;
 
 class SettingsController extends Controller
 {
-    use ExportSettings,
-        HomeSettings,
-        LabsSettings,
-        PrivacySettings,
-        RelationshipSettings,
-        SecuritySettings;
-
     public function __construct()
     {
         $this->middleware('auth');
@@ -259,11 +246,13 @@ class SettingsController extends Controller
                 'photo_reblogs_only' => false,
             ];
         } else {
-            $userSettings = array_merge([
-                'enable_reblogs' => false,
-                'photo_reblogs_only' => false,
-            ],
-                $userSettings->other);
+            $userSettings = array_merge(
+                [
+                    'enable_reblogs' => false,
+                    'photo_reblogs_only' => false,
+                ],
+                $userSettings->other
+            );
         }
 
         return view('settings.timeline', ['top' => $top, 'replies' => $replies, 'userSettings' => $userSettings]);

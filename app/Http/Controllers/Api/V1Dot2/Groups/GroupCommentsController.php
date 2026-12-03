@@ -19,8 +19,8 @@ class GroupCommentsController extends GroupsApiController
 
     public function index(Request $request, $id, $postId): JsonResponse
     {
-        $user = $this->viewer($request);
-        $group = $this->readable($id, $user);
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
         $post = $this->findPost($group, $postId);
 
         $this->validatePage($request, [
@@ -41,7 +41,7 @@ class GroupCommentsController extends GroupsApiController
             ->orderBy('id')
             ->cursorPaginate($this->limit($request, 20));
 
-        return $this->respond(GroupApiService::comments($page->items(), (int) $user->profile_id), $this->cursor($page));
+        return $this->respond(GroupApiService::comments($page->items(), $user ? (int) $user->profile_id : null), $this->cursor($page));
     }
 
     public function store(Request $request, $id, $postId): JsonResponse

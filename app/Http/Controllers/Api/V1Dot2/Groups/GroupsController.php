@@ -23,13 +23,13 @@ class GroupsController extends GroupsApiController
 
     public function config(Request $request): JsonResponse
     {
-        $user = $this->viewer($request);
-        $owned = Group::whereProfileId($user->profile_id)->whereNull('status')->count();
+        $user = $this->optionalViewer($request);
+        $owned = $user ? Group::whereProfileId($user->profile_id)->whereNull('status')->count() : 0;
 
         return response()->json([
-            'can_create' => GroupService::canCreate($user, $owned),
+            'can_create' => $user ? GroupService::canCreate($user, $owned) : false,
             'limits' => [
-                'groups' => $user->is_admin ? null : GroupService::createMax(),
+                'groups' => $user?->is_admin ? null : GroupService::createMax(),
                 'members' => GroupService::memberMax() ?: null,
                 'owned' => $owned,
                 'name' => self::NAME_LENGTH,
@@ -67,7 +67,7 @@ class GroupsController extends GroupsApiController
 
     public function discover(Request $request): JsonResponse
     {
-        $user = $this->viewer($request);
+        $user = $this->optionalViewer($request);
         $this->validatePage($request, [
             'category' => 'sometimes|nullable|integer|min:1',
             'sort' => 'sometimes|in:popular,new',
@@ -91,7 +91,7 @@ class GroupsController extends GroupsApiController
         $ids = $query->forPage($page, $limit + 1)->pluck('id');
 
         return $this->respond(
-            GroupApiService::groups($ids->take($limit), (int) $user->profile_id),
+            GroupApiService::groups($ids->take($limit), $user ? (int) $user->profile_id : null),
             $ids->count() > $limit ? (string) ($page + 1) : null
         );
     }
@@ -197,22 +197,24 @@ class GroupsController extends GroupsApiController
 
     public function show(Request $request, $id): JsonResponse
     {
-        $user = $this->viewer($request);
-        $group = $this->viewable($id, $user);
-        $pid = (int) $user->profile_id;
+        $user = $this->optionalViewer($request);
+        $group = $this->visibleTo($id, $user);
+        $pid = $user ? (int) $user->profile_id : null;
 
         $res = GroupApiService::group($group->id, $pid);
         abort_unless($res, 404, 'Record not found');
 
-        $res['members_preview'] = GroupApiService::memberPreview($group->id, $pid);
+        $res['members_preview'] = $pid && $this->canSeeMembers($group, $user)
+            ? GroupApiService::memberPreview($group->id, $pid)
+            : null;
 
         return response()->json($res);
     }
 
     public function topics(Request $request, $id): JsonResponse
     {
-        $user = $this->viewer($request);
-        $group = $this->readable($id, $user);
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
 
         return response()->json(GroupApiService::topics($group->id));
     }

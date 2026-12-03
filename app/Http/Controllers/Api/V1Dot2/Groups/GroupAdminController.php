@@ -79,6 +79,8 @@ class GroupAdminController extends GroupsApiController
             'header' => 'sometimes|nullable|image|mimes:jpeg,png,webp|max:'.(int) config('pixelfed.max_photo_size'),
             'remove_avatar' => 'sometimes|boolean',
             'remove_header' => 'sometimes|boolean',
+            'signed_in_only' => 'sometimes|boolean',
+            'hide_members' => 'sometimes|boolean',
         ]);
 
         $changed = [];
@@ -141,6 +143,13 @@ class GroupAdminController extends GroupsApiController
         }
 
         $metadata = is_array($group->metadata) ? $group->metadata : [];
+
+        foreach (['signed_in_only', 'hide_members'] as $flag) {
+            if ($request->has($flag) && (bool) ($metadata[$flag] ?? false) !== $request->boolean($flag)) {
+                $metadata[$flag] = $request->boolean($flag);
+                $changed[] = $flag === 'signed_in_only' ? 'visibility' : 'members';
+            }
+        }
 
         foreach (['avatar', 'header'] as $kind) {
             $file = $request->file($kind);

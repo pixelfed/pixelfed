@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Group;
 use App\Models\Hashtag;
 use App\Models\Newsroom;
+use App\Models\Place;
 use App\Models\Profile;
+use App\Services\Groups\GroupApiService;
 use App\Support\PageMeta;
 use Illuminate\Support\Str;
 
@@ -239,6 +242,27 @@ class WebUiMeta
             description: $public ? 'See '.number_format($count).' '.Str::plural('post', $count).' tagged #'.$name.' on '.self::siteName().'.' : null,
             canonical: url('/tags/'.rawurlencode($name)),
             robots: $public ? null : 'noindex',
+        );
+    }
+
+    public static function group(Group $group): PageMeta
+    {
+        $data = GroupApiService::group($group->id) ?? [];
+        $name = self::text($data['name'] ?? $group->name) ?: 'Group';
+        $description = self::text($data['description'] ?? null);
+        $open = ! $group->is_private && ! GroupApiService::signedInOnly($group);
+        $image = $group->is_nsfw ? null : (($data['header'] ?? null) ?: ($data['avatar'] ?? null));
+        $image = is_string($image) && $image !== '' ? $image : null;
+
+        return new PageMeta(
+            title: self::title($name),
+            siteName: self::siteName(),
+            ogTitle: $name,
+            description: $description !== '' ? Str::limit($description, 200) : null,
+            canonical: url('/groups/'.$group->id),
+            image: $image,
+            card: $image && ! empty($data['header']) ? 'summary_large_image' : 'summary',
+            robots: $open && $group->discoverable ? null : 'noindex',
         );
     }
 

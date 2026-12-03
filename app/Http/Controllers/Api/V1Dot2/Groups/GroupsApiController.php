@@ -8,10 +8,12 @@ use App\Models\GroupPost;
 use App\Models\User;
 use App\Services\Groups\GroupApiService;
 use App\Services\GroupService;
+use App\Services\PublicContentService;
 use App\Services\UserFilterService;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 abstract class GroupsApiController extends Controller
 {
@@ -28,6 +30,57 @@ abstract class GroupsApiController extends Controller
         }
 
         return $user;
+    }
+
+    protected function optionalViewer(Request $request): ?User
+    {
+        abort_unless(config_cache('groups.enabled'), 404);
+
+        $user = $request->user() ?? Auth::guard('api')->user();
+
+        if (! $user instanceof User || ! $user->profile_id || $user->status) {
+            abort_if(PublicContentService::restricted(), 403, 'This server requires an account');
+
+            return null;
+        }
+
+        if ($user->token() && ! $user->tokenCan('read')) {
+            abort(403, 'Missing required scope: read');
+        }
+
+        return $user;
+    }
+
+    protected function visibleTo(int|string $id, ?User $user): Group
+    {
+        return $user ? $this->viewable($id, $user) : $this->findGroup($id);
+    }
+
+    protected function readableBy(int|string $id, ?User $user): Group
+    {
+        if ($user) {
+            return $this->readable($id, $user);
+        }
+
+        $group = $this->findGroup($id);
+
+        abort_if((bool) $group->is_private, 403, 'Join this group to see what members share.');
+        abort_if(GroupApiService::signedInOnly($group), 403, 'Log in to see this group.');
+
+        return $group;
+    }
+
+    protected function canSeeMembers(Group $group, ?User $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if (! GroupApiService::membersHidden($group)) {
+            return true;
+        }
+
+        return $this->canModerate($group, $user);
     }
 
     protected function findGroup($id): Group
@@ -111,9 +164,12 @@ abstract class GroupsApiController extends Controller
         return (int) $request->input('limit', $default);
     }
 
-    protected function filtered(User $user): array
+    /**
+     * @return array<int, mixed>
+     */
+    protected function filtered(?User $user): array
     {
-        return UserFilterService::filters($user->profile_id);
+        return $user ? UserFilterService::filters((int) $user->profile_id) : [];
     }
 
     protected function respond(array $data, ?string $next): JsonResponse
