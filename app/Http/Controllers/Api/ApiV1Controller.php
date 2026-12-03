@@ -2928,7 +2928,7 @@ class ApiV1Controller extends Controller
 
         $includeReblogs = $request->filled('include_reblogs')
             ? $request->boolean('include_reblogs')
-            : (bool) data_get($other, 'enable_reblogs', false);
+            : UserSetting::reblogsEnabled($other);
 
         // "Photo reblogs only"
         $photosReblogsOnly = $request->filled('photos_reblogs_only')
@@ -3173,7 +3173,9 @@ class ApiV1Controller extends Controller
         }
 
         $headers = [];
-        $baseUrl = config('app.url').'/api/v1/timelines/home?limit='.$limit.'&'.($napi ? '_pe=1&' : '');
+        $baseUrl = config('app.url').'/api/v1/timelines/home?limit='.$limit.'&'.($napi ? '_pe=1&' : '')
+            .($request->filled('include_reblogs') ? 'include_reblogs='.($includeReblogs ? '1' : '0').'&' : '')
+            .($request->filled('photos_reblogs_only') ? 'photos_reblogs_only='.($photosReblogsOnly ? '1' : '0').'&' : '');
 
         if ($res->isNotEmpty()) {
             // The feed is ranked by created_at, so the next/prev cursors have to
