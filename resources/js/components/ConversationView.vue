@@ -144,7 +144,7 @@ async function copyLink() {
           :tags="status.tags"
           class="text-body-lg"
         />
-        <CommentMedia :status="status" :height="300" :bleed="false" />
+        <CommentMedia :status="status" :height="300" />
       </ContentWarning>
     </div>
 

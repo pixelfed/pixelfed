@@ -147,7 +147,7 @@ function jumpToParent(event: MouseEvent) {
               <RouterLink :to="profile" class="font-semibold">{{ comment.account.acct }}</RouterLink>
             </template>
           </RichText>
-          <CommentMedia :status="comment" :height="nested ? 140 : 180" />
+          <CommentMedia :status="comment" :height="nested ? 140 : 180" :bleed="canInteract ? (nested ? 42 : 44) : 0" />
         </ContentWarning>
 
         <div class="flex flex-wrap items-center gap-x-3.5 text-caption text-mute">

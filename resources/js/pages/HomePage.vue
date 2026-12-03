@@ -4,13 +4,19 @@ import { useRoute, useRouter } from 'vue-router'
 import type { FeedType } from '@/api/timelines'
 import AnnouncementBanner from '@/components/AnnouncementBanner.vue'
 import FeedSwitcher from '@/components/FeedSwitcher.vue'
+import FollowedTagsModal from '@/components/FollowedTagsModal.vue'
+import HashtagStrip from '@/components/HashtagStrip.vue'
 import PostCardDock from '@/components/PostCardDock.vue'
 import PostCardRail from '@/components/PostCardRail.vue'
+import PostGrid from '@/components/PostGrid.vue'
+import PostGridSkeleton from '@/components/PostGridSkeleton.vue'
 import PostSkeleton from '@/components/PostSkeleton.vue'
 import StoryCards from '@/components/StoryCards.vue'
 import StoryRail from '@/components/StoryRail.vue'
 import Suggestions from '@/components/Suggestions.vue'
 import { useFeed } from '@/composables/useFeed'
+import { useFeedSettings } from '@/composables/useFeedSettings'
+import { useFollowedTags } from '@/composables/useFollowedTags'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -23,23 +29,51 @@ const FEED_QUERY: Record<string, FeedType> = {
   home: 'home',
   local: 'local',
   network: 'public',
+  hashtags: 'tags',
 }
 
 const route = useRoute()
 const router = useRouter()
 const { active } = useLayout()
-const { feed, setFeed } = useFeed()
+const { feed, tag, setFeed, setTag } = useFeed()
+const { settings } = useFeedSettings()
 
 const requested = typeof route.query.feed === 'string' ? FEED_QUERY[route.query.feed] : undefined
 if (requested) {
-  setFeed(requested)
+  setFeed(requested, requested === 'tags' && typeof route.query.tag === 'string' ? route.query.tag : undefined)
 }
-if (route.query.feed !== undefined) {
-  router.replace({ query: { ...route.query, feed: undefined } })
+if (route.query.feed !== undefined || route.query.tag !== undefined) {
+  router.replace({ query: { ...route.query, feed: undefined, tag: undefined } })
 }
 
+const onTags = computed(() => feed.value === 'tags')
+const { query: tagQuery, tags: followed } = useFollowedTags(onTags)
+const showAllTags = ref(false)
+
+const tagNames = computed(() => followed.value.map((item) => item.name))
+const activeTag = computed<string | null>(() => {
+  if (!onTags.value) {
+    return null
+  }
+  const names = tagNames.value
+  const stored = tag.value
+  if (stored && (names.includes(stored) || tagQuery.hasNextPage.value)) {
+    return stored
+  }
+  return names[0] ?? null
+})
+const stripTags = computed(() => {
+  const name = activeTag.value
+  return name && !tagNames.value.includes(name) ? [name, ...tagNames.value] : tagNames.value
+})
+const tagsLoading = computed(() => onTags.value && tagQuery.isPending.value)
+const noTags = computed(
+  () => onTags.value && !tagQuery.isPending.value && !tagQuery.isError.value && !tagNames.value.length,
+)
+const tagsFailed = computed(() => onTags.value && tagQuery.isError.value && !tagNames.value.length)
+
 const { config } = useSiteConfig()
-const timeline = useTimeline(feed)
+const timeline = useTimeline(feed, activeTag)
 const stories = useStoryViewerState()
 const storyComposer = useStoryComposerState()
 
@@ -47,7 +81,18 @@ const sentinel = ref<HTMLElement | null>(null)
 
 const posts = computed(() => uniqueStatuses(timeline.data.value?.pages.flatMap((page) => page.data) ?? []))
 const isDock = computed(() => active.value === 'dock')
-const showStories = computed(() => feed.value === 'home' && config.value?.features?.stories === true)
+const showStories = computed(
+  () => feed.value === 'home' && settings.value.stories && config.value?.features?.stories === true,
+)
+const density = computed(() => settings.value.density)
+const compact = computed(() => density.value === 'compact')
+const loading = computed(() => tagsLoading.value || (!noTags.value && !tagsFailed.value && timeline.isPending.value))
+const emptyLabel = computed(() => (activeTag.value ? `No posts with #${activeTag.value} yet.` : 'No posts yet.'))
+
+function pickTag(name: string) {
+  setTag(name)
+  window.scrollTo({ top: 0 })
+}
 
 useInfiniteScroll(sentinel, () => {
   if (timeline.hasNextPage.value && !timeline.isFetchingNextPage.value) {
@@ -57,19 +102,41 @@ useInfiniteScroll(sentinel, () => {
 </script>
 
 <template>
-  <div v-if="isDock" class="flex flex-col gap-12">
+  <div v-if="isDock" class="flex flex-col" :class="compact ? 'gap-10' : 'gap-12'">
     <AnnouncementBanner variant="dock" />
     <StoryCards v-if="showStories" @open="stories.open" @create="storyComposer.open" />
 
-    <div v-if="timeline.isPending.value" class="flex flex-col gap-16">
-      <PostSkeleton v-for="n in 2" :key="n" variant="dock" />
-    </div>
+    <HashtagStrip
+      v-if="onTags && !noTags && !tagsFailed"
+      :tags="stripTags"
+      :active="activeTag"
+      :loading="tagsLoading"
+      panel="feed-panel"
+      class="-mb-6"
+      @select="pickTag"
+      @all="showAllTags = true"
+    />
 
-    <div v-else class="flex flex-col gap-16">
-      <template v-for="(status, index) in posts" :key="status.id">
-        <PostCardDock :status="status" :siblings="posts" />
-        <Suggestions v-if="index === 1" variant="card" :limit="3" />
-      </template>
+    <template v-if="loading">
+      <PostGridSkeleton v-if="density === 'grid'" :count="9" />
+      <div v-else class="flex flex-col gap-16">
+        <PostSkeleton v-for="n in 2" :key="n" variant="dock" />
+      </div>
+    </template>
+
+    <div
+      v-else-if="!noTags && !tagsFailed"
+      id="feed-panel"
+      :role="onTags ? 'tabpanel' : undefined"
+      :aria-label="activeTag ? `#${activeTag}` : undefined"
+    >
+      <PostGrid v-if="density === 'grid'" :statuses="posts" />
+      <div v-else class="flex flex-col" :class="compact ? 'gap-10' : 'gap-16'">
+        <template v-for="(status, index) in posts" :key="status.id">
+          <PostCardDock :status="status" :siblings="posts" :compact="compact" />
+          <Suggestions v-if="index === 1 && !onTags" variant="card" :limit="3" />
+        </template>
+      </div>
     </div>
   </div>
 
@@ -82,14 +149,64 @@ useInfiniteScroll(sentinel, () => {
 
     <StoryRail v-if="showStories" @open="stories.open" @create="storyComposer.open" />
 
-    <template v-if="timeline.isPending.value">
-      <PostSkeleton v-for="n in 2" :key="n" variant="rail" />
+    <HashtagStrip
+      v-if="onTags && !noTags && !tagsFailed"
+      :tags="stripTags"
+      :active="activeTag"
+      :loading="tagsLoading"
+      panel="feed-panel"
+      class="mb-3"
+      @select="pickTag"
+      @all="showAllTags = true"
+    />
+
+    <template v-if="loading">
+      <PostGridSkeleton v-if="density === 'grid'" :count="9" />
+      <PostSkeleton v-for="n in 2" v-else :key="n" variant="rail" />
     </template>
 
-    <PostCardRail v-for="status in posts" v-else :key="status.id" :status="status" :siblings="posts" />
+    <div
+      v-else-if="!noTags && !tagsFailed"
+      id="feed-panel"
+      :role="onTags ? 'tabpanel' : undefined"
+      :aria-label="activeTag ? `#${activeTag}` : undefined"
+      class="flex flex-col"
+    >
+      <PostGrid v-if="density === 'grid'" :statuses="posts" class="pt-1" />
+      <PostCardRail
+        v-for="status in posts"
+        v-else
+        :key="status.id"
+        :status="status"
+        :siblings="posts"
+        :compact="compact"
+      />
+    </div>
   </div>
 
-  <div v-if="timeline.isError.value" class="flex flex-col items-start gap-3 py-10">
+  <div v-if="noTags" class="flex flex-col items-start gap-3 py-10">
+    <p class="font-semibold">Follow a hashtag to see it here</p>
+    <p class="text-pretty text-mute">The newest posts from hashtags you follow show up in this feed.</p>
+    <RouterLink
+      :to="{ name: 'search' }"
+      class="inline-flex h-touch items-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+    >
+      Find hashtags
+    </RouterLink>
+  </div>
+
+  <div v-else-if="tagsFailed" class="flex flex-col items-start gap-3 py-10">
+    <p class="text-mute">Your hashtags did not load.</p>
+    <button
+      type="button"
+      class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+      @click="tagQuery.refetch()"
+    >
+      Try again
+    </button>
+  </div>
+
+  <div v-else-if="timeline.isError.value" class="flex flex-col items-start gap-3 py-10">
     <p class="text-mute">The feed did not load.</p>
     <button
       type="button"
@@ -100,11 +217,14 @@ useInfiniteScroll(sentinel, () => {
     </button>
   </div>
 
-  <p v-else-if="!timeline.isPending.value && posts.length === 0" class="py-10 text-mute">No posts yet.</p>
+  <p v-else-if="!loading && posts.length === 0" class="py-10 text-mute">{{ emptyLabel }}</p>
 
   <div ref="sentinel" class="h-px" />
 
   <div v-if="timeline.isFetchingNextPage.value" class="py-6">
-    <PostSkeleton :variant="isDock ? 'dock' : 'rail'" />
+    <PostGridSkeleton v-if="density === 'grid'" :count="3" />
+    <PostSkeleton v-else :variant="isDock ? 'dock' : 'rail'" />
   </div>
+
+  <FollowedTagsModal v-if="showAllTags" pick :active="activeTag" @pick="pickTag" @close="showAllTags = false" />
 </template>

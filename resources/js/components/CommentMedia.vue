@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import { useFeedSettings } from '@/composables/useFeedSettings'
 import { measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer } from '@/composables/useMediaViewer'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
@@ -14,15 +15,16 @@ const props = withDefaults(
   defineProps<{
     status: Status
     height?: number
-    bleed?: boolean
+    bleed?: number
   }>(),
   {
     height: 180,
-    bleed: true,
+    bleed: 0,
   },
 )
 
 const viewer = useMediaViewer()
+const { settings } = useFeedSettings()
 
 const track = ref<HTMLElement | null>(null)
 const revealed = ref(false)
@@ -31,7 +33,10 @@ const atEnd = ref(true)
 let observer: ResizeObserver | null = null
 
 const media = computed(() => props.status.media_attachments ?? [])
-const blurred = computed(() => !!props.status.sensitive && !props.status.spoiler_text?.trim() && !revealed.value)
+const blurred = computed(
+  () =>
+    settings.value.blurSensitive && !!props.status.sensitive && !props.status.spoiler_text?.trim() && !revealed.value,
+)
 
 watch(media, (items) => items.forEach((item) => measureMedia(item)), { immediate: true })
 
@@ -89,7 +94,11 @@ const arrow =
 </script>
 
 <template>
-  <div v-if="media.length" class="group/strip relative py-1.5" :class="bleed ? '-mr-11' : ''">
+  <div
+    v-if="media.length"
+    class="group/strip relative py-1.5"
+    :style="bleed ? { marginRight: `-${bleed}px` } : undefined"
+  >
     <div
       ref="track"
       class="flex snap-x [scrollbar-width:none] gap-1.5 overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
@@ -100,7 +109,7 @@ const arrow =
         :key="item.id"
         type="button"
         :aria-label="label(item, position)"
-        class="relative shrink-0 snap-start overflow-hidden rounded-xl bg-tile shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)]"
+        class="relative shrink-0 snap-start overflow-hidden rounded-xl bg-tile shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)] last:snap-end"
         :style="{ width: `${widthOf(item)}px`, height: `${height}px` }"
         @click="blurred ? (revealed = true) : viewer.open(status, position)"
       >

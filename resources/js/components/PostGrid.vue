@@ -2,7 +2,9 @@
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import PostLink from '@/components/PostLink.vue'
+import { useFeedSettings } from '@/composables/useFeedSettings'
 import type { Status } from '@/types/pixelfed'
+import { blurhashUrl } from '@/utils/blurhash'
 import { feedAspect, isVideo } from '@/utils/media'
 
 const props = withDefaults(
@@ -27,7 +29,11 @@ interface Tile {
   aspect: number
   album: boolean
   video: boolean
+  hidden: boolean
+  cover: string | null
 }
+
+const { settings, corner } = useFeedSettings()
 
 const tiles = computed<Tile[]>(() =>
   props.statuses.flatMap((item) => {
@@ -45,6 +51,8 @@ const tiles = computed<Tile[]>(() =>
         aspect: feedAspect(media),
         album: (status.media_attachments?.length ?? 0) > 1,
         video: isVideo(media),
+        hidden: !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
+        cover: status.sensitive ? blurhashUrl(media.blurhash, feedAspect(media)) : null,
       },
     ]
   }),
@@ -69,10 +77,26 @@ const stacks = computed(() => {
       :key="tile.key"
       :status="tile.item"
       :siblings="statuses"
-      class="relative block aspect-square overflow-hidden rounded-md bg-tile"
-      :class="feature && index === 0 ? 'col-span-2 row-span-2' : ''"
+      class="relative block aspect-square overflow-hidden bg-tile"
+      :class="[corner('tile'), feature && index === 0 ? 'col-span-2 row-span-2' : '']"
     >
-      <img :src="tile.src" :alt="tile.alt" loading="lazy" class="absolute inset-0 size-full object-cover" />
+      <img
+        v-if="!tile.hidden"
+        :src="tile.src"
+        :alt="tile.alt"
+        loading="lazy"
+        class="absolute inset-0 size-full object-cover"
+      />
+      <template v-else>
+        <img v-if="tile.cover" :src="tile.cover" alt="" class="absolute inset-0 size-full object-cover" />
+        <span
+          class="absolute inset-0 flex items-center justify-center"
+          :class="tile.cover ? 'bg-black/25 text-white' : 'text-mute'"
+        >
+          <AppIcon name="eye-off-outline" :size="24" />
+          <span class="sr-only">Sensitive content</span>
+        </span>
+      </template>
       <span v-if="tile.album || tile.video" class="absolute top-2.5 right-2.5 text-white drop-shadow">
         <AppIcon :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
       </span>
@@ -86,10 +110,27 @@ const stacks = computed(() => {
         :key="tile.key"
         :status="tile.item"
         :siblings="statuses"
-        class="relative block overflow-hidden rounded-sm bg-tile"
+        class="relative block overflow-hidden bg-tile"
+        :class="corner('masonry')"
         :style="{ aspectRatio: String(tile.aspect) }"
       >
-        <img :src="tile.src" :alt="tile.alt" loading="lazy" class="absolute inset-0 size-full object-cover" />
+        <img
+          v-if="!tile.hidden"
+          :src="tile.src"
+          :alt="tile.alt"
+          loading="lazy"
+          class="absolute inset-0 size-full object-cover"
+        />
+        <template v-else>
+          <img v-if="tile.cover" :src="tile.cover" alt="" class="absolute inset-0 size-full object-cover" />
+          <span
+            class="absolute inset-0 flex items-center justify-center"
+            :class="tile.cover ? 'bg-black/25 text-white' : 'text-mute'"
+          >
+            <AppIcon name="eye-off-outline" :size="24" />
+            <span class="sr-only">Sensitive content</span>
+          </span>
+        </template>
         <span v-if="tile.album || tile.video" class="absolute top-2.5 right-2.5 text-white drop-shadow">
           <AppIcon :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
         </span>

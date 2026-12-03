@@ -12,9 +12,11 @@ const props = withDefaults(
   defineProps<{
     status: Status
     variant?: 'rail' | 'dock'
+    counts?: boolean
   }>(),
   {
     variant: 'rail',
+    counts: true,
   },
 )
 
@@ -33,10 +35,10 @@ const size = computed(() =>
     ? { heart: 27, comment: 25, share: 27, bookmark: 25 }
     : { heart: 24, comment: 22, share: 24, bookmark: 22 },
 )
-const likes = computed(() => Math.max(0, props.status.favourites_count ?? 0))
+const likes = computed(() => (props.counts ? Math.max(0, props.status.favourites_count ?? 0) : 0))
 const comments = computed(() => Math.max(0, props.status.reply_count ?? 0))
-const shares = computed(() => Math.max(0, props.status.reblogs_count ?? 0))
-const showComments = computed(() => comments.value > 0 || !rail.value)
+const shares = computed(() => (props.counts ? Math.max(0, props.status.reblogs_count ?? 0) : 0))
+const showComments = computed(() => props.counts && (comments.value > 0 || !rail.value))
 
 const pill = 'flex h-[34px] items-center rounded-full group-has-[:focus-visible]:bg-hover group-hover:bg-hover'
 const part = 'flex h-touch shrink-0 items-center focus-visible:outline-none'
@@ -57,7 +59,7 @@ const solo = `flex h-[34px] items-center rounded-full group-hover/part:bg-hover 
           :class="[part, status.favourited ? 'text-like' : '']"
           @click="like.mutate(status)"
         >
-          <span :class="likes > 0 || !rail ? [half, 'rounded-l-full pr-1 pl-2'] : [solo, 'px-2']">
+          <span :class="likes > 0 || (!rail && counts) ? [half, 'rounded-l-full pr-1 pl-2'] : [solo, 'px-2']">
             <AppIcon :name="status.favourited ? 'heart' : 'heart-outline'" :size="size.heart" />
           </span>
         </button>
@@ -71,7 +73,7 @@ const solo = `flex h-[34px] items-center rounded-full group-hover/part:bg-hover 
         >
           <span :class="half" class="min-w-7 rounded-r-full pr-2.5 pl-1 text-label">{{ formatCount(likes) }}</span>
         </button>
-        <span v-else-if="!rail" aria-hidden="true" class="pr-2.5 pl-1 text-label text-mute">0</span>
+        <span v-else-if="!rail && counts" aria-hidden="true" class="pr-2.5 pl-1 text-label text-mute">0</span>
       </span>
     </span>
 

@@ -18,15 +18,19 @@ async function homeReblogs(queryClient: QueryClient): Promise<boolean> {
   }
 }
 
-export function useTimeline(feed: MaybeRefOrGetter<FeedType> = 'home') {
+export function timelineKey(feed: FeedType, tag: string | null = null): string {
+  return feed === 'tags' ? `tag:${(tag ?? '').toLowerCase()}` : feed
+}
+
+export function useTimeline(feed: MaybeRefOrGetter<FeedType> = 'home', tag: MaybeRefOrGetter<string | null> = null) {
   const queryClient = useQueryClient()
 
   return useInfiniteQuery({
-    queryKey: computed(() => keys.timeline(toValue(feed))),
+    queryKey: computed(() => keys.timeline(timelineKey(toValue(feed), toValue(tag)))),
     queryFn: async ({ pageParam }) => {
       const name = toValue(feed)
       if (name !== 'home') {
-        return fetchTimeline(name, pageParam)
+        return fetchTimeline(name, pageParam, toValue(tag))
       }
       const reblogs = (await homeReblogs(queryClient)) ? '1' : '0'
       const page = await fetchTimeline(name, pageParam ?? withParam(FEEDS.home.path, 'include_reblogs', reblogs))
@@ -34,5 +38,6 @@ export function useTimeline(feed: MaybeRefOrGetter<FeedType> = 'home') {
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => keepPe(lastPage.next),
+    enabled: computed(() => toValue(feed) !== 'tags' || !!toValue(tag)),
   })
 }

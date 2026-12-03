@@ -4,6 +4,7 @@ import { FEEDS, type FeedType } from '@/api/timelines'
 import AppIcon from '@/components/AppIcon.vue'
 import FollowedTagsModal from '@/components/FollowedTagsModal.vue'
 import { useFeed } from '@/composables/useFeed'
+import { useFeedSettings } from '@/composables/useFeedSettings'
 import { useFollowedTags } from '@/composables/useFollowedTags'
 import { useSession } from '@/composables/useSession'
 import type { IconName } from '@/utils/ionicons'
@@ -19,15 +20,17 @@ const props = withDefaults(
   },
 )
 
-const FEED_ICONS: Record<FeedType, IconName> = {
+const FEED_ICONS: Record<FeedType, IconName | null> = {
   home: 'home-outline',
   local: 'people-outline',
   public: 'earth-outline',
+  tags: null,
 }
 
 const PREVIEW = 3
 
-const { feed, setFeed } = useFeed()
+const { feed, tag, available, setFeed } = useFeed()
+const { openCustomize } = useFeedSettings()
 const { user } = useSession()
 const open = ref(false)
 const opened = ref(false)
@@ -45,14 +48,27 @@ const moreLabel = computed(() => {
 })
 
 const options = computed(() =>
-  (Object.keys(FEEDS) as FeedType[]).map((key) => ({ key, label: FEEDS[key].label, icon: FEED_ICONS[key] })),
+  available.value
+    .filter((key) => key !== 'tags' || !!user.value)
+    .map((key) => ({ key, label: FEEDS[key].label, icon: FEED_ICONS[key] })),
 )
+const showTags = computed(() => !!user.value && available.value.includes('tags'))
 
 const label = computed(() => FEEDS[feed.value].label)
 
 function choose(key: FeedType) {
   setFeed(key)
   open.value = false
+}
+
+function pickTag(name: string) {
+  setFeed('tags', name)
+  open.value = false
+}
+
+function customize() {
+  open.value = false
+  openCustomize()
 }
 
 function toggle() {
@@ -108,12 +124,13 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
         :class="option.key === feed ? 'font-semibold' : ''"
         @click="choose(option.key)"
       >
-        <AppIcon :name="option.icon" :size="20" />
+        <AppIcon v-if="option.icon" :name="option.icon" :size="20" />
+        <span v-else aria-hidden="true" class="flex w-5 justify-center text-[17px] font-bold">#</span>
         <span class="flex-1">{{ option.label }}</span>
         <AppIcon v-if="option.key === feed" name="checkmark" :size="18" />
       </button>
 
-      <template v-if="user">
+      <template v-if="showTags">
         <div role="separator" class="mx-3 my-1.5 h-px bg-line" />
         <p class="px-3 pt-1 pb-1.5 text-caption font-semibold text-mute">Followed hashtags</p>
 
@@ -145,17 +162,19 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
         </p>
 
         <div v-else class="flex flex-wrap gap-1.5 px-3 pb-2.5">
-          <RouterLink
-            v-for="tag in preview"
-            :key="tag.name"
-            role="menuitem"
-            :to="{ name: 'tag', params: { name: tag.name } }"
-            :title="`#${tag.name}`"
-            class="inline-flex h-[30px] max-w-full items-center rounded-full bg-tile px-[11px] text-small font-semibold hover:bg-hover"
-            @click="open = false"
+          <button
+            v-for="item in preview"
+            :key="item.name"
+            type="button"
+            role="menuitemradio"
+            :aria-checked="feed === 'tags' && tag === item.name"
+            :title="`#${item.name}`"
+            class="inline-flex h-[30px] max-w-full items-center rounded-full px-[11px] text-small font-semibold"
+            :class="feed === 'tags' && tag === item.name ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover'"
+            @click="pickTag(item.name)"
           >
-            <span class="truncate">#{{ tag.name }}</span>
-          </RouterLink>
+            <span class="truncate">#{{ item.name }}</span>
+          </button>
           <button
             v-if="moreLabel"
             type="button"
@@ -167,8 +186,25 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
           </button>
         </div>
       </template>
+
+      <div role="separator" class="mx-3 my-1.5 h-px bg-line" />
+      <button
+        type="button"
+        role="menuitem"
+        class="flex min-h-touch items-center gap-3 rounded-xl px-3 text-left text-body hover:bg-tile"
+        @click="customize"
+      >
+        <AppIcon name="settings-outline" :size="20" />
+        Customize feed
+      </button>
     </div>
 
-    <FollowedTagsModal v-if="showAll" @close="showAll = false" />
+    <FollowedTagsModal
+      v-if="showAll"
+      pick
+      :active="feed === 'tags' ? tag : null"
+      @pick="pickTag"
+      @close="showAll = false"
+    />
   </div>
 </template>

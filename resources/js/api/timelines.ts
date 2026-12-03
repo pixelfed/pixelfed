@@ -1,16 +1,25 @@
 import { getPaginated, type Paginated } from '@/lib/pagination'
 import type { Status } from '@/types/pixelfed'
 
-export type FeedType = 'home' | 'local' | 'public'
+export type FeedType = 'home' | 'local' | 'public' | 'tags'
 
 export const FEEDS: Record<FeedType, { label: string; path: string }> = {
   home: { label: 'Home', path: '/api/v1/timelines/home?_pe=1&limit=20' },
   local: { label: 'Local', path: '/api/v1/timelines/public?local=1&limit=20&_pe=1' },
   public: { label: 'Network', path: '/api/v1/timelines/public?remote=1&limit=20&_pe=1' },
+  tags: { label: 'Hashtags', path: '/api/v1/timelines/tag/{tag}?_pe=1&limit=20' },
 }
 
-export function fetchTimeline(feed: FeedType, pageUrl: string | null): Promise<Paginated<Status>> {
-  return getPaginated<Status>(pageUrl ?? FEEDS[feed].path)
+export function feedPath(feed: FeedType, tag: string | null = null): string {
+  return FEEDS[feed].path.replace('{tag}', encodeURIComponent(tag ?? ''))
+}
+
+export function fetchTimeline(
+  feed: FeedType,
+  pageUrl: string | null,
+  tag: string | null = null,
+): Promise<Paginated<Status>> {
+  return getPaginated<Status>(pageUrl ?? feedPath(feed, tag))
 }
 
 export function withParam(url: string | null, key: string, value: string): string | null {

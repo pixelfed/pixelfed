@@ -9,6 +9,7 @@ import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
 import SharedBy from '@/components/SharedBy.vue'
+import { useFeedSettings } from '@/composables/useFeedSettings'
 import { usePostModal } from '@/composables/usePostModal'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
@@ -18,13 +19,16 @@ const props = withDefaults(
   defineProps<{
     status: Status
     siblings?: Status[]
+    compact?: boolean
   }>(),
   {
     siblings: () => [],
+    compact: false,
   },
 )
 
 const { open } = usePostModal()
+const { settings, corner } = useFeedSettings()
 
 const post = computed(() => props.status.reblog ?? props.status)
 const profile = computed(() => ({ name: 'profile', params: { username: post.value.account.acct } }))
@@ -36,30 +40,34 @@ const replies = computed(() => post.value.reply_count ?? 0)
 </script>
 
 <template>
-  <article class="flex flex-col border-b border-line pt-3 pb-5">
+  <article class="flex flex-col border-b border-line" :class="compact ? 'pt-2 pb-3' : 'pt-3 pb-5'">
     <SharedBy v-if="status.reblog" :status="status" class="pt-1" />
 
-    <header class="flex h-14 items-center gap-2.5">
+    <header class="flex items-center gap-2.5" :class="compact ? 'h-11' : 'h-14'">
       <RouterLink :to="profile" :aria-label="post.account.acct">
-        <Avatar :src="post.account.avatar" :name="post.account.username" :size="32" />
+        <Avatar :src="post.account.avatar" :name="post.account.username" :size="compact ? 24 : 32" />
       </RouterLink>
       <div class="flex min-w-0 flex-1 flex-col justify-center">
         <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ post.account.acct }}</RouterLink>
-        <RouterLink v-if="place && placeLink" :to="placeLink" class="truncate text-caption text-mute hover:text-ink">
+        <RouterLink
+          v-if="place && placeLink && !compact"
+          :to="placeLink"
+          class="truncate text-caption text-mute hover:text-ink"
+        >
           {{ place }}
         </RouterLink>
-        <span v-else-if="place" class="truncate text-caption text-mute">{{ place }}</span>
+        <span v-else-if="place && !compact" class="truncate text-caption text-mute">{{ place }}</span>
       </div>
       <div class="-mr-3 flex">
         <PostMenu :status="status" />
       </div>
     </header>
 
-    <PostMedia :status="post" rounded="rounded-md" />
+    <PostMedia :status="post" :rounded="corner('rail')" :min-aspect="compact ? 4 / 3 : undefined" />
 
-    <ActionBar :status="post" variant="rail" @comment="open(status, siblings)" />
+    <ActionBar :status="post" variant="rail" :counts="settings.counts" @comment="open(status, siblings)" />
 
-    <LikesLine :status="post" />
+    <LikesLine v-if="settings.likedBy" :status="post" />
 
     <RichText
       v-if="post.content || post.content_text"
@@ -67,7 +75,7 @@ const replies = computed(() => post.value.reply_count ?? 0)
       :text="post.content_text"
       :mentions="post.mentions"
       :tags="post.tags"
-      :max-lines="2"
+      :max-lines="compact ? 1 : 2"
       less-label="less"
       class="mt-1"
     >
@@ -76,7 +84,7 @@ const replies = computed(() => post.value.reply_count ?? 0)
       </template>
     </RichText>
 
-    <PostLink v-if="replies > 0" :status="status" :siblings="siblings" class="mt-1 text-mute">
+    <PostLink v-if="replies > 0 && !compact" :status="status" :siblings="siblings" class="mt-1 text-mute">
       {{ replies === 1 ? 'View 1 comment' : `View all ${pluralize(replies, 'comment', 'comments')}` }}
     </PostLink>
 

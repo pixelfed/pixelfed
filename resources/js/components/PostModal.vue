@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
     <div
       v-if="conversation"
       ref="panel"
-      class="max-h-[calc(100dvh-96px)] w-[680px] max-w-full overflow-y-auto rounded-2xl bg-surface px-6 py-7 sm:px-10"
+      class="max-h-[calc(100dvh-96px)] w-[680px] max-w-full overflow-x-hidden overflow-y-auto rounded-2xl bg-surface px-6 py-7 sm:px-10"
     >
       <ConversationView :key="conversation.id" :status="conversation" :scroll-root="panel" />
     </div>

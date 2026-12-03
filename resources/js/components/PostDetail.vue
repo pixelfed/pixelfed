@@ -80,7 +80,7 @@ defineExpose({ focusComposer })
       <div
         ref="scroller"
         class="flex min-h-0 flex-1 flex-col gap-5 py-4"
-        :class="variant === 'split' ? 'overflow-y-auto px-4' : ''"
+        :class="variant === 'split' ? 'overflow-x-hidden overflow-y-auto px-4' : ''"
       >
         <div v-if="status.content || status.content_text" class="flex items-start gap-3">
           <Avatar :src="status.account.avatar" :name="status.account.username" :size="32" />

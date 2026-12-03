@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { keys } from '@/api/keys'
 import { followTag, unfollowTag } from '@/api/tags'
 import AppIcon from '@/components/AppIcon.vue'
@@ -10,8 +10,20 @@ import ModalShell from '@/components/ModalShell.vue'
 import { useFollowedTags } from '@/composables/useFollowedTags'
 import { pluralize } from '@/utils/format'
 
+const props = withDefaults(
+  defineProps<{
+    pick?: boolean
+    active?: string | null
+  }>(),
+  {
+    pick: false,
+    active: null,
+  },
+)
+
 const emit = defineEmits<{
   close: []
+  pick: [name: string]
 }>()
 
 const route = useRoute()
@@ -70,6 +82,13 @@ async function toggle(name: string) {
 
 function close() {
   emit('close')
+}
+
+function choose(name: string) {
+  if (props.pick) {
+    emit('pick', name)
+    close()
+  }
 }
 
 watch(
@@ -159,18 +178,25 @@ onBeforeUnmount(() => {
 
         <ul v-else class="flex flex-col">
           <li v-for="tag in visible" :key="tag.name" class="flex min-h-14 items-center gap-3">
-            <RouterLink
-              :to="{ name: 'tag', params: { name: tag.name } }"
-              class="flex min-w-0 flex-1 items-center gap-3"
+            <component
+              :is="props.pick ? 'button' : RouterLink"
+              v-bind="
+                props.pick
+                  ? { type: 'button', 'aria-current': tag.name === props.active ? 'true' : undefined }
+                  : { to: { name: 'tag', params: { name: tag.name } } }
+              "
+              class="flex min-w-0 flex-1 items-center gap-3 text-left"
+              @click="choose(tag.name)"
             >
               <span
                 aria-hidden="true"
-                class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-tile text-[16px] font-bold text-mute"
+                class="flex size-10 shrink-0 items-center justify-center rounded-lg text-[16px] font-bold"
+                :class="props.pick && tag.name === props.active ? 'bg-ink text-bg' : 'bg-tile text-mute'"
               >
                 #
               </span>
               <span class="truncate font-semibold">#{{ tag.name }}</span>
-            </RouterLink>
+            </component>
             <button
               type="button"
               :aria-pressed="!unfollowed.has(tag.name)"

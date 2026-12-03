@@ -5,6 +5,7 @@ import AppearanceModal from '@/components/AppearanceModal.vue'
 import AppToast from '@/components/AppToast.vue'
 import ComposeModal from '@/components/ComposeModal.vue'
 import DockHeader from '@/components/DockHeader.vue'
+import FeedCustomizeModal from '@/components/FeedCustomizeModal.vue'
 import MediaViewer from '@/components/MediaViewer.vue'
 import NavDock from '@/components/NavDock.vue'
 import NavRail from '@/components/NavRail.vue'
@@ -14,6 +15,7 @@ import StoryComposer from '@/components/StoryComposer.vue'
 import StoryViewer from '@/components/StoryViewer.vue'
 import { useAppearance } from '@/composables/useAppearance'
 import { useComposeModal } from '@/composables/useCompose'
+import { useFeedSettings } from '@/composables/useFeedSettings'
 import { useLayout } from '@/composables/useLayout'
 import { useMediaViewer } from '@/composables/useMediaViewer'
 import { usePostModal } from '@/composables/usePostModal'
@@ -32,6 +34,7 @@ const { active } = useLayout()
 const { user } = useSession()
 const { backgroundPath } = usePostModal()
 const appearance = useAppearance()
+const feedSettings = useFeedSettings()
 const reactions = useReactionsModal()
 const viewer = useMediaViewer()
 const composer = useComposeModal()
@@ -99,6 +102,7 @@ const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.val
 
   <PostModal v-if="backgroundPath" />
   <AppearanceModal v-if="appearance.isOpen.value" />
+  <FeedCustomizeModal v-if="feedSettings.customizing.value && user" />
   <ComposeModal v-if="composer.isOpen.value" />
   <StoryViewer v-if="stories.isOpen.value" />
   <StoryComposer v-if="storyComposer.isOpen.value && user" />

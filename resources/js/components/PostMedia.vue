@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import { useFeedSettings } from '@/composables/useFeedSettings'
 import { hasAspect, measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaFit } from '@/composables/useMediaFit'
 import { useMediaViewer } from '@/composables/useMediaViewer'
@@ -13,26 +14,37 @@ const props = withDefaults(
     status: Status
     rounded?: string
     fill?: boolean
+    minAspect?: number
   }>(),
   {
     rounded: 'rounded-md',
     fill: false,
+    minAspect: undefined,
   },
 )
 
 const { fit } = useMediaFit()
+const { settings } = useFeedSettings()
 const viewer = useMediaViewer()
 
 const index = ref(0)
 const revealed = ref(false)
+const altOpen = ref<string | null>(null)
 const track = ref<HTMLElement | null>(null)
 let frame = 0
 
 const media = computed(() => props.status.media_attachments ?? [])
 const count = computed(() => media.value.length)
-const hidden = computed(() => !!props.status.sensitive && !revealed.value)
+const warned = computed(() => !!props.status.spoiler_text?.trim())
+const hidden = computed(
+  () => !!props.status.sensitive && !revealed.value && (settings.value.blurSensitive || warned.value),
+)
+const cover = computed(() => (media.value[0] ? placeholder(media.value[0]) : null))
 const mode = computed(() => (props.fill ? 'fill' : fit.value))
-const aspect = computed(() => frameAspect(media.value.map(mediaAspect), fit.value))
+const aspect = computed(() => {
+  const base = frameAspect(media.value.map(mediaAspect), fit.value)
+  return props.minAspect ? Math.max(base, props.minAspect) : base
+})
 const frameStyle = computed(() =>
   props.fill
     ? undefined
@@ -57,7 +69,26 @@ function placeholder(item: MediaAttachment): string | null {
 }
 
 function needsFill(item: MediaAttachment): boolean {
-  return mode.value === 'fit' && (!hasAspect(item) || Math.abs(mediaAspect(item) - aspect.value) > 0.01)
+  if (mode.value === 'fill') {
+    return !!fillSrc(item)
+  }
+  if (isVideo(item)) {
+    return false
+  }
+  const filled = mode.value === 'fit' || (mode.value === 'shape' && !!props.minAspect)
+  return filled && (!hasAspect(item) || Math.abs(mediaAspect(item) - aspect.value) > 0.01)
+}
+
+function fillSrc(item: MediaAttachment): string | null {
+  return (isVideo(item) ? item.preview_url : item.url) || null
+}
+
+function altText(item: MediaAttachment): string {
+  return settings.value.altBadges && !isVideo(item) ? (item.description ?? '').trim() : ''
+}
+
+function toggleAlt(item: MediaAttachment) {
+  altOpen.value = altOpen.value === item.id ? null : item.id
 }
 
 function viewLabel(position: number): string {
@@ -95,7 +126,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   <div
     v-if="count > 0"
     class="relative w-full overflow-hidden"
-    :class="[rounded, fill ? 'h-full bg-surface' : 'bg-tile']"
+    :class="[rounded, fill ? 'h-full' : '', 'bg-tile']"
     :style="frameStyle"
   >
     <div
@@ -110,6 +141,23 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         class="relative h-full w-full shrink-0 snap-center snap-always overflow-hidden"
         :aria-hidden="position !== index"
       >
+        <template v-if="needsFill(item)">
+          <img
+            v-if="placeholder(item)"
+            :src="placeholder(item) ?? undefined"
+            alt=""
+            aria-hidden="true"
+            class="absolute inset-0 size-full object-cover"
+          />
+          <img
+            :src="fillSrc(item) ?? undefined"
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+            class="absolute inset-0 size-full scale-125 object-cover blur-2xl saturate-[1.15]"
+          />
+        </template>
         <video
           v-if="isVideo(item)"
           :src="item.url"
@@ -120,23 +168,6 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
           class="absolute inset-0 size-full object-contain"
         />
         <template v-else>
-          <template v-if="needsFill(item)">
-            <img
-              v-if="placeholder(item)"
-              :src="placeholder(item) ?? undefined"
-              alt=""
-              aria-hidden="true"
-              class="absolute inset-0 size-full object-cover"
-            />
-            <img
-              :src="item.url"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              decoding="async"
-              class="absolute inset-0 size-full scale-125 object-cover blur-2xl saturate-[1.15]"
-            />
-          </template>
           <img
             v-if="placeholder(item)"
             :src="placeholder(item) ?? undefined"
@@ -160,6 +191,27 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             :tabindex="position === index ? 0 : -1"
             @click="viewer.open(status, position)"
           />
+          <template v-if="altText(item)">
+            <p
+              v-if="altOpen === item.id"
+              :id="`alt-${status.id}-${item.id}`"
+              class="absolute inset-x-2.5 bottom-11 max-h-[calc(100%-4rem)] overflow-y-auto rounded-xl bg-black/80 px-3 py-2.5 text-small text-pretty text-white"
+            >
+              {{ altText(item) }}
+            </p>
+            <button
+              type="button"
+              :aria-expanded="altOpen === item.id"
+              :aria-controls="`alt-${status.id}-${item.id}`"
+              :aria-label="altOpen === item.id ? 'Hide description' : 'Show description'"
+              :tabindex="position === index ? 0 : -1"
+              class="absolute bottom-2.5 left-2.5 flex h-[22px] items-center rounded-md px-1.5 text-[11px] font-bold tracking-[0.04em]"
+              :class="altOpen === item.id ? 'bg-white text-black' : 'bg-black/65 text-white hover:bg-black/80'"
+              @click="toggleAlt(item)"
+            >
+              ALT
+            </button>
+          </template>
         </template>
       </div>
     </div>
@@ -167,12 +219,15 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
     <button
       v-else
       type="button"
-      class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-mute"
+      class="absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-hidden"
+      :class="cover ? 'text-white/80' : 'text-mute'"
       @click="revealed = true"
     >
-      <AppIcon name="eye-off-outline" :size="28" />
-      <span class="text-label text-ink">Sensitive content</span>
-      <span class="text-small">{{ status.spoiler_text || 'Select to show' }}</span>
+      <img v-if="cover" :src="cover" alt="" aria-hidden="true" class="absolute inset-0 size-full object-cover" />
+      <span v-if="cover" aria-hidden="true" class="absolute inset-0 bg-black/35" />
+      <AppIcon name="eye-off-outline" :size="28" class="relative" />
+      <span class="relative text-label" :class="cover ? 'text-white' : 'text-ink'">Sensitive content</span>
+      <span class="relative max-w-[80%] text-small text-pretty">{{ status.spoiler_text || 'Select to show' }}</span>
     </button>
 
     <template v-if="count > 1 && !hidden">
