@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1Dot2;
 
+use App\Http\Controllers\Api\V1Dot2\Concerns\ViewsStatuses;
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use App\Services\BookmarkService;
-use App\Services\FollowerService;
 use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\PublicContentService;
@@ -16,11 +15,12 @@ use App\Support\CursorToken;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class StatusCommentsController extends Controller
 {
+    use ViewsStatuses;
+
     private const SCAN = 50;
 
     private const MAX_PASSES = 4;
@@ -40,7 +40,7 @@ class StatusCommentsController extends Controller
         abort_if(! $viewer && PublicContentService::restricted(), 403, 'This server requires an account');
 
         $pid = $viewer ? (int) $viewer->profile_id : null;
-        $parent = $pid ? $this->viewableParent($id, $pid) : PublicContentService::status($id);
+        $parent = $pid ? $this->viewableStatus($id, $pid) : PublicContentService::status($id);
 
         abort_if($parent === null, 404, 'Record not found');
 
@@ -191,54 +191,5 @@ class StatusCommentsController extends Controller
         $status['bookmarked'] = (bool) BookmarkService::get($pid, $status['id']);
 
         return $status;
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function viewableParent(string $id, int $pid): ?array
-    {
-        if (! ctype_digit($id)) {
-            return null;
-        }
-
-        $status = StatusService::get($id, false);
-
-        if (! is_array($status) || ! isset($status['id'], $status['account']['id'], $status['visibility']) || ! empty($status['reblog'])) {
-            return null;
-        }
-
-        $host = parse_url((string) ($status['account']['url'] ?? ''), PHP_URL_HOST);
-
-        if ($host && in_array($host, InstanceService::getBannedDomains(), true)) {
-            return null;
-        }
-
-        if (in_array($status['visibility'], ['public', 'unlisted'], true)) {
-            return $status;
-        }
-
-        if ($status['visibility'] !== 'private') {
-            return null;
-        }
-
-        $owner = (int) $status['account']['id'];
-
-        return $owner === $pid || FollowerService::follows((string) $pid, (string) $owner) ? $status : null;
-    }
-
-    private function optionalViewer(Request $request): ?User
-    {
-        $user = $request->user() ?? Auth::guard('api')->user();
-
-        if (! $user instanceof User || ! $user->profile_id || $user->status) {
-            return null;
-        }
-
-        if ($user->token() && ! $user->tokenCan('read')) {
-            abort(403, 'Missing required scope: read');
-        }
-
-        return $user;
     }
 }
