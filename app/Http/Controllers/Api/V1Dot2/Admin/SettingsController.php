@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
+use App\Models\Profile;
 use App\Models\User;
 use App\Services\AccountService;
 use App\Services\Admin\AdminOverviewService;
 use App\Services\ConfigCacheService;
 use App\Services\FilesystemService;
 use App\Services\Internal\BeagleService;
+use App\Services\LandingContentService;
 use App\Util\Site\Config;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,6 +17,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class SettingsController extends AdminApiController
@@ -55,9 +58,14 @@ class SettingsController extends AdminApiController
             'general.contact_email' => 'sometimes|nullable|email:rfc|max:120',
             'general.admin' => ['sometimes', 'nullable', 'string', Rule::in(array_column($this->admins(), 'profile_id'))],
             'general.show_directory' => 'sometimes|boolean',
-            'general.show_explore' => 'sometimes|boolean',
             'general.rules' => 'sometimes|array|max:'.self::MAX_RULES,
             'general.rules.*' => 'string|min:5|max:1000',
+
+            'landing' => 'sometimes|array',
+            'landing.show_popular' => 'sometimes|boolean',
+            'landing.min_likes' => 'sometimes|integer|min:0|max:'.LandingContentService::MAX_MIN_LIKES,
+            'landing.creators' => 'sometimes|array|max:'.LandingContentService::MAX_CREATORS,
+            'landing.creators.*' => 'distinct|string|regex:/^\d{1,20}$/',
 
             'registration' => 'sometimes|array',
             'registration.mode' => 'sometimes|in:open,approval,closed',
@@ -132,6 +140,10 @@ class SettingsController extends AdminApiController
 
         if (isset($data['general'])) {
             $puts += $this->generalPuts($data['general']);
+        }
+
+        if (isset($data['landing'])) {
+            $puts += $this->landingPuts($data['landing']);
         }
 
         if (isset($data['registration'])) {
@@ -226,12 +238,49 @@ class SettingsController extends AdminApiController
             'contact_email' => ['instance.email', 'string'],
             'admin' => ['instance.admin.pid', 'string'],
             'show_directory' => ['instance.landing.show_directory', 'bool'],
-            'show_explore' => ['instance.landing.show_explore', 'bool'],
         ]);
 
         if (array_key_exists('rules', $general)) {
             $rules = array_values(array_filter(array_map(fn ($rule) => trim(strip_tags((string) $rule)), $general['rules']), fn ($rule) => $rule !== ''));
             $puts['app.rules'] = json_encode($rules, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        }
+
+        return $puts;
+    }
+
+    /**
+     * @param  array<string, mixed>  $landing
+     * @return array<string, mixed>
+     */
+    private function landingPuts(array $landing): array
+    {
+        $puts = $this->map($landing, [
+            'show_popular' => ['instance.landing.show_explore', 'bool'],
+            'min_likes' => ['instance.landing.popular_min_likes', 'int'],
+        ]);
+
+        if (array_key_exists('creators', $landing)) {
+            $ids = array_values(array_map('strval', $landing['creators']));
+            $current = LandingContentService::creatorIds();
+            $profiles = Profile::whereIn('id', $ids)->get()->keyBy('id');
+            $keep = [];
+
+            foreach ($ids as $id) {
+                $profile = $profiles->get($id);
+                $problem = $profile ? LandingContentService::eligibility($profile) : 'Account not found';
+
+                if ($problem !== null && ! ($profile && in_array($id, $current, true))) {
+                    throw ValidationException::withMessages([
+                        'landing.creators' => ($profile ? '@'.$profile->username : 'An account').' cannot be featured: '.strtolower($problem).'.',
+                    ]);
+                }
+
+                if ($profile) {
+                    $keep[] = $id;
+                }
+            }
+
+            $puts['instance.landing.featured_creators'] = json_encode($keep);
         }
 
         return $puts;
@@ -474,6 +523,8 @@ class SettingsController extends AdminApiController
         $rules = json_decode((string) config_cache('app.rules'), true);
         $autofollow = trim((string) config_cache('account.autofollow_usernames'));
         $prefix = 'filesystems.disks.'.$this->cloudDisk().'.';
+        $creators = LandingContentService::creatorIds();
+        $profiles = Profile::whereIn('id', $creators)->get()->keyBy('id');
 
         return [
             'general' => [
@@ -483,8 +534,12 @@ class SettingsController extends AdminApiController
                 'contact_email' => (string) (config_cache('instance.email') ?: ''),
                 'admin' => filled(config_cache('instance.admin.pid')) ? (string) config_cache('instance.admin.pid') : null,
                 'show_directory' => (bool) config_cache('instance.landing.show_directory'),
-                'show_explore' => (bool) config_cache('instance.landing.show_explore'),
                 'rules' => is_array($rules) ? array_values(array_map('strval', $rules)) : [],
+            ],
+            'landing' => [
+                'show_popular' => (bool) config_cache('instance.landing.show_explore'),
+                'min_likes' => LandingContentService::minLikes(),
+                'creators' => $creators,
             ],
             'registration' => [
                 'mode' => match (AdminOverviewService::registration()) {
@@ -576,6 +631,12 @@ class SettingsController extends AdminApiController
                 'max_rules' => self::MAX_RULES,
                 'max_autofollow' => self::MAX_AUTOFOLLOW,
                 'domain' => config('pixelfed.domain.app'),
+                'creators' => array_values(array_filter(array_map(
+                    fn (string $id) => ($profile = $profiles->get($id)) ? LandingContentService::adminRow($profile) : null,
+                    $creators
+                ))),
+                'max_creators' => LandingContentService::MAX_CREATORS,
+                'mosaic_minimum' => LandingContentService::MOSAIC_MINIMUM,
             ],
         ];
     }

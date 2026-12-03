@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\AccountInterstitial;
 use App\Models\Hashtag;
 use App\Models\Profile;
-use App\Models\Status;
 use Illuminate\Support\Facades\Cache;
 
 class PublicContentService
@@ -195,63 +194,5 @@ class PublicContentService
         $tag = $query->first();
 
         return $tag && ! $tag->is_banned ? $tag : null;
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    public static function landingPosts(int $limit = 6): array
-    {
-        if (! (bool) config_cache('instance.landing.show_explore')) {
-            return [];
-        }
-
-        $ids = Cache::remember('pf:public:landing-posts:v1', 900, function () {
-            $query = Status::query()
-                ->select('id')
-                ->where('id', '>', SnowflakeService::byDate(now()->subDays(30)))
-                ->whereNull('uri')
-                ->whereNull('in_reply_to_id')
-                ->whereNull('reblog_of_id')
-                ->where('scope', 'public')
-                ->where('is_nsfw', false)
-                ->whereIn('type', ['photo', 'photo:album']);
-
-            MemberRoleService::excludeFrom($query, 'trending', 'statuses.profile_id');
-
-            $hidden = AdminShadowFilterService::getHideFromPublicFeedsList();
-
-            if ($hidden) {
-                $query->whereNotIn('profile_id', $hidden);
-            }
-
-            return $query->orderByDesc('likes_count')->orderByDesc('id')->limit(30)->pluck('id')->all();
-        });
-
-        $posts = [];
-        $seen = [];
-
-        foreach ($ids as $id) {
-            $status = self::status($id);
-
-            if (! $status || empty($status['media_attachments']) || ($status['sensitive'] ?? false)) {
-                continue;
-            }
-
-            $author = (string) $status['account']['id'];
-
-            if (isset($seen[$author])) {
-                continue;
-            }
-
-            $seen[$author] = true;
-            $posts[] = $status;
-
-            if (count($posts) >= $limit) {
-                break;
-            }
-        }
-
-        return $posts;
     }
 }

@@ -1214,7 +1214,6 @@ export interface SettingsGeneral {
   contact_email: string
   admin: string | null
   show_directory: boolean
-  show_explore: boolean
   rules: string[]
 }
 
@@ -1306,8 +1305,24 @@ export interface SettingsAdvanced {
   show_custom_css: boolean
 }
 
+export interface SettingsLanding {
+  show_popular: boolean
+  min_likes: number
+  creators: string[]
+}
+
+export interface LandingCreatorRow {
+  id: string
+  username: string
+  display_name: string
+  avatar: string | null
+  posts: number
+  problem: string | null
+}
+
 export interface AdminSettings {
   general: SettingsGeneral
+  landing: SettingsLanding
   registration: SettingsRegistration
   media: SettingsMedia
   federation: SettingsFederation
@@ -1324,15 +1339,19 @@ export interface AdminSettings {
     max_rules: number
     max_autofollow: number
     domain: string
+    creators: LandingCreatorRow[]
+    max_creators: number
+    mosaic_minimum: number
   }
   changed?: number
 }
 
 export type SettingsSection =
-  'general' | 'registration' | 'media' | 'federation' | 'moderation' | 'email' | 'storage' | 'advanced'
+  'general' | 'landing' | 'registration' | 'media' | 'federation' | 'moderation' | 'email' | 'storage' | 'advanced'
 
 export type SettingsUpdate = Partial<{
   general: Partial<SettingsGeneral>
+  landing: Partial<SettingsLanding>
   registration: Partial<SettingsRegistration>
   media: Partial<SettingsMedia>
   federation: Partial<SettingsFederation>

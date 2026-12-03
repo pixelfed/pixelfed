@@ -7,6 +7,7 @@ use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\AdminShadowFilterService;
 use App\Services\HashtagService;
+use App\Services\LandingContentService;
 use App\Services\PublicContentService;
 use App\Services\WebUiUrls;
 use App\Support\CursorToken;
@@ -22,7 +23,7 @@ class PublicContentController extends Controller
     {
         $this->guard();
 
-        return $this->json(PublicContentService::landingPosts());
+        return $this->json(LandingContentService::payload());
     }
 
     public function accountStatuses(Request $request, string $id): JsonResponse

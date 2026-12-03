@@ -5,6 +5,8 @@ import markUrl from '@/assets/pixelfed-mark.png'
 import { useInstance } from '@/composables/useInstance'
 import { loginUrl } from '@/lib/auth'
 
+withDefaults(defineProps<{ tone?: 'default' | 'light' }>(), { tone: 'default' })
+
 const route = useRoute()
 const instance = useInstance()
 
@@ -20,13 +22,25 @@ const small = 'inline-flex h-touch items-center justify-center rounded-full px-[
     <RouterLink
       to="/"
       class="flex min-h-touch items-center gap-2.5 font-display text-[21px] font-bold tracking-[-0.03em]"
+      :class="tone === 'light' ? 'text-white' : ''"
     >
-      <img :src="markUrl" alt="" class="size-7 dark:invert" />
+      <img :src="markUrl" alt="" class="size-7" :class="tone === 'light' ? 'invert' : 'dark:invert'" />
       <span class="max-[420px]:sr-only">Pixelfed</span>
     </RouterLink>
     <nav aria-label="Account" class="flex items-center gap-2">
-      <a :href="loginUrl(route.fullPath)" :class="[small, 'border-[1.5px] border-ink']">Log in</a>
-      <a v-if="canRegister" href="/register" :class="[small, 'bg-ink text-bg']">Create account</a>
+      <a
+        :href="loginUrl(route.fullPath)"
+        :class="[small, tone === 'light' ? 'border-[1.5px] border-white text-white' : 'border-[1.5px] border-ink']"
+      >
+        Log in
+      </a>
+      <a
+        v-if="canRegister"
+        href="/register"
+        :class="[small, tone === 'light' ? 'bg-white text-[#111113]' : 'bg-ink text-bg']"
+      >
+        Create account
+      </a>
     </nav>
   </header>
 </template>

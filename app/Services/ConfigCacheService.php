@@ -137,6 +137,8 @@ class ConfigCacheService
 
                     'instance.landing.show_directory',
                     'instance.landing.show_explore',
+                    'instance.landing.popular_min_likes',
+                    'instance.landing.featured_creators',
                     'instance.admin.pid',
                     'instance.banner.blurhash',
 

@@ -6,6 +6,7 @@ import {
   createNewsroomPost,
   deleteNewsroomPost,
   fetchApps,
+  fetchLandingQualifying,
   fetchNewsroom,
   fetchNewsroomPost,
   fetchSettings,
@@ -13,6 +14,7 @@ import {
   resetSitePage,
   saveAppSettings,
   saveSitePage,
+  searchLandingCreators,
   sendTestEmail,
   updateNewsroomPost,
   updateSettings,
@@ -48,6 +50,26 @@ export function useSaveSettings() {
       void queryClient.invalidateQueries({ queryKey: keys.adminSession() })
       void queryClient.invalidateQueries({ queryKey: keys.adminOverview(), refetchType: 'none' })
     },
+  })
+}
+
+export function useLandingCreatorSearch(q: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.adminLandingCreators(toValue(q).trim())),
+    queryFn: () => searchLandingCreators(toValue(q).trim()),
+    enabled: computed(() => toValue(q).trim().length > 0),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  })
+}
+
+export function useLandingQualifying(minLikes: MaybeRefOrGetter<number>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: computed(() => keys.adminLandingQualifying(toValue(minLikes))),
+    queryFn: () => fetchLandingQualifying(toValue(minLikes)),
+    enabled: computed(() => toValue(enabled)),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   })
 }
 

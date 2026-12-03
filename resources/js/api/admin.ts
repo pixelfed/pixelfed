@@ -71,6 +71,7 @@ import type {
   IpDataPage,
   IpDataset,
   IpLookup,
+  LandingCreatorRow,
   MemberCapability,
   MemberRole,
   MemberRoleSlug,
@@ -641,6 +642,14 @@ export function fetchSettings(): Promise<AdminSettings> {
 
 export function updateSettings(input: SettingsUpdate): Promise<AdminSettings> {
   return putJson<AdminSettings>(`${BASE}/settings`, input)
+}
+
+export function searchLandingCreators(q: string): Promise<LandingCreatorRow[]> {
+  return getJson<LandingCreatorRow[]>(`${BASE}/landing/creators`, { params: { q } })
+}
+
+export function fetchLandingQualifying(minLikes: number): Promise<{ count: number }> {
+  return getJson<{ count: number }>(`${BASE}/landing/qualifying`, { params: { min_likes: minLikes } })
 }
 
 export function sendTestEmail(): Promise<{ sent_to: string }> {

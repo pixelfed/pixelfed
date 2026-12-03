@@ -119,6 +119,8 @@ return [
     'landing' => [
         'show_directory' => env('INSTANCE_LANDING_SHOW_DIRECTORY', true),
         'show_explore' => env('INSTANCE_LANDING_SHOW_EXPLORE', true),
+        'popular_min_likes' => env('INSTANCE_LANDING_POPULAR_MIN_LIKES', 30),
+        'featured_creators' => null,
     ],
 
     'banner' => [

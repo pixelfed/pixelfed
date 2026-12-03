@@ -4,6 +4,7 @@ import { onBeforeRouteLeave, RouterLink, useRoute, useRouter, type RouteLocation
 import FormField from '@/components/FormField.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminSwitchRow from '@/components/admin/AdminSwitchRow.vue'
+import SettingsLanding from '@/components/admin/SettingsLanding.vue'
 import SettingsRules from '@/components/admin/SettingsRules.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { useSaveSettings, useSettings, useTestEmail } from '@/composables/useAdminServer'
@@ -23,6 +24,7 @@ type Form = Omit<AdminSettings, 'options' | 'email' | 'changed'>
 
 const SECTIONS: { key: SettingsSection; label: string }[] = [
   { key: 'general', label: 'General' },
+  { key: 'landing', label: 'Landing page' },
   { key: 'registration', label: 'Registration' },
   { key: 'media', label: 'Posts and media' },
   { key: 'federation', label: 'Federation' },
@@ -92,8 +94,8 @@ function clone<T>(value: T): T {
 }
 
 function pick(value: AdminSettings): Form {
-  const { general, registration, media, federation, moderation, storage, advanced } = value
-  return clone({ general, registration, media, federation, moderation, storage, advanced })
+  const { general, landing, registration, media, federation, moderation, storage, advanced } = value
+  return clone({ general, landing, registration, media, federation, moderation, storage, advanced })
 }
 
 const changes = computed<SettingsUpdate>(() => {
@@ -103,7 +105,7 @@ const changes = computed<SettingsUpdate>(() => {
     return {}
   }
   const out: SettingsUpdate = {}
-  for (const key of ['general', 'registration', 'media', 'federation', 'moderation', 'advanced'] as const) {
+  for (const key of ['general', 'landing', 'registration', 'media', 'federation', 'moderation', 'advanced'] as const) {
     if (JSON.stringify(f[key]) !== JSON.stringify(b[key])) {
       Object.assign(out, { [key]: clone(f[key]) })
     }
@@ -148,6 +150,9 @@ const problems = computed(() => {
   }
   if (f.general.rules.some((rule) => rule.trim().length < 5)) {
     list.push('Rules need at least 5 characters.')
+  }
+  if (!inRange(f.landing.min_likes, 0, 100000)) {
+    list.push('Minimum likes must be from 0 to 100,000.')
   }
   if (!inRange(f.registration.min_age, 13, 99)) {
     list.push('Minimum age must be from 13 to 99.')
@@ -530,11 +535,6 @@ onBeforeUnmount(() => {
               label="Show the people directory"
               hint="On the landing page for people who are signed out"
             />
-            <AdminSwitchRow
-              v-model="form.general.show_explore"
-              label="Show Explore"
-              hint="Popular public posts on the landing page"
-            />
           </div>
           <div class="flex flex-col gap-2.5 border-t border-line pt-4">
             <div class="flex flex-col">
@@ -547,6 +547,26 @@ onBeforeUnmount(() => {
               :suggestions="options.suggested_rules"
             />
           </div>
+        </section>
+
+        <section
+          id="settings-landing"
+          :ref="bind('landing')"
+          data-section="landing"
+          aria-labelledby="st-landing"
+          class="flex scroll-mt-[160px] flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <div class="flex flex-col gap-1">
+            <h2 id="st-landing" class="text-title">Landing page</h2>
+            <p class="text-small text-mute">What people see at {{ options.domain }} before they sign in</p>
+          </div>
+          <SettingsLanding
+            v-model="form.landing"
+            :known="options.creators"
+            :max="options.max_creators"
+            :mosaic-minimum="options.mosaic_minimum"
+            :likes-valid="inRange(form.landing.min_likes, 0, 100000)"
+          />
         </section>
 
         <section

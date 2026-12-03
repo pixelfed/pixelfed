@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\GroupsController as AdminGroupsV1Dot2C
 use App\Http\Controllers\Api\V1Dot2\Admin\HashtagsController as AdminHashtagsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\InvitesController as AdminInvitesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\IpDataController as AdminIpDataV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\LandingController as AdminLandingV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\MessagesController as AdminMessagesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\ModeratedProfilesController as AdminModeratedProfilesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\NetworksController as AdminNetworksV1Dot2Controller;
@@ -598,6 +599,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('settings', [AdminSettingsV1Dot2Controller::class, 'index']);
             Route::put('settings', [AdminSettingsV1Dot2Controller::class, 'update'])->middleware('throttle:30,1');
             Route::post('settings/test-email', [AdminSettingsV1Dot2Controller::class, 'testEmail'])->middleware('throttle:5,1');
+            Route::get('landing/creators', [AdminLandingV1Dot2Controller::class, 'creators']);
+            Route::get('landing/qualifying', [AdminLandingV1Dot2Controller::class, 'qualifying']);
             Route::get('delivery', [AdminDeliveryV1Dot2Controller::class, 'index']);
             Route::put('delivery/settings', [AdminDeliveryV1Dot2Controller::class, 'updateSettings']);
             Route::post('delivery/retry', [AdminDeliveryV1Dot2Controller::class, 'retryAll'])->middleware('throttle:10,1');

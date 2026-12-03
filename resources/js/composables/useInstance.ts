@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/vue-query'
-import { fetchInstance, fetchLandingPosts } from '@/api/instance'
+import { fetchInstance, fetchLanding } from '@/api/instance'
 import { keys } from '@/api/keys'
 
 export function useInstance() {
@@ -10,10 +10,10 @@ export function useInstance() {
   })
 }
 
-export function useLandingPosts() {
+export function useLanding() {
   return useQuery({
-    queryKey: keys.landingPosts(),
-    queryFn: fetchLandingPosts,
+    queryKey: keys.landing(),
+    queryFn: fetchLanding,
     staleTime: 5 * 60_000,
   })
 }
