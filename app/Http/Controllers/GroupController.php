@@ -32,7 +32,7 @@ class GroupController extends GroupFederationController
 {
     public function __construct()
     {
-        $this->middleware('auth')->except(['index', 'show', 'showStatus']);
+        $this->middleware('auth')->except(['index', 'show', 'showStatus', 'groupShortLinkRedirect']);
     }
 
     public function index(Request $request): View|RedirectResponse
