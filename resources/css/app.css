@@ -1,7 +1,23 @@
 @import "tailwindcss" source("../js");
 @import "./theme.css";
 @import "./prose.css" layer(components);
+@import "./transitions.css";
 @source "../views/webui.blade.php";
 
 @custom-variant rail (&:where([data-layout=rail], [data-layout=rail] *));
 @custom-variant dock (&:where([data-layout=dock], [data-layout=dock] *));
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  &:where([data-reduce-motion], [data-reduce-motion] *) {
+    @slot;
+  }
+}
+@custom-variant motion-safe {
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(:root:not([data-reduce-motion]), :root:not([data-reduce-motion]) *) {
+      @slot;
+    }
+  }
+}
