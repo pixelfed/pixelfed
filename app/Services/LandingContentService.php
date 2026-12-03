@@ -58,16 +58,14 @@ class LandingContentService
         });
 
         $posts = [];
-        $seen = [];
 
         foreach ($ids as $id) {
             $status = self::photo($id);
 
-            if (! $status || isset($seen[$status['account']['id']])) {
+            if (! $status) {
                 continue;
             }
 
-            $seen[$status['account']['id']] = true;
             $posts[] = $status;
 
             if (count($posts) >= self::POPULAR_LIMIT) {
@@ -80,7 +78,7 @@ class LandingContentService
 
     public static function qualifying(int $minLikes): int
     {
-        return DB::query()->fromSub(self::popularQuery($minLikes)->limit(1000), 'qualifying')->distinct()->count('profile_id');
+        return DB::query()->fromSub(self::popularQuery($minLikes)->limit(1000), 'qualifying')->count();
     }
 
     /**
