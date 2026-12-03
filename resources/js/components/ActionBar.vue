@@ -2,7 +2,7 @@
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import PostMenu from '@/components/PostMenu.vue'
-import { useBookmark, useFavourite, useReblog } from '@/composables/useStatusActions'
+import { useBookmark, useFavourite, useShareToggle } from '@/composables/useStatusActions'
 import type { Status } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
 
@@ -21,7 +21,7 @@ const emit = defineEmits<{
 }>()
 
 const like = useFavourite()
-const share = useReblog()
+const toggleShare = useShareToggle()
 const save = useBookmark()
 </script>
 
@@ -42,7 +42,7 @@ const save = useBookmark()
       :pressed="status.reblogged"
       :size="27"
       :class="status.reblogged ? 'text-accent' : ''"
-      @click="share.mutate(status)"
+      @click="toggleShare(status)"
     />
     <span class="flex-1" />
     <IconButton
@@ -81,7 +81,7 @@ const save = useBookmark()
       :label="status.reblogged ? 'Undo share' : 'Share'"
       :pressed="status.reblogged"
       :class="status.reblogged ? 'text-accent' : ''"
-      @click="share.mutate(status)"
+      @click="toggleShare(status)"
     />
     <IconButton
       :icon="status.bookmarked ? 'bookmark' : 'bookmark-outline'"
