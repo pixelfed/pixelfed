@@ -47,6 +47,7 @@ export interface Status {
   reblogged: boolean
   reblogs_count: number
   bookmarked?: boolean
+  pinned?: boolean
   reply_count?: number
   sensitive?: boolean
   spoiler_text?: string
@@ -91,6 +92,33 @@ export interface Relationship {
   muting?: boolean
   domain_blocking?: boolean
   [key: string]: any
+}
+
+export type ProfileLayout = 'classic' | 'centered' | 'banner' | 'compact'
+
+export interface ProfileBannerPhoto {
+  status_id: string
+  url: string
+  preview_url: string
+  blurhash?: string | null
+  width?: number | null
+  height?: number | null
+}
+
+export interface ProfileMutuals {
+  count: number
+  accounts: Pick<Account, 'id' | 'username' | 'acct' | 'avatar'>[]
+}
+
+export interface ProfilePage {
+  account: Account
+  layout: ProfileLayout
+  can_view_posts: boolean
+  pinned: Status[]
+  posts: Status[]
+  banner: ProfileBannerPhoto[]
+  relationship: Relationship | null
+  mutuals: ProfileMutuals | null
 }
 
 export interface Hashtag {

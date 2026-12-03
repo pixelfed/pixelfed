@@ -13,11 +13,13 @@ const props = withDefaults(
     variant?: 'square' | 'masonry'
     feature?: boolean
     columns?: number
+    pinned?: string[]
   }>(),
   {
     variant: 'square',
     feature: false,
     columns: 3,
+    pinned: () => [],
   },
 )
 
@@ -31,6 +33,7 @@ interface Tile {
   video: boolean
   hidden: boolean
   cover: string | null
+  pinned: boolean
 }
 
 const { settings, corner } = useFeedSettings()
@@ -53,6 +56,7 @@ const tiles = computed<Tile[]>(() =>
         video: isVideo(media),
         hidden: !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
         cover: status.sensitive ? blurhashUrl(media.blurhash, feedAspect(media)) : null,
+        pinned: props.pinned.includes(item.id),
       },
     ]
   }),
@@ -97,6 +101,10 @@ const stacks = computed(() => {
           <span class="sr-only">Sensitive content</span>
         </span>
       </template>
+      <span v-if="tile.pinned" class="absolute top-2.5 left-2.5 text-white drop-shadow">
+        <AppIcon name="pin" :size="18" />
+        <span class="sr-only">Pinned</span>
+      </span>
       <span v-if="tile.album || tile.video" class="absolute top-2.5 right-2.5 text-white drop-shadow">
         <AppIcon :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
       </span>
@@ -131,6 +139,10 @@ const stacks = computed(() => {
             <span class="sr-only">Sensitive content</span>
           </span>
         </template>
+        <span v-if="tile.pinned" class="absolute top-2.5 left-2.5 text-white drop-shadow">
+          <AppIcon name="pin" :size="18" />
+          <span class="sr-only">Pinned</span>
+        </span>
         <span v-if="tile.album || tile.video" class="absolute top-2.5 right-2.5 text-white drop-shadow">
           <AppIcon :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
         </span>

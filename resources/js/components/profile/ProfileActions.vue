@@ -1,0 +1,47 @@
+<script setup lang="ts">
+import FollowButton from '@/components/FollowButton.vue'
+import ProfileMenu from '@/components/profile/ProfileMenu.vue'
+import { usePortfolioLink } from '@/composables/usePortfolio'
+import { appConfig } from '@/lib/config'
+import type { Account } from '@/types/pixelfed'
+
+const props = withDefaults(
+  defineProps<{
+    account: Account
+    isSelf?: boolean
+    grow?: boolean
+    bordered?: boolean
+    message?: boolean
+    placement?: 'bottom-end' | 'bottom-center'
+  }>(),
+  {
+    isSelf: false,
+    grow: false,
+    bordered: false,
+    message: true,
+    placement: 'bottom-end',
+  },
+)
+
+const guest = appConfig.guest
+const portfolio = usePortfolioLink(() => props.account)
+
+const secondary =
+  'inline-flex h-touch items-center justify-center rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold'
+</script>
+
+<template>
+  <div class="flex items-center gap-2" :class="grow ? 'w-full' : 'flex-wrap'">
+    <RouterLink v-if="isSelf" to="/settings" :class="[secondary, grow ? 'flex-1' : '']">Edit profile</RouterLink>
+    <template v-else>
+      <FollowButton :account="account" variant="pill" :class="grow ? 'flex-1' : ''" />
+      <RouterLink v-if="!guest && message" to="/messages" :class="[secondary, grow ? 'flex-1' : '']">
+        Message
+      </RouterLink>
+    </template>
+    <a v-if="portfolio.data.value && !grow" :href="portfolio.data.value" :class="secondary">Portfolio</a>
+    <div class="relative shrink-0">
+      <ProfileMenu :account="account" :is-self="isSelf" :bordered="bordered" :placement="placement" />
+    </div>
+  </div>
+</template>

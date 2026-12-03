@@ -94,3 +94,11 @@ export function updateStatus(id: string, input: StatusUpdateInput): Promise<Stat
 export function fetchStatusHistory(id: string): Promise<StatusRevision[]> {
   return getJson<StatusRevision[]>(`/api/v1/statuses/${id}/history`)
 }
+
+export function pinStatus(id: string): Promise<Status> {
+  return postJson<Status>(`/api/v1/statuses/${id}/pin`)
+}
+
+export function unpinStatus(id: string): Promise<Status> {
+  return postJson<Status>(`/api/v1/statuses/${id}/unpin`)
+}

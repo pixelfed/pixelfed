@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { keys } from '@/api/keys'
+import { pinStatus, unpinStatus } from '@/api/statuses'
 import AddToCollectionModal from '@/components/AddToCollectionModal.vue'
 import CollectedByModal from '@/components/CollectedByModal.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -8,6 +11,8 @@ import IconButton from '@/components/IconButton.vue'
 import PostEditModal from '@/components/PostEditModal.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import { useSession } from '@/composables/useSession'
+import { useToast } from '@/composables/useToast'
+import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
 import { canCollect } from '@/utils/collections'
 import { canEdit } from '@/utils/statuses'
@@ -25,6 +30,8 @@ const props = withDefaults(
 )
 
 const { user } = useSession()
+const queryClient = useQueryClient()
+const toast = useToast()
 
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const copied = ref(false)
@@ -42,6 +49,19 @@ const postRoute = computed(() => ({
   params: { username: post.value.account.acct, id: post.value.id },
 }))
 const profileRoute = computed(() => ({ name: 'profile', params: { username: post.value.account.acct } }))
+const pinnable = computed(() => isSelf.value && post.value.visibility === 'public' && !props.status.reblog)
+const pinnedNow = ref<boolean | null>(null)
+const isPinned = computed(() => pinnedNow.value ?? !!post.value.pinned)
+
+const pin = useMutation({
+  mutationFn: () => (isPinned.value ? unpinStatus(post.value.id) : pinStatus(post.value.id)),
+  onSuccess: () => {
+    pinnedNow.value = !isPinned.value
+    queryClient.invalidateQueries({ queryKey: keys.profiles() })
+    toast.show({ message: pinnedNow.value ? 'Pinned to your profile' : 'Unpinned from your profile', icon: 'pin' })
+  },
+  onError: (error) => toast.show({ message: getErrorMessage(error, 'That did not work. Try again.') }),
+})
 
 async function copyLink() {
   try {
@@ -76,6 +96,9 @@ async function copyLink() {
       {{ copied ? 'Link copied' : 'Copy link' }}
     </DropdownItem>
     <DropdownItem v-if="editable" icon="create-outline" @select="editing = true">Edit</DropdownItem>
+    <DropdownItem v-if="pinnable" icon="pin-outline" :disabled="pin.isPending.value" @select="pin.mutate()">
+      {{ isPinned ? 'Unpin from profile' : 'Pin to profile' }}
+    </DropdownItem>
     <DropdownItem v-if="collectable" icon="albums-outline" @select="collecting = true">Add to collection</DropdownItem>
     <DropdownItem v-if="isSelf && collectable" icon="people-outline" @select="collectedBy = true">
       Collections with this post

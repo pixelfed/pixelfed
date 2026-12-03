@@ -7,6 +7,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import ProfileLayoutPicker from '@/components/Settings/ProfileLayoutPicker.vue'
 import SelectInput from '@/components/Settings/SelectInput.vue'
 import SettingsLinkRow from '@/components/Settings/SettingsLinkRow.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
@@ -340,6 +341,8 @@ onBeforeUnmount(clearPreview)
         </button>
       </div>
     </form>
+
+    <ProfileLayoutPicker v-if="settings" :current="settings.profile_layout" />
 
     <section v-if="storage" aria-label="Storage" class="flex flex-col gap-2 pt-2">
       <h3 class="text-small font-semibold text-mute">Storage</h3>

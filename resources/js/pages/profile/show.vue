@@ -8,7 +8,7 @@ import PostGrid from '@/components/PostGrid.vue'
 import ProfileHeader from '@/components/ProfileHeader.vue'
 import ProfileTabs, { type ProfileTab } from '@/components/ProfileTabs.vue'
 import ReportModal from '@/components/ReportModal.vue'
-import { useAccount, useAccountStatuses } from '@/composables/useAccount'
+import { useAccountStatuses, useProfile } from '@/composables/useAccount'
 import { profileTitle, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useRelationship } from '@/composables/useFollow'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
@@ -31,8 +31,9 @@ const reporting = ref(false)
 const tab = ref<ProfileTab>(route.query.tab === 'collections' ? 'collections' : 'posts')
 const sentinel = ref<HTMLElement | null>(null)
 
-const account = useAccount(() => props.username)
-const accountId = computed(() => account.data.value?.id)
+const profile = useProfile(() => props.username)
+const account = computed(() => profile.data.value?.account)
+const accountId = computed(() => account.value?.id)
 const isSelf = computed(() => !!user.value && user.value.id === accountId.value)
 const feed = computed(() => (tab.value === 'shares' ? 'shares' : 'posts'))
 
@@ -42,14 +43,14 @@ const relationship = useRelationship(
 )
 
 const isPrivate = computed(() => {
-  const value = account.data.value
+  const value = account.value
   if (!value?.locked || isSelf.value) {
     return false
   }
   return !user.value || relationship.data.value?.following !== true
 })
 const checkingAccess = computed(
-  () => !!account.data.value?.locked && !!user.value && !isSelf.value && relationship.isPending.value,
+  () => !!account.value?.locked && !!user.value && !isSelf.value && relationship.isPending.value,
 )
 
 const statuses = useAccountStatuses(
@@ -58,15 +59,22 @@ const statuses = useAccountStatuses(
   computed(() => !isPrivate.value && !checkingAccess.value),
 )
 
-const posts = computed(() => statuses.data.value?.pages.flatMap((page) => page.data) ?? [])
+const pinned = computed(() => (tab.value === 'posts' && !isPrivate.value ? (profile.data.value?.pinned ?? []) : []))
+const pinnedIds = computed(() => pinned.value.map((status) => status.id))
+const posts = computed(() => {
+  const loaded = statuses.data.value?.pages.flatMap((page) => page.data) ?? []
+  const skip = new Set(pinnedIds.value)
+  return [...pinned.value, ...loaded.filter((status) => !skip.has(status.id))]
+})
+const headerStatuses = computed(() => [...(profile.data.value?.pinned ?? []), ...(profile.data.value?.posts ?? [])])
 const notFound = computed(
-  () => isAxiosError(account.error.value) && [400, 404, 410].includes(account.error.value.response?.status ?? 0),
+  () => isAxiosError(profile.error.value) && [400, 404, 410].includes(profile.error.value.response?.status ?? 0),
 )
 const needsLogin = computed(
   () => isAxiosError(statuses.error.value) && [401, 403].includes(statuses.error.value.response?.status ?? 0),
 )
 
-useDocumentTitle(() => (account.data.value ? profileTitle(account.data.value) : notFound.value ? 'Not found' : null))
+useDocumentTitle(() => (account.value ? profileTitle(account.value) : notFound.value ? 'Not found' : null))
 
 watch(
   () => props.username,
@@ -76,7 +84,7 @@ watch(
 )
 
 watch(
-  () => account.data.value?.id,
+  () => account.value?.id,
   (id) => {
     if (!id || route.query.report !== '1') {
       return
@@ -96,7 +104,7 @@ useInfiniteScroll(sentinel, () => {
 
 <template>
   <div
-    v-if="account.isPending.value"
+    v-if="profile.isPending.value"
     class="flex animate-pulse flex-col items-center gap-4 py-16 motion-reduce:animate-none"
     aria-hidden="true"
   >
@@ -104,7 +112,7 @@ useInfiniteScroll(sentinel, () => {
     <span class="h-4 w-40 rounded-full bg-tile" />
   </div>
 
-  <section v-else-if="!account.data.value" class="flex flex-col items-start gap-3 py-16">
+  <section v-else-if="!account || !profile.data.value" class="flex flex-col items-start gap-3 py-16">
     <h1 class="font-display text-display">
       {{ notFound ? 'This page is not available.' : 'This profile did not load.' }}
     </h1>
@@ -113,7 +121,13 @@ useInfiniteScroll(sentinel, () => {
   </section>
 
   <div v-else class="flex flex-col" :class="active === 'dock' ? 'gap-10' : 'pt-10'">
-    <ProfileHeader :account="account.data.value" :variant="active" :is-self="isSelf" />
+    <ProfileHeader
+      :profile="profile.data.value"
+      :relationship="relationship.data.value ?? profile.data.value.relationship"
+      :variant="active"
+      :is-self="isSelf"
+      :statuses="headerStatuses"
+    />
 
     <section
       v-if="isPrivate"
@@ -125,11 +139,11 @@ useInfiniteScroll(sentinel, () => {
       </span>
       <h2 id="private-heading" class="font-display text-title">This account is private</h2>
       <p class="max-w-[34ch] text-mute">
-        <template v-if="appConfig.guest">Log in and follow {{ account.data.value.acct }} to see their posts.</template>
+        <template v-if="appConfig.guest">Log in and follow {{ account.acct }} to see their posts.</template>
         <template v-else-if="relationship.data.value?.requested">
           Your follow request is pending. You will see their posts once they approve it.
         </template>
-        <template v-else>Follow {{ account.data.value.acct }} to see their posts.</template>
+        <template v-else>Follow {{ account.acct }} to see their posts.</template>
       </p>
       <a
         v-if="appConfig.guest"
@@ -143,12 +157,7 @@ useInfiniteScroll(sentinel, () => {
     <div v-else class="flex flex-col" :class="active === 'dock' ? 'gap-4' : ''">
       <ProfileTabs v-model="tab" />
 
-      <CollectionList
-        v-if="tab === 'collections'"
-        :account-id="account.data.value.id"
-        :variant="active"
-        :is-self="isSelf"
-      />
+      <CollectionList v-if="tab === 'collections'" :account-id="account.id" :variant="active" :is-self="isSelf" />
 
       <template v-else>
         <div
@@ -170,7 +179,7 @@ useInfiniteScroll(sentinel, () => {
           {{ tab === 'shares' ? 'No shares yet.' : 'No posts yet.' }}
         </p>
 
-        <PostGrid v-else :statuses="posts" :variant="active === 'dock' ? 'masonry' : 'square'" />
+        <PostGrid v-else :statuses="posts" :pinned="pinnedIds" :variant="active === 'dock' ? 'masonry' : 'square'" />
       </template>
     </div>
 
@@ -178,10 +187,10 @@ useInfiniteScroll(sentinel, () => {
   </div>
 
   <ReportModal
-    v-if="reporting && account.data.value"
+    v-if="reporting && account"
     object-type="user"
-    :object-id="account.data.value.id"
-    :name="account.data.value.acct"
+    :object-id="account.id"
+    :name="account.acct"
     @close="reporting = false"
   />
 </template>

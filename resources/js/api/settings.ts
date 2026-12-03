@@ -1,6 +1,6 @@
 import { deleteJson, getJson, http, postJson, putJson } from '@/lib/http'
 import { getPaginated, type Paginated } from '@/lib/pagination'
-import type { Account } from '@/types/pixelfed'
+import type { Account, ProfileLayout } from '@/types/pixelfed'
 import type {
   AccessibilitySettings,
   AccountLogEntry,
@@ -59,7 +59,11 @@ export function fetchAccountSettings(): Promise<AccountSettings> {
   return getJson<AccountSettings>(`${BASE}/account`)
 }
 
-export function updateAccountSettings(input: { pronouns?: string[]; language?: string }): Promise<AccountSettings> {
+export function updateAccountSettings(input: {
+  pronouns?: string[]
+  language?: string
+  profile_layout?: ProfileLayout
+}): Promise<AccountSettings> {
   return putJson<AccountSettings>(`${BASE}/account`, input)
 }
 

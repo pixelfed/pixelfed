@@ -1,4 +1,4 @@
-import type { Account, Status } from '@/types/pixelfed'
+import type { Account, ProfileLayout, Status } from '@/types/pixelfed'
 
 export type SettingsPageKey =
   | 'Account'
@@ -36,6 +36,8 @@ export interface AccountSettings {
   pronoun_limit: number
   language: string
   languages: LanguageOption[]
+  profile_layout?: ProfileLayout
+  profile_layouts?: ProfileLayout[]
   has_custom_avatar: boolean
   storage: { used: number; limit: number; percent: number } | null
   aliases_enabled: boolean

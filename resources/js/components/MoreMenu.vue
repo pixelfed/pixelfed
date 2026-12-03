@@ -55,6 +55,10 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
     :class="PLACEMENTS[placement]"
     @keydown.esc="emit('close')"
   >
+    <template v-if="$slots.top">
+      <slot name="top" :item="item" :close="() => emit('close')" />
+      <div class="mx-3 my-1.5 h-px bg-line" />
+    </template>
     <RouterLink to="/settings" role="menuitem" :class="item" @click="emit('close')">
       <AppIcon name="settings-outline" :size="22" />
       Settings

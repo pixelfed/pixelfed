@@ -1,7 +1,7 @@
 import { appConfig } from '@/lib/config'
 import { getJson, postJson } from '@/lib/http'
 import { getPaginated, type Paginated } from '@/lib/pagination'
-import type { Account, Relationship, Status } from '@/types/pixelfed'
+import type { Account, ProfilePage, Relationship, Status } from '@/types/pixelfed'
 
 export type AccountFeed = 'posts' | 'shares'
 
@@ -14,6 +14,16 @@ export function lookupAccount(acct: string): Promise<Account> {
   return getJson<Account>(`/api/v1/accounts/lookup?acct=${encodeURIComponent(acct)}&_pe=1`, {
     skipAuthRedirect: true,
   })
+}
+
+export function fetchProfile(acct: string): Promise<ProfilePage> {
+  return getJson<ProfilePage>(`/api/v1.2/profiles/${encodeURIComponent(acct)}`, {
+    skipAuthRedirect: true,
+  })
+}
+
+export function fetchMutuals(id: string): Promise<Account[]> {
+  return getJson<Account[]>(`/api/v1.1/accounts/mutuals/${id}`)
 }
 
 export function fetchAccountStatuses(id: string, feed: AccountFeed, maxId: string | null): Promise<Paginated<Status>> {
