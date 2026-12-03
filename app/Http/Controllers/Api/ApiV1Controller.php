@@ -4639,6 +4639,10 @@ class ApiV1Controller extends Controller
                 }
             }
 
+            $status['favourited'] = (bool) LikeService::liked($pid, $status['id']);
+            $status['reblogged'] = (bool) ReblogService::get($pid, $status['id']);
+            $status['bookmarked'] = (bool) BookmarkService::get($pid, $status['id']);
+
             $res[] = $status;
 
             if (count($res) >= $limit) {
