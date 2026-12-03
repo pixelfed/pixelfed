@@ -23,6 +23,7 @@ import { useReactionsModal } from '@/composables/useReactions'
 import { useSession } from '@/composables/useSession'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
+import { useUnreadBadges } from '@/composables/useUnreadCounts'
 import LandingPage from '@/pages/LandingPage.vue'
 import DockLayout from './DockLayout.vue'
 import GuestLayout from './GuestLayout.vue'
@@ -40,6 +41,7 @@ const viewer = useMediaViewer()
 const composer = useComposeModal()
 const stories = useStoryViewerState()
 const storyComposer = useStoryComposerState()
+useUnreadBadges()
 
 const background = shallowRef<{ path: string; route: RouteLocationNormalizedLoaded } | null>(null)
 

@@ -17,7 +17,6 @@ import {
   fetchGroupActivity,
   fetchGroupAdminSummary,
   fetchGroupBlocks,
-  fetchGroupCounts,
   fetchGroupInvites,
   fetchGroupLimits,
   fetchGroupMembers,
@@ -34,6 +33,7 @@ import {
   type MemberFilter,
 } from '@/api/groups'
 import { keys } from '@/api/keys'
+import { patchCounts, useUnreadCounts } from '@/composables/useUnreadCounts'
 import type {
   Group,
   GroupBlock,
@@ -74,13 +74,8 @@ function refreshGroup(queryClient: QueryClient, id: string) {
 }
 
 export function useGroupCounts(enabled: MaybeRefOrGetter<boolean> = true) {
-  return useQuery({
-    queryKey: keys.groupCounts(),
-    queryFn: fetchGroupCounts,
-    enabled: computed(() => toValue(enabled)),
-    staleTime: 60_000,
-    retry: false,
-  })
+  const counts = useUnreadCounts(enabled)
+  return { data: computed(() => counts.data.value?.groups) }
 }
 
 export function useGroupNotifications(enabled: MaybeRefOrGetter<boolean> = true) {
@@ -100,9 +95,7 @@ export function useMarkGroupNotificationsRead() {
   return useMutation({
     mutationFn: markGroupNotificationsRead,
     onSuccess: () => {
-      queryClient.setQueryData(keys.groupCounts(), (old: { notifications: number; invites: number } | undefined) =>
-        old ? { ...old, notifications: 0 } : old,
-      )
+      patchCounts(queryClient, (counts) => ({ ...counts, groups: { ...counts.groups, notifications: 0 } }))
     },
   })
 }
@@ -133,9 +126,10 @@ export function useGroupInviteAction() {
       queryClient.setQueryData<Pages<GroupInvite>>(keys.groupInvites(), (data) =>
         filterPages(data, (item) => item.id !== invite.id),
       )
-      queryClient.setQueryData(keys.groupCounts(), (old: { notifications: number; invites: number } | undefined) =>
-        old ? { ...old, invites: Math.max(0, old.invites - 1) } : old,
-      )
+      patchCounts(queryClient, (counts) => ({
+        ...counts,
+        groups: { ...counts.groups, invites: Math.max(0, counts.groups.invites - 1) },
+      }))
       if (result) {
         queryClient.setQueryData<Group>(keys.group(result.id), result)
         queryClient.invalidateQueries({ queryKey: keys.myGroups() })

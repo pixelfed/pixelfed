@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watchEffect } from 'vue'
+import { useQueryClient } from '@tanstack/vue-query'
+import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { keys } from '@/api/keys'
 import type { NotificationFilter } from '@/api/notifications'
 import AppIcon from '@/components/AppIcon.vue'
 import AvatarPair from '@/components/AvatarPair.vue'
@@ -11,7 +13,8 @@ import { seedFollowState } from '@/composables/useFollow'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useFollowRequests, useNotifications } from '@/composables/useNotifications'
-import { formatCount } from '@/utils/format'
+import { readNotifications, useUnreadCounts } from '@/composables/useUnreadCounts'
+import { formatBadge, formatCount } from '@/utils/format'
 import { groupNotifications } from '@/utils/notifications'
 
 const FILTERS: { key: NotificationFilter; label: string }[] = [
@@ -23,6 +26,7 @@ const FILTERS: { key: NotificationFilter; label: string }[] = [
 const { active } = useLayout()
 const route = useRoute()
 const router = useRouter()
+const queryClient = useQueryClient()
 
 const filter = ref<NotificationFilter>('all')
 const sentinel = ref<HTMLElement | null>(null)
@@ -30,10 +34,14 @@ const requestsOpen = ref(route.query.requests === '1')
 
 const notifications = useNotifications(filter)
 const followRequests = useFollowRequests()
+const counts = useUnreadCounts()
+const fresh = ref(0)
+let reading = false
 
 const items = computed(() => notifications.data.value?.pages.flatMap((page) => page.data) ?? [])
 const sections = computed(() => groupNotifications(items.value))
 const requests = computed(() => followRequests.data.value ?? [])
+const requestCount = computed(() => Math.max(requests.value.length, counts.data.value?.follow_requests ?? 0))
 const requestSummary = computed(() => {
   const [first, ...rest] = requests.value
   if (!first) {
@@ -52,6 +60,32 @@ watchEffect(() => {
     }
   }
 })
+
+async function catchUp() {
+  if (reading) {
+    return
+  }
+  reading = true
+  const unread = await readNotifications(queryClient)
+  reading = false
+  if (unread > 0) {
+    fresh.value += unread
+    if (!notifications.isFetching.value) {
+      queryClient.invalidateQueries({ queryKey: keys.notifications() })
+    }
+  }
+}
+
+onMounted(catchUp)
+
+watch(
+  () => counts.data.value?.notifications ?? 0,
+  (unread) => {
+    if (unread > 0) {
+      catchUp()
+    }
+  },
+)
 
 function closeRequests() {
   requestsOpen.value = false
@@ -96,9 +130,9 @@ useInfiniteScroll(sentinel, () => {
       </span>
       <span class="flex items-center gap-1.5 text-mute">
         <span
-          class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-accent px-[7px] text-caption font-semibold text-on-accent"
+          class="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-badge px-[7px] text-caption font-bold text-white tabular-nums"
         >
-          {{ formatCount(requests.length) }}
+          {{ formatBadge(requestCount) }}
         </span>
         <AppIcon name="chevron-forward" :size="18" />
       </span>
@@ -131,10 +165,20 @@ useInfiniteScroll(sentinel, () => {
       {{ filter === 'all' ? 'Nothing here yet.' : 'Nothing matches this filter yet.' }}
     </p>
 
-    <section v-for="section in sections" v-else :key="section.key" :aria-label="section.label" class="flex flex-col">
-      <h2 class="pt-6 pb-1.5 text-[16px] font-semibold">{{ section.label }}</h2>
-      <NotificationRow v-for="entry in section.entries" :key="entry.key" :entry="entry" :variant="active" />
-    </section>
+    <template v-else>
+      <div
+        v-if="fresh > 0 && filter === 'all'"
+        class="flex items-center gap-2.5 pt-5 text-small font-semibold text-accent"
+      >
+        <span aria-hidden="true" class="h-px flex-1 bg-accent/40" />
+        {{ formatBadge(fresh) }} new
+        <span aria-hidden="true" class="h-px flex-1 bg-accent/40" />
+      </div>
+      <section v-for="section in sections" :key="section.key" :aria-label="section.label" class="flex flex-col">
+        <h2 class="pt-6 pb-1.5 text-[16px] font-semibold">{{ section.label }}</h2>
+        <NotificationRow v-for="entry in section.entries" :key="entry.key" :entry="entry" :variant="active" />
+      </section>
+    </template>
 
     <div ref="sentinel" class="h-px" />
   </div>

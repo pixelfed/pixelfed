@@ -60,13 +60,7 @@ class DirectConversationController extends Controller
 
         $pid = $request->user()->profile_id;
 
-        return response()->json([
-            'primary' => (int) $this->inboxQuery($pid, 'primary')
-                ->whereNull('muted_at')
-                ->where('unread_count', '>', 0)
-                ->count(),
-            'requests' => (int) $this->inboxQuery($pid, 'requests')->count(),
-        ]);
+        return response()->json($this->service->unreadCounts((int) $pid));
     }
 
     /**
@@ -392,16 +386,7 @@ class DirectConversationController extends Controller
      */
     protected function inboxQuery(int $profileId, string $filter)
     {
-        $query = DmConversationParticipant::where('profile_id', $profileId)
-            ->whereNotNull('last_activity_at');
-
-        match ($filter) {
-            'requests' => $query->where('state', DmConversationParticipant::STATE_REQUEST)->whereNull('hidden_at'),
-            'hidden' => $query->whereIn('state', [DmConversationParticipant::STATE_ACTIVE, DmConversationParticipant::STATE_REQUEST])->whereNotNull('hidden_at'),
-            default => $query->where('state', DmConversationParticipant::STATE_ACTIVE)->whereNull('hidden_at'),
-        };
-
-        return $query->orderByDesc('last_activity_at')->orderByDesc('id');
+        return $this->service->inboxQuery($profileId, $filter);
     }
 
     protected function lastVisibleMessage(DmConversation $conversation, int $viewerId): ?DmMessage

@@ -4,11 +4,14 @@ import { useRoute } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import CountBadge from '@/components/CountBadge.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import { useComposeModal } from '@/composables/useCompose'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
+import { useUnreadCounts } from '@/composables/useUnreadCounts'
 import { loginUrl } from '@/lib/auth'
+import { badgeLabel } from '@/utils/format'
 import type { IconName } from '@/utils/ionicons'
 
 interface RailItem {
@@ -16,21 +19,46 @@ interface RailItem {
   to: string
   icon: IconName
   activeIcon: IconName
+  badge?: number
 }
 
 const route = useRoute()
 const { user } = useSession()
 const { config } = useSiteConfig()
+const counts = useUnreadCounts()
 
-const items = computed<RailItem[]>(() => [
-  { label: 'Home', to: '/', icon: 'home-outline', activeIcon: 'home' },
-  { label: 'Search', to: '/search', icon: 'search-outline', activeIcon: 'search' },
-  ...(config.value?.features?.groups
-    ? [{ label: 'Groups', to: '/groups', icon: 'people-outline', activeIcon: 'people' } as RailItem]
-    : []),
-  { label: 'Messages', to: '/messages', icon: 'paper-plane-outline', activeIcon: 'paper-plane' },
-  { label: 'Notifications', to: '/notifications', icon: 'notifications-outline', activeIcon: 'notifications' },
-])
+const items = computed<RailItem[]>(() => {
+  const unread = counts.data.value
+  return [
+    { label: 'Home', to: '/', icon: 'home-outline', activeIcon: 'home' },
+    { label: 'Search', to: '/search', icon: 'search-outline', activeIcon: 'search' },
+    ...(config.value?.features?.groups
+      ? [
+          {
+            label: 'Groups',
+            to: '/groups',
+            icon: 'people-outline',
+            activeIcon: 'people',
+            badge: unread ? unread.groups.notifications + unread.groups.invites : 0,
+          } as RailItem,
+        ]
+      : []),
+    {
+      label: 'Messages',
+      to: '/messages',
+      icon: 'paper-plane-outline',
+      activeIcon: 'paper-plane',
+      badge: unread?.messages.primary ?? 0,
+    },
+    {
+      label: 'Notifications',
+      to: '/notifications',
+      icon: 'notifications-outline',
+      activeIcon: 'notifications',
+      badge: unread?.notifications ?? 0,
+    },
+  ]
+})
 const menuOpen = ref(false)
 const composer = useComposeModal()
 
@@ -52,11 +80,14 @@ function isActive(path: string): boolean {
       v-for="item in items"
       :key="item.to"
       :to="item.to"
-      :aria-label="item.label"
+      :aria-label="badgeLabel(item.label, item.badge ?? 0)"
       :aria-current="isActive(item.to) ? 'page' : undefined"
       class="flex size-nav-item items-center justify-center rounded-2xl hover:bg-tile aria-[current=page]:bg-tile"
     >
-      <AppIcon :name="isActive(item.to) ? item.activeIcon : item.icon" :size="26" />
+      <span class="relative flex">
+        <AppIcon :name="isActive(item.to) ? item.activeIcon : item.icon" :size="26" />
+        <CountBadge :count="item.badge ?? 0" />
+      </span>
     </RouterLink>
 
     <button

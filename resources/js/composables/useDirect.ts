@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import type { UnreadCounts } from '@/api/counts'
 import {
   createConversation,
   fetchConversation,
@@ -10,6 +11,7 @@ import {
   type MessageInput,
 } from '@/api/direct'
 import { keys } from '@/api/keys'
+import { refreshCounts } from '@/composables/useUnreadCounts'
 import type { Conversation, ConversationPage, DirectMessage, MessagePage } from '@/types/direct'
 
 type ConversationData = InfiniteData<ConversationPage, string | null>
@@ -104,6 +106,11 @@ export function useMarkConversationRead() {
     mutationFn: (id: string) => markConversationRead(id),
     onMutate: (id) => {
       patchConversation(queryClient, id, (conversation) => ({ ...conversation, unread_count: 0 }))
+    },
+    onSuccess: () => {
+      if ((queryClient.getQueryData<UnreadCounts>(keys.counts())?.messages.primary ?? 0) > 0) {
+        refreshCounts(queryClient)
+      }
     },
   })
 }

@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\SignupRulesController as AdminSignupRu
 use App\Http\Controllers\Api\V1Dot2\Admin\StoriesController as AdminStoriesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\UsersController as AdminUsersV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
+use App\Http\Controllers\Api\V1Dot2\CountsController;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupAdminController as GroupAdminV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupCommentsController as GroupCommentsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupInvitesController as GroupInvitesV1Dot2Controller;
@@ -247,6 +248,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::put('media/{id}', [ApiV1Controller::class, 'mediaUpdate'])->middleware($middleware);
         Route::get('mutes', [ApiV1Controller::class, 'accountMutes'])->middleware($middleware);
         Route::get('notifications', [ApiV1Controller::class, 'accountNotifications'])->middleware($middleware);
+        Route::get('notifications/unread_count', [CountsController::class, 'notifications'])->middleware($middleware);
         Route::get('suggestions', [ApiV1Controller::class, 'accountSuggestions'])->middleware($middleware);
 
         Route::post('statuses/{id}/favourite', [ApiV1Controller::class, 'statusFavouriteById'])->middleware($middleware);
@@ -431,6 +433,9 @@ Route::prefix('api')->group(function () use ($middleware) {
     });
 
     Route::prefix('v1.2')->group(function () use ($middleware) {
+        Route::get('counts', [CountsController::class, 'index'])->middleware($middleware);
+        Route::post('notifications/read', [CountsController::class, 'read'])->middleware($middleware);
+
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('accounts/popular', [ApiV1Controller::class, 'discoverAccountsPopularV2'])->middleware($middleware);
             Route::get('posts/trending/text', [TrendingV1Dot2Controller::class, 'text'])->middleware($middleware);

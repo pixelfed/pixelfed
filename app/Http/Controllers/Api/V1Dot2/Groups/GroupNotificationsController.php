@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Groups;
 
-use App\Models\GroupInvitation;
-use App\Models\GroupMember;
 use App\Services\Groups\GroupNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,22 +34,7 @@ class GroupNotificationsController extends GroupsApiController
     public function counts(Request $request): JsonResponse
     {
         $user = $this->viewer($request);
-        $pid = (int) $user->profile_id;
 
-        return response()->json([
-            'notifications' => GroupNotificationService::query($pid)
-                ->whereNull('read_at')
-                ->where('action', '!=', 'group:invite')
-                ->count(),
-            'invites' => GroupInvitation::whereToProfileId($pid)
-                ->join('groups', 'groups.id', '=', 'group_invitations.group_id')
-                ->whereNull('groups.status')
-                ->whereNull('groups.deleted_at')
-                ->whereNotIn(
-                    'group_invitations.group_id',
-                    GroupMember::select('group_id')->whereProfileId($pid)->whereJoinRequest(false)
-                )
-                ->count(),
-        ]);
+        return response()->json(GroupNotificationService::counts((int) $user->profile_id));
     }
 }

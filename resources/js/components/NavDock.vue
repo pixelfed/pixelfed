@@ -3,11 +3,16 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import CountBadge from '@/components/CountBadge.vue'
 import { useSession } from '@/composables/useSession'
+import { useUnreadCounts } from '@/composables/useUnreadCounts'
 import { loginUrl } from '@/lib/auth'
+import { badgeLabel } from '@/utils/format'
 
 const route = useRoute()
 const { user } = useSession()
+const counts = useUnreadCounts()
+const unread = computed(() => counts.data.value?.notifications ?? 0)
 
 const profilePath = computed(() => (user.value ? `/@${user.value.username}` : ''))
 
@@ -35,11 +40,14 @@ const item = 'flex size-nav-item items-center justify-center rounded-full hover:
     </RouterLink>
     <RouterLink
       to="/notifications"
-      aria-label="Notifications"
+      :aria-label="badgeLabel('Notifications', unread)"
       :aria-current="isActive('/notifications') ? 'page' : undefined"
       :class="item"
     >
-      <AppIcon :name="isActive('/notifications') ? 'notifications' : 'notifications-outline'" :size="26" />
+      <span class="relative flex">
+        <AppIcon :name="isActive('/notifications') ? 'notifications' : 'notifications-outline'" :size="26" />
+        <CountBadge :count="unread" ring="surface" />
+      </span>
     </RouterLink>
     <RouterLink
       v-if="user"

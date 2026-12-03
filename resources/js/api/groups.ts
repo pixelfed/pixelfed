@@ -7,7 +7,6 @@ import type {
   GroupComment,
   GroupCommentInput,
   GroupCommentSort,
-  GroupCounts,
   GroupInput,
   GroupInvite,
   GroupInviteCandidate,
@@ -214,10 +213,6 @@ export function deleteGroupComment(id: string, commentId: string): Promise<{ id:
 export function likeGroupComment(id: string, commentId: string, liked: boolean): Promise<GroupLikeState> {
   const url = `${BASE}/${id}/comments/${commentId}/like`
   return liked ? postJson<GroupLikeState>(url) : deleteJson<GroupLikeState>(url)
-}
-
-export function fetchGroupCounts(): Promise<GroupCounts> {
-  return getJson<GroupCounts>(`${BASE}/counts`)
 }
 
 export function fetchGroupNotifications(cursor: string | null): Promise<CursorPage<GroupNotification>> {

@@ -4,6 +4,7 @@ namespace App\Services\Groups;
 
 use App\Models\Group;
 use App\Models\GroupComment;
+use App\Models\GroupInvitation;
 use App\Models\GroupMember;
 use App\Models\GroupPost;
 use App\Models\Notification;
@@ -94,6 +95,28 @@ class GroupNotificationService
     public static function query(int $profileId): Builder
     {
         return Notification::whereProfileId($profileId)->whereIn('action', self::TYPES);
+    }
+
+    /**
+     * @return array{notifications: int, invites: int}
+     */
+    public static function counts(int $profileId): array
+    {
+        return [
+            'notifications' => self::query($profileId)
+                ->whereNull('read_at')
+                ->where('action', '!=', 'group:invite')
+                ->count(),
+            'invites' => GroupInvitation::whereToProfileId($profileId)
+                ->join('groups', 'groups.id', '=', 'group_invitations.group_id')
+                ->whereNull('groups.status')
+                ->whereNull('groups.deleted_at')
+                ->whereNotIn(
+                    'group_invitations.group_id',
+                    GroupMember::select('group_id')->whereProfileId($profileId)->whereJoinRequest(false)
+                )
+                ->count(),
+        ];
     }
 
     public static function present(iterable $notifications): array

@@ -14,6 +14,7 @@ use App\Models\Notification;
 use App\Models\Profile;
 use App\Models\User;
 use App\Util\ActivityPub\Helpers;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -859,5 +860,36 @@ class DirectMessageService
             ->unique()
             ->values()
             ->all();
+    }
+
+    /**
+     * @return Builder<DmConversationParticipant>
+     */
+    public function inboxQuery(int $profileId, string $filter)
+    {
+        $query = DmConversationParticipant::where('profile_id', $profileId)
+            ->whereNotNull('last_activity_at');
+
+        match ($filter) {
+            'requests' => $query->where('state', DmConversationParticipant::STATE_REQUEST)->whereNull('hidden_at'),
+            'hidden' => $query->whereIn('state', [DmConversationParticipant::STATE_ACTIVE, DmConversationParticipant::STATE_REQUEST])->whereNotNull('hidden_at'),
+            default => $query->where('state', DmConversationParticipant::STATE_ACTIVE)->whereNull('hidden_at'),
+        };
+
+        return $query->orderByDesc('last_activity_at')->orderByDesc('id');
+    }
+
+    /**
+     * @return array{primary: int, requests: int}
+     */
+    public function unreadCounts(int $profileId): array
+    {
+        return [
+            'primary' => (int) $this->inboxQuery($profileId, 'primary')
+                ->whereNull('muted_at')
+                ->where('unread_count', '>', 0)
+                ->count(),
+            'requests' => (int) $this->inboxQuery($profileId, 'requests')->count(),
+        ];
     }
 }

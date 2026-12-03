@@ -47,6 +47,14 @@ export function formatCount(value: number | null | undefined): string {
   return countFormat.format(value ?? 0)
 }
 
+export function formatBadge(value: number): string {
+  return value > 99 ? '99+' : String(value)
+}
+
+export function badgeLabel(label: string, count: number): string {
+  return count > 0 ? `${label}, ${formatBadge(count)} unread` : label
+}
+
 export function pluralize(count: number, one: string, many: string): string {
   return `${formatCount(count)} ${count === 1 ? one : many}`
 }

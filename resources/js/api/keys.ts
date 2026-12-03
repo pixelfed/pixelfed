@@ -38,6 +38,7 @@ export const keys = {
   collectionItems: (id: string, sort: string) => [...keys.collection(id), 'items', sort] as const,
   statusCollections: (statusId: string) => [...keys.collections(), 'status', statusId] as const,
   collectedBy: (statusId: string) => [...keys.collections(), 'collected-by', statusId] as const,
+  counts: () => [...keys.all, 'counts'] as const,
   notifications: () => [...keys.all, 'notifications'] as const,
   notificationList: (filter: string) => [...keys.notifications(), filter] as const,
   followRequests: () => [...keys.all, 'follow-requests'] as const,
@@ -69,7 +70,6 @@ export const keys = {
   groupPost: (id: string, postId: string) => [...keys.group(id), 'post', postId] as const,
   groupComments: (id: string, postId: string, parent: string) =>
     [...keys.groupPost(id, postId), 'comments', parent] as const,
-  groupCounts: () => [...keys.groups(), 'counts'] as const,
   groupNotifications: () => [...keys.groups(), 'notifications'] as const,
   groupInvites: () => [...keys.groups(), 'invites'] as const,
   groupInviteCandidates: (id: string, q: string) => [...keys.group(id), 'invite-candidates', q] as const,

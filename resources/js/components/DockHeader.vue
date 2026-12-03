@@ -3,11 +3,20 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
+import CountBadge from '@/components/CountBadge.vue'
 import FeedSwitcher from '@/components/FeedSwitcher.vue'
 import { useSiteConfig } from '@/composables/useSiteConfig'
+import { useUnreadCounts } from '@/composables/useUnreadCounts'
+import { badgeLabel } from '@/utils/format'
 
 const route = useRoute()
 const { config } = useSiteConfig()
+const counts = useUnreadCounts()
+const groupBadge = computed(() => {
+  const groups = counts.data.value?.groups
+  return groups ? groups.notifications + groups.invites : 0
+})
+const messageBadge = computed(() => counts.data.value?.messages.primary ?? 0)
 
 const isHome = computed(() => route.name === 'home')
 const onMessages = computed(() => route.name === 'messages')
@@ -28,19 +37,25 @@ const title = computed(() => (typeof route.meta.title === 'string' ? route.meta.
     <RouterLink
       v-if="groupsEnabled"
       to="/groups"
-      aria-label="Groups"
+      :aria-label="badgeLabel('Groups', groupBadge)"
       :aria-current="onGroups ? 'page' : undefined"
       class="flex size-touch items-center justify-center rounded-full hover:bg-tile aria-[current=page]:bg-screen"
     >
-      <AppIcon :name="onGroups ? 'people' : 'people-outline'" :size="26" />
+      <span class="relative flex">
+        <AppIcon :name="onGroups ? 'people' : 'people-outline'" :size="26" />
+        <CountBadge :count="groupBadge" />
+      </span>
     </RouterLink>
     <RouterLink
       to="/messages"
-      aria-label="Messages"
+      :aria-label="badgeLabel('Messages', messageBadge)"
       :aria-current="onMessages ? 'page' : undefined"
       class="flex size-touch items-center justify-center rounded-full hover:bg-tile aria-[current=page]:bg-screen"
     >
-      <AppIcon :name="onMessages ? 'paper-plane' : 'paper-plane-outline'" :size="26" />
+      <span class="relative flex">
+        <AppIcon :name="onMessages ? 'paper-plane' : 'paper-plane-outline'" :size="26" />
+        <CountBadge :count="messageBadge" />
+      </span>
     </RouterLink>
   </div>
 </template>

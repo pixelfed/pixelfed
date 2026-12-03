@@ -8,6 +8,7 @@ import {
   rejectFollowRequest,
   type NotificationFilter,
 } from '@/api/notifications'
+import { patchCounts } from '@/composables/useUnreadCounts'
 import { keepPe } from '@/lib/pagination'
 import type { Account } from '@/types/pixelfed'
 
@@ -37,6 +38,10 @@ export function useAnswerFollowRequest() {
       queryClient.setQueryData<Account[]>(keys.followRequests(), (old) =>
         old ? old.filter((item) => item.id !== account.id) : old,
       )
+      patchCounts(queryClient, (counts) => ({
+        ...counts,
+        follow_requests: Math.max(0, counts.follow_requests - 1),
+      }))
       queryClient.invalidateQueries({ queryKey: keys.session() })
     },
   })
