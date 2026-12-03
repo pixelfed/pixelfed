@@ -6,12 +6,16 @@ import AccountCard from '@/components/AccountCard.vue'
 import AccountRow from '@/components/AccountRow.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import FollowButton from '@/components/FollowButton.vue'
+import PostCardDock from '@/components/PostCardDock.vue'
+import PostCardRail from '@/components/PostCardRail.vue'
 import PostGrid from '@/components/PostGrid.vue'
 import SearchField from '@/components/SearchField.vue'
 import { useSearch, useTrending } from '@/composables/useDiscover'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
 import { useSuggestedAccounts } from '@/composables/useSuggestedAccounts'
+import { appConfig } from '@/lib/config'
+import type { Status } from '@/types/pixelfed'
 import { pluralize } from '@/utils/format'
 
 type Filter = 'all' | 'accounts' | 'hashtags' | 'posts'
@@ -56,6 +60,7 @@ watch(
 
 const isDock = computed(() => active.value === 'dock')
 const searching = computed(() => query.value.length > 0)
+const lookup = computed(() => /^https?:\/\//i.test(query.value))
 
 const results = useSearch(query)
 const popular = useSuggestedAccounts()
@@ -73,6 +78,13 @@ const popularAccounts = computed(() =>
 const empty = computed(
   () => !results.isPending.value && !accounts.value.length && !hashtags.value.length && !statuses.value.length,
 )
+
+const opened = computed(() => (lookup.value ? statuses.value : []))
+
+function server(status: Status): string {
+  const acct = (status.reblog ?? status).account.acct
+  return acct.includes('@') ? acct.slice(acct.lastIndexOf('@') + 1) : appConfig.domain
+}
 
 function show(section: Exclude<Filter, 'all'>): boolean {
   return filter.value === 'all' || filter.value === section
@@ -152,6 +164,19 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
       <p v-else-if="empty" class="text-mute">No results for “{{ query }}”.</p>
 
       <template v-else>
+        <section v-if="show('posts') && opened.length" aria-label="Posts" class="flex flex-col gap-6">
+          <div v-for="status in opened" :key="status.id" class="flex flex-col gap-2">
+            <p class="flex items-center gap-1.5 text-caption text-mute">
+              <AppIcon name="earth-outline" :size="14" />
+              Post from {{ server(status) }}
+            </p>
+            <PostCardDock v-if="isDock" :status="status" :siblings="opened" />
+            <div v-else class="w-full max-w-feed-rail">
+              <PostCardRail :status="status" :siblings="opened" />
+            </div>
+          </div>
+        </section>
+
         <div class="flex flex-col gap-7" :class="isDock || filter !== 'all' ? '' : 'sm:flex-row sm:gap-16'">
           <section
             v-if="show('accounts') && accounts.length"
@@ -217,7 +242,7 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
           </section>
         </div>
 
-        <section v-if="show('posts') && statuses.length" aria-label="Posts" class="flex flex-col gap-2">
+        <section v-if="show('posts') && statuses.length && !lookup" aria-label="Posts" class="flex flex-col gap-2">
           <div class="flex min-h-touch items-center justify-between">
             <h2 class="font-display text-title">Posts</h2>
             <button
@@ -229,7 +254,7 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
               See all
             </button>
           </div>
-          <PostGrid :statuses="limit(statuses, 'posts', 6)" variant="square" />
+          <PostGrid :statuses="limit(statuses, 'posts', 6)" variant="square" show-text />
         </section>
       </template>
     </div>

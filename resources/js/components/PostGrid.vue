@@ -2,10 +2,12 @@
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import PostLink from '@/components/PostLink.vue'
+import PostTextTile from '@/components/PostTextTile.vue'
 import { useFeedSettings } from '@/composables/useFeedSettings'
-import type { Status } from '@/types/pixelfed'
+import type { Account, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { feedAspect, isVideo } from '@/utils/media'
+import { contentWarning, plainText } from '@/utils/statuses'
 
 const props = withDefaults(
   defineProps<{
@@ -14,16 +16,30 @@ const props = withDefaults(
     feature?: boolean
     columns?: number
     pinned?: string[]
+    showText?: boolean
   }>(),
   {
     variant: 'square',
     feature: false,
     columns: 3,
     pinned: () => [],
+    showText: false,
   },
 )
 
-interface Tile {
+interface TextTile {
+  kind: 'text'
+  key: string
+  item: Status
+  aspect: number
+  text: string
+  warning: string | null
+  account: Account
+  pinned: boolean
+}
+
+interface MediaTile {
+  kind: 'media'
   key: string
   item: Status
   src: string
@@ -36,17 +52,38 @@ interface Tile {
   pinned: boolean
 }
 
+type Tile = TextTile | MediaTile
+
 const { settings, corner } = useFeedSettings()
 
 const tiles = computed<Tile[]>(() =>
-  props.statuses.flatMap((item) => {
+  props.statuses.flatMap((item): Tile[] => {
     const status = item.reblog ?? item
     const media = status.media_attachments?.[0]
     if (!media) {
-      return []
+      if (!props.showText) {
+        return []
+      }
+      const text = plainText(status)
+      if (!text) {
+        return []
+      }
+      return [
+        {
+          kind: 'text',
+          key: item.id,
+          item,
+          aspect: 1,
+          text,
+          warning: contentWarning(status),
+          account: status.account,
+          pinned: props.pinned.includes(item.id),
+        },
+      ]
     }
     return [
       {
+        kind: 'media',
         key: item.id,
         item,
         src: media.preview_url || media.url,
@@ -84,8 +121,15 @@ const stacks = computed(() => {
       class="relative block aspect-square overflow-hidden bg-tile"
       :class="[corner('tile'), feature && index === 0 ? 'col-span-2 row-span-2' : '']"
     >
+      <PostTextTile
+        v-if="tile.kind === 'text'"
+        :text="tile.text"
+        :warning="tile.warning"
+        :account="tile.account"
+        :pinned="tile.pinned"
+      />
       <img
-        v-if="!tile.hidden"
+        v-else-if="!tile.hidden"
         :src="tile.src"
         :alt="tile.alt"
         loading="lazy"
@@ -101,11 +145,14 @@ const stacks = computed(() => {
           <span class="sr-only">Sensitive content</span>
         </span>
       </template>
-      <span v-if="tile.pinned" class="absolute top-2.5 left-2.5 text-white drop-shadow">
+      <span v-if="tile.kind === 'media' && tile.pinned" class="absolute top-2.5 left-2.5 text-white drop-shadow">
         <AppIcon name="pin" :size="18" />
         <span class="sr-only">Pinned</span>
       </span>
-      <span v-if="tile.album || tile.video" class="absolute top-2.5 right-2.5 text-white drop-shadow">
+      <span
+        v-if="tile.kind === 'media' && (tile.album || tile.video)"
+        class="absolute top-2.5 right-2.5 text-white drop-shadow"
+      >
         <AppIcon :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
       </span>
     </PostLink>
@@ -122,8 +169,15 @@ const stacks = computed(() => {
         :class="corner('masonry')"
         :style="{ aspectRatio: String(tile.aspect) }"
       >
+        <PostTextTile
+          v-if="tile.kind === 'text'"
+          :text="tile.text"
+          :warning="tile.warning"
+          :account="tile.account"
+          :pinned="tile.pinned"
+        />
         <img
-          v-if="!tile.hidden"
+          v-else-if="!tile.hidden"
           :src="tile.src"
           :alt="tile.alt"
           loading="lazy"
@@ -139,11 +193,14 @@ const stacks = computed(() => {
             <span class="sr-only">Sensitive content</span>
           </span>
         </template>
-        <span v-if="tile.pinned" class="absolute top-2.5 left-2.5 text-white drop-shadow">
+        <span v-if="tile.kind === 'media' && tile.pinned" class="absolute top-2.5 left-2.5 text-white drop-shadow">
           <AppIcon name="pin" :size="18" />
           <span class="sr-only">Pinned</span>
         </span>
-        <span v-if="tile.album || tile.video" class="absolute top-2.5 right-2.5 text-white drop-shadow">
+        <span
+          v-if="tile.kind === 'media' && (tile.album || tile.video)"
+          class="absolute top-2.5 right-2.5 text-white drop-shadow"
+        >
           <AppIcon :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
         </span>
       </PostLink>

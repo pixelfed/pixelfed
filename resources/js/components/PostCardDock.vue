@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import Avatar from '@/components/Avatar.vue'
+import ContentWarning from '@/components/ContentWarning.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
@@ -29,12 +30,13 @@ const { settings, corner } = useFeedSettings()
 
 const post = computed(() => props.status.reblog ?? props.status)
 const profile = computed(() => ({ name: 'profile', params: { username: post.value.account.acct } }))
+const textOnly = computed(() => !post.value.media_attachments?.length)
 </script>
 
 <template>
   <article class="flex flex-col" :class="compact ? 'gap-2' : 'gap-3'">
     <SharedBy v-if="status.reblog" :status="status" variant="dock" />
-    <PostMedia :status="post" :rounded="corner('dock')" :min-aspect="compact ? 4 / 3 : undefined" />
+    <PostMedia v-if="!textOnly" :status="post" :rounded="corner('dock')" :min-aspect="compact ? 4 / 3 : undefined" />
 
     <div class="flex flex-wrap items-center justify-between gap-x-4">
       <div class="flex min-h-touch min-w-0 items-center gap-2.5">
@@ -52,8 +54,21 @@ const profile = computed(() => ({ name: 'profile', params: { username: post.valu
       <ActionBar :status="post" variant="dock" :counts="settings.counts" @comment="open(status, siblings)" />
     </div>
 
+    <div v-if="textOnly" class="flex flex-col gap-2">
+      <ContentWarning :status="post">
+        <RichText
+          :html="post.content"
+          :text="post.content_text"
+          :mentions="post.mentions"
+          :tags="post.tags"
+          :max-lines="compact ? 3 : 8"
+          less-label="less"
+          class="text-body-lg"
+        />
+      </ContentWarning>
+    </div>
     <RichText
-      v-if="post.content || post.content_text"
+      v-else-if="post.content || post.content_text"
       :html="post.content"
       :text="post.content_text"
       :mentions="post.mentions"

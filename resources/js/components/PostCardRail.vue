@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import Avatar from '@/components/Avatar.vue'
+import ContentWarning from '@/components/ContentWarning.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import LikesLine from '@/components/LikesLine.vue'
 import PostLink from '@/components/PostLink.vue'
@@ -37,6 +38,7 @@ const place = computed(() =>
 )
 const placeLink = computed(() => placeRoute(post.value.place))
 const replies = computed(() => post.value.reply_count ?? 0)
+const textOnly = computed(() => !post.value.media_attachments?.length)
 </script>
 
 <template>
@@ -63,14 +65,27 @@ const replies = computed(() => post.value.reply_count ?? 0)
       </div>
     </header>
 
-    <PostMedia :status="post" :rounded="corner('rail')" :min-aspect="compact ? 4 / 3 : undefined" />
+    <div v-if="textOnly" class="flex flex-col gap-2 pb-1">
+      <ContentWarning :status="post">
+        <RichText
+          :html="post.content"
+          :text="post.content_text"
+          :mentions="post.mentions"
+          :tags="post.tags"
+          :max-lines="compact ? 3 : 8"
+          less-label="less"
+          class="text-body-lg"
+        />
+      </ContentWarning>
+    </div>
+    <PostMedia v-else :status="post" :rounded="corner('rail')" :min-aspect="compact ? 4 / 3 : undefined" />
 
     <ActionBar :status="post" variant="rail" :counts="settings.counts" @comment="open(status, siblings)" />
 
     <LikesLine v-if="settings.likedBy" :status="post" />
 
     <RichText
-      v-if="post.content || post.content_text"
+      v-if="!textOnly && (post.content || post.content_text)"
       :html="post.content"
       :text="post.content_text"
       :mentions="post.mentions"
