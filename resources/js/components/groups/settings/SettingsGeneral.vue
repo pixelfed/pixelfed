@@ -4,12 +4,13 @@ import AppIcon from '@/components/AppIcon.vue'
 import FormField from '@/components/FormField.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupCover from '@/components/groups/GroupCover.vue'
+import MediaLayoutPicker from '@/components/groups/settings/MediaLayoutPicker.vue'
 import SelectInput from '@/components/Settings/SelectInput.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useUpdateGroupSettings } from '@/composables/useGroupAdmin'
 import { useGroupsConfig } from '@/composables/useGroups'
 import { getErrorMessage, getValidationErrors, type ValidationErrors } from '@/lib/http'
-import type { Group } from '@/types/groups'
+import type { Group, GroupMediaLayout } from '@/types/groups'
 import { inputClass, primaryButton, textareaClass } from '@/utils/form'
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -26,6 +27,7 @@ const description = ref(props.group.description ?? '')
 const category = ref(props.group.category?.id ?? '')
 const discoverable = ref(props.group.discoverable)
 const sensitive = ref(props.group.sensitive)
+const mediaLayout = ref<GroupMediaLayout>(props.group.media_layout ?? 'strip')
 const avatar = ref<File | null>(null)
 const header = ref<File | null>(null)
 const avatarPreview = ref<string | null>(null)
@@ -54,6 +56,7 @@ const dirty = computed(
     category.value !== (props.group.category?.id ?? '') ||
     discoverable.value !== props.group.discoverable ||
     sensitive.value !== props.group.sensitive ||
+    mediaLayout.value !== (props.group.media_layout ?? 'strip') ||
     !!avatar.value ||
     !!header.value ||
     removeAvatar.value ||
@@ -143,6 +146,7 @@ function submit() {
       category: category.value || undefined,
       discoverable: discoverable.value,
       sensitive: sensitive.value,
+      media_layout: mediaLayout.value !== (props.group.media_layout ?? 'strip') ? mediaLayout.value : undefined,
       avatar: avatar.value,
       header: header.value,
       remove_avatar: removeAvatar.value || undefined,
@@ -247,6 +251,8 @@ const imageButton =
       <div class="h-px bg-line" />
       <SwitchRow v-model="sensitive" label="Sensitive content" hint="Mark the group as not for everyone" />
     </div>
+
+    <MediaLayoutPicker v-model="mediaLayout" />
 
     <p v-if="failure || errors.avatar || errors.header" class="text-small text-like" role="alert">
       {{ failure || errors.avatar?.[0] || errors.header?.[0] }}

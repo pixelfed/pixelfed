@@ -46,6 +46,7 @@ const canPost = computed(() => !!self.value?.is_member && !!self.value.can_post)
           :fetching-next="posts.isFetchingNextPage.value"
           :can-interact="!!self?.is_member"
           :can-moderate="!!self?.can_moderate"
+          :layout="group.media_layout"
           @more="posts.fetchNextPage()"
         >
           <template #empty>

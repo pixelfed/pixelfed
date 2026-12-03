@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { measureMedia, mediaAspect } from '@/composables/useMediaAspect'
-import { useMediaViewer } from '@/composables/useMediaViewer'
+import { useMediaViewer, type ViewerPost } from '@/composables/useMediaViewer'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { isVideo } from '@/utils/media'
@@ -13,7 +13,7 @@ const MAX_ASPECT = 2
 
 const props = withDefaults(
   defineProps<{
-    status: Status
+    status: ViewerPost & Pick<Status, 'sensitive' | 'spoiler_text'>
     height?: number
     bleed?: number
   }>(),

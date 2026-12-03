@@ -9,7 +9,7 @@ import RichText from '@/components/RichText.vue'
 import { useGroupPostLike } from '@/composables/useGroups'
 import { requireSignIn } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
-import type { GroupPost } from '@/types/groups'
+import type { GroupMediaLayout, GroupPost } from '@/types/groups'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
 import { groupPostRoute, groupPostUrl, groupRoute, groupTopicRoute } from '@/utils/groups'
 
@@ -20,8 +20,10 @@ const props = withDefaults(
     canModerate?: boolean
     showGroup?: boolean
     detail?: boolean
+    layout?: GroupMediaLayout | null
   }>(),
   {
+    layout: null,
     canInteract: false,
     canModerate: false,
     showGroup: false,
@@ -137,12 +139,7 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
       </button>
     </div>
 
-    <GroupPostMedia
-      v-else-if="post.media_attachments.length"
-      :media="post.media_attachments"
-      :to="detail ? null : postRoute"
-      :full="detail"
-    />
+    <GroupPostMedia v-else-if="post.media_attachments.length" :post="post" :layout="layout" :detail="detail" />
 
     <div class="flex items-center gap-[18px]">
       <button

@@ -97,6 +97,7 @@ const signInWall = computed(() => appConfig.guest && !!group.data.value?.signed_
         :post="post.data.value"
         :can-interact="canInteract"
         :can-moderate="canModerate"
+        :layout="group.data.value?.media_layout"
         detail
         class="border-b border-line pb-5"
       />

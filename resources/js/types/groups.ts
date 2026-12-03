@@ -21,6 +21,8 @@ export interface GroupSelf {
   can_manage: boolean
 }
 
+export type GroupMediaLayout = 'strip' | 'collage' | 'carousel' | 'thumbnails' | 'photo'
+
 export interface Group {
   id: string
   name: string
@@ -35,6 +37,7 @@ export interface Group {
   sensitive: boolean
   signed_in_only?: boolean
   members_hidden?: boolean
+  media_layout?: GroupMediaLayout
   founder: Account | null
   created_at: string | null
   last_active_at: string | null
@@ -45,7 +48,7 @@ export interface Group {
   } | null
 }
 
-export type GroupSummary = Pick<Group, 'id' | 'name' | 'url' | 'avatar' | 'membership'>
+export type GroupSummary = Pick<Group, 'id' | 'name' | 'url' | 'avatar' | 'membership' | 'media_layout'>
 
 export interface GroupComment {
   id: string
@@ -228,4 +231,5 @@ export interface GroupSettingsInput {
   remove_header?: boolean
   signed_in_only?: boolean
   hide_members?: boolean
+  media_layout?: GroupMediaLayout
 }

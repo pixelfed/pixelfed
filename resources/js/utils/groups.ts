@@ -159,6 +159,7 @@ const SETTING_NAMES: Record<string, string> = {
   membership: 'membership',
   visibility: 'visibility',
   members: 'member list setting',
+  media: 'photo layout',
   avatar: 'photo',
   header: 'cover',
 }
@@ -186,4 +187,8 @@ export function activityParts(entry: GroupActivity): { verb: string; suffix?: st
     return { verb: names.length ? `updated the ${names.join(', ')}` : 'updated the group settings' }
   }
   return ACTIVITY[entry.type] ?? { verb: entry.type.replace(/^group:/, '').replace(/[:-]/g, ' ') }
+}
+
+export function photoLabel(index: number, total: number): string {
+  return total > 1 ? `View photo ${index + 1} of ${total}` : 'View photo'
 }

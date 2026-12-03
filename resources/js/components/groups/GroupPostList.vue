@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import GroupPostCard from '@/components/groups/GroupPostCard.vue'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
-import type { GroupPost } from '@/types/groups'
+import type { GroupMediaLayout, GroupPost } from '@/types/groups'
 import type { CursorPage } from '@/types/pixelfed'
 
 const props = withDefaults(
@@ -16,8 +16,10 @@ const props = withDefaults(
     canModerate?: boolean
     showGroup?: boolean
     empty?: string
+    layout?: GroupMediaLayout | null
   }>(),
   {
+    layout: null,
     canInteract: false,
     canModerate: false,
     showGroup: false,
@@ -69,6 +71,7 @@ useInfiniteScroll(sentinel, () => {
         :can-interact="canInteract"
         :can-moderate="canModerate"
         :show-group="showGroup"
+        :layout="layout"
         :class="index < posts.length - 1 ? 'mb-5 border-b border-line pb-5' : ''"
       />
       <p v-if="fetchingNext" class="py-6 text-center text-small text-mute">Loading more</p>
