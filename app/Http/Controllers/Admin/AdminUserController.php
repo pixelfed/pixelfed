@@ -212,14 +212,14 @@ trait AdminUserController
             $changed = true;
         }
         if ($request->input('bio') != $profile->bio) {
-            $fields['bio'] = ['old' => $user->bio, 'new' => $request->input('bio')];
+            $fields['bio'] = ['old' => $profile->bio, 'new' => $request->input('bio')];
             $profile->bio = $request->filled('bio')
                 ? Autolink::create()->autolink(strip_tags(Purify::clean($request->input('bio'))))
                 : null;
             $changed = true;
         }
         if ($request->input('website') != $profile->website) {
-            $fields['website'] = ['old' => $user->website, 'new' => $request->input('website')];
+            $fields['website'] = ['old' => $profile->website, 'new' => $request->input('website')];
             $profile->website = $request->input('website');
             $changed = true;
         }
