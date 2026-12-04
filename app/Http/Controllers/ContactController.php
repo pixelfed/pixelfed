@@ -24,7 +24,9 @@ class ContactController extends Controller
         abort_if(! $request->user(), 403);
 
         $this->validate($request, [
-            'message' => ['required', 'string', 'min:5', new MaxMultiLine('500')],
+            // TODO: MaxMultiLine is disabled while its deprecated InvokableRule interface is commented out
+            // 'message' => ['required', 'string', 'min:5', new MaxMultiLine('500')],
+            'message' => ['required', 'string', 'min:5'],
             'request_response' => 'string|max:3',
         ]);
 

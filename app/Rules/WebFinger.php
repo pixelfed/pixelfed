@@ -2,9 +2,11 @@
 
 namespace App\Rules;
 
-use Illuminate\Contracts\Validation\Rule;
+// TODO: Rule is deprecated, move to ValidationRule
+// use Illuminate\Contracts\Validation\Rule;
 
-class WebFinger implements Rule
+// TODO: re-add `implements Rule` (deprecated) or port to ValidationRule
+class WebFinger // implements Rule
 {
     /**
      * Determine if the validation rule passes.

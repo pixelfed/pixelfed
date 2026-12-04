@@ -2,11 +2,13 @@
 
 namespace App\Rules;
 
-use Illuminate\Contracts\Validation\InvokableRule;
+// TODO: InvokableRule is deprecated, move to ValidationRule and re-enable this rule
+// use Illuminate\Contracts\Validation\InvokableRule;
 use Illuminate\Support\Str;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
-class MaxMultiLine implements InvokableRule
+// TODO: re-add `implements InvokableRule` (deprecated) or port to ValidationRule
+class MaxMultiLine // implements InvokableRule
 {
     private $maxCharacters;
 
