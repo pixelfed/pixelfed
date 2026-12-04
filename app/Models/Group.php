@@ -18,18 +18,18 @@ use Illuminate\Support\Carbon;
  * @property string|null $name
  * @property string|null $description
  * @property string|null $rules
- * @property int $local
+ * @property bool $local
  * @property string|null $remote_url
  * @property string|null $inbox_url
- * @property int $is_private
- * @property int $local_only
+ * @property bool $is_private
+ * @property bool $local_only
  * @property array<array-key, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property int|null $member_count
  * @property int $recommended
  * @property int $discoverable
- * @property int $activitypub
+ * @property bool $activitypub
  * @property int $is_nsfw
  * @property int $dms
  * @property int $autospam
