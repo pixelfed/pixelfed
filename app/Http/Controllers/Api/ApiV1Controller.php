@@ -4218,8 +4218,8 @@ class ApiV1Controller extends Controller
                 $status->scope = 'draft';
                 $status->visibility = 'draft';
                 if ($request->has('place_id')) {
-                    $status->place_id = $request->input('place_id');
-                    PlaceService::clearStatusesByPlaceId($request->input('place_id'));
+                    $status->place_id = $request->integer('place_id');
+                    PlaceService::clearStatusesByPlaceId($request->integer('place_id'));
                 }
                 $status->save();
             }

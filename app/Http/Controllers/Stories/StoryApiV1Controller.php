@@ -308,7 +308,7 @@ class StoryApiV1Controller extends Controller
         $path = $this->storeMedia($photo, $user);
 
         $story = new Story;
-        $story->duration = $request->input('duration', 3);
+        $story->duration = $request->integer('duration', 3);
         $story->profile_id = $user->profile_id;
         $story->type = Str::endsWith($photo->getMimeType(), 'mp4') ? 'video' : 'photo';
         $story->mime = $photo->getMimeType();

@@ -240,9 +240,9 @@ trait AdminInstanceController
 
         $instance = new Instance;
         $instance->domain = $request->input('domain');
-        $instance->banned = $request->input('banned');
-        $instance->auto_cw = $request->input('auto_cw');
-        $instance->unlisted = $request->input('unlisted');
+        $instance->banned = $request->boolean('banned');
+        $instance->auto_cw = $request->boolean('auto_cw');
+        $instance->unlisted = $request->boolean('unlisted');
         $instance->manually_added = true;
         $notes = $request->input('notes');
         $instance->notes = filled($notes) ? [$notes] : null;

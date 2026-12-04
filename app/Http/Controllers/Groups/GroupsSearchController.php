@@ -27,10 +27,10 @@ class GroupsSearchController extends Controller
         abort_if(! $request->user(), 404);
         $this->validate($request, [
             'uids' => 'required',
-            'g' => 'required',
+            'g' => 'required|integer',
         ]);
         $uid = $request->input('uids');
-        $gid = $request->input('g');
+        $gid = $request->integer('g');
         $pid = $request->user()->profile_id;
         $group = Group::findOrFail($gid);
         abort_if(! $group->isMember($pid), 404);

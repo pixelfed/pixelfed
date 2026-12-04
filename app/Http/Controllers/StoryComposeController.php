@@ -393,7 +393,7 @@ class StoryComposeController extends Controller
         ]);
 
         $pid = $request->user()->profile_id;
-        $ci = $request->input('ci');
+        $ci = $request->integer('ci');
         $story = Story::findOrFail($request->input('sid'));
         abort_if(now()->gt($story->expires_at), 404);
         abort_if($story->profile_id == $pid, 422, 'Cannot vote on your own story');

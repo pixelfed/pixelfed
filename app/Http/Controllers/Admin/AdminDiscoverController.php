@@ -33,7 +33,7 @@ trait AdminDiscoverController
 
         $name = $request->input('name');
         $slug = Str::slug($name);
-        $active = $request->input('active');
+        $active = $request->boolean('active');
         $media = (int) $request->input('media');
 
         $media = Media::findOrFail($media);
