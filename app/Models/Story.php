@@ -22,8 +22,8 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $remote_url
  * @property string|null $media_url
  * @property string|null $cdn_url
- * @property int $public
- * @property int $local
+ * @property bool $public
+ * @property bool $local
  * @property int $view_count
  * @property int|null $comment_count
  * @property array<array-key, mixed>|null $story
@@ -32,9 +32,9 @@ use Illuminate\Support\Facades\Storage;
  * @property Carbon|null $updated_at
  * @property int|null $is_archived
  * @property string|null $name
- * @property int|null $active
- * @property int $can_reply
- * @property int $can_react
+ * @property bool|null $active
+ * @property bool $can_reply
+ * @property bool $can_react
  * @property string|null $object_id
  * @property string|null $object_uri
  * @property string|null $bearcap_token

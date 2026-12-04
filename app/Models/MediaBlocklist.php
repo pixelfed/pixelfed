@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $sha512
  * @property string|null $name
  * @property string|null $description
- * @property int $active
+ * @property bool $active
  * @property string|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

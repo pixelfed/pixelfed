@@ -28,7 +28,7 @@ use Illuminate\Support\Str;
  * @property int|null $in_reply_to_id
  * @property int|null $reblog_of_id
  * @property string|null $url
- * @property int $is_nsfw
+ * @property bool $is_nsfw
  * @property string $scope
  * @property string $visibility
  * @property int $reply
@@ -36,7 +36,7 @@ use Illuminate\Support\Str;
  * @property int $reblogs_count
  * @property string|null $language
  * @property int|null $conversation_id
- * @property int $local
+ * @property bool $local
  * @property int|null $application_id
  * @property int|null $in_reply_to_profile_id
  * @property string|null $entities
@@ -45,7 +45,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $deleted_at
  * @property string|null $cw_summary
  * @property int|null $reply_count
- * @property int $comments_disabled
+ * @property bool $comments_disabled
  * @property int|null $place_id
  * @property string|null $object_url
  * @property Carbon|null $edited_at

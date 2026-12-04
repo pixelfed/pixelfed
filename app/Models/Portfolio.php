@@ -11,15 +11,15 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int|null $user_id
  * @property int $profile_id
- * @property int|null $active
- * @property int|null $show_captions
- * @property int|null $show_license
- * @property int|null $show_location
- * @property int|null $show_timestamp
- * @property int|null $show_link
+ * @property bool|null $active
+ * @property bool|null $show_captions
+ * @property bool|null $show_license
+ * @property bool|null $show_location
+ * @property bool|null $show_timestamp
+ * @property bool|null $show_link
  * @property string|null $profile_source
- * @property int|null $show_avatar
- * @property int|null $show_bio
+ * @property bool|null $show_avatar
+ * @property bool|null $show_bio
  * @property string|null $profile_layout
  * @property string|null $profile_container
  * @property array<array-key, mixed>|null $metadata

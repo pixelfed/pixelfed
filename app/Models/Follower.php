@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $profile_id
  * @property int $following_id
- * @property int $local_profile
+ * @property bool $local_profile
  * @property int $local_following
  * @property int $show_reblogs
  * @property int $notify

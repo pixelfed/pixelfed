@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
  * @property string $shortcode
  * @property string|null $media_path
  * @property string|null $domain
- * @property int $disabled
+ * @property bool $disabled
  * @property string|null $uri
  * @property string|null $image_remote_url
  * @property int|null $category_id

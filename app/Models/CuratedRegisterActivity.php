@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $link
  * @property string|null $message
  * @property array<array-key, mixed>|null $metadata
- * @property int $from_admin
+ * @property bool $from_admin
  * @property int $from_user
  * @property int $admin_only_view
  * @property int $action_required
