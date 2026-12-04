@@ -603,6 +603,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('settings/test-email', [AdminSettingsV1Dot2Controller::class, 'testEmail'])->middleware('throttle:5,1');
             Route::get('landing/creators', [AdminLandingV1Dot2Controller::class, 'creators']);
             Route::get('landing/qualifying', [AdminLandingV1Dot2Controller::class, 'qualifying']);
+            Route::post('landing/preview', [AdminLandingV1Dot2Controller::class, 'preview'])->middleware('throttle:120,1');
             Route::get('delivery', [AdminDeliveryV1Dot2Controller::class, 'index']);
             Route::put('delivery/settings', [AdminDeliveryV1Dot2Controller::class, 'updateSettings']);
             Route::post('delivery/retry', [AdminDeliveryV1Dot2Controller::class, 'retryAll'])->middleware('throttle:10,1');

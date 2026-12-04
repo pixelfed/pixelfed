@@ -5,6 +5,7 @@ export const appConfig = {
   name: el?.dataset.name || 'Pixelfed',
   domain: el?.dataset.domain || window.location.host,
   guest: el?.dataset.guest === '1',
+  landing: el?.dataset.landing || 'gallery',
 }
 
 export function pageTitle(title?: string | null): string {

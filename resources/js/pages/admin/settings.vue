@@ -566,6 +566,9 @@ onBeforeUnmount(() => {
             :max="options.max_creators"
             :mosaic-minimum="options.mosaic_minimum"
             :likes-valid="inRange(form.landing.min_likes, 0, 100000)"
+            :admins="options.admins"
+            :domain="options.domain"
+            :description="form.general.short_description || form.general.description"
           />
         </section>
 

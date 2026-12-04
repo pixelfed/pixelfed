@@ -10,6 +10,7 @@ use App\Services\ConfigCacheService;
 use App\Services\FilesystemService;
 use App\Services\Internal\BeagleService;
 use App\Services\LandingContentService;
+use App\Services\LandingLayoutService;
 use App\Util\Site\Config;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -50,7 +51,7 @@ class SettingsController extends AdminApiController
     {
         $actor = $this->staff($request, 'settings', true);
 
-        $data = $request->validate([
+        $data = $request->validate(array_merge([
             'general' => 'sometimes|array',
             'general.name' => 'sometimes|string|min:1|max:50',
             'general.short_description' => 'sometimes|nullable|string|max:500',
@@ -62,7 +63,7 @@ class SettingsController extends AdminApiController
             'general.rules.*' => 'string|min:5|max:1000',
 
             'landing' => 'sometimes|array',
-            'landing.show_popular' => 'sometimes|boolean',
+            'landing.layout' => 'sometimes|string|in:'.implode(',', array_keys(LandingLayoutService::SECTIONS)),
             'landing.min_likes' => 'sometimes|integer|min:0|max:'.LandingContentService::MAX_MIN_LIKES,
             'landing.creators' => 'sometimes|array|max:'.LandingContentService::MAX_CREATORS,
             'landing.creators.*' => 'distinct|string|regex:/^\d{1,20}$/',
@@ -134,7 +135,9 @@ class SettingsController extends AdminApiController
             'advanced.instagram_import' => 'sometimes|boolean',
             'advanced.custom_css' => 'sometimes|nullable|string|max:5000',
             'advanced.show_custom_css' => 'sometimes|boolean',
-        ]);
+        ], LandingLayoutService::rules('landing.layouts'), [
+            'landing.layouts.server.options.run_by' => ['sometimes', 'nullable', 'string', Rule::in(array_column($this->admins(), 'profile_id'))],
+        ]));
 
         $puts = [];
 
@@ -255,9 +258,13 @@ class SettingsController extends AdminApiController
     private function landingPuts(array $landing): array
     {
         $puts = $this->map($landing, [
-            'show_popular' => ['instance.landing.show_explore', 'bool'],
+            'layout' => ['instance.landing.layout', 'string'],
             'min_likes' => ['instance.landing.popular_min_likes', 'int'],
         ]);
+
+        if (isset($landing['layouts']) && is_array($landing['layouts'])) {
+            $puts['instance.landing.layouts'] = LandingLayoutService::encode(LandingLayoutService::merge($landing['layouts']));
+        }
 
         if (array_key_exists('creators', $landing)) {
             $ids = array_values(array_map('strval', $landing['creators']));
@@ -525,6 +532,8 @@ class SettingsController extends AdminApiController
         $prefix = 'filesystems.disks.'.$this->cloudDisk().'.';
         $creators = LandingContentService::creatorIds();
         $profiles = Profile::whereIn('id', $creators)->get()->keyBy('id');
+        $layouts = LandingLayoutService::layouts();
+        $layouts['server']['options']['run_by'] = LandingLayoutService::runById($layouts['server']['options']['run_by']);
 
         return [
             'general' => [
@@ -537,7 +546,8 @@ class SettingsController extends AdminApiController
                 'rules' => is_array($rules) ? array_values(array_map('strval', $rules)) : [],
             ],
             'landing' => [
-                'show_popular' => (bool) config_cache('instance.landing.show_explore'),
+                'layout' => LandingLayoutService::layout(),
+                'layouts' => $layouts,
                 'min_likes' => LandingContentService::minLikes(),
                 'creators' => $creators,
             ],

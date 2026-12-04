@@ -149,6 +149,7 @@ export const keys = {
   adminSettings: () => [...keys.admin(), 'settings'] as const,
   adminLandingCreators: (q: string) => [...keys.adminSettings(), 'landing-creators', q] as const,
   adminLandingQualifying: (minLikes: number) => [...keys.adminSettings(), 'landing-qualifying', minLikes] as const,
+  adminLandingPreview: (draft: string) => [...keys.adminSettings(), 'landing-preview', draft] as const,
   adminPages: () => [...keys.admin(), 'pages'] as const,
   adminApps: () => [...keys.admin(), 'apps'] as const,
   adminQueues: () => [...keys.admin(), 'queues'] as const,

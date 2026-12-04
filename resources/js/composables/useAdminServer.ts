@@ -11,6 +11,7 @@ import {
   fetchNewsroomPost,
   fetchSettings,
   fetchSitePages,
+  previewLanding,
   resetSitePage,
   saveAppSettings,
   saveSitePage,
@@ -19,7 +20,9 @@ import {
   updateNewsroomPost,
   updateSettings,
 } from '@/api/admin'
+import { fetchLanding } from '@/api/instance'
 import { keys } from '@/api/keys'
+import type { LandingDraft } from '@/lib/landingLayouts'
 import type {
   AdminApp,
   AdminAppAction,
@@ -70,6 +73,18 @@ export function useLandingQualifying(minLikes: MaybeRefOrGetter<number>, enabled
     enabled: computed(() => toValue(enabled)),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+  })
+}
+
+export function useLandingPreview(draft: MaybeRefOrGetter<LandingDraft | null>) {
+  return useQuery({
+    queryKey: computed(() => keys.adminLandingPreview(JSON.stringify(toValue(draft)))),
+    queryFn: () => {
+      const value = toValue(draft)
+      return value ? previewLanding(value) : fetchLanding()
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   })
 }
 

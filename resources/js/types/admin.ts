@@ -1,3 +1,5 @@
+import type { LandingLayoutKey, LandingLayouts } from '@/lib/landingLayouts'
+
 export type StaffArea =
   | 'reports'
   | 'autospam'
@@ -1306,7 +1308,8 @@ export interface SettingsAdvanced {
 }
 
 export interface SettingsLanding {
-  show_popular: boolean
+  layout: LandingLayoutKey
+  layouts: LandingLayouts
   min_likes: number
   creators: string[]
 }

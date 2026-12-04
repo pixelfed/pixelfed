@@ -401,6 +401,12 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    path: '/i/admin/settings/landing-preview',
+    name: 'adminLandingPreview',
+    component: () => import('@/pages/admin/landing-preview.vue'),
+    meta: { requiresAuth: true, admin: true, adminArea: 'settings', title: 'Landing page preview' },
+  },
+  {
     path: '/i/admin',
     component: () => import('@/layouts/AdminLayout.vue'),
     meta: { requiresAuth: true, admin: true },

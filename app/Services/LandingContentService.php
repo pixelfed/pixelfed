@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Profile;
 use App\Models\Status;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -23,13 +24,42 @@ class LandingContentService
     public const MOSAIC_MINIMUM = 8;
 
     /**
-     * @return array{popular: array<int, array<string, mixed>>, creators: array<int, array{account: array<string, mixed>, cover: array<string, mixed>}>, banner: string|null}
+     * @param  array<string, mixed>|null  $draft
+     * @return array<string, mixed>
      */
-    public static function payload(): array
+    public static function payload(?array $draft = null): array
     {
+        $layout = is_string($draft['layout'] ?? null) && isset(LandingLayoutService::SECTIONS[$draft['layout']])
+            ? $draft['layout']
+            : LandingLayoutService::layout();
+        $layouts = is_array($draft['layouts'] ?? null) ? LandingLayoutService::merge($draft['layouts']) : LandingLayoutService::layouts();
+        $config = $layouts[$layout];
+        $sections = $config['sections'];
+        $options = $config['options'];
+        $minLikes = is_int($draft['min_likes'] ?? null) ? max(0, min($draft['min_likes'], self::MAX_MIN_LIKES)) : self::minLikes();
+        $ids = is_array($draft['creators'] ?? null) ? self::cleanIds($draft['creators']) : self::creatorIds();
+        $on = fn (string $key): bool => (bool) ($sections[$key] ?? false);
+
+        $wantsCreators = match ($layout) {
+            'feed' => $on('featured') || $on('creators'),
+            'spotlight' => $on('spotlight') || $on('creators'),
+            default => $on('creators'),
+        };
+        $creators = $wantsCreators ? self::creators($ids, $layout === 'spotlight' ? 3 : 1) : [];
+        $open = array_map(fn (array $creator) => (string) $creator['account']['id'], $creators);
+
         return [
-            'popular' => (bool) config_cache('instance.landing.show_explore') ? self::popular() : [],
-            'creators' => self::creators(),
+            'layout' => $layout,
+            'sections' => $sections,
+            'options' => array_diff_key($options, ['run_by' => true]),
+            'copy' => array_filter($config['copy'], fn (string $text) => $text !== ''),
+            'min_likes' => $minLikes,
+            'popular' => $on('popular') ? self::popular($minLikes) : [],
+            'creators' => $creators,
+            'featured' => $layout === 'feed' && $on('featured') ? self::featured($open) : [],
+            'spotlight' => $layout === 'spotlight' && $on('spotlight') ? self::spotlight($open, (string) ($options['who'] ?? 'rotate')) : null,
+            'run_by' => $layout === 'server' && $on('run_by') ? self::runBy($options['run_by'] ?? null) : null,
+            'since' => $layout === 'server' && $on('details') ? self::since() : null,
             'banner' => self::banner(),
         ];
     }
@@ -44,9 +74,9 @@ class LandingContentService
     /**
      * @return array<int, array<string, mixed>>
      */
-    public static function popular(): array
+    public static function popular(?int $minLikes = null): array
     {
-        $min = self::minLikes();
+        $min = $minLikes ?? self::minLikes();
 
         $ids = Cache::remember('pf:public:landing:popular:v2:'.$min, 900, function () use ($min) {
             return self::popularQuery($min)
@@ -88,25 +118,33 @@ class LandingContentService
     {
         $ids = json_decode((string) config_cache('instance.landing.featured_creators'), true);
 
-        if (! is_array($ids)) {
-            return [];
-        }
+        return is_array($ids) ? self::cleanIds($ids) : [];
+    }
 
+    /**
+     * @param  array<mixed>  $ids
+     * @return array<int, string>
+     */
+    public static function cleanIds(array $ids): array
+    {
         return array_slice(array_values(array_unique(array_map('strval', array_filter($ids, 'is_numeric')))), 0, self::MAX_CREATORS);
     }
 
     /**
-     * @return array<int, array{account: array<string, mixed>, cover: array<string, mixed>}>
+     * @param  array<int, string>|null  $ids
+     * @return array<int, array{account: array<string, mixed>, cover: array<string, mixed>, more: array<int, array<string, mixed>>}>
      */
-    public static function creators(): array
+    public static function creators(?array $ids = null, int $photos = 1): array
     {
-        $ids = self::creatorIds();
+        $ids ??= self::creatorIds();
 
         if ($ids === []) {
             return [];
         }
 
-        return Cache::remember('pf:public:landing:creators:v1:'.md5(implode(',', $ids)), 600, function () use ($ids) {
+        $photos = max(1, min($photos, 3));
+
+        return Cache::remember('pf:public:landing:creators:v2:'.$photos.':'.md5(implode(',', $ids)), 600, function () use ($ids, $photos) {
             $out = [];
 
             foreach ($ids as $id) {
@@ -116,15 +154,82 @@ class LandingContentService
                     continue;
                 }
 
-                $cover = self::cover((int) $id);
+                $covers = self::covers((int) $id, $photos);
 
-                if ($cover) {
-                    $out[] = ['account' => $account, 'cover' => $cover];
+                if ($covers) {
+                    $out[] = ['account' => $account, 'cover' => $covers[0], 'more' => array_slice($covers, 1)];
                 }
             }
 
             return $out;
         });
+    }
+
+    /**
+     * @param  array<int, string>  $ids
+     * @return array<int, array<string, mixed>>
+     */
+    public static function featured(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $statusIds = Cache::remember('pf:public:landing:featured:v1:'.md5(implode(',', $ids)), 600, function () use ($ids) {
+            return self::photos()
+                ->whereIn('profile_id', $ids)
+                ->orderByDesc('id')
+                ->limit(self::POPULAR_LIMIT * 4)
+                ->pluck('id')
+                ->all();
+        });
+
+        $posts = [];
+
+        foreach ($statusIds as $id) {
+            if ($status = self::photo($id)) {
+                $posts[] = $status;
+            }
+
+            if (count($posts) >= self::POPULAR_LIMIT) {
+                break;
+            }
+        }
+
+        return $posts;
+    }
+
+    /**
+     * @param  array<int, string>  $ids
+     */
+    public static function spotlight(array $ids, string $who): ?string
+    {
+        if ($ids === []) {
+            return null;
+        }
+
+        return $ids[$who === 'first' ? 0 : now()->dayOfYear % count($ids)];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public static function runBy(mixed $id): ?array
+    {
+        $id = LandingLayoutService::runById($id);
+
+        return $id ? PublicContentService::account($id) : null;
+    }
+
+    public static function since(): ?string
+    {
+        $year = Cache::remember('pf:public:landing:since:v1', 86400, function () {
+            $first = User::query()->orderBy('id')->first(['id', 'created_at']);
+
+            return $first?->created_at?->format('Y');
+        });
+
+        return is_string($year) ? $year : null;
     }
 
     public static function banner(): ?string
@@ -208,19 +313,24 @@ class LandingContentService
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return array<int, array<string, mixed>>
      */
-    protected static function cover(int $profileId): ?array
+    protected static function covers(int $profileId, int $count): array
     {
-        $ids = self::photos()->where('profile_id', $profileId)->orderByDesc('id')->limit(10)->pluck('id');
+        $ids = self::photos()->where('profile_id', $profileId)->orderByDesc('id')->limit(10 + $count * 2)->pluck('id');
+        $out = [];
 
         foreach ($ids as $id) {
             if ($status = self::photo($id)) {
-                return $status;
+                $out[] = $status;
+            }
+
+            if (count($out) >= $count) {
+                break;
             }
         }
 
-        return null;
+        return $out;
     }
 
     /**

@@ -67,6 +67,7 @@
         data-name="{{ $meta->siteName }}"
         data-domain="{{ config('pixelfed.domain.app') }}"
         data-guest="{{ auth()->check() ? '0' : '1' }}"
+        data-landing="{{ auth()->check() ? '' : \App\Services\LandingLayoutService::layout() }}"
     ></div>
 </body>
 </html>

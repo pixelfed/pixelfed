@@ -1,4 +1,6 @@
+import { EMPTY_LANDING, type Landing } from '@/api/instance'
 import { deleteJson, getJson, patchJson, postJson, putJson } from '@/lib/http'
+import type { LandingDraft } from '@/lib/landingLayouts'
 import type {
   AdminApp,
   AdminAppAction,
@@ -650,6 +652,10 @@ export function searchLandingCreators(q: string): Promise<LandingCreatorRow[]> {
 
 export function fetchLandingQualifying(minLikes: number): Promise<{ count: number }> {
   return getJson<{ count: number }>(`${BASE}/landing/qualifying`, { params: { min_likes: minLikes } })
+}
+
+export async function previewLanding(draft: LandingDraft): Promise<Landing> {
+  return { ...EMPTY_LANDING, ...(await postJson<Partial<Landing>>(`${BASE}/landing/preview`, draft)) }
 }
 
 export function sendTestEmail(): Promise<{ sent_to: string }> {
