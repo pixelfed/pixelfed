@@ -52,11 +52,11 @@ class ImportService
                         return self::getId($userId, $newYear, $newMonth, $newDay);
                     }
 
-                    $uid = str_pad($userId, 6, 0, STR_PAD_LEFT);
-                    $yearStr = str_pad($year, 2, 0, STR_PAD_LEFT);
-                    $monthStr = str_pad($month, 2, 0, STR_PAD_LEFT);
-                    $dayStr = str_pad($day, 2, 0, STR_PAD_LEFT);
-                    $zone = $yearStr.$monthStr.$dayStr.str_pad($incr, 3, 0, STR_PAD_LEFT);
+                    $uid = str_pad((string) $userId, 6, '0', STR_PAD_LEFT);
+                    $yearStr = str_pad((string) $year, 2, '0', STR_PAD_LEFT);
+                    $monthStr = str_pad((string) $month, 2, '0', STR_PAD_LEFT);
+                    $dayStr = str_pad((string) $day, 2, '0', STR_PAD_LEFT);
+                    $zone = $yearStr.$monthStr.$dayStr.str_pad((string) $incr, 3, '0', STR_PAD_LEFT);
 
                     return [
                         'id' => $start.$uid.$zone,
@@ -124,11 +124,11 @@ class ImportService
                         return self::getAndReserveId($userId, $newYear, $newMonth, $newDay, $importPostData);
                     }
 
-                    $uid = str_pad($userId, 6, 0, STR_PAD_LEFT);
-                    $yearStr = str_pad($year, 2, 0, STR_PAD_LEFT);
-                    $monthStr = str_pad($month, 2, 0, STR_PAD_LEFT);
-                    $dayStr = str_pad($day, 2, 0, STR_PAD_LEFT);
-                    $zone = $yearStr.$monthStr.$dayStr.str_pad($incr, 3, 0, STR_PAD_LEFT);
+                    $uid = str_pad((string) $userId, 6, '0', STR_PAD_LEFT);
+                    $yearStr = str_pad((string) $year, 2, '0', STR_PAD_LEFT);
+                    $monthStr = str_pad((string) $month, 2, '0', STR_PAD_LEFT);
+                    $dayStr = str_pad((string) $day, 2, '0', STR_PAD_LEFT);
+                    $zone = $yearStr.$monthStr.$dayStr.str_pad((string) $incr, 3, '0', STR_PAD_LEFT);
 
                     $idData = [
                         'id' => $start.$uid.$zone,
@@ -198,11 +198,11 @@ class ImportService
             $incr = $maxExistingIncr + 1;
 
             while ($incr <= 999) {
-                $uid = str_pad($userId, 6, 0, STR_PAD_LEFT);
-                $yearStr = str_pad($year, 2, 0, STR_PAD_LEFT);
-                $monthStr = str_pad($month, 2, 0, STR_PAD_LEFT);
-                $dayStr = str_pad($day, 2, 0, STR_PAD_LEFT);
-                $zone = $yearStr.$monthStr.$dayStr.str_pad($incr, 3, 0, STR_PAD_LEFT);
+                $uid = str_pad((string) $userId, 6, '0', STR_PAD_LEFT);
+                $yearStr = str_pad((string) $year, 2, '0', STR_PAD_LEFT);
+                $monthStr = str_pad((string) $month, 2, '0', STR_PAD_LEFT);
+                $dayStr = str_pad((string) $day, 2, '0', STR_PAD_LEFT);
+                $zone = $yearStr.$monthStr.$dayStr.str_pad((string) $incr, 3, '0', STR_PAD_LEFT);
                 $statusId = '1'.$uid.$zone;
 
                 $statusExists = DB::table('statuses')->where('id', $statusId)->exists();
