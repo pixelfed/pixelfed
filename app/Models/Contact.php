@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 /**
  * @property int $id
  * @property int $user_id
- * @property int $response_requested
+ * @property bool $response_requested
  * @property string $message
  * @property string $response
  * @property string|null $read_at
