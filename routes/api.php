@@ -75,6 +75,7 @@ use App\Http\Controllers\Api\V1Dot2\Settings\PrivacyController as SettingsPrivac
 use App\Http\Controllers\Api\V1Dot2\Settings\SecurityController as SettingsSecurityController;
 use App\Http\Controllers\Api\V1Dot2\SitePagesController;
 use App\Http\Controllers\Api\V1Dot2\StatusCommentsController;
+use App\Http\Controllers\Api\V1Dot2\StatusesController;
 use App\Http\Controllers\Api\V1Dot2\StatusLikesController;
 use App\Http\Controllers\Api\V1Dot2\StatusSharesController;
 use App\Http\Controllers\Api\V1Dot2\TrendingController as TrendingV1Dot2Controller;
@@ -469,6 +470,7 @@ Route::prefix('api')->group(function () use ($middleware) {
 
         Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->whereNumber('id');
         Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+');
+        Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
         Route::get('statuses/{id}/comments', [StatusCommentsController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/likes', [StatusLikesController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/shares', [StatusSharesController::class, 'index'])->whereNumber('id');
