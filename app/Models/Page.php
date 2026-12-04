@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $category_id
  * @property string|null $content
  * @property string $template
- * @property int $active
+ * @property bool $active
  * @property int $cached
  * @property string|null $active_until
  * @property Carbon|null $created_at
