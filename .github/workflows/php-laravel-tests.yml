@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        php: ["8.5"]
+        php: ["8.5", "8.6"]
 
     steps:
       - name: Checkout code
