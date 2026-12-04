@@ -109,3 +109,5 @@ We would like to extend our thanks to the following sponsors for funding Pixelfe
 [![Deploy to ZopDay](https://zop.dev/deploytozopday-inkhard.svg)](https://zop.dev/zopday/app/deploy?repo=https://github.com/pixelfed/pixelfed&port=8080&name=pixelfed&utm_source=github&utm_medium=one_click&utm_content=pixelfed)
 
 [![Deploy on Pethost](https://pethost.dev/button.svg)](https://pethost.dev/templates/pixelfed/)
+
+[![Deploy on Weeny.Cloud](https://weeny.cloud/deploy-on-weeny-cloud.svg)](https://weeny.cloud/deploy/pixelfed)
