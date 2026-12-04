@@ -5978,30 +5978,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "9cedbaf8232c08418aafe77d485e54987e5f420136e1dcad721ea9b9da3374e2",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidPropertyAccessAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Admin/AdminUserController.php (in context of class App\\Http\\Controllers\\AdminController)",
-                "lineNumber": 215,
-                "details": "Access to an undefined property App\\Models\\User|Illuminate\\Database\\Eloquent\\Collection<int, App\\Models\\User>::$bio.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "3cc2900d079a90fed5c6a20a067884f609b96f649c092f08312bbce05b493429",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidPropertyAccessAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Admin/AdminUserController.php (in context of class App\\Http\\Controllers\\AdminController)",
-                "lineNumber": 222,
-                "details": "Access to an undefined property App\\Models\\User|Illuminate\\Database\\Eloquent\\Collection<int, App\\Models\\User>::$website.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "6a659b2c09dddf5612e48c2184924c7e1dc907e295d2757b21bb2392aa1bf7ce",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidPropertyAccessAnalyzer",
             "location": {
