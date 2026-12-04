@@ -4358,78 +4358,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "4f44bcf14f3cc282e145be74987c958d3a67efac765c68ae2a21bae51c965517",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Admin/AdminAutospamController.php (in context of class App\\Http\\Controllers\\AdminController)",
-                "lineNumber": 195,
-                "details": "Property App\\Models\\AutospamCustomTokens::$weight (int) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "eeabf7b04707e565bede893eaa36512b21baed13c96a0c37b48195f1f95c67df",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Admin/AdminAutospamController.php (in context of class App\\Http\\Controllers\\AdminController)",
-                "lineNumber": 198,
-                "details": "Property App\\Models\\AutospamCustomTokens::$active (int) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "a92d70199734688700d44e88843bab9e6b969ec814189d3bf2d10bb0121f83d5",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Admin/AdminDiscoverController.php (in context of class App\\Http\\Controllers\\AdminController)",
-                "lineNumber": 43,
-                "details": "Property App\\Models\\DiscoverCategory::$active (int) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "a89a15a7767c678e1b6521e7cda2d29f5b5978f95c663ac24b32c9aa3cb7910e",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Admin/AdminInstanceController.php (in context of class App\\Http\\Controllers\\AdminController)",
-                "lineNumber": 243,
-                "details": "Property App\\Models\\Instance::$banned (int) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "a65fe772b737fd53d8a8c7bf1ad74960b094eb37fc04c673c5b0d2e11b83129e",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Admin/AdminInstanceController.php (in context of class App\\Http\\Controllers\\AdminController)",
-                "lineNumber": 244,
-                "details": "Property App\\Models\\Instance::$auto_cw (int) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "bebb8ca56102172c0a6cd322bcab7f3cfeade718104dcabd8f6e9dd90b804450",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Admin/AdminInstanceController.php (in context of class App\\Http\\Controllers\\AdminController)",
-                "lineNumber": 245,
-                "details": "Property App\\Models\\Instance::$unlisted (int) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "d55d683be6c6fa008d3d10a822b2dde6a4021ccaf27e79cb01264c1350004760",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
             "location": {
@@ -4658,18 +4586,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "e5affb20b48f1e1d060c39a22e541069b7ccb0a816693d52f119940dc398a534",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4221,
-                "details": "Property App\\Models\\Status::$place_id (int|null) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "cc515e70f3d2cc0afd1a8d06b406e03b0ba29b329f3495468083938488af287e",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
             "location": {
@@ -4736,18 +4652,6 @@
                 "path": "app/Http/Controllers/Api/V1Dot2/CollectionsController.php",
                 "lineNumber": 157,
                 "details": "Property App\\Models\\Collection::$is_nsfw (int) does not accept bool.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "da2416535c128f496f5a289bcee7e24fbd581b9446c56b9e032b92962077f35a",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/CommentController.php",
-                "lineNumber": 80,
-                "details": "Property App\\Models\\Status::$is_nsfw (int) does not accept array<int|string, string>|string|null.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
@@ -5090,18 +4994,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "b16532624ba84bfa5815612a371a6d13cfe0c335d926e78eba7071d0feeac764",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Groups/GroupsSearchController.php",
-                "lineNumber": 68,
-                "details": "Property App\\Models\\GroupInvitation::$group_id (int) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "3d38fe3fba52a54856212069eb5d056ddcbed884ea8812510b3cbdc29b1d2b60",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
             "location": {
@@ -5354,18 +5246,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "6f226e9121988613e6921dc5ee192c22c38c1a173c8cfc65357be2566e7dec29",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Stories/StoryApiV1Controller.php",
-                "lineNumber": 311,
-                "details": "Property App\\Models\\Story::$duration (int) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "ac4b89016534b5317123eb5bb890a29018b9895b6709bc0caaa3313f54dda0a6",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
             "location": {
@@ -5504,18 +5384,6 @@
                 "path": "app/Http/Controllers/StoryComposeController.php",
                 "lineNumber": 375,
                 "details": "Property App\\Models\\Story::$active (int|null) does not accept true.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "0141cc2f2809ebc509b16d3723bb5d76539ab63ea82a3b0b970fba9dd0aa9cca",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryComposeController.php",
-                "lineNumber": 409,
-                "details": "Property App\\Models\\PollVote::$choice (int) does not accept array<int|string, string>|string|null.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",

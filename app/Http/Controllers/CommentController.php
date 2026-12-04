@@ -35,7 +35,7 @@ class CommentController extends Controller
         ]);
         $comment = $request->input('comment');
         $statusId = $request->input('item');
-        $nsfw = $request->input('sensitive', false);
+        $nsfw = $request->boolean('sensitive');
 
         $user = $request->user();
         $profile = $user->profile;

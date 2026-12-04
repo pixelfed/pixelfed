@@ -188,14 +188,16 @@ trait AdminAutospamController
     {
         $this->validate($request, [
             'token' => 'required|unique:autospam_custom_tokens,token',
+            'weight' => 'sometimes|integer|min:-128|max:128',
+            'active' => 'sometimes|boolean',
         ]);
 
         $ct = new AutospamCustomTokens;
         $ct->token = $request->input('token');
-        $ct->weight = $request->input('weight');
+        $ct->weight = $request->integer('weight', 1);
         $ct->category = $request->input('category') === 'spam' ? 'spam' : 'ham';
         $ct->note = $request->input('note');
-        $ct->active = $request->input('active');
+        $ct->active = $request->boolean('active');
         $ct->save();
 
         AutospamUpdateCachedDataPipeline::dispatch();
@@ -208,15 +210,16 @@ trait AdminAutospamController
         $this->validate($request, [
             'id' => 'required',
             'token' => 'required',
+            'weight' => 'sometimes|integer|min:-128|max:128',
             'category' => 'required|in:spam,ham',
             'active' => 'required|boolean',
         ]);
 
         $ct = AutospamCustomTokens::findOrFail($request->input('id'));
-        $ct->weight = $request->input('weight');
+        $ct->weight = $request->integer('weight', $ct->weight);
         $ct->category = $request->input('category');
         $ct->note = $request->input('note');
-        $ct->active = $request->input('active');
+        $ct->active = $request->boolean('active');
         $ct->save();
 
         AutospamUpdateCachedDataPipeline::dispatch();
