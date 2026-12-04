@@ -133,7 +133,7 @@ class AccountDeleteFederationService
      * Every shared inbox of an instance seen recently enough to be worth a
      * request.
      *
-     * @return Collection<int, string>
+     * @return Collection<int, non-empty-string>
      */
     public function audience(): Collection
     {
