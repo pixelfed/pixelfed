@@ -24,9 +24,9 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $status
  * @property string|null $name
  * @property string|null $bio
- * @property int $unlisted
- * @property int $cw
- * @property int $no_autolink
+ * @property bool $unlisted
+ * @property bool $cw
+ * @property bool $no_autolink
  * @property string|null $location
  * @property string|null $website
  * @property string|null $fields
