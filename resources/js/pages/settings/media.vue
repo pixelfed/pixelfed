@@ -149,7 +149,7 @@ function openSync() {
             <SwitchRow
               :model-value="settings.camera_details"
               label="Show camera details on my posts"
-              hint="The camera, lens and settings from your photos, on every post. Hiding them keeps them saved, so you can show them again anytime."
+              hint="The camera, lens and settings from your photos, on every post. Hiding them keeps them saved, so you can show them again anytime. Other servers keep the details they already have."
               @update:model-value="(value) => media.save({ camera_details: value })"
             />
             <SwitchRow
