@@ -185,20 +185,20 @@ class GroupService
     }
 
     public static function log(
-        string $groupId,
-        string $profileId,
+        int|string $groupId,
+        int|string|null $profileId,
         ?string $type = null,
         ?array $meta = null,
         ?string $itemType = null,
-        ?string $itemId = null
+        int|string|null $itemId = null
     ) {
         // todo: truncate (some) metadata after XX days in cron/queue
         $log = new GroupInteraction;
-        $log->group_id = $groupId;
-        $log->profile_id = $profileId;
+        $log->group_id = (int) $groupId;
+        $log->profile_id = (int) $profileId;
         $log->type = $type;
         $log->item_type = $itemType;
-        $log->item_id = $itemId;
+        $log->item_id = $itemId === null ? null : (string) $itemId;
         $log->metadata = $meta;
         $log->save();
     }
