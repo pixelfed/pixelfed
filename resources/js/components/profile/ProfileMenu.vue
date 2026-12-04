@@ -125,7 +125,7 @@ function onBlock() {
     />
     <MoreMenu v-if="selfOpen" :placement="placement" @close="selfOpen = false">
       <template #top="{ item, close }">
-        <RouterLink :to="{ name: 'settings', hash: '#profile-layout' }" role="menuitem" :class="item" @click="close">
+        <RouterLink :to="{ name: 'settingsProfileLayout' }" role="menuitem" :class="item" @click="close">
           <AppIcon name="grid-outline" :size="22" />
           Change layout
         </RouterLink>

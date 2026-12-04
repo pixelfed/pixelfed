@@ -1,0 +1,113 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
+import PostLink from '@/components/PostLink.vue'
+import { cornerClass, useFeedSettings, type FeedCorners } from '@/composables/useFeedSettings'
+import type { Status } from '@/types/pixelfed'
+import { blurhashUrl } from '@/utils/blurhash'
+import { formatCount, formatDate } from '@/utils/format'
+import { feedAspect, isVideo } from '@/utils/media'
+import { contentWarning, plainText } from '@/utils/statuses'
+
+const props = withDefaults(
+  defineProps<{
+    statuses: Status[]
+    pinned?: string[]
+    corners?: FeedCorners
+    showText?: boolean
+  }>(),
+  {
+    pinned: () => [],
+    corners: 'light',
+    showText: false,
+  },
+)
+
+const { settings } = useFeedSettings()
+
+const rows = computed(() =>
+  props.statuses.flatMap((item) => {
+    const status = item.reblog ?? item
+    const media = status.media_attachments?.[0] ?? null
+    const text = plainText(status)
+    if (!media && (!props.showText || !text)) {
+      return []
+    }
+    const aspect = media ? feedAspect(media) : 1
+    return [
+      {
+        key: item.id,
+        item,
+        media,
+        aspect,
+        text,
+        warning: contentWarning(status),
+        hidden: !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
+        cover: media && status.sensitive ? blurhashUrl(media.blurhash, aspect) : null,
+        album: (status.media_attachments?.length ?? 0) > 1,
+        video: !!media && isVideo(media),
+        pinned: props.pinned.includes(item.id),
+        date: formatDate(status.created_at),
+        likes: status.favourites_count ?? 0,
+      },
+    ]
+  }),
+)
+</script>
+
+<template>
+  <div data-profile-rows class="mx-auto flex w-full max-w-[600px] flex-col gap-10 pt-4">
+    <article v-for="row in rows" :key="row.key" class="flex flex-col gap-2.5">
+      <PostLink
+        v-if="row.media"
+        :status="row.item"
+        :siblings="statuses"
+        :data-hero="`post:${(row.item.reblog ?? row.item).id}`"
+        class="relative block overflow-hidden bg-tile"
+        :class="cornerClass('rail', corners)"
+        :style="{ aspectRatio: String(row.aspect) }"
+      >
+        <img
+          v-if="!row.hidden"
+          :src="row.media.preview_url || row.media.url"
+          :alt="row.media.description ?? ''"
+          loading="lazy"
+          class="absolute inset-0 size-full object-cover"
+        />
+        <template v-else>
+          <img v-if="row.cover" :src="row.cover" alt="" class="absolute inset-0 size-full object-cover" />
+          <span
+            class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center"
+            :class="row.cover ? 'bg-black/25 text-white' : 'text-mute'"
+          >
+            <AppIcon name="eye-off-outline" :size="26" />
+            <span class="text-small font-semibold">{{ row.warning || 'Sensitive content' }}</span>
+          </span>
+        </template>
+        <span v-if="row.pinned" class="absolute top-3 left-3 text-white drop-shadow">
+          <AppIcon name="pin" :size="18" />
+          <span class="sr-only">Pinned</span>
+        </span>
+        <span v-if="row.album || row.video" class="absolute top-3 right-3 text-white drop-shadow">
+          <AppIcon :name="row.video ? 'play' : 'albums-outline'" :size="20" />
+        </span>
+      </PostLink>
+      <PostLink
+        v-else
+        :status="row.item"
+        :siblings="statuses"
+        class="block rounded-2xl bg-tile px-5 py-4 text-body-lg text-pretty"
+      >
+        <span class="line-clamp-6 whitespace-pre-line">{{ row.warning || row.text }}</span>
+      </PostLink>
+      <p v-if="row.media && row.text && !row.hidden" class="line-clamp-3 text-pretty whitespace-pre-line">
+        {{ row.text }}
+      </p>
+      <p class="flex gap-2 text-caption tracking-[0.02em] text-mute uppercase">
+        <span>{{ row.date }}</span>
+        <span aria-hidden="true">·</span>
+        <span>{{ formatCount(row.likes) }} {{ row.likes === 1 ? 'like' : 'likes' }}</span>
+      </p>
+    </article>
+  </div>
+</template>

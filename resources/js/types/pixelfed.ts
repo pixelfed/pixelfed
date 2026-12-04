@@ -111,6 +111,20 @@ export interface Relationship {
 
 export type ProfileLayout = 'classic' | 'centered' | 'banner' | 'compact'
 
+export type ProfilePostStyle = 'grid' | 'portrait' | 'masonry' | 'rows'
+export type ProfileSpacing = 'none' | 'small' | 'large'
+export type ProfileCorners = 'none' | 'light' | 'rounded'
+
+export interface ProfileDisplay {
+  posts: ProfilePostStyle
+  columns: 2 | 3 | 4
+  spacing: ProfileSpacing
+  corners: ProfileCorners
+  start: 'posts' | 'collections'
+  shares: boolean
+  switch: boolean
+}
+
 export interface ProfileBannerPhoto {
   status_id: string
   url: string
@@ -128,6 +142,7 @@ export interface ProfileMutuals {
 export interface ProfilePage {
   account: Account
   layout: ProfileLayout
+  display?: ProfileDisplay
   can_view_posts: boolean
   pinned: Status[]
   posts: Status[]

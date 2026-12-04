@@ -1,16 +1,28 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import type { IconName } from '@/utils/ionicons'
 
 export type ProfileTab = 'posts' | 'collections' | 'shares'
 
+const props = withDefaults(
+  defineProps<{
+    shares?: boolean
+  }>(),
+  {
+    shares: true,
+  },
+)
+
 const model = defineModel<ProfileTab>({ required: true })
 
-const tabs: { key: ProfileTab; label: string; icon: IconName }[] = [
+const ALL: { key: ProfileTab; label: string; icon: IconName }[] = [
   { key: 'posts', label: 'Posts', icon: 'grid-outline' },
   { key: 'collections', label: 'Collections', icon: 'albums-outline' },
   { key: 'shares', label: 'Shares', icon: 'sync' },
 ]
+
+const tabs = computed(() => (props.shares ? ALL : ALL.filter((tab) => tab.key !== 'shares')))
 </script>
 
 <template>

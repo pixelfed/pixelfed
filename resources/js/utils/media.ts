@@ -4,6 +4,8 @@ const MIN_ASPECT = 4 / 5
 const MAX_ASPECT = 1.91
 const SHAPE_MIN_ASPECT = 1 / 4
 const SHAPE_MAX_ASPECT = 3
+const MASONRY_MIN_ASPECT = 9 / 16
+const MASONRY_MAX_ASPECT = 2
 
 export type MediaFit = 'crop' | 'fit' | 'shape'
 
@@ -32,6 +34,10 @@ function clamp(value: number, min: number, max: number): number {
 
 export function feedAspect(media?: MediaAttachment): number {
   return clamp(aspectFor(media), MIN_ASPECT, MAX_ASPECT)
+}
+
+export function masonryAspect(media?: MediaAttachment): number {
+  return clamp(aspectFor(media), MASONRY_MIN_ASPECT, MASONRY_MAX_ASPECT)
 }
 
 export function frameAspect(aspects: number[], fit: MediaFit): number {

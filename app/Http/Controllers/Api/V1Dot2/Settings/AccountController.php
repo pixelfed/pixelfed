@@ -8,6 +8,7 @@ use App\Models\OauthClient;
 use App\Models\Profile;
 use App\Models\User;
 use App\Services\AccountService;
+use App\Services\ProfileDisplayService;
 use App\Services\PronounService;
 use App\Util\Localization\Localization;
 use Illuminate\Auth\SessionGuard;
@@ -38,6 +39,14 @@ class AccountController extends BaseSettingsController
             'pronouns.*' => ['string', Rule::in(PronounService::pronouns())],
             'language' => ['sometimes', 'string', Rule::in(Localization::languages())],
             'profile_layout' => ['sometimes', 'string', Rule::in(Profile::LAYOUTS)],
+            'profile_display' => 'sometimes|array',
+            'profile_display.posts' => ['sometimes', 'string', Rule::in(ProfileDisplayService::POSTS)],
+            'profile_display.columns' => ['sometimes', 'integer', Rule::in(ProfileDisplayService::COLUMNS)],
+            'profile_display.spacing' => ['sometimes', 'string', Rule::in(ProfileDisplayService::SPACING)],
+            'profile_display.corners' => ['sometimes', 'string', Rule::in(ProfileDisplayService::CORNERS)],
+            'profile_display.start' => ['sometimes', 'string', Rule::in(ProfileDisplayService::START)],
+            'profile_display.shares' => 'sometimes|boolean',
+            'profile_display.switch' => 'sometimes|boolean',
         ]);
 
         $pid = (int) $user->profile_id;
@@ -55,6 +64,18 @@ class AccountController extends BaseSettingsController
         if ($request->filled('profile_layout') && $user->profile) {
             $user->profile->profile_layout = (string) $request->input('profile_layout');
             $user->profile->save();
+        }
+
+        if ($request->has('profile_display')) {
+            $changes = array_intersect_key((array) $request->input('profile_display', []), ProfileDisplayService::DEFAULTS);
+
+            foreach (['shares', 'switch'] as $key) {
+                if (array_key_exists($key, $changes)) {
+                    $changes[$key] = filter_var($changes[$key], FILTER_VALIDATE_BOOLEAN);
+                }
+            }
+
+            ProfileDisplayService::save($this->userSettings($user), $pid, $changes);
         }
 
         if ($request->filled('language') && $user->language !== $request->input('language')) {
@@ -144,6 +165,7 @@ class AccountController extends BaseSettingsController
             'language' => $user->language ?? 'en',
             'profile_layout' => Profile::headerLayout($user->profile?->profile_layout, true),
             'profile_layouts' => Profile::LAYOUTS,
+            'profile_display' => ProfileDisplayService::fromOther($this->userSettings($user)->other),
             'languages' => collect(Localization::locales())
                 ->map(fn ($locale) => [
                     'code' => $locale['code'],

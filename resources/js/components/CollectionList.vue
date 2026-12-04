@@ -13,10 +13,12 @@ const props = withDefaults(
     accountId: string
     variant?: 'rail' | 'dock'
     isSelf?: boolean
+    publicOnly?: boolean
   }>(),
   {
     variant: 'rail',
     isSelf: false,
+    publicOnly: false,
   },
 )
 
@@ -40,7 +42,10 @@ watch(
 )
 const query = useAccountCollections(() => props.accountId)
 
-const collections = computed(() => query.data.value?.pages.flatMap((page) => page.data) ?? [])
+const collections = computed(() => {
+  const all = query.data.value?.pages.flatMap((page) => page.data) ?? []
+  return props.publicOnly ? all.filter((collection) => collection.visibility === 'public') : all
+})
 
 function onCreated(collection: Collection) {
   creating.value = false

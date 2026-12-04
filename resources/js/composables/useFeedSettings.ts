@@ -92,6 +92,10 @@ function update(patch: Partial<FeedSettings>) {
   } catch {}
 }
 
+export function cornerClass(surface: CornerSurface, corners: FeedCorners): string {
+  return CORNER_CLASSES[surface][corners]
+}
+
 function corner(surface: CornerSurface): string {
   return CORNER_CLASSES[surface][settings.value.corners]
 }

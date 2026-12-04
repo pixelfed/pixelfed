@@ -7,7 +7,6 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
-import ProfileLayoutPicker from '@/components/Settings/ProfileLayoutPicker.vue'
 import SelectInput from '@/components/Settings/SelectInput.vue'
 import SettingsLinkRow from '@/components/Settings/SettingsLinkRow.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
@@ -342,7 +341,17 @@ onBeforeUnmount(clearPreview)
       </div>
     </form>
 
-    <ProfileLayoutPicker v-if="settings" :current="settings.profile_layout" />
+    <RouterLink
+      id="profile-layout"
+      :to="{ name: 'settingsProfileLayout' }"
+      class="flex min-h-[68px] items-center justify-between gap-4 rounded-2xl bg-tile px-4 py-3 hover:bg-screen"
+    >
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <span class="text-[15px] font-semibold">Profile layout</span>
+        <span class="text-caption text-pretty text-mute">The header, posts and tabs people see on your profile</span>
+      </span>
+      <AppIcon name="chevron-forward" :size="18" class="shrink-0 text-mute" />
+    </RouterLink>
 
     <section v-if="storage" aria-label="Storage" class="flex flex-col gap-2 pt-2">
       <h3 class="text-small font-semibold text-mute">Storage</h3>

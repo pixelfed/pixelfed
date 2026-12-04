@@ -3,10 +3,10 @@ import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
-import { useFeedSettings } from '@/composables/useFeedSettings'
-import type { Account, Status } from '@/types/pixelfed'
+import { cornerClass, useFeedSettings, type CornerSurface, type FeedCorners } from '@/composables/useFeedSettings'
+import type { Account, ProfileSpacing, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
-import { feedAspect, isVideo } from '@/utils/media'
+import { feedAspect, isVideo, masonryAspect } from '@/utils/media'
 import { contentWarning, plainText } from '@/utils/statuses'
 
 const props = withDefaults(
@@ -18,6 +18,9 @@ const props = withDefaults(
     pinned?: string[]
     showText?: boolean
     contain?: boolean
+    portrait?: boolean
+    spacing?: ProfileSpacing
+    corners?: FeedCorners
   }>(),
   {
     variant: 'square',
@@ -26,6 +29,9 @@ const props = withDefaults(
     pinned: () => [],
     showText: false,
     contain: false,
+    portrait: false,
+    spacing: undefined,
+    corners: undefined,
   },
 )
 
@@ -58,6 +64,14 @@ type Tile = TextTile | MediaTile
 
 const { settings, corner } = useFeedSettings()
 
+const GAPS: Record<ProfileSpacing, string> = { none: 'gap-0', small: 'gap-1', large: 'gap-3' }
+const squareGap = computed(() => GAPS[props.spacing ?? 'small'])
+const masonryGap = computed(() => GAPS[props.spacing ?? 'large'])
+
+function tileCorner(surface: CornerSurface): string {
+  return props.corners ? cornerClass(surface, props.corners) : corner(surface)
+}
+
 const tiles = computed<Tile[]>(() =>
   props.statuses.flatMap((item): Tile[] => {
     const status = item.reblog ?? item
@@ -83,6 +97,7 @@ const tiles = computed<Tile[]>(() =>
         },
       ]
     }
+    const aspect = props.variant === 'masonry' ? masonryAspect(media) : feedAspect(media)
     return [
       {
         kind: 'media',
@@ -90,11 +105,11 @@ const tiles = computed<Tile[]>(() =>
         item,
         src: media.preview_url || media.url,
         alt: media.description ?? '',
-        aspect: feedAspect(media),
+        aspect,
         album: (status.media_attachments?.length ?? 0) > 1,
         video: isVideo(media),
         hidden: !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
-        cover: status.sensitive ? blurhashUrl(media.blurhash, feedAspect(media)) : null,
+        cover: status.sensitive ? blurhashUrl(media.blurhash, aspect) : null,
         pinned: props.pinned.includes(item.id),
       },
     ]
@@ -114,15 +129,24 @@ const stacks = computed(() => {
 </script>
 
 <template>
-  <div v-if="variant === 'square'" class="grid grid-cols-3 gap-1">
+  <div
+    v-if="variant === 'square'"
+    class="grid"
+    :class="squareGap"
+    :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }"
+  >
     <PostLink
       v-for="(tile, index) in tiles"
       :key="tile.key"
       :status="tile.item"
       :siblings="statuses"
       :data-hero="`post:${(tile.item.reblog ?? tile.item).id}`"
-      class="relative block aspect-square overflow-hidden bg-tile"
-      :class="[corner('tile'), feature && index === 0 ? 'col-span-2 row-span-2' : '']"
+      class="relative block overflow-hidden bg-tile"
+      :class="[
+        portrait ? 'aspect-[4/5]' : 'aspect-square',
+        tileCorner('tile'),
+        feature && index === 0 ? 'col-span-2 row-span-2' : '',
+      ]"
     >
       <PostTextTile
         v-if="tile.kind === 'text'"
@@ -172,8 +196,8 @@ const stacks = computed(() => {
     </PostLink>
   </div>
 
-  <div v-else class="grid gap-3" :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }">
-    <div v-for="(stack, column) in stacks" :key="column" class="flex flex-col gap-3">
+  <div v-else class="grid" :class="masonryGap" :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }">
+    <div v-for="(stack, column) in stacks" :key="column" class="flex flex-col" :class="masonryGap">
       <PostLink
         v-for="tile in stack"
         :key="tile.key"
@@ -181,7 +205,7 @@ const stacks = computed(() => {
         :siblings="statuses"
         :data-hero="`post:${(tile.item.reblog ?? tile.item).id}`"
         class="relative block overflow-hidden bg-tile"
-        :class="corner('masonry')"
+        :class="tileCorner('masonry')"
         :style="{ aspectRatio: String(tile.aspect) }"
       >
         <PostTextTile

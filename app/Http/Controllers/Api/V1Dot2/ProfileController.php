@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Profile;
 use App\Services\AccountService;
 use App\Services\FollowerService;
+use App\Services\ProfileDisplayService;
 use App\Services\PublicContentService;
 use App\Services\RelationshipService;
 use App\Services\StatusService;
@@ -62,6 +63,7 @@ class ProfileController extends Controller
         return $this->json([
             'account' => $account,
             'layout' => $layout,
+            'display' => $local ? ProfileDisplayService::get($pid, (int) $profile->user_id) : ProfileDisplayService::DEFAULTS,
             'can_view_posts' => $canView,
             'pinned' => $pinned,
             'posts' => $posts,

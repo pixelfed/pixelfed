@@ -13,6 +13,7 @@ const props = defineProps<{
 
 const SECTIONS: { label: SettingsPageKey; to: RouteLocationRaw }[] = [
   { label: 'Account', to: { name: 'settings' } },
+  { label: 'Profile layout', to: { name: 'settingsProfileLayout' } },
   { label: 'Email', to: { name: 'settingsEmail' } },
   { label: 'Password', to: { name: 'settingsPassword' } },
   { label: 'Privacy', to: { name: 'settingsPrivacy' } },

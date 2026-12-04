@@ -4,20 +4,23 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CollectionList from '@/components/CollectionList.vue'
-import PostGrid from '@/components/PostGrid.vue'
 import ProfileHeader from '@/components/ProfileHeader.vue'
+import ProfilePosts from '@/components/ProfilePosts.vue'
 import ProfileTabs, { type ProfileTab } from '@/components/ProfileTabs.vue'
+import ProfileViewSwitch from '@/components/ProfileViewSwitch.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import { useAccountStatuses, useProfile } from '@/composables/useAccount'
 import { profileTitle, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useRelationship } from '@/composables/useFollow'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
+import { useProfileView } from '@/composables/useProfileView'
 import { useSession } from '@/composables/useSession'
 import { useTextPosts } from '@/composables/useTextPosts'
 import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
 import { remoteOrigin } from '@/utils/origin'
+import { withDisplay } from '@/utils/profileDisplay'
 
 const props = defineProps<{
   username: string
@@ -32,10 +35,14 @@ const router = useRouter()
 const reporting = ref(false)
 
 const tab = ref<ProfileTab>(route.query.tab === 'collections' ? 'collections' : 'posts')
+const tabPicked = ref(route.query.tab === 'collections')
 const sentinel = ref<HTMLElement | null>(null)
 
 const profile = useProfile(() => props.username)
 const account = computed(() => profile.data.value?.account)
+const display = computed(() => withDisplay(profile.data.value?.display))
+const { view: chosenView } = useProfileView()
+const postsView = computed(() => (display.value.switch ? chosenView.value : 'layout'))
 const origin = computed(() => remoteOrigin(account.value?.url))
 const accountId = computed(() => account.value?.id)
 const isSelf = computed(() => !!user.value && user.value.id === accountId.value)
@@ -86,8 +93,29 @@ watch(
   () => props.username,
   () => {
     tab.value = 'posts'
+    tabPicked.value = false
   },
 )
+
+watch(
+  () => [account.value?.id, display.value.start, display.value.shares] as const,
+  ([id, start, shares]) => {
+    if (!id) {
+      return
+    }
+    if (!tabPicked.value) {
+      tab.value = start
+    }
+    if (!shares && tab.value === 'shares') {
+      tab.value = 'posts'
+    }
+  },
+  { immediate: true },
+)
+
+function pickTab() {
+  tabPicked.value = true
+}
 
 watch(
   () => account.value?.id,
@@ -161,7 +189,16 @@ useInfiniteScroll(sentinel, () => {
     </section>
 
     <div v-else class="flex flex-col" :class="active === 'dock' ? 'gap-4' : ''">
-      <ProfileTabs v-model="tab" />
+      <div class="relative flex flex-col" :class="active === 'dock' ? 'gap-3' : ''">
+        <ProfileTabs v-model="tab" :shares="display.shares" @update:model-value="pickTab" />
+        <ProfileViewSwitch
+          v-if="display.switch && tab !== 'collections'"
+          v-model="chosenView"
+          :kind="display.posts"
+          :variant="active === 'dock' ? 'dock' : 'rail'"
+          :class="active === 'dock' ? 'self-end' : 'absolute top-1 right-0'"
+        />
+      </div>
 
       <CollectionList v-if="tab === 'collections'" :account-id="account.id" :variant="active" :is-self="isSelf" />
 
@@ -185,11 +222,12 @@ useInfiniteScroll(sentinel, () => {
           {{ tab === 'shares' ? 'No shares yet.' : 'No posts yet.' }}
         </p>
 
-        <PostGrid
+        <ProfilePosts
           v-else
           :statuses="posts"
           :pinned="pinnedIds"
-          :variant="active === 'dock' ? 'masonry' : 'square'"
+          :display="display"
+          :view="postsView"
           :show-text="showText && tab === 'posts'"
         />
 

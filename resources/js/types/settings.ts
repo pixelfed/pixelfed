@@ -1,7 +1,8 @@
-import type { Account, ProfileLayout, Status } from '@/types/pixelfed'
+import type { Account, ProfileDisplay, ProfileLayout, Status } from '@/types/pixelfed'
 
 export type SettingsPageKey =
   | 'Account'
+  | 'Profile layout'
   | 'Email'
   | 'Password'
   | 'Privacy'
@@ -38,6 +39,7 @@ export interface AccountSettings {
   languages: LanguageOption[]
   profile_layout?: ProfileLayout
   profile_layouts?: ProfileLayout[]
+  profile_display?: ProfileDisplay
   has_custom_avatar: boolean
   storage: { used: number; limit: number; percent: number } | null
   aliases_enabled: boolean

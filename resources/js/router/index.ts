@@ -226,6 +226,12 @@ const routes: RouteRecordRaw[] = [
             meta: { title: 'Media' },
           },
           {
+            path: 'profile-layout',
+            name: 'settingsProfileLayout',
+            component: () => import('@/pages/settings/profile-layout.vue'),
+            meta: { title: 'Profile layout', full: true },
+          },
+          {
             path: 'portfolio',
             name: 'settingsPortfolio',
             component: () => import('@/pages/settings/portfolio.vue'),
