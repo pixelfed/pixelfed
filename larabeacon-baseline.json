@@ -134,42 +134,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "5778ed17ca2a20629ab12cac1d7ac3b975d0606968db32b332ec23b72bec8bef",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Console/Commands/Admin/AppFederation.php",
-                "lineNumber": 2120,
-                "details": "Call to method __toString() of deprecated class League\\Uri\\BaseUri:\nsince version 7.6.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "7a491c0575df3f6c651a6acc115d3cd38237afa731b55ed870843ef4070cb6b9",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Console/Commands/Admin/AppFederation.php",
-                "lineNumber": 2120,
-                "details": "Call to method from() of deprecated class League\\Uri\\BaseUri:\nsince version 7.6.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "61f2a120e9ce70aa47083d9a2937d08c35004ca22eaeef96af5aa491ca9d9df8",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Console/Commands/Admin/AppFederation.php",
-                "lineNumber": 2120,
-                "details": "Call to method resolve() of deprecated class League\\Uri\\BaseUri:\nsince version 7.6.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "2ac91adcb3949ff93fddb8c256112398222b968e457cde0d36b14517f7d0d88f",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
             "location": {
@@ -224,78 +188,6 @@
                 "path": "app/Rules/WebFinger.php",
                 "lineNumber": 7,
                 "details": "Class App\\Rules\\WebFinger implements deprecated interface Illuminate\\Contracts\\Validation\\Rule:\nsee ValidationRule",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "e5cbea99a0fc7107915a45b6347f1f9015be8f21517732800c75d18725c73748",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Services/ActivityPubFetchService.php",
-                "lineNumber": 313,
-                "details": "Call to method from() of deprecated class League\\Uri\\BaseUri:\nsince version 7.6.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "364196491d212568008a5cd22e7807718188dac973273727d0c200a8707759ca",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Services/ActivityPubFetchService.php",
-                "lineNumber": 313,
-                "details": "Call to method resolve() of deprecated class League\\Uri\\BaseUri:\nsince version 7.6.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "405275eb8ceda3f5f21325d35f91138ed916cae9dc6c810a7d01f761194f795d",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Services/ActivityPubFetchService.php",
-                "lineNumber": 315,
-                "details": "Call to method __toString() of deprecated class League\\Uri\\BaseUri:\nsince version 7.6.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "bcc8e1ddefbde9a9c090a37ba33f34ffc0aad7ac6374a949155ba2a8b2f38a1a",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Services/SecureMediaFetchService.php",
-                "lineNumber": 293,
-                "details": "Call to method __toString() of deprecated class League\\Uri\\BaseUri:\nsince version 7.6.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "801cacad7fdf1b69c37dfb81080f53d4e0f2c5442d47b2e8a01c600751992947",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Services/SecureMediaFetchService.php",
-                "lineNumber": 293,
-                "details": "Call to method from() of deprecated class League\\Uri\\BaseUri:\nsince version 7.6.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "6ddd8724a41b5018cb96ff768d15c37c4d07ed8a71e425d9b9e2a072b91dd61c",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Services/SecureMediaFetchService.php",
-                "lineNumber": 293,
-                "details": "Call to method resolve() of deprecated class League\\Uri\\BaseUri:\nsince version 7.6.0",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
