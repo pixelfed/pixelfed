@@ -5,6 +5,7 @@ namespace App\Transformer\ActivityPub\Verb;
 use App\Models\CustomEmoji;
 use App\Models\Status;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Media\ExifData;
 use App\Services\MediaService;
 use App\Services\QuoteService;
 use App\Util\Lexer\Autolink;
@@ -93,6 +94,7 @@ class CreateNote extends Fractal\TransformerAbstract
                     ...QuoteService::NOTE_CONTEXT_TERMS,
                     ...License::NOTE_CONTEXT_TERMS,
                     ...ContentCredentialService::NOTE_CONTEXT_TERMS,
+                    ...ExifData::NOTE_CONTEXT_TERMS,
                 ],
             ],
             'id' => $status->permalink(),
@@ -113,7 +115,7 @@ class CreateNote extends Fractal\TransformerAbstract
                 'to' => $status->scopeToAudience('to'),
                 'cc' => $status->scopeToAudience('cc'),
                 'sensitive' => (bool) $status->is_nsfw,
-                'attachment' => MediaService::activitypub($status->id, true),
+                'attachment' => MediaService::activitypub($status->id, true, $status->profile_id),
                 ...MediaService::noteLicense($status->id),
                 'tag' => $tags,
                 'commentsEnabled' => (bool) ! $status->comments_disabled,

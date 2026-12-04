@@ -19,12 +19,14 @@ use App\Services\AccountService;
 use App\Services\ActivityPubDeliveryService;
 use App\Services\ActivityPubFetchService;
 use App\Services\ActorKeyService;
+use App\Services\CameraService;
 use App\Services\CollectionService;
 use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\DomainService;
 use App\Services\FetchCacheService;
 use App\Services\FollowersSyncService;
 use App\Services\InstanceService;
+use App\Services\Media\ExifData;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
 use App\Services\SanitizeService;
@@ -2187,6 +2189,10 @@ class Helpers
 
         ContentCredentialService::storeRemote($mediaModel, $media);
 
+        if ($mediaModel->metadata !== null) {
+            CameraService::forget($status->id);
+        }
+
         return $mediaModel;
     }
 
@@ -2228,6 +2234,8 @@ class Helpers
             $license = License::fromActivityPub($data['license']);
             $media->license = $license === null ? null : (string) $license;
         }
+
+        ExifData::applyRemote($media, $data);
     }
 
     /**
@@ -2291,6 +2299,10 @@ class Helpers
 
         ContentCredentialService::storeRemote($mediaModel, $media);
 
+        if ($mediaModel->metadata !== null) {
+            CameraService::forget($status->id);
+        }
+
         return $mediaModel;
     }
 
@@ -2346,6 +2358,8 @@ class Helpers
             $license = License::fromActivityPub($data['license']);
             $media->license = $license === null ? null : (string) $license;
         }
+
+        ExifData::applyRemote($media, $data);
     }
 
     /**

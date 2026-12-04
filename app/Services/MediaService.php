@@ -62,7 +62,7 @@ class MediaService
         return Cache::forget(self::CACHE_KEY.$statusId);
     }
 
-    public static function activitypub($statusId, $fresh = false)
+    public static function activitypub($statusId, $fresh = false, $profileId = null)
     {
         if ($fresh) {
             self::del($statusId);
@@ -73,7 +73,9 @@ class MediaService
             return [];
         }
 
-        return collect($status)->map(function ($s) {
+        $exif = $profileId ? CameraService::exifData($statusId, $profileId) : [];
+
+        return collect($status)->map(function ($s) use ($exif) {
             $original = Arr::get($s, 'meta.original', []);
             $mime = $s['mime'] === 'image/jpg' ? 'image/jpeg' : $s['mime'];
 
@@ -91,6 +93,10 @@ class MediaService
             $license = License::uriForId(Arr::get($s, 'license.id'));
             if ($license) {
                 $res['license'] = $license;
+            }
+
+            if (isset($exif[(string) $s['id']])) {
+                $res['exifData'] = $exif[(string) $s['id']];
             }
 
             return [...$res, ...ContentCredentialService::activityPubProperties($s)];

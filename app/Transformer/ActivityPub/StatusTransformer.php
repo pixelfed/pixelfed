@@ -4,6 +4,7 @@ namespace App\Transformer\ActivityPub;
 
 use App\Models\Status;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Media\ExifData;
 use App\Services\MediaService;
 use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
@@ -28,6 +29,7 @@ class StatusTransformer extends Fractal\TransformerAbstract
                     ],
                     ...License::NOTE_CONTEXT_TERMS,
                     ...ContentCredentialService::NOTE_CONTEXT_TERMS,
+                    ...ExifData::NOTE_CONTEXT_TERMS,
                 ],
             ],
             'id' => $status->url(),
@@ -45,7 +47,7 @@ class StatusTransformer extends Fractal\TransformerAbstract
                 $status->profile->permalink('/followers'),
             ],
             'sensitive' => (bool) $status->is_nsfw,
-            'attachment' => MediaService::activitypub($status->id),
+            'attachment' => MediaService::activitypub($status->id, false, $status->profile_id),
             ...MediaService::noteLicense($status->id),
             'tag' => [],
             'location' => $status->place_id ? [

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Media;
 use App\Models\User;
 use App\Services\Media\CameraDetails;
+use App\Services\Media\ExifData;
 use Illuminate\Support\Facades\Cache;
 
 class CameraService
@@ -42,6 +43,30 @@ class CameraService
         });
 
         return is_array($value) ? $value : [];
+    }
+
+    /**
+     * @return array<string, list<array{'@type': string, name: string, value: string}>>
+     */
+    public static function exifData(int|string $statusId, int|string $profileId): array
+    {
+        [$show, $date] = self::shares($profileId);
+
+        if (! $show) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach (self::forStatus($statusId) as $mediaId => $camera) {
+            $items = ExifData::toActivityPub($camera, $date);
+
+            if ($items !== []) {
+                $out[(string) $mediaId] = $items;
+            }
+        }
+
+        return $out;
     }
 
     public static function forget(int|string|null $statusId): void
@@ -159,8 +184,11 @@ class CameraService
             }
         }
 
-        if ($merge && ! empty($status['local']) && isset($status['id'], $status['account']['id'])) {
-            [$show, $date] = self::shares($status['account']['id']);
+        $local = ($status['local'] ?? null) === true;
+        $remote = ($status['local'] ?? null) === false;
+
+        if ($merge && isset($status['id']) && ($remote || ($local && isset($status['account']['id'])))) {
+            [$show, $date] = $local ? self::shares($status['account']['id']) : [CameraDetails::enabled(), true];
             $map = $show ? self::forStatus($status['id']) : [];
 
             foreach ($media as $i => $item) {

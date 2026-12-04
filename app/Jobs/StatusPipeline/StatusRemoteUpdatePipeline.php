@@ -8,6 +8,7 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Models\StatusEdit;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Media\ExifData;
 use App\Services\MediaService;
 use App\Services\SanitizeService;
 use App\Services\SecureMediaFetchService;
@@ -180,6 +181,7 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $m->license = $license === null ? null : (string) $license;
             $m->skip_optimize = true;
             $m->order = $v['key'] + 1;
+            ExifData::applyRemote($m, $n);
             $m->save();
 
             ContentCredentialService::storeRemote($m, $n);

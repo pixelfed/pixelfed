@@ -328,6 +328,29 @@ final class CameraDetails
         return (int) round($number);
     }
 
+    /**
+     * @return array{0: string|null, 1: string|null}
+     */
+    public static function splitCamera(string $camera): array
+    {
+        $brands = array_unique(array_values(self::BRANDS));
+        usort($brands, fn (string $a, string $b) => strlen($b) <=> strlen($a));
+
+        foreach ($brands as $brand) {
+            if (strcasecmp($camera, $brand) === 0) {
+                return [$brand, null];
+            }
+
+            if (stripos($camera, $brand.' ') === 0) {
+                $model = trim(substr($camera, strlen($brand)));
+
+                return [$brand, $model === '' ? null : $model];
+            }
+        }
+
+        return [null, $camera];
+    }
+
     private static function cameraName(?string $make, ?string $model): ?string
     {
         $brand = $make === null ? null : self::brand($make);
