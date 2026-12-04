@@ -6278,30 +6278,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "cf86707accde39b894b61e23c20fead45d5bbd23de378735bcfd537ad1168e23",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\UndefinedVariableAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/SettingsController.php",
-                "lineNumber": 380,
-                "details": "Undefined variable: $key",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "901029c7008370ccc323202c74b7883f483d0445a070b7c3040534ff89344220",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\UndefinedVariableAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/SettingsController.php",
-                "lineNumber": 381,
-                "details": "Undefined variable: $key",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "84874bd0bfc30a21f7d75ba5a618bffb1c5c43ede28b6033880d7e5256018511",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Security\\FillableForeignKeyAnalyzer",
             "location": {
