@@ -13,11 +13,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $view
  * @property int|null $item_id
  * @property string|null $item_type
- * @property int|null $is_spam
- * @property int|null $in_violation
+ * @property bool|null $is_spam
+ * @property bool|null $in_violation
  * @property int|null $violation_id
  * @property int|null $email_notify
- * @property int|null $has_media
+ * @property bool|null $has_media
  * @property string|null $blurhash
  * @property string|null $message
  * @property string|null $violation_header
