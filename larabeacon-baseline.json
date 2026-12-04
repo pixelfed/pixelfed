@@ -5930,18 +5930,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "0315b22db71eccb485cda7ceb7b36e9647715a67def02c47365d3af63b067a0a",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidPropertyAccessAnalyzer",
-            "location": {
-                "path": "app/Console/Commands/Deprecated/AvatarDefaultMigration.php",
-                "lineNumber": 58,
-                "details": "Access to an undefined property App\\Models\\Avatar::$thumb_path.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "da2d3da028585e9721527d4be6db4f33d6f00c5ddf1463687d3af520e5cbe32c",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidPropertyAccessAnalyzer",
             "location": {
@@ -6122,18 +6110,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "983501380fcf7098ca06f3184ac6ca745ee05a3718001d21d2bd79e27ae513f8",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidPropertyAccessAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/AppRegisterController.php",
-                "lineNumber": 388,
-                "details": "Access to protected property Laravel\\Passport\\PersonalAccessTokenResult::$token.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "897f3980c79d4ab58bbf897f5ed981eebed69826174052ef3b6367e7c5872fcd",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidPropertyAccessAnalyzer",
             "location": {
@@ -6176,30 +6152,6 @@
                 "path": "app/Http/Controllers/Groups/GroupsTopicController.php",
                 "lineNumber": 49,
                 "details": "Access to an undefined property App\\Models\\GroupHashtag|Illuminate\\Database\\Eloquent\\Collection<int, App\\Models\\GroupHashtag>::$slug.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "9cf5824612d66ea1a348f5e08f2bd52016ee943b283d1b4fc99ff4b8e568bf6d",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidPropertyAccessAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/PersonalAccessTokenController.php",
-                "lineNumber": 90,
-                "details": "Access to protected property Laravel\\Passport\\PersonalAccessTokenResult::$token.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "0b41449d77316f9705256983b0b28cd0943c7517ed743e87ca5669b4cbfcf889",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidPropertyAccessAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/PersonalAccessTokenController.php",
-                "lineNumber": 125,
-                "details": "Access to protected property Laravel\\Passport\\PersonalAccessTokenResult::$token.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
