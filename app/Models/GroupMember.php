@@ -11,9 +11,9 @@ use Illuminate\Support\Carbon;
  * @property int $group_id
  * @property int $profile_id
  * @property string $role
- * @property int $local_group
- * @property int $local_profile
- * @property int $join_request
+ * @property bool $local_group
+ * @property bool $local_profile
+ * @property bool $join_request
  * @property string|null $approved_at
  * @property string|null $rejected_at
  * @property Carbon|null $created_at
