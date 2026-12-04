@@ -86,11 +86,17 @@ class Extractor extends Regex
         return [
             'hashtags' => $this->extractHashtags($tweet),
             'urls' => $this->extractURLs($tweet),
-            'mentions' => $this->extractMentionedUsernames($tweet),
-            'replyto' => $this->extractRepliedUsernames(),
+            // TODO: extractMentionedUsernames() is deprecated
+            // 'mentions' => $this->extractMentionedUsernames($tweet),
+            'mentions' => $this->extractMentionedScreennames($tweet),
+            // TODO: extractRepliedUsernames() is deprecated
+            // 'replyto' => $this->extractRepliedUsernames(),
+            'replyto' => $this->extractReplyScreenname($tweet),
             'hashtags_with_indices' => $this->extractHashtagsWithIndices($tweet),
             'urls_with_indices' => $this->extractURLsWithIndices($tweet),
-            'mentions_with_indices' => $this->extractMentionedUsernamesWithIndices(),
+            // TODO: extractMentionedUsernamesWithIndices() is deprecated
+            // 'mentions_with_indices' => $this->extractMentionedUsernamesWithIndices(),
+            'mentions_with_indices' => $this->extractMentionedScreennamesWithIndices($tweet),
         ];
     }
 

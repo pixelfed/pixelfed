@@ -170,42 +170,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "2ac91adcb3949ff93fddb8c256112398222b968e457cde0d36b14517f7d0d88f",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/OAuth/OAuthClientController.php",
-                "lineNumber": 16,
-                "details": "Call to deprecated method clients() of class App\\Models\\User:\nUse oauthApps()",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "64f7a582faef7e076368226d563f0cff963ae2c696a030afd969174b367aa9bb",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/OAuth/OAuthClientController.php",
-                "lineNumber": 35,
-                "details": "Call to deprecated method delete() of class Laravel\\Passport\\ClientRepository:\nWill be removed in a future Laravel version.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "f1ba827c582a7cdafb1f85f7db707d87482e651c6c981b45b8f8802bf39f0211",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Providers/HorizonServiceProvider.php",
-                "lineNumber": 32,
-                "details": "Call to deprecated method night() of class Laravel\\Horizon\\Horizon.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "3b11fbadd515922079d08c45be1c272cc0a1d1a9c82a1aa38a5dd29179515cf8",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
             "location": {
@@ -302,42 +266,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "6ee191f4910bc6447cf04908659a459a284fbc5c21498502912aa69a9c67dfd7",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Util/Lexer/Extractor.php",
-                "lineNumber": 89,
-                "details": "Call to deprecated method extractMentionedUsernames() of class App\\Util\\Lexer\\Extractor:\nsince version 1.1.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "ea11c66d1c24e1c84129adc488cc3c001ac640ec196246b8cbc3c1470801fee3",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Util/Lexer/Extractor.php",
-                "lineNumber": 90,
-                "details": "Call to deprecated method extractRepliedUsernames() of class App\\Util\\Lexer\\Extractor:\nsince version 1.1.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "0d3486527925371f82ef70dfb92a3b4559cbc1cf8ce52fdd35008158a8d558d3",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Util/Lexer/Extractor.php",
-                "lineNumber": 93,
-                "details": "Call to deprecated method extractMentionedUsernamesWithIndices() of class App\\Util\\Lexer\\Extractor:\nsince version 1.1.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "459d0c63a03679aec6cc6bb785549a289892497d0d352a1cc8f6d95839828d02",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
             "location": {
@@ -415,7 +343,7 @@
             "location": {
                 "path": "app/Console/Commands/Admin/CuratedOnboardingCommand.php",
                 "lineNumber": 109,
-                "details": "Parameter #2 $rows of function Laravel\\Prompts\\table expects array<int, array<int, string>>|Illuminate\\Support\\Collection<int, array<int, string>>|null, array{array{'ID', int}, array{'Username', string|null}, array{'Email', string|null}, array{'Status', 'Approved'|'Awaiting Admin\u2026'|'Awaiting more info'|'Closed'|'Rejected'|'Unknown'}, array{'Created At', non-falsy-string}, array{'Updated At', non-falsy-string}} given.",
+                "details": "Parameter #2 $rows of function Laravel\\Prompts\\table expects array<int, array<int, string>>|Illuminate\\Support\\Collection<int, array<int, string>>|null, array{array{'ID', int}, array{'Username', string|null}, array{'Email', string|null}, array{'Status', 'Approved'|'Awaiting Admin…'|'Awaiting more info'|'Closed'|'Rejected'|'Unknown'}, array{'Created At', non-falsy-string}, array{'Updated At', non-falsy-string}} given.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
@@ -2978,30 +2906,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "ede68222881bbe9eca2f52d8888af8bd0cb2e738a6615181c31dc846b498b566",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/OAuth/OAuthClientController.php",
-                "lineNumber": 16,
-                "details": "Call to deprecated method clients() of class App\\Models\\User:\nUse oauthApps()",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "89b18c658fd5edde232aaece31682473ed14f257130476ddbabe247bc956bd04",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/OAuth/OAuthClientController.php",
-                "lineNumber": 35,
-                "details": "Call to deprecated method delete() of class Laravel\\Passport\\ClientRepository:\nWill be removed in a future Laravel version.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "18f82ca9e811684a3d07dcc8c9ac13761bc8c8f900363eb27a009b775d5528e2",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
@@ -3614,18 +3518,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "71358e6a172eae56e4700748f3c3b00455be04af69f275f46dacacea4a02c8df",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Providers/HorizonServiceProvider.php",
-                "lineNumber": 32,
-                "details": "Call to deprecated method night() of class Laravel\\Horizon\\Horizon.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "7ccca90a14c8cd33383da663dde39bf7b002b26358de143a160fd656bfd7677e",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
@@ -4052,42 +3944,6 @@
                 "path": "app/Util/ActivityPub/Inbox/HandlesStories.php (in context of class App\\Util\\ActivityPub\\Inbox)",
                 "lineNumber": 163,
                 "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "02c6c36666e8f700c2379465a757f397dce34c68f06c6e56047c3a22720a2143",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Util/Lexer/Extractor.php",
-                "lineNumber": 89,
-                "details": "Call to deprecated method extractMentionedUsernames() of class App\\Util\\Lexer\\Extractor:\nsince version 1.1.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "c30b6f2c4d38cccce4264c3d8189a9268613afc8e58490e0c7e2bce5cb9b3953",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Util/Lexer/Extractor.php",
-                "lineNumber": 90,
-                "details": "Call to deprecated method extractRepliedUsernames() of class App\\Util\\Lexer\\Extractor:\nsince version 1.1.0",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "da07165a09500c984a9bf785e686d2e1dd8ab2ec73715505ee03e91fc387a6ee",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Util/Lexer/Extractor.php",
-                "lineNumber": 93,
-                "details": "Call to deprecated method extractMentionedUsernamesWithIndices() of class App\\Util\\Lexer\\Extractor:\nsince version 1.1.0",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
