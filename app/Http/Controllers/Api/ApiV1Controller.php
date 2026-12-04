@@ -58,6 +58,7 @@ use App\Services\HomeTimelineService;
 use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\MarkerService;
+use App\Services\Media\CameraDetails;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\MediaService;
@@ -2292,6 +2293,7 @@ class ApiV1Controller extends Controller
         if ($license) {
             $media->license = $license;
         }
+        CameraDetails::capture($media, $photo->getRealPath());
         $media->save();
 
         switch ($media->mime) {
@@ -2531,6 +2533,7 @@ class ApiV1Controller extends Controller
         if ($license) {
             $media->license = $license;
         }
+        CameraDetails::capture($media, $photo->getRealPath());
         $media->save();
 
         switch ($media->mime) {

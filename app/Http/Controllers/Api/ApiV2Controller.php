@@ -12,6 +12,7 @@ use App\Models\UserSetting;
 use App\Services\AccountService;
 use App\Services\InstanceService;
 use App\Services\LikeService;
+use App\Services\Media\CameraDetails;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\ReblogService;
@@ -318,6 +319,7 @@ class ApiV2Controller extends Controller
         if ($license) {
             $media->license = $license;
         }
+        CameraDetails::capture($media, $photo->getRealPath());
         $media->save();
 
         switch ($media->mime) {

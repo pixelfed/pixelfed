@@ -2,7 +2,7 @@
 
 namespace App\Services\Media;
 
-use Throwable;
+use App\Models\Media;
 
 final class CameraDetails
 {
@@ -88,17 +88,22 @@ final class CameraDetails
      */
     public static function fromFile(string $path): ?array
     {
-        if (! function_exists('exif_read_data') || ! is_file($path)) {
-            return null;
+        $exif = ExifReader::read($path);
+
+        return $exif === null ? null : self::fromExif($exif);
+    }
+
+    public static function capture(Media $media, string $path): void
+    {
+        if (! self::enabled() || ! str_starts_with((string) $media->mime, 'image/')) {
+            return;
         }
 
-        try {
-            $exif = @exif_read_data($path);
-        } catch (Throwable) {
-            return null;
-        }
+        $source = self::fromFile($path);
 
-        return is_array($exif) ? self::fromExif($exif) : null;
+        if ($source !== null) {
+            $media->metadata = self::withSource($media->metadata, $source);
+        }
     }
 
     /**

@@ -34,6 +34,7 @@ use App\Services\AccountService;
 use App\Services\BouncerService;
 use App\Services\EmailService;
 use App\Services\FollowerService;
+use App\Services\Media\CameraDetails;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
@@ -1482,6 +1483,7 @@ class ApiV1Dot1Controller extends Controller
         if ($license) {
             $media->license = $license;
         }
+        CameraDetails::capture($media, $photo->getRealPath());
         $media->save();
 
         switch ($media->mime) {

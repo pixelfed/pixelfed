@@ -14,6 +14,7 @@ use App\Models\Status;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
+use App\Services\Media\CameraDetails;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\MediaStorageService;
@@ -123,6 +124,7 @@ class ComposeController extends Controller
         $media->filter_class = $filterClass;
         $media->filter_name = $filterName;
         $media->version = '3';
+        CameraDetails::capture($media, $photo->getRealPath());
         $media->save();
 
         $preview_url = $media->url().'?v='.time();

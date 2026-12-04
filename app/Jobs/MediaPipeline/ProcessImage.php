@@ -165,8 +165,10 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
             $media->height = $processed->height;
             $media->orientation = $processed->orientation;
 
-            if (CameraDetails::enabled() && ($camera = CameraDetails::fromFile($path)) !== null) {
-                $media->metadata = CameraDetails::withSource(Media::query()->whereKey($media->id)->value('metadata'), $camera);
+            $stored = Media::query()->whereKey($media->id)->value('metadata');
+
+            if (CameraDetails::enabled() && CameraDetails::read($stored)['source'] === null && ($camera = CameraDetails::fromFile($path)) !== null) {
+                $media->metadata = CameraDetails::withSource($stored, $camera);
             }
         }
 
