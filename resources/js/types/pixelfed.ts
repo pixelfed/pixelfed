@@ -147,6 +147,8 @@ export interface Instance {
   registrations?: boolean
   approval_required?: boolean
   email?: string | null
+  version?: string
+  languages?: string[]
   contact_account?: Account | null
   stats?: {
     user_count: number
