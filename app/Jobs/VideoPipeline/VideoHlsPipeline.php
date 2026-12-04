@@ -5,7 +5,6 @@ namespace App\Jobs\VideoPipeline;
 use App\Services\MediaService;
 use App\Services\StatusService;
 use FFMpeg;
-use FFMpeg\Format\Video\X264;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -17,6 +16,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
+use ProtoneMedia\LaravelFFMpeg\HlsVariant;
 
 class VideoHlsPipeline implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
@@ -90,7 +90,7 @@ class VideoHlsPipeline implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
         $media = $this->media;
 
-        $bitrate = (new X264)->setKiloBitrate(config('media.hls.bitrate') ?? 1000);
+        $kbps = (int) (config('media.hls.bitrate') ?: 1000);
 
         $mp4 = $media->media_path;
         $man = str_replace('.mp4', '.m3u8', $mp4);
@@ -125,14 +125,23 @@ class VideoHlsPipeline implements ShouldBeUniqueUntilProcessing, ShouldQueue
         }
 
         try {
-            FFMpeg::fromDisk('local')
+            $name = pathinfo($mp4, PATHINFO_FILENAME);
+            $dir = pathinfo($mp4, PATHINFO_DIRNAME);
+            FFMpeg::disk('local')
                 ->open($mp4)
-                ->exportForHLS()
-                ->setSegmentLength(16)
-                ->setKeyFrameInterval(48)
-                ->addFormat($bitrate)
+                ->hls(segmentDuration: 16)
+                ->twoPass()
+                ->videoOptions(['-g', '48', '-sc_threshold', '0'])
+                ->variant(
+                    "{$kbps}k",
+                    fn (HlsVariant $variant) => $variant
+                        ->video('libx264', bitrate: "{$kbps}k")
+                        ->audio('aac', bitrate: '128k'),
+                    playlist: "{$dir}/{$name}_0_{$kbps}.m3u8",
+                    segments: "{$dir}/{$name}_0_{$kbps}_%05d.ts",
+                )
+                ->toDisk('local')
                 ->save($man);
-
             $media->hls_path = $man;
             $media->hls_transcoded_at = now();
             $media->save();

@@ -90,19 +90,19 @@ class StoryComposeController extends Controller
         if ($story->type === 'video') {
 
             if ($localFs) {
-                $media = FFMpeg::fromDisk('local')->open($path);
+                $media = FFMpeg::disk('local')->open($path);
             } else {
                 $tempName = Str::random(40).'.mp4';
                 $tempPath = sys_get_temp_dir().'/'.$tempName;
                 file_put_contents($tempPath, $disk->get($path));
-                $media = FFMpeg::fromDisk(Storage::build([
+                $media = FFMpeg::disk(Storage::build([
                     'driver' => 'local',
                     'root' => sys_get_temp_dir(),
                 ]))->open($tempName);
             }
 
             try {
-                $duration = $media->getDurationInSeconds();
+                $duration = (int) round($media->probe()->duration() ?? 0);
                 $res['media_duration'] = $duration;
 
                 if ($duration > 500) {

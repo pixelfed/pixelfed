@@ -7,6 +7,10 @@ use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Storage;
+use ProtoneMedia\LaravelFFMpeg\HlsExportResult;
+use ProtoneMedia\LaravelFFMpeg\InputSelector;
+use ProtoneMedia\LaravelFFMpeg\Media as FFMedia;
+use ProtoneMedia\LaravelFFMpeg\PendingHlsExport;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -30,6 +34,19 @@ beforeEach(function () {
     Config::set('media.hls.enabled', true);
     Config::set('filesystems.cloud', 's3');
 });
+
+// disk()->open()->hls() is the entry chain of the export; hand back the given
+// export mock at the end of it.
+function hlsFacadeReturning($export): void
+{
+    $media = Mockery::mock(FFMedia::class);
+    $media->shouldReceive('hls')->with(segmentDuration: 16)->andReturn($export);
+
+    $selector = Mockery::mock(InputSelector::class);
+    $selector->shouldReceive('open')->andReturn($media);
+
+    FFMpeg::shouldReceive('disk')->with('local')->andReturn($selector);
+}
 
 function makeMissingLocalVideoMedia(): Media
 {
@@ -63,7 +80,7 @@ it('does not permanently fail when the local mp4 is missing and no cloud copy ex
     // Stand in for real ffmpeg: opening a source that isn't on disk throws,
     // which with maxExceptions=1 is a permanent failure. The guard must stop
     // the job before it ever reaches this call.
-    FFMpeg::shouldReceive('fromDisk')->andReturnUsing(function () {
+    FFMpeg::shouldReceive('disk')->andReturnUsing(function () {
         throw new RuntimeException('ffmpeg opened a missing source');
     });
 
@@ -90,20 +107,18 @@ it('fetches the mp4 from cloud to local before transcoding when the local copy i
     Storage::disk('s3')->put($media->media_path, 'FAKE-MP4-BYTES');
 
     // Mock the transcode so the test asserts the fetch path, not ffmpeg.
-    $opener = Mockery::mock();
-    $opener->shouldReceive('open')->andReturnSelf();
-    $opener->shouldReceive('exportForHLS')->andReturnSelf();
-    $opener->shouldReceive('setSegmentLength')->andReturnSelf();
-    $opener->shouldReceive('setKeyFrameInterval')->andReturnSelf();
-    $opener->shouldReceive('addFormat')->andReturnSelf();
+    $opener = Mockery::mock(PendingHlsExport::class);
+    $opener->shouldReceive('twoPass')->andReturnSelf();
+    $opener->shouldReceive('videoOptions')->andReturnSelf();
+    $opener->shouldReceive('variant')->andReturnSelf();
+    $opener->shouldReceive('toDisk')->andReturnSelf();
     $opener->shouldReceive('save')->once()->andReturnUsing(function () use ($media, &$opener) {
         // At save time the source must already be on the local disk.
         expect(Storage::disk('local')->exists($media->media_path))->toBeTrue();
 
-        return $opener;
+        return Mockery::mock(HlsExportResult::class);
     });
-
-    FFMpeg::shouldReceive('fromDisk')->with('local')->andReturn($opener);
+    hlsFacadeReturning($opener);
 
     (new VideoHlsPipeline($media))->handle();
 
@@ -115,4 +130,32 @@ it('fetches the mp4 from cloud to local before transcoding when the local copy i
 
     // The temporary local copy the job pulled down is cleaned up afterwards.
     expect(Storage::disk('local')->exists($media->media_path))->toBeFalse();
+});
+
+it('names the variant playlist and segments with the flat prefix used for cleanup', function () {
+    Storage::fake('local');
+    Config::set('media.hls.bitrate', 2500);
+    $media = makeMissingLocalVideoMedia();
+    Cache::forever('video-pipeline:hls:depcheck', 'ok');
+    Storage::disk('local')->put($media->media_path, 'FAKE-MP4-BYTES');
+
+    $variantArgs = [];
+    $opener = Mockery::mock(PendingHlsExport::class);
+    $opener->shouldReceive('twoPass')->andReturnSelf();
+    $opener->shouldReceive('videoOptions')->with(['-g', '48', '-sc_threshold', '0'])->andReturnSelf();
+    $opener->shouldReceive('toDisk')->with('local')->andReturnSelf();
+    $opener->shouldReceive('variant')->andReturnUsing(function (string $name, callable $configure, ?string $playlist = null, ?string $segments = null) use (&$variantArgs, $opener) {
+        $variantArgs = ['name' => $name, 'playlist' => $playlist, 'segments' => $segments];
+
+        return $opener;
+    });
+    $opener->shouldReceive('save')->once()->with(str_replace('.mp4', '.m3u8', $media->media_path))->andReturn(Mockery::mock(HlsExportResult::class));
+    hlsFacadeReturning($opener);
+
+    (new VideoHlsPipeline($media))->handle();
+
+    $prefix = pathinfo($media->media_path, PATHINFO_DIRNAME).'/clip';
+    expect($variantArgs['name'])->toBe('2500k');
+    expect($variantArgs['playlist'])->toBe($prefix.'_0_2500.m3u8');
+    expect($variantArgs['segments'])->toBe($prefix.'_0_2500_%05d.ts');
 });
