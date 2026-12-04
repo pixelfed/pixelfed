@@ -10,13 +10,28 @@ return [
         'binaries' => env('FFPROBE_BINARIES', 'ffprobe'),
     ],
 
+    // ffmpeg and ffprobe must report the same release, 9.0 or later
+    'verify_version' => env('FFMPEG_VERIFY_VERSION', true),
+
+    'restrict_options' => true,
+
     'timeout' => 3600,
 
-    'log_channel' => env('FFMPEG_LOG_CHANNEL', false),   // set to false to completely disable logging
+    'idle_timeout' => null,
+
+    'queue' => [
+        'connection' => null,
+        'queue' => null,
+        'tries' => 1,
+        'backoff' => 0,
+        'timeout' => null,
+    ],
+
+    'enable_events' => env('FFMPEG_ENABLE_EVENTS', true),
+
+    'redact_credentials' => env('FFMPEG_REDACT_CREDENTIALS', false),
 
     'temporary_files_root' => env('FFMPEG_TEMPORARY_FILES_ROOT', sys_get_temp_dir()),
 
-    'temporary_files_encrypted_hls' => env('FFMPEG_TEMPORARY_ENCRYPTED_HLS', env('FFMPEG_TEMPORARY_FILES_ROOT', sys_get_temp_dir())),
-
-    'min_hls_version' => env('FFMPEG_MIN_HLS_VERSION', '4.3.0'),
+    'min_hls_version' => env('FFMPEG_MIN_HLS_VERSION', '9.0.0'),
 ];
