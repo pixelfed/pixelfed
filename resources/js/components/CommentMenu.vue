@@ -4,8 +4,12 @@ import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import ReportModal from '@/components/ReportModal.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { useCommentPostOwner } from '@/composables/useCommentPostOwner'
 import { usePostModal } from '@/composables/usePostModal'
 import { useSession } from '@/composables/useSession'
+import { useDeleteStatus } from '@/composables/useStatusActions'
+import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
 import { remoteOrigin } from '@/utils/origin'
 
@@ -15,12 +19,25 @@ const props = defineProps<{
 
 const { user } = useSession()
 const { open } = usePostModal()
+const postOwner = useCommentPostOwner()
+const remove = useDeleteStatus()
 
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const copied = ref(false)
 const reporting = ref(false)
+const confirming = ref(false)
 
-const canReport = computed(() => !!user.value && user.value.id !== props.comment.account.id)
+const isOwn = computed(() => !!user.value && user.value.id === props.comment.account.id)
+const canReport = computed(() => !!user.value && !isOwn.value)
+const canDelete = computed(() => isOwn.value || (!!user.value && user.value.id === postOwner.value))
+
+function onDelete() {
+  remove.mutate(props.comment, {
+    onSuccess: () => {
+      confirming.value = false
+    },
+  })
+}
 const origin = computed(() => remoteOrigin(props.comment.url))
 
 async function copyLink() {
@@ -63,7 +80,27 @@ async function copyLink() {
     <DropdownItem v-if="canReport" icon="flag-outline" tone="danger" divided @select="reporting = true">
       Report
     </DropdownItem>
+    <DropdownItem v-if="canDelete" icon="trash-outline" tone="danger" :divided="!canReport" @select="confirming = true">
+      Delete comment
+    </DropdownItem>
   </DropdownMenu>
+
+  <ConfirmModal
+    v-if="confirming"
+    title="Delete comment"
+    :body="
+      isOwn
+        ? 'Your comment will be deleted. This cannot be undone.'
+        : `${comment.account.acct}'s comment will be removed from your post.`
+    "
+    confirm-label="Delete"
+    pending-label="Deleting"
+    tone="danger"
+    :pending="remove.isPending.value"
+    :error="remove.isError.value ? getErrorMessage(remove.error.value) : ''"
+    @confirm="onDelete"
+    @close="confirming = false"
+  />
 
   <ReportModal
     v-if="reporting"

@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import CommentItem from '@/components/CommentItem.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import { provideCommentPostOwner } from '@/composables/useCommentPostOwner'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useComments } from '@/composables/useStatus'
 import type { Status } from '@/types/pixelfed'
@@ -29,6 +30,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   reply: [comment: Status]
 }>()
+
+provideCommentPostOwner(() => (props.status.in_reply_to_id ? null : props.status.account.id))
 
 const SORTS: { value: CommentSort; label: string }[] = [
   { value: 'oldest', label: 'Oldest first' },

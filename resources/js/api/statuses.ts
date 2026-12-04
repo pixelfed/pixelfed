@@ -1,6 +1,6 @@
 import type { Visibility } from '@/api/compose'
 import { appConfig } from '@/lib/config'
-import { getJson, postJson, putJson } from '@/lib/http'
+import { deleteJson, getJson, postJson, putJson } from '@/lib/http'
 import type { Account, Status, StatusRevision } from '@/types/pixelfed'
 
 export interface StatusLocation {
@@ -101,4 +101,8 @@ export function pinStatus(id: string): Promise<Status> {
 
 export function unpinStatus(id: string): Promise<Status> {
   return postJson<Status>(`/api/v1/statuses/${id}/unpin`)
+}
+
+export function deleteStatus(id: string): Promise<{ id: string }> {
+  return deleteJson<{ id: string }>(`/api/v1.2/statuses/${id}`)
 }

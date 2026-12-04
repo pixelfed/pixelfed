@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import { pinStatus, unpinStatus } from '@/api/statuses'
 import AddToCollectionModal from '@/components/AddToCollectionModal.vue'
@@ -10,7 +11,10 @@ import DropdownMenu from '@/components/DropdownMenu.vue'
 import IconButton from '@/components/IconButton.vue'
 import PostEditModal from '@/components/PostEditModal.vue'
 import ReportModal from '@/components/ReportModal.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { usePostModal } from '@/composables/usePostModal'
 import { useSession } from '@/composables/useSession'
+import { useDeleteStatus } from '@/composables/useStatusActions'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
@@ -33,6 +37,10 @@ const props = withDefaults(
 const { user } = useSession()
 const queryClient = useQueryClient()
 const toast = useToast()
+const route = useRoute()
+const router = useRouter()
+const postModal = usePostModal()
+const remove = useDeleteStatus()
 
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const copied = ref(false)
@@ -40,6 +48,7 @@ const reporting = ref(false)
 const collecting = ref(false)
 const collectedBy = ref(false)
 const editing = ref(false)
+const confirming = ref(false)
 
 const post = computed(() => props.status.reblog ?? props.status)
 const isSelf = computed(() => user.value?.id === post.value.account.id)
@@ -64,6 +73,22 @@ const pin = useMutation({
   },
   onError: (error) => toast.show({ message: getErrorMessage(error, 'That did not work. Try again.') }),
 })
+
+function onDelete() {
+  const target = post.value
+  remove.mutate(target, {
+    onSuccess: () => {
+      confirming.value = false
+      if (route.name === 'post' && route.params.id === target.id) {
+        if (postModal.backgroundPath.value) {
+          postModal.close()
+        } else {
+          router.replace(profileRoute.value)
+        }
+      }
+    },
+  })
+}
 
 async function copyLink() {
   try {
@@ -111,9 +136,24 @@ async function copyLink() {
     <DropdownItem v-if="user && !isSelf" icon="flag-outline" tone="danger" divided @select="reporting = true">
       Report
     </DropdownItem>
+    <DropdownItem v-if="isSelf" icon="trash-outline" tone="danger" divided @select="confirming = true">
+      Delete post
+    </DropdownItem>
   </DropdownMenu>
 
   <PostEditModal v-if="editing" :status="post" @close="editing = false" />
+  <ConfirmModal
+    v-if="confirming"
+    title="Delete post"
+    body="This post will be deleted from your profile and from everyone's feeds. This cannot be undone."
+    confirm-label="Delete"
+    pending-label="Deleting"
+    tone="danger"
+    :pending="remove.isPending.value"
+    :error="remove.isError.value ? getErrorMessage(remove.error.value) : ''"
+    @confirm="onDelete"
+    @close="confirming = false"
+  />
   <AddToCollectionModal v-if="collecting" :status="post" @close="collecting = false" />
   <CollectedByModal v-if="collectedBy" :status="post" @close="collectedBy = false" />
 

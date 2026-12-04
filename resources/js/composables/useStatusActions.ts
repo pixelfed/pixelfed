@@ -1,7 +1,16 @@
 import { useMutation, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/vue-query'
 import { keys } from '@/api/keys'
 import { requireSignIn } from '@/lib/auth'
-import { bookmark, favourite, reblog, unbookmark, unfavourite, unreblog, type CommentPage } from '@/api/statuses'
+import {
+  bookmark,
+  deleteStatus,
+  favourite,
+  reblog,
+  unbookmark,
+  unfavourite,
+  unreblog,
+  type CommentPage,
+} from '@/api/statuses'
 import { useToast } from '@/composables/useToast'
 import type { Paginated } from '@/lib/pagination'
 import type { Status } from '@/types/pixelfed'
@@ -42,6 +51,42 @@ export function patchStatus(queryClient: QueryClient, id: string, patch: Patch) 
       ...old,
       pages: old.pages.map((page) => ({ ...page, data: page.data.map(apply) })),
     }
+  })
+}
+
+export function removeStatus(queryClient: QueryClient, status: Status) {
+  const keep = (item: Status) => item.id !== status.id && item.reblog?.id !== status.id
+
+  queryClient.setQueriesData<TimelineData>({ queryKey: keys.timelines() }, (old) =>
+    old ? { ...old, pages: old.pages.map((page) => ({ ...page, data: page.data.filter(keep) })) } : old,
+  )
+  queryClient.setQueriesData<CommentData>({ queryKey: keys.comments() }, (old) =>
+    old ? { ...old, pages: old.pages.map((page) => ({ ...page, data: page.data.filter(keep) })) } : old,
+  )
+  queryClient.removeQueries({ queryKey: keys.status(status.id), exact: true })
+  queryClient.removeQueries({ queryKey: keys.commentThread(status.id) })
+
+  if (status.in_reply_to_id) {
+    patchStatus(queryClient, status.in_reply_to_id, (parent) => ({
+      ...parent,
+      reply_count: Math.max(0, (parent.reply_count ?? 0) - 1),
+    }))
+  }
+
+  queryClient.invalidateQueries({ queryKey: keys.accountStatuses(status.account.id) })
+  queryClient.invalidateQueries({ queryKey: keys.profiles() })
+}
+
+export function useDeleteStatus() {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+
+  return useMutation({
+    mutationFn: (status: Status) => deleteStatus(status.id),
+    onSuccess: (_result, status) => {
+      removeStatus(queryClient, status)
+      toast.show({ message: status.in_reply_to_id ? 'Comment deleted' : 'Post deleted', icon: 'trash-outline' })
+    },
   })
 }
 
