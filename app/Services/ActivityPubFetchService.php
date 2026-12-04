@@ -10,7 +10,8 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use League\Uri\BaseUri;
+// TODO: League\Uri\BaseUri is deprecated since league/uri 7.6
+// use League\Uri\BaseUri;
 use Psr\Http\Message\ResponseInterface;
 
 class ActivityPubFetchService
@@ -309,17 +310,19 @@ class ActivityPubFetchService
             return null;
         }
 
-        try {
-            $resolved = BaseUri::from($baseUrl)->resolve($location);
+        // TODO: deprecated BaseUri resolution disabled, redirects are not followed until replaced
+        return null;
+        // try {
+        //     $resolved = BaseUri::from($baseUrl)->resolve($location);
 
-            $url = (string) $resolved;
+        //     $url = (string) $resolved;
 
-            return Helpers::validateUrl($url)
-                ? $url
-                : null;
-        } catch (\Throwable) {
-            return null;
-        }
+        //     return Helpers::validateUrl($url)
+        //         ? $url
+        //         : null;
+        // } catch (\Throwable) {
+        //     return null;
+        // }
     }
 
     private static function hasValidContentType($res): bool

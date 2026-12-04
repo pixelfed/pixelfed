@@ -7,7 +7,8 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use League\Uri\BaseUri;
+// TODO: League\Uri\BaseUri is deprecated since league/uri 7.6
+// use League\Uri\BaseUri;
 use Psr\Http\Message\ResponseInterface;
 
 /**
@@ -289,13 +290,15 @@ class SecureMediaFetchService
             return null;
         }
 
-        try {
-            $resolved = (string) BaseUri::from($baseUrl)->resolve($location);
+        // TODO: deprecated BaseUri resolution disabled, redirects are not followed until replaced
+        return null;
+        // try {
+        //     $resolved = (string) BaseUri::from($baseUrl)->resolve($location);
 
-            return Helpers::validateUrl($resolved) ? $resolved : null;
-        } catch (\Throwable) {
-            return null;
-        }
+        //     return Helpers::validateUrl($resolved) ? $resolved : null;
+        // } catch (\Throwable) {
+        //     return null;
+        // }
     }
 
     protected function normalizeMime(?string $contentType): ?string
