@@ -206,30 +206,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "3b11fbadd515922079d08c45be1c272cc0a1d1a9c82a1aa38a5dd29179515cf8",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Rules/MaxMultiLine.php",
-                "lineNumber": 9,
-                "details": "Class App\\Rules\\MaxMultiLine implements deprecated interface Illuminate\\Contracts\\Validation\\InvokableRule:\nsee ValidationRule",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "5ecb6294440df6cdf153b6b42966e96efacea345b8a68affb3d90392230f61e0",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "app/Rules/WebFinger.php",
-                "lineNumber": 7,
-                "details": "Class App\\Rules\\WebFinger implements deprecated interface Illuminate\\Contracts\\Validation\\Rule:\nsee ValidationRule",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "e5cbea99a0fc7107915a45b6347f1f9015be8f21517732800c75d18725c73748",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
             "location": {
