@@ -16,16 +16,20 @@ withDefaults(
   },
 )
 
-const { active } = useLayout()
+const { active, postStyle } = useLayout()
 const { view } = useGridView()
 </script>
 
 <template>
-  <div v-if="view === 'feed' && active === 'dock'" class="mx-auto flex w-full max-w-feed-dock flex-col gap-16 pt-4">
+  <div v-if="view === 'feed' && postStyle === 'dock'" class="mx-auto flex w-full max-w-feed-dock flex-col gap-16 pt-4">
     <PostCardDock v-for="status in statuses" :key="status.id" :status="status" :siblings="statuses" />
   </div>
 
-  <div v-else-if="view === 'feed'" class="mx-auto flex w-full max-w-feed-rail flex-col">
+  <div
+    v-else-if="view === 'feed'"
+    class="mx-auto flex w-full flex-col"
+    :class="active === 'rail' ? 'max-w-feed-rail' : 'max-w-feed-dock'"
+  >
     <PostCardRail v-for="status in statuses" :key="status.id" :status="status" :siblings="statuses" />
   </div>
 

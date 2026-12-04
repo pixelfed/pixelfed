@@ -23,7 +23,8 @@ const props = defineProps<{
   username: string
 }>()
 
-const { active } = useLayout()
+const { active, isNarrow } = useLayout()
+const wideHeader = computed(() => active.value === 'rail' && !isNarrow.value)
 const { user } = useSession()
 
 const route = useRoute()
@@ -125,11 +126,11 @@ useInfiniteScroll(sentinel, () => {
     <RouterLink :to="{ name: 'home' }" class="text-small font-semibold text-accent">Go home</RouterLink>
   </section>
 
-  <div v-else class="flex flex-col" :class="active === 'dock' ? 'gap-10' : 'pt-10'">
+  <div v-else class="flex flex-col" :class="[active === 'rail' && 'pt-10', !wideHeader && 'gap-10']">
     <ProfileHeader
       :profile="profile.data.value"
       :relationship="relationship.data.value ?? profile.data.value.relationship"
-      :variant="active"
+      :variant="wideHeader ? 'rail' : 'dock'"
       :is-self="isSelf"
       :statuses="headerStatuses"
     />

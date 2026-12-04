@@ -39,17 +39,15 @@ withDefaults(defineProps<HeaderProps>(), {
 
   <header v-else class="flex flex-col">
     <ProfileBanner :photos="profile.banner" :statuses="statuses" :wide="false" />
-    <div class="-mt-10 flex items-end justify-between gap-3 px-2">
-      <span class="relative shrink-0 rounded-full ring-4 ring-bg">
-        <Avatar :src="profile.account.avatar" :name="profile.account.username" :size="84" />
-      </span>
-      <ProfileActions :account="profile.account" :is-self="isSelf" :message="false" bordered />
-    </div>
+    <span class="relative -mt-10 ml-2 shrink-0 self-start rounded-full ring-4 ring-bg">
+      <Avatar :src="profile.account.avatar" :name="profile.account.username" :size="84" />
+    </span>
     <div class="flex flex-col gap-2.5 px-2 pt-3">
       <ProfileName :account="profile.account" :relationship="relationship" size="sm" />
       <ProfileBio :account="profile.account" :lines="2" small />
       <ProfileStats :account="profile.account" small />
       <ProfileMutuals :account="profile.account" :mutuals="profile.mutuals" />
+      <ProfileActions :account="profile.account" :is-self="isSelf" grow bordered class="pt-1.5" />
     </div>
   </header>
 </template>

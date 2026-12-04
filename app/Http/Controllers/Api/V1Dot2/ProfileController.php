@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ProfileController extends Controller
 {
@@ -214,7 +215,7 @@ class ProfileController extends Controller
             $preview = $media['preview_url'] ?? null;
             $full = $video ? $preview : ($media['url'] ?? $preview);
 
-            if (! is_string($preview) || $preview === '' || ! is_string($full) || $full === '') {
+            if (! is_string($preview) || $preview === '' || ! is_string($full) || $full === '' || Str::endsWith($preview, ['no-preview.png', 'no-preview.jpg'])) {
                 continue;
             }
 

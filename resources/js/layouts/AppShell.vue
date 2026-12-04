@@ -8,6 +8,7 @@ import DockHeader from '@/components/DockHeader.vue'
 import FeedCustomizeModal from '@/components/FeedCustomizeModal.vue'
 import MediaViewer from '@/components/MediaViewer.vue'
 import NavDock from '@/components/NavDock.vue'
+import NavPill from '@/components/NavPill.vue'
 import NavRail from '@/components/NavRail.vue'
 import PostModal from '@/components/PostModal.vue'
 import ReactionsModal from '@/components/ReactionsModal.vue'
@@ -27,11 +28,12 @@ import { useUnreadBadges } from '@/composables/useUnreadCounts'
 import LandingPage from '@/pages/LandingPage.vue'
 import DockLayout from './DockLayout.vue'
 import GuestLayout from './GuestLayout.vue'
+import PillLayout from './PillLayout.vue'
 import RailLayout from './RailLayout.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { active } = useLayout()
+const { shell, pillUpright } = useLayout()
 const { user } = useSession()
 const { backgroundPath } = usePostModal()
 const appearance = useAppearance()
@@ -82,7 +84,7 @@ const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.val
     <RouterView v-if="view" :route="view" />
   </GuestLayout>
 
-  <RailLayout v-else-if="active === 'rail'" :wide="wide" :full="full">
+  <RailLayout v-else-if="shell === 'rail'" :wide="wide" :full="full">
     <template #nav>
       <NavRail />
     </template>
@@ -91,6 +93,19 @@ const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.val
       <RouterView v-if="view" :route="view" name="aside" />
     </template>
   </RailLayout>
+
+  <PillLayout v-else-if="shell === 'pill'" :upright="pillUpright" :wide="wide" :full="full">
+    <template #header>
+      <DockHeader more />
+    </template>
+    <template #nav>
+      <NavPill :upright="pillUpright" />
+    </template>
+    <RouterView v-if="view" :route="view" />
+    <template #aside>
+      <RouterView v-if="view" :route="view" name="aside" />
+    </template>
+  </PillLayout>
 
   <DockLayout v-else :wide="wide" :full="full">
     <template #header>

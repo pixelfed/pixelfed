@@ -24,7 +24,7 @@ import type { MediaFit } from '@/utils/media'
 const queryClient = useQueryClient()
 const { settings, update, closeCustomize } = useFeedSettings()
 const { feed, tag } = useFeed()
-const { active } = useLayout()
+const { postStyle } = useLayout()
 const { fit, setFit } = useMediaFit()
 const { config } = useSiteConfig()
 
@@ -235,9 +235,9 @@ const storiesEnabled = computed(() => config.value?.features?.stories === true)
         <p class="text-caption font-semibold tracking-[0.04em] text-mute uppercase">Preview</p>
         <div v-if="preview.length" inert aria-hidden="true" class="w-[470px] shrink-0 [zoom:0.86]">
           <PostGrid v-if="settings.density === 'grid'" :statuses="preview" />
-          <div v-else class="flex flex-col rounded-2xl bg-bg px-4" :class="active === 'dock' ? 'gap-10 py-4' : ''">
+          <div v-else class="flex flex-col rounded-2xl bg-bg px-4" :class="postStyle === 'dock' ? 'gap-10 py-4' : ''">
             <template v-for="status in preview" :key="status.id">
-              <PostCardDock v-if="active === 'dock'" :status="status" :compact="settings.density === 'compact'" />
+              <PostCardDock v-if="postStyle === 'dock'" :status="status" :compact="settings.density === 'compact'" />
               <PostCardRail v-else :status="status" :compact="settings.density === 'compact'" />
             </template>
           </div>

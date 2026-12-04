@@ -34,7 +34,8 @@ const FEED_QUERY: Record<string, FeedType> = {
 
 const route = useRoute()
 const router = useRouter()
-const { active } = useLayout()
+const { active, postStyle } = useLayout()
+const railPosts = computed(() => postStyle.value === 'rail')
 const { feed, tag, setFeed, setTag } = useFeed()
 const { settings } = useFeedSettings()
 
@@ -119,8 +120,8 @@ useInfiniteScroll(sentinel, () => {
 
     <template v-if="loading">
       <PostGridSkeleton v-if="density === 'grid'" :count="9" />
-      <div v-else class="flex flex-col gap-16">
-        <PostSkeleton v-for="n in 2" :key="n" variant="dock" />
+      <div v-else class="flex flex-col" :class="railPosts ? '' : 'gap-16'">
+        <PostSkeleton v-for="n in 2" :key="n" :variant="railPosts ? 'rail' : 'dock'" />
       </div>
     </template>
 
@@ -131,10 +132,11 @@ useInfiniteScroll(sentinel, () => {
       :aria-label="activeTag ? `#${activeTag}` : undefined"
     >
       <PostGrid v-if="density === 'grid'" :statuses="posts" />
-      <div v-else class="flex flex-col" :class="compact ? 'gap-10' : 'gap-16'">
+      <div v-else class="flex flex-col" :class="railPosts ? '' : compact ? 'gap-10' : 'gap-16'">
         <template v-for="(status, index) in posts" :key="status.id">
-          <PostCardDock :status="status" :siblings="posts" :compact="compact" />
-          <Suggestions v-if="index === 1 && !onTags" variant="card" :limit="3" />
+          <PostCardRail v-if="railPosts" :status="status" :siblings="posts" :compact="compact" />
+          <PostCardDock v-else :status="status" :siblings="posts" :compact="compact" />
+          <Suggestions v-if="index === 1 && !onTags" variant="card" :limit="3" :class="railPosts ? 'my-6' : ''" />
         </template>
       </div>
     </div>

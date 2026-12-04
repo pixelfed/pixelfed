@@ -38,6 +38,7 @@ function pickTheme(key: ThemePreference, event: MouseEvent) {
 const LAYOUTS: { key: LayoutName; label: string; hint: string }[] = [
   { key: 'rail', label: 'Rail', hint: 'Navigation on the left, suggestions beside the feed.' },
   { key: 'dock', label: 'Dock', hint: 'Navigation at the bottom, larger photos.' },
+  { key: 'pill', label: 'Pill', hint: 'Floating navigation, the same on every screen.' },
 ]
 
 const FITS: { key: MediaFit; label: string; hint: string }[] = [
@@ -63,7 +64,7 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
 
       <div class="flex flex-col gap-3">
         <h3 class="text-small font-semibold text-mute">Layout</h3>
-        <div role="radiogroup" aria-label="Layout" class="flex gap-3">
+        <div role="radiogroup" aria-label="Layout" class="flex flex-col gap-3 lg:flex-row">
           <button
             v-for="option in LAYOUTS"
             :key="option.key"
@@ -87,9 +88,23 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
                 <span class="absolute top-3.5 left-[24%] h-28 w-[45%] rounded-sm bg-faint" />
                 <span class="absolute top-3.5 right-[6%] h-10 w-[19%] rounded-sm bg-screen" />
               </template>
-              <template v-else>
+              <template v-else-if="option.key === 'dock'">
                 <span class="absolute top-3.5 left-1/2 h-28 w-[65%] -translate-x-1/2 rounded-sm bg-faint" />
                 <span class="absolute bottom-2.5 left-1/2 h-4 w-16 -translate-x-1/2 rounded-full bg-ink" />
+              </template>
+              <template v-else>
+                <span
+                  class="absolute top-1/2 left-1.5 flex h-[70px] w-3.5 -translate-y-1/2 flex-col items-center justify-center gap-1.5 rounded-full border border-edge bg-surface"
+                >
+                  <span
+                    v-for="n in 4"
+                    :key="n"
+                    class="size-1.5 rounded-full"
+                    :class="n === 3 ? 'bg-ink' : 'bg-faint'"
+                  />
+                </span>
+                <span class="absolute top-3.5 left-[28%] h-28 w-[42%] rounded-sm bg-faint" />
+                <span class="absolute top-3.5 right-[6%] h-10 w-[18%] rounded-sm bg-screen" />
               </template>
             </span>
             <span class="flex flex-col gap-0.5 px-1 pb-1">
@@ -101,7 +116,9 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
             </span>
           </button>
         </div>
-        <p v-if="isCompact" class="text-caption text-mute">On small screens the app always uses Dock.</p>
+        <p v-if="isCompact && layout === 'rail'" class="text-caption text-mute">
+          On small screens, Rail uses the Pill.
+        </p>
       </div>
 
       <div class="flex flex-col gap-3">

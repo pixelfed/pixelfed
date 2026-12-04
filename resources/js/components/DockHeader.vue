@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import CountBadge from '@/components/CountBadge.vue'
 import FeedSwitcher from '@/components/FeedSwitcher.vue'
+import MoreMenu from '@/components/MoreMenu.vue'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useUnreadCounts } from '@/composables/useUnreadCounts'
 import { badgeLabel } from '@/utils/format'
 
+withDefaults(defineProps<{ more?: boolean }>(), { more: false })
+
 const route = useRoute()
 const { config } = useSiteConfig()
+const menuOpen = ref(false)
 const counts = useUnreadCounts()
 const groupBadge = computed(() => {
   const groups = counts.data.value?.groups
@@ -33,7 +37,21 @@ const title = computed(() => (typeof route.meta.title === 'string' ? route.meta.
   <FeedSwitcher v-if="isHome" size="sm" align="center" />
   <span v-else class="font-display text-title-sm">{{ title }}</span>
 
-  <div class="-mr-2.5 flex items-center gap-1">
+  <div v-if="more" class="relative -mr-2.5">
+    <button
+      type="button"
+      aria-label="More"
+      aria-haspopup="menu"
+      :aria-expanded="menuOpen"
+      class="flex size-touch items-center justify-center rounded-full hover:bg-tile aria-expanded:bg-tile"
+      @click="menuOpen = !menuOpen"
+    >
+      <AppIcon name="menu-outline" :size="26" />
+    </button>
+    <MoreMenu v-if="menuOpen" placement="bottom-end" @close="menuOpen = false" />
+  </div>
+
+  <div v-else class="-mr-2.5 flex items-center gap-1">
     <RouterLink
       v-if="groupsEnabled"
       to="/groups"

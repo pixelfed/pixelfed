@@ -31,7 +31,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 const route = useRoute()
 const router = useRouter()
-const { active } = useLayout()
+const { active, postStyle } = useLayout()
 const { user } = useSession()
 
 const text = ref(typeof route.query.q === 'string' ? route.query.q : '')
@@ -67,6 +67,7 @@ watch(
 )
 
 const isDock = computed(() => active.value === 'dock')
+const railPosts = computed(() => postStyle.value === 'rail')
 const searching = computed(() => query.value.length > 0)
 const lookup = computed(() => /^https?:\/\//i.test(query.value))
 const lookupDomain = computed(() => lookupHost(query.value))
@@ -209,8 +210,8 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
               <AppIcon name="earth-outline" :size="14" />
               Post from {{ server(status) }}
             </p>
-            <PostCardDock v-if="isDock" :status="status" :siblings="opened" />
-            <div v-else class="w-full max-w-feed-rail">
+            <PostCardDock v-if="!railPosts" :status="status" :siblings="opened" />
+            <div v-else class="w-full" :class="isDock ? '' : 'max-w-feed-rail'">
               <PostCardRail :status="status" :siblings="opened" />
             </div>
           </div>
