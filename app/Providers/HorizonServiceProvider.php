@@ -28,9 +28,10 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
             );
         }
 
-        if (config('horizon.darkmode') == true) {
-            Horizon::night();
-        }
+        // TODO: Horizon::night() is deprecated, find out what replaces it
+        // if (config('horizon.darkmode') == true) {
+        //     Horizon::night();
+        // }
     }
 
     /**
