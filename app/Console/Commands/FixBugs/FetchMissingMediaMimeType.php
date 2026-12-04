@@ -43,7 +43,7 @@ class FetchMissingMediaMimeType extends Command
             $media->mime = $res->header('content-type');
 
             if ($res->hasHeader('content-length')) {
-                $media->size = $res->header('content-length');
+                $media->size = (int) $res->header('content-length');
             }
 
             $media->save();

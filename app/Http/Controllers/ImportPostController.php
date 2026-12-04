@@ -177,14 +177,14 @@ class ImportPostController extends Controller
 
                 if ($creationTimestamp) {
                     $ip->creation_date = now()->parse($creationTimestamp);
-                    $ip->creation_year = $ip->creation_date->format('y');
-                    $ip->creation_month = $ip->creation_date->format('m');
-                    $ip->creation_day = $ip->creation_date->format('d');
+                    $ip->creation_year = (int) $ip->creation_date->format('y');
+                    $ip->creation_month = (int) $ip->creation_date->format('m');
+                    $ip->creation_day = (int) $ip->creation_date->format('d');
                 } else {
                     $ip->creation_date = now();
-                    $ip->creation_year = now()->format('y');
-                    $ip->creation_month = now()->format('m');
-                    $ip->creation_day = now()->format('d');
+                    $ip->creation_year = (int) now()->format('y');
+                    $ip->creation_month = (int) now()->format('m');
+                    $ip->creation_day = (int) now()->format('d');
                 }
 
                 $ip->save();
