@@ -16,8 +16,8 @@ use Illuminate\Support\Str;
  * @property int|null $status_id
  * @property int|null $profile_id
  * @property int|null $user_id
- * @property int $is_nsfw
- * @property int $remote_media
+ * @property bool $is_nsfw
+ * @property bool $remote_media
  * @property string|null $original_sha256
  * @property string|null $optimized_sha256
  * @property string $media_path
