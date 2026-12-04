@@ -121,6 +121,8 @@ return [
         'show_explore' => env('INSTANCE_LANDING_SHOW_EXPLORE', true),
         'popular_min_likes' => env('INSTANCE_LANDING_POPULAR_MIN_LIKES', 30),
         'featured_creators' => null,
+        'layout' => env('INSTANCE_LANDING_LAYOUT', 'gallery'),
+        'layouts' => null,
     ],
 
     'banner' => [
