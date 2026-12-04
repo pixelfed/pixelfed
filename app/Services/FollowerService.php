@@ -132,8 +132,15 @@ class FollowerService
         return Redis::zCard(self::FOLLOWING_KEY.$id);
     }
 
-    public static function follows(string $actor, string $target, $quickCheck = false)
+    public static function follows(int|string|null $actor, int|string|null $target, $quickCheck = false)
     {
+        if ($actor === null || $target === null) {
+            return false;
+        }
+
+        $actor = (string) $actor;
+        $target = (string) $target;
+
         if ($actor === $target) {
             return false;
         }

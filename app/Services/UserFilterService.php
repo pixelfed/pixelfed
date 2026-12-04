@@ -119,8 +119,10 @@ class UserFilterService
         return true;
     }
 
-    public static function unmute(int $profile_id, string $muted_id)
+    public static function unmute(int $profile_id, int|string $muted_id)
     {
+        $muted_id = (string) $muted_id;
+
         if ($profile_id == $muted_id) {
             return false;
         }
@@ -147,8 +149,10 @@ class UserFilterService
         return true;
     }
 
-    public static function unblock(int $profile_id, string $blocked_id)
+    public static function unblock(int $profile_id, int|string $blocked_id)
     {
+        $blocked_id = (string) $blocked_id;
+
         if ($profile_id == $blocked_id) {
             return false;
         }
