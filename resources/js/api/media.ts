@@ -1,5 +1,17 @@
-import { http, putJson } from '@/lib/http'
-import type { MediaAttachment } from '@/types/pixelfed'
+import { getJson, http, putJson } from '@/lib/http'
+import type { CameraDetails, MediaAttachment } from '@/types/pixelfed'
+import type { CameraMode } from '@/types/settings'
+
+export interface MediaCamera {
+  id: string
+  status_id: string | null
+  hidden: boolean
+  edited: boolean
+  source: CameraDetails | null
+  camera: CameraDetails | null
+}
+
+export type CameraPatch = { [K in keyof CameraDetails]?: CameraDetails[K] | null } & { reset?: boolean }
 
 export async function uploadMedia(file: File, onProgress?: (fraction: number) => void): Promise<MediaAttachment> {
   const body = new FormData()
@@ -18,4 +30,17 @@ export async function uploadMedia(file: File, onProgress?: (fraction: number) =>
 
 export function updateMediaDescription(id: string, description: string): Promise<MediaAttachment> {
   return putJson<MediaAttachment>(`/api/v1/media/${id}`, { description })
+}
+
+export function fetchMediaCamera(ids: string[]): Promise<{ data: MediaCamera[]; mode: CameraMode }> {
+  const query = ids.map((id) => `ids[]=${encodeURIComponent(id)}`).join('&')
+  return getJson<{ data: MediaCamera[]; mode: CameraMode }>(`/api/v1.2/media/camera?${query}`)
+}
+
+export function updateMediaCamera(id: string, patch: CameraPatch): Promise<MediaCamera> {
+  return putJson<MediaCamera>(`/api/v1.2/media/${id}/camera`, patch)
+}
+
+export function setMediaCameraHidden(ids: string[], hidden: boolean): Promise<{ data: MediaCamera[] }> {
+  return putJson<{ data: MediaCamera[] }>('/api/v1.2/media/camera', { ids, hidden })
 }

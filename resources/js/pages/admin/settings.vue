@@ -15,6 +15,7 @@ import type {
   CaptchaDriver,
   CaptchaPlace,
   RegistrationModeSetting,
+  SettingsMedia,
   SettingsSection,
   SettingsUpdate,
 } from '@/types/admin'
@@ -38,6 +39,12 @@ const MODES: { key: RegistrationModeSetting; label: string; hint: string }[] = [
   { key: 'open', label: 'Open', hint: 'Anyone can create an account.' },
   { key: 'approval', label: 'With approval', hint: 'New accounts wait in Onboarding until staff approve them.' },
   { key: 'closed', label: 'Closed', hint: 'Nobody can sign up. Invites still work.' },
+]
+
+const CAMERA_MODES: { key: SettingsMedia['camera_details']; label: string; hint: string }[] = [
+  { key: 'shown', label: 'Shown', hint: 'Everyone shows camera details unless they hide them.' },
+  { key: 'optin', label: 'Opt-in', hint: 'Camera details stay hidden unless someone turns them on.' },
+  { key: 'off', label: 'Off', hint: 'Camera details are not read from photos or shown anywhere.' },
 ]
 
 const CAPTCHA_NAMES: Record<CaptchaDriver, string> = { hcaptcha: 'hCaptcha', turnstile: 'Turnstile', cap: 'Cap' }
@@ -827,7 +834,7 @@ onBeforeUnmount(() => {
             <AdminSwitchRow
               v-model="form.media.optimize_image"
               label="Optimize photos"
-              hint="Resize and compress photos when they are uploaded. This also removes location data and camera details. Off keeps photos exactly as uploaded."
+              hint="Resize and compress photos when they are uploaded. This also removes location data from the files. Off keeps photos exactly as uploaded."
             >
               <label v-if="form.media.optimize_image" class="mt-2 flex items-center gap-2 text-small font-semibold">
                 Quality
@@ -843,6 +850,35 @@ onBeforeUnmount(() => {
                 <span class="font-normal text-mute">out of 100</span>
               </label>
             </AdminSwitchRow>
+            <div data-camera-admin class="flex flex-col gap-2 border-t border-line py-3">
+              <span class="flex flex-col">
+                <span id="st-camera" class="font-semibold">Camera details</span>
+                <span class="text-small text-mute">
+                  Show the camera, lens and settings from photos on posts. People can always hide their own.
+                </span>
+              </span>
+              <div
+                role="radiogroup"
+                aria-labelledby="st-camera"
+                class="flex flex-wrap gap-1 self-start rounded-full bg-surface p-1"
+              >
+                <button
+                  v-for="mode in CAMERA_MODES"
+                  :key="mode.key"
+                  type="button"
+                  role="radio"
+                  :aria-checked="form.media.camera_details === mode.key"
+                  class="h-10 rounded-full px-4 text-small font-semibold"
+                  :class="form.media.camera_details === mode.key ? 'bg-ink text-bg' : 'text-ink-soft hover:bg-tile'"
+                  @click="form.media.camera_details = mode.key"
+                >
+                  {{ mode.label }}
+                </button>
+              </div>
+              <span class="text-small text-mute">
+                {{ CAMERA_MODES.find((mode) => mode.key === form?.media.camera_details)?.hint }}
+              </span>
+            </div>
             <AdminSwitchRow
               v-model="form.media.optimize_video"
               label="Optimize videos"

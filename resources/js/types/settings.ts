@@ -156,12 +156,21 @@ export interface License {
   url: string
 }
 
+export type CameraMode = 'shown' | 'optin' | 'off'
+
+export type CameraStyle = 'inline' | 'badge' | 'menu' | 'overlay'
+
 export interface MediaSettings {
   default_license: number
   media_descriptions: boolean
   licenses: License[]
   syncs_remaining: number
   synced?: boolean
+  camera_mode: CameraMode
+  camera_details: boolean
+  camera_date: boolean
+  camera_view: boolean
+  camera_style: CameraStyle
 }
 
 export interface AccessibilitySettings {

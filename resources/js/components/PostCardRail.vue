@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import Avatar from '@/components/Avatar.vue'
+import CameraInline from '@/components/camera/CameraInline.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import LikesLine from '@/components/LikesLine.vue'
@@ -10,6 +11,7 @@ import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
 import SharedBy from '@/components/SharedBy.vue'
+import { useInlineCamera } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { usePostModal } from '@/composables/usePostModal'
 import type { Status } from '@/types/pixelfed'
@@ -39,6 +41,7 @@ const place = computed(() =>
 const placeLink = computed(() => placeRoute(post.value.place))
 const replies = computed(() => post.value.reply_count ?? 0)
 const textOnly = computed(() => !post.value.media_attachments?.length)
+const { photo, camera } = useInlineCamera(post)
 </script>
 
 <template>
@@ -78,7 +81,13 @@ const textOnly = computed(() => !post.value.media_attachments?.length)
         />
       </ContentWarning>
     </div>
-    <PostMedia v-else :status="post" :rounded="corner('rail')" :min-aspect="compact ? 4 / 3 : undefined" />
+    <PostMedia
+      v-else
+      :status="post"
+      :rounded="corner('rail')"
+      :min-aspect="compact ? 4 / 3 : undefined"
+      @index="photo = $event"
+    />
 
     <ActionBar :status="post" variant="rail" :counts="settings.counts" @comment="open(status, siblings)" />
 
@@ -102,6 +111,8 @@ const textOnly = computed(() => !post.value.media_attachments?.length)
     <PostLink v-if="replies > 0 && !compact" :status="status" :siblings="siblings" class="mt-1 text-mute">
       {{ replies === 1 ? 'View 1 comment' : `View all ${pluralize(replies, 'comment', 'comments')}` }}
     </PostLink>
+
+    <CameraInline v-if="camera && !compact" :camera="camera" class="mt-2" />
 
     <p class="mt-1.5 flex flex-wrap items-center gap-1.5 text-micro text-mute uppercase">
       <PostLink :status="status" :siblings="siblings">

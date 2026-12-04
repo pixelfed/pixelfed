@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import Avatar from '@/components/Avatar.vue'
+import CameraFields from '@/components/camera/CameraFields.vue'
 import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -8,6 +9,7 @@ import PlacePicker from '@/components/PlacePicker.vue'
 import PostEditMedia from '@/components/PostEditMedia.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import { useCameraView } from '@/composables/useCameraView'
 import { usePostEditor, useStatusHistory } from '@/composables/usePostEditor'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage } from '@/lib/http'
@@ -26,6 +28,8 @@ const emit = defineEmits<{
 const editor = usePostEditor(props.status)
 const { state, loadError, caption, sensitive, spoiler, place, media, selected, selectedIndex, dirty, hasMedia } = editor
 const { load, save } = editor
+const { camera, cameraShown, cameraReady, loadCamera } = editor
+const { settings: mediaSettings } = useCameraView()
 const { limits } = useSiteConfig()
 const history = useStatusHistory(
   () => props.status.id,
@@ -75,6 +79,29 @@ const altLabel = computed(() =>
     ? `Alt text for ${selected.value.kind === 'video' ? 'video' : 'photo'} ${selectedIndex.value + 1}`
     : '',
 )
+
+const cameraOn = computed(
+  () => (mediaSettings.value?.camera_mode ?? 'off') !== 'off' && !!mediaSettings.value?.camera_details,
+)
+const cameraId = computed(() => (selected.value?.kind === 'image' ? selected.value.id : null))
+const cameraEntry = computed(() => (cameraId.value ? (camera.entries[cameraId.value] ?? null) : null))
+const cameraEdited = computed(() => !!cameraId.value && !!cameraEntry.value?.source && !camera.fromFile(cameraId.value))
+
+watch(
+  [state, cameraOn],
+  ([current, on]) => {
+    if (current === 'ready' && on) {
+      loadCamera()
+    }
+  },
+  { immediate: true },
+)
+
+function resetCamera() {
+  if (cameraId.value) {
+    camera.reset(cameraId.value)
+  }
+}
 
 function requestClose() {
   if (save.isPending.value) {
@@ -163,6 +190,34 @@ function submit() {
                 :class="textareaClass"
               />
             </FormField>
+          </div>
+
+          <div
+            v-if="cameraOn && cameraReady && cameraEntry"
+            data-camera-edit
+            class="flex flex-col border-t border-line"
+          >
+            <SwitchRow v-model="cameraShown" label="Camera details" hint="Show the camera and settings on this post." />
+            <div v-if="cameraShown" class="flex flex-col gap-3 pb-4">
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-small font-semibold text-mute">
+                  Photo {{ selectedIndex + 1
+                  }}{{ cameraEdited ? ', edited' : cameraEntry.source ? ', from the file' : '' }}
+                </span>
+                <button
+                  v-if="cameraEdited"
+                  type="button"
+                  class="min-h-touch text-small font-semibold text-accent"
+                  @click="resetCamera"
+                >
+                  Reset to the file
+                </button>
+              </div>
+              <p v-if="!cameraEntry.source" class="-mt-1 text-caption text-mute">
+                No camera details in this file. Add them yourself, like for a film scan.
+              </p>
+              <CameraFields v-model:form="cameraEntry.form" :show-date="mediaSettings?.camera_date" />
+            </div>
           </div>
 
           <div class="border-t border-line">

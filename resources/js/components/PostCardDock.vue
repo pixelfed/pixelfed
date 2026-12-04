@@ -2,12 +2,14 @@
 import { computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import Avatar from '@/components/Avatar.vue'
+import CameraInline from '@/components/camera/CameraInline.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import RichText from '@/components/RichText.vue'
 import SharedBy from '@/components/SharedBy.vue'
+import { useInlineCamera } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { usePostModal } from '@/composables/usePostModal'
 import type { Status } from '@/types/pixelfed'
@@ -31,12 +33,19 @@ const { settings, corner } = useFeedSettings()
 const post = computed(() => props.status.reblog ?? props.status)
 const profile = computed(() => ({ name: 'profile', params: { username: post.value.account.acct } }))
 const textOnly = computed(() => !post.value.media_attachments?.length)
+const { photo, camera } = useInlineCamera(post)
 </script>
 
 <template>
   <article class="flex flex-col" :class="compact ? 'gap-2' : 'gap-3'">
     <SharedBy v-if="status.reblog" :status="status" variant="dock" />
-    <PostMedia v-if="!textOnly" :status="post" :rounded="corner('dock')" :min-aspect="compact ? 4 / 3 : undefined" />
+    <PostMedia
+      v-if="!textOnly"
+      :status="post"
+      :rounded="corner('dock')"
+      :min-aspect="compact ? 4 / 3 : undefined"
+      @index="photo = $event"
+    />
 
     <div class="flex flex-wrap items-center justify-between gap-x-4">
       <div class="flex min-h-touch min-w-0 items-center gap-2.5">
@@ -77,5 +86,6 @@ const textOnly = computed(() => !post.value.media_attachments?.length)
       less-label="less"
       :class="compact ? 'text-ink-soft' : 'text-body-lg text-ink-soft'"
     />
+    <CameraInline v-if="camera && !compact" :camera="camera" />
   </article>
 </template>

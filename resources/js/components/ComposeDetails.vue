@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import { VISIBILITIES } from '@/api/compose'
 import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
+import CameraFields from '@/components/camera/CameraFields.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useAutocomplete } from '@/composables/useAutocomplete'
+import { useCameraView } from '@/composables/useCameraView'
 import { useSelfCollections } from '@/composables/useCollections'
 import { useCompose } from '@/composables/useCompose'
 import { usePlaces } from '@/composables/usePlaces'
@@ -18,7 +20,8 @@ defineProps<{
 }>()
 
 const { user } = useSession()
-const { draft, selected, selectedIndex, toggleCollection, maxCollections } = useCompose()
+const { draft, items, selected, selectedIndex, toggleCollection, maxCollections, camera } = useCompose()
+const { settings: mediaSettings } = useCameraView()
 
 const captionInput = ref<HTMLTextAreaElement | null>(null)
 const suggest = useAutocomplete(toRef(draft, 'caption'), captionInput)
@@ -38,6 +41,35 @@ const collectionLabel = computed(() => {
   const count = draft.collectionIds.length
   return count === 0 ? '' : `${count} selected`
 })
+
+const cameraMode = computed(() => mediaSettings.value?.camera_mode ?? 'off')
+const cameraOn = computed(() => cameraMode.value !== 'off' && !!mediaSettings.value?.camera_details)
+const cameraAccountHidden = computed(() => cameraMode.value !== 'off' && mediaSettings.value?.camera_details === false)
+const photoIds = computed(() =>
+  items.value
+    .filter((item) => item.kind === 'image' && item.state === 'ready' && item.mediaId)
+    .map((item) => item.mediaId as string),
+)
+const cameraId = computed(() => (selected.value?.kind === 'image' ? selected.value.mediaId : null))
+const cameraEntry = computed(() => (cameraId.value ? (camera.entries[cameraId.value] ?? null) : null))
+const cameraEdited = computed(() => !!cameraId.value && !!cameraEntry.value?.source && !camera.fromFile(cameraId.value))
+
+function resetCamera() {
+  if (cameraId.value) {
+    camera.reset(cameraId.value)
+  }
+}
+
+watch(
+  [photoIds, cameraOn],
+  ([ids, on]) => {
+    const fresh = ids.filter((id) => !camera.entries[id])
+    if (on && fresh.length) {
+      camera.load(fresh)
+    }
+  },
+  { immediate: true },
+)
 
 function choosePlace(place: (typeof draft)['place']) {
   draft.place = place
@@ -183,6 +215,33 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         </ul>
       </template>
     </div>
+
+    <div v-if="cameraOn && photoIds.length" data-camera-compose class="flex flex-col border-t border-line">
+      <SwitchRow v-model="draft.camera" label="Camera details" hint="Show the camera and settings on this post." />
+      <div v-if="draft.camera && cameraEntry" class="flex flex-col gap-3 pb-4">
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-small font-semibold text-mute">
+            Photo {{ selectedIndex + 1 }}{{ cameraEdited ? ', edited' : cameraEntry.source ? ', from the file' : '' }}
+          </span>
+          <button
+            v-if="cameraEdited"
+            type="button"
+            class="min-h-touch text-small font-semibold text-accent"
+            @click="resetCamera"
+          >
+            Reset to the file
+          </button>
+        </div>
+        <p v-if="!cameraEntry.source" class="-mt-1 text-caption text-mute">
+          No camera details in this file. Add them yourself, like for a film scan.
+        </p>
+        <CameraFields v-model:form="cameraEntry.form" :show-date="mediaSettings?.camera_date" />
+      </div>
+    </div>
+    <p v-else-if="cameraAccountHidden && photoIds.length" class="border-t border-line py-4 text-caption text-mute">
+      Camera details are hidden on your posts.
+      <RouterLink :to="{ name: 'settingsMedia' }" class="font-semibold text-accent">Change this in Settings</RouterLink>
+    </p>
 
     <div class="flex flex-col border-t border-line">
       <SwitchRow v-model="draft.sensitive" label="Sensitive content" hint="Hide this post behind a warning." />

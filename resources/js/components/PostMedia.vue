@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
+import { useCameraView } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { hasAspect, measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaFit } from '@/composables/useMediaFit'
@@ -8,6 +10,7 @@ import { useMediaViewer } from '@/composables/useMediaViewer'
 import { motionReduced } from '@/composables/useMotion'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
+import { cameraLine, cameraSubtitle, cameraTitle, hasCamera } from '@/utils/camera'
 import { frameAspect, isVideo } from '@/utils/media'
 
 const props = withDefaults(
@@ -24,13 +27,20 @@ const props = withDefaults(
   },
 )
 
+const emit = defineEmits<{
+  index: [position: number]
+}>()
+
 const { fit } = useMediaFit()
 const { settings } = useFeedSettings()
 const viewer = useMediaViewer()
+const { style: cameraStyle } = useCameraView()
 
 const index = ref(0)
 const revealed = ref(false)
 const altOpen = ref<string | null>(null)
+const cameraOpen = ref<string | null>(null)
+const hud = ref(false)
 const track = ref<HTMLElement | null>(null)
 let frame = 0
 
@@ -90,6 +100,25 @@ function altText(item: MediaAttachment): string {
 
 function toggleAlt(item: MediaAttachment) {
   altOpen.value = altOpen.value === item.id ? null : item.id
+  cameraOpen.value = null
+}
+
+function cameraOf(item: MediaAttachment) {
+  const chip = cameraStyle.value === 'badge' || cameraStyle.value === 'overlay'
+  return chip && !isVideo(item) && hasCamera(item.camera) ? item.camera : null
+}
+
+function toggleCamera(item: MediaAttachment) {
+  if (cameraStyle.value === 'overlay') {
+    hud.value = !hud.value
+    return
+  }
+  cameraOpen.value = cameraOpen.value === item.id ? null : item.id
+  altOpen.value = null
+}
+
+function cameraPressed(item: MediaAttachment): boolean {
+  return cameraStyle.value === 'overlay' ? hud.value : cameraOpen.value === item.id
 }
 
 function viewLabel(position: number): string {
@@ -120,6 +149,11 @@ function go(position: number, instant = false) {
   index.value = target
 }
 
+watch(index, (position) => {
+  cameraOpen.value = null
+  emit('index', position)
+})
+
 watch(viewer.status, (now, before) => {
   if (!now && before?.id === (props.status.reblog ?? props.status).id && viewer.index.value !== index.value) {
     go(viewer.index.value, true)
@@ -136,7 +170,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 <template>
   <div
     v-if="count > 0"
-    class="relative w-full overflow-hidden"
+    class="@container relative w-full overflow-hidden"
     :class="[rounded, fill ? 'h-full' : '', 'bg-tile']"
     :style="frameStyle"
   >
@@ -204,27 +238,66 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             :tabindex="position === index ? 0 : -1"
             @click="viewer.open(status, position)"
           />
-          <template v-if="altText(item)">
-            <p
-              v-if="altOpen === item.id"
-              :id="`alt-${status.id}-${item.id}`"
-              class="absolute inset-x-2.5 bottom-11 max-h-[calc(100%-4rem)] overflow-y-auto rounded-xl bg-black/80 px-3 py-2.5 text-small text-pretty text-white"
-            >
-              {{ altText(item) }}
-            </p>
+          <div
+            v-if="cameraOf(item) && cameraStyle === 'overlay' && hud"
+            data-camera-overlay
+            class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-linear-to-b from-transparent to-black/70 px-3.5 pt-14 pb-11 text-white @md:flex-row @md:items-end @md:justify-between @md:gap-4"
+          >
+            <span class="flex min-w-0 flex-col">
+              <span class="truncate text-[14px] font-bold">{{ cameraTitle(item.camera ?? {}) }}</span>
+              <span v-if="cameraSubtitle(item.camera ?? {})" class="truncate text-caption opacity-80">
+                {{ cameraSubtitle(item.camera ?? {}) }}
+              </span>
+            </span>
+            <span class="flex shrink-0 gap-3 text-[13px] font-bold tabular-nums">
+              <span v-for="value in cameraLine(item.camera ?? {})" :key="value">{{ value }}</span>
+            </span>
+          </div>
+          <p
+            v-if="altText(item) && altOpen === item.id"
+            :id="`alt-${status.id}-${item.id}`"
+            class="absolute inset-x-2.5 bottom-11 max-h-[calc(100%-4rem)] overflow-y-auto rounded-xl bg-black/80 px-3 py-2.5 text-small text-pretty text-white"
+          >
+            {{ altText(item) }}
+          </p>
+          <div
+            v-if="cameraOf(item) && cameraOpen === item.id"
+            :id="`camera-${status.id}-${item.id}`"
+            data-camera-popover
+            class="absolute bottom-11 left-2.5 max-h-[calc(100%-4rem)] w-[min(340px,calc(100%-1.25rem))] overflow-y-auto rounded-2xl bg-surface p-4 shadow-dock"
+          >
+            <CameraDetailsCard :camera="item.camera ?? {}" />
+          </div>
+          <div v-if="altText(item) || cameraOf(item)" class="absolute bottom-2.5 left-2.5 flex gap-1.5">
             <button
+              v-if="altText(item)"
               type="button"
               :aria-expanded="altOpen === item.id"
               :aria-controls="`alt-${status.id}-${item.id}`"
               :aria-label="altOpen === item.id ? 'Hide description' : 'Show description'"
               :tabindex="position === index ? 0 : -1"
-              class="absolute bottom-2.5 left-2.5 flex h-[22px] items-center rounded-md px-1.5 text-[11px] font-bold tracking-[0.04em]"
+              class="flex h-[22px] items-center rounded-md px-1.5 text-[11px] font-bold tracking-[0.04em]"
               :class="altOpen === item.id ? 'bg-white text-black' : 'bg-black/65 text-white hover:bg-black/80'"
               @click="toggleAlt(item)"
             >
               ALT
             </button>
-          </template>
+            <button
+              v-if="cameraOf(item)"
+              type="button"
+              data-camera-chip
+              :aria-pressed="cameraStyle === 'overlay' ? hud : undefined"
+              :aria-expanded="cameraStyle === 'badge' ? cameraOpen === item.id : undefined"
+              :aria-controls="cameraStyle === 'badge' ? `camera-${status.id}-${item.id}` : undefined"
+              :aria-label="cameraPressed(item) ? 'Hide camera details' : 'Show camera details'"
+              :tabindex="position === index ? 0 : -1"
+              class="flex h-[22px] items-center rounded-md px-1.5"
+              :class="cameraPressed(item) ? 'bg-white text-black' : 'bg-black/65 text-white hover:bg-black/80'"
+              @click="toggleCamera(item)"
+            >
+              <AppIcon name="camera-outline" :size="14" />
+            </button>
+          </div>
         </template>
       </div>
     </div>
@@ -250,7 +323,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         {{ index + 1 }}/{{ count }}
       </span>
       <button
-        v-if="index > 0"
+        v-if="index > 0 && !cameraOpen"
         type="button"
         aria-label="Previous photo"
         class="absolute top-1/2 left-2 flex size-touch -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white"
@@ -259,7 +332,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         <AppIcon name="chevron-back" :size="20" />
       </button>
       <button
-        v-if="index < count - 1"
+        v-if="index < count - 1 && !cameraOpen"
         type="button"
         aria-label="Next photo"
         class="absolute top-1/2 right-2 flex size-touch -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white"

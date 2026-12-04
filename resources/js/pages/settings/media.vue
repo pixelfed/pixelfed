@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { keys } from '@/api/keys'
 import { fetchMediaSettings, updateMediaSettings } from '@/api/settings'
+import AppIcon from '@/components/AppIcon.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import RadioList from '@/components/Settings/RadioList.vue'
 import SettingsLoadError from '@/components/Settings/SettingsLoadError.vue'
@@ -12,8 +13,30 @@ import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useSettingsResource } from '@/composables/useSettings'
 import { getErrorMessage } from '@/lib/http'
-import type { MediaSettings } from '@/types/settings'
+import type { CameraStyle, MediaSettings } from '@/types/settings'
 import { secondaryButton } from '@/utils/form'
+import type { IconName } from '@/utils/ionicons'
+
+const CAMERA_STYLES: { key: CameraStyle; label: string; hint: string }[] = [
+  { key: 'inline', label: 'Inline', hint: 'A button under the post' },
+  { key: 'badge', label: 'Badge', hint: 'A badge on the photo' },
+  { key: 'menu', label: 'Menu', hint: 'In the post menu' },
+  { key: 'overlay', label: 'Overlay', hint: 'A strip over the photo' },
+]
+
+const CAMERA_SHOWN: { icon: IconName; label: string }[] = [
+  { icon: 'camera-outline', label: 'Camera and lens' },
+  { icon: 'aperture-outline', label: 'Aperture, shutter, ISO' },
+  { icon: 'scan-outline', label: 'Focal length' },
+  { icon: 'calendar-outline', label: 'Date taken, if included' },
+  { icon: 'create-outline', label: 'Editing app' },
+]
+
+const CAMERA_NEVER: { icon: IconName; label: string }[] = [
+  { icon: 'location-outline', label: 'Location' },
+  { icon: 'barcode-outline', label: 'Serial numbers' },
+  { icon: 'document-text-outline', label: 'File names' },
+]
 
 const queryClient = useQueryClient()
 const media = useSettingsResource({
@@ -50,6 +73,17 @@ function setLicense(value: number | null) {
   if (value != null && value !== settings.value?.default_license) {
     synced.value = false
     media.save({ default_license: value })
+  }
+}
+
+const cameraLists = [
+  { title: 'Shown', items: CAMERA_SHOWN },
+  { title: 'Never saved', items: CAMERA_NEVER },
+]
+
+function setCameraStyle(style: CameraStyle) {
+  if (settings.value && style !== settings.value.camera_style) {
+    media.save({ camera_style: style })
   }
 }
 
@@ -108,6 +142,112 @@ function openSync() {
           @update:model-value="(value) => media.save({ media_descriptions: value })"
         />
       </SettingsSection>
+
+      <template v-if="settings.camera_mode !== 'off'">
+        <div data-camera-sharing class="flex flex-col gap-3">
+          <SettingsSection title="Sharing camera details">
+            <SwitchRow
+              :model-value="settings.camera_details"
+              label="Show camera details on my posts"
+              hint="The camera, lens and settings from your photos, on every post. Hiding them keeps them saved, so you can show them again anytime."
+              @update:model-value="(value) => media.save({ camera_details: value })"
+            />
+            <SwitchRow
+              :model-value="settings.camera_date"
+              :disabled="!settings.camera_details"
+              label="Include date taken"
+              hint="Show when each photo was taken."
+              @update:model-value="(value) => media.save({ camera_date: value })"
+            />
+          </SettingsSection>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div
+              v-for="list in cameraLists"
+              :key="list.title"
+              class="flex flex-col gap-1.5 rounded-2xl bg-tile px-4 py-3"
+            >
+              <h4 class="text-caption font-semibold">{{ list.title }}</h4>
+              <ul class="flex flex-col">
+                <li v-for="item in list.items" :key="item.label" class="flex items-center gap-2 py-0.5 text-caption">
+                  <AppIcon :name="item.icon" :size="16" class="shrink-0 text-mute" />
+                  {{ item.label }}
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <section data-camera-viewing aria-labelledby="camera-viewing" class="flex flex-col gap-1.5">
+          <h3 id="camera-viewing" class="text-small font-semibold text-mute">Viewing camera details</h3>
+          <div class="border-y border-line">
+            <SwitchRow
+              :model-value="settings.camera_view"
+              label="Show camera details"
+              hint="On posts you browse. The info button in the photo viewer always has the full details."
+              @update:model-value="(value) => media.save({ camera_view: value })"
+            />
+          </div>
+          <div
+            role="radiogroup"
+            aria-label="Camera details style"
+            class="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+            :class="settings.camera_view ? '' : 'opacity-50'"
+          >
+            <button
+              v-for="option in CAMERA_STYLES"
+              :key="option.key"
+              type="button"
+              role="radio"
+              :aria-checked="settings.camera_style === option.key"
+              :disabled="!settings.camera_view"
+              class="flex min-w-0 flex-col gap-2.5 rounded-2xl border-2 p-2.5 text-left"
+              :class="settings.camera_style === option.key ? 'border-ink' : 'border-line'"
+              @click="setCameraStyle(option.key)"
+            >
+              <span aria-hidden="true" class="relative block h-[84px] overflow-hidden rounded-[10px] bg-tile">
+                <template v-if="option.key === 'inline'">
+                  <span class="absolute inset-x-[22%] top-2.5 h-[44px] rounded-sm bg-faint" />
+                  <span class="absolute top-[60px] left-[22%] h-2 w-[30%] rounded-full bg-ink" />
+                  <span class="absolute top-[72px] left-[22%] h-1 w-[44%] rounded-full bg-faint" />
+                </template>
+                <template v-else-if="option.key === 'badge'">
+                  <span class="absolute inset-x-[22%] top-2.5 bottom-2.5 rounded-sm bg-faint" />
+                  <span class="absolute bottom-4 left-[calc(22%+5px)] h-[7px] w-[11px] rounded-[2px] bg-ink" />
+                  <span
+                    class="absolute bottom-4 left-[calc(22%+19px)] h-[7px] w-[9px] rounded-[2px] border border-edge bg-surface"
+                  />
+                </template>
+                <template v-else-if="option.key === 'menu'">
+                  <span class="absolute inset-x-[22%] top-2.5 bottom-2.5 rounded-sm bg-faint" />
+                  <span class="absolute top-3.5 right-[calc(22%+5px)] flex gap-0.5">
+                    <span v-for="n in 3" :key="n" class="size-1 rounded-full bg-ink" />
+                  </span>
+                  <span
+                    class="absolute top-6 right-[calc(22%-8px)] flex w-11 flex-col gap-1 rounded-md border border-edge bg-surface p-1.5"
+                  >
+                    <span class="h-1 rounded-full bg-faint" />
+                    <span class="h-1 rounded-full bg-ink" />
+                    <span class="h-1 rounded-full bg-faint" />
+                  </span>
+                </template>
+                <template v-else>
+                  <span class="absolute inset-x-[22%] top-2.5 bottom-2.5 rounded-sm bg-faint" />
+                  <span class="absolute inset-x-[22%] bottom-2.5 h-[22px] rounded-b-sm bg-ink/80" />
+                  <span class="absolute bottom-[22px] left-[calc(22%+6px)] h-1 w-[30%] rounded-full bg-surface" />
+                  <span class="absolute bottom-4 left-[calc(22%+6px)] h-[3px] w-[18%] rounded-full bg-surface/70" />
+                </template>
+              </span>
+              <span class="flex flex-col gap-0.5 px-0.5 pb-0.5">
+                <span class="flex items-center justify-between gap-1 text-[15px] font-semibold">
+                  {{ option.label }}
+                  <AppIcon v-if="settings.camera_style === option.key" name="checkmark-circle" :size="18" />
+                </span>
+                <span class="text-caption text-mute">{{ option.hint }}</span>
+              </span>
+            </button>
+          </div>
+        </section>
+      </template>
     </template>
   </SettingsPage>
 

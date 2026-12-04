@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { createStatus, type Visibility } from '@/api/compose'
 import { keys } from '@/api/keys'
 import { updateMediaDescription, uploadMedia } from '@/api/media'
+import { createCameraEditor } from '@/composables/useCameraEditor'
 import { getErrorMessage } from '@/lib/http'
 import {
   autoQuality,
@@ -60,7 +61,9 @@ const draft = reactive({
   comments: true,
   place: null as Place | null,
   collectionIds: [] as string[],
+  camera: true,
 })
+const camera = createCameraEditor()
 
 let counter = 0
 let maxBytes = 15000 * 1024
@@ -335,6 +338,8 @@ function reset() {
   draft.comments = true
   draft.place = null
   draft.collectionIds = []
+  draft.camera = true
+  camera.clear()
 }
 
 function toggleCollection(id: string) {
@@ -382,6 +387,9 @@ export function useCompose() {
           .map((item) => updateMediaDescription(item.mediaId as string, item.alt.trim())),
       )
 
+      const photos = ready.filter((item) => item.kind === 'image').map((item) => item.mediaId as string)
+      await camera.save(photos, draft.camera ? null : true)
+
       return createStatus({
         status: draft.caption.trim(),
         media_ids: ready.map((item) => item.mediaId as string),
@@ -420,5 +428,6 @@ export function useCompose() {
     reset,
     toggleCollection,
     publish,
+    camera,
   }
 }

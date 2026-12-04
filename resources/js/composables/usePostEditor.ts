@@ -3,6 +3,7 @@ import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
 import { updateMediaDescription } from '@/api/media'
 import { fetchStatus, fetchStatusHistory, updateStatus } from '@/api/statuses'
+import { createCameraEditor } from '@/composables/useCameraEditor'
 import { patchStatus } from '@/composables/useStatusActions'
 import { getErrorMessage } from '@/lib/http'
 import type { Paginated } from '@/lib/pagination'
@@ -93,6 +94,10 @@ export function usePostEditor(source: Status) {
   const removed = ref<RemovedMedia[]>([])
   const selectedId = ref<string | null>(null)
   const baseline = ref('')
+  const camera = createCameraEditor()
+  const cameraShown = ref(true)
+  const cameraBaseline = ref(true)
+  const cameraReady = ref(false)
 
   const fingerprint = computed(() =>
     JSON.stringify({
@@ -106,7 +111,13 @@ export function usePostEditor(source: Status) {
 
   const selected = computed(() => media.value.find((item) => item.id === selectedId.value) ?? null)
   const selectedIndex = computed(() => media.value.findIndex((item) => item.id === selectedId.value))
-  const dirty = computed(() => state.value === 'ready' && fingerprint.value !== baseline.value)
+  const photoIds = computed(() => media.value.filter((item) => item.kind === 'image').map((item) => item.id))
+  const cameraDirty = computed(
+    () =>
+      cameraReady.value &&
+      (cameraShown.value !== cameraBaseline.value || photoIds.value.some((id) => camera.changed(id))),
+  )
+  const dirty = computed(() => state.value === 'ready' && (fingerprint.value !== baseline.value || cameraDirty.value))
   const hasMedia = computed(() => media.value.length > 0 || removed.value.length > 0)
 
   function init(status: Status) {
@@ -130,6 +141,17 @@ export function usePostEditor(source: Status) {
       loadError.value = getErrorMessage(error, 'This post could not be loaded.')
       state.value = 'error'
     }
+  }
+
+  async function loadCamera() {
+    const ids = photoIds.value
+    if (!ids.length || cameraReady.value) {
+      return
+    }
+    await camera.load(ids)
+    cameraShown.value = !ids.every((id) => camera.entries[id]?.hidden)
+    cameraBaseline.value = cameraShown.value
+    cameraReady.value = true
   }
 
   function moveTo(from: number, to: number) {
@@ -175,6 +197,10 @@ export function usePostEditor(source: Status) {
         await updateMediaDescription(item.id, item.description.trim())
       }
 
+      if (cameraReady.value) {
+        await camera.save(photoIds.value, cameraShown.value !== cameraBaseline.value ? !cameraShown.value : null)
+      }
+
       return updateStatus(source.id, {
         status: caption.value.trim(),
         spoiler_text: sensitive.value ? spoiler.value.trim() : '',
@@ -204,6 +230,10 @@ export function usePostEditor(source: Status) {
     selectedIndex,
     dirty,
     hasMedia,
+    camera,
+    cameraShown,
+    cameraReady,
+    loadCamera,
     load,
     move,
     moveTo,

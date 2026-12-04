@@ -3,10 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
+import { useCameraView } from '@/composables/useCameraView'
 import { mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer } from '@/composables/useMediaViewer'
 import { useModalStack } from '@/composables/useModalStack'
 import { transition } from '@/lib/viewTransition'
+import { hasCamera } from '@/utils/camera'
 import { timeAgo } from '@/utils/format'
 import { isVideo } from '@/utils/media'
 
@@ -45,6 +48,8 @@ const ty = ref(0)
 const swipe = ref<Point>({ x: 0, y: 0 })
 const dragging = ref(false)
 const showAlt = ref(true)
+const showInfo = ref(false)
+const { style: cameraStyle } = useCameraView()
 const stageSize = ref({ width: 0, height: 0 })
 const natural = ref<number | null>(null)
 
@@ -72,6 +77,13 @@ const fitted = computed(() => {
 })
 const percent = computed(() => `${Math.round(scale.value * 100)}%`)
 const description = computed(() => current.value?.description?.trim() ?? '')
+const hasCameraInfo = computed(
+  () => cameraStyle.value !== 'off' && media.value.some((item) => !isVideo(item) && hasCamera(item.camera)),
+)
+const currentCamera = computed(() =>
+  current.value && !isVideo(current.value) && hasCamera(current.value.camera) ? current.value.camera : null,
+)
+const infoOpen = computed(() => showInfo.value && hasCameraInfo.value)
 const profile = computed(() => (post.value ? { name: 'profile', params: { username: post.value.account.acct } } : null))
 const label = computed(() => {
   const author = post.value?.account.acct ?? ''
@@ -314,6 +326,8 @@ function onKeydown(event: KeyboardEvent) {
     zoomOut()
   } else if (event.key === '0') {
     resetZoom()
+  } else if (event.key === 'i' && hasCameraInfo.value) {
+    showInfo.value = !showInfo.value
   }
 }
 
@@ -370,6 +384,7 @@ onBeforeUnmount(() => {
 })
 
 const control = 'flex size-touch shrink-0 items-center justify-center rounded-full text-[#f5f5f7] hover:bg-white/15'
+const controlActive = 'flex size-touch shrink-0 items-center justify-center rounded-full bg-[#f5f5f7] text-[#111113]'
 const arrow =
   'absolute top-1/2 z-10 hidden size-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 sm:flex'
 </script>
@@ -404,6 +419,17 @@ const arrow =
           <template v-if="count > 1">{{ index + 1 }} of {{ count }}</template>
         </span>
         <button
+          v-if="hasCameraInfo"
+          type="button"
+          data-camera-info
+          :class="infoOpen ? controlActive : control"
+          aria-label="Camera details"
+          :aria-pressed="infoOpen"
+          @click="showInfo = !showInfo"
+        >
+          <AppIcon name="information-circle-outline" :size="24" />
+        </button>
+        <button
           v-if="isImage"
           type="button"
           :class="control"
@@ -418,82 +444,106 @@ const arrow =
         </button>
       </header>
 
-      <div
-        ref="stage"
-        class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden select-none"
-        :class="[isImage ? 'touch-none' : '', zoomed ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : '']"
-        @pointerdown="onPointerDown"
-        @pointermove="onPointerMove"
-        @pointerup="onPointerUp"
-        @pointercancel="onPointerUp"
-        @wheel="onWheel"
-      >
-        <video
-          v-if="!isImage"
-          :key="current.id"
-          :src="current.url"
-          :poster="current.preview_url"
-          :data-hero="`media:${current.id}`"
-          controls
-          playsinline
-          class="max-h-full max-w-full"
-        />
-        <img
-          v-else
-          ref="image"
-          :key="current.id"
-          :src="current.url"
-          :alt="description"
-          :data-hero="`media:${current.id}`"
-          draggable="false"
-          class="shrink-0 object-contain will-change-transform"
-          :class="fitted ? 'max-w-none' : 'max-h-full max-w-full'"
-          :style="imageStyle"
-          @load="onImageLoad"
-        />
-
-        <template v-if="count > 1 && !zoomed">
-          <button
-            v-if="index > 0"
-            type="button"
-            :class="arrow"
-            class="left-6"
-            aria-label="Previous photo"
-            @click="go(index - 1)"
-          >
-            <AppIcon name="chevron-back" :size="22" />
-          </button>
-          <button
-            v-if="index < count - 1"
-            type="button"
-            :class="arrow"
-            class="right-6"
-            aria-label="Next photo"
-            @click="go(index + 1)"
-          >
-            <AppIcon name="chevron-forward" :size="22" />
-          </button>
-        </template>
-
+      <div class="flex min-h-0 flex-1">
         <div
-          v-if="zoomed"
-          class="absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full bg-[#1c1c1e]/85 p-0.5"
+          ref="stage"
+          class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden select-none"
+          :class="[isImage ? 'touch-none' : '', zoomed ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : '']"
+          @pointerdown="onPointerDown"
+          @pointermove="onPointerMove"
+          @pointerup="onPointerUp"
+          @pointercancel="onPointerUp"
+          @wheel="onWheel"
         >
-          <button type="button" :class="control" aria-label="Zoom out" @click="zoomOut">
-            <AppIcon name="remove-outline" :size="20" />
-          </button>
-          <span class="min-w-[52px] text-center text-small font-semibold" aria-live="polite">{{ percent }}</span>
-          <button
-            type="button"
-            :class="control"
-            aria-label="Zoom in"
-            :disabled="scale >= MAX_SCALE"
-            class="disabled:opacity-40"
-            @click="zoomIn"
+          <video
+            v-if="!isImage"
+            :key="current.id"
+            :src="current.url"
+            :poster="current.preview_url"
+            :data-hero="`media:${current.id}`"
+            controls
+            playsinline
+            class="max-h-full max-w-full"
+          />
+          <img
+            v-else
+            ref="image"
+            :key="current.id"
+            :src="current.url"
+            :alt="description"
+            :data-hero="`media:${current.id}`"
+            draggable="false"
+            class="shrink-0 object-contain will-change-transform"
+            :class="fitted ? 'max-w-none' : 'max-h-full max-w-full'"
+            :style="imageStyle"
+            @load="onImageLoad"
+          />
+
+          <template v-if="count > 1 && !zoomed">
+            <button
+              v-if="index > 0"
+              type="button"
+              :class="arrow"
+              class="left-6"
+              aria-label="Previous photo"
+              @click="go(index - 1)"
+            >
+              <AppIcon name="chevron-back" :size="22" />
+            </button>
+            <button
+              v-if="index < count - 1"
+              type="button"
+              :class="arrow"
+              class="right-6"
+              aria-label="Next photo"
+              @click="go(index + 1)"
+            >
+              <AppIcon name="chevron-forward" :size="22" />
+            </button>
+          </template>
+
+          <div
+            v-if="zoomed"
+            class="absolute bottom-7 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full bg-[#1c1c1e]/85 p-0.5"
           >
-            <AppIcon name="add-outline" :size="20" />
-          </button>
+            <button type="button" :class="control" aria-label="Zoom out" @click="zoomOut">
+              <AppIcon name="remove-outline" :size="20" />
+            </button>
+            <span class="min-w-[52px] text-center text-small font-semibold" aria-live="polite">{{ percent }}</span>
+            <button
+              type="button"
+              :class="control"
+              aria-label="Zoom in"
+              :disabled="scale >= MAX_SCALE"
+              class="disabled:opacity-40"
+              @click="zoomIn"
+            >
+              <AppIcon name="add-outline" :size="20" />
+            </button>
+          </div>
         </div>
+
+        <aside
+          v-if="infoOpen"
+          data-camera-panel
+          aria-label="Camera details"
+          class="absolute inset-x-0 bottom-0 z-20 flex max-h-[62%] flex-col gap-4 overflow-y-auto rounded-t-[28px] bg-[#1c1c1e] px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:static sm:z-auto sm:mr-4 sm:mb-4 sm:max-h-none sm:w-[360px] sm:shrink-0 sm:rounded-[20px] sm:pb-5"
+        >
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-title-sm">Camera details</h2>
+            <button
+              type="button"
+              :class="control"
+              class="-mr-2.5"
+              aria-label="Close camera details"
+              @click="showInfo = false"
+            >
+              <AppIcon name="close" :size="22" />
+            </button>
+          </div>
+          <CameraDetailsCard v-if="currentCamera" :camera="currentCamera" tone="dark" />
+          <p v-else class="py-4 text-small text-[#a1a1a6]">No camera details for this photo.</p>
+        </aside>
       </div>
 
       <footer

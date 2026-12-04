@@ -6,6 +6,7 @@ import type {
   AccountLogEntry,
   AccountSettings,
   AliasSettings,
+  CameraStyle,
   ChildPermissions,
   EmailSettings,
   ExportType,
@@ -174,6 +175,10 @@ export function updateMediaSettings(patch: {
   default_license?: number
   media_descriptions?: boolean
   sync_licenses?: boolean
+  camera_details?: boolean
+  camera_date?: boolean
+  camera_view?: boolean
+  camera_style?: CameraStyle
 }): Promise<MediaSettings> {
   return putJson<MediaSettings>(`${BASE}/media`, patch)
 }

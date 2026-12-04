@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import { pinStatus, unpinStatus } from '@/api/statuses'
 import AddToCollectionModal from '@/components/AddToCollectionModal.vue'
+import CameraDetailsModal from '@/components/camera/CameraDetailsModal.vue'
 import CollectedByModal from '@/components/CollectedByModal.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
@@ -12,12 +13,14 @@ import IconButton from '@/components/IconButton.vue'
 import PostEditModal from '@/components/PostEditModal.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { useCameraView } from '@/composables/useCameraView'
 import { usePostModal } from '@/composables/usePostModal'
 import { useSession } from '@/composables/useSession'
 import { useDeleteStatus } from '@/composables/useStatusActions'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
+import { hasCamera } from '@/utils/camera'
 import { canCollect } from '@/utils/collections'
 import { remoteOrigin } from '@/utils/origin'
 import { canEdit } from '@/utils/statuses'
@@ -49,6 +52,8 @@ const collecting = ref(false)
 const collectedBy = ref(false)
 const editing = ref(false)
 const confirming = ref(false)
+const cameraOpen = ref(false)
+const { style: cameraStyle } = useCameraView()
 
 const post = computed(() => props.status.reblog ?? props.status)
 const isSelf = computed(() => user.value?.id === post.value.account.id)
@@ -60,6 +65,9 @@ const postRoute = computed(() => ({
 }))
 const profileRoute = computed(() => ({ name: 'profile', params: { username: post.value.account.acct } }))
 const origin = computed(() => remoteOrigin(post.value.url))
+const cameraMenu = computed(
+  () => cameraStyle.value === 'menu' && (post.value.media_attachments ?? []).some((item) => hasCamera(item.camera)),
+)
 const pinnable = computed(() => isSelf.value && post.value.visibility === 'public' && !props.status.reblog)
 const pinnedNow = ref<boolean | null>(null)
 const isPinned = computed(() => pinnedNow.value ?? !!post.value.pinned)
@@ -125,6 +133,7 @@ async function copyLink() {
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}
     </DropdownItem>
+    <DropdownItem v-if="cameraMenu" icon="camera-outline" @select="cameraOpen = true">Camera details</DropdownItem>
     <DropdownItem v-if="editable" icon="create-outline" @select="editing = true">Edit</DropdownItem>
     <DropdownItem v-if="pinnable" icon="pin-outline" :disabled="pin.isPending.value" @select="pin.mutate()">
       {{ isPinned ? 'Unpin from profile' : 'Pin to profile' }}
@@ -142,6 +151,7 @@ async function copyLink() {
   </DropdownMenu>
 
   <PostEditModal v-if="editing" :status="post" @close="editing = false" />
+  <CameraDetailsModal v-if="cameraOpen" :status="post" @close="cameraOpen = false" />
   <ConfirmModal
     v-if="confirming"
     title="Delete post"

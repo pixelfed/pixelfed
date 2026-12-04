@@ -1252,6 +1252,7 @@ export interface SettingsMedia {
   media_types: string[]
   image_quality: number
   optimize_image: boolean
+  camera_details: 'shown' | 'optin' | 'off'
   optimize_video: boolean
   post_embeds: boolean
   profile_embeds: boolean

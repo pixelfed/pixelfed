@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import CameraInline from '@/components/camera/CameraInline.vue'
 import CommentComposer from '@/components/CommentComposer.vue'
 import CommentList from '@/components/CommentList.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
@@ -11,6 +12,7 @@ import LikesLine from '@/components/LikesLine.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
+import { useInlineCamera } from '@/composables/useCameraView'
 import { provideCommentThreads } from '@/composables/useCommentThreads'
 import { useReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
@@ -48,6 +50,7 @@ const place = computed(() =>
 )
 const placeLink = computed(() => placeRoute(props.status.place))
 const isSelf = computed(() => user.value?.id === props.status.account.id)
+const { photo, camera } = useInlineCamera(() => props.status)
 
 defineExpose({ focusComposer })
 </script>
@@ -60,6 +63,7 @@ defineExpose({ focusComposer })
         :fill="variant === 'split'"
         :rounded="variant === 'split' ? '' : 'rounded-md'"
         data-hero-detail
+        @index="photo = $event"
       />
     </div>
 
@@ -122,6 +126,7 @@ defineExpose({ focusComposer })
           <time :datetime="status.created_at">{{ timeAgo(status.created_at, 'long') }}</time>
           <EditedLabel :status="status" />
         </p>
+        <CameraInline v-if="camera" :camera="camera" class="mt-2.5" />
       </div>
 
       <p

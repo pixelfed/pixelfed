@@ -22,6 +22,20 @@ export interface Account {
 
 export type MovedAccount = Pick<Account, 'id' | 'acct' | 'avatar'>
 
+export interface CameraDetails {
+  camera?: string
+  lens?: string
+  focal_length?: number
+  focal_length_35mm?: number
+  aperture?: number
+  shutter?: string
+  iso?: number
+  exposure_bias?: number
+  flash?: boolean
+  taken_at?: string
+  software?: string
+}
+
 export interface MediaAttachment {
   id: string
   type: string
@@ -30,6 +44,7 @@ export interface MediaAttachment {
   remote_url?: string | null
   blurhash?: string
   description?: string | null
+  camera?: CameraDetails
   meta?: {
     original?: { width: number; height: number; aspect: number; duration?: number }
     [key: string]: any
