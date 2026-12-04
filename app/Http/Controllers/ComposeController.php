@@ -128,7 +128,7 @@ class ComposeController extends Controller
         $media->mime = $mime;
         $media->filter_class = $filterClass;
         $media->filter_name = $filterName;
-        $media->version = '3';
+        $media->version = 3;
         $media->save();
 
         $preview_url = $media->url().'?v='.time();
@@ -625,7 +625,7 @@ class ComposeController extends Controller
         }
 
         if ($place && is_array($place) && isset($place['id'])) {
-            $status->place_id = $place['id'];
+            $status->place_id = (int) $place['id'];
             PlaceService::clearStatusesByPlaceId($place['id']);
         }
 
@@ -734,7 +734,7 @@ class ComposeController extends Controller
         $defaultCaption = '';
 
         if ($place && is_array($place) && isset($place['id'])) {
-            $status->place_id = $place['id'];
+            $status->place_id = (int) $place['id'];
         }
 
         if ($request->filled('comments_disabled')) {

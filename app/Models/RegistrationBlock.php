@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\RegistrationBlockService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,7 +16,7 @@ use Illuminate\Support\Carbon;
  * @property string $pattern
  * @property string|null $note
  * @property bool $is_active
- * @property Carbon|null $expires_at
+ * @property CarbonInterface|null $expires_at
  * @property int $hits
  * @property Carbon|null $last_hit_at
  * @property int|null $created_by
