@@ -338,66 +338,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "459d0c63a03679aec6cc6bb785549a289892497d0d352a1cc8f6d95839828d02",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "routes/web.php",
-                "lineNumber": 145,
-                "details": "Access to constant on deprecated class Laravel\\Passport\\Http\\Controllers\\AuthorizedAccessTokenController:\nWill be removed in a future Laravel version.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "dce8287ff4c4c58cc37570e3cf5ba5bb9b13bb07b9e663eb297d5e8060bfb8b1",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "routes/web.php",
-                "lineNumber": 148,
-                "details": "Access to constant on deprecated class Laravel\\Passport\\Http\\Controllers\\AuthorizedAccessTokenController:\nWill be removed in a future Laravel version.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "fb7e454d1e09339d3d6b04a997fcf5530b19cb4dc4ee1be4e6ca9869540169c3",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "routes/web.php",
-                "lineNumber": 151,
-                "details": "Access to constant on deprecated class Laravel\\Passport\\Http\\Controllers\\ClientController:\nWill be removed in a future Laravel version.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "fa98b89e5ed0d8d0b6ad8613340dfb7684107c19136711ba49e13d93695461df",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "routes/web.php",
-                "lineNumber": 154,
-                "details": "Access to constant on deprecated class Laravel\\Passport\\Http\\Controllers\\ClientController:\nWill be removed in a future Laravel version.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "abb4d3c7156f28bfcfb724974b6c5ce5003ac1ba4a6803b5dd88f4910a21eb35",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeprecatedCodeAnalyzer",
-            "location": {
-                "path": "routes/web.php",
-                "lineNumber": 157,
-                "details": "Access to constant on deprecated class Laravel\\Passport\\Http\\Controllers\\ClientController:\nWill be removed in a future Laravel version.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "c11d62eabf655a3e2ac89a84a9b43da01e17db49f8e56f10f11044a0de6430b6",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidFunctionCallAnalyzer",
             "location": {
@@ -415,7 +355,7 @@
             "location": {
                 "path": "app/Console/Commands/Admin/CuratedOnboardingCommand.php",
                 "lineNumber": 109,
-                "details": "Parameter #2 $rows of function Laravel\\Prompts\\table expects array<int, array<int, string>>|Illuminate\\Support\\Collection<int, array<int, string>>|null, array{array{'ID', int}, array{'Username', string|null}, array{'Email', string|null}, array{'Status', 'Approved'|'Awaiting Admin\u2026'|'Awaiting more info'|'Closed'|'Rejected'|'Unknown'}, array{'Created At', non-falsy-string}, array{'Updated At', non-falsy-string}} given.",
+                "details": "Parameter #2 $rows of function Laravel\\Prompts\\table expects array<int, array<int, string>>|Illuminate\\Support\\Collection<int, array<int, string>>|null, array{array{'ID', int}, array{'Username', string|null}, array{'Email', string|null}, array{'Status', 'Approved'|'Awaiting Admin…'|'Awaiting more info'|'Closed'|'Rejected'|'Unknown'}, array{'Created At', non-falsy-string}, array{'Updated At', non-falsy-string}} given.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
