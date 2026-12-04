@@ -123,6 +123,8 @@ class NewCommentPipeline implements ShouldQueue
                         'group_id' => $status->group_id,
                         'hashtag_id' => $hashtag->id,
                         'profile_id' => $status->profile_id,
+                    ],
+                    [
                         'status_visibility' => $status->visibility,
                     ]
                 );

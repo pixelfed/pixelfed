@@ -37,6 +37,7 @@ class GroupPostHashtag extends Model
         'status_id',
         'hashtag_id',
         'profile_id',
+        'status_visibility',
         'nsfw',
     ];
 
