@@ -8,7 +8,7 @@ import { useCollectedBy, useRemoveFromCollections } from '@/composables/useColle
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { getErrorMessage } from '@/lib/http'
 import type { Collection, Status } from '@/types/pixelfed'
-import { collectionCover } from '@/utils/collections'
+import { collectionCover, collectionHidden, collectionVeil } from '@/utils/collections'
 import { pluralize } from '@/utils/format'
 import { secondaryButton } from '@/utils/form'
 
@@ -73,10 +73,10 @@ useInfiniteScroll(
 </script>
 
 <template>
-  <ModalShell v-if="!pending" label="Collections with this post" @close="emit('close')">
+  <ModalShell v-if="!pending" label="Collected by others" @close="emit('close')">
     <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Collections with this post</h2>
+        <h2 class="truncate font-display text-title-sm">Collected by others</h2>
         <IconButton icon="close" label="Close" @click="emit('close')" />
       </header>
 
@@ -110,8 +110,23 @@ useInfiniteScroll(
               :key="collection.id"
               class="flex min-h-[68px] items-center gap-3 py-2"
             >
+              <span
+                v-if="collectionHidden(collection)"
+                data-collection-veil
+                class="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-tile"
+                :class="collectionVeil(collection) ? 'text-white' : 'text-mute'"
+              >
+                <img
+                  v-if="collectionVeil(collection)"
+                  :src="collectionVeil(collection) ?? undefined"
+                  alt=""
+                  class="absolute inset-0 size-full object-cover"
+                />
+                <AppIcon name="eye-off-outline" :size="18" class="relative" />
+                <span class="sr-only">Sensitive content</span>
+              </span>
               <img
-                v-if="collectionCover(collection)"
+                v-else-if="collectionCover(collection)"
                 :src="collectionCover(collection) ?? undefined"
                 alt=""
                 loading="lazy"

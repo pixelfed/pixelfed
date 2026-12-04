@@ -63,6 +63,7 @@ const postRoute = computed(() => ({
   name: 'post',
   params: { username: post.value.account.acct, id: post.value.id },
 }))
+const onPost = computed(() => route.name === 'post' && route.params.id === post.value.id)
 const profileRoute = computed(() => ({ name: 'profile', params: { username: post.value.account.acct } }))
 const origin = computed(() => remoteOrigin(post.value.url))
 const cameraMenu = computed(
@@ -125,7 +126,7 @@ async function copyLink() {
       />
     </template>
 
-    <DropdownItem icon="open-outline" :to="postRoute">Go to post</DropdownItem>
+    <DropdownItem v-if="!onPost" icon="open-outline" :to="postRoute">Go to post</DropdownItem>
     <DropdownItem icon="person-outline" :to="profileRoute">View profile</DropdownItem>
     <DropdownItem v-if="origin" icon="earth-outline" :href="origin.url" :sub="origin.host" external>
       View original post
@@ -140,7 +141,7 @@ async function copyLink() {
     </DropdownItem>
     <DropdownItem v-if="collectable" icon="albums-outline" @select="collecting = true">Add to collection</DropdownItem>
     <DropdownItem v-if="isSelf && collectable" icon="people-outline" @select="collectedBy = true">
-      Collections with this post
+      Collected by others
     </DropdownItem>
     <DropdownItem v-if="user && !isSelf" icon="flag-outline" tone="danger" divided @select="reporting = true">
       Report

@@ -58,6 +58,7 @@ const draft = reactive({
   caption: '',
   visibility: 'public' as Visibility,
   sensitive: false,
+  spoiler: '',
   comments: true,
   place: null as Place | null,
   collectionIds: [] as string[],
@@ -335,6 +336,7 @@ function reset() {
   draft.caption = ''
   draft.visibility = 'public'
   draft.sensitive = false
+  draft.spoiler = ''
   draft.comments = true
   draft.place = null
   draft.collectionIds = []
@@ -395,6 +397,7 @@ export function useCompose() {
         media_ids: ready.map((item) => item.mediaId as string),
         visibility: draft.visibility,
         sensitive: draft.sensitive,
+        ...(draft.sensitive && draft.spoiler.trim() ? { spoiler_text: draft.spoiler.trim() } : {}),
         comments_disabled: !draft.comments,
         ...(draft.place ? { place_id: draft.place.id } : {}),
         ...(draft.collectionIds.length > 0 ? { collection_ids: [...draft.collectionIds] } : {}),

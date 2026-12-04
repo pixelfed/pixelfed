@@ -17,7 +17,7 @@ withDefaults(
     <nav
       aria-label="Main"
       data-vt-nav
-      class="sticky top-0 flex h-dvh w-[104px] shrink-0 flex-col items-center justify-between gap-2 py-5"
+      class="sticky top-0 z-30 flex h-dvh w-[104px] shrink-0 flex-col items-center justify-between gap-2 py-5"
     >
       <slot name="nav" />
     </nav>

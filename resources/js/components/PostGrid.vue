@@ -17,6 +17,7 @@ const props = withDefaults(
     columns?: number
     pinned?: string[]
     showText?: boolean
+    contain?: boolean
   }>(),
   {
     variant: 'square',
@@ -24,6 +25,7 @@ const props = withDefaults(
     columns: 3,
     pinned: () => [],
     showText: false,
+    contain: false,
   },
 )
 
@@ -129,13 +131,24 @@ const stacks = computed(() => {
         :account="tile.account"
         :pinned="tile.pinned"
       />
-      <img
-        v-else-if="!tile.hidden"
-        :src="tile.src"
-        :alt="tile.alt"
-        loading="lazy"
-        class="absolute inset-0 size-full object-cover"
-      />
+      <template v-else-if="!tile.hidden">
+        <img
+          v-if="contain"
+          :src="tile.src"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          data-grid-fill
+          class="absolute inset-0 size-full scale-125 object-cover blur-2xl saturate-[1.15]"
+        />
+        <img
+          :src="tile.src"
+          :alt="tile.alt"
+          loading="lazy"
+          class="absolute inset-0 size-full"
+          :class="contain ? 'object-contain' : 'object-cover'"
+        />
+      </template>
       <template v-else>
         <img v-if="tile.cover" :src="tile.cover" alt="" class="absolute inset-0 size-full object-cover" />
         <span

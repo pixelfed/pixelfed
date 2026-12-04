@@ -17,7 +17,7 @@ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { getErrorMessage } from '@/lib/http'
 import type { CollectionSort, Status } from '@/types/pixelfed'
-import { VISIBILITY_LABELS } from '@/utils/collections'
+import { collectionVeil, VISIBILITY_LABELS } from '@/utils/collections'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
 import { dangerButton, secondaryButton } from '@/utils/form'
 import { isVideo } from '@/utils/media'
@@ -49,6 +49,7 @@ const collection = useCollection(() => props.id)
 const data = computed(() => collection.data.value)
 const isOwner = computed(() => !!data.value?.is_owner)
 const gated = computed(() => !!data.value?.sensitive && !isOwner.value && !revealed.value)
+const veil = computed(() => (data.value ? collectionVeil(data.value, 16 / 9) : null))
 const activeSort = computed<CollectionSort>(() => sortOverride.value ?? data.value?.sort ?? 'oldest')
 const sortLabel = computed(() => SORT_OPTIONS.find((option) => option.key === activeSort.value)?.label ?? '')
 const items = useCollectionItems(
@@ -274,12 +275,21 @@ const softPill =
     <section
       v-if="gated"
       aria-label="Sensitive content"
-      class="flex flex-col items-center gap-3 rounded-tile bg-tile px-6 py-14 text-center"
+      class="relative isolate flex flex-col items-center gap-3 overflow-hidden rounded-tile bg-tile px-6 py-14 text-center"
+      :class="veil ? 'text-white' : ''"
     >
+      <template v-if="veil">
+        <img :src="veil" alt="" data-collection-veil class="absolute inset-0 -z-10 size-full object-cover" />
+        <span class="absolute inset-0 -z-10 bg-black/35" />
+      </template>
       <AppIcon name="eye-off-outline" :size="32" />
       <p class="font-display text-title-sm">Sensitive content</p>
-      <p class="max-w-[40ch] text-pretty text-mute">{{ owner?.acct }} marked this collection as sensitive.</p>
-      <button type="button" :class="pill" @click="revealed = true">Show collection</button>
+      <p class="max-w-[40ch] text-pretty" :class="veil ? 'text-white/85' : 'text-mute'">
+        {{ owner?.acct }} marked this collection as sensitive.
+      </p>
+      <button type="button" :class="[pill, veil ? 'border-white' : '']" @click="revealed = true">
+        Show collection
+      </button>
     </section>
 
     <div v-else class="flex flex-col">

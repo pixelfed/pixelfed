@@ -14,6 +14,7 @@ export interface StatusInput {
   media_ids: string[]
   visibility: Visibility
   sensitive: boolean
+  spoiler_text?: string
   comments_disabled: boolean
   place_id?: string | number
   collection_ids?: string[]

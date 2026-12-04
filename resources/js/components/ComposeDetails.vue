@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import CameraFields from '@/components/camera/CameraFields.vue'
+import FormField from '@/components/FormField.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCameraView } from '@/composables/useCameraView'
@@ -12,7 +13,8 @@ import { useSelfCollections } from '@/composables/useCollections'
 import { useCompose } from '@/composables/useCompose'
 import { usePlaces } from '@/composables/usePlaces'
 import { useSession } from '@/composables/useSession'
-import { textareaClass } from '@/utils/form'
+import { inputClass, textareaClass } from '@/utils/form'
+import { SPOILER_LIMIT } from '@/utils/statuses'
 
 defineProps<{
   captionLimit: number
@@ -245,6 +247,18 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
 
     <div class="flex flex-col border-t border-line">
       <SwitchRow v-model="draft.sensitive" label="Sensitive content" hint="Hide this post behind a warning." />
+      <div v-if="draft.sensitive" class="pb-4">
+        <FormField label="Content warning" for="compose-spoiler" :count="draft.spoiler.length" :max="SPOILER_LIMIT">
+          <input
+            id="compose-spoiler"
+            v-model="draft.spoiler"
+            type="text"
+            autocomplete="off"
+            placeholder="Optional, shown over the hidden post"
+            :class="inputClass"
+          />
+        </FormField>
+      </div>
       <SwitchRow v-model="draft.comments" label="Allow comments" />
     </div>
   </div>

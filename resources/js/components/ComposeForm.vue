@@ -13,6 +13,7 @@ import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import { uploadableTypes } from '@/lib/videoTools'
 import type { Status } from '@/types/pixelfed'
+import { SPOILER_LIMIT } from '@/utils/statuses'
 
 const props = withDefaults(
   defineProps<{
@@ -37,7 +38,9 @@ const { items, draft, notice, isEmpty, isUploading, isOptimizing, hasFailed, add
 const isModal = computed(() => props.variant === 'modal')
 const accept = computed(() => uploadableTypes(limits.value.mimeTypes))
 const audience = computed(() => VISIBILITIES.find((option) => option.value === draft.visibility)?.label ?? '')
-const tooLong = computed(() => draft.caption.length > limits.value.captionLength)
+const tooLong = computed(
+  () => draft.caption.length > limits.value.captionLength || (draft.sensitive && draft.spoiler.length > SPOILER_LIMIT),
+)
 const canShare = computed(
   () => !isEmpty.value && !isUploading.value && !hasFailed.value && !tooLong.value && !publish.isPending.value,
 )

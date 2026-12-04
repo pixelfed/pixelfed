@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import type { Collection } from '@/types/pixelfed'
-import { collectionCover, VISIBILITY_LABELS } from '@/utils/collections'
+import { collectionCover, collectionHidden, collectionVeil, VISIBILITY_LABELS } from '@/utils/collections'
 import { pluralize } from '@/utils/format'
 
 const props = withDefaults(
@@ -16,7 +16,10 @@ const props = withDefaults(
 )
 
 const cover = computed(() => collectionCover(props.collection))
-const blurred = computed(() => props.collection.sensitive && !props.collection.is_owner)
+const blurred = computed(() => collectionHidden(props.collection))
+const veil = computed(() =>
+  blurred.value ? collectionVeil(props.collection, props.variant === 'dock' ? 4 / 5 : 1) : null,
+)
 const badge = computed(() =>
   props.collection.is_owner && props.collection.visibility !== 'public'
     ? VISIBILITY_LABELS[props.collection.visibility]
@@ -31,20 +34,31 @@ const badge = computed(() =>
       :class="variant === 'dock' ? 'aspect-[4/5] rounded-tile' : 'aspect-square rounded-md'"
     >
       <img
-        v-if="cover"
+        v-if="blurred && veil"
+        :src="veil"
+        alt=""
+        data-collection-veil
+        class="absolute inset-0 size-full object-cover"
+      />
+      <img
+        v-else-if="cover && !blurred"
         :src="cover"
         alt=""
         loading="lazy"
         class="absolute inset-0 size-full object-cover"
-        :class="blurred ? 'scale-110 blur-xl' : ''"
       />
-      <span v-else class="absolute inset-0 flex items-center justify-center text-dim">
+      <span v-else-if="!blurred" class="absolute inset-0 flex items-center justify-center text-dim">
         <AppIcon name="albums-outline" :size="36" />
       </span>
-      <span v-if="blurred" class="absolute inset-0 flex items-center justify-center text-white">
+      <span
+        v-if="blurred"
+        class="absolute inset-0 flex items-center justify-center"
+        :class="veil ? 'bg-black/25 text-white' : 'text-mute'"
+      >
         <AppIcon name="eye-off-outline" :size="28" />
+        <span class="sr-only">Sensitive content</span>
       </span>
-      <span v-if="cover" class="absolute top-3 right-3 text-white drop-shadow">
+      <span v-if="cover && (!blurred || veil)" class="absolute top-3 right-3 text-white drop-shadow">
         <AppIcon name="albums-outline" :size="20" />
       </span>
       <span

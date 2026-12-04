@@ -73,6 +73,18 @@ const FEEDS_SHOWN: Toggle[] = [
   { key: 'hashtags', label: 'Hashtags', hint: 'Posts from hashtags you follow' },
 ]
 
+const CARD_ONLY: Toggle['key'][] = ['counts', 'likedBy', 'altBadges']
+
+function unavailable(key: Toggle['key']): string | null {
+  if (settings.value.density === 'grid' && CARD_ONLY.includes(key)) {
+    return 'Not shown in Grid'
+  }
+  if (key === 'likedBy' && postStyle.value === 'dock') {
+    return 'Not shown in the Dock layout'
+  }
+  return null
+}
+
 function toggle(key: Toggle['key'], value: boolean) {
   update({ [key]: value } as Partial<FeedSettings>)
 }
@@ -196,7 +208,8 @@ const storiesEnabled = computed(() => config.value?.features?.stories === true)
               :key="option.key"
               :model-value="settings[option.key]"
               :label="option.label"
-              :hint="option.hint"
+              :hint="unavailable(option.key) ?? option.hint"
+              :disabled="!!unavailable(option.key)"
               @update:model-value="(value) => toggle(option.key, value)"
             />
           </section>
@@ -208,7 +221,8 @@ const storiesEnabled = computed(() => config.value?.features?.stories === true)
               :key="option.key"
               :model-value="settings[option.key]"
               :label="option.label"
-              :hint="option.hint"
+              :hint="unavailable(option.key) ?? option.hint"
+              :disabled="!!unavailable(option.key)"
               @update:model-value="(value) => toggle(option.key, value)"
             />
           </section>
@@ -234,7 +248,12 @@ const storiesEnabled = computed(() => config.value?.features?.stories === true)
       <div class="hidden min-w-0 flex-1 flex-col items-center gap-3 overflow-hidden bg-tile px-6 pt-5 md:flex">
         <p class="text-caption font-semibold tracking-[0.04em] text-mute uppercase">Preview</p>
         <div v-if="preview.length" inert aria-hidden="true" class="w-[470px] shrink-0 [zoom:0.86]">
-          <PostGrid v-if="settings.density === 'grid'" :statuses="preview" />
+          <PostGrid
+            v-if="settings.density === 'grid'"
+            :statuses="preview"
+            :variant="fit === 'shape' ? 'masonry' : 'square'"
+            :contain="fit === 'fit'"
+          />
           <div v-else class="flex flex-col rounded-2xl bg-bg px-4" :class="postStyle === 'dock' ? 'gap-10 py-4' : ''">
             <template v-for="status in preview" :key="status.id">
               <PostCardDock v-if="postStyle === 'dock'" :status="status" :compact="settings.density === 'compact'" />

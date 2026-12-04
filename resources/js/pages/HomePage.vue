@@ -19,6 +19,7 @@ import { useFeedSettings } from '@/composables/useFeedSettings'
 import { useFollowedTags } from '@/composables/useFollowedTags'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
+import { useMediaFit } from '@/composables/useMediaFit'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { uniqueStatuses } from '@/composables/useStatus'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
@@ -38,6 +39,7 @@ const { active, postStyle } = useLayout()
 const railPosts = computed(() => postStyle.value === 'rail')
 const { feed, tag, setFeed, setTag } = useFeed()
 const { settings } = useFeedSettings()
+const { fit } = useMediaFit()
 
 const requested = typeof route.query.feed === 'string' ? FEED_QUERY[route.query.feed] : undefined
 if (requested) {
@@ -87,6 +89,7 @@ const showStories = computed(
 )
 const density = computed(() => settings.value.density)
 const compact = computed(() => density.value === 'compact')
+const gridVariant = computed(() => (fit.value === 'shape' ? 'masonry' : 'square'))
 const loading = computed(() => tagsLoading.value || (!noTags.value && !tagsFailed.value && timeline.isPending.value))
 const emptyLabel = computed(() => (activeTag.value ? `No posts with #${activeTag.value} yet.` : 'No posts yet.'))
 
@@ -131,7 +134,7 @@ useInfiniteScroll(sentinel, () => {
       :role="onTags ? 'tabpanel' : undefined"
       :aria-label="activeTag ? `#${activeTag}` : undefined"
     >
-      <PostGrid v-if="density === 'grid'" :statuses="posts" />
+      <PostGrid v-if="density === 'grid'" :statuses="posts" :variant="gridVariant" :contain="fit === 'fit'" />
       <div v-else class="flex flex-col" :class="railPosts ? '' : compact ? 'gap-10' : 'gap-16'">
         <template v-for="(status, index) in posts" :key="status.id">
           <PostCardRail v-if="railPosts" :status="status" :siblings="posts" :compact="compact" />
@@ -174,7 +177,13 @@ useInfiniteScroll(sentinel, () => {
       :aria-label="activeTag ? `#${activeTag}` : undefined"
       class="flex flex-col"
     >
-      <PostGrid v-if="density === 'grid'" :statuses="posts" class="pt-1" />
+      <PostGrid
+        v-if="density === 'grid'"
+        :statuses="posts"
+        :variant="gridVariant"
+        :contain="fit === 'fit'"
+        class="pt-1"
+      />
       <PostCardRail
         v-for="status in posts"
         v-else

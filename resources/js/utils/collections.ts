@@ -1,4 +1,5 @@
 import type { Collection, CollectionVisibility, Status } from '@/types/pixelfed'
+import { blurhashUrl } from '@/utils/blurhash'
 
 export const COLLECTIBLE_TYPES = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album']
 
@@ -10,6 +11,14 @@ export const VISIBILITY_LABELS: Record<CollectionVisibility, string> = {
 
 export function collectionCover(collection: Collection): string | null {
   return collection.thumbnail?.preview_url || collection.thumbnail?.url || null
+}
+
+export function collectionHidden(collection: Collection): boolean {
+  return collection.sensitive && !collection.is_owner
+}
+
+export function collectionVeil(collection: Collection, aspect = 1): string | null {
+  return blurhashUrl(collection.thumbnail?.blurhash, aspect)
 }
 
 export function canCollect(status: Status, viewerId: string | null | undefined): boolean {
