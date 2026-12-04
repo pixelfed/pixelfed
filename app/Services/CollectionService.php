@@ -652,6 +652,7 @@ class CollectionService
             'url' => $media['url'] ?? null,
             'preview_url' => $media['preview_url'] ?? null,
             'blurhash' => $media['blurhash'] ?? null,
+            'sensitive' => ! empty($first['sensitive']),
         ];
     }
 

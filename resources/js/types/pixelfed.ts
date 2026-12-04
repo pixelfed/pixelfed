@@ -202,6 +202,7 @@ export interface CollectionThumbnail {
   url: string | null
   preview_url: string | null
   blurhash: string | null
+  sensitive?: boolean
 }
 
 export interface Collection {

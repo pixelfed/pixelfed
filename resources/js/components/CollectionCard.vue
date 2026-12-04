@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import { useFeedSettings } from '@/composables/useFeedSettings'
 import type { Collection } from '@/types/pixelfed'
 import { collectionCover, collectionHidden, collectionVeil, VISIBILITY_LABELS } from '@/utils/collections'
 import { pluralize } from '@/utils/format'
@@ -15,8 +16,9 @@ const props = withDefaults(
   },
 )
 
+const { settings } = useFeedSettings()
 const cover = computed(() => collectionCover(props.collection))
-const blurred = computed(() => collectionHidden(props.collection))
+const blurred = computed(() => collectionHidden(props.collection, settings.value.blurSensitive))
 const veil = computed(() =>
   blurred.value ? collectionVeil(props.collection, props.variant === 'dock' ? 4 / 5 : 1) : null,
 )

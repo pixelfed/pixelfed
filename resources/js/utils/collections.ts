@@ -13,8 +13,8 @@ export function collectionCover(collection: Collection): string | null {
   return collection.thumbnail?.preview_url || collection.thumbnail?.url || null
 }
 
-export function collectionHidden(collection: Collection): boolean {
-  return collection.sensitive && !collection.is_owner
+export function collectionHidden(collection: Collection, blurSensitive = true): boolean {
+  return collection.sensitive || (blurSensitive && !!collection.thumbnail?.sensitive)
 }
 
 export function collectionVeil(collection: Collection, aspect = 1): string | null {

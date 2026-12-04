@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import CollectionThumb from '@/components/CollectionThumb.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import { useSelfCollections } from '@/composables/useCollections'
 import type { Collection } from '@/types/pixelfed'
-import { collectionCover } from '@/utils/collections'
 import { formatCount } from '@/utils/format'
 import { primaryButton, secondaryButton } from '@/utils/form'
 
@@ -66,14 +66,7 @@ function toggle(id: string) {
               class="flex min-h-16 w-full items-center gap-3 text-left disabled:opacity-40"
               @click="toggle(collection.id)"
             >
-              <span class="size-11 shrink-0 overflow-hidden rounded-lg bg-tile">
-                <img
-                  v-if="collectionCover(collection)"
-                  :src="collectionCover(collection) ?? ''"
-                  alt=""
-                  class="size-full object-cover"
-                />
-              </span>
+              <CollectionThumb :collection="collection" />
               <span class="flex min-w-0 flex-1 flex-col">
                 <span class="truncate text-[15px] font-semibold">{{ collection.title || 'Untitled' }}</span>
                 <span class="text-caption text-mute">
