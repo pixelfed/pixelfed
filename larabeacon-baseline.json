@@ -2,18 +2,6 @@
     "schema_version": 1,
     "entries": [
         {
-            "fingerprint": "7423c5521f1a1902700120e1a27590aec10b28a918236132783c8882a596d12e",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeadCodeAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV2Controller.php",
-                "lineNumber": 550,
-                "details": "Method App\\Http\\Controllers\\Api\\ApiV2Controller::getDescendantsCursorPaginated() is unused.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "7541973fb99b47891b4836e1ae845cc176ee819c576ddb4cfb70d74489b9716a",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeadCodeAnalyzer",
             "location": {
@@ -103,30 +91,6 @@
             "location": {
                 "path": "app/Jobs/VideoPipeline/VideoOptimize.php",
                 "lineNumber": 55,
-                "details": "Unreachable statement - code above always terminates.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "aaaf18b37a5ded901a468e33a128845b4a2ac810dbade0a64943219ac820b0ae",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeadCodeAnalyzer",
-            "location": {
-                "path": "app/Util/ActivityPub/Helpers.php",
-                "lineNumber": 1418,
-                "details": "Unreachable statement - code above always terminates.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "b99678bf90ae27536aa774c2b1c1e389ac47d070b1b62d8f82167bd8d584de63",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\DeadCodeAnalyzer",
-            "location": {
-                "path": "config/app.php",
-                "lineNumber": 173,
                 "details": "Unreachable statement - code above always terminates.",
                 "evidenceKey": null
             },
@@ -6248,30 +6212,6 @@
                 "path": "app/Http/Resources/AdminUser.php",
                 "lineNumber": 45,
                 "details": "Access to an undefined property App\\Http\\Resources\\AdminUser::$2fa_enabled.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "df505d1d7f66e89f6d4fa62e130a7b7edc991430aea18c61654d0e6f5213d9a5",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidReturnTypeAnalyzer",
-            "location": {
-                "path": "app/Services/AccountDeleteFederationService.php",
-                "lineNumber": 140,
-                "details": "Method App\\Services\\AccountDeleteFederationService::audience() should return Illuminate\\Support\\Collection<int, string> but returns Illuminate\\Support\\Collection<int, non-empty-string>.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "a1789571140944069ccd4275e58ca8ad5990c0d2a34d599e7204396b85281785",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidReturnTypeAnalyzer",
-            "location": {
-                "path": "app/Util/Lexer/Classifier.php",
-                "lineNumber": 89,
-                "details": "Method App\\Util\\Lexer\\Classifier::guess() should return Illuminate\\Support\\Collection<string, string> but returns Illuminate\\Support\\Collection<string, non-empty-string>.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",

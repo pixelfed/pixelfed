@@ -80,7 +80,7 @@ class Classifier
     }
 
     /**
-     * @return Collection<string, string>
+     * @return Collection<string, non-empty-string>
      */
     public function guess(string $statement): Collection
     {

@@ -1414,8 +1414,6 @@ class Helpers
                 ->pluck('id')
                 ->first();
         }
-
-        return null;
     }
 
     /**
