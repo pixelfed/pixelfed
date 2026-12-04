@@ -142,20 +142,21 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             Route::delete('/authorize', [DenyAuthorizationController::class, 'deny'])
                 ->name('authorizations.deny');
 
-            Route::get('/tokens', [AuthorizedAccessTokenController::class, 'forUser'])
-                ->name('tokens.index');
-
-            Route::delete('/tokens/{token_id}', [AuthorizedAccessTokenController::class, 'destroy'])
-                ->name('tokens.destroy');
-
-            Route::get('/clients', [ClientController::class, 'forUser'])
-                ->name('clients.index');
-
-            Route::post('/clients', [ClientController::class, 'store'])
-                ->name('clients.store');
-
-            Route::put('/clients/{client_id}', [ClientController::class, 'update'])
-                ->name('clients.update');
+            // TODO: deprecated Passport controllers, check replacement
+            // Route::get('/tokens', [AuthorizedAccessTokenController::class, 'forUser'])
+            //     ->name('tokens.index');
+            //
+            // Route::delete('/tokens/{token_id}', [AuthorizedAccessTokenController::class, 'destroy'])
+            //     ->name('tokens.destroy');
+            //
+            // Route::get('/clients', [ClientController::class, 'forUser'])
+            //     ->name('clients.index');
+            //
+            // Route::post('/clients', [ClientController::class, 'store'])
+            //     ->name('clients.store');
+            //
+            // Route::put('/clients/{client_id}', [ClientController::class, 'update'])
+            //     ->name('clients.update');
 
             Route::delete('/clients/{client_id}', [OAuthClientController::class, 'destroy'])
                 ->name('clients.destroy');

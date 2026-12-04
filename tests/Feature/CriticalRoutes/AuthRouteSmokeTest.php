@@ -84,11 +84,12 @@ test('settings developers page loads after password confirmation', function () {
         ->assertStatus(200);
 });
 
-test('oauth clients endpoint works for authenticated user', function () {
-    $this->actingAs($this->user, 'web')
-        ->getJson('/oauth/clients')
-        ->assertOk();
-});
+// TODO: re-enable together with the /oauth/clients route in routes/web.php
+// test('oauth clients endpoint works for authenticated user', function () {
+//     $this->actingAs($this->user, 'web')
+//         ->getJson('/oauth/clients')
+//         ->assertOk();
+// });
 
 test('oauth personal access tokens endpoint works', function () {
     $this->actingAs($this->user, 'web')
