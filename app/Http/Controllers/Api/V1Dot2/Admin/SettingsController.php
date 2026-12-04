@@ -11,6 +11,7 @@ use App\Services\FilesystemService;
 use App\Services\Internal\BeagleService;
 use App\Services\LandingContentService;
 use App\Services\LandingLayoutService;
+use App\Services\Media\CameraDetails;
 use App\Util\Site\Config;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -99,6 +100,7 @@ class SettingsController extends AdminApiController
             'media.media_types.*' => ['string', Rule::in(self::MEDIA_TYPES)],
             'media.image_quality' => 'sometimes|integer|min:1|max:100',
             'media.optimize_image' => 'sometimes|boolean',
+            'media.camera_details' => ['sometimes', 'string', Rule::in(CameraDetails::MODES)],
             'media.optimize_video' => 'sometimes|boolean',
             'media.post_embeds' => 'sometimes|boolean',
             'media.profile_embeds' => 'sometimes|boolean',
@@ -374,6 +376,7 @@ class SettingsController extends AdminApiController
             'max_altext_length' => ['pixelfed.max_altext_length', 'int'],
             'image_quality' => ['pixelfed.image_quality', 'int'],
             'optimize_image' => ['pixelfed.optimize_image', 'bool'],
+            'camera_details' => ['media.camera_details', 'string'],
             'optimize_video' => ['pixelfed.optimize_video', 'bool'],
             'post_embeds' => ['instance.embed.post', 'bool'],
             'profile_embeds' => ['instance.embed.profile', 'bool'],
@@ -585,6 +588,7 @@ class SettingsController extends AdminApiController
                 'media_types' => array_values(array_intersect(self::MEDIA_TYPES, $types)),
                 'image_quality' => (int) config_cache('pixelfed.image_quality'),
                 'optimize_image' => (bool) config_cache('pixelfed.optimize_image'),
+                'camera_details' => CameraDetails::mode(),
                 'optimize_video' => (bool) config_cache('pixelfed.optimize_video'),
                 'post_embeds' => (bool) config_cache('instance.embed.post'),
                 'profile_embeds' => (bool) config_cache('instance.embed.profile'),

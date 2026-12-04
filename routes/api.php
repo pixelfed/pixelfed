@@ -55,6 +55,7 @@ use App\Http\Controllers\Api\V1Dot2\Groups\GroupNotificationsController as Group
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupPostsController as GroupPostsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupReportsController as GroupReportsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupsController as GroupsV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\MediaCameraController;
 use App\Http\Controllers\Api\V1Dot2\NewsroomController as NewsroomPublicController;
 use App\Http\Controllers\Api\V1Dot2\PlaceController as PlaceApiController;
 use App\Http\Controllers\Api\V1Dot2\PortfolioController as PortfolioApiController;
@@ -441,6 +442,12 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('accounts/popular', [ApiV1Controller::class, 'discoverAccountsPopularV2'])->middleware($middleware);
             Route::get('posts/trending/text', [TrendingV1Dot2Controller::class, 'text'])->middleware($middleware);
+        });
+
+        Route::prefix('media')->middleware($middleware)->group(function () {
+            Route::get('camera', [MediaCameraController::class, 'index']);
+            Route::put('camera', [MediaCameraController::class, 'visibility'])->middleware('throttle:120,10');
+            Route::put('{id}/camera', [MediaCameraController::class, 'update'])->whereNumber('id')->middleware('throttle:120,10');
         });
 
         Route::prefix('places')->group(function () use ($middleware) {

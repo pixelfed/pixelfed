@@ -183,6 +183,7 @@ class ConfigCacheService
 
                     'pixelfed.optimize_image',
                     'pixelfed.optimize_video',
+                    'media.camera_details',
                     'pixelfed.max_collection_length',
                     'media.delete_local_after_cloud',
                     'instance.user_filters.max_user_blocks',

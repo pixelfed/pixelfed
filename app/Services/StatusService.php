@@ -95,6 +95,8 @@ class StatusService
             unset($res['_pid']);
         }
 
+        $res = CameraService::apply($res, $mastodonMode !== true);
+
         // Legacy _pe clients that don't resolve `reblog` would render a boost
         // as an empty card, so lift the shared content up. Never touch
         // `account`: the top-level account is always the booster.
@@ -357,6 +359,7 @@ class StatusService
         }
 
         Cache::forget(self::key($id, false));
+        CameraService::forget($id);
 
         return Cache::forget(self::key($id));
     }

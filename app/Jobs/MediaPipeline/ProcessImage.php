@@ -5,6 +5,7 @@ namespace App\Jobs\MediaPipeline;
 use App\Models\Media;
 use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\ContentCredentials\ManifestSummary;
+use App\Services\Media\CameraDetails;
 use App\Services\Media\ImageProcessor;
 use App\Services\Media\ProcessedImage;
 use App\Services\StatusService;
@@ -33,34 +34,6 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
         'image/webp',
         'image/avif',
         'image/heic',
-    ];
-
-    public const array EXIF_KEYS = [
-        'FileName',
-        'FileSize',
-        'FileType',
-        'Make',
-        'Model',
-        'MimeType',
-        'ColorSpace',
-        'ExifVersion',
-        'Orientation',
-        'UserComment',
-        'XResolution',
-        'YResolution',
-        'FileDateTime',
-        'SectionsFound',
-        'ExifImageWidth',
-        'ResolutionUnit',
-        'ExifImageLength',
-        'FlashPixVersion',
-        'Exif_IFD_Pointer',
-        'YCbCrPositioning',
-        'ComponentsConfiguration',
-        'ExposureTime',
-        'FNumber',
-        'ISOSpeedRatings',
-        'ShutterSpeedValue',
     ];
 
     public $tries = 3;
@@ -192,8 +165,8 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
             $media->height = $processed->height;
             $media->orientation = $processed->orientation;
 
-            if (config('media.exif.database', false) == true) {
-                $media->metadata = $this->exifMetadata($path) ?? $media->metadata;
+            if (CameraDetails::enabled() && ($camera = CameraDetails::fromFile($path)) !== null) {
+                $media->metadata = CameraDetails::withSource(Media::query()->whereKey($media->id)->value('metadata'), $camera);
             }
         }
 
@@ -338,25 +311,5 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
         Cache::forget('status:transformer:media:attachments:'.$media->status_id);
         Cache::forget('status:thumb:'.$media->status_id);
         StatusService::del($media->status_id);
-    }
-
-    protected function exifMetadata(string $path): ?string
-    {
-        if (! function_exists('exif_read_data')) {
-            return null;
-        }
-
-        $exif = @exif_read_data($path);
-
-        if (! is_array($exif)) {
-            return null;
-        }
-
-        $metadata = json_encode(
-            array_intersect_key($exif, array_flip(self::EXIF_KEYS)),
-            JSON_INVALID_UTF8_SUBSTITUTE
-        );
-
-        return $metadata === false ? null : $metadata;
     }
 }
