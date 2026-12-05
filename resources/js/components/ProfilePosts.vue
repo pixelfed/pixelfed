@@ -78,5 +78,6 @@ const featureId = computed(() => (feature.value ? props.pinned[0] : null))
     :columns="columns"
     :spacing="display.spacing"
     :corners="display.corners"
+    visibility
   />
 </template>

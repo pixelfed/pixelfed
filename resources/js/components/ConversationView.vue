@@ -11,6 +11,7 @@ import IconButton from '@/components/IconButton.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
+import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { provideCommentThreads } from '@/composables/useCommentThreads'
 import { useReactionsModal } from '@/composables/useReactions'
 import { useReplyForm } from '@/composables/useReplyForm'
@@ -163,6 +164,7 @@ async function copyLink() {
         </button>
       </template>
       <EditedLabel :status="status" />
+      <VisibilityLabel :status="status" />
     </p>
 
     <div class="mt-3 border-y border-line">

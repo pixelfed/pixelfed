@@ -8,6 +8,7 @@ import CommentMenu from '@/components/CommentMenu.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
 import PostLink from '@/components/PostLink.vue'
 import RichText from '@/components/RichText.vue'
+import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { useCommentThreads } from '@/composables/useCommentThreads'
 import { motionReduced } from '@/composables/useMotion'
 import { usePostModal } from '@/composables/usePostModal'
@@ -155,6 +156,7 @@ function jumpToParent(event: MouseEvent) {
           <PostLink :status="comment" class="underline-offset-2 hover:underline">
             <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
           </PostLink>
+          <VisibilityLabel :status="comment" variant="inline" :separator="false" />
           <button
             v-if="comment.favourites_count > 0"
             type="button"

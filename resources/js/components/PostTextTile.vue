@@ -2,6 +2,7 @@
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import type { Account } from '@/types/pixelfed'
+import type { IconName } from '@/utils/ionicons'
 
 withDefaults(
   defineProps<{
@@ -9,10 +10,12 @@ withDefaults(
     warning?: string | null
     account: Account
     pinned?: boolean
+    limited?: { icon: IconName; label: string } | null
   }>(),
   {
     warning: null,
     pinned: false,
+    limited: null,
   },
 )
 </script>
@@ -34,6 +37,15 @@ withDefaults(
       <span class="truncate">{{ account.acct }}</span>
       <AppIcon v-if="pinned" name="pin" :size="14" class="ml-auto shrink-0" />
       <span v-if="pinned" class="sr-only">Pinned</span>
+      <span
+        v-if="limited && !pinned"
+        class="ml-auto flex shrink-0 items-center"
+        :title="limited.label"
+        data-visibility-badge
+      >
+        <AppIcon :name="limited.icon" :size="14" />
+        <span class="sr-only">{{ limited.label }}</span>
+      </span>
     </span>
   </span>
 </template>

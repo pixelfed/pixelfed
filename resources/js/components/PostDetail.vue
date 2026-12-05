@@ -12,6 +12,7 @@ import LikesLine from '@/components/LikesLine.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
+import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { useInlineCamera } from '@/composables/useCameraView'
 import { provideCommentThreads } from '@/composables/useCommentThreads'
 import { useReplyForm } from '@/composables/useReplyForm'
@@ -125,6 +126,7 @@ defineExpose({ focusComposer })
         <p class="mt-1 flex flex-wrap items-center gap-1.5 text-micro text-mute uppercase">
           <time :datetime="status.created_at">{{ timeAgo(status.created_at, 'long') }}</time>
           <EditedLabel :status="status" />
+          <VisibilityLabel :status="status" />
         </p>
         <CameraInline v-if="camera" :camera="camera" class="mt-2.5" />
       </div>

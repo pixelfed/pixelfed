@@ -11,6 +11,7 @@ import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
 import SharedBy from '@/components/SharedBy.vue'
+import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { useInlineCamera } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { usePostModal } from '@/composables/usePostModal'
@@ -119,6 +120,7 @@ const { photo, camera } = useInlineCamera(post)
         <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'long') }}</time>
       </PostLink>
       <EditedLabel :status="post" />
+      <VisibilityLabel :status="post" />
     </p>
   </article>
 </template>

@@ -4,12 +4,14 @@ import AppIcon from '@/components/AppIcon.vue'
 import PostGridTile from '@/components/PostGridTile.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
+import VisibilityBadge from '@/components/VisibilityBadge.vue'
 import { cornerClass, useFeedSettings, type CornerSurface, type FeedCorners } from '@/composables/useFeedSettings'
 import type { ProfileSpacing, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import type { Tile } from '@/utils/gridTiles'
 import { feedAspect, isVideo, masonryAspect } from '@/utils/media'
 import { contentWarning, plainText } from '@/utils/statuses'
+import { visibilityMeta } from '@/utils/visibility'
 
 const props = withDefaults(
   defineProps<{
@@ -24,6 +26,7 @@ const props = withDefaults(
     portrait?: boolean
     spacing?: ProfileSpacing
     corners?: FeedCorners
+    visibility?: boolean
   }>(),
   {
     variant: 'square',
@@ -36,6 +39,7 @@ const props = withDefaults(
     portrait: false,
     spacing: undefined,
     corners: undefined,
+    visibility: false,
   },
 )
 
@@ -150,6 +154,7 @@ const stacks = computed(() => {
         :warning="tile.warning"
         :account="tile.account"
         :pinned="tile.pinned"
+        :limited="visibility ? visibilityMeta(tile.item.reblog ?? tile.item) : null"
       />
       <template v-else-if="!tile.hidden">
         <img
@@ -179,6 +184,7 @@ const stacks = computed(() => {
           <span class="sr-only">Sensitive content</span>
         </span>
       </template>
+      <VisibilityBadge v-if="visibility && tile.kind === 'media' && !tile.pinned" :status="tile.item" />
       <span v-if="tile.kind === 'media' && tile.pinned" class="absolute top-2.5 left-2.5 text-white drop-shadow">
         <AppIcon name="pin" :size="18" />
         <span class="sr-only">Pinned</span>
@@ -198,6 +204,7 @@ const stacks = computed(() => {
         :tile="masonryFeature"
         :siblings="statuses"
         :aspect="featureAspect"
+        :visibility="visibility"
         :class="tileCorner('masonry')"
         data-feature
       />
@@ -209,6 +216,7 @@ const stacks = computed(() => {
             :tile="tile"
             :siblings="statuses"
             :aspect="tile.aspect"
+            :visibility="visibility"
             :class="tileCorner('masonry')"
           />
         </div>
@@ -222,6 +230,7 @@ const stacks = computed(() => {
           :tile="tile"
           :siblings="statuses"
           :aspect="tile.aspect"
+          :visibility="visibility"
           :class="tileCorner('masonry')"
         />
       </div>

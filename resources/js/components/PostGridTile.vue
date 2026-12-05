@@ -2,14 +2,22 @@
 import AppIcon from '@/components/AppIcon.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
+import VisibilityBadge from '@/components/VisibilityBadge.vue'
 import type { Status } from '@/types/pixelfed'
 import type { Tile } from '@/utils/gridTiles'
+import { visibilityMeta } from '@/utils/visibility'
 
-defineProps<{
-  tile: Tile
-  siblings: Status[]
-  aspect: number
-}>()
+withDefaults(
+  defineProps<{
+    tile: Tile
+    siblings: Status[]
+    aspect: number
+    visibility?: boolean
+  }>(),
+  {
+    visibility: false,
+  },
+)
 </script>
 
 <template>
@@ -26,6 +34,7 @@ defineProps<{
       :warning="tile.warning"
       :account="tile.account"
       :pinned="tile.pinned"
+      :limited="visibility ? visibilityMeta(tile.item.reblog ?? tile.item) : null"
     />
     <img
       v-else-if="!tile.hidden"
@@ -44,6 +53,7 @@ defineProps<{
         <span class="sr-only">Sensitive content</span>
       </span>
     </template>
+    <VisibilityBadge v-if="visibility && tile.kind === 'media' && !tile.pinned" :status="tile.item" />
     <span v-if="tile.kind === 'media' && tile.pinned" class="absolute top-2.5 left-2.5 text-white drop-shadow">
       <AppIcon name="pin" :size="18" />
       <span class="sr-only">Pinned</span>

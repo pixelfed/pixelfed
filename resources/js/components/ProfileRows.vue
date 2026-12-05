@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import PostLink from '@/components/PostLink.vue'
+import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { cornerClass, useFeedSettings, type FeedCorners } from '@/composables/useFeedSettings'
 import type { Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
@@ -107,6 +108,7 @@ const rows = computed(() =>
         <span>{{ row.date }}</span>
         <span aria-hidden="true">·</span>
         <span>{{ formatCount(row.likes) }} {{ row.likes === 1 ? 'like' : 'likes' }}</span>
+        <VisibilityLabel :status="row.item.reblog ?? row.item" />
       </p>
     </article>
   </div>
