@@ -19,6 +19,7 @@ use App\Services\FollowerService;
 use App\Services\LikeService;
 use App\Services\ProfileDisplayService;
 use App\Services\ReblogService;
+use App\Services\RemoteCollectionService;
 use App\Services\StatusService;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Http\JsonResponse;
@@ -65,8 +66,10 @@ class CollectionsController extends Controller
         }
 
         $page = $query->orderByDesc('id')->cursorPaginate($this->limit($request));
+        $owner = empty($account['local']) && ! $request->filled('cursor') ? Profile::query()->find($ownerId) : null;
+        $syncing = $owner ? RemoteCollectionService::refreshActorIfStale($owner, 'list', $user) : false;
 
-        return $this->paginated($page, $pid);
+        return $this->paginated($page, $pid, $syncing ? ['syncing' => true] : []);
     }
 
     public function store(Request $request): JsonResponse
@@ -118,7 +121,25 @@ class CollectionsController extends Controller
         $res = CollectionService::toApi($collection, $user ? (int) $user->profile_id : null);
         abort_if(! $res, 404, 'Record not found');
 
+        if ($collection->isRemote()) {
+            $res['sync'] = RemoteCollectionService::refreshIfStale($collection, $user);
+        }
+
         return response()->json($res);
+    }
+
+    public function sync(Request $request, $id): JsonResponse
+    {
+        $user = $this->optionalViewer($request);
+        $collection = $this->findViewable($id, $user);
+
+        abort_unless($collection->isRemote(), 404, 'Record not found');
+
+        return response()->json([
+            ...RemoteCollectionService::syncState($collection),
+            'post_count' => CollectionItem::whereCollectionId($collection->id)->count(),
+            'total_items' => $collection->total_items,
+        ]);
     }
 
     public function update(Request $request, $id): JsonResponse
@@ -600,13 +621,17 @@ class CollectionsController extends Controller
         return (int) $request->input('limit', 20);
     }
 
-    protected function paginated(CursorPaginator $page, ?int $viewerId): JsonResponse
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    protected function paginated(CursorPaginator $page, ?int $viewerId, array $meta = []): JsonResponse
     {
         return response()->json([
             'data' => CollectionService::toApiMany($page->items(), $viewerId),
             'meta' => [
                 'next_cursor' => $page->nextCursor()?->encode(),
                 'prev_cursor' => $page->previousCursor()?->encode(),
+                ...$meta,
             ],
         ]);
     }

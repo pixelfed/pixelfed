@@ -40,8 +40,9 @@ class SearchController extends Controller
         $query = trim((string) $request->input('q'));
         $type = $request->input('type');
         $withCollections = $type === null || $type === 'collections';
+        $isLink = (bool) preg_match('#^https?://#i', $query);
 
-        if (preg_match('#^https?://#i', $query)) {
+        if ($isLink) {
             $linked = CollectionSearchService::resolveLink($query, $user);
 
             if ($linked) {
@@ -59,7 +60,12 @@ class SearchController extends Controller
             }
         }
 
-        if ($withCollections) {
+        if ($withCollections && $isLink) {
+            $remote = $request->boolean('resolve') && $res['accounts'] === [] && $res['statuses'] === []
+                ? CollectionSearchService::resolveRemoteLink($query, $user)
+                : null;
+            $res['collections'] = $remote ? [$remote] : [];
+        } elseif ($withCollections) {
             $res['collections'] = CollectionSearchService::search(
                 $query,
                 (int) $user->profile_id,

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\HasSnowflakePrimary;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -14,6 +15,15 @@ use Illuminate\Support\Carbon;
  * @property int $is_nsfw
  * @property string $visibility
  * @property string|null $sort
+ * @property string|null $uri
+ * @property string|null $remote_url
+ * @property int|null $total_items
+ * @property string|null $remote_updated
+ * @property string|null $remote_hash
+ * @property string|null $remote_etag
+ * @property CarbonInterface|null $last_fetched_at
+ * @property CarbonInterface|null $last_viewed_at
+ * @property CarbonInterface|null $fetch_failed_at
  * @property string|null $published_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -68,6 +78,21 @@ class Collection extends Model
 
     public $dates = ['published_at'];
 
+    protected function casts(): array
+    {
+        return [
+            'last_fetched_at' => 'datetime',
+            'last_viewed_at' => 'datetime',
+            'fetch_failed_at' => 'datetime',
+            'total_items' => 'integer',
+        ];
+    }
+
+    public function isRemote(): bool
+    {
+        return $this->uri !== null;
+    }
+
     public function profile()
     {
         return $this->belongsTo(Profile::class);
@@ -93,6 +118,11 @@ class Collection extends Model
     public function removals()
     {
         return $this->hasMany(CollectionItemRemoval::class);
+    }
+
+    public function remoteItems()
+    {
+        return $this->hasMany(RemoteCollectionItem::class);
     }
 
     public function url()

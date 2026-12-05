@@ -512,6 +512,10 @@ class CollectionService
             return false;
         }
 
+        if ($collection->uri !== null && in_array(self::accountDomain($owner), array_map('strtolower', InstanceService::getBannedDomains() ?? []), true)) {
+            return false;
+        }
+
         if ($viewer && self::blocks($ownerId, (int) $viewer->profile_id)) {
             return false;
         }
@@ -599,6 +603,10 @@ class CollectionService
             'max_posts' => self::maxItems(),
             'thumbnail' => self::thumbnail($collection),
             'url' => $collection->url(),
+            'remote' => $collection->uri !== null,
+            'remote_url' => $collection->uri !== null ? ($collection->remote_url ?: $collection->uri) : null,
+            'domain' => $collection->uri !== null ? parse_url($collection->uri, PHP_URL_HOST) : null,
+            'total_items' => $collection->uri !== null ? $collection->total_items : null,
             'is_owner' => $isOwner,
             'pinned' => $isOwner && in_array((string) $collection->id, ProfileDisplayService::forProfile((int) $collection->profile_id)['pinned_collections'], true),
             'account' => $account,

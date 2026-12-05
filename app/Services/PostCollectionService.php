@@ -5,7 +5,8 @@ namespace App\Services;
 use App\Models\Collection;
 use App\Models\CollectionItem;
 use App\Models\Profile;
-use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -241,12 +242,37 @@ class PostCollectionService
     /**
      * @param  array<string, mixed>  $document
      */
-    public static function response(array $document): JsonResponse
+    public static function response(array $document, ?Request $request = null): Response
     {
-        return response()->json($document, 200, [
+        $body = (string) json_encode($document, JSON_UNESCAPED_SLASHES);
+        $etag = '"'.hash('xxh128', $body).'"';
+
+        if ($request && self::etagMatches($request->header('If-None-Match'), $etag)) {
+            return response('', 304, ['ETag' => $etag, 'Vary' => 'Accept']);
+        }
+
+        return response($body, 200, [
             'Content-Type' => 'application/activity+json',
             'Vary' => 'Accept',
-        ], JSON_UNESCAPED_SLASHES);
+            'ETag' => $etag,
+        ]);
+    }
+
+    public static function etagMatches(mixed $header, string $etag): bool
+    {
+        if (! is_string($header) || $header === '') {
+            return false;
+        }
+
+        foreach (explode(',', $header) as $candidate) {
+            $candidate = trim($candidate);
+
+            if ($candidate === '*' || preg_replace('#^W/#', '', $candidate) === $etag) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function pageNumber(mixed $value): ?int

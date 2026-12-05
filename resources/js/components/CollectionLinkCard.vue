@@ -26,6 +26,9 @@ const meta = computed(
   () => `${props.collection.account.acct} · ${pluralize(props.collection.post_count, 'post', 'posts')}`,
 )
 const server = computed(() => {
+  if (props.collection.domain) {
+    return props.collection.domain
+  }
   try {
     return new URL(props.collection.url).host
   } catch {

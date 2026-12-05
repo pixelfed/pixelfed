@@ -29,6 +29,7 @@ use App\Services\InstanceService;
 use App\Services\Media\ExifData;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
+use App\Services\RemoteCollectionService;
 use App\Services\SanitizeService;
 use App\Services\UserFilterService;
 use App\Services\WebfingerService;
@@ -2482,6 +2483,7 @@ class Helpers
         }
 
         ActorKeyService::syncRemote($profile, $res);
+        RemoteCollectionService::linkActor($profile, $res);
 
         self::handleProfileAvatar($profile);
 

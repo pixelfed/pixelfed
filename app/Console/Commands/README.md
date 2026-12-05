@@ -95,6 +95,7 @@ These are primarily invoked by the scheduler (see `bootstrap/app.php`) rather th
 | ------------------------------------------ | ------------------------------------------------------- |
 | `app:account-post-count-stat-update`       | Update post counts from recent activity.                |
 | `app:cleanup-expired-app-registrations`    | Delete app registrations older than 90 days.            |
+| `app:collections-prune-remote`             | Remove remote collections nobody opened in 90 days (`--days`), or whose owner or server is gone. |
 | `federation:block-sync-reconcile`          | FEP-070c: reconcile blocks received from peers.         |
 | `gc:sessions`                              | Garbage-collect database sessions.                      |
 | `gc:failedjobs`                            | Delete failed jobs older than one month.                |

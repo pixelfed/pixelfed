@@ -151,6 +151,7 @@ export interface ProfilePage {
   can_view_posts: boolean
   pinned: Status[]
   pinned_collections?: PinnedCollection[]
+  pinned_collections_syncing?: boolean
   posts: Status[]
   banner: ProfileBannerPhoto[]
   relationship: Relationship | null
@@ -227,6 +228,18 @@ export interface CollectionThumbnail {
   sensitive?: boolean
 }
 
+export type CollectionSyncState = 'idle' | 'checking' | 'updated' | 'unchanged' | 'failed' | 'filling'
+
+export interface CollectionSync {
+  state: CollectionSyncState
+  new_posts: number
+  resolved: number
+  total: number
+  synced_at: string | null
+  post_count?: number
+  total_items?: number | null
+}
+
 export interface Collection {
   id: string
   title: string | null
@@ -238,6 +251,11 @@ export interface Collection {
   max_posts: number
   thumbnail: CollectionThumbnail | null
   url: string
+  remote?: boolean
+  remote_url?: string | null
+  domain?: string | null
+  total_items?: number | null
+  sync?: CollectionSync | null
   is_owner: boolean
   pinned?: boolean
   account: Account

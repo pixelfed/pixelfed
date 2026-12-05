@@ -26,6 +26,7 @@ use App\Models\UserFilter;
 use App\Services\AccountService;
 use App\Services\ActorKeyService;
 use App\Services\DirectMessageService;
+use App\Services\RemoteCollectionService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -73,6 +74,7 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
         $profile->save();
 
         AccountService::del($pid);
+        RemoteCollectionService::purgeForProfile($pid);
 
         // Delete statuses. chunkById, not chunk: RemoteStatusDelete
         // soft-deletes the rows it is handed, so OFFSET paging would skip rows

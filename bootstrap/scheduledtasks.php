@@ -25,6 +25,7 @@ $schedule->command('gc:passwordreset')->dailyAt('09:41')->onOneServer();
 $schedule->command('gc:sessions')->twiceDaily(13, 23)->onOneServer();
 $schedule->command('storage:maintenance')->dailyAt('04:15')->onOneServer();
 $schedule->command('app:weekly-instance-scan')->weeklyOn(2, '4:20')->onOneServer();
+$schedule->command('app:collections-prune-remote')->weeklyOn(4, '4:35')->onOneServer()->withoutOverlapping(720);
 $schedule->command('app:cleanup-expired-app-registrations')->dailyAt(1)->onOneServer();
 $schedule->command('passport:purge')->everyFourHours(20)->onOneServer();
 $schedule->job(new OauthAppStats, 'low')->dailyAt('02:35')->onOneServer();

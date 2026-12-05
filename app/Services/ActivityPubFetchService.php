@@ -34,6 +34,10 @@ class ActivityPubFetchService
      */
     private static ?bool $lastFailureTransient = null;
 
+    private static ?string $lastEtag = null;
+
+    private static bool $lastNotModified = false;
+
     /**
      * True when the fetch that just returned nothing failed in a way that
      * is likely to work if tried again later. Only meaningful right after
@@ -94,9 +98,32 @@ class ActivityPubFetchService
         return Helpers::validateUrl($url);
     }
 
-    public static function fetchRequest($url, $returnJsonFormat = false)
+    /**
+     * Fetch with If-None-Match. Returns the body, or null when it failed or
+     * the remote answered 304 (check notModified()).
+     */
+    public static function getConditional(string $url, ?string $etag = null): ?string
+    {
+        $body = self::fetchRequest($url, false, $etag ? ['If-None-Match' => $etag] : []);
+
+        return is_string($body) ? $body : null;
+    }
+
+    public static function lastEtag(): ?string
+    {
+        return self::$lastEtag;
+    }
+
+    public static function notModified(): bool
+    {
+        return self::$lastNotModified;
+    }
+
+    public static function fetchRequest($url, $returnJsonFormat = false, array $extraHeaders = [])
     {
         self::$lastFailureTransient = null;
+        self::$lastEtag = null;
+        self::$lastNotModified = false;
 
         $currentUrl = $url;
 
@@ -127,7 +154,7 @@ class ActivityPubFetchService
 
             for ($attempt = 0; $attempt < 2; $attempt++) {
                 try {
-                    $res = self::send($currentUrl, $host, $port, $ips, self::signedHeaders($currentUrl, $format));
+                    $res = self::send($currentUrl, $host, $port, $ips, [...self::signedHeaders($currentUrl, $format), ...$extraHeaders]);
                 } catch (RequestException $e) {
                     $fallback = $attempt === 0 ? SignatureNegotiator::fallback($format, $e->response->status()) : null;
 
@@ -177,6 +204,12 @@ class ActivityPubFetchService
                 continue;
             }
 
+            if ($res->status() === 304 && $extraHeaders !== []) {
+                self::$lastNotModified = true;
+
+                return null;
+            }
+
             if (! $res->ok()) {
                 return self::failed(self::isTransientStatus($res->status()));
             }
@@ -186,6 +219,8 @@ class ActivityPubFetchService
             }
 
             $body = $res->body();
+            $etag = $res->header('ETag');
+            self::$lastEtag = is_string($etag) && $etag !== '' && strlen($etag) <= 255 ? $etag : null;
 
             if (
                 $body === '' ||

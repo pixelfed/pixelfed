@@ -12,7 +12,6 @@ use App\Services\PostCollectionService;
 use App\Services\StatusService;
 use App\Services\WebUiMeta;
 use App\Services\WebUiUrls;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -28,7 +27,7 @@ class CollectionController extends Controller
         return redirect($url.'?tab=collections&create=1');
     }
 
-    public function show(Request $request, $id): Response|JsonResponse
+    public function show(Request $request, $id): Response
     {
         $collection = is_numeric($id) ? Collection::query()->find($id) : null;
 
@@ -41,7 +40,7 @@ class CollectionController extends Controller
                 abort(404);
             }
 
-            return PostCollectionService::response($document);
+            return PostCollectionService::response($document, $request);
         }
 
         $public = $collection && CollectionService::canView($collection, null) ? CollectionService::toApi($collection) : null;

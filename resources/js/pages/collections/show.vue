@@ -10,6 +10,7 @@ import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import PostGrid from '@/components/PostGrid.vue'
 import PostGridSkeleton from '@/components/PostGridSkeleton.vue'
+import RemoteSyncChip from '@/components/RemoteSyncChip.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import {
   useCollection,
@@ -20,6 +21,7 @@ import {
 import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
+import { useRemoteSync } from '@/composables/useRemoteSync'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { CollectionSort, Status } from '@/types/pixelfed'
@@ -76,6 +78,32 @@ const notFound = computed(
   () => isAxiosError(collection.error.value) && [403, 404].includes(collection.error.value.response?.status ?? 0),
 )
 const owner = computed(() => data.value?.account)
+const remote = computed(() => !!data.value?.remote)
+const domain = computed(() => data.value?.domain ?? '')
+const sync = useRemoteSync(() => props.id)
+const syncState = computed(() => sync.state.value)
+const capped = computed(() => {
+  const value = data.value
+  return (
+    !!value?.remote &&
+    value.total_items != null &&
+    value.total_items > sync.total.value &&
+    syncState.value !== 'filling' &&
+    posts.value.length > 0 &&
+    !items.hasNextPage.value
+  )
+})
+const fetchingRemote = computed(() => remote.value && (syncState.value === 'filling' || syncState.value === 'checking'))
+
+watch(
+  () => [props.id, !!data.value] as const,
+  ([id, loaded], previous) => {
+    if (loaded && (!previous || previous[0] !== id || !previous[1])) {
+      sync.start(data.value?.sync)
+    }
+  },
+  { immediate: true },
+)
 
 useDocumentTitle(() => {
   if (notFound.value) {
@@ -224,17 +252,39 @@ const softPill =
         <Avatar :src="owner.avatar" :name="owner.acct" :size="28" />
         <span class="font-semibold">{{ owner.acct }}</span>
       </RouterLink>
+      <span v-if="remote" data-remote-from class="flex items-center gap-1.5 text-caption text-mute">
+        <AppIcon name="earth-outline" :size="14" />
+        Collection from {{ domain }}
+      </span>
       <span v-if="badge" class="rounded-full bg-tile px-3 py-1 text-caption font-semibold">{{ badge }}</span>
       <h1 class="max-w-full font-display text-display wrap-anywhere">{{ data.title || 'Untitled' }}</h1>
       <p v-if="data.description" class="max-w-[min(46ch,100%)] text-body-lg text-pretty wrap-anywhere text-ink-soft">
         {{ data.description }}
       </p>
       <p class="text-small text-mute">{{ meta }}</p>
+      <RemoteSyncChip
+        v-if="remote"
+        :state="syncState"
+        :domain="domain"
+        :resolved="sync.resolved.value"
+        :total="sync.total.value"
+      />
       <div class="flex flex-wrap items-center justify-center gap-2">
         <button type="button" :class="pill" @click="share">
           <AppIcon name="share-outline" :size="18" />
           {{ shareLabel }}
         </button>
+        <a
+          v-if="remote && data.remote_url"
+          :href="data.remote_url"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-remote-link
+          :class="softPill"
+        >
+          <AppIcon name="open-outline" :size="18" />
+          {{ domain }}
+        </a>
         <template v-if="isOwner">
           <button type="button" :class="softPill" @click="editing = true">
             <AppIcon name="create-outline" :size="18" />
@@ -264,6 +314,10 @@ const softPill =
 
       <header class="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 pb-7">
         <div class="flex min-w-0 flex-[1_1_360px] flex-col gap-2.5">
+          <span v-if="remote" data-remote-from class="flex items-center gap-1.5 text-caption text-mute">
+            <AppIcon name="earth-outline" :size="14" />
+            Collection from {{ domain }}
+          </span>
           <span v-if="badge" class="self-start rounded-full bg-tile px-3 py-1 text-caption font-semibold">
             {{ badge }}
           </span>
@@ -280,9 +334,27 @@ const softPill =
             <Avatar :src="owner?.avatar" :name="owner?.acct" :size="24" />
             <RouterLink v-if="owner" :to="profile" class="font-semibold text-ink">{{ owner.acct }}</RouterLink>
             <span>· {{ meta }}</span>
+            <RemoteSyncChip
+              v-if="remote"
+              :state="syncState"
+              :domain="domain"
+              :resolved="sync.resolved.value"
+              :total="sync.total.value"
+            />
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <a
+            v-if="remote && data.remote_url"
+            :href="data.remote_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-remote-link
+            :class="softPill"
+          >
+            <AppIcon name="open-outline" :size="18" />
+            View on {{ domain }}
+          </a>
           <template v-if="isOwner">
             <button type="button" :class="softPill" @click="picking = true">
               <AppIcon name="add" :size="18" />
@@ -377,7 +449,7 @@ const softPill =
       <p v-else-if="items.isError.value" class="py-10 text-center text-mute">Posts did not load.</p>
 
       <div v-else-if="posts.length === 0" class="flex flex-col items-center gap-3 py-10 text-center">
-        <p class="text-mute">This collection is empty.</p>
+        <p class="text-mute">{{ fetchingRemote ? `Getting posts from ${domain}.` : 'This collection is empty.' }}</p>
         <button v-if="isOwner" type="button" :class="pill" @click="picking = true">
           <AppIcon name="add" :size="18" />
           Add posts
@@ -418,6 +490,19 @@ const softPill =
       </ul>
 
       <PostGrid v-else :statuses="posts" :variant="active === 'dock' ? 'masonry' : 'square'" />
+
+      <p v-if="capped && !selecting" data-remote-cap class="py-6 text-center text-small text-pretty text-mute">
+        Showing {{ formatCount(posts.length) }} of {{ formatCount(data.total_items ?? 0) }} posts.
+        <a
+          v-if="data.remote_url"
+          :href="data.remote_url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-semibold text-accent"
+        >
+          See the rest on {{ domain }}
+        </a>
+      </p>
 
       <div ref="sentinel" class="h-px" />
     </div>

@@ -345,7 +345,7 @@ class FederationController extends Controller
         return response()->json($obj)->header('Content-Type', 'application/activity+json');
     }
 
-    public function userPostCollections(Request $request, string $username): JsonResponse|RedirectResponse
+    public function userPostCollections(Request $request, string $username): Response|RedirectResponse
     {
         abort_unless(PostCollectionService::enabled(), 404);
 
@@ -360,10 +360,10 @@ class FederationController extends Controller
             abort(404);
         }
 
-        return PostCollectionService::response($document);
+        return PostCollectionService::response($document, $request);
     }
 
-    public function userPinnedCollections(Request $request, string $username): JsonResponse|RedirectResponse
+    public function userPinnedCollections(Request $request, string $username): Response|RedirectResponse
     {
         abort_unless(PostCollectionService::enabled(), 404);
 
@@ -373,7 +373,7 @@ class FederationController extends Controller
 
         $profile = Profile::query()->whereNull('domain')->whereNull('status')->where('username', $username)->firstOrFail();
 
-        return PostCollectionService::response(PostCollectionService::pinnedDocument($profile));
+        return PostCollectionService::response(PostCollectionService::pinnedDocument($profile), $request);
     }
 
     public function userFollowers(Request $request, $username): JsonResponse

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CollectionList from '@/components/CollectionList.vue'
@@ -43,6 +43,33 @@ const profile = useProfile(() => props.username)
 const account = computed(() => profile.data.value?.account)
 const display = computed(() => withDisplay(profile.data.value?.display))
 const pinnedCollections = computed(() => profile.data.value?.pinned_collections ?? [])
+const PIN_POLL_MS = 3000
+const PIN_POLLS = 8
+let pinPolls = 0
+let pinTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(
+  () => [profile.data.value?.pinned_collections_syncing === true, profile.dataUpdatedAt.value] as const,
+  ([syncing]) => {
+    clearTimeout(pinTimer)
+    if (!syncing || pinPolls >= PIN_POLLS) {
+      return
+    }
+    pinTimer = setTimeout(() => {
+      pinPolls++
+      profile.refetch()
+    }, PIN_POLL_MS)
+  },
+)
+
+watch(
+  () => props.username,
+  () => {
+    pinPolls = 0
+  },
+)
+
+onBeforeUnmount(() => clearTimeout(pinTimer))
 const { view: chosenView } = useProfileView()
 const postsView = computed(() => (display.value.switch ? chosenView.value : 'layout'))
 const origin = computed(() => remoteOrigin(account.value?.url))

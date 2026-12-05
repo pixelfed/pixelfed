@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CollectionCard from '@/components/CollectionCard.vue'
@@ -52,6 +52,35 @@ function onCreated(collection: Collection) {
   router.push({ name: 'collection', params: { id: collection.id } })
 }
 
+const SYNC_POLL_MS = 2500
+const SYNC_POLLS = 12
+const syncing = computed(() => query.data.value?.pages[0]?.meta.syncing === true)
+let polls = 0
+let pollTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(
+  () => [syncing.value, query.dataUpdatedAt.value] as const,
+  ([active]) => {
+    clearTimeout(pollTimer)
+    if (!active || polls >= SYNC_POLLS) {
+      return
+    }
+    pollTimer = setTimeout(() => {
+      polls++
+      query.refetch()
+    }, SYNC_POLL_MS)
+  },
+)
+
+watch(
+  () => props.accountId,
+  () => {
+    polls = 0
+  },
+)
+
+onBeforeUnmount(() => clearTimeout(pollTimer))
+
 useInfiniteScroll(sentinel, () => {
   if (query.hasNextPage.value && !query.isFetchingNextPage.value) {
     query.fetchNextPage()
@@ -70,7 +99,13 @@ useInfiniteScroll(sentinel, () => {
 
   <p v-else-if="query.isError.value" class="py-10 text-center text-mute">Collections did not load.</p>
 
-  <p v-else-if="collections.length === 0 && !isSelf" class="py-10 text-center text-mute">No collections yet.</p>
+  <p
+    v-else-if="collections.length === 0 && !isSelf"
+    class="py-10 text-center text-mute"
+    :role="syncing ? 'status' : undefined"
+  >
+    {{ syncing ? 'Looking for collections.' : 'No collections yet.' }}
+  </p>
 
   <div
     v-else

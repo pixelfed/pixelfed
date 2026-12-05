@@ -1,5 +1,12 @@
 import { deleteJson, getJson, postJson, putJson } from '@/lib/http'
-import type { Collection, CollectionItem, CollectionSort, CollectionVisibility, CursorPage } from '@/types/pixelfed'
+import type {
+  Collection,
+  CollectionItem,
+  CollectionSort,
+  CollectionSync,
+  CollectionVisibility,
+  CursorPage,
+} from '@/types/pixelfed'
 
 const BASE = '/api/v1.2/collections'
 
@@ -69,6 +76,10 @@ export async function fetchSelfCollections(): Promise<Collection[]> {
 
 export function fetchCollection(id: string): Promise<Collection> {
   return getJson<Collection>(`${BASE}/${id}`, { skipAuthRedirect: true })
+}
+
+export function fetchCollectionSync(id: string): Promise<CollectionSync> {
+  return getJson<CollectionSync>(`${BASE}/${id}/sync`, { skipAuthRedirect: true })
 }
 
 export function fetchCollectionItems(

@@ -81,6 +81,26 @@ class CollectionSearchService
     /**
      * @return array<string, mixed>|null
      */
+    public static function resolveRemoteLink(string $url, User $viewer): ?array
+    {
+        $collection = RemoteCollectionService::resolveLink($url, $viewer);
+
+        if (! $collection || ! CollectionService::canView($collection, $viewer)) {
+            return null;
+        }
+
+        $item = self::present($collection, (int) $viewer->profile_id, null, false);
+
+        if ($item) {
+            $item['sync'] = RemoteCollectionService::syncState($collection);
+        }
+
+        return $item;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
     public static function resolveLink(string $url, User $viewer): ?array
     {
         $local = Helpers::validateLocalUrl($url);

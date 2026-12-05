@@ -6,6 +6,7 @@ use App\Jobs\AvatarPipeline\RemoteAvatarFetchFromUrl;
 use App\Models\Profile;
 use App\Services\ActorKeyService;
 use App\Services\CollectionService;
+use App\Services\RemoteCollectionService;
 use App\Services\SanitizeService;
 use App\Util\Lexer\Autolink;
 use Illuminate\Bus\Queueable;
@@ -82,6 +83,7 @@ class HandleUpdateActivity implements ShouldQueue
         }
 
         ActorKeyService::syncRemote($profile, $object);
+        RemoteCollectionService::linkActor($profile, $object);
 
         $iconUrl = $object['icon']['url'] ?? null;
         if (is_string($iconUrl) && $iconUrl !== '') {

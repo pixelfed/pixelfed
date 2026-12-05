@@ -11,6 +11,7 @@ use App\Services\FollowerService;
 use App\Services\ProfileDisplayService;
 use App\Services\PublicContentService;
 use App\Services\RelationshipService;
+use App\Services\RemoteCollectionService;
 use App\Services\StatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -62,13 +63,19 @@ class ProfileController extends Controller
         $other = $viewerId !== null && ! $isOwner;
         $display = $local ? ProfileDisplayService::get($pid, (int) $profile->user_id) : ProfileDisplayService::DEFAULTS;
 
+        $remote = ! $local && $canView ? Profile::query()->find($pid) : null;
+        $pinnedCollections = $local && $canView
+            ? CollectionService::pinnedFor($pid, $display['pinned_collections'], $viewerId)
+            : ($remote ? RemoteCollectionService::pinnedFor($remote, $viewerId) : []);
+
         return $this->json([
             'account' => $account,
             'layout' => $layout,
             'display' => $display,
             'can_view_posts' => $canView,
             'pinned' => $pinned,
-            'pinned_collections' => $local && $canView ? CollectionService::pinnedFor($pid, $display['pinned_collections'], $viewerId) : [],
+            'pinned_collections' => $pinnedCollections,
+            'pinned_collections_syncing' => $remote && $viewer ? RemoteCollectionService::refreshActorIfStale($remote, 'pinned', $viewer) : false,
             'posts' => $posts,
             'banner' => $layout === 'banner' ? $this->banner(array_merge($pinned, $posts)) : [],
             'relationship' => $other ? RelationshipService::get($viewerId, $pid) : null,
