@@ -8,6 +8,7 @@ use App\Services\ActorKeyService;
 use App\Services\CollectionService;
 use App\Services\RemoteCollectionService;
 use App\Services\SanitizeService;
+use App\Services\StarterKitConsentService;
 use App\Util\Lexer\Autolink;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -77,6 +78,7 @@ class HandleUpdateActivity implements ShouldQueue
         $profile->bio = $this->cleanBio($object['summary'] ?? null);
         $profile->name = $this->cleanName($object['name'] ?? null);
         $profile->can_collect = CollectionService::policyFromActor($object);
+        $profile->feature_approval = StarterKitConsentService::parseActor($object);
 
         if ($profile->isDirty()) {
             $profile->save();

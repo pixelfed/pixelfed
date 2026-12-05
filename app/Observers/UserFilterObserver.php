@@ -9,6 +9,7 @@ use App\Models\UserFilter;
 use App\Services\BlockSyncService;
 use App\Services\FeaturedCollectionService;
 use App\Services\QuoteService;
+use App\Services\StarterKitService;
 use App\Services\UserFilterService;
 
 class UserFilterObserver
@@ -95,6 +96,7 @@ class UserFilterObserver
                 FeedUnfollowPipeline::dispatch($userFilter->user_id, $userFilter->filterable_id)->onQueue('feed');
                 // user_id is the blocking profile id, filterable_id the blocked profile
                 FeaturedCollectionService::revokeForActor($userFilter->user_id, $userFilter->filterable_id);
+                StarterKitService::onBlock((int) $userFilter->user_id, (int) $userFilter->filterable_id);
                 QuoteService::revokeForActor($userFilter->user_id, $userFilter->filterable_id);
                 if ($federate) {
                     BlockSyncService::localBlockChanged($userFilter, true);

@@ -19,6 +19,8 @@ use App\Services\FollowersSyncService;
 use App\Services\InstanceService;
 use App\Services\PostCollectionService;
 use App\Services\QuoteService;
+use App\Services\StarterKitFederationService;
+use App\Services\StarterKitService;
 use App\Util\ActivityPub\HttpSignature;
 use App\Util\Lexer\Nickname;
 use App\Util\Site\Nodeinfo;
@@ -214,6 +216,12 @@ class FederationController extends Controller
                     }
                 }
 
+                if ($obj['object']['type'] === 'FeatureAuthorization' && StarterKitService::isKnownStamp($obj['object']['id'])) {
+                    dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('delete');
+
+                    return;
+                }
+
                 if ($obj['object']['type'] === 'Story') {
                     dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('story');
 
@@ -227,6 +235,12 @@ class FederationController extends Controller
                 && Profile::whereRemoteUrl($obj['object'])->exists()
             ) {
                 dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('inbox');
+
+                return;
+            }
+
+            if (is_string($obj['object'] ?? null) && StarterKitService::isKnownStamp($obj['object'])) {
+                dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('delete');
 
                 return;
             }
@@ -302,6 +316,12 @@ class FederationController extends Controller
                     }
                 }
 
+                if ($obj['object']['type'] === 'FeatureAuthorization' && StarterKitService::isKnownStamp($obj['object']['id'])) {
+                    dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
+
+                    return;
+                }
+
                 if ($obj['object']['type'] === 'Story') {
                     dispatch(new DeleteWorker($headers, $payload))->onQueue('story');
 
@@ -315,6 +335,12 @@ class FederationController extends Controller
                 && Profile::whereRemoteUrl($obj['object'])->exists()
             ) {
                 dispatch(new DeleteWorker($headers, $payload))->onQueue('inbox');
+
+                return;
+            }
+
+            if (is_string($obj['object'] ?? null) && StarterKitService::isKnownStamp($obj['object'])) {
+                dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
 
                 return;
             }
@@ -363,6 +389,24 @@ class FederationController extends Controller
         }
 
         return PostCollectionService::response($document, $request);
+    }
+
+    public function userFeaturedCollections(Request $request, string $username): JsonResponse|RedirectResponse
+    {
+        abort_unless(StarterKitFederationService::enabled(), 404);
+
+        if (! $request->wantsJson()) {
+            return redirect('/'.$username);
+        }
+
+        $profile = Profile::query()->whereNull('domain')->whereNull('status')->where('username', $username)->firstOrFail();
+        $document = StarterKitFederationService::collectionsDocument($profile, PostCollectionService::pageNumber($request->query('page')));
+
+        if (! $document) {
+            abort(404);
+        }
+
+        return StarterKitFederationService::response($document);
     }
 
     public function userPinnedCollections(Request $request, string $username): Response|RedirectResponse

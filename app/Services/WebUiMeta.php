@@ -7,6 +7,7 @@ use App\Models\Hashtag;
 use App\Models\Newsroom;
 use App\Models\Place;
 use App\Models\Profile;
+use App\Models\StarterKit;
 use App\Services\Groups\GroupApiService;
 use App\Support\PageMeta;
 use Illuminate\Support\Str;
@@ -300,6 +301,26 @@ class WebUiMeta
             card: $image ? 'summary_large_image' : 'summary',
             robots: $remote || ($owner && ($owner['locked'] ?? false)) ? 'noindex' : null,
             links: $links,
+        );
+    }
+
+    public static function starterKit(StarterKit $kit): PageMeta
+    {
+        $owner = $kit->profile;
+        $by = $owner ? ' by '.(self::text($owner->name) ?: '@'.$owner->username) : '';
+        $title = self::text($kit->name) ?: 'Starter kit';
+        $federates = StarterKitFederationService::enabled();
+
+        return new PageMeta(
+            title: self::title($title.$by),
+            siteName: self::siteName(),
+            ogTitle: $title.$by,
+            description: self::text($kit->description) ?: null,
+            canonical: $kit->url(),
+            type: 'article',
+            card: 'summary',
+            robots: $kit->discoverable ? null : 'noindex',
+            links: $federates ? [['rel' => 'alternate', 'type' => 'application/activity+json', 'href' => StarterKitFederationService::id($kit)]] : [],
         );
     }
 

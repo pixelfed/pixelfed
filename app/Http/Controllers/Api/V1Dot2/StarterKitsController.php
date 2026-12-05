@@ -1,0 +1,356 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1Dot2;
+
+use App\Http\Controllers\Controller;
+use App\Models\Follower;
+use App\Models\Profile;
+use App\Models\StarterKit;
+use App\Models\StarterKitItem;
+use App\Models\User;
+use App\Services\AccountService;
+use App\Services\CollectionService;
+use App\Services\FollowerService;
+use App\Services\MemberRoleService;
+use App\Services\ProfileDisplayService;
+use App\Services\RelationshipService;
+use App\Services\StarterKitConsentService;
+use App\Services\StarterKitFollowService;
+use App\Services\StarterKitService;
+use App\Services\UserRoleService;
+use App\Services\WebfingerService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class StarterKitsController extends Controller
+{
+    public const int PEOPLE_LIMIT = 10;
+
+    public function show(Request $request, $id): JsonResponse
+    {
+        $viewer = $this->optionalViewer($request);
+        $viewerId = $viewer ? (int) $viewer->profile_id : null;
+        $kit = StarterKitService::find($id);
+
+        abort_unless($kit && StarterKitService::canView($kit, $viewerId), 404, 'Record not found');
+
+        $items = StarterKitService::visibleItems($kit, $viewerId);
+        $members = $items->map(function (StarterKitItem $item) use ($viewerId) {
+            $account = AccountService::get($item->profile_id, true);
+
+            if (! $account) {
+                return null;
+            }
+
+            $following = $viewerId ? (bool) FollowerService::follows((string) $viewerId, (string) $item->profile_id) : false;
+
+            return [
+                'item_id' => (string) $item->id,
+                'state' => $item->stateName(),
+                'account' => $account,
+                'following' => $following,
+                'requested' => $viewerId && ! $following ? StarterKitFollowService::requested($viewerId, (int) $item->profile_id) : false,
+                'previews' => StarterKitService::previews((int) $item->profile_id),
+            ];
+        })->filter()->values();
+
+        $followable = $viewerId
+            ? $members->filter(fn (array $m) => $m['state'] === 'accepted' && ! $m['following'] && ! $m['requested'] && (int) $m['account']['id'] !== $viewerId)->count()
+            : 0;
+
+        return response()->json([
+            ...StarterKitService::toMastodon($kit, $viewerId, $items),
+            'account' => AccountService::get($kit->profile_id, true),
+            'is_owner' => $viewerId === (int) $kit->profile_id,
+            'members' => $members->all(),
+            'follow_all_count' => $followable,
+        ]);
+    }
+
+    public function accountKits(Request $request, $id): JsonResponse
+    {
+        $viewer = $this->optionalViewer($request);
+        $viewerId = $viewer ? (int) $viewer->profile_id : null;
+        $owner = Profile::query()->whereNull('status')->whereNull('domain')->find((int) $id);
+
+        if (! $owner || ($viewerId && $viewerId !== (int) $owner->id && CollectionService::blocks((int) $owner->id, $viewerId))) {
+            return response()->json(['data' => [], 'meta' => ['kit_style' => ProfileDisplayService::DEFAULTS['kit_style']]]);
+        }
+
+        $query = StarterKit::query()->with('profile')->where('profile_id', $owner->id);
+
+        if ($viewerId !== (int) $owner->id) {
+            $query->where('discoverable', true);
+        }
+
+        $kits = $query->orderByDesc('id')->limit(max(StarterKitService::maxPerAccount(), 40))->get();
+
+        $data = $kits->map(function (StarterKit $kit) use ($viewerId) {
+            $items = StarterKitService::visibleItems($kit, $viewerId);
+            $faces = $items->take(5)->map(fn (StarterKitItem $item) => AccountService::get($item->profile_id, true))
+                ->filter()
+                ->map(fn (array $a) => ['id' => (string) $a['id'], 'acct' => $a['acct'] ?? null, 'avatar' => $a['avatar'] ?? null])
+                ->values()
+                ->all();
+            $covers = [];
+
+            foreach ($items as $item) {
+                $preview = StarterKitService::previews((int) $item->profile_id)[0] ?? null;
+
+                if ($preview) {
+                    $covers[] = $preview;
+                }
+
+                if (count($covers) >= 3) {
+                    break;
+                }
+            }
+
+            return [
+                ...StarterKitService::toMastodon($kit, $viewerId, $items),
+                'faces' => $faces,
+                'covers' => $covers,
+            ];
+        })->values()->all();
+
+        return response()->json([
+            'data' => $data,
+            'meta' => [
+                'kit_style' => ProfileDisplayService::get($owner->id, $owner->user_id)['kit_style'],
+                'can_create' => $viewerId === (int) $owner->id && count($data) < StarterKitService::maxPerAccount(),
+            ],
+        ]);
+    }
+
+    public function people(Request $request): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'read');
+        $this->validate($request, [
+            'q' => 'required|string|min:1|max:100',
+            'kit_id' => 'sometimes|nullable|numeric',
+        ]);
+
+        $curator = $user->profile;
+        $query = trim((string) $request->input('q'));
+        $ids = [];
+
+        if (preg_match('/^@?[\w.\-]+@[\w\-]+(\.[\w\-]+)+$/u', $query)) {
+            $resolved = WebfingerService::lookup('@'.ltrim($query, '@'));
+
+            if (is_array($resolved) && isset($resolved['id'])) {
+                $ids[] = (int) $resolved['id'];
+            }
+        }
+
+        $like = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], ltrim($query, '@')).'%';
+
+        $local = Profile::query()
+            ->whereNull('status')
+            ->where(fn ($w) => $w->whereRaw("username like ? escape '!'", [$like])->orWhereRaw("username like ? escape '!'", ['@'.$like]))
+            ->where(fn ($w) => MemberRoleService::searchable($w, 'profiles.id', $query))
+            ->orderByDesc('followers_count')
+            ->limit(self::PEOPLE_LIMIT)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $ids = array_values(array_unique([...$ids, ...$local]));
+
+        return response()->json([
+            'data' => $this->peopleRows($curator, $ids, $this->kitFor($request, $user)),
+        ]);
+    }
+
+    public function suggested(Request $request): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'read');
+        $this->validate($request, [
+            'kit_id' => 'sometimes|nullable|numeric',
+        ]);
+
+        $kit = $this->kitFor($request, $user);
+        $exclude = $kit ? StarterKitItem::query()->where('starter_kit_id', $kit->id)->pluck('profile_id')->map(fn ($id) => (int) $id)->all() : [];
+
+        $ids = Follower::query()
+            ->where('profile_id', $user->profile_id)
+            ->orderByDesc('id')
+            ->limit(60)
+            ->pluck('following_id')
+            ->map(fn ($id) => (int) $id)
+            ->reject(fn (int $id) => in_array($id, $exclude, true))
+            ->values()
+            ->all();
+
+        $rows = array_values(array_filter(
+            $this->peopleRows($user->profile, $ids, $kit),
+            fn (array $row) => StarterKitConsentService::addable($row['decision'])
+        ));
+
+        return response()->json(['data' => array_slice($rows, 0, self::PEOPLE_LIMIT)]);
+    }
+
+    public function followAll(Request $request, $id): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'follow');
+        abort_if(UserRoleService::denies($user, 'can-follow'), 403, 'Invalid permissions for this action');
+
+        $kit = StarterKitService::find($id);
+        abort_unless($kit && StarterKitService::canView($kit, (int) $user->profile_id), 404, 'Record not found');
+
+        $actor = $user->profile;
+        $followed = [];
+        $requested = [];
+        $limitReached = false;
+
+        foreach (StarterKitService::visibleItems($kit, (int) $user->profile_id) as $item) {
+            if (! $item->isAccepted() || ! $item->profile) {
+                continue;
+            }
+
+            if ($actor->following_count && $actor->following_count + count($followed) + count($requested) >= Follower::MAX_FOLLOWING) {
+                $limitReached = true;
+                break;
+            }
+
+            $result = StarterKitFollowService::follow($actor, $item->profile);
+
+            if ($result === StarterKitFollowService::FOLLOWED) {
+                $followed[] = (string) $item->profile_id;
+            } elseif ($result === StarterKitFollowService::REQUESTED) {
+                $requested[] = (string) $item->profile_id;
+            }
+        }
+
+        return response()->json([
+            'followed' => $followed,
+            'requested' => $requested,
+            'limit_reached' => $limitReached,
+            'relationships' => $this->relationships((int) $user->profile_id, [...$followed, ...$requested]),
+        ]);
+    }
+
+    public function unfollow(Request $request, $id): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'follow');
+        $this->validate($request, [
+            'account_ids' => 'required|array|min:1|max:'.StarterKitService::ITEMS_CEILING,
+            'account_ids.*' => 'required|numeric',
+        ]);
+
+        $kit = StarterKitService::find($id);
+        abort_unless($kit && StarterKitService::canView($kit, (int) $user->profile_id), 404, 'Record not found');
+
+        $members = StarterKitItem::query()
+            ->with('profile')
+            ->where('starter_kit_id', $kit->id)
+            ->whereIn('profile_id', array_map('intval', (array) $request->input('account_ids')))
+            ->get();
+
+        $done = [];
+
+        foreach ($members as $item) {
+            if ($item->profile && StarterKitFollowService::unfollow($user->profile, $item->profile)) {
+                $done[] = (string) $item->profile_id;
+            }
+        }
+
+        return response()->json([
+            'unfollowed' => $done,
+            'relationships' => $this->relationships((int) $user->profile_id, $done),
+        ]);
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return list<array<string, mixed>>
+     */
+    protected function peopleRows(Profile $curator, array $ids, ?StarterKit $kit): array
+    {
+        $states = $kit
+            ? StarterKitItem::query()->where('starter_kit_id', $kit->id)->whereIn('profile_id', $ids)->get()->keyBy('profile_id')
+            : collect();
+        $profiles = Profile::query()->whereIn('id', $ids)->get()->keyBy('id');
+        $rows = [];
+
+        foreach ($ids as $id) {
+            $profile = $profiles->get($id);
+
+            if (! $profile || (int) $profile->id === (int) $curator->id) {
+                continue;
+            }
+
+            $account = AccountService::get($profile->id, true);
+
+            if (! $account) {
+                continue;
+            }
+
+            $item = $states->get($profile->id);
+
+            $rows[] = [
+                'account' => $account,
+                'decision' => StarterKitConsentService::decision($curator, $profile),
+                'item' => $item ? ['id' => (string) $item->id, 'state' => $item->stateName()] : null,
+            ];
+        }
+
+        return $rows;
+    }
+
+    protected function kitFor(Request $request, User $user): ?StarterKit
+    {
+        if (! $request->filled('kit_id')) {
+            return null;
+        }
+
+        $kit = StarterKitService::find($request->input('kit_id'));
+
+        abort_unless($kit && (int) $kit->profile_id === (int) $user->profile_id, 404, 'Record not found');
+
+        return $kit;
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, mixed>
+     */
+    protected function relationships(int $viewerId, array $ids): array
+    {
+        $out = [];
+
+        foreach ($ids as $id) {
+            $out[$id] = RelationshipService::get($viewerId, (int) $id);
+        }
+
+        return $out;
+    }
+
+    protected function authorizeRequest(Request $request, string $scope): User
+    {
+        $user = $request->user();
+
+        abort_if(! $user || ! $user->profile_id || $user->status, 403);
+
+        if ($user->token() && ! $user->tokenCan($scope)) {
+            abort(403, 'Missing required scope: '.$scope);
+        }
+
+        return $user;
+    }
+
+    protected function optionalViewer(Request $request): ?User
+    {
+        $user = $request->user() ?? Auth::guard('api')->user();
+
+        if (! $user instanceof User || ! $user->profile_id || $user->status) {
+            return null;
+        }
+
+        if ($user->token() && ! $user->tokenCan('read')) {
+            abort(403, 'Missing required scope: read');
+        }
+
+        return $user;
+    }
+}

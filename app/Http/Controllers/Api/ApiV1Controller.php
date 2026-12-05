@@ -74,6 +74,7 @@ use App\Services\ReblogService;
 use App\Services\RelationshipService;
 use App\Services\SanitizeService;
 use App\Services\SnowflakeService;
+use App\Services\StarterKitConsentService;
 use App\Services\StatusService;
 use App\Services\StoryIndexService;
 use App\Services\UserFilterService;
@@ -273,7 +274,7 @@ class ApiV1Controller extends Controller
             abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
         }
 
-        return $this->json($res);
+        return $this->json(StarterKitConsentService::withViewer($res, (int) $request->user()->profile_id));
     }
 
     /**
@@ -319,7 +320,7 @@ class ApiV1Controller extends Controller
             abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
         }
 
-        return $this->json($res);
+        return $this->json(StarterKitConsentService::withViewer($res, $request->user() ? (int) $request->user()->profile_id : null));
     }
 
     /**
@@ -1441,6 +1442,7 @@ class ApiV1Controller extends Controller
             ->filter(function ($account) {
                 return $account && isset($account['id']);
             })
+            ->map(fn ($account) => StarterKitConsentService::withViewer($account, (int) $user->profile_id))
             ->values();
 
         return $this->json($profiles);

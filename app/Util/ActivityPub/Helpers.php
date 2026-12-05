@@ -31,6 +31,7 @@ use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
 use App\Services\RemoteCollectionService;
 use App\Services\SanitizeService;
+use App\Services\StarterKitConsentService;
 use App\Services\UserFilterService;
 use App\Services\WebfingerService;
 use App\Util\Media\License;
@@ -2647,6 +2648,7 @@ class Helpers
             'moved_to_profile_id' => $movedToPid,
             'is_private' => isset($res['manuallyApprovesFollowers']) ? (bool) $res['manuallyApprovesFollowers'] : true,
             'can_collect' => CollectionService::policyFromActor($res),
+            'feature_approval' => StarterKitConsentService::parseActor($res),
         ];
     }
 

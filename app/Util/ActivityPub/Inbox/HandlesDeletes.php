@@ -26,6 +26,10 @@ trait HandlesDeletes
         $actor = $this->payload['actor'];
         $obj = $this->payload['object'];
 
+        if ($this->handleStarterKitStampDelete()) {
+            return;
+        }
+
         if (is_string($obj) && $actor == $obj && Helpers::validateUrl($obj)) {
             $this->handleDeleteActorSelf($obj);
 

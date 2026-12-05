@@ -34,6 +34,7 @@ use App\Http\Controllers\RemoteOidcController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SpaController;
+use App\Http\Controllers\StarterKitController;
 use App\Http\Controllers\StatusController;
 use App\Http\Controllers\StoryPageController;
 use App\Http\Controllers\TimelineController;
@@ -368,6 +369,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('{username}/following', [FederationController::class, 'userFollowing']);
         Route::get('{username}/collections/pinned', [FederationController::class, 'userPinnedCollections']);
         Route::get('{username}/collections', [FederationController::class, 'userPostCollections']);
+        Route::get('{username}/featured_collections', [FederationController::class, 'userFeaturedCollections']);
         Route::get('{username}/stamps/{id}', [FederationController::class, 'userFeatureAuthorization'])->where('id', '[0-9]+');
         Route::get('{username}/quote_authorizations/{id}', [FederationController::class, 'userQuoteAuthorization'])->where('id', '[0-9]+');
         Route::get('{username}', [ProfileController::class, 'permalinkRedirect']);
@@ -417,6 +419,8 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::get('stories/{username}', [StoryPageController::class, 'show']);
     Route::get('p/{id}', [StatusController::class, 'shortcodeRedirect']);
     Route::get('c/{collection}', [CollectionController::class, 'show']);
+    Route::get('kits/{id}', [StarterKitController::class, 'show'])->whereNumber('id');
+    Route::get('kits/{id}/items/{itemId}', [StarterKitController::class, 'item'])->whereNumber(['id', 'itemId']);
     Route::get('p/{username}/{id}/c', [CommentController::class, 'showAll']);
     Route::get('p/{username}/{id}/embed', [StatusController::class, 'showEmbed']);
     Route::get('p/{username}/{id}/edit', [StatusController::class, 'edit']);

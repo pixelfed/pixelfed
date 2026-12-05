@@ -13,6 +13,7 @@ use App\Util\ActivityPub\Inbox\HandlesFollows;
 use App\Util\ActivityPub\Inbox\HandlesLikes;
 use App\Util\ActivityPub\Inbox\HandlesMoves;
 use App\Util\ActivityPub\Inbox\HandlesQuoteRequests;
+use App\Util\ActivityPub\Inbox\HandlesStarterKits;
 use App\Util\ActivityPub\Inbox\HandlesStories;
 use App\Util\ActivityPub\Inbox\HandlesUndos;
 use App\Util\ActivityPub\Inbox\HandlesUpdates;
@@ -40,6 +41,7 @@ class Inbox
     use HandlesLikes;
     use HandlesMoves;
     use HandlesQuoteRequests;
+    use HandlesStarterKits;
     use HandlesStories;
     use HandlesUndos;
     use HandlesUpdates;
@@ -101,6 +103,9 @@ class Inbox
                 break;
 
             case 'Accept':
+                if ($this->handleStarterKitAnswer(true)) {
+                    break;
+                }
                 if (AcceptValidator::validate($this->payload) == false) {
                     return;
                 }
@@ -119,6 +124,9 @@ class Inbox
                 break;
 
             case 'Reject':
+                if ($this->handleStarterKitAnswer(false)) {
+                    break;
+                }
                 if (RejectValidator::validate($this->payload) == false) {
                     return;
                 }

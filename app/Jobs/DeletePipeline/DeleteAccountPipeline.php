@@ -54,6 +54,7 @@ use App\Services\CollectionService;
 use App\Services\DirectMessageService;
 use App\Services\FollowerService;
 use App\Services\PublicTimelineService;
+use App\Services\StarterKitService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -225,6 +226,7 @@ class DeleteAccountPipeline implements ShouldQueue
         });
         CollectionItemRemoval::whereProfileId($id)->delete();
         CollectionService::forgetCollectPolicy((int) $id);
+        StarterKitService::purgeProfile((int) $id);
         Contact::whereUserId($user->id)->delete();
         HashtagFollow::whereUserId($user->id)->delete();
         OauthClient::whereUserId($user->id)->delete();

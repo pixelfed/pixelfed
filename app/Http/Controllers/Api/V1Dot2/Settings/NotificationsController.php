@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\CollectionNotificationService;
 use App\Services\NotificationAppGatewayService;
+use App\Services\StarterKitNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,7 +25,10 @@ class NotificationsController extends BaseSettingsController
     {
         $user = $this->authorizeRequest($request, 'write');
 
-        $rules = [CollectionNotificationService::SETTING => 'sometimes|boolean'];
+        $rules = [
+            CollectionNotificationService::SETTING => 'sometimes|boolean',
+            StarterKitNotificationService::SETTING => 'sometimes|boolean',
+        ];
         foreach (self::TYPES as $type) {
             $rules['notify_'.$type] = 'sometimes|boolean';
         }
@@ -34,6 +38,13 @@ class NotificationsController extends BaseSettingsController
             CollectionNotificationService::setEnabled(
                 UserSetting::query()->firstOrCreate(['user_id' => $user->id]),
                 $request->boolean(CollectionNotificationService::SETTING)
+            );
+        }
+
+        if ($request->has(StarterKitNotificationService::SETTING)) {
+            StarterKitNotificationService::setEnabled(
+                UserSetting::query()->firstOrCreate(['user_id' => $user->id]),
+                $request->boolean(StarterKitNotificationService::SETTING)
             );
         }
 
@@ -61,6 +72,7 @@ class NotificationsController extends BaseSettingsController
         }
 
         $res[CollectionNotificationService::SETTING] = CollectionNotificationService::enabled((int) $user->profile_id);
+        $res[StarterKitNotificationService::SETTING] = StarterKitNotificationService::enabled((int) $user->profile_id);
 
         return $res;
     }

@@ -6,6 +6,7 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\PronounService;
+use App\Services\StarterKitConsentService;
 use App\Services\StoryIndexService;
 use Illuminate\Support\Facades\Cache;
 use League\Fractal;
@@ -76,6 +77,7 @@ class AccountTransformer extends Fractal\TransformerAbstract
             'pronouns' => PronounService::get($profile->id),
             'location' => $profile->location,
             'has_story' => app(StoryIndexService::class)->hasActiveStory($profile->id),
+            'feature_approval' => StarterKitConsentService::featureApproval($profile),
         ];
 
         $moved = $this->resolveMoved($profile);

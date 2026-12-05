@@ -254,6 +254,11 @@ return [
 
     'max_collection_length' => (int) env('PF_MAX_COLLECTION_LENGTH', 1000),
 
+    'starter_kits' => [
+        'max_items' => (int) env('PF_STARTER_KIT_MAX_ITEMS', 25),
+        'max_per_account' => (int) env('PF_STARTER_KIT_MAX_PER_ACCOUNT', 10),
+    ],
+
     'media_types' => env('MEDIA_TYPES', 'image/jpeg,image/jpg,image/png,image/gif'),
 
     'enforce_account_limit' => env('LIMIT_ACCOUNT_SIZE', true),

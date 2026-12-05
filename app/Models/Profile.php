@@ -58,6 +58,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $moved_to_profile_id
  * @property int $indexable
  * @property string|null $followers_url
+ * @property array<string, mixed>|null $feature_approval
  * @property-read \Illuminate\Database\Eloquent\Collection<int, ProfileAlias> $aliases
  * @property-read int|null $aliases_count
  * @property-read Avatar $avatar
@@ -163,6 +164,7 @@ class Profile extends Model
             'deleted_at' => 'datetime',
             'last_fetched_at' => 'datetime',
             'last_status_at' => 'datetime',
+            'feature_approval' => 'array',
         ];
     }
 

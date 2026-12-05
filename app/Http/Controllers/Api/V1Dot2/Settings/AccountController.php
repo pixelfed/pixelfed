@@ -51,6 +51,7 @@ class AccountController extends BaseSettingsController
             'profile_display.switch' => 'sometimes|boolean',
             'profile_display.large_pin' => 'sometimes|boolean',
             'profile_display.collection_style' => ['sometimes', 'string', Rule::in(ProfileDisplayService::COLLECTION_STYLES)],
+            'profile_display.kit_style' => ['sometimes', 'string', Rule::in(ProfileDisplayService::KIT_STYLES)],
             'profile_display.pinned_collections' => 'sometimes|array|max:'.ProfileDisplayService::MAX_PINNED_COLLECTIONS,
             'profile_display.pinned_collections.*' => 'required|numeric|distinct',
         ]);

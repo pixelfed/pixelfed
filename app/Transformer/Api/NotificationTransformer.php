@@ -9,6 +9,8 @@ use App\Models\MediaTag;
 use App\Models\ModLog;
 use App\Models\Newsroom;
 use App\Models\Notification;
+use App\Models\StarterKit;
+use App\Models\StarterKitItem;
 use App\Models\Status;
 use App\Services\AccountService;
 use App\Services\CollectionService;
@@ -85,6 +87,33 @@ class NotificationTransformer extends Fractal\TransformerAbstract
                     'domain' => $collection->uri !== null ? parse_url($collection->uri, PHP_URL_HOST) : null,
                     'sensitive' => (bool) $collection->is_nsfw,
                     'previews' => CollectionService::covers($collection, 4),
+                ];
+            }
+        }
+
+        if ($n->item_id && $n->item_type === StarterKitItem::class) {
+            $item = StarterKitItem::query()->find($n->item_id);
+            $kit = $item ? StarterKit::query()->find($item->starter_kit_id) : null;
+
+            if ($item && $kit && $item->isAccepted()) {
+                $faces = StarterKitItem::query()
+                    ->where('starter_kit_id', $kit->id)
+                    ->where('state', StarterKitItem::STATE_ACCEPTED)
+                    ->orderBy('position')
+                    ->limit(4)
+                    ->pluck('profile_id')
+                    ->map(fn ($id) => AccountService::get($id, true))
+                    ->filter()
+                    ->map(fn (array $account) => ['id' => (string) $account['id'], 'avatar' => $account['avatar'] ?? null])
+                    ->values()
+                    ->all();
+
+                $res['starter_kit'] = [
+                    'id' => (string) $kit->id,
+                    'name' => $kit->name,
+                    'url' => $kit->url(),
+                    'item_id' => (string) $item->id,
+                    'faces' => $faces,
                 ];
             }
         }

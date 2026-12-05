@@ -47,6 +47,7 @@ class NotificationService
     const EXTENDED_TYPES = [
         'newsroom',
         'collection',
+        'starter_kit',
     ];
 
     /** Mastodon types that are meaningless without an attached status. */
@@ -154,6 +155,7 @@ class NotificationService
             'story:react',
             'story:comment',
             'collection',
+            'starter_kit',
         ]);
 
         return function ($n) use ($statusTypes, $otherTypes) {
@@ -175,6 +177,10 @@ class NotificationService
             }
 
             if ($type === 'collection' && (! isset($n['status']['id']) || empty($n['collection']))) {
+                return null;
+            }
+
+            if ($type === 'starter_kit' && empty($n['starter_kit'])) {
                 return null;
             }
 
@@ -387,7 +393,7 @@ class NotificationService
 
         $known = in_array($n['type'], self::MASTODON_TYPES) || ($extended && in_array($n['type'], self::EXTENDED_TYPES));
 
-        if (! $known || ($n['type'] === 'newsroom' && empty($n['newsroom'])) || ($n['type'] === 'collection' && (empty($n['collection']) || empty($n['status'])))) {
+        if (! $known || ($n['type'] === 'newsroom' && empty($n['newsroom'])) || ($n['type'] === 'collection' && (empty($n['collection']) || empty($n['status']))) || ($n['type'] === 'starter_kit' && empty($n['starter_kit']))) {
             return null;
         }
 

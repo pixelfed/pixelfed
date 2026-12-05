@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\ApiV2Dot1Controller;
 use App\Http\Controllers\Api\V1\Admin\DomainBlocksController;
 use App\Http\Controllers\Api\V1\Admin\RegistrationBlocksController;
 use App\Http\Controllers\Api\V1\DomainBlockController;
+use App\Http\Controllers\Api\V1\StarterKitsController as StarterKitsV1Controller;
 use App\Http\Controllers\Api\V1\TagsController;
 use App\Http\Controllers\Api\V1Dot2\Admin\AppealsController as AdminAppealsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\AppsController as AdminAppsV1Dot2Controller;
@@ -76,6 +77,7 @@ use App\Http\Controllers\Api\V1Dot2\Settings\PortfolioController as SettingsPort
 use App\Http\Controllers\Api\V1Dot2\Settings\PrivacyController as SettingsPrivacyController;
 use App\Http\Controllers\Api\V1Dot2\Settings\SecurityController as SettingsSecurityController;
 use App\Http\Controllers\Api\V1Dot2\SitePagesController;
+use App\Http\Controllers\Api\V1Dot2\StarterKitsController as StarterKitsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\StatusCommentsController;
 use App\Http\Controllers\Api\V1Dot2\StatusesController;
 use App\Http\Controllers\Api\V1Dot2\StatusLikesController;
@@ -216,6 +218,15 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('accounts/lookup', [ApiV1Controller::class, 'accountLookupById'])->middleware('throttle:account-lookup');
         Route::get('accounts/search', [ApiV1Controller::class, 'accountSearch'])->middleware($middleware);
         Route::get('accounts/{id}/statuses', [ApiV1Controller::class, 'accountStatusesById'])->middleware($middleware);
+        Route::get('accounts/{id}/collections', [StarterKitsV1Controller::class, 'accountIndex'])->whereNumber('id');
+        Route::get('accounts/{id}/in_collections', [StarterKitsV1Controller::class, 'inCollections'])->middleware($middleware)->whereNumber('id');
+        Route::post('collections', [StarterKitsV1Controller::class, 'store'])->middleware($middleware);
+        Route::get('collections/{id}', [StarterKitsV1Controller::class, 'show'])->whereNumber('id');
+        Route::match(['put', 'patch'], 'collections/{id}', [StarterKitsV1Controller::class, 'update'])->middleware($middleware)->whereNumber('id');
+        Route::delete('collections/{id}', [StarterKitsV1Controller::class, 'destroy'])->middleware($middleware)->whereNumber('id');
+        Route::post('collections/{id}/items', [StarterKitsV1Controller::class, 'addItem'])->middleware($middleware)->whereNumber('id');
+        Route::delete('collections/{id}/items/{itemId}', [StarterKitsV1Controller::class, 'removeItem'])->middleware($middleware)->whereNumber(['id', 'itemId']);
+        Route::post('collections/{id}/items/{itemId}/revoke', [StarterKitsV1Controller::class, 'revokeItem'])->middleware($middleware)->whereNumber(['id', 'itemId']);
         Route::get('accounts/{id}/following', [ApiV1Controller::class, 'accountFollowingById'])->middleware($middleware);
         Route::get('accounts/{id}/followers', [ApiV1Controller::class, 'accountFollowersById'])->middleware($middleware);
         Route::post('accounts/{id}/follow', [ApiV1Controller::class, 'accountFollowById'])->middleware($middleware);
@@ -481,6 +492,12 @@ Route::prefix('api')->group(function () use ($middleware) {
         });
 
         Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->whereNumber('id');
+        Route::get('accounts/{id}/starter-kits', [StarterKitsV1Dot2Controller::class, 'accountKits'])->whereNumber('id');
+        Route::get('starter-kits/people', [StarterKitsV1Dot2Controller::class, 'people'])->middleware($middleware);
+        Route::get('starter-kits/suggested', [StarterKitsV1Dot2Controller::class, 'suggested'])->middleware($middleware);
+        Route::get('starter-kits/{id}', [StarterKitsV1Dot2Controller::class, 'show'])->whereNumber('id');
+        Route::post('starter-kits/{id}/follow-all', [StarterKitsV1Dot2Controller::class, 'followAll'])->middleware($middleware)->whereNumber('id');
+        Route::post('starter-kits/{id}/unfollow', [StarterKitsV1Dot2Controller::class, 'unfollow'])->middleware($middleware)->whereNumber('id');
         Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+');
         Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
         Route::get('statuses/{id}/comments', [StatusCommentsController::class, 'index'])->whereNumber('id');
