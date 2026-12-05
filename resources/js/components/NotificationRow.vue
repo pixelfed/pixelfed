@@ -5,6 +5,7 @@ import AvatarPair from '@/components/AvatarPair.vue'
 import CollectionNotificationActions from '@/components/CollectionNotificationActions.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import PostLink from '@/components/PostLink.vue'
+import StarterKitNotificationActions from '@/components/StarterKitNotificationActions.vue'
 import { formatCount, timeAgo } from '@/utils/format'
 import { isVideo } from '@/utils/media'
 import type { NotificationEntry } from '@/utils/notifications'
@@ -62,6 +63,8 @@ const message = computed(() => {
       return props.entry.newsroom ? `posted an announcement: ${props.entry.newsroom.title}` : 'posted an announcement.'
     case 'collection':
       return `added your ${noun.value} to`
+    case 'starter_kit':
+      return 'added you to the starter kit'
     default:
       return 'sent you a notification.'
   }
@@ -97,6 +100,17 @@ const parts = computed<Part[]>(() => {
     out.push({
       text: collection.title?.trim() || 'Untitled',
       to: { name: 'collection', params: { id: collection.id } },
+    })
+    out.push({ text: '. ' })
+  }
+
+  const kit = props.entry.type === 'starter_kit' ? props.entry.starterKit : undefined
+
+  if (kit) {
+    out.push({
+      text: kit.name?.trim() || 'Untitled',
+      to: { name: 'starterKit', params: { id: kit.id } },
+      isolate: true,
     })
     out.push({ text: '. ' })
   }
@@ -148,6 +162,14 @@ const parts = computed<Part[]>(() => {
       v-else-if="entry.type === 'collection' && entry.collection && entry.status"
       :collection="entry.collection"
       :status-id="entry.status.id"
+      :variant="variant"
+      @removed="removed = true"
+    />
+
+    <StarterKitNotificationActions
+      v-else-if="entry.type === 'starter_kit' && entry.starterKit"
+      :kit="entry.starterKit"
+      :curator="first.acct"
       :variant="variant"
       @removed="removed = true"
     />

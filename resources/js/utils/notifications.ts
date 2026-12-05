@@ -1,4 +1,4 @@
-import type { Account, Notification, NotificationCollection, Status } from '@/types/pixelfed'
+import type { Account, Notification, NotificationCollection, NotificationStarterKit, Status } from '@/types/pixelfed'
 
 export interface NotificationEntry {
   key: string
@@ -11,6 +11,7 @@ export interface NotificationEntry {
   conversationId?: string
   newsroom?: { title: string; url: string }
   collection?: NotificationCollection
+  starterKit?: NotificationStarterKit
 }
 
 export interface NotificationSection {
@@ -70,6 +71,7 @@ export function groupNotifications(items: Notification[], now: number = Date.now
       conversationId: item.direct?.conversation_id,
       newsroom: item.newsroom ? { title: item.newsroom.title, url: item.newsroom.url } : undefined,
       collection: item.collection,
+      starterKit: item.starter_kit,
     })
   }
 

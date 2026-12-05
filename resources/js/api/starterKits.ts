@@ -1,0 +1,110 @@
+import { deleteJson, getJson, postJson, putJson } from '@/lib/http'
+import type {
+  ProfileKitStyle,
+  Relationship,
+  StarterKit,
+  StarterKitCandidate,
+  StarterKitDetail,
+  StarterKitItemRef,
+  StarterKitLayout,
+  StarterKitSummary,
+} from '@/types/pixelfed'
+
+const V1 = '/api/v1/collections'
+const V12 = '/api/v1.2/starter-kits'
+
+export interface StarterKitInput {
+  name: string
+  description: string | null
+  tag_name: string | null
+  language: string | null
+  discoverable: boolean
+  sensitive: boolean
+  layout: StarterKitLayout
+  account_ids?: string[]
+}
+
+export interface AccountStarterKits {
+  data: StarterKitSummary[]
+  meta: {
+    kit_style: ProfileKitStyle
+    can_create?: boolean
+    max_items?: number
+  }
+}
+
+export interface FollowAllResult {
+  followed: string[]
+  requested: string[]
+  limit_reached: boolean
+  relationships: Record<string, Relationship>
+}
+
+export interface UnfollowResult {
+  unfollowed: string[]
+  relationships: Record<string, Relationship>
+}
+
+function search(params: Record<string, string | null | undefined>): string {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value) {
+      query.set(key, value)
+    }
+  }
+  const text = query.toString()
+  return text ? `?${text}` : ''
+}
+
+export function fetchStarterKit(id: string): Promise<StarterKitDetail> {
+  return getJson<StarterKitDetail>(`${V12}/${id}`, { skipAuthRedirect: true })
+}
+
+export function fetchAccountStarterKits(accountId: string): Promise<AccountStarterKits> {
+  return getJson<AccountStarterKits>(`/api/v1.2/accounts/${accountId}/starter-kits`, { skipAuthRedirect: true })
+}
+
+export async function searchKitPeople(q: string, kitId: string | null): Promise<StarterKitCandidate[]> {
+  const page = await getJson<{ data: StarterKitCandidate[] }>(`${V12}/people${search({ q, kit_id: kitId })}`)
+  return page.data
+}
+
+export async function fetchKitSuggestions(kitId: string | null): Promise<StarterKitCandidate[]> {
+  const page = await getJson<{ data: StarterKitCandidate[] }>(`${V12}/suggested${search({ kit_id: kitId })}`)
+  return page.data
+}
+
+export function followAllInKit(id: string): Promise<FollowAllResult> {
+  return postJson<FollowAllResult>(`${V12}/${id}/follow-all`, {})
+}
+
+export function unfollowInKit(id: string, accountIds: string[]): Promise<UnfollowResult> {
+  return postJson<UnfollowResult>(`${V12}/${id}/unfollow`, { account_ids: accountIds })
+}
+
+export async function createStarterKit(input: StarterKitInput): Promise<StarterKit> {
+  const res = await postJson<{ collection: StarterKit }>(V1, input)
+  return res.collection
+}
+
+export async function updateStarterKit(id: string, input: Omit<StarterKitInput, 'account_ids'>): Promise<StarterKit> {
+  const res = await putJson<{ collection: StarterKit }>(`${V1}/${id}`, input)
+  return res.collection
+}
+
+export function deleteStarterKit(id: string): Promise<unknown> {
+  return deleteJson(`${V1}/${id}`)
+}
+
+export async function addStarterKitAccount(id: string, accountId: string): Promise<StarterKitItemRef> {
+  const res = await postJson<{ collection_item: StarterKitItemRef }>(`${V1}/${id}/items`, { account_id: accountId })
+  return res.collection_item
+}
+
+export function removeStarterKitItem(id: string, itemId: string): Promise<unknown> {
+  return deleteJson(`${V1}/${id}/items/${itemId}`)
+}
+
+export function leaveStarterKit(id: string, itemId: string): Promise<unknown> {
+  return postJson(`${V1}/${id}/items/${itemId}/revoke`, {})
+}

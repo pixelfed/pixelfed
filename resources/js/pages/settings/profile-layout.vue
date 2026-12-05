@@ -10,6 +10,7 @@ import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import CollectionStylePicker from '@/components/Settings/CollectionStylePicker.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import KitStylePicker from '@/components/Settings/KitStylePicker.vue'
 import PinnedCollectionsField from '@/components/Settings/PinnedCollectionsField.vue'
 import ProfileLayoutPicker from '@/components/Settings/ProfileLayoutPicker.vue'
 import ProfileLayoutPreview from '@/components/Settings/ProfileLayoutPreview.vue'
@@ -282,6 +283,9 @@ const textButton = 'inline-flex h-touch items-center px-2 text-[15px] font-semib
                 hint="They can still see your posts as a feed if they prefer."
               />
             </div>
+            <span class="mt-2 text-[15px]">Starter kits</span>
+            <KitStylePicker v-model="draft.display.kit_style" />
+            <span class="text-caption text-mute">How your starter kits look on your profile.</span>
           </section>
 
           <div

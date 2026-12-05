@@ -32,12 +32,18 @@ const settings = computed(() => notifications.data.value)
     <SettingsLoadError v-else-if="notifications.query.isError.value" @retry="notifications.query.refetch()" />
 
     <template v-else-if="settings">
-      <SettingsSection title="In Pixelfed" footer="Turning this off stops these notifications everywhere.">
+      <SettingsSection title="In Pixelfed" footer="Turning these off stops them everywhere.">
         <SwitchRow
           :model-value="settings.notify_collections"
           label="Collections"
           hint="When someone adds your post to a collection, here or on another server."
           @update:model-value="(value) => notifications.save({ notify_collections: value })"
+        />
+        <SwitchRow
+          :model-value="settings.notify_starter_kits"
+          label="Starter kits"
+          hint="When someone adds you to a starter kit, here or on another server."
+          @update:model-value="(value) => notifications.save({ notify_starter_kits: value })"
         />
       </SettingsSection>
 

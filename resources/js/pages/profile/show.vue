@@ -10,6 +10,7 @@ import ProfilePosts from '@/components/ProfilePosts.vue'
 import ProfileTabs, { type ProfileTab } from '@/components/ProfileTabs.vue'
 import ProfileViewSwitch from '@/components/ProfileViewSwitch.vue'
 import ReportModal from '@/components/ReportModal.vue'
+import StarterKitList from '@/components/StarterKitList.vue'
 import { useAccountStatuses, useProfile } from '@/composables/useAccount'
 import { profileTitle, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useRelationship } from '@/composables/useFollow'
@@ -35,8 +36,12 @@ const route = useRoute()
 const router = useRouter()
 const reporting = ref(false)
 
-const tab = ref<ProfileTab>(route.query.tab === 'collections' ? 'collections' : 'posts')
-const tabPicked = ref(route.query.tab === 'collections')
+function queryTab(): ProfileTab | null {
+  return route.query.tab === 'collections' || route.query.tab === 'kits' ? route.query.tab : null
+}
+
+const tab = ref<ProfileTab>(queryTab() ?? 'posts')
+const tabPicked = ref(queryTab() !== null)
 const sentinel = ref<HTMLElement | null>(null)
 
 const profile = useProfile(() => props.username)
@@ -75,8 +80,10 @@ const postsView = computed(() => (display.value.switch ? chosenView.value : 'lay
 const origin = computed(() => remoteOrigin(account.value?.url))
 const accountId = computed(() => account.value?.id)
 const isSelf = computed(() => !!user.value && user.value.id === accountId.value)
+const showKits = computed(() => !origin.value && (isSelf.value || (profile.data.value?.starter_kits_count ?? 0) > 0))
 const textPosts = useTextPosts()
 const showText = computed(() => textPosts.showFor(accountId.value))
+const listTab = computed(() => tab.value === 'collections' || tab.value === 'kits')
 const feed = computed(() => (tab.value === 'shares' ? 'shares' : showText.value ? 'all' : 'posts'))
 
 const relationship = useRelationship(
@@ -127,15 +134,15 @@ watch(
 )
 
 watch(
-  () => [account.value?.id, display.value.start, display.value.shares] as const,
-  ([id, start, shares]) => {
+  () => [account.value?.id, display.value.start, display.value.shares, showKits.value] as const,
+  ([id, start, shares, kits]) => {
     if (!id) {
       return
     }
     if (!tabPicked.value) {
       tab.value = start
     }
-    if (!shares && tab.value === 'shares') {
+    if ((!shares && tab.value === 'shares') || (!kits && tab.value === 'kits')) {
       tab.value = 'posts'
     }
   },
@@ -164,7 +171,7 @@ watch(
 )
 
 useInfiniteScroll(sentinel, () => {
-  if (tab.value !== 'collections' && statuses.hasNextPage.value && !statuses.isFetchingNextPage.value) {
+  if (!listTab.value && statuses.hasNextPage.value && !statuses.isFetchingNextPage.value) {
     statuses.fetchNextPage()
   }
 })
@@ -233,9 +240,9 @@ useInfiniteScroll(sentinel, () => {
         @see-all="showCollections"
       />
       <div class="relative flex flex-col" :class="active === 'dock' ? 'gap-3' : ''">
-        <ProfileTabs v-model="tab" :shares="display.shares" @update:model-value="pickTab" />
+        <ProfileTabs v-model="tab" :shares="display.shares" :kits="showKits" @update:model-value="pickTab" />
         <ProfileViewSwitch
-          v-if="display.switch && tab !== 'collections'"
+          v-if="display.switch && !listTab"
           v-model="chosenView"
           :kind="display.posts"
           :variant="active === 'dock' ? 'dock' : 'rail'"
@@ -244,6 +251,8 @@ useInfiniteScroll(sentinel, () => {
       </div>
 
       <CollectionList v-if="tab === 'collections'" :account-id="account.id" :variant="active" :is-self="isSelf" />
+
+      <StarterKitList v-else-if="tab === 'kits'" :account-id="account.id" :variant="active" :is-self="isSelf" />
 
       <template v-else>
         <div

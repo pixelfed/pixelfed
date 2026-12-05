@@ -147,6 +147,7 @@ export interface NotificationSettings {
   notify_mention: boolean
   notify_comment: boolean
   notify_collections: boolean
+  notify_starter_kits: boolean
 }
 
 export type NotificationPatch = Partial<Omit<NotificationSettings, 'push_available' | 'push_active'>>

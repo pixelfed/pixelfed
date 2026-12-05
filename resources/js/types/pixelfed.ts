@@ -117,6 +117,8 @@ export type ProfileCorners = 'none' | 'light' | 'rounded'
 
 export type ProfileCollectionStyle = 'square' | 'portrait' | 'circle' | 'mosaic' | 'stack' | 'overlay'
 
+export type ProfileKitStyle = 'faces' | 'covers' | 'rows'
+
 export interface ProfileDisplay {
   posts: ProfilePostStyle
   columns: 2 | 3 | 4
@@ -127,6 +129,7 @@ export interface ProfileDisplay {
   switch: boolean
   large_pin: boolean
   collection_style: ProfileCollectionStyle
+  kit_style: ProfileKitStyle
   pinned_collections: string[]
 }
 
@@ -152,6 +155,7 @@ export interface ProfilePage {
   pinned: Status[]
   pinned_collections?: PinnedCollection[]
   pinned_collections_syncing?: boolean
+  starter_kits_count?: number
   posts: Status[]
   banner: ProfileBannerPhoto[]
   relationship: Relationship | null
@@ -301,6 +305,7 @@ export type NotificationType =
   | 'story:comment'
   | 'newsroom'
   | 'collection'
+  | 'starter_kit'
   | (string & {})
 
 export interface Announcement {
@@ -323,6 +328,15 @@ export interface Notification {
   direct?: { conversation_id: string; message_id: string }
   newsroom?: { id: string; title: string; url: string }
   collection?: NotificationCollection
+  starter_kit?: NotificationStarterKit
+}
+
+export interface NotificationStarterKit {
+  id: string
+  name: string
+  url: string
+  item_id: string
+  faces: { id: string; avatar: string | null }[]
 }
 
 export interface NotificationCollection {
@@ -379,4 +393,79 @@ export interface NewsroomPost {
   published_at: string | null
   updated_at: string | null
   body?: string
+}
+
+export type StarterKitLayout = 'list' | 'cards' | 'faces'
+
+export type StarterKitItemState = 'pending' | 'accepted' | 'rejected' | 'revoked'
+
+export type StarterKitDecision = 'automatic' | 'manual' | 'denied' | 'unknown' | 'missing'
+
+export interface StarterKitPreview {
+  status_id: string
+  type: string | null
+  url: string | null
+  preview_url: string | null
+  blurhash: string | null
+  sensitive: boolean
+}
+
+export interface StarterKitItemRef {
+  id: string
+  state: StarterKitItemState
+  account_id?: string
+  created_at?: string | null
+}
+
+export interface StarterKit {
+  id: string
+  uri: string
+  name: string
+  description: string | null
+  language: string | null
+  account_id: string
+  local: boolean
+  sensitive: boolean
+  discoverable: boolean
+  url: string
+  item_count: number
+  created_at: string | null
+  updated_at: string | null
+  tag: { name: string; url: string } | null
+  items: StarterKitItemRef[]
+  layout: StarterKitLayout
+}
+
+export interface StarterKitFace {
+  id: string
+  acct: string | null
+  avatar: string | null
+}
+
+export interface StarterKitSummary extends StarterKit {
+  faces: StarterKitFace[]
+  covers: StarterKitPreview[]
+}
+
+export interface StarterKitMember {
+  item_id: string
+  state: StarterKitItemState
+  account: Account
+  following: boolean
+  requested: boolean
+  previews: StarterKitPreview[]
+}
+
+export interface StarterKitDetail extends StarterKit {
+  account: Account
+  is_owner: boolean
+  members: StarterKitMember[]
+  follow_all_count: number
+  max_items?: number
+}
+
+export interface StarterKitCandidate {
+  account: Account
+  decision: StarterKitDecision
+  item: { id: string; state: StarterKitItemState } | null
 }

@@ -11,6 +11,7 @@ export const DEFAULT_DISPLAY: ProfileDisplay = {
   switch: true,
   large_pin: false,
   collection_style: 'square',
+  kit_style: 'covers',
   pinned_collections: [],
 }
 

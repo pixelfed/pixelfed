@@ -22,6 +22,10 @@ export function seedFollowState(id: string, relationship: Relationship | null | 
   }
 }
 
+export function setFollowState(id: string, relationship: Pick<Relationship, 'following' | 'requested'>) {
+  states.set(id, stateFrom(relationship as Relationship))
+}
+
 export function useFollow() {
   const queryClient = useQueryClient()
 
