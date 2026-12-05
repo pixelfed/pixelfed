@@ -13,6 +13,7 @@ use App\Models\Status;
 use App\Services\AccountService;
 use App\Services\ActivityPubSignedFetchService;
 use App\Services\BlockSyncService;
+use App\Services\CollectionInboxService;
 use App\Services\FeaturedCollectionService;
 use App\Services\FollowersSyncService;
 use App\Services\InstanceService;
@@ -252,7 +253,8 @@ class FederationController extends Controller
         }
 
         return Status::whereObjectUrl($id)->exists()
-            || DmMessage::whereObjectUri($id)->exists();
+            || DmMessage::whereObjectUri($id)->exists()
+            || CollectionInboxService::isKnown($id);
     }
 
     protected function hasParsableSignature(Request $request): bool

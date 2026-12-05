@@ -8,6 +8,7 @@ use App\Jobs\StatusPipeline\RemoteReplyResolvePipeline;
 use App\Models\PollVote;
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\CollectionInboxService;
 use App\Services\FollowerService;
 use App\Services\PollService;
 use App\Util\ActivityPub\Helpers;
@@ -17,6 +18,12 @@ trait HandlesCreates
     public function handleCreateActivity(): void
     {
         $activity = $this->payload['object'];
+
+        if (CollectionInboxService::isCollection($activity)) {
+            $this->handleCollectionUpsert();
+
+            return;
+        }
 
         if ($this->isContentFilteredBySpam($activity)) {
             return;

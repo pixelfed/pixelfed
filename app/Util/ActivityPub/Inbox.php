@@ -4,6 +4,7 @@ namespace App\Util\ActivityPub;
 
 use App\Util\ActivityPub\Inbox\HandlesAnnouncements;
 use App\Util\ActivityPub\Inbox\HandlesBlocks;
+use App\Util\ActivityPub\Inbox\HandlesCollections;
 use App\Util\ActivityPub\Inbox\HandlesCreates;
 use App\Util\ActivityPub\Inbox\HandlesDeletes;
 use App\Util\ActivityPub\Inbox\HandlesFeatureRequests;
@@ -30,6 +31,7 @@ class Inbox
 {
     use HandlesAnnouncements;
     use HandlesBlocks;
+    use HandlesCollections;
     use HandlesCreates;
     use HandlesDeletes;
     use HandlesFeatureRequests;
@@ -70,6 +72,10 @@ class Inbox
         switch ($verb) {
             case 'Add':
                 $this->handleAddActivity();
+                break;
+
+            case 'Remove':
+                $this->handleRemoveActivity();
                 break;
 
             case 'Block':

@@ -6,6 +6,7 @@ use App\Federation\Handlers\DirectMessageHandler;
 use App\Jobs\ProfilePipeline\HandleUpdateActivity;
 use App\Jobs\StatusPipeline\StatusRemoteUpdatePipeline;
 use App\Models\Status;
+use App\Services\CollectionInboxService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\Validator\UpdatePersonValidator;
 
@@ -32,6 +33,8 @@ trait HandlesUpdates
             } elseif (! $status && $actor && $actor->domain !== null) {
                 app(DirectMessageHandler::class)->handleUpdate($activity, $actor);
             }
+        } elseif (CollectionInboxService::isCollection($activity)) {
+            $this->handleCollectionUpsert();
         } elseif ($activity['type'] === 'Person') {
             if (UpdatePersonValidator::validate($this->payload)) {
                 HandleUpdateActivity::dispatch($this->payload)->onQueue('low');

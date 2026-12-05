@@ -29,6 +29,7 @@ import { collectionVeil, VISIBILITY_LABELS } from '@/utils/collections'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
 import { dangerButton, secondaryButton } from '@/utils/form'
 import { isVideo } from '@/utils/media'
+import { remoteOrigin } from '@/utils/origin'
 import { shareLink } from '@/utils/share'
 
 const props = defineProps<{
@@ -79,6 +80,7 @@ const notFound = computed(
 )
 const owner = computed(() => data.value?.account)
 const remote = computed(() => !!data.value?.remote)
+const remoteLink = computed(() => (remote.value ? remoteOrigin(data.value?.remote_url) : null))
 const domain = computed(() => data.value?.domain ?? '')
 const sync = useRemoteSync(() => props.id)
 const syncState = computed(() => sync.state.value)
@@ -275,8 +277,8 @@ const softPill =
           {{ shareLabel }}
         </button>
         <a
-          v-if="remote && data.remote_url"
-          :href="data.remote_url"
+          v-if="remoteLink"
+          :href="remoteLink.url"
           target="_blank"
           rel="noopener noreferrer"
           data-remote-link
@@ -345,8 +347,8 @@ const softPill =
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <a
-            v-if="remote && data.remote_url"
-            :href="data.remote_url"
+            v-if="remoteLink"
+            :href="remoteLink.url"
             target="_blank"
             rel="noopener noreferrer"
             data-remote-link
@@ -494,8 +496,8 @@ const softPill =
       <p v-if="capped && !selecting" data-remote-cap class="py-6 text-center text-small text-pretty text-mute">
         Showing {{ formatCount(posts.length) }} of {{ formatCount(data.total_items ?? 0) }} posts.
         <a
-          v-if="data.remote_url"
-          :href="data.remote_url"
+          v-if="remoteLink"
+          :href="remoteLink.url"
           target="_blank"
           rel="noopener noreferrer"
           class="font-semibold text-accent"

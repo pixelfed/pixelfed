@@ -272,6 +272,7 @@ class CollectionController extends Controller
         }
 
         return Collection::whereProfileId($profile['id'])
+            ->whereNull('uri')
             ->whereIn('visibility', $visibility)
             ->when(! $owner, function ($q, $owner) {
                 return $q->whereNotNull('published_at');

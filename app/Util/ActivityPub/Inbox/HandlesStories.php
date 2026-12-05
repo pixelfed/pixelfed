@@ -22,6 +22,12 @@ trait HandlesStories
             return;
         }
 
+        if (isset($this->payload['target'])) {
+            $this->handleCollectionAdd();
+
+            return;
+        }
+
         $actor = $this->payload['actor'];
         $obj = $this->payload['object'];
 

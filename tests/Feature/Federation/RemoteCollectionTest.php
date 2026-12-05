@@ -220,6 +220,22 @@ describe('fetching a pasted link', function () {
             ->and(Collection::query()->whereNotNull('uri')->count())->toBe(0);
     });
 
+    it('cleans remote text and only keeps https links', function () {
+        rcOwner();
+        rcSeed();
+        rcFake([RC_URL => rcDoc([], [
+            'name' => "<b>Coastal</b>\u{202E} winter\n\x07again",
+            'summary' => "<p>Grey\u{2066} mornings</p><p></p><p></p><p>on the shore\x00</p>",
+            'url' => 'javascript://'.RC_HOST.'/%0Aalert(document.domain)',
+        ])]);
+
+        $collection = RemoteCollectionService::sync(RC_URL)['collection'];
+
+        expect($collection->title)->toBe('Coastal winter again')
+            ->and($collection->description)->toBe("Grey mornings\n\non the shore")
+            ->and($collection->remote_url)->toBe(RC_URL);
+    });
+
     it('keeps at most 200 posts', function () {
         rcOwner();
         rcSeed();
@@ -444,6 +460,60 @@ describe('viewing and cleanup', function () {
         Passport::actingAs($user, ['read', 'write']);
 
         $this->postJson('/api/v1.2/collections/'.$collection->id.'/items', ['status_ids' => [1]])->assertNotFound();
+    });
+
+    it('never sends a stored link that is not https', function () {
+        $owner = rcOwner();
+        $collection = rcStored($owner, [rcPost($owner)]);
+        $collection->remote_url = 'javascript://'.RC_HOST.'/%0Aalert(1)';
+        $collection->save();
+
+        $this->getJson('/api/v1.2/collections/'.$collection->id)->assertOk()->assertJsonPath('remote_url', RC_URL);
+    });
+
+    it('asks search engines not to index remote collections', function () {
+        $owner = rcOwner();
+        $collection = rcStored($owner, [rcPost($owner)]);
+
+        $this->get('/c/'.$collection->id)
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex">', false)
+            ->assertSee('<link rel="canonical" href="'.RC_URL.'">', false);
+    });
+
+    it('keeps remote collections out of the legacy endpoints', function () {
+        $owner = rcOwner();
+        $collection = rcStored($owner, [rcPost($owner)]);
+
+        Passport::actingAs(rcUser(), ['read']);
+
+        $this->getJson('/api/v1.1/collections/view/'.$collection->id)->assertNotFound();
+        $this->getJson('/api/v1.1/collections/items/'.$collection->id)->assertNotFound();
+        expect($this->getJson('/api/v1.1/collections/accounts/'.$owner->id)->json())->toBe([]);
+    });
+
+    it('only fetches cover posts until someone opens the collection', function () {
+        $owner = rcOwner();
+        $collection = rcStored($owner, []);
+
+        foreach (range(0, 5) as $i) {
+            $uri = 'https://'.RC_HOST.'/statuses/pending-'.$i;
+            RemoteCollectionItem::query()->create(['collection_id' => $collection->id, 'position' => $i, 'uri' => $uri, 'uri_hash' => hash('sha256', $uri)]);
+        }
+
+        rcSeed();
+        rcFake([]);
+
+        RemoteCollectionService::resolveBatch($collection->fresh());
+
+        $attempts = fn () => RemoteCollectionItem::query()->where('collection_id', $collection->id)->orderBy('position')->pluck('attempts')->all();
+
+        expect($attempts())->toBe([1, 1, 1, 1, 0, 0]);
+
+        RemoteCollectionService::markViewed($collection);
+        RemoteCollectionService::resolveBatch($collection->fresh());
+
+        expect($attempts())->toBe([2, 2, 2, 2, 1, 1]);
     });
 
     it('hides collections from banned servers', function () {

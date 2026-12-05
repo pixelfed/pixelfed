@@ -14,9 +14,11 @@ use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\AccountService;
 use App\Services\BookmarkService;
+use App\Services\CollectionFederationService;
 use App\Services\CollectionService;
 use App\Services\FollowerService;
 use App\Services\LikeService;
+use App\Services\PostCollectionService;
 use App\Services\ProfileDisplayService;
 use App\Services\ReblogService;
 use App\Services\RemoteCollectionService;
@@ -101,8 +103,10 @@ class CollectionsController extends Controller
         $result = null;
 
         if ($request->filled('status_ids')) {
-            $result = $this->addMany($collection, $request->input('status_ids'), $user->profile);
+            $result = CollectionFederationService::quietly($collection, fn () => $this->addMany($collection, $request->input('status_ids'), $user->profile));
         }
+
+        CollectionFederationService::created($collection->fresh());
 
         $res = CollectionService::toApi($collection->fresh(), (int) $user->profile_id);
 
@@ -155,6 +159,7 @@ class CollectionsController extends Controller
         ]);
 
         $collection = $this->findOwned($id, $user);
+        $wasFederating = PostCollectionService::federates($collection);
 
         if ($request->has('title')) {
             $collection->title = $this->cleanTitle($request->input('title'));
@@ -182,6 +187,16 @@ class CollectionsController extends Controller
 
         $collection->save();
         CollectionService::deleteCollection($collection->id);
+
+        $federating = PostCollectionService::federates($collection);
+
+        if ($wasFederating && ! $federating) {
+            CollectionFederationService::deleted($collection);
+        } elseif (! $wasFederating && $federating) {
+            CollectionFederationService::created($collection);
+        } elseif ($federating && $collection->wasChanged(['title', 'description', 'sort', 'is_nsfw'])) {
+            CollectionFederationService::updated($collection);
+        }
 
         if ($collection->visibility !== 'public') {
             $this->unpinFromProfile($user, (string) $collection->id);
@@ -747,7 +762,7 @@ class CollectionsController extends Controller
 
     protected function cleanTitle($value): string
     {
-        $title = trim(strip_tags((string) $value));
+        $title = CollectionService::cleanTitle(strip_tags((string) $value));
 
         if ($title === '') {
             throw ValidationException::withMessages([
@@ -764,8 +779,6 @@ class CollectionsController extends Controller
             return null;
         }
 
-        $description = trim(strip_tags((string) $value));
-
-        return $description === '' ? null : $description;
+        return CollectionService::cleanDescription(strip_tags((string) $value));
     }
 }

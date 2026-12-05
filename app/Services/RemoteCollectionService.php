@@ -38,6 +38,8 @@ class RemoteCollectionService
 
     public const int MAX_ATTEMPTS = 3;
 
+    public const int PREVIEW_ITEMS = 4;
+
     public const string STATE_IDLE = 'idle';
 
     public const string STATE_CHECKING = 'checking';
@@ -99,6 +101,11 @@ class RemoteCollectionService
         }
     }
 
+    public static function pinsStale(Profile $profile): void
+    {
+        RemoteCollectionActor::query()->where('profile_id', $profile->id)->update(['pinned_synced_at' => null]);
+    }
+
     public static function resolveLink(string $url, User $viewer): ?Collection
     {
         if (! self::acceptableUrl($url)) {
@@ -113,7 +120,14 @@ class RemoteCollectionService
             return $existing;
         }
 
-        return self::sync($url, null, true)['collection'];
+        $collection = self::sync($url, null, true)['collection'];
+
+        if ($collection) {
+            self::markViewed($collection);
+            self::dispatchResolve($collection);
+        }
+
+        return $collection;
     }
 
     /**
@@ -192,8 +206,8 @@ class RemoteCollectionService
         $collection = $existing ?? new Collection;
         $collection->profile_id = $owner->id;
         $collection->uri = $parsed['id'];
-        $collection->title = self::plain($parsed['name'], 100) ?: null;
-        $collection->description = self::plain($parsed['summary'], 1000) ?: null;
+        $collection->title = CollectionService::cleanTitle(self::plain($parsed['name']), 100) ?: null;
+        $collection->description = CollectionService::cleanDescription(self::plain($parsed['summary']), 1000);
         $collection->is_nsfw = $parsed['sensitive'] ? 1 : 0;
         $collection->visibility = 'public';
         $collection->sort = Collection::SORT_OLDEST;
@@ -239,6 +253,7 @@ class RemoteCollectionService
         }
 
         if ($viewer) {
+            self::markViewed($collection);
             $cached = Cache::get(self::SYNC_KEY.$collection->id);
             $state = is_array($cached) ? ($cached['state'] ?? null) : null;
 
@@ -248,8 +263,6 @@ class RemoteCollectionService
             } else {
                 self::dispatchResolve($collection);
             }
-
-            self::markViewed($collection);
         }
 
         return self::syncState($collection);
@@ -284,7 +297,7 @@ class RemoteCollectionService
 
     public static function resolveBatch(Collection $collection): int
     {
-        $rows = self::pendingQuery($collection)->orderBy('position')->limit(self::RESOLVE_BATCH)->get();
+        $rows = self::resolvableQuery($collection)->orderBy('position')->limit(self::RESOLVE_BATCH)->get();
 
         foreach ($rows as $row) {
             try {
@@ -307,12 +320,12 @@ class RemoteCollectionService
             CollectionService::deleteCollection($collection->id);
         }
 
-        return self::pendingQuery($collection)->count();
+        return self::resolvableQuery($collection)->count();
     }
 
     public static function dispatchResolve(Collection $collection): void
     {
-        if (self::pendingQuery($collection)->exists()) {
+        if (self::resolvableQuery($collection)->exists()) {
             ResolveRemoteCollectionItems::dispatch((int) $collection->id);
         }
     }
@@ -446,6 +459,7 @@ class RemoteCollectionService
         }
 
         Collection::query()->whereKey($collection->id)->update(['last_viewed_at' => now()]);
+        $collection->last_viewed_at = now();
     }
 
     public static function purge(Collection $collection): void
@@ -568,7 +582,7 @@ class RemoteCollectionService
             'attributedTo' => $owner,
             'name' => $doc['name'] ?? null,
             'summary' => $doc['summary'] ?? null,
-            'url' => is_string($url) && self::sameHost($url, $host) && strlen($url) <= 1000 ? $url : null,
+            'url' => is_string($url) && self::acceptableUrl($url) && self::sameHost($url, $host) ? $url : null,
             'image' => is_string($image) ? $image : null,
             'sensitive' => (bool) ($doc['sensitive'] ?? false),
             'published' => $doc['published'] ?? null,
@@ -748,15 +762,93 @@ class RemoteCollectionService
         return $added;
     }
 
-    protected static function linkItem(Collection $collection, RemoteCollectionItem $row): void
+    protected static function linkItem(Collection $collection, RemoteCollectionItem $row): ?CollectionItem
     {
-        CollectionItem::query()->updateOrCreate([
+        if (! $row->status_id || CollectionItemRemoval::query()->where('collection_id', $collection->id)->where('status_id', $row->status_id)->exists()) {
+            return null;
+        }
+
+        return CollectionItem::query()->updateOrCreate([
             'collection_id' => $collection->id,
             'object_type' => Status::class,
             'object_id' => $row->status_id,
         ], [
             'order' => $row->position,
         ]);
+    }
+
+    public static function addItem(Collection $collection, string $uri): ?CollectionItem
+    {
+        if (! self::itemUrl($uri) && ! Helpers::validateLocalUrl($uri)) {
+            return null;
+        }
+
+        $hash = hash('sha256', $uri);
+        $row = RemoteCollectionItem::query()->where('collection_id', $collection->id)->where('uri_hash', $hash)->first();
+
+        if (! $row) {
+            if (RemoteCollectionItem::query()->where('collection_id', $collection->id)->count() >= self::MAX_ITEMS) {
+                return null;
+            }
+
+            $position = RemoteCollectionItem::query()->where('collection_id', $collection->id)->max('position');
+            $status = Helpers::findExistingStatus($uri);
+            $row = RemoteCollectionItem::query()->create([
+                'collection_id' => $collection->id,
+                'position' => $position === null ? 0 : ((int) $position + 1),
+                'uri' => $uri,
+                'uri_hash' => $hash,
+                'status_id' => $status?->id,
+            ]);
+            $collection->total_items = ($collection->total_items ?? 0) + 1;
+            $collection->save();
+        }
+
+        CollectionService::deleteCollection($collection->id);
+
+        if (! $row->status_id) {
+            self::dispatchResolve($collection);
+
+            return null;
+        }
+
+        return self::linkItem($collection, $row);
+    }
+
+    public static function removeItem(Collection $collection, string $uri): void
+    {
+        $row = RemoteCollectionItem::query()->where('collection_id', $collection->id)->where('uri_hash', hash('sha256', $uri))->first();
+
+        if (! $row) {
+            return;
+        }
+
+        if ($row->status_id) {
+            CollectionItem::query()
+                ->where('collection_id', $collection->id)
+                ->where('object_id', $row->status_id)
+                ->get()
+                ->each(function (CollectionItem $item) {
+                    CollectionNotificationService::forget($item);
+                    $item->delete();
+                });
+        }
+
+        $row->delete();
+        $collection->total_items = max(0, ($collection->total_items ?? 1) - 1);
+        $collection->save();
+        CollectionService::deleteCollection($collection->id);
+    }
+
+    protected static function resolvableQuery(Collection $collection)
+    {
+        $query = self::pendingQuery($collection);
+
+        if (! $collection->last_viewed_at || $collection->last_viewed_at->lt(now()->subDay())) {
+            $query->where('position', '<', self::PREVIEW_ITEMS);
+        }
+
+        return $query;
     }
 
     protected static function pendingQuery(Collection $collection)
@@ -824,17 +916,15 @@ class RemoteCollectionService
         return hash('sha256', (string) json_encode([$parsed['name'], $parsed['summary'], $parsed['image'], $parsed['sensitive'], $uris]));
     }
 
-    protected static function plain(mixed $value, int $max): string
+    protected static function plain(mixed $value): string
     {
         if (! is_string($value)) {
             return '';
         }
 
         $text = preg_replace('#<br\s*/?>|</p>\s*<p[^>]*>#i', "\n", $value) ?? $value;
-        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = trim((string) preg_replace("/\n{3,}/", "\n\n", $text));
 
-        return mb_substr($text, 0, $max);
+        return html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     protected static function date(mixed $value): ?Carbon

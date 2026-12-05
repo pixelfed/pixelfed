@@ -300,6 +300,7 @@ export type NotificationType =
   | 'story:react'
   | 'story:comment'
   | 'newsroom'
+  | 'collection'
   | (string & {})
 
 export interface Announcement {
@@ -321,6 +322,17 @@ export interface Notification {
   relationship?: Relationship
   direct?: { conversation_id: string; message_id: string }
   newsroom?: { id: string; title: string; url: string }
+  collection?: NotificationCollection
+}
+
+export interface NotificationCollection {
+  id: string
+  title: string | null
+  url: string
+  remote: boolean
+  domain: string | null
+  sensitive: boolean
+  previews: CollectionThumbnail[]
 }
 
 export interface SiteConfig {

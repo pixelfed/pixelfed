@@ -2745,7 +2745,7 @@ class ApiV1Controller extends Controller
         $max = $request->input('max_id');
 
         if (! $since && ! $min && ! $max) {
-            $min = 1;
+            $max = PHP_INT_MAX;
         }
 
         if ($since) {

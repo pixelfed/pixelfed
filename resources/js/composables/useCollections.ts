@@ -207,7 +207,7 @@ export function useRemoveFromCollections(statusId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (collection: Collection | 'all') =>
+    mutationFn: (collection: Pick<Collection, 'id'> | 'all') =>
       collection === 'all'
         ? removeFromAllCollections(toValue(statusId))
         : removeFromCollection(toValue(statusId), collection.id),

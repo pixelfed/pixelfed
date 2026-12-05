@@ -28,10 +28,19 @@ const settings = computed(() => notifications.data.value)
 
 <template>
   <SettingsPage page="Notifications" title="Notifications" :status="notifications.status.value">
-    <SettingsSkeleton v-if="notifications.query.isPending.value" :rows="4" />
+    <SettingsSkeleton v-if="notifications.query.isPending.value" :rows="5" />
     <SettingsLoadError v-else-if="notifications.query.isError.value" @retry="notifications.query.refetch()" />
 
     <template v-else-if="settings">
+      <SettingsSection title="In Pixelfed" footer="Turning this off stops these notifications everywhere.">
+        <SwitchRow
+          :model-value="settings.notify_collections"
+          label="Collections"
+          hint="When someone adds your post to a collection, here or on another server."
+          @update:model-value="(value) => notifications.save({ notify_collections: value })"
+        />
+      </SettingsSection>
+
       <SettingsNotice v-if="!settings.push_available" icon="notifications-outline">
         <p>Push notifications aren't set up on this server yet. Your choices are saved and apply once they are.</p>
       </SettingsNotice>

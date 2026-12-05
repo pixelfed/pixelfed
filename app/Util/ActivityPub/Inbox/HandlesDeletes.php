@@ -11,6 +11,7 @@ use App\Models\Notification;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\Story;
+use App\Services\CollectionInboxService;
 use App\Services\QuoteService;
 use App\Util\ActivityPub\Helpers;
 
@@ -106,6 +107,10 @@ trait HandlesDeletes
         $profile = Profile::whereRemoteUrl($actorUrl)->first();
 
         if (! $profile || $profile->private_key != null) {
+            return;
+        }
+
+        if (CollectionInboxService::delete($actorUrl, $objectId)) {
             return;
         }
 

@@ -103,7 +103,7 @@ class CollectionService
     {
         $collection = Cache::remember(self::CACHE_KEY.'get:'.$id, 86400, function () use ($id) {
             $collection = Collection::find($id);
-            if (! $collection) {
+            if (! $collection || $collection->uri !== null) {
                 return false;
             }
             $account = AccountService::get($collection->profile_id);
@@ -196,6 +196,44 @@ class CollectionService
         }
 
         return min($max, self::MAX_ITEMS_CEILING);
+    }
+
+    public static function cleanTitle(?string $value, int $max = 50): string
+    {
+        $text = self::plainText((string) $value);
+        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+
+        return trim(mb_substr($text, 0, $max));
+    }
+
+    public static function cleanDescription(?string $value, int $max = 500): ?string
+    {
+        $text = self::plainText((string) $value);
+        $text = (string) preg_replace('/[^\S\n]+/u', ' ', $text);
+        $text = (string) preg_replace('/ ?\n ?/', "\n", $text);
+        $text = trim((string) preg_replace('/\n{3,}/', "\n\n", $text));
+        $text = trim(mb_substr($text, 0, $max));
+
+        return $text === '' ? null : $text;
+    }
+
+    public static function httpsUrl(mixed $value): ?string
+    {
+        return is_string($value)
+            && strlen($value) <= 1000
+            && str_starts_with(strtolower($value), 'https://')
+            && filter_var($value, FILTER_VALIDATE_URL) !== false
+            ? $value
+            : null;
+    }
+
+    protected static function plainText(string $value): string
+    {
+        $text = mb_scrub($value, 'UTF-8');
+        $text = str_replace(["\r\n", "\r", "\u{2028}", "\u{2029}"], "\n", $text);
+        $text = (string) preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{200B}\x{FEFF}]/u', '', $text);
+
+        return (string) preg_replace('/[^\P{Cc}\n\t]/u', '', $text);
     }
 
     public static function normalizeSort(?string $sort): string
@@ -360,7 +398,7 @@ class CollectionService
                 Collection::whereKey($collection->id)->lockForUpdate()->first();
 
                 if (CollectionItem::whereCollectionId($collection->id)->whereObjectId($status->id)->exists()) {
-                    return false;
+                    return null;
                 }
 
                 $max = self::maxItems();
@@ -371,24 +409,26 @@ class CollectionService
 
                 $last = CollectionItem::whereCollectionId($collection->id)->max('order');
 
-                CollectionItem::create([
+                return CollectionItem::create([
                     'collection_id' => $collection->id,
                     'object_type' => Status::class,
                     'object_id' => $status->id,
                     'order' => $last === null ? 0 : ((int) $last + 1),
                 ]);
-
-                return true;
             });
         } catch (UniqueConstraintViolationException $e) {
             return false;
         }
 
-        if ($added) {
-            self::markUpdated($collection);
+        if (! $added) {
+            return false;
         }
 
-        return $added;
+        self::markUpdated($collection);
+        CollectionFederationService::itemAdded($collection, $status);
+        CollectionNotificationService::notify($added, $status, $collector);
+
+        return true;
     }
 
     public static function addStatusToCollections(Status $status, Profile $collector, array $collectionIds): array
@@ -435,6 +475,7 @@ class CollectionService
             }
 
             $order = $item->order;
+            CollectionNotificationService::forget($item);
             $item->delete();
 
             if ($order !== null) {
@@ -448,6 +489,10 @@ class CollectionService
 
         if ($removed) {
             self::markUpdated($collection);
+
+            if ($collection->uri === null && ($status = Status::query()->find($statusId))) {
+                CollectionFederationService::itemRemoved($collection, $status);
+            }
         }
 
         return $removed;
@@ -466,12 +511,24 @@ class CollectionService
             'profile_id' => $status->profile_id,
         ]);
 
-        return self::removeStatus($collection, (int) $status->id);
+        $removed = self::removeStatus($collection, (int) $status->id);
+
+        if ($collection->uri !== null) {
+            CollectionFederationService::authorRemove($collection, $status);
+        }
+
+        return $removed;
     }
 
     public static function destroy(Collection $collection): void
     {
         $id = $collection->id;
+
+        if (PostCollectionService::federates($collection)) {
+            CollectionFederationService::deleted($collection);
+        }
+
+        CollectionItem::query()->where('collection_id', $id)->get()->each(fn (CollectionItem $item) => CollectionNotificationService::forget($item));
 
         DB::transaction(function () use ($collection) {
             $collection->items()->delete();
@@ -604,7 +661,7 @@ class CollectionService
             'thumbnail' => self::thumbnail($collection),
             'url' => $collection->url(),
             'remote' => $collection->uri !== null,
-            'remote_url' => $collection->uri !== null ? ($collection->remote_url ?: $collection->uri) : null,
+            'remote_url' => $collection->uri !== null ? (self::httpsUrl($collection->remote_url) ?? self::httpsUrl($collection->uri)) : null,
             'domain' => $collection->uri !== null ? parse_url($collection->uri, PHP_URL_HOST) : null,
             'total_items' => $collection->uri !== null ? $collection->total_items : null,
             'is_owner' => $isOwner,
@@ -714,6 +771,11 @@ class CollectionService
     public static function blocksEither(int $a, int $b): bool
     {
         return self::blocks($a, $b) || self::blocks($b, $a);
+    }
+
+    public static function blocksDomain(int $profileId, ?string $domain): bool
+    {
+        return $domain !== null && in_array(strtolower($domain), self::domainBlocks($profileId), true);
     }
 
     protected static function domainBlocks(int $profileId): array

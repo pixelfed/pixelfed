@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 import AvatarPair from '@/components/AvatarPair.vue'
+import CollectionNotificationActions from '@/components/CollectionNotificationActions.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import PostLink from '@/components/PostLink.vue'
 import { formatCount, timeAgo } from '@/utils/format'
@@ -19,6 +21,7 @@ const props = withDefaults(
   },
 )
 
+const removed = ref(false)
 const first = computed(() => props.entry.accounts[0])
 const second = computed(() => props.entry.accounts[1])
 const others = computed(() => props.entry.total - Math.min(2, props.entry.accounts.length))
@@ -57,6 +60,8 @@ const message = computed(() => {
       return 'replied to your story.'
     case 'newsroom':
       return props.entry.newsroom ? `posted an announcement: ${props.entry.newsroom.title}` : 'posted an announcement.'
+    case 'collection':
+      return `added your ${noun.value} to`
     default:
       return 'sent you a notification.'
   }
@@ -68,7 +73,8 @@ function profile(acct: string) {
 
 interface Part {
   text: string
-  to?: ReturnType<typeof profile>
+  to?: RouteLocationRaw
+  isolate?: boolean
 }
 
 const parts = computed<Part[]>(() => {
@@ -85,12 +91,26 @@ const parts = computed<Part[]>(() => {
 
   out.push({ text: ` ${message.value} ` })
 
+  const collection = props.entry.type === 'collection' ? props.entry.collection : undefined
+
+  if (collection) {
+    out.push({
+      text: collection.title?.trim() || 'Untitled',
+      to: { name: 'collection', params: { id: collection.id } },
+    })
+    out.push({ text: '. ' })
+  }
+
   return out
 })
 </script>
 
 <template>
-  <div class="relative flex items-center gap-3.5 py-1.5" :class="variant === 'dock' ? 'min-h-[72px]' : 'min-h-[60px]'">
+  <div
+    v-if="!removed"
+    class="relative flex items-center gap-3.5 py-1.5"
+    :class="variant === 'dock' ? 'min-h-[72px]' : 'min-h-[60px]'"
+  >
     <span
       v-if="unread"
       aria-hidden="true"
@@ -105,7 +125,10 @@ const parts = computed<Part[]>(() => {
     <p class="line-clamp-3 min-w-0 flex-1 text-pretty wrap-anywhere" :class="variant === 'dock' ? 'text-[15px]' : ''">
       <span v-if="unread" class="sr-only">New:</span>
       <template v-for="(part, index) in parts" :key="index">
-        <RouterLink v-if="part.to" :to="part.to" class="font-semibold">{{ part.text }}</RouterLink>
+        <RouterLink v-if="part.to" :to="part.to" class="font-semibold">
+          <bdi v-if="part.isolate">{{ part.text }}</bdi>
+          <template v-else>{{ part.text }}</template>
+        </RouterLink>
         <template v-else>{{ part.text }}</template>
       </template>
       <span class="whitespace-nowrap text-mute">{{ timeAgo(entry.createdAt, 'short') }}</span>
@@ -120,6 +143,14 @@ const parts = computed<Part[]>(() => {
     >
       Open
     </RouterLink>
+
+    <CollectionNotificationActions
+      v-else-if="entry.type === 'collection' && entry.collection && entry.status"
+      :collection="entry.collection"
+      :status-id="entry.status.id"
+      :variant="variant"
+      @removed="removed = true"
+    />
 
     <a
       v-else-if="entry.type === 'newsroom' && entry.newsroom"

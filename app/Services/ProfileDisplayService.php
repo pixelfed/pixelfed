@@ -118,6 +118,7 @@ class ProfileDisplayService
     public static function save(UserSetting $settings, int|string $profileId, array $changes): array
     {
         $other = is_array($settings->other) ? $settings->other : [];
+        $before = self::fromOther($other)['pinned_collections'];
         $display = self::normalize(array_merge(self::fromOther($other), $changes));
 
         $other[self::SETTING] = $display;
@@ -125,6 +126,7 @@ class ProfileDisplayService
         $settings->save();
 
         self::forget($profileId);
+        CollectionFederationService::pinsChanged((int) $profileId, $before, $display['pinned_collections']);
 
         return $display;
     }

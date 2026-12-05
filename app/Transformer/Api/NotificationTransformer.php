@@ -2,6 +2,8 @@
 
 namespace App\Transformer\Api;
 
+use App\Models\Collection;
+use App\Models\CollectionItem;
 use App\Models\DmMessage;
 use App\Models\MediaTag;
 use App\Models\ModLog;
@@ -9,6 +11,7 @@ use App\Models\Newsroom;
 use App\Models\Notification;
 use App\Models\Status;
 use App\Services\AccountService;
+use App\Services\CollectionService;
 use App\Services\RelationshipService;
 use App\Services\StatusService;
 use League\Fractal;
@@ -64,6 +67,24 @@ class NotificationTransformer extends Fractal\TransformerAbstract
                     'id' => (string) $post->id,
                     'title' => (string) $post->title,
                     'url' => $post->permalink(),
+                ];
+            }
+        }
+
+        if ($n->item_id && $n->item_type === CollectionItem::class) {
+            $item = CollectionItem::query()->find($n->item_id);
+            $collection = $item ? Collection::query()->find($item->collection_id) : null;
+
+            if ($item && $collection) {
+                $res['status'] = StatusService::get($item->object_id, false);
+                $res['collection'] = [
+                    'id' => (string) $collection->id,
+                    'title' => $collection->title,
+                    'url' => $collection->url(),
+                    'remote' => $collection->uri !== null,
+                    'domain' => $collection->uri !== null ? parse_url($collection->uri, PHP_URL_HOST) : null,
+                    'sensitive' => (bool) $collection->is_nsfw,
+                    'previews' => CollectionService::covers($collection, 4),
                 ];
             }
         }

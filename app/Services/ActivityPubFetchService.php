@@ -98,10 +98,6 @@ class ActivityPubFetchService
         return Helpers::validateUrl($url);
     }
 
-    /**
-     * Fetch with If-None-Match. Returns the body, or null when it failed or
-     * the remote answered 304 (check notModified()).
-     */
     public static function getConditional(string $url, ?string $etag = null): ?string
     {
         $body = self::fetchRequest($url, false, $etag ? ['If-None-Match' => $etag] : []);

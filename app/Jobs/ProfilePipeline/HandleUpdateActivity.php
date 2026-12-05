@@ -84,6 +84,7 @@ class HandleUpdateActivity implements ShouldQueue
 
         ActorKeyService::syncRemote($profile, $object);
         RemoteCollectionService::linkActor($profile, $object);
+        RemoteCollectionService::pinsStale($profile);
 
         $iconUrl = $object['icon']['url'] ?? null;
         if (is_string($iconUrl) && $iconUrl !== '') {

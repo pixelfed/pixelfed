@@ -287,17 +287,18 @@ class WebUiMeta
         $links = $federates
             ? [['rel' => 'alternate', 'type' => 'application/activity+json', 'href' => PostCollectionService::id((string) $collection['id'])]]
             : [];
+        $remote = ! empty($collection['remote']);
 
         return new PageMeta(
             title: self::title($title.$by),
             siteName: self::siteName(),
             ogTitle: $title.$by,
             description: self::text($collection['description'] ?? null) ?: null,
-            canonical: url('/c/'.$collection['id']),
+            canonical: ($remote ? CollectionService::httpsUrl($collection['remote_url'] ?? null) : null) ?? url('/c/'.$collection['id']),
             type: 'article',
             image: $image,
             card: $image ? 'summary_large_image' : 'summary',
-            robots: $owner && ($owner['locked'] ?? false) ? 'noindex' : null,
+            robots: $remote || ($owner && ($owner['locked'] ?? false)) ? 'noindex' : null,
             links: $links,
         );
     }
