@@ -39,7 +39,11 @@ watch(
 </script>
 
 <template>
-  <div v-if="first" class="relative w-full overflow-hidden bg-screen" :class="[rounded, aspect]">
+  <div
+    v-if="first"
+    class="relative w-full overflow-hidden"
+    :class="[rounded, aspect, isVideo && first.url ? 'bg-black' : 'bg-screen']"
+  >
     <video
       v-if="isVideo && first.url"
       :src="first.url"

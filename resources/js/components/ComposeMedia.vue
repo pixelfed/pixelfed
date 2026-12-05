@@ -94,8 +94,11 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
   <div class="flex min-w-0 flex-col" :class="variant === 'dock' ? 'gap-4' : 'gap-3'">
     <div
       v-if="selected"
-      class="relative overflow-hidden bg-screen"
-      :class="variant === 'dock' ? 'aspect-[4/5] rounded-tile' : 'aspect-square rounded-xl'"
+      class="relative overflow-hidden"
+      :class="[
+        variant === 'dock' ? 'aspect-[4/5] rounded-tile' : 'aspect-square rounded-xl',
+        selected.kind === 'video' ? 'bg-black' : 'bg-screen',
+      ]"
     >
       <template v-if="selected.kind === 'video'">
         <video

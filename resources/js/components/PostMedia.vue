@@ -80,18 +80,18 @@ function placeholder(item: MediaAttachment): string | null {
 }
 
 function needsFill(item: MediaAttachment): boolean {
-  if (mode.value === 'fill') {
-    return !!fillSrc(item)
-  }
   if (isVideo(item)) {
     return false
+  }
+  if (mode.value === 'fill') {
+    return !!fillSrc(item)
   }
   const filled = mode.value === 'fit' || (mode.value === 'shape' && !!props.minAspect)
   return filled && (!hasAspect(item) || Math.abs(mediaAspect(item) - aspect.value) > 0.01)
 }
 
 function fillSrc(item: MediaAttachment): string | null {
-  return (isVideo(item) ? item.preview_url : item.url) || null
+  return item.url || null
 }
 
 function altText(item: MediaAttachment): string {
@@ -184,6 +184,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         v-for="(item, position) in media"
         :key="item.id"
         class="relative h-full w-full shrink-0 snap-center snap-always overflow-hidden"
+        :class="isVideo(item) ? 'bg-black' : ''"
         :aria-hidden="position !== index"
       >
         <template v-if="needsFill(item)">

@@ -28,7 +28,7 @@ const text = computed(() => props.message.text?.trim() ?? '')
         :poster="item.preview_url"
         controls
         playsinline
-        class="block w-60 max-w-full rounded-[20px] bg-tile"
+        class="block w-60 max-w-full rounded-[20px] bg-black"
         :style="{ aspectRatio: String(feedAspect(item)) }"
       />
       <a v-else :href="item.url" target="_blank" rel="noopener" aria-label="Open photo">

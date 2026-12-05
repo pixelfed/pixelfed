@@ -55,7 +55,11 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
 
 <template>
   <div class="flex min-w-0 flex-col gap-3">
-    <div v-if="selected" class="relative aspect-square overflow-hidden rounded-xl bg-screen">
+    <div
+      v-if="selected"
+      class="relative aspect-square overflow-hidden rounded-xl"
+      :class="selected.kind === 'video' ? 'bg-black' : 'bg-screen'"
+    >
       <video
         v-if="selected.kind === 'video'"
         :key="selected.id"
