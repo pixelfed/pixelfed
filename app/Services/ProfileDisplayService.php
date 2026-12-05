@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Profile;
 use App\Models\UserSetting;
 use Illuminate\Support\Facades\Cache;
 
@@ -21,8 +22,12 @@ class ProfileDisplayService
 
     public const array START = ['posts', 'collections'];
 
+    public const array COLLECTION_STYLES = ['square', 'portrait', 'circle', 'mosaic', 'stack', 'overlay'];
+
+    public const int MAX_PINNED_COLLECTIONS = 6;
+
     /**
-     * @var array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool}
+     * @var array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool, large_pin: bool, collection_style: string, pinned_collections: list<string>}
      */
     public const array DEFAULTS = [
         'posts' => 'grid',
@@ -32,10 +37,13 @@ class ProfileDisplayService
         'start' => 'posts',
         'shares' => true,
         'switch' => true,
+        'large_pin' => false,
+        'collection_style' => 'square',
+        'pinned_collections' => [],
     ];
 
     /**
-     * @return array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool}
+     * @return array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool, large_pin: bool, collection_style: string, pinned_collections: list<string>}
      */
     public static function get(int|string $profileId, int|string|null $userId): array
     {
@@ -53,7 +61,7 @@ class ProfileDisplayService
     }
 
     /**
-     * @return array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool}
+     * @return array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool, large_pin: bool, collection_style: string, pinned_collections: list<string>}
      */
     public static function fromOther(mixed $other): array
     {
@@ -61,7 +69,7 @@ class ProfileDisplayService
     }
 
     /**
-     * @return array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool}
+     * @return array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool, large_pin: bool, collection_style: string, pinned_collections: list<string>}
      */
     public static function normalize(mixed $value): array
     {
@@ -77,12 +85,35 @@ class ProfileDisplayService
             'start' => $pick('start', self::START),
             'shares' => is_bool($value['shares'] ?? null) ? $value['shares'] : self::DEFAULTS['shares'],
             'switch' => is_bool($value['switch'] ?? null) ? $value['switch'] : self::DEFAULTS['switch'],
+            'large_pin' => is_bool($value['large_pin'] ?? null) ? $value['large_pin'] : self::DEFAULTS['large_pin'],
+            'collection_style' => $pick('collection_style', self::COLLECTION_STYLES),
+            'pinned_collections' => self::collectionIds($value['pinned_collections'] ?? []),
         ];
     }
 
     /**
+     * @return list<string>
+     */
+    public static function collectionIds(mixed $value): array
+    {
+        $ids = array_map(fn ($id) => (string) $id, array_filter(is_array($value) ? $value : [], fn ($id) => is_numeric($id) && (int) $id > 0));
+
+        return array_slice(array_values(array_unique($ids)), 0, self::MAX_PINNED_COLLECTIONS);
+    }
+
+    /**
+     * @return array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool, large_pin: bool, collection_style: string, pinned_collections: list<string>}
+     */
+    public static function forProfile(int|string $profileId): array
+    {
+        $userId = Cache::remember(self::CACHE_KEY.'user:'.$profileId, 604800, fn () => Profile::query()->whereKey($profileId)->value('user_id'));
+
+        return self::get($profileId, $userId ? (int) $userId : null);
+    }
+
+    /**
      * @param  array<string, mixed>  $changes
-     * @return array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool}
+     * @return array{posts: string, columns: int, spacing: string, corners: string, start: string, shares: bool, switch: bool, large_pin: bool, collection_style: string, pinned_collections: list<string>}
      */
     public static function save(UserSetting $settings, int|string $profileId, array $changes): array
     {

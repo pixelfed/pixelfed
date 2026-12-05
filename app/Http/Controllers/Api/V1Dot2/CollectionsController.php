@@ -17,6 +17,7 @@ use App\Services\BookmarkService;
 use App\Services\CollectionService;
 use App\Services\FollowerService;
 use App\Services\LikeService;
+use App\Services\ProfileDisplayService;
 use App\Services\ReblogService;
 use App\Services\StatusService;
 use Illuminate\Contracts\Pagination\CursorPaginator;
@@ -161,6 +162,10 @@ class CollectionsController extends Controller
         $collection->save();
         CollectionService::deleteCollection($collection->id);
 
+        if ($collection->visibility !== 'public') {
+            $this->unpinFromProfile($user, (string) $collection->id);
+        }
+
         return response()->json(CollectionService::toApi($collection, (int) $user->profile_id));
     }
 
@@ -170,11 +175,51 @@ class CollectionsController extends Controller
         $collection = $this->findOwned($id, $user);
 
         CollectionService::destroy($collection);
+        $this->unpinFromProfile($user, (string) $id);
 
         return response()->json([
             'id' => (string) $id,
             'deleted' => true,
         ]);
+    }
+
+    public function pin(Request $request, $id): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'write');
+        $collection = $this->findOwned($id, $user);
+        $settings = $this->displaySettings($user);
+        $ids = ProfileDisplayService::fromOther($settings->other)['pinned_collections'];
+        $ids = $ids === [] ? [] : Collection::query()
+            ->where('profile_id', $user->profile_id)
+            ->whereIn('id', $ids)
+            ->where('visibility', 'public')
+            ->whereNotNull('published_at')
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->pipe(fn ($valid) => array_values(array_intersect($ids, $valid->all())));
+
+        abort_unless($collection->visibility === 'public' && $collection->published_at, 422, 'Only public collections can be pinned to your profile.');
+
+        if (! in_array((string) $collection->id, $ids, true)) {
+            abort_if(count($ids) >= ProfileDisplayService::MAX_PINNED_COLLECTIONS, 422, 'You can pin up to '.ProfileDisplayService::MAX_PINNED_COLLECTIONS.' collections.');
+            $ids[] = (string) $collection->id;
+        }
+
+        $display = ProfileDisplayService::save($settings, (int) $user->profile_id, ['pinned_collections' => $ids]);
+
+        return response()->json(['id' => (string) $collection->id, 'pinned' => true, 'pinned_collections' => $display['pinned_collections']]);
+    }
+
+    public function unpin(Request $request, $id): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'write');
+        $collection = $this->findOwned($id, $user);
+        $settings = $this->displaySettings($user);
+        $ids = array_values(array_diff(ProfileDisplayService::fromOther($settings->other)['pinned_collections'], [(string) $collection->id]));
+
+        $display = ProfileDisplayService::save($settings, (int) $user->profile_id, ['pinned_collections' => $ids]);
+
+        return response()->json(['id' => (string) $collection->id, 'pinned' => false, 'pinned_collections' => $display['pinned_collections']]);
     }
 
     public function items(Request $request, $id): JsonResponse
@@ -504,6 +549,27 @@ class CollectionsController extends Controller
         }
 
         return $user;
+    }
+
+    protected function unpinFromProfile(User $user, string $id): void
+    {
+        $settings = $this->displaySettings($user);
+        $ids = ProfileDisplayService::fromOther($settings->other)['pinned_collections'];
+
+        if (in_array($id, $ids, true)) {
+            ProfileDisplayService::save($settings, (int) $user->profile_id, ['pinned_collections' => array_values(array_diff($ids, [$id]))]);
+        }
+    }
+
+    protected function displaySettings(User $user): UserSetting
+    {
+        $settings = UserSetting::firstOrCreate(['user_id' => $user->id]);
+
+        if ($settings->wasRecentlyCreated) {
+            $settings->refresh();
+        }
+
+        return $settings;
     }
 
     protected function optionalViewer(Request $request): ?User

@@ -10,9 +10,11 @@ import {
   fetchCollectionItems,
   fetchSelfCollections,
   fetchStatusCollections,
+  pinCollection,
   removeCollectionItem,
   removeFromAllCollections,
   removeFromCollection,
+  unpinCollection,
   updateCollection,
   updateStatusCollections,
   type CollectionInput,
@@ -20,6 +22,8 @@ import {
 } from '@/api/collections'
 import { keys } from '@/api/keys'
 import type { Collection, CollectionItem, CollectionSort, CursorPage } from '@/types/pixelfed'
+import type { AccountSettings } from '@/types/settings'
+import { withDisplay } from '@/utils/profileDisplay'
 
 export function useAccountCollections(accountId: MaybeRefOrGetter<string | undefined>) {
   return useInfiniteQuery({
@@ -209,6 +213,28 @@ export function useRemoveFromCollections(statusId: MaybeRefOrGetter<string>) {
         : removeFromCollection(toValue(statusId), collection.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: keys.collections() })
+    },
+  })
+}
+
+export function usePinCollection() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, pin }: { id: string; pin: boolean }) => (pin ? pinCollection(id) : unpinCollection(id)),
+    onSuccess: (result) => {
+      queryClient.setQueryData<Collection>(keys.collection(result.id), (old) =>
+        old ? { ...old, pinned: result.pinned } : old,
+      )
+      queryClient.setQueryData<AccountSettings>(keys.settings('account'), (old) =>
+        old
+          ? {
+              ...old,
+              profile_display: { ...withDisplay(old.profile_display), pinned_collections: result.pinned_collections },
+            }
+          : old,
+      )
+      queryClient.invalidateQueries({ queryKey: keys.profiles() })
     },
   })
 }

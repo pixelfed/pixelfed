@@ -8,13 +8,17 @@ import AppIcon from '@/components/AppIcon.vue'
 import ChoiceChips from '@/components/ChoiceChips.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import CollectionStylePicker from '@/components/Settings/CollectionStylePicker.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import PinnedCollectionsField from '@/components/Settings/PinnedCollectionsField.vue'
 import ProfileLayoutPicker from '@/components/Settings/ProfileLayoutPicker.vue'
 import ProfileLayoutPreview from '@/components/Settings/ProfileLayoutPreview.vue'
 import ProfilePostStylePicker from '@/components/Settings/ProfilePostStylePicker.vue'
 import SettingsLoadError from '@/components/Settings/SettingsLoadError.vue'
 import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import { useProfile } from '@/composables/useAccount'
+import { useSelfCollections } from '@/composables/useCollections'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
 import { getErrorMessage } from '@/lib/http'
@@ -59,6 +63,10 @@ const query = useQuery({
   staleTime: 60_000,
 })
 
+const mine = useSelfCollections()
+const profile = useProfile(() => user.value?.username ?? '')
+const hasPins = computed(() => (profile.data.value?.pinned?.length ?? 0) > 0)
+
 const draft = ref<Draft | null>(null)
 const previewOpen = ref(false)
 const saved = ref(false)
@@ -75,6 +83,14 @@ const dirty = computed(
   () => !!draft.value && !!data.value && JSON.stringify(draft.value) !== JSON.stringify(toDraft(data.value)),
 )
 const isRows = computed(() => draft.value?.display.posts === 'rows')
+const largePinHint = computed(() => {
+  if (!hasPins.value) {
+    return 'Pin a post from its menu to use this.'
+  }
+  return isRows.value
+    ? 'Not used with Rows, where every post is already large.'
+    : 'Twice the size at the top of your posts.'
+})
 const columns = computed({
   get: () => String(draft.value?.display.columns ?? 3) as '2' | '3' | '4',
   set: (value: '2' | '3' | '4') => {
@@ -227,6 +243,27 @@ const textButton = 'inline-flex h-touch items-center px-2 text-[15px] font-semib
               <ChoiceChips v-model="draft.display.corners" :options="CORNER_OPTIONS" label="Corners" />
               <span class="text-caption text-mute">How rounded your photos are</span>
             </div>
+          </section>
+
+          <section class="flex flex-col gap-3" aria-labelledby="layout-pinned" data-pinned-section>
+            <h3 id="layout-pinned" class="text-small font-semibold text-mute">Pinned</h3>
+            <div class="flex flex-col border-y border-line">
+              <SwitchRow
+                v-model="draft.display.large_pin"
+                label="Show your first pinned post bigger"
+                :hint="largePinHint"
+                :disabled="!hasPins && !draft.display.large_pin"
+              />
+            </div>
+            <span class="mt-2 text-[15px]">Pinned collections</span>
+            <PinnedCollectionsField
+              v-model="draft.display.pinned_collections"
+              :collections="mine.data.value ?? []"
+              :loading="mine.isPending.value"
+            />
+            <span class="text-caption text-mute">Up to 6 public collections, shown above your tabs.</span>
+            <span class="mt-2 text-[15px]">Collection style</span>
+            <CollectionStylePicker v-model="draft.display.collection_style" />
           </section>
 
           <section class="flex flex-col gap-3" aria-labelledby="layout-tabs">

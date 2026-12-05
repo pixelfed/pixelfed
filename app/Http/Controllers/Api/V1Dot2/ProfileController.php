@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1Dot2\Concerns\ViewsStatuses;
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
 use App\Services\AccountService;
+use App\Services\CollectionService;
 use App\Services\FollowerService;
 use App\Services\ProfileDisplayService;
 use App\Services\PublicContentService;
@@ -59,13 +60,15 @@ class ProfileController extends Controller
         $posts = $canView ? $this->posts($pid, $viewerId, $isOwner || $following) : [];
         $layout = Profile::headerLayout($profile->profile_layout, $local);
         $other = $viewerId !== null && ! $isOwner;
+        $display = $local ? ProfileDisplayService::get($pid, (int) $profile->user_id) : ProfileDisplayService::DEFAULTS;
 
         return $this->json([
             'account' => $account,
             'layout' => $layout,
-            'display' => $local ? ProfileDisplayService::get($pid, (int) $profile->user_id) : ProfileDisplayService::DEFAULTS,
+            'display' => $display,
             'can_view_posts' => $canView,
             'pinned' => $pinned,
+            'pinned_collections' => $local && $canView ? CollectionService::pinnedFor($pid, $display['pinned_collections'], $viewerId) : [],
             'posts' => $posts,
             'banner' => $layout === 'banner' ? $this->banner(array_merge($pinned, $posts)) : [],
             'relationship' => $other ? RelationshipService::get($viewerId, $pid) : null,

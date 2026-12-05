@@ -89,6 +89,20 @@ export function updateCollection(id: string, input: Partial<CollectionInput>): P
   return putJson<Collection>(`${BASE}/${id}`, input)
 }
 
+export interface PinResult {
+  id: string
+  pinned: boolean
+  pinned_collections: string[]
+}
+
+export function pinCollection(id: string): Promise<PinResult> {
+  return postJson<PinResult>(`${BASE}/${id}/pin`, {})
+}
+
+export function unpinCollection(id: string): Promise<PinResult> {
+  return deleteJson<PinResult>(`${BASE}/${id}/pin`)
+}
+
 export function deleteCollection(id: string): Promise<unknown> {
   return deleteJson(`${BASE}/${id}`)
 }

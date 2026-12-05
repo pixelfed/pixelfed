@@ -600,6 +600,7 @@ class CollectionService
             'thumbnail' => self::thumbnail($collection),
             'url' => $collection->url(),
             'is_owner' => $isOwner,
+            'pinned' => $isOwner && in_array((string) $collection->id, ProfileDisplayService::forProfile((int) $collection->profile_id)['pinned_collections'], true),
             'account' => $account,
             'published_at' => self::timestamp($collection->published_at),
             'created_at' => self::timestamp($collection->created_at),
@@ -629,31 +630,70 @@ class CollectionService
 
     public static function thumbnail(Collection $collection): ?array
     {
+        return self::covers($collection, 1)[0] ?? null;
+    }
+
+    /**
+     * @return list<array{status_id: string, type: string|null, url: string|null, preview_url: string|null, blurhash: string|null, sensitive: bool}>
+     */
+    public static function covers(Collection $collection, int $count): array
+    {
         $direction = self::normalizeSort($collection->sort) === Collection::SORT_RECENT ? 'desc' : 'asc';
 
         $statuses = CollectionItem::whereCollectionId($collection->id)
             ->orderBy('order', $direction)
             ->orderBy('id', $direction)
-            ->limit(10)
+            ->limit(max(10, $count * 3))
             ->pluck('object_id')
             ->map(fn ($id) => StatusService::get($id, false));
 
-        $first = self::filterVisible($statuses, (int) $collection->profile_id)[0] ?? null;
+        return array_values(array_map(function (array $status) {
+            $media = $status['media_attachments'][0];
 
-        if (! $first) {
-            return null;
+            return [
+                'status_id' => (string) $status['id'],
+                'type' => $media['type'] ?? null,
+                'url' => $media['url'] ?? null,
+                'preview_url' => $media['preview_url'] ?? null,
+                'blurhash' => $media['blurhash'] ?? null,
+                'sensitive' => ! empty($status['sensitive']),
+            ];
+        }, array_slice(self::filterVisible($statuses, (int) $collection->profile_id), 0, $count)));
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return list<array<string, mixed>>
+     */
+    public static function pinnedFor(int $profileId, array $ids, ?int $viewerId = null): array
+    {
+        if ($ids === []) {
+            return [];
         }
 
-        $media = $first['media_attachments'][0];
+        $collections = Collection::query()
+            ->where('profile_id', $profileId)
+            ->whereIn('id', $ids)
+            ->where('visibility', 'public')
+            ->whereNotNull('published_at')
+            ->get()
+            ->keyBy(fn (Collection $collection) => (string) $collection->id);
 
-        return [
-            'status_id' => (string) $first['id'],
-            'type' => $media['type'] ?? null,
-            'url' => $media['url'] ?? null,
-            'preview_url' => $media['preview_url'] ?? null,
-            'blurhash' => $media['blurhash'] ?? null,
-            'sensitive' => ! empty($first['sensitive']),
-        ];
+        $res = [];
+
+        foreach ($ids as $id) {
+            $collection = $collections->get($id);
+            $item = $collection ? self::toApi($collection, $viewerId) : null;
+
+            if (! $item || ! $item['thumbnail'] || $item['post_count'] < 1) {
+                continue;
+            }
+
+            $item['previews'] = self::covers($collection, 4);
+            $res[] = $item;
+        }
+
+        return $res;
     }
 
     public static function blocks(int $profileId, int $targetId): bool

@@ -3,12 +3,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ChoiceChips from '@/components/ChoiceChips.vue'
 import CollectionList from '@/components/CollectionList.vue'
 import ProfileHeader from '@/components/ProfileHeader.vue'
+import ProfilePinnedCollections from '@/components/ProfilePinnedCollections.vue'
 import ProfilePosts from '@/components/ProfilePosts.vue'
 import ProfileTabs, { type ProfileTab } from '@/components/ProfileTabs.vue'
 import ProfileViewSwitch from '@/components/ProfileViewSwitch.vue'
 import { useProfile } from '@/composables/useAccount'
+import { useSelfCollections } from '@/composables/useCollections'
 import { useSession } from '@/composables/useSession'
-import type { ProfileDisplay, ProfileLayout } from '@/types/pixelfed'
+import type { PinnedCollection, ProfileDisplay, ProfileLayout } from '@/types/pixelfed'
 
 const props = defineProps<{
   layout: ProfileLayout
@@ -35,6 +37,19 @@ const pinnedIds = computed(() => pinned.value.map((status) => status.id))
 const posts = computed(() => {
   const skip = new Set(pinnedIds.value)
   return [...pinned.value, ...(page.value?.posts ?? []).filter((status) => !skip.has(status.id))]
+})
+const mine = useSelfCollections()
+const pinnedCollections = computed<PinnedCollection[]>(() => {
+  const resolved = new Map((profile.data.value?.pinned_collections ?? []).map((item) => [item.id, item]))
+  const own = new Map((mine.data.value ?? []).map((item) => [item.id, item]))
+  return props.display.pinned_collections.flatMap((id): PinnedCollection[] => {
+    const known = resolved.get(id)
+    const item = known ?? own.get(id)
+    if (!item || item.visibility !== 'public' || item.post_count < 1) {
+      return []
+    }
+    return [known ?? { ...item, previews: [] }]
+  })
 })
 const phone = computed(() => device.value === 'phone')
 const frame = ref<HTMLElement | null>(null)
@@ -107,6 +122,14 @@ watch(
           <div :class="phone ? 'px-4 pt-4' : ''">
             <ProfileHeader :profile="page" :variant="phone ? 'dock' : 'rail'" :statuses="posts" />
           </div>
+          <ProfilePinnedCollections
+            v-if="pinnedCollections.length"
+            :collections="pinnedCollections"
+            :kind="display.collection_style"
+            :compact="phone"
+            :see-all="false"
+            :class="phone ? 'px-4' : '-mb-2'"
+          />
           <div class="flex flex-col" :class="phone ? 'gap-3' : ''">
             <div class="relative flex flex-col" :class="phone ? 'gap-3' : ''">
               <ProfileTabs v-model="tab" :shares="display.shares" />

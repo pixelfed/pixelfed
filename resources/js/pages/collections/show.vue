@@ -11,10 +11,16 @@ import DropdownMenu from '@/components/DropdownMenu.vue'
 import PostGrid from '@/components/PostGrid.vue'
 import PostGridSkeleton from '@/components/PostGridSkeleton.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
-import { useCollection, useCollectionItems, useRemoveCollectionItems } from '@/composables/useCollections'
+import {
+  useCollection,
+  useCollectionItems,
+  usePinCollection,
+  useRemoveCollectionItems,
+} from '@/composables/useCollections'
 import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
+import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { CollectionSort, Status } from '@/types/pixelfed'
 import { collectionVeil, VISIBILITY_LABELS } from '@/utils/collections'
@@ -58,6 +64,9 @@ const items = useCollectionItems(
   computed(() => !!data.value && !gated.value),
 )
 const remove = useRemoveCollectionItems(() => props.id)
+const pin = usePinCollection()
+const toast = useToast()
+const pinned = computed(() => !!data.value?.pinned)
 
 const posts = computed<Status[]>(
   () => items.data.value?.pages.flatMap((page) => page.data.map((item) => item.status)) ?? [],
@@ -151,6 +160,22 @@ function onRemove() {
   })
 }
 
+function togglePin() {
+  const value = data.value
+  if (!value || pin.isPending.value) {
+    return
+  }
+  const next = !pinned.value
+  pin.mutate(
+    { id: value.id, pin: next },
+    {
+      onSuccess: () =>
+        toast.show({ message: next ? 'Pinned to your profile' : 'Unpinned from your profile', icon: 'pin' }),
+      onError: (error) => toast.show({ message: getErrorMessage(error, 'That did not work. Try again.') }),
+    },
+  )
+}
+
 function onDeleted() {
   editing.value = false
   router.replace(profile.value)
@@ -219,6 +244,10 @@ const softPill =
             <AppIcon name="add" :size="18" />
             Add posts
           </button>
+          <button type="button" :class="softPill" :aria-pressed="pinned" data-pin-toggle @click="togglePin">
+            <AppIcon name="pin" :size="18" />
+            {{ pinned ? 'Unpin from profile' : 'Pin to profile' }}
+          </button>
         </template>
       </div>
     </header>
@@ -262,6 +291,10 @@ const softPill =
             <button type="button" :class="softPill" @click="editing = true">
               <AppIcon name="create-outline" :size="18" />
               Edit
+            </button>
+            <button type="button" :class="softPill" :aria-pressed="pinned" data-pin-toggle @click="togglePin">
+              <AppIcon name="pin" :size="18" />
+              {{ pinned ? 'Unpin from profile' : 'Pin to profile' }}
             </button>
           </template>
           <button type="button" :class="pill" @click="share">

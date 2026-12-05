@@ -470,6 +470,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('{id}', [CollectionsController::class, 'show'])->whereNumber('id');
             Route::match(['put', 'patch'], '{id}', [CollectionsController::class, 'update'])->middleware($middleware)->whereNumber('id');
             Route::delete('{id}', [CollectionsController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
+            Route::post('{id}/pin', [CollectionsController::class, 'pin'])->middleware($middleware)->whereNumber('id');
+            Route::delete('{id}/pin', [CollectionsController::class, 'unpin'])->middleware($middleware)->whereNumber('id');
             Route::get('{id}/items', [CollectionsController::class, 'items'])->whereNumber('id');
             Route::post('{id}/items', [CollectionsController::class, 'addItems'])->middleware($middleware)->whereNumber('id');
             Route::delete('{id}/items/{statusId}', [CollectionsController::class, 'removeItem'])->middleware($middleware)->whereNumber(['id', 'statusId']);

@@ -29,6 +29,14 @@ const props = withDefaults(
 const { active, postStyle, isCompact } = useLayout()
 const narrow = computed(() => props.compact ?? isCompact.value)
 const columns = computed(() => visibleColumns(props.display, narrow.value))
+const feature = computed(
+  () =>
+    props.display.large_pin &&
+    props.display.posts !== 'rows' &&
+    props.pinned.length > 0 &&
+    (props.statuses[0]?.id ?? null) === props.pinned[0],
+)
+const featureId = computed(() => (feature.value ? props.pinned[0] : null))
 </script>
 
 <template>
@@ -64,6 +72,8 @@ const columns = computed(() => visibleColumns(props.display, narrow.value))
     :pinned="pinned"
     :show-text="showText"
     :variant="display.posts === 'masonry' ? 'masonry' : 'square'"
+    :feature="feature"
+    :feature-id="featureId"
     :portrait="display.posts === 'portrait'"
     :columns="columns"
     :spacing="display.spacing"

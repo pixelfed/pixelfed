@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1Dot2\Settings;
 
 use App\Jobs\DeletePipeline\DeleteAccountPipeline;
+use App\Models\Collection;
 use App\Models\Media;
 use App\Models\OauthClient;
 use App\Models\Profile;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AccountController extends BaseSettingsController
 {
@@ -47,6 +49,10 @@ class AccountController extends BaseSettingsController
             'profile_display.start' => ['sometimes', 'string', Rule::in(ProfileDisplayService::START)],
             'profile_display.shares' => 'sometimes|boolean',
             'profile_display.switch' => 'sometimes|boolean',
+            'profile_display.large_pin' => 'sometimes|boolean',
+            'profile_display.collection_style' => ['sometimes', 'string', Rule::in(ProfileDisplayService::COLLECTION_STYLES)],
+            'profile_display.pinned_collections' => 'sometimes|array|max:'.ProfileDisplayService::MAX_PINNED_COLLECTIONS,
+            'profile_display.pinned_collections.*' => 'required|numeric|distinct',
         ]);
 
         $pid = (int) $user->profile_id;
@@ -69,10 +75,29 @@ class AccountController extends BaseSettingsController
         if ($request->has('profile_display')) {
             $changes = array_intersect_key((array) $request->input('profile_display', []), ProfileDisplayService::DEFAULTS);
 
-            foreach (['shares', 'switch'] as $key) {
+            foreach (['shares', 'switch', 'large_pin'] as $key) {
                 if (array_key_exists($key, $changes)) {
                     $changes[$key] = filter_var($changes[$key], FILTER_VALIDATE_BOOLEAN);
                 }
+            }
+
+            if (array_key_exists('pinned_collections', $changes)) {
+                $ids = ProfileDisplayService::collectionIds($changes['pinned_collections']);
+                $current = ProfileDisplayService::fromOther($this->userSettings($user)->other)['pinned_collections'];
+                $valid = Collection::query()
+                    ->where('profile_id', $pid)
+                    ->whereIn('id', $ids)
+                    ->where('visibility', 'public')
+                    ->whereNotNull('published_at')
+                    ->pluck('id')
+                    ->map(fn ($id) => (string) $id)
+                    ->all();
+
+                if (array_diff($ids, $valid, $current) !== []) {
+                    throw ValidationException::withMessages(['profile_display.pinned_collections' => 'You can only pin your own public collections.']);
+                }
+
+                $changes['pinned_collections'] = array_values(array_intersect($ids, $valid));
             }
 
             ProfileDisplayService::save($this->userSettings($user), $pid, $changes);

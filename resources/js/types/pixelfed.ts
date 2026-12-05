@@ -115,6 +115,8 @@ export type ProfilePostStyle = 'grid' | 'portrait' | 'masonry' | 'rows'
 export type ProfileSpacing = 'none' | 'small' | 'large'
 export type ProfileCorners = 'none' | 'light' | 'rounded'
 
+export type ProfileCollectionStyle = 'square' | 'portrait' | 'circle' | 'mosaic' | 'stack' | 'overlay'
+
 export interface ProfileDisplay {
   posts: ProfilePostStyle
   columns: 2 | 3 | 4
@@ -123,6 +125,9 @@ export interface ProfileDisplay {
   start: 'posts' | 'collections'
   shares: boolean
   switch: boolean
+  large_pin: boolean
+  collection_style: ProfileCollectionStyle
+  pinned_collections: string[]
 }
 
 export interface ProfileBannerPhoto {
@@ -145,6 +150,7 @@ export interface ProfilePage {
   display?: ProfileDisplay
   can_view_posts: boolean
   pinned: Status[]
+  pinned_collections?: PinnedCollection[]
   posts: Status[]
   banner: ProfileBannerPhoto[]
   relationship: Relationship | null
@@ -232,12 +238,17 @@ export interface Collection {
   thumbnail: CollectionThumbnail | null
   url: string
   is_owner: boolean
+  pinned?: boolean
   account: Account
   published_at: string | null
   created_at: string | null
   updated_at: string | null
   contains?: boolean
   removed_by_author?: boolean
+}
+
+export interface PinnedCollection extends Collection {
+  previews: CollectionThumbnail[]
 }
 
 export interface CollectionItem {

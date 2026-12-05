@@ -1,0 +1,28 @@
+import type { Account, Status } from '@/types/pixelfed'
+
+export interface TextTile {
+  kind: 'text'
+  key: string
+  item: Status
+  aspect: number
+  text: string
+  warning: string | null
+  account: Account
+  pinned: boolean
+}
+
+export interface MediaTile {
+  kind: 'media'
+  key: string
+  item: Status
+  src: string
+  alt: string
+  aspect: number
+  album: boolean
+  video: boolean
+  hidden: boolean
+  cover: string | null
+  pinned: boolean
+}
+
+export type Tile = TextTile | MediaTile

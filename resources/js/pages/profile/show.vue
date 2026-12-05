@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CollectionList from '@/components/CollectionList.vue'
 import ProfileHeader from '@/components/ProfileHeader.vue'
+import ProfilePinnedCollections from '@/components/ProfilePinnedCollections.vue'
 import ProfilePosts from '@/components/ProfilePosts.vue'
 import ProfileTabs, { type ProfileTab } from '@/components/ProfileTabs.vue'
 import ProfileViewSwitch from '@/components/ProfileViewSwitch.vue'
@@ -26,7 +27,7 @@ const props = defineProps<{
   username: string
 }>()
 
-const { active, isNarrow } = useLayout()
+const { active, isNarrow, isCompact } = useLayout()
 const wideHeader = computed(() => active.value === 'rail' && !isNarrow.value)
 const { user } = useSession()
 
@@ -41,6 +42,7 @@ const sentinel = ref<HTMLElement | null>(null)
 const profile = useProfile(() => props.username)
 const account = computed(() => profile.data.value?.account)
 const display = computed(() => withDisplay(profile.data.value?.display))
+const pinnedCollections = computed(() => profile.data.value?.pinned_collections ?? [])
 const { view: chosenView } = useProfileView()
 const postsView = computed(() => (display.value.switch ? chosenView.value : 'layout'))
 const origin = computed(() => remoteOrigin(account.value?.url))
@@ -117,6 +119,11 @@ function pickTab() {
   tabPicked.value = true
 }
 
+function showCollections() {
+  tab.value = 'collections'
+  pickTab()
+}
+
 watch(
   () => account.value?.id,
   (id) => {
@@ -189,6 +196,15 @@ useInfiniteScroll(sentinel, () => {
     </section>
 
     <div v-else class="flex flex-col" :class="active === 'dock' ? 'gap-4' : ''">
+      <ProfilePinnedCollections
+        v-if="pinnedCollections.length"
+        :collections="pinnedCollections"
+        :kind="display.collection_style"
+        :compact="isCompact"
+        :see-all="tab !== 'collections'"
+        :class="active === 'dock' ? '' : 'pb-7'"
+        @see-all="showCollections"
+      />
       <div class="relative flex flex-col" :class="active === 'dock' ? 'gap-3' : ''">
         <ProfileTabs v-model="tab" :shares="display.shares" @update:model-value="pickTab" />
         <ProfileViewSwitch

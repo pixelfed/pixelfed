@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import PostGridTile from '@/components/PostGridTile.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
 import { cornerClass, useFeedSettings, type CornerSurface, type FeedCorners } from '@/composables/useFeedSettings'
-import type { Account, ProfileSpacing, Status } from '@/types/pixelfed'
+import type { ProfileSpacing, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
+import type { Tile } from '@/utils/gridTiles'
 import { feedAspect, isVideo, masonryAspect } from '@/utils/media'
 import { contentWarning, plainText } from '@/utils/statuses'
 
@@ -14,6 +16,7 @@ const props = withDefaults(
     statuses: Status[]
     variant?: 'square' | 'masonry'
     feature?: boolean
+    featureId?: string | null
     columns?: number
     pinned?: string[]
     showText?: boolean
@@ -25,6 +28,7 @@ const props = withDefaults(
   {
     variant: 'square',
     feature: false,
+    featureId: null,
     columns: 3,
     pinned: () => [],
     showText: false,
@@ -35,38 +39,17 @@ const props = withDefaults(
   },
 )
 
-interface TextTile {
-  kind: 'text'
-  key: string
-  item: Status
-  aspect: number
-  text: string
-  warning: string | null
-  account: Account
-  pinned: boolean
-}
-
-interface MediaTile {
-  kind: 'media'
-  key: string
-  item: Status
-  src: string
-  alt: string
-  aspect: number
-  album: boolean
-  video: boolean
-  hidden: boolean
-  cover: string | null
-  pinned: boolean
-}
-
-type Tile = TextTile | MediaTile
-
 const { settings, corner } = useFeedSettings()
 
 const GAPS: Record<ProfileSpacing, string> = { none: 'gap-0', small: 'gap-1', large: 'gap-3' }
+const GAP_PX: Record<ProfileSpacing, number> = { none: 0, small: 4, large: 12 }
 const squareGap = computed(() => GAPS[props.spacing ?? 'small'])
 const masonryGap = computed(() => GAPS[props.spacing ?? 'large'])
+const featureHeight = computed(() => {
+  const gap = GAP_PX[props.spacing ?? 'small']
+  const ratio = props.portrait ? 1.25 : 1
+  return `calc((100cqw - ${(props.columns - 1) * gap}px) / ${props.columns} * ${ratio * 2} + ${gap}px)`
+})
 
 function tileCorner(surface: CornerSurface): string {
   return props.corners ? cornerClass(surface, props.corners) : corner(surface)
@@ -116,10 +99,22 @@ const tiles = computed<Tile[]>(() =>
   }),
 )
 
+const featured = computed(() => props.feature && (!props.featureId || tiles.value[0]?.item.id === props.featureId))
+const masonryFeature = computed(() =>
+  props.variant === 'masonry' && featured.value && props.columns >= 2 ? (tiles.value[0] ?? null) : null,
+)
+const featureAspect = computed(() => Math.min(1.91, Math.max(0.8, masonryFeature.value?.aspect ?? 1)))
+
 const stacks = computed(() => {
   const out: Tile[][] = Array.from({ length: props.columns }, () => [])
   const heights = out.map(() => 0)
-  for (const tile of tiles.value) {
+  let list = tiles.value
+  if (masonryFeature.value) {
+    list = tiles.value.slice(1)
+    heights[0] = 2 / featureAspect.value
+    heights[1] = 2 / featureAspect.value
+  }
+  for (const tile of list) {
     const target = heights.indexOf(Math.min(...heights))
     out[target].push(tile)
     heights[target] += 1 / tile.aspect
@@ -132,7 +127,7 @@ const stacks = computed(() => {
   <div
     v-if="variant === 'square'"
     class="grid"
-    :class="squareGap"
+    :class="[squareGap, featured ? '@container' : '']"
     :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }"
   >
     <PostLink
@@ -143,10 +138,11 @@ const stacks = computed(() => {
       :data-hero="`post:${(tile.item.reblog ?? tile.item).id}`"
       class="relative block overflow-hidden bg-tile"
       :class="[
-        portrait ? 'aspect-[4/5]' : 'aspect-square',
+        featured && index === 0 ? 'col-span-2 row-span-2' : portrait ? 'aspect-[4/5]' : 'aspect-square',
         tileCorner('tile'),
-        feature && index === 0 ? 'col-span-2 row-span-2' : '',
       ]"
+      :style="featured && index === 0 ? { height: featureHeight } : undefined"
+      :data-feature="featured && index === 0 ? '' : undefined"
     >
       <PostTextTile
         v-if="tile.kind === 'text'"
@@ -197,52 +193,38 @@ const stacks = computed(() => {
   </div>
 
   <div v-else class="grid" :class="masonryGap" :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }">
-    <div v-for="(stack, column) in stacks" :key="column" class="flex flex-col" :class="masonryGap">
-      <PostLink
-        v-for="tile in stack"
-        :key="tile.key"
-        :status="tile.item"
+    <div v-if="masonryFeature" class="col-span-2 flex flex-col" :class="masonryGap">
+      <PostGridTile
+        :tile="masonryFeature"
         :siblings="statuses"
-        :data-hero="`post:${(tile.item.reblog ?? tile.item).id}`"
-        class="relative block overflow-hidden bg-tile"
+        :aspect="featureAspect"
         :class="tileCorner('masonry')"
-        :style="{ aspectRatio: String(tile.aspect) }"
-      >
-        <PostTextTile
-          v-if="tile.kind === 'text'"
-          :text="tile.text"
-          :warning="tile.warning"
-          :account="tile.account"
-          :pinned="tile.pinned"
-        />
-        <img
-          v-else-if="!tile.hidden"
-          :src="tile.src"
-          :alt="tile.alt"
-          loading="lazy"
-          class="absolute inset-0 size-full object-cover"
-        />
-        <template v-else>
-          <img v-if="tile.cover" :src="tile.cover" alt="" class="absolute inset-0 size-full object-cover" />
-          <span
-            class="absolute inset-0 flex items-center justify-center"
-            :class="tile.cover ? 'bg-black/25 text-white' : 'text-mute'"
-          >
-            <AppIcon name="eye-off-outline" :size="24" />
-            <span class="sr-only">Sensitive content</span>
-          </span>
-        </template>
-        <span v-if="tile.kind === 'media' && tile.pinned" class="absolute top-2.5 left-2.5 text-white drop-shadow">
-          <AppIcon name="pin" :size="18" />
-          <span class="sr-only">Pinned</span>
-        </span>
-        <span
-          v-if="tile.kind === 'media' && (tile.album || tile.video)"
-          class="absolute top-2.5 right-2.5 text-white drop-shadow"
-        >
-          <AppIcon :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
-        </span>
-      </PostLink>
+        data-feature
+      />
+      <div class="grid grid-cols-2" :class="masonryGap">
+        <div v-for="column in [0, 1]" :key="column" class="flex flex-col" :class="masonryGap">
+          <PostGridTile
+            v-for="tile in stacks[column]"
+            :key="tile.key"
+            :tile="tile"
+            :siblings="statuses"
+            :aspect="tile.aspect"
+            :class="tileCorner('masonry')"
+          />
+        </div>
+      </div>
     </div>
+    <template v-for="(stack, column) in stacks" :key="column">
+      <div v-if="!masonryFeature || column >= 2" class="flex flex-col" :class="masonryGap">
+        <PostGridTile
+          v-for="tile in stack"
+          :key="tile.key"
+          :tile="tile"
+          :siblings="statuses"
+          :aspect="tile.aspect"
+          :class="tileCorner('masonry')"
+        />
+      </div>
+    </template>
   </div>
 </template>

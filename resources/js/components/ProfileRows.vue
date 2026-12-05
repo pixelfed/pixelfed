@@ -58,6 +58,10 @@ const rows = computed(() =>
 <template>
   <div data-profile-rows class="mx-auto flex w-full max-w-[600px] flex-col gap-10 pt-4">
     <article v-for="row in rows" :key="row.key" class="flex flex-col gap-2.5">
+      <p v-if="row.pinned" data-pinned-label class="flex items-center gap-1.5 text-caption font-semibold text-mute">
+        <AppIcon name="pin" :size="13" />
+        Pinned
+      </p>
       <PostLink
         v-if="row.media"
         :status="row.item"
@@ -84,10 +88,6 @@ const rows = computed(() =>
             <span class="text-small font-semibold">{{ row.warning || 'Sensitive content' }}</span>
           </span>
         </template>
-        <span v-if="row.pinned" class="absolute top-3 left-3 text-white drop-shadow">
-          <AppIcon name="pin" :size="18" />
-          <span class="sr-only">Pinned</span>
-        </span>
         <span v-if="row.album || row.video" class="absolute top-3 right-3 text-white drop-shadow">
           <AppIcon :name="row.video ? 'play' : 'albums-outline'" :size="20" />
         </span>

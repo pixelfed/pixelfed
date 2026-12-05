@@ -1,4 +1,4 @@
-import type { ProfileDisplay, ProfilePostStyle } from '@/types/pixelfed'
+import type { ProfileCollectionStyle, ProfileDisplay, ProfilePostStyle } from '@/types/pixelfed'
 import type { IconName } from '@/utils/ionicons'
 
 export const DEFAULT_DISPLAY: ProfileDisplay = {
@@ -9,7 +9,21 @@ export const DEFAULT_DISPLAY: ProfileDisplay = {
   start: 'posts',
   shares: true,
   switch: true,
+  large_pin: false,
+  collection_style: 'square',
+  pinned_collections: [],
 }
+
+export const MAX_PINNED_COLLECTIONS = 6
+
+export const COLLECTION_STYLES: { key: ProfileCollectionStyle; label: string; hint: string }[] = [
+  { key: 'square', label: 'Square', hint: 'Square covers' },
+  { key: 'portrait', label: 'Portrait', hint: 'Taller 4:5 covers' },
+  { key: 'circle', label: 'Circle', hint: 'Round covers, titles only' },
+  { key: 'mosaic', label: 'Mosaic', hint: 'Four photos from each' },
+  { key: 'stack', label: 'Stack', hint: 'A cover on a small pile' },
+  { key: 'overlay', label: 'Overlay', hint: 'Wide cards, title on the photo' },
+]
 
 export const POST_STYLES: { key: ProfilePostStyle; label: string; hint: string; icon: IconName }[] = [
   { key: 'grid', label: 'Grid', hint: 'Square tiles', icon: 'grid-outline' },
