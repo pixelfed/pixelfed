@@ -70,6 +70,7 @@ export const keys = {
   groupPost: (id: string, postId: string) => [...keys.group(id), 'post', postId] as const,
   groupComments: (id: string, postId: string, parent: string) =>
     [...keys.groupPost(id, postId), 'comments', parent] as const,
+  groupHistory: (id: string, kind: string, itemId: string) => [...keys.group(id), 'history', kind, itemId] as const,
   groupNotifications: () => [...keys.groups(), 'notifications'] as const,
   groupInvites: () => [...keys.groups(), 'invites'] as const,
   groupInviteCandidates: (id: string, q: string) => [...keys.group(id), 'invite-candidates', q] as const,

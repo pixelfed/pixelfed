@@ -18,6 +18,7 @@ import {
   fetchDiscoverGroups,
   fetchGroup,
   fetchGroupComments,
+  fetchGroupHistory,
   fetchGroupMedia,
   fetchGroupMembers,
   fetchGroupPost,
@@ -34,17 +35,22 @@ import {
   leaveGroup,
   likeGroupComment,
   likeGroupPost,
+  updateGroupComment,
+  updateGroupPost,
   type GroupSort,
 } from '@/api/groups'
 import { keys } from '@/api/keys'
 import type {
   Group,
   GroupComment,
+  GroupCommentEditInput,
   GroupCommentInput,
   GroupCommentSort,
+  GroupEditKind,
   GroupInput,
   GroupMember,
   GroupPost,
+  GroupPostEditInput,
   GroupPostInput,
 } from '@/types/groups'
 import type { CursorPage } from '@/types/pixelfed'
@@ -105,6 +111,15 @@ function patchComments(
   queryClient.setQueriesData<Pages<GroupComment>>(
     { predicate: (query) => isCommentList(query.queryKey, groupId, postId) },
     (data) => mapPages(data, update),
+  )
+}
+
+function patchComment(queryClient: QueryClient, groupId: string, comment: GroupComment, fields: Partial<GroupComment>) {
+  patchComments(queryClient, groupId, comment.post_id, (item) =>
+    item.id === comment.id ? { ...item, ...fields } : item,
+  )
+  patchGroupPost(queryClient, groupId, comment.post_id, (post) =>
+    post.latest_comment?.id === comment.id ? { ...post, latest_comment: { ...post.latest_comment, ...fields } } : post,
   )
 }
 
@@ -356,6 +371,64 @@ export function useDeleteGroupPost() {
   })
 }
 
+export function useUpdateGroupPost() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ post, input }: { post: GroupPost; input: GroupPostEditInput }) =>
+      updateGroupPost(post.group_id, post.id, input),
+    onSuccess: (updated, { post }) => {
+      patchGroupPost(queryClient, post.group_id, post.id, (item) => ({
+        ...item,
+        type: updated.type,
+        content_text: updated.content_text,
+        media_attachments: updated.media_attachments,
+        sensitive: updated.sensitive,
+        spoiler_text: updated.spoiler_text,
+        edited_at: updated.edited_at ?? null,
+      }))
+      queryClient.invalidateQueries({ queryKey: keys.groupMedia(post.group_id) })
+      queryClient.invalidateQueries({ queryKey: keys.groupTopics(post.group_id) })
+      queryClient.invalidateQueries({ queryKey: [...keys.group(post.group_id), 'topic'] })
+      queryClient.invalidateQueries({ queryKey: keys.groupHistory(post.group_id, 'post', post.id) })
+    },
+  })
+}
+
+export function useUpdateGroupComment(groupId: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ comment, input }: { comment: GroupComment; input: GroupCommentEditInput }) =>
+      updateGroupComment(toValue(groupId), comment.id, input),
+    onSuccess: (updated, { comment }) => {
+      const gid = toValue(groupId)
+      patchComment(queryClient, gid, comment, {
+        content_text: updated.content_text,
+        sensitive: updated.sensitive,
+        spoiler_text: updated.spoiler_text,
+        media_attachments: updated.media_attachments,
+        edited_at: updated.edited_at ?? null,
+      })
+      queryClient.invalidateQueries({ queryKey: keys.groupHistory(gid, 'comment', comment.id) })
+    },
+  })
+}
+
+export function useGroupHistory(
+  groupId: MaybeRefOrGetter<string>,
+  kind: MaybeRefOrGetter<GroupEditKind>,
+  itemId: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useQuery({
+    queryKey: computed(() => keys.groupHistory(toValue(groupId), toValue(kind), toValue(itemId))),
+    queryFn: () => fetchGroupHistory(toValue(groupId), toValue(kind), toValue(itemId)),
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 60_000,
+  })
+}
+
 export function useGroupPostLike() {
   const queryClient = useQueryClient()
 
@@ -454,9 +527,7 @@ export function useGroupCommentLike(groupId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient()
 
   const set = (comment: GroupComment, favourited: boolean, count: number) =>
-    patchComments(queryClient, toValue(groupId), comment.post_id, (item) =>
-      item.id === comment.id ? { ...item, favourited, favourites_count: count } : item,
-    )
+    patchComment(queryClient, toValue(groupId), comment, { favourited, favourites_count: count })
 
   return useMutation({
     mutationFn: (comment: GroupComment) => likeGroupComment(toValue(groupId), comment.id, !comment.favourited),

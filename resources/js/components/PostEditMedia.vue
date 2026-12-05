@@ -1,11 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useSlots } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
-import type { PostEditor } from '@/composables/usePostEditor'
+import type { MediaListEditor } from '@/composables/usePostEditor'
 
-const props = defineProps<{
-  editor: PostEditor
-}>()
+const props = withDefaults(
+  defineProps<{
+    editor: MediaListEditor
+    minimum?: number
+  }>(),
+  {
+    minimum: 1,
+  },
+)
+
+const slots = useSlots()
 
 const { media, removed, selected, selectedId, selectedIndex, move, moveTo, remove, restore } = props.editor
 
@@ -19,6 +27,8 @@ const removedLabel = computed(() => {
   const noun = kinds.size > 1 ? 'file' : kinds.has('video') ? 'video' : 'photo'
   return `${count} ${noun}${count === 1 ? '' : 's'} will be deleted when you save.`
 })
+
+const listed = computed(() => media.value.length > 1 || (!!slots.default && media.value.length > 0))
 
 function onDragStart(event: DragEvent, index: number) {
   dragFrom.value = index
@@ -65,7 +75,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
       />
 
       <button
-        v-if="media.length > 1"
+        v-if="media.length > minimum"
         type="button"
         :aria-label="`Remove this ${kindLabel}`"
         class="absolute top-4 right-4 size-touch"
@@ -104,42 +114,45 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
       </template>
     </div>
 
-    <div v-if="media.length > 1" role="list" aria-label="Media in this post" class="flex flex-wrap items-center gap-2">
-      <button
-        v-for="(item, index) in media"
-        :key="item.id"
-        type="button"
-        role="listitem"
-        draggable="true"
-        :aria-label="`${item.kind === 'video' ? 'Video' : 'Photo'} ${index + 1}${item.id === selectedId ? ', selected' : ''}`"
-        :aria-current="item.id === selectedId ? 'true' : undefined"
-        class="relative block rounded-[10px] p-0.5"
-        :class="[
-          item.id === selectedId ? 'shadow-[0_0_0_2px_var(--color-ink)]' : '',
-          dragOver === index && dragFrom !== index ? 'shadow-[0_0_0_2px_var(--color-accent)]' : '',
-          dragFrom === index ? 'opacity-40' : '',
-        ]"
-        @click="selectedId = item.id"
-        @dragstart="onDragStart($event, index)"
-        @dragenter.prevent="dragOver = index"
-        @dragover.prevent
-        @drop.prevent="onDrop(index)"
-        @dragend="onDragEnd"
-      >
-        <img :src="item.previewUrl" alt="" draggable="false" class="block size-16 rounded-lg bg-tile object-cover" />
-        <span
-          v-if="item.kind === 'video'"
-          class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-black/60 text-white"
+    <div v-if="listed || slots.default" class="flex flex-wrap items-center gap-2">
+      <div v-if="listed" role="list" aria-label="Media in this post" class="flex flex-wrap items-center gap-2">
+        <button
+          v-for="(item, index) in media"
+          :key="item.id"
+          type="button"
+          role="listitem"
+          draggable="true"
+          :aria-label="`${item.kind === 'video' ? 'Video' : 'Photo'} ${index + 1}${item.id === selectedId ? ', selected' : ''}`"
+          :aria-current="item.id === selectedId ? 'true' : undefined"
+          class="relative block rounded-[10px] p-0.5"
+          :class="[
+            item.id === selectedId ? 'shadow-[0_0_0_2px_var(--color-ink)]' : '',
+            dragOver === index && dragFrom !== index ? 'shadow-[0_0_0_2px_var(--color-accent)]' : '',
+            dragFrom === index ? 'opacity-40' : '',
+          ]"
+          @click="selectedId = item.id"
+          @dragstart="onDragStart($event, index)"
+          @dragenter.prevent="dragOver = index"
+          @dragover.prevent
+          @drop.prevent="onDrop(index)"
+          @dragend="onDragEnd"
         >
-          <AppIcon name="play" :size="10" />
-        </span>
-        <span
-          v-if="item.description.trim()"
-          class="absolute bottom-1.5 left-1.5 rounded bg-black/60 px-1 text-[10px] leading-4 font-semibold text-white"
-        >
-          ALT
-        </span>
-      </button>
+          <img :src="item.previewUrl" alt="" draggable="false" class="block size-16 rounded-lg bg-tile object-cover" />
+          <span
+            v-if="item.kind === 'video'"
+            class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-black/60 text-white"
+          >
+            <AppIcon name="play" :size="10" />
+          </span>
+          <span
+            v-if="item.description.trim()"
+            class="absolute bottom-1.5 left-1.5 rounded bg-black/60 px-1 text-[10px] leading-4 font-semibold text-white"
+          >
+            ALT
+          </span>
+        </button>
+      </div>
+      <slot />
     </div>
 
     <p v-if="removed.length > 0" class="flex flex-wrap items-center gap-x-3 text-small text-mute" role="status">

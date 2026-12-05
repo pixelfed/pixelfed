@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $edited_at
  * @property-read Profile|null $profile
  *
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupComment newModelQuery()
@@ -58,6 +59,13 @@ class GroupComment extends Model
     use HasFactory;
 
     public $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'edited_at' => 'datetime',
+        ];
+    }
 
     public function profile()
     {

@@ -5,6 +5,7 @@ import Avatar from '@/components/Avatar.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupCommentComposer from '@/components/groups/GroupCommentComposer.vue'
 import GroupCommentItem from '@/components/groups/GroupCommentItem.vue'
+import GroupEditedLabel from '@/components/groups/GroupEditedLabel.vue'
 import GroupLikesModal from '@/components/groups/GroupLikesModal.vue'
 import GroupPostMedia from '@/components/groups/GroupPostMedia.vue'
 import GroupPostMenu from '@/components/groups/GroupPostMenu.vue'
@@ -110,6 +111,7 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
           <RouterLink :to="postRoute" class="hover:underline">
             <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'short') }}</time>
           </RouterLink>
+          <GroupEditedLabel :group-id="post.group_id" kind="post" :item-id="post.id" :edited-at="post.edited_at" />
           <template v-if="topic">
             ·
             <RouterLink :to="tagRoute(topic)" class="text-accent hover:underline">#{{ topic }}</RouterLink>

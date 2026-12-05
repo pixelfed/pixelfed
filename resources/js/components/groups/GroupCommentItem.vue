@@ -2,10 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
-import CommentMedia from '@/components/CommentMedia.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import GroupCommentComposer from '@/components/groups/GroupCommentComposer.vue'
+import GroupCommentEditor from '@/components/groups/GroupCommentEditor.vue'
+import GroupCommentPhoto from '@/components/groups/GroupCommentPhoto.vue'
+import GroupEditedLabel from '@/components/groups/GroupEditedLabel.vue'
 import GroupReportModal from '@/components/groups/GroupReportModal.vue'
 import RichText from '@/components/RichText.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -14,6 +16,7 @@ import { useSession } from '@/composables/useSession'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupComment } from '@/types/groups'
+import { commentPhotoWidth } from '@/utils/commentPhoto'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
 import { groupPostUrl, groupTopicRoute, roleLabel } from '@/utils/groups'
 
@@ -50,6 +53,7 @@ const expanded = ref(false)
 const confirming = ref(false)
 const reporting = ref(false)
 const revealed = ref(false)
+const editing = ref(false)
 
 const isRoot = computed(() => !props.comment.in_reply_to_id)
 const replies = useGroupComments(
@@ -73,6 +77,8 @@ const warning = computed(() => {
 const hidden = computed(() => !!warning.value && !revealed.value)
 const media = computed(() => props.comment.media_attachments ?? [])
 const stripPost = computed(() => ({ ...props.comment, media_attachments: media.value, sensitive: false }))
+const photo = computed(() => (!hidden.value ? (media.value[0] ?? null) : null))
+const photoWidth = computed(() => (photo.value ? commentPhotoWidth(photo.value) : null))
 const badges = computed(() => {
   const out: string[] = []
   if (props.postAuthorId && props.comment.account.id === props.postAuthorId) {
@@ -160,44 +166,60 @@ const metaButton = 'min-h-7 font-bold hover:underline'
       </RouterLink>
 
       <div class="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <GroupCommentEditor v-if="editing" :comment="comment" :group-id="groupId" @done="editing = false" />
         <div
+          v-else
           class="group/bubble flex max-w-full items-center"
           :class="comment.favourites_count > 0 ? 'gap-3.5' : 'gap-1'"
         >
-          <div class="relative min-w-0 rounded-[18px] bg-tile px-3 py-2">
-            <span v-if="badges.length" class="flex items-center gap-1.5 text-[11px] font-semibold text-mute">
-              <span v-for="badge in badges" :key="badge" class="inline-flex items-center gap-0.5">
-                <AppIcon :name="badge === 'Author' ? 'person-outline' : 'shield-checkmark-outline'" :size="12" />
-                {{ badge }}
-              </span>
-            </span>
-            <RouterLink :to="profileRoute" class="block text-[13px] font-bold hover:underline">
-              {{ comment.account.acct }}
-            </RouterLink>
-            <p v-if="hidden" class="flex flex-wrap items-center gap-x-1.5 py-0.5 text-[14px]">
-              <AppIcon name="warning-outline" :size="14" class="text-mute" />
-              <span class="font-semibold">{{ warning }}</span>
-              <button type="button" class="font-semibold text-accent" :aria-expanded="false" @click="revealed = true">
-                Show
-              </button>
-            </p>
-            <template v-else>
-              <p v-if="warning" class="flex items-center gap-1 text-caption text-mute">
-                <AppIcon name="warning-outline" :size="12" />
-                {{ warning }}
-                <button type="button" class="font-semibold" :aria-expanded="true" @click="revealed = false">
-                  Hide
-                </button>
-              </p>
-              <RichText
-                v-if="comment.content_text"
-                :text="comment.content_text"
-                :tag-route="tagRoute"
-                :max-lines="5"
-                more-label="See more"
-                class="text-[15px] leading-[1.4] wrap-anywhere"
-              />
-            </template>
+          <div
+            class="relative min-w-0"
+            :style="photoWidth ? { width: `${photoWidth}px` } : undefined"
+            :data-comment-bubble="photo ? 'photo' : 'text'"
+          >
+            <div class="overflow-hidden rounded-[18px] bg-tile">
+              <div class="px-3 py-2">
+                <span v-if="badges.length" class="flex items-center gap-1.5 text-[11px] font-semibold text-mute">
+                  <span v-for="badge in badges" :key="badge" class="inline-flex items-center gap-0.5">
+                    <AppIcon :name="badge === 'Author' ? 'person-outline' : 'shield-checkmark-outline'" :size="12" />
+                    {{ badge }}
+                  </span>
+                </span>
+                <RouterLink :to="profileRoute" class="block text-[13px] font-bold hover:underline">
+                  {{ comment.account.acct }}
+                </RouterLink>
+                <p v-if="hidden" class="flex flex-wrap items-center gap-x-1.5 py-0.5 text-[14px]">
+                  <AppIcon name="warning-outline" :size="14" class="text-mute" />
+                  <span class="font-semibold">{{ warning }}</span>
+                  <button
+                    type="button"
+                    class="font-semibold text-accent"
+                    :aria-expanded="false"
+                    @click="revealed = true"
+                  >
+                    Show
+                  </button>
+                </p>
+                <template v-else>
+                  <p v-if="warning" class="flex items-center gap-1 text-caption text-mute">
+                    <AppIcon name="warning-outline" :size="12" />
+                    {{ warning }}
+                    <button type="button" class="font-semibold" :aria-expanded="true" @click="revealed = false">
+                      Hide
+                    </button>
+                  </p>
+                  <RichText
+                    v-if="comment.content_text"
+                    :text="comment.content_text"
+                    :tag-route="tagRoute"
+                    :max-lines="5"
+                    more-label="See more"
+                    class="text-[15px] leading-[1.4] wrap-anywhere"
+                  />
+                </template>
+              </div>
+              <GroupCommentPhoto v-if="photo" :status="stripPost" :item="photo" />
+            </div>
             <span
               v-if="comment.favourites_count > 0"
               class="absolute -right-3 -bottom-2.5 flex h-[22px] items-center gap-1 rounded-full bg-surface pr-1.5 pl-[3px] text-caption text-mute shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
@@ -211,7 +233,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
           </div>
 
           <DropdownMenu
-            v-if="canReport || canDelete"
+            v-if="canReport || canDelete || isOwn"
             label="Comment options"
             align="start"
             :title="`Comment by ${comment.account.acct}`"
@@ -230,6 +252,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
               </button>
             </template>
             <DropdownItem icon="link-outline" @select="copyLink">Copy link</DropdownItem>
+            <DropdownItem v-if="isOwn" icon="create-outline" @select="editing = true">Edit comment</DropdownItem>
             <DropdownItem v-if="canReport" icon="flag-outline" tone="danger" @select="reporting = true">
               Report comment
             </DropdownItem>
@@ -239,10 +262,15 @@ const metaButton = 'min-h-7 font-bold hover:underline'
           </DropdownMenu>
         </div>
 
-        <CommentMedia v-if="media.length && !hidden" :status="stripPost" :height="160" class="-my-1 max-w-full" />
-
-        <div class="flex flex-wrap items-center gap-x-3.5 pl-3 text-caption text-mute">
+        <div v-if="!editing" class="flex flex-wrap items-center gap-x-3.5 pl-3 text-caption text-mute">
           <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
+          <GroupEditedLabel
+            :group-id="groupId"
+            kind="comment"
+            :item-id="comment.id"
+            :edited-at="comment.edited_at"
+            :separator="false"
+          />
           <button
             v-if="canInteract"
             type="button"

@@ -5,8 +5,10 @@ import type {
   GroupAdminSummary,
   GroupBlock,
   GroupComment,
+  GroupCommentEditInput,
   GroupCommentInput,
   GroupCommentSort,
+  GroupEditKind,
   GroupInput,
   GroupInvite,
   GroupInviteCandidate,
@@ -16,9 +18,11 @@ import type {
   GroupMember,
   GroupNotification,
   GroupPost,
+  GroupPostEditInput,
   GroupPostInput,
   GroupReport,
   GroupReportReason,
+  GroupRevision,
   GroupRole,
   GroupSettingsInput,
   GroupsConfig,
@@ -151,6 +155,32 @@ export function createGroupPost(id: string, input: GroupPostInput): Promise<Grou
 
 export function fetchGroupPost(id: string, postId: string): Promise<GroupPost> {
   return getJson<GroupPost>(`${BASE}/${id}/posts/${postId}`, { skipAuthRedirect: true })
+}
+
+export function updateGroupPost(id: string, postId: string, input: GroupPostEditInput): Promise<GroupPost> {
+  const body = new FormData()
+  body.set('content', input.content)
+  body.set('media_order', input.order.join(','))
+  input.files.forEach((file) => body.append('media[]', file))
+  for (const [token, text] of Object.entries(input.alt)) {
+    body.set(`alt[${token}]`, text)
+  }
+  return postJson<GroupPost>(`${BASE}/${id}/posts/${postId}`, body)
+}
+
+export function updateGroupComment(id: string, commentId: string, input: GroupCommentEditInput): Promise<GroupComment> {
+  return postJson<GroupComment>(`${BASE}/${id}/comments/${commentId}`, {
+    content: input.content,
+    sensitive: input.sensitive,
+    spoiler_text: input.spoilerText,
+    ...(input.alt !== undefined ? { alt: input.alt } : {}),
+  })
+}
+
+export function fetchGroupHistory(id: string, kind: GroupEditKind, itemId: string): Promise<GroupRevision[]> {
+  return getJson<GroupRevision[]>(`${BASE}/${id}/${kind === 'post' ? 'posts' : 'comments'}/${itemId}/history`, {
+    skipAuthRedirect: true,
+  })
 }
 
 export function deleteGroupPost(id: string, postId: string): Promise<{ id: string; deleted: boolean }> {

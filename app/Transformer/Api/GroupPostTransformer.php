@@ -17,6 +17,7 @@ class GroupPostTransformer extends Fractal\TransformerAbstract
             'content' => $status->caption,
             'content_text' => $status->caption,
             'created_at' => str_replace('+00:00', 'Z', $status->created_at->format(DATE_RFC3339_EXTENDED)),
+            'edited_at' => $status->edited_at ? str_replace('+00:00', 'Z', $status->edited_at->format(DATE_RFC3339_EXTENDED)) : null,
             'reblogs_count' => $status->reblogs_count ?? 0,
             'favourites_count' => $status->likes_count ?? 0,
             'reblogged' => null,

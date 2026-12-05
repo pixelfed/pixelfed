@@ -63,6 +63,7 @@ export interface GroupComment {
   spoiler_text?: string
   media_attachments?: MediaAttachment[]
   role?: GroupRole | null
+  edited_at?: string | null
   account: Account
 }
 
@@ -84,6 +85,7 @@ export interface GroupPost {
   type: 'text' | 'photo'
   content_text: string
   created_at: string
+  edited_at?: string | null
   sensitive: boolean
   spoiler_text: string
   media_attachments: MediaAttachment[]
@@ -145,6 +147,31 @@ export interface GroupPostInput {
   content: string
   media: File[]
   alt: string[]
+}
+
+export interface GroupPostEditInput {
+  content: string
+  order: string[]
+  files: File[]
+  alt: Record<string, string>
+}
+
+export interface GroupCommentEditInput {
+  content: string
+  sensitive: boolean
+  spoilerText: string
+  alt?: string
+}
+
+export type GroupEditKind = 'post' | 'comment'
+
+export interface GroupRevision {
+  content_text: string
+  spoiler_text: string
+  sensitive: boolean
+  media: { description: string | null }[]
+  created_at: string
+  account: Account
 }
 
 export type GroupNotificationType =

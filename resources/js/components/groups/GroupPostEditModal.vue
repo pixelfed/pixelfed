@@ -1,0 +1,224 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import FormField from '@/components/FormField.vue'
+import IconButton from '@/components/IconButton.vue'
+import ModalShell from '@/components/ModalShell.vue'
+import PostEditMedia from '@/components/PostEditMedia.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { useGroupHistory } from '@/composables/useGroups'
+import { GROUP_MAX_MEDIA, useGroupPostEditor } from '@/composables/useGroupPostEditor'
+import { useSiteConfig } from '@/composables/useSiteConfig'
+import { getErrorMessage } from '@/lib/http'
+import type { GroupPost } from '@/types/groups'
+import { primaryButton, secondaryButton, textareaClass } from '@/utils/form'
+import { MAX_EDITS } from '@/utils/statuses'
+
+const props = defineProps<{
+  post: GroupPost
+}>()
+
+const emit = defineEmits<{
+  close: []
+}>()
+
+const editor = useGroupPostEditor(props.post)
+const { caption, media, selected, selectedIndex, dirty, hasMedia, canAdd, addError, update } = editor
+const { limits } = useSiteConfig()
+const history = useGroupHistory(
+  () => props.post.group_id,
+  'post',
+  () => props.post.id,
+  () => !!props.post.edited_at,
+)
+
+const picker = ref<HTMLInputElement | null>(null)
+const confirmDiscard = ref(false)
+
+const editsLeft = computed(() => {
+  const rows = history.data.value?.length ?? 0
+  return rows === 0 ? MAX_EDITS - 1 : Math.max(0, MAX_EDITS - rows)
+})
+const captionLength = computed(() => [...caption.value].length)
+const captionTooLong = computed(() => captionLength.value > limits.value.captionLength)
+const altTooLong = computed(() => media.value.some((item) => item.description.length > limits.value.altTextLength))
+const empty = computed(() => media.value.length === 0 && !caption.value.trim())
+const canSave = computed(
+  () =>
+    dirty.value &&
+    editsLeft.value > 0 &&
+    !captionTooLong.value &&
+    !altTooLong.value &&
+    !empty.value &&
+    !update.isPending.value,
+)
+const failure = computed(() => (update.isError.value ? getErrorMessage(update.error.value) : addError.value))
+const hint = computed(() => {
+  if (editsLeft.value <= 0) {
+    return "This post can't be edited again."
+  }
+  if (empty.value) {
+    return 'Write something or add a photo to save.'
+  }
+  if (altTooLong.value) {
+    return 'Shorten the alt text to save.'
+  }
+  if (editsLeft.value <= 3) {
+    return `${editsLeft.value} ${editsLeft.value === 1 ? 'edit' : 'edits'} left on this post.`
+  }
+  return ''
+})
+
+function pick() {
+  picker.value?.click()
+}
+
+function onFiles(event: Event) {
+  const input = event.target as HTMLInputElement
+  if (input.files) {
+    editor.add(input.files)
+  }
+  input.value = ''
+}
+
+function requestClose() {
+  if (update.isPending.value) {
+    return
+  }
+  if (dirty.value) {
+    confirmDiscard.value = true
+    return
+  }
+  emit('close')
+}
+
+function submit() {
+  if (canSave.value) {
+    editor.save(() => emit('close'))
+  }
+}
+</script>
+
+<template>
+  <ModalShell
+    label="Edit post"
+    :panel="hasMedia ? 'w-full max-w-[1040px]' : 'w-full max-w-[600px]'"
+    @close="requestClose"
+  >
+    <form
+      data-group-post-editor
+      class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface"
+      @submit.prevent="submit"
+    >
+      <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
+        <h2 class="truncate font-display text-title-sm">Edit post</h2>
+        <IconButton icon="close" label="Close" @click="requestClose" />
+      </header>
+
+      <div class="flex min-h-0 flex-wrap overflow-y-auto">
+        <div v-if="hasMedia" class="flex min-w-0 flex-[1_1_480px] flex-col p-5">
+          <PostEditMedia :editor="editor.list" :minimum="caption.trim() ? 0 : 1">
+            <button
+              v-if="canAdd"
+              type="button"
+              aria-label="Add photos"
+              class="flex size-[68px] items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-edge text-mute hover:border-ink hover:text-ink"
+              @click="pick"
+            >
+              <AppIcon name="add" :size="22" />
+            </button>
+          </PostEditMedia>
+        </div>
+
+        <div
+          class="flex min-w-0 flex-[1_1_360px] flex-col px-7 pt-5 pb-2"
+          :class="hasMedia ? 'border-line lg:border-l' : ''"
+        >
+          <div class="flex flex-col gap-1.5 pb-4">
+            <div class="flex min-h-touch items-center gap-2.5">
+              <Avatar :src="post.account.avatar" :name="post.account.username" :size="32" />
+              <span class="truncate text-[15px] font-semibold">{{ post.account.username }}</span>
+            </div>
+            <label for="group-edit-text" class="sr-only">Post text</label>
+            <textarea
+              id="group-edit-text"
+              v-model="caption"
+              rows="5"
+              placeholder="Write something"
+              class="block w-full resize-none bg-transparent text-[16px] leading-[1.45] outline-none placeholder:text-mute"
+            />
+            <span class="self-end text-caption" :class="captionTooLong ? 'text-like' : 'text-mute'">
+              {{ captionLength }} / {{ limits.captionLength }}
+            </span>
+          </div>
+
+          <div v-if="selected" class="border-t border-line py-4">
+            <FormField
+              :label="`Alt text for photo ${selectedIndex + 1}`"
+              for="group-edit-alt"
+              :count="selected.description.length"
+              :max="limits.altTextLength"
+            >
+              <textarea
+                id="group-edit-alt"
+                v-model="selected.description"
+                rows="2"
+                placeholder="Describe this for people who can't see it"
+                :class="textareaClass"
+              />
+            </FormField>
+          </div>
+
+          <div v-if="!hasMedia" class="border-t border-line">
+            <button type="button" class="flex min-h-14 w-full items-center gap-3 text-left font-semibold" @click="pick">
+              <AppIcon name="image-outline" :size="22" />
+              <span class="flex flex-col">
+                Add photos
+                <span class="text-caption font-normal text-mute">Up to {{ GROUP_MAX_MEDIA }}, JPEG or PNG</span>
+              </span>
+            </button>
+          </div>
+
+          <input
+            ref="picker"
+            type="file"
+            accept="image/jpeg,image/png"
+            multiple
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+            @change="onFiles"
+          />
+        </div>
+      </div>
+
+      <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
+        <span
+          v-if="failure || hint"
+          class="mr-auto text-caption"
+          :class="failure ? 'text-like' : 'text-mute'"
+          :role="failure ? 'alert' : 'status'"
+        >
+          {{ failure || hint }}
+        </span>
+        <button type="button" :class="secondaryButton" :disabled="update.isPending.value" @click="requestClose">
+          Cancel
+        </button>
+        <button type="submit" :class="primaryButton" :disabled="!canSave">
+          {{ update.isPending.value ? 'Saving' : 'Save' }}
+        </button>
+      </footer>
+    </form>
+  </ModalShell>
+
+  <ConfirmModal
+    v-if="confirmDiscard"
+    title="Discard changes?"
+    body="Your edits to this post won't be saved."
+    confirm-label="Discard"
+    tone="danger"
+    @confirm="emit('close')"
+    @close="confirmDiscard = false"
+  />
+</template>

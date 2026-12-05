@@ -36,6 +36,8 @@ class GroupContentService
         GroupComment::whereGroupId($group->id)->whereStatusId($post->id)->delete();
         GroupLike::whereGroupId($group->id)->whereStatusId($post->id)->delete();
         GroupPostHashtag::whereGroupId($group->id)->whereStatusId($post->id)->delete();
+        GroupEditService::forget(GroupEditService::POST, [$post->id]);
+        GroupEditService::forget(GroupEditService::COMMENT, $comments->all());
 
         self::closeReports($group, GroupPost::class, $post->id);
         self::closeReports($group, GroupComment::class, $comments->all());
@@ -72,6 +74,7 @@ class GroupContentService
 
         GroupLike::whereGroupId($group->id)->whereIn('comment_id', $ids->all())->delete();
         GroupComment::whereGroupId($group->id)->whereIn('id', $ids->all())->delete();
+        GroupEditService::forget(GroupEditService::COMMENT, $ids->all());
 
         foreach ($ids as $deleted) {
             GroupNotificationService::forget('group:comment', (int) $deleted, GroupComment::class);
@@ -121,6 +124,16 @@ class GroupContentService
         foreach ($commentIds as $id) {
             GroupMediaService::delComment((int) $id);
         }
+    }
+
+    public static function deleteMedia(GroupMedia $item): void
+    {
+        if (Storage::exists($item->media_path)) {
+            Storage::delete($item->media_path);
+        }
+
+        ImageS3DeletePipeline::dispatch($item)->onQueue('groups');
+        $item->delete();
     }
 
     public static function recount(Group $group, GroupPost $post, ?GroupComment $parent): void

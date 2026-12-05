@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
+use App\Services\Groups\GroupEditService;
 use App\Services\Groups\GroupFeedService;
 use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupNotificationService;
@@ -188,6 +189,108 @@ class GroupPostsController extends GroupsApiController
         return response()->json($res, 201);
     }
 
+    public function update(Request $request, $id, $postId): JsonResponse
+    {
+        $user = $this->viewer($request, 'write');
+        $group = $this->joined($id, $user);
+        $post = $this->findPost($group, $postId);
+        $pid = (int) $user->profile_id;
+
+        abort_unless((int) $post->profile_id === $pid, 403, 'You can only edit your own posts.');
+        abort_unless(GroupService::canPost($group->id, $pid), 403, 'You cannot post in this group right now.');
+        abort_if(GroupEditService::count(GroupEditService::POST, $post->id) >= GroupEditService::LIMIT, 422, "This post can't be edited again.");
+
+        $this->validate($request, [
+            'content' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_caption_length'),
+            'media_order' => 'present|nullable|string|max:400',
+            'media' => 'sometimes|array|max:'.self::MAX_MEDIA,
+            'media.*' => 'required|image|mimes:jpeg,png|max:'.(int) config_cache('pixelfed.max_photo_size'),
+            'alt' => 'sometimes|array|max:'.self::MAX_MEDIA,
+            'alt.*' => 'nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
+        ]);
+
+        $content = trim((string) $request->input('content', ''));
+        $tokens = array_values(array_filter(array_map('trim', explode(',', (string) $request->input('media_order', ''))), fn ($token) => $token !== ''));
+        $files = array_values(array_filter((array) $request->file('media', []), fn ($file) => $file instanceof UploadedFile));
+        $alt = (array) $request->input('alt', []);
+        $existing = GroupMedia::whereStatusId($post->id)->where('is_comment', false)->get()->keyBy(fn (GroupMedia $media) => (string) $media->id);
+
+        abort_if(count($tokens) > self::MAX_MEDIA, 422, 'A post can have up to '.self::MAX_MEDIA.' photos.');
+        abort_if(count($tokens) !== count(array_unique($tokens)), 422, 'Each photo can only be added once.');
+
+        foreach ($tokens as $token) {
+            if (ctype_digit($token)) {
+                abort_unless($existing->has($token), 422, 'That photo is no longer part of this post.');
+            } else {
+                abort_unless(preg_match('/^n(\d+)$/', $token, $match) === 1 && isset($files[(int) $match[1]]), 422, 'A new photo is missing.');
+            }
+        }
+
+        abort_if($content === '' && $tokens === [], 422, 'Write something or add a photo.');
+
+        $before = GroupEditService::snapshot($post);
+        $caption = e($content);
+        $describe = fn (string $token, ?string $current) => array_key_exists($token, $alt) ? $this->altText($alt[$token]) : $current;
+        $planned = array_map(fn (string $token) => [
+            'id' => $token,
+            'description' => $describe($token, $existing->get($token)?->cw_summary),
+        ], $tokens);
+
+        if ($caption === (string) $before['caption'] && $planned === $before['media']) {
+            return response()->json(GroupApiService::posts([$post], $pid)[0] ?? null);
+        }
+
+        foreach ($existing as $key => $media) {
+            if (! in_array((string) $key, $tokens, true)) {
+                GroupContentService::deleteMedia($media);
+            }
+        }
+
+        foreach ($tokens as $index => $token) {
+            $media = $existing->get($token);
+
+            if ($media) {
+                $media->order = $index + 1;
+                $media->cw_summary = $describe($token, $media->cw_summary);
+                $media->save();
+
+                continue;
+            }
+
+            preg_match('/^n(\d+)$/', $token, $match);
+            $this->storeMedia($group, $post, $files[(int) $match[1]], $index, $describe($token, null));
+        }
+
+        $post->caption = $caption;
+        $post->type = $tokens ? 'photo' : 'text';
+        $post->edited_at = now();
+        $post->save();
+
+        GroupMediaService::del($post->id);
+        GroupPostHashtag::whereGroupId($group->id)->whereStatusId($post->id)->delete();
+        NewPostPipeline::dispatchSync($post);
+        GroupApiService::forgetPost($group->id, $post->id);
+        GroupApiService::del($group->id);
+
+        GroupEditService::record(GroupEditService::POST, $post, $before, GroupEditService::snapshot($post));
+        GroupService::log($group->id, $pid, 'group:status:edited', ['status_id' => $post->id], GroupPost::class, $post->id);
+
+        $res = GroupApiService::posts([$post->fresh()], $pid)[0] ?? null;
+
+        abort_unless($res, 500, 'Your edit was saved but could not be loaded.');
+
+        return response()->json($res);
+    }
+
+    public function history(Request $request, $id, $postId): JsonResponse
+    {
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
+        $post = $this->findPost($group, $postId);
+
+        return response()->json(GroupEditService::history(GroupEditService::POST, $post->id));
+    }
+
     public function destroy(Request $request, $id, $postId): JsonResponse
     {
         $user = $this->viewer($request, 'write');
@@ -265,6 +368,13 @@ class GroupPostsController extends GroupsApiController
             'favourited' => $liked,
             'favourites_count' => (int) GroupPost::whereKey($post->id)->value('likes_count'),
         ]);
+    }
+
+    protected function altText(mixed $value): ?string
+    {
+        $text = is_string($value) ? trim(strip_tags($value)) : '';
+
+        return $text !== '' ? $text : null;
     }
 
     protected function storeMedia(Group $group, GroupPost $post, UploadedFile $file, int $index, ?string $alt): void

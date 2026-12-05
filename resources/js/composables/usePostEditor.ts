@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/vue-query'
-import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { keys } from '@/api/keys'
 import { updateMediaDescription } from '@/api/media'
 import { fetchStatus, fetchStatusHistory, updateStatus } from '@/api/statuses'
@@ -20,9 +20,21 @@ export interface EditableMedia {
   original: string
 }
 
-interface RemovedMedia {
+export interface RemovedMedia {
   item: EditableMedia
   index: number
+}
+
+export interface MediaListEditor {
+  media: Ref<EditableMedia[]>
+  removed: Ref<RemovedMedia[]>
+  selected: ComputedRef<EditableMedia | null>
+  selectedId: Ref<string | null>
+  selectedIndex: ComputedRef<number>
+  move: (id: string, offset: number) => void
+  moveTo: (from: number, to: number) => void
+  remove: (id: string) => void
+  restore: () => void
 }
 
 type StatusPages = InfiniteData<Paginated<Status>, unknown>

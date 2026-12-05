@@ -109,6 +109,13 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+function onFocusIn(event: FocusEvent) {
+  if (event.target instanceof HTMLElement && event.target.hasAttribute('data-photo-shortcut')) {
+    return
+  }
+  focused.value = true
+}
+
 function onFocusOut(event: FocusEvent) {
   const next = event.relatedTarget
   if (next instanceof Node && form.value?.contains(next)) {
@@ -207,7 +214,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
     class="flex flex-col gap-1.5"
     :aria-label="replyTo ? `Reply to ${replyTo.account.acct}` : 'Write a comment'"
     @submit.prevent="submit"
-    @focusin="focused = true"
+    @focusin="onFocusIn"
     @focusout="onFocusOut"
   >
     <p
@@ -261,6 +268,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           <button
             v-if="!active"
             type="button"
+            data-photo-shortcut
             aria-label="Add a photo"
             class="mr-1 mb-0.5 shrink-0 text-mute hover:text-ink"
             :class="tool"

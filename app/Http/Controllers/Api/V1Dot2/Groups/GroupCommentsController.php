@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
+use App\Services\Groups\GroupEditService;
 use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
@@ -205,6 +206,78 @@ class GroupCommentsController extends GroupsApiController
         return response()->json(array_values($found));
     }
 
+    public function update(Request $request, $id, $commentId): JsonResponse
+    {
+        $user = $this->viewer($request, 'write');
+        $group = $this->joined($id, $user);
+        $comment = $this->findComment($group, $commentId);
+        $pid = (int) $user->profile_id;
+
+        abort_unless((int) $comment->profile_id === $pid, 403, 'You can only edit your own comments.');
+        abort_unless(GroupService::canComment($group->id, $pid), 403, 'You cannot comment in this group right now.');
+        abort_if(GroupEditService::count(GroupEditService::COMMENT, $comment->id) >= GroupEditService::LIMIT, 422, "This comment can't be edited again.");
+
+        $this->validate($request, [
+            'content' => 'sometimes|nullable|string|max:'.self::MAX_LENGTH,
+            'sensitive' => 'sometimes|boolean',
+            'spoiler_text' => 'sometimes|nullable|string|max:'.self::MAX_SPOILER,
+            'alt' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
+        ]);
+
+        $content = trim((string) $request->input('content', ''));
+        $media = $comment->type === 'photo'
+            ? GroupMedia::query()->where('status_id', $comment->id)->where('is_comment', true)->orderBy('order')->first()
+            : null;
+
+        abort_if($content === '' && ! $media, 422, 'Write a comment or add a photo.');
+
+        $before = GroupEditService::snapshot($comment);
+        $spoiler = trim(strip_tags((string) $request->input('spoiler_text', '')));
+        $sensitive = $request->has('sensitive') || $request->has('spoiler_text')
+            ? $request->boolean('sensitive') || $spoiler !== ''
+            : (bool) $comment->is_nsfw;
+        $spoiler = $request->has('spoiler_text') ? $spoiler : (string) $comment->cw_summary;
+        $alt = $request->has('alt') ? trim(strip_tags((string) $request->input('alt', ''))) : (string) $media?->cw_summary;
+
+        $comment->caption = e($content);
+        $comment->is_nsfw = (int) $sensitive;
+        $comment->cw_summary = $sensitive && $spoiler !== '' ? $spoiler : null;
+
+        $after = [
+            'caption' => $comment->caption,
+            'spoiler_text' => $comment->cw_summary,
+            'is_nsfw' => $sensitive,
+            'media' => $media ? [['id' => (string) $media->id, 'description' => $alt !== '' ? $alt : null]] : [],
+        ];
+
+        if ($after === array_merge($before, ['caption' => (string) $before['caption']])) {
+            return $this->present($comment->fresh() ?? $comment, $pid);
+        }
+
+        if ($media) {
+            $media->cw_summary = $alt !== '' ? $alt : null;
+            $media->save();
+            GroupMediaService::delComment((int) $comment->id);
+        }
+
+        $comment->edited_at = now();
+        $comment->save();
+
+        GroupEditService::record(GroupEditService::COMMENT, $comment, $before, GroupEditService::snapshot($comment));
+        GroupService::log($group->id, $pid, 'group:comment:edited', ['status_id' => $comment->id], GroupComment::class, $comment->id);
+
+        return $this->present($comment, $pid);
+    }
+
+    public function history(Request $request, $id, $commentId): JsonResponse
+    {
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
+        $comment = $this->findComment($group, $commentId);
+
+        return response()->json(GroupEditService::history(GroupEditService::COMMENT, $comment->id));
+    }
+
     public function destroy(Request $request, $id, $commentId): JsonResponse
     {
         $user = $this->viewer($request, 'write');
@@ -275,6 +348,14 @@ class GroupCommentsController extends GroupsApiController
             'favourited' => $liked,
             'favourites_count' => (int) GroupComment::whereKey($comment->id)->value('likes_count'),
         ]);
+    }
+
+    protected function present(GroupComment $comment, int $pid): JsonResponse
+    {
+        $liked = GroupLike::whereProfileId($pid)->whereCommentId($comment->id)->exists();
+        $roles = GroupApiService::commentRoles([$comment]);
+
+        return response()->json(GroupApiService::comment($comment, $liked, $roles[$comment->group_id.':'.$comment->profile_id] ?? null));
     }
 
     protected function findComment(Group $group, $commentId): GroupComment

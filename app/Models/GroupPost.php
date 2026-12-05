@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $cw_summary
  * @property string|null $media_ids
  * @property int $comments_disabled
+ * @property Carbon|null $edited_at
  * @property-read Group|null $group
  * @property-read Profile|null $profile
  *
@@ -63,6 +64,13 @@ class GroupPost extends Model
     public $incrementing = false;
 
     protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'edited_at' => 'datetime',
+        ];
+    }
 
     public function mediaPath(): string
     {

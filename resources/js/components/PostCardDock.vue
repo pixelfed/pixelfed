@@ -43,7 +43,7 @@ const { photo, camera } = useInlineCamera(post)
       v-if="!textOnly"
       :status="post"
       :rounded="corner('dock')"
-      :min-aspect="compact ? 4 / 3 : undefined"
+      :min-aspect="compact ? 1 : undefined"
       @index="photo = $event"
     />
 
