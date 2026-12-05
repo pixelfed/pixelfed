@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1Dot2;
 use App\Http\Controllers\Api\V1Dot2\Concerns\ViewsStatuses;
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
+use App\Models\StarterKit;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\FollowerService;
@@ -76,11 +77,24 @@ class ProfileController extends Controller
             'pinned' => $pinned,
             'pinned_collections' => $pinnedCollections,
             'pinned_collections_syncing' => $remote && $viewer ? RemoteCollectionService::refreshActorIfStale($remote, 'pinned', $viewer) : false,
+            'starter_kits_count' => $local ? $this->starterKitsCount($pid, $viewerId, $isOwner) : 0,
             'posts' => $posts,
             'banner' => $layout === 'banner' ? $this->banner(array_merge($pinned, $posts)) : [],
             'relationship' => $other ? RelationshipService::get($viewerId, $pid) : null,
             'mutuals' => $other && $canView && ! ($local && $this->hidesFollowers($pid, (int) $profile->user_id)) ? $this->mutuals($viewerId, $pid) : null,
         ]);
+    }
+
+    private function starterKitsCount(int $pid, ?int $viewerId, bool $isOwner): int
+    {
+        if ($viewerId !== null && ! $isOwner && CollectionService::blocks($pid, $viewerId)) {
+            return 0;
+        }
+
+        return StarterKit::query()
+            ->where('profile_id', $pid)
+            ->when(! $isOwner, fn ($query) => $query->where('discoverable', true))
+            ->count();
     }
 
     private function resolve(string $acct): ?\stdClass

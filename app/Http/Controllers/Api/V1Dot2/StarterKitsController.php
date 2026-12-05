@@ -65,6 +65,7 @@ class StarterKitsController extends Controller
             'is_owner' => $viewerId === (int) $kit->profile_id,
             'members' => $members->all(),
             'follow_all_count' => $followable,
+            'max_items' => StarterKitService::maxItems(),
         ]);
     }
 
@@ -75,7 +76,7 @@ class StarterKitsController extends Controller
         $owner = Profile::query()->whereNull('status')->whereNull('domain')->find((int) $id);
 
         if (! $owner || ($viewerId && $viewerId !== (int) $owner->id && CollectionService::blocks((int) $owner->id, $viewerId))) {
-            return response()->json(['data' => [], 'meta' => ['kit_style' => ProfileDisplayService::DEFAULTS['kit_style']]]);
+            return response()->json(['data' => [], 'meta' => ['kit_style' => ProfileDisplayService::DEFAULTS['kit_style'], 'can_create' => false, 'max_items' => StarterKitService::maxItems()]]);
         }
 
         $query = StarterKit::query()->with('profile')->where('profile_id', $owner->id);
@@ -119,6 +120,7 @@ class StarterKitsController extends Controller
             'meta' => [
                 'kit_style' => ProfileDisplayService::get($owner->id, $owner->user_id)['kit_style'],
                 'can_create' => $viewerId === (int) $owner->id && count($data) < StarterKitService::maxPerAccount(),
+                'max_items' => StarterKitService::maxItems(),
             ],
         ]);
     }
