@@ -167,6 +167,7 @@ export interface SearchResults {
   accounts: Account[]
   hashtags: Hashtag[]
   statuses: Status[]
+  collections?: CollectionWithPreviews[]
 }
 
 export interface InstanceRule {
@@ -247,9 +248,11 @@ export interface Collection {
   removed_by_author?: boolean
 }
 
-export interface PinnedCollection extends Collection {
+export interface CollectionWithPreviews extends Collection {
   previews: CollectionThumbnail[]
 }
+
+export type PinnedCollection = CollectionWithPreviews
 
 export interface CollectionItem {
   id: string

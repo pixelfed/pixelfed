@@ -6,6 +6,8 @@ import AccountCard from '@/components/AccountCard.vue'
 import AccountRow from '@/components/AccountRow.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import ChoiceChips from '@/components/ChoiceChips.vue'
+import CollectionLinkCard from '@/components/CollectionLinkCard.vue'
+import CollectionResultCard from '@/components/CollectionResultCard.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import PostCardDock from '@/components/PostCardDock.vue'
 import PostCardRail from '@/components/PostCardRail.vue'
@@ -20,12 +22,13 @@ import { TRENDING_TEXT_PICKER } from '@/lib/features'
 import type { Status } from '@/types/pixelfed'
 import { pluralize } from '@/utils/format'
 
-type Filter = 'all' | 'accounts' | 'hashtags' | 'posts'
+type Filter = 'all' | 'accounts' | 'hashtags' | 'collections' | 'posts'
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'accounts', label: 'Accounts' },
   { key: 'hashtags', label: 'Hashtags' },
+  { key: 'collections', label: 'Collections' },
   { key: 'posts', label: 'Posts' },
 ]
 
@@ -87,15 +90,22 @@ const trendingText = computed(() => TRENDING_TEXT_PICKER && trendingKind.value =
 const accounts = computed(() => results.data.value?.accounts ?? [])
 const hashtags = computed(() => results.data.value?.hashtags ?? [])
 const statuses = computed(() => results.data.value?.statuses ?? [])
+const collections = computed(() => results.data.value?.collections ?? [])
 const popularAccounts = computed(() =>
   (popular.data.value ?? []).filter((account) => account.id !== user.value?.id).slice(0, 5),
 )
 const checking = computed(() => results.isPending.value || (!!lookupDomain.value && results.isFetching.value))
 const empty = computed(
-  () => !checking.value && !accounts.value.length && !hashtags.value.length && !statuses.value.length,
+  () =>
+    !checking.value &&
+    !accounts.value.length &&
+    !hashtags.value.length &&
+    !statuses.value.length &&
+    !collections.value.length,
 )
 
 const opened = computed(() => (lookup.value ? statuses.value : []))
+const linked = computed(() => (lookup.value ? collections.value : []))
 
 function server(status: Status): string {
   const acct = (status.reblog ?? status).account.acct
@@ -172,14 +182,18 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
     </template>
 
     <div v-else class="flex w-full flex-col gap-7" :class="isDock ? 'mx-auto max-w-[680px]' : ''">
-      <div role="tablist" aria-label="Result type" class="-mt-7 flex gap-6 border-b border-line">
+      <div
+        role="tablist"
+        aria-label="Result type"
+        class="-mt-7 flex [scrollbar-width:none] gap-5 overflow-x-auto overscroll-x-contain border-b border-line sm:gap-6 [&::-webkit-scrollbar]:hidden"
+      >
         <button
           v-for="option in FILTERS"
           :key="option.key"
           type="button"
           role="tab"
           :aria-selected="filter === option.key"
-          class="h-touch text-[15px]"
+          class="h-touch shrink-0 text-[15px] whitespace-nowrap"
           :class="
             filter === option.key ? 'font-semibold shadow-[inset_0_-2px_0_var(--color-ink)]' : 'font-medium text-mute'
           "
@@ -204,6 +218,10 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
       <p v-else-if="empty" class="text-mute">No results for “{{ query }}”.</p>
 
       <template v-else>
+        <section v-if="show('collections') && linked.length" aria-label="Collection" class="flex flex-col gap-6">
+          <CollectionLinkCard v-for="collection in linked" :key="collection.id" :collection="collection" />
+        </section>
+
         <section v-if="show('posts') && opened.length" aria-label="Posts" class="flex flex-col gap-6">
           <div v-for="status in opened" :key="status.id" class="flex flex-col gap-2">
             <p class="flex items-center gap-1.5 text-caption text-mute">
@@ -217,7 +235,11 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
           </div>
         </section>
 
-        <div class="flex flex-col gap-7" :class="isDock || filter !== 'all' ? '' : 'sm:flex-row sm:gap-16'">
+        <div
+          v-if="(show('accounts') && accounts.length) || (show('hashtags') && hashtags.length)"
+          class="flex flex-col gap-7"
+          :class="isDock || filter !== 'all' ? '' : 'sm:flex-row sm:gap-16'"
+        >
           <section
             v-if="show('accounts') && accounts.length"
             aria-label="Accounts"
@@ -281,6 +303,34 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
             </RouterLink>
           </section>
         </div>
+
+        <section
+          v-if="show('collections') && collections.length && !lookup"
+          aria-label="Collections"
+          data-search-collections
+          class="flex flex-col gap-2"
+        >
+          <div class="flex min-h-touch items-center justify-between">
+            <h2 class="font-display text-title">Collections</h2>
+            <button
+              v-if="filter === 'all' && collections.length > 2"
+              type="button"
+              class="min-h-touch text-small font-semibold text-accent"
+              :class="collections.length > 3 ? '' : 'sm:hidden'"
+              @click="filter = 'collections'"
+            >
+              See all
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
+            <CollectionResultCard
+              v-for="(collection, index) in limit(collections, 'collections', 3)"
+              :key="collection.id"
+              :collection="collection"
+              :class="filter === 'all' && index === 2 ? 'max-sm:hidden' : ''"
+            />
+          </div>
+        </section>
 
         <section v-if="show('posts') && statuses.length && !lookup" aria-label="Posts" class="flex flex-col gap-2">
           <div class="flex min-h-touch items-center justify-between">

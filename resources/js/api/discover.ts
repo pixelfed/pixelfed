@@ -33,7 +33,7 @@ export function lookupHost(query: string): string | null {
 export function search(query: string, signal?: AbortSignal): Promise<SearchResults> {
   const resolve = /@|https?:\/\//.test(query)
   return getJson<SearchResults>(
-    `/api/v2/search?q=${encodeURIComponent(query)}&limit=20&resolve=${resolve ? 'true' : 'false'}&_pe=1`,
+    `/api/v1.2/search?q=${encodeURIComponent(query)}&limit=20&resolve=${resolve ? 'true' : 'false'}`,
     { signal },
   )
 }

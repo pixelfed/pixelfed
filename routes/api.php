@@ -61,6 +61,7 @@ use App\Http\Controllers\Api\V1Dot2\PlaceController as PlaceApiController;
 use App\Http\Controllers\Api\V1Dot2\PortfolioController as PortfolioApiController;
 use App\Http\Controllers\Api\V1Dot2\ProfileController as ProfilePageController;
 use App\Http\Controllers\Api\V1Dot2\PublicContentController;
+use App\Http\Controllers\Api\V1Dot2\SearchController as SearchV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccessibilityController as SettingsAccessibilityController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccountController as SettingsAccountController;
 use App\Http\Controllers\Api\V1Dot2\Settings\AliasesController as SettingsAliasesController;
@@ -438,6 +439,7 @@ Route::prefix('api')->group(function () use ($middleware) {
     Route::prefix('v1.2')->group(function () use ($middleware) {
         Route::get('counts', [CountsController::class, 'index'])->middleware($middleware);
         Route::post('notifications/read', [CountsController::class, 'read'])->middleware($middleware);
+        Route::get('search', [SearchV1Dot2Controller::class, 'index'])->middleware($middleware);
 
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('accounts/popular', [ApiV1Controller::class, 'discoverAccountsPopularV2'])->middleware($middleware);
