@@ -23,12 +23,17 @@ class DiscoverController extends Controller
     {
         $viewer = $this->viewerOrGuest($request);
         $viewerId = $viewer ? (int) $viewer->profile_id : null;
+        $setting = $viewerId ? DiscoverFeedService::settings($viewerId) : null;
+
+        if ($viewerId) {
+            DiscoverFeedService::warm($viewerId, $setting);
+        }
 
         return response()->json([
             'feeds' => [DiscoverFeedService::FEED_FOR_YOU, DiscoverFeedService::FEED_TRENDING],
             'categories' => DiscoverRankingService::activeCategories(),
-            'state' => DiscoverFeedService::state($viewerId),
-            'settings' => $viewerId ? DiscoverFeedService::present(DiscoverFeedService::settings($viewerId)) : null,
+            'state' => DiscoverFeedService::state($viewerId, $setting),
+            'settings' => $setting ? DiscoverFeedService::present($setting) : null,
         ]);
     }
 

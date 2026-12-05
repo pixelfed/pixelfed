@@ -6,7 +6,7 @@
         ['href' => '/site/kb/sharing-media', 'title' => __('helpcenter.sharingMedia'), 'items' => ['How do I create a post?', 'How do I describe a photo?']],
         ['href' => '/site/kb/your-profile', 'title' => __('helpcenter.profile'), 'items' => ['How do I make my account private?', 'How do I delete my account?']],
         ['href' => '/site/kb/hashtags', 'title' => __('helpcenter.hashtags'), 'items' => ['How do I follow a hashtag?', 'Who can find my posts?']],
-        ['href' => '/site/kb/discover', 'title' => __('helpcenter.discover'), 'items' => ['Where are trending posts?', 'How do I find people on other servers?']],
+        ['href' => '/site/kb/discover', 'title' => __('helpcenter.discover'), 'items' => ['How does Discover pick posts?', 'How do I find people on other servers?']],
         ['href' => '/site/kb/timelines', 'title' => __('helpcenter.timelines'), 'items' => ['What is the Local feed?', 'How do I keep posts out of public feeds?']],
         ['href' => '/site/kb/direct-messages', 'title' => __('helpcenter.directMessages'), 'items' => ['How do I send a message?', 'Who can message me?']],
         ['href' => '/site/kb/safety-tips', 'title' => __('helpcenter.safetyTips'), 'items' => ['How do I block someone?', 'How do I report a post?']],

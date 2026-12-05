@@ -54,9 +54,13 @@ const feed = computed(() => {
 })
 const category = computed(() => categories.value.find((item) => item.slug === feed.value) ?? null)
 const settings = computed(() => home.data.value?.settings ?? null)
-const state = computed(() => home.data.value?.state ?? 'popular')
-
 const posts = useDiscoverFeed(feed, () => builtIn(feed.value) || !!home.data.value)
+const state = computed(
+  () =>
+    (feed.value === FOR_YOU ? posts.data.value?.pages[0]?.meta.state : undefined) ??
+    home.data.value?.state ??
+    'popular',
+)
 
 const blocked = computed(() => [home.error.value, posts.error.value].some(isForbidden))
 const loading = computed(() => posts.isPending.value && !blocked.value)

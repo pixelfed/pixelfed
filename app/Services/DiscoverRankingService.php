@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class DiscoverRankingService
 {
-    public const string CACHE_KEY = 'pf:discover:lists:v1';
+    public const string CACHE_KEY = 'pf:discover:lists:v2';
 
     public const int CACHE_TTL = 7200;
 
@@ -26,6 +26,8 @@ class DiscoverRankingService
 
     public const float GRAVITY = 1.3;
 
+    public const int TAGS_PER_POST = 8;
+
     public const array WEIGHTS = [
         'likes' => 1.0,
         'shares' => 2.0,
@@ -37,7 +39,7 @@ class DiscoverRankingService
     public const array PHOTO_TYPES = ['photo', 'photo:album'];
 
     /**
-     * @return array{built_at: int, for_you: list<int>, trending: list<int>, categories: array<string, list<int>>, authors: array<int, int>}
+     * @return array{built_at: int, for_you: list<int>, trending: list<int>, categories: array<string, list<int>>, authors: array<int, int>, tags: array<int, list<int>>}
      */
     public static function lists(): array
     {
@@ -55,7 +57,7 @@ class DiscoverRankingService
     }
 
     /**
-     * @return array{built_at: int, for_you: list<int>, trending: list<int>, categories: array<string, list<int>>, authors: array<int, int>}
+     * @return array{built_at: int, for_you: list<int>, trending: list<int>, categories: array<string, list<int>>, authors: array<int, int>, tags: array<int, list<int>>}
      */
     public static function rebuild(?Carbon $now = null): array
     {
@@ -78,6 +80,7 @@ class DiscoverRankingService
             'trending' => $trending,
             'categories' => self::categories($days, $now, $authors),
             'authors' => $authors,
+            'tags' => self::tagsFor($forYou),
         ];
 
         Cache::put(self::CACHE_KEY, $lists, self::CACHE_TTL);
@@ -229,6 +232,27 @@ class DiscoverRankingService
 
             return $row;
         });
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, list<int>>
+     */
+    public static function tagsFor(array $ids): array
+    {
+        $tags = [];
+
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            foreach (DB::table('status_hashtags')->whereIn('status_id', $chunk)->orderBy('id')->get(['status_id', 'hashtag_id']) as $row) {
+                $id = (int) $row->status_id;
+
+                if (count($tags[$id] ?? []) < self::TAGS_PER_POST) {
+                    $tags[$id][] = (int) $row->hashtag_id;
+                }
+            }
+        }
+
+        return $tags;
     }
 
     /**

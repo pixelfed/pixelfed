@@ -19,6 +19,8 @@ class DiscoverFeedService
 
     public const string STATE_LEARNING = 'learning';
 
+    public const string STATE_PERSONAL = 'personal';
+
     public const string STATE_OFF = 'off';
 
     public const int PAGE_SIZE = 24;
@@ -33,7 +35,10 @@ class DiscoverFeedService
     public static function page(?int $viewerId, string $feed, ?string $cursor, int $limit = self::PAGE_SIZE): ?array
     {
         $lists = DiscoverRankingService::lists();
-        $ids = self::source($lists, $feed);
+        $personal = $feed === self::FEED_FOR_YOU && $viewerId && self::settings($viewerId)->personalized
+            ? DiscoverPersonalService::forYou($viewerId)
+            : null;
+        $ids = $personal['ids'] ?? self::source($lists, $feed);
 
         if ($ids === null) {
             return null;
@@ -52,7 +57,7 @@ class DiscoverFeedService
             $id = $ids[$position];
             $position++;
 
-            if (isset($posts[$id]) || ($authors && isset($authors[$authorOf[$id] ?? 0]))) {
+            if (isset($posts[$id]) || ($personal && ! isset($authorOf[$id])) || ($authors && isset($authors[$authorOf[$id] ?? 0]))) {
                 continue;
             }
 
@@ -75,13 +80,24 @@ class DiscoverFeedService
         };
     }
 
-    public static function state(?int $viewerId): string
+    public static function state(?int $viewerId, ?DiscoverSetting $setting = null): string
     {
         if (! $viewerId) {
             return self::STATE_POPULAR;
         }
 
-        return self::settings($viewerId)->personalized ? self::STATE_LEARNING : self::STATE_OFF;
+        if (! ($setting ?? self::settings($viewerId))->personalized) {
+            return self::STATE_OFF;
+        }
+
+        return DiscoverPersonalService::isPersonal($viewerId) ? self::STATE_PERSONAL : self::STATE_LEARNING;
+    }
+
+    public static function warm(int $viewerId, ?DiscoverSetting $setting = null): void
+    {
+        if (($setting ?? self::settings($viewerId))->personalized) {
+            DiscoverPersonalService::touch($viewerId);
+        }
     }
 
     public static function settings(int $profileId): DiscoverSetting
@@ -117,6 +133,10 @@ class DiscoverFeedService
 
         $setting->save();
 
+        if (! $setting->personalized) {
+            DiscoverPersonalService::forget($profileId);
+        }
+
         return $setting;
     }
 
@@ -127,6 +147,8 @@ class DiscoverFeedService
         $setting = self::settings($profileId);
         $setting->reset_at = Carbon::now();
         $setting->save();
+
+        DiscoverPersonalService::forget($profileId);
 
         return $setting;
     }
@@ -139,6 +161,10 @@ class DiscoverFeedService
             ['profile_id' => $profileId, 'kind' => $kind, 'target_id' => $target],
             ['author_id' => $authorId]
         );
+
+        if ($kind === DiscoverFeedback::KIND_POST) {
+            DiscoverPersonalService::markStale($profileId);
+        }
     }
 
     public static function unhide(int $profileId, int $statusId, int $authorId, string $kind): void
@@ -146,6 +172,10 @@ class DiscoverFeedService
         $target = $kind === DiscoverFeedback::KIND_AUTHOR ? $authorId : $statusId;
 
         DiscoverFeedback::query()->where('profile_id', $profileId)->where('kind', $kind)->where('target_id', $target)->delete();
+
+        if ($kind === DiscoverFeedback::KIND_POST) {
+            DiscoverPersonalService::markStale($profileId);
+        }
     }
 
     public static function prune(): int
@@ -167,6 +197,7 @@ class DiscoverFeedService
     {
         DiscoverFeedback::query()->where('profile_id', $profileId)->delete();
         DiscoverSetting::query()->where('profile_id', $profileId)->delete();
+        DiscoverPersonalService::forget($profileId);
     }
 
     /**
