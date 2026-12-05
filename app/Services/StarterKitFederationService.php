@@ -105,10 +105,10 @@ class StarterKitFederationService
         ];
 
         if ($kit->description !== null && $kit->description !== '') {
+            $doc['summary'] = $kit->description;
+
             if ($kit->language) {
                 $doc['summaryMap'] = [$kit->language => $kit->description];
-            } else {
-                $doc['summary'] = $kit->description;
             }
         }
 
@@ -342,6 +342,7 @@ class StarterKitFederationService
             'id' => $item->activity_uri,
             'type' => 'FeatureRequest',
             'actor' => $owner->permalink(),
+            'to' => [$member->remote_url],
             'object' => $member->remote_url,
             'instrument' => self::id($kit),
         ];
@@ -351,7 +352,7 @@ class StarterKitFederationService
     {
         $activity = self::requestActivity($item);
         $member = $item->profile;
-        $inbox = $member ? ($member->sharedInbox ?: $member->inbox_url) : null;
+        $inbox = $member ? ($member->inbox_url ?: $member->sharedInbox) : null;
 
         if (! $activity || ! $inbox || ! self::enabled()) {
             return;
