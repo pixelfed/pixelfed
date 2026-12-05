@@ -278,6 +278,15 @@ class WebUiMeta
         $thumbnail = is_array($collection['thumbnail'] ?? null) ? $collection['thumbnail'] : [];
         $image = ($thumbnail['type'] ?? null) === 'image' ? ($thumbnail['url'] ?? null) : ($thumbnail['preview_url'] ?? null);
         $image = ! $sensitive && is_string($image) && $image !== '' ? $image : null;
+        $federates = PostCollectionService::enabled()
+            && ($collection['visibility'] ?? null) === 'public'
+            && ! empty($collection['published_at'])
+            && $owner
+            && ! ($owner['locked'] ?? false)
+            && ($owner['local'] ?? true);
+        $links = $federates
+            ? [['rel' => 'alternate', 'type' => 'application/activity+json', 'href' => PostCollectionService::id((string) $collection['id'])]]
+            : [];
 
         return new PageMeta(
             title: self::title($title.$by),
@@ -289,6 +298,7 @@ class WebUiMeta
             image: $image,
             card: $image ? 'summary_large_image' : 'summary',
             robots: $owner && ($owner['locked'] ?? false) ? 'noindex' : null,
+            links: $links,
         );
     }
 

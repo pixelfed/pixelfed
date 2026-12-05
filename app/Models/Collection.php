@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property int $is_nsfw
  * @property string $visibility
+ * @property string|null $sort
  * @property string|null $published_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

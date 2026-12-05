@@ -366,6 +366,8 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('{username}/outbox', [FederationController::class, 'userOutbox']);
         Route::get('{username}/followers', [FederationController::class, 'userFollowers']);
         Route::get('{username}/following', [FederationController::class, 'userFollowing']);
+        Route::get('{username}/collections/pinned', [FederationController::class, 'userPinnedCollections']);
+        Route::get('{username}/collections', [FederationController::class, 'userPostCollections']);
         Route::get('{username}/stamps/{id}', [FederationController::class, 'userFeatureAuthorization'])->where('id', '[0-9]+');
         Route::get('{username}/quote_authorizations/{id}', [FederationController::class, 'userQuoteAuthorization'])->where('id', '[0-9]+');
         Route::get('{username}', [ProfileController::class, 'permalinkRedirect']);

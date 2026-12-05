@@ -7,6 +7,7 @@ use App\Services\AccountService;
 use App\Services\ActorKeyService;
 use App\Services\CollectionService;
 use App\Services\FeaturedCollectionService;
+use App\Services\PostCollectionService;
 use App\Util\Media\License;
 use League\Fractal;
 
@@ -54,6 +55,7 @@ class ProfileTransformer extends Fractal\TransformerAbstract
                         '@type' => '@id',
                     ],
                     ...License::ACTOR_CONTEXT_TERMS,
+                    ...PostCollectionService::ACTOR_CONTEXT_TERMS,
                 ],
             ],
             'id' => $profile->permalink(),
@@ -114,6 +116,7 @@ class ProfileTransformer extends Fractal\TransformerAbstract
             }
 
             if ($profile->domain === null) {
+                $res = [...$res, ...PostCollectionService::actorProperties($profile)];
                 $res = ActorKeyService::decorateActor($res, $profile);
             }
         }

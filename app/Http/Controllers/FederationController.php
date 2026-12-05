@@ -16,12 +16,14 @@ use App\Services\BlockSyncService;
 use App\Services\FeaturedCollectionService;
 use App\Services\FollowersSyncService;
 use App\Services\InstanceService;
+use App\Services\PostCollectionService;
 use App\Services\QuoteService;
 use App\Util\ActivityPub\HttpSignature;
 use App\Util\Lexer\Nickname;
 use App\Util\Site\Nodeinfo;
 use App\Util\Webfinger\Webfinger;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
@@ -341,6 +343,37 @@ class FederationController extends Controller
         ];
 
         return response()->json($obj)->header('Content-Type', 'application/activity+json');
+    }
+
+    public function userPostCollections(Request $request, string $username): JsonResponse|RedirectResponse
+    {
+        abort_unless(PostCollectionService::enabled(), 404);
+
+        if (! $request->wantsJson()) {
+            return redirect('/'.$username);
+        }
+
+        $profile = Profile::query()->whereNull('domain')->whereNull('status')->where('username', $username)->firstOrFail();
+        $document = PostCollectionService::collectionsDocument($profile, PostCollectionService::pageNumber($request->query('page')));
+
+        if (! $document) {
+            abort(404);
+        }
+
+        return PostCollectionService::response($document);
+    }
+
+    public function userPinnedCollections(Request $request, string $username): JsonResponse|RedirectResponse
+    {
+        abort_unless(PostCollectionService::enabled(), 404);
+
+        if (! $request->wantsJson()) {
+            return redirect('/'.$username);
+        }
+
+        $profile = Profile::query()->whereNull('domain')->whereNull('status')->where('username', $username)->firstOrFail();
+
+        return PostCollectionService::response(PostCollectionService::pinnedDocument($profile));
     }
 
     public function userFollowers(Request $request, $username): JsonResponse

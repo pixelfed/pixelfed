@@ -8,10 +8,11 @@ use App\Models\Status;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\FollowerService;
+use App\Services\PostCollectionService;
 use App\Services\StatusService;
 use App\Services\WebUiMeta;
 use App\Services\WebUiUrls;
-use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -27,20 +28,33 @@ class CollectionController extends Controller
         return redirect($url.'?tab=collections&create=1');
     }
 
-    public function show(Request $request, $id): Response|View
+    public function show(Request $request, $id): Response|JsonResponse
     {
         $collection = is_numeric($id) ? Collection::query()->find($id) : null;
+
+        if ($request->wantsJson() && PostCollectionService::enabled()) {
+            $document = $collection && PostCollectionService::federates($collection)
+                ? PostCollectionService::document($collection, PostCollectionService::pageNumber($request->query('page')))
+                : null;
+
+            if (! $document) {
+                abort(404);
+            }
+
+            return PostCollectionService::response($document);
+        }
+
         $public = $collection && CollectionService::canView($collection, null) ? CollectionService::toApi($collection) : null;
 
         if ($request->user()) {
-            return view('webui', $public ? ['meta' => WebUiMeta::collection($public)] : []);
+            return response()->view('webui', $public ? ['meta' => WebUiMeta::collection($public)] : [])->header('Vary', 'Accept');
         }
 
         if (! $public) {
-            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404)->header('Vary', 'Accept');
         }
 
-        return view('webui', ['meta' => WebUiMeta::collection($public)]);
+        return response()->view('webui', ['meta' => WebUiMeta::collection($public)])->header('Vary', 'Accept');
     }
 
     public function store(Request $request, $id)
