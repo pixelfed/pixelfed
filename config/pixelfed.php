@@ -262,6 +262,7 @@ return [
     'discover' => [
         'remote' => (bool) env('PF_DISCOVER_REMOTE', false),
         'window_days' => (int) env('PF_DISCOVER_WINDOW_DAYS', 14),
+        'personalize' => (bool) env('PF_DISCOVER_PERSONALIZE', true),
     ],
 
     'media_types' => env('MEDIA_TYPES', 'image/jpeg,image/jpg,image/png,image/gif'),
