@@ -259,6 +259,11 @@ return [
         'max_per_account' => (int) env('PF_STARTER_KIT_MAX_PER_ACCOUNT', 10),
     ],
 
+    'discover' => [
+        'remote' => (bool) env('PF_DISCOVER_REMOTE', false),
+        'window_days' => (int) env('PF_DISCOVER_WINDOW_DAYS', 14),
+    ],
+
     'media_types' => env('MEDIA_TYPES', 'image/jpeg,image/jpg,image/png,image/gif'),
 
     'enforce_account_limit' => env('LIMIT_ACCOUNT_SIZE', true),
