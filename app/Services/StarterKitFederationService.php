@@ -105,12 +105,10 @@ class StarterKitFederationService
         ];
 
         if ($kit->description !== null && $kit->description !== '') {
-            $summary = '<p>'.str_replace("\n", '<br>', e($kit->description)).'</p>';
-
             if ($kit->language) {
-                $doc['summaryMap'] = [$kit->language => $summary];
+                $doc['summaryMap'] = [$kit->language => $kit->description];
             } else {
-                $doc['summary'] = $summary;
+                $doc['summary'] = $kit->description;
             }
         }
 

@@ -553,6 +553,7 @@ class StarterKitService
         }
 
         $profiles = Profile::query()->whereIn('id', $ids)->get()->keyBy('id');
+        $refresher = app(RemoteActorRefresher::class);
         $targets = [];
 
         foreach ($ids as $id) {
@@ -561,6 +562,8 @@ class StarterKitService
             if (! $target) {
                 throw new StarterKitException('Record not found', 404);
             }
+
+            $target = $refresher->withFeaturePolicy($target);
 
             if (! StarterKitConsentService::addable(StarterKitConsentService::decision($owner, $target))) {
                 throw new StarterKitException('This account can\'t be added to starter kits.', 403);

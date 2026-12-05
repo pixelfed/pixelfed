@@ -14,6 +14,7 @@ use App\Services\FollowerService;
 use App\Services\MemberRoleService;
 use App\Services\ProfileDisplayService;
 use App\Services\RelationshipService;
+use App\Services\RemoteActorRefresher;
 use App\Services\StarterKitConsentService;
 use App\Services\StarterKitFollowService;
 use App\Services\StarterKitService;
@@ -273,6 +274,7 @@ class StarterKitsController extends Controller
             ? StarterKitItem::query()->where('starter_kit_id', $kit->id)->whereIn('profile_id', $ids)->get()->keyBy('profile_id')
             : collect();
         $profiles = Profile::query()->whereIn('id', $ids)->get()->keyBy('id');
+        $refresher = app(RemoteActorRefresher::class);
         $rows = [];
 
         foreach ($ids as $id) {
@@ -281,6 +283,8 @@ class StarterKitsController extends Controller
             if (! $profile || (int) $profile->id === (int) $curator->id) {
                 continue;
             }
+
+            $profile = $refresher->withFeaturePolicy($profile);
 
             $account = AccountService::get($profile->id, true);
 

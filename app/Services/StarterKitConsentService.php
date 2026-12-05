@@ -103,6 +103,10 @@ class StarterKitConsentService
         $viewer = Profile::query()->find($viewerId);
         $target = Profile::query()->find((int) $account['id']);
 
+        if ($target) {
+            app(RemoteActorRefresher::class)->withFeaturePolicy($target, false);
+        }
+
         if ($viewer && $target) {
             $account['feature_approval']['current_user'] = self::decision($viewer, $target);
         }
