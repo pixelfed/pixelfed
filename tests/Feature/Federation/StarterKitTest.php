@@ -11,7 +11,9 @@ use App\Models\StarterKitItem;
 use App\Models\User;
 use App\Models\UserFilter;
 use App\Models\UserSetting;
+use App\Jobs\ProfilePipeline\RefreshRemoteProfile;
 use App\Services\FeaturedCollectionService;
+use App\Services\RemoteActorRefresher;
 use App\Services\StarterKitConsentService;
 use App\Services\StarterKitFederationService;
 use App\Services\StarterKitService;
@@ -93,6 +95,29 @@ function skSent(string $type, ?Closure $check = null): array
     });
 
     return $found;
+}
+
+function skFakeRefresher(?array $policy): RemoteActorRefresher
+{
+    $refresher = new class extends RemoteActorRefresher
+    {
+        public array $fetched = [];
+
+        public ?array $policy = null;
+
+        protected function fetch(Profile $profile): ?Profile
+        {
+            $this->fetched[] = (int) $profile->id;
+            $profile->forceFill(['feature_approval' => $this->policy, 'last_fetched_at' => now()])->save();
+
+            return $profile->fresh();
+        }
+    };
+
+    $refresher->policy = $policy;
+    app()->instance(RemoteActorRefresher::class, $refresher);
+
+    return $refresher;
 }
 
 function skKit(User $owner, array $accounts = [], array $attrs = []): StarterKit
@@ -276,8 +301,9 @@ describe('remote members', function () {
             ->and($request)->toHaveCount(1)
             ->and($request[0]['activity']['id'])->toBe($item->activity_uri)
             ->and($request[0]['activity']['object'])->toBe($remote->remote_url)
+            ->and($request[0]['activity']['to'])->toBe([$remote->remote_url])
             ->and($request[0]['activity']['instrument'])->toBe(StarterKitFederationService::id($kit))
-            ->and($request[0]['inboxes'])->toBe(['https://remote.example/inbox'])
+            ->and($request[0]['inboxes'])->toBe([$remote->inbox_url])
             ->and(StarterKitFederationService::document($kit)['orderedItems'])->toBe([]);
 
         (new Inbox([], null, [
@@ -359,6 +385,72 @@ describe('remote members', function () {
     });
 });
 
+describe('accounts stored before starter kits', function () {
+    it('reads the policy of a remote account it never checked, once', function () {
+        $owner = skUser();
+        $kofi = skRemote('kofi', null);
+        $refresher = skFakeRefresher(['automatic' => ['public'], 'manual' => []]);
+
+        Passport::actingAs($owner, ['read']);
+
+        $row = $this->getJson('/api/v1.2/starter-kits/people?q=kofi')->assertOk()->json('data.0');
+
+        expect($row['account']['id'])->toBe((string) $kofi->id)
+            ->and($row['decision'])->toBe('automatic')
+            ->and($refresher->fetched)->toBe([$kofi->id]);
+
+        $this->getJson('/api/v1.2/starter-kits/people?q=kofi')->assertOk()->assertJsonPath('data.0.decision', 'automatic');
+
+        expect($refresher->fetched)->toBe([$kofi->id]);
+    });
+
+    it('waits before checking a server without starter kits again', function () {
+        $owner = skUser();
+        $kofi = skRemote('kofi', null);
+        $refresher = skFakeRefresher(null);
+
+        Passport::actingAs($owner, ['read']);
+
+        $this->getJson('/api/v1.2/starter-kits/people?q=kofi')->assertOk()->assertJsonPath('data.0.decision', 'missing');
+
+        $later = skFakeRefresher(['automatic' => ['public'], 'manual' => []]);
+
+        $this->getJson('/api/v1.2/starter-kits/people?q=kofi')->assertOk()->assertJsonPath('data.0.decision', 'missing');
+
+        expect($refresher->fetched)->toBe([$kofi->id])
+            ->and($later->fetched)->toBe([]);
+    });
+
+    it('checks the account before adding it through the Mastodon API', function () {
+        $owner = skUser();
+        $kit = skKit($owner, [skUser()]);
+        $kofi = skRemote('kofi', null);
+        $refresher = skFakeRefresher(['automatic' => ['public'], 'manual' => []]);
+
+        Passport::actingAs($owner, ['read', 'write']);
+
+        $this->postJson('/api/v1/collections/'.$kit->id.'/items', ['account_id' => (string) $kofi->id])
+            ->assertOk()
+            ->assertJsonPath('collection_item.state', 'pending')
+            ->assertJsonPath('collection_item.account_id', (string) $kofi->id);
+
+        expect($refresher->fetched)->toBe([$kofi->id])
+            ->and(skSent('FeatureRequest'))->not->toBeEmpty();
+    });
+
+    it('queues the check when an app looks the account up', function () {
+        Queue::fake();
+        $viewer = skUser();
+        $kofi = skRemote('kofi', null);
+
+        Passport::actingAs($viewer, ['read']);
+
+        $this->getJson('/api/v1/accounts/'.$kofi->id)->assertOk()->assertJsonPath('feature_approval.current_user', 'missing');
+
+        Queue::assertPushed(RefreshRemoteProfile::class, fn (RefreshRemoteProfile $job) => $job->profileId === (int) $kofi->id && $job->force);
+    });
+});
+
 describe('documents', function () {
     it('serves the kit, its items and stamps for local members', function () {
         $owner = skUser();
@@ -371,9 +463,10 @@ describe('documents', function () {
         $stamp = FeatureAuthorization::query()->findOrFail($item->feature_authorization_id);
 
         expect($doc['type'])->toBe('FeaturedCollection')
+            ->and($doc['summary'])->toBe('Real film')
             ->and($doc['attributedTo'])->toBe($owner->profile->permalink())
             ->and($doc['topic']['name'])->toBe('#film')
-            ->and($doc['summaryMap']['en'])->toBe('<p>Real film</p>')
+            ->and($doc['summaryMap']['en'])->toBe('Real film')
             ->and($doc['orderedItems'][0]['featureAuthorization'])->toBe($stamp->permalink());
 
         $stampDoc = $this->get(parse_url($stamp->permalink(), PHP_URL_PATH), $headers)->assertOk()->json();
