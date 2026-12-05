@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DiscoverCategory;
+use App\Models\DiscoverRemoval;
 use App\Models\Status;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -88,6 +89,16 @@ class DiscoverRankingService
         return $lists;
     }
 
+    /**
+     * @return array{built_at: int, for_you: list<int>, trending: list<int>, categories: array<string, list<int>>, authors: array<int, int>, tags: array<int, list<int>>}|null
+     */
+    public static function cached(): ?array
+    {
+        $lists = Cache::get(self::CACHE_KEY);
+
+        return is_array($lists) && isset($lists['built_at']) ? $lists : null;
+    }
+
     public static function forget(): void
     {
         Cache::forget(self::CACHE_KEY);
@@ -95,12 +106,12 @@ class DiscoverRankingService
 
     public static function windowDays(): int
     {
-        return max(1, min(90, (int) config('pixelfed.discover.window_days', 14)));
+        return max(1, min(90, (int) (config_cache('pixelfed.discover.window_days') ?: 14)));
     }
 
     public static function includesRemote(): bool
     {
-        return (bool) config('pixelfed.discover.remote', false);
+        return (bool) config_cache('pixelfed.discover.remote');
     }
 
     /**
@@ -149,7 +160,15 @@ class DiscoverRankingService
             ->whereNull('profiles.deleted_at')
             ->where('profiles.is_private', false)
             ->whereNull('profiles.moved_to_profile_id')
-            ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'statuses.profile_id'));
+            ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'statuses.profile_id'))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')
+                ->from('discover_removals')
+                ->where('discover_removals.kind', DiscoverRemoval::KIND_POST)
+                ->whereColumn('discover_removals.target_id', 'statuses.id'))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')
+                ->from('discover_removals')
+                ->where('discover_removals.kind', DiscoverRemoval::KIND_ACCOUNT)
+                ->whereColumn('discover_removals.target_id', 'statuses.profile_id'));
 
         if (self::includesRemote()) {
             $banned = InstanceService::getBannedDomains() ?? [];

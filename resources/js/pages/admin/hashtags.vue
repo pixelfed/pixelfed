@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -7,7 +7,6 @@ import DropdownMenu from '@/components/DropdownMenu.vue'
 import IconButton from '@/components/IconButton.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminSwitch from '@/components/admin/AdminSwitch.vue'
-import DiscoverCategories from '@/components/admin/DiscoverCategories.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { useHashtags, useUpdateHashtag } from '@/composables/useAdminContent'
 import { getErrorMessage } from '@/lib/http'
@@ -163,34 +162,6 @@ watch(q, (value) => {
   }
 })
 
-function toCategories() {
-  document.getElementById('discover-categories')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
-const scrollToCategories = ref(route.query.categories === '1')
-const categoriesReady = ref(false)
-
-watch(
-  () => scrollToCategories.value && categoriesReady.value && !list.isPending.value,
-  async (go) => {
-    if (!go) {
-      return
-    }
-    scrollToCategories.value = false
-    await nextTick()
-    document.getElementById('discover-categories')?.scrollIntoView({ block: 'start' })
-  },
-)
-
-onMounted(() => {
-  if (!scrollToCategories.value) {
-    return
-  }
-  const url = new URL(window.location.href)
-  url.searchParams.delete('categories')
-  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
-})
-
 onBeforeUnmount(() => {
   clearTimeout(searchTimer)
   clearTimeout(noticeTimer)
@@ -204,7 +175,9 @@ onBeforeUnmount(() => {
         <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Hashtags</h1>
         <p class="text-body-lg text-ink-soft">Choose what can trend, what shows up in search and what is sensitive</p>
       </div>
-      <button v-if="canAct" type="button" :class="secondaryButton" @click="toCategories">Discover categories</button>
+      <RouterLink v-if="can('discover')" :to="{ name: 'adminDiscover', hash: '#categories' }" :class="secondaryButton">
+        Discover categories
+      </RouterLink>
     </div>
 
     <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!stats">
@@ -444,13 +417,6 @@ onBeforeUnmount(() => {
         Next
       </button>
     </div>
-
-    <DiscoverCategories
-      v-if="canAct"
-      class="mt-4 border-t border-line pt-8"
-      @notice="showNotice"
-      @ready="categoriesReady = true"
-    />
 
     <ConfirmModal
       v-if="hiding"

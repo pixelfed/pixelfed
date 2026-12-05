@@ -612,6 +612,18 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Hashtags', adminArea: 'hashtags' },
       },
       {
+        path: 'discover',
+        name: 'adminDiscover',
+        component: () => import('@/pages/admin/discover.vue'),
+        meta: { title: 'Discover', adminArea: 'discover' },
+      },
+      {
+        path: 'discover/removed',
+        name: 'adminDiscoverRemoved',
+        component: () => import('@/pages/admin/discover-removed.vue'),
+        meta: { title: 'Removed from Discover', adminArea: 'discover', adminNav: 'discover' },
+      },
+      {
         path: 'emoji',
         name: 'adminEmoji',
         component: () => import('@/pages/admin/emoji.vue'),

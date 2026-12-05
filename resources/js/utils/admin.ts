@@ -114,6 +114,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         area: 'hashtags',
         route: 'adminHashtags',
       },
+      { key: 'discover', label: 'Discover', icon: 'sparkles-outline', area: 'discover', route: 'adminDiscover' },
       {
         key: 'emoji',
         label: 'Custom emoji',
@@ -205,6 +206,7 @@ export const STAFF_AREA_GROUPS: { label: string; areas: AreaOption[] }[] = [
       { key: 'stories', label: 'Stories', hint: 'Remove stories, story settings' },
       { key: 'groups', label: 'Groups', hint: 'Hide or suspend groups, group settings' },
       { key: 'hashtags', label: 'Hashtags', hint: 'Trending, search and warnings' },
+      { key: 'discover', label: 'Discover', hint: 'Categories, settings and removals' },
       { key: 'emoji', label: 'Custom emoji', hint: 'Upload, edit and import' },
     ],
   },

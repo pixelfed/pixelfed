@@ -484,6 +484,7 @@ export interface DiscoverCategory {
 export interface DiscoverSettings {
   personalized: boolean
   intro_seen: boolean
+  available: boolean
 }
 
 export interface DiscoverHome {

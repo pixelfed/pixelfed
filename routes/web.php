@@ -181,6 +181,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     });
 
     Route::get('discover', [WebUiController::class, 'discover'])->name('discover');
+    Route::get('discover/c/{slug}', [WebUiController::class, 'discoverCategory'])->where('slug', '[A-Za-z0-9_-]+');
 
     Route::get('discover/tags/{hashtag}', [DiscoverController::class, 'showTags']);
     Route::get('discover/places/{id}/{slug}', [PlaceController::class, 'show'])->whereNumber('id');

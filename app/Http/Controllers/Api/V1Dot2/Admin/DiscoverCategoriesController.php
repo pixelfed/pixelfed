@@ -19,7 +19,7 @@ class DiscoverCategoriesController extends AdminApiController
 
     public function index(Request $request): JsonResponse
     {
-        $this->staff($request, 'hashtags');
+        $this->staffAny($request, ['discover', 'hashtags']);
 
         $categories = DiscoverCategory::query()->with(['media', 'hashtags'])->orderBy('order')->orderBy('id')->get();
 
@@ -30,7 +30,7 @@ class DiscoverCategoriesController extends AdminApiController
 
     public function store(Request $request): JsonResponse
     {
-        $actor = $this->staff($request, 'hashtags', true);
+        $actor = $this->staffAny($request, ['discover', 'hashtags'], true);
 
         $data = $this->validated($request);
         $slug = $this->slug($data['name']);
@@ -54,7 +54,7 @@ class DiscoverCategoriesController extends AdminApiController
 
     public function update(Request $request, $id): JsonResponse
     {
-        $actor = $this->staff($request, 'hashtags', true);
+        $actor = $this->staffAny($request, ['discover', 'hashtags'], true);
 
         $category = DiscoverCategory::query()->findOrFail((int) $id);
         $data = $this->validated($request, $category);
@@ -81,7 +81,7 @@ class DiscoverCategoriesController extends AdminApiController
 
     public function destroy(Request $request, $id): JsonResponse
     {
-        $actor = $this->staff($request, 'hashtags', true);
+        $actor = $this->staffAny($request, ['discover', 'hashtags'], true);
 
         $category = DiscoverCategory::query()->findOrFail((int) $id);
         $name = $category->name;
@@ -98,7 +98,7 @@ class DiscoverCategoriesController extends AdminApiController
 
     public function order(Request $request): JsonResponse
     {
-        $actor = $this->staff($request, 'hashtags', true);
+        $actor = $this->staffAny($request, ['discover', 'hashtags'], true);
 
         $data = $request->validate([
             'ids' => 'required|array|min:1|max:200',

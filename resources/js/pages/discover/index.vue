@@ -136,7 +136,7 @@ const emptyText = computed(() => {
 })
 
 watch(
-  () => !!user.value && settings.value?.intro_seen === false,
+  () => !!user.value && settings.value?.intro_seen === false && settings.value.available,
   (first) => {
     if (first && intro.value === null) {
       intro.value = 'first'
@@ -352,7 +352,7 @@ async function copy(status: Status) {
       :server="server"
       :sheet="isCompact"
       :signed-in="!!user"
-      :personalized="settings?.personalized ?? true"
+      :personalized="(settings?.personalized ?? true) && (settings?.available ?? true)"
       :pending="settingsUpdate.isPending.value"
       :previews="statuses"
       @accept="finishIntro({})"

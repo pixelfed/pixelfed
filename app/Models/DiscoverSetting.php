@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
  * @property bool $personalized
  * @property Carbon|null $intro_seen_at
  * @property Carbon|null $reset_at
+ * @property Carbon|null $personal_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -24,6 +25,7 @@ class DiscoverSetting extends Model
             'personalized' => 'boolean',
             'intro_seen_at' => 'datetime',
             'reset_at' => 'datetime',
+            'personal_at' => 'datetime',
         ];
     }
 }

@@ -28,6 +28,22 @@ abstract class AdminApiController extends Controller
         return $user;
     }
 
+    /**
+     * @param  list<string>  $areas
+     */
+    protected function staffAny(Request $request, array $areas, bool $write = false): User
+    {
+        $user = $this->staff($request, null, $write);
+
+        foreach ($areas as $area) {
+            if (StaffService::can($user, $area)) {
+                return $user;
+            }
+        }
+
+        abort(403, self::DENIED);
+    }
+
     protected function audit(User $actor, string $action, ?string $targetType = null, ?int $targetId = null, array $meta = []): void
     {
         AuditService::log($actor, $action, $targetType, $targetId, $meta);

@@ -35,7 +35,7 @@ class DiscoverFeedService
     public static function page(?int $viewerId, string $feed, ?string $cursor, int $limit = self::PAGE_SIZE): ?array
     {
         $lists = DiscoverRankingService::lists();
-        $personal = $feed === self::FEED_FOR_YOU && $viewerId && self::settings($viewerId)->personalized
+        $personal = $feed === self::FEED_FOR_YOU && $viewerId && self::personalizes(self::settings($viewerId))
             ? DiscoverPersonalService::forYou($viewerId)
             : null;
         $ids = $personal['ids'] ?? self::source($lists, $feed);
@@ -45,8 +45,9 @@ class DiscoverFeedService
         }
 
         $skip = $viewerId ? self::excluded($viewerId) : ['posts' => [], 'authors' => []];
-        $authors = $skip['authors'] ? array_flip($skip['authors']) : [];
-        $posts = $skip['posts'] ? array_flip($skip['posts']) : [];
+        $removed = DiscoverRemovalService::sets();
+        $authors = ($skip['authors'] ? array_flip($skip['authors']) : []) + $removed['accounts'];
+        $posts = ($skip['posts'] ? array_flip($skip['posts']) : []) + $removed['posts'];
         $authorOf = $lists['authors'];
         $offset = self::offset($cursor);
         $out = [];
@@ -86,7 +87,7 @@ class DiscoverFeedService
             return self::STATE_POPULAR;
         }
 
-        if (! ($setting ?? self::settings($viewerId))->personalized) {
+        if (! self::personalizes($setting ?? self::settings($viewerId))) {
             return self::STATE_OFF;
         }
 
@@ -95,9 +96,31 @@ class DiscoverFeedService
 
     public static function warm(int $viewerId, ?DiscoverSetting $setting = null): void
     {
-        if (($setting ?? self::settings($viewerId))->personalized) {
+        if (self::personalizes($setting ?? self::settings($viewerId))) {
             DiscoverPersonalService::touch($viewerId);
         }
+    }
+
+    public static function available(): bool
+    {
+        return (bool) config_cache('pixelfed.discover.personalize');
+    }
+
+    public static function personalizes(DiscoverSetting $setting): bool
+    {
+        return (bool) $setting->personalized && self::available();
+    }
+
+    public static function markPersonal(int $profileId): void
+    {
+        $setting = self::settings($profileId);
+
+        if ($setting->personal_at && $setting->personal_at->gt(Carbon::now()->subDay())) {
+            return;
+        }
+
+        $setting->personal_at = Carbon::now();
+        $setting->save();
     }
 
     public static function settings(int $profileId): DiscoverSetting
@@ -106,13 +129,14 @@ class DiscoverFeedService
     }
 
     /**
-     * @return array{personalized: bool, intro_seen: bool}
+     * @return array{personalized: bool, intro_seen: bool, available: bool}
      */
     public static function present(DiscoverSetting $setting): array
     {
         return [
             'personalized' => (bool) ($setting->personalized ?? true),
             'intro_seen' => $setting->intro_seen_at !== null,
+            'available' => self::available(),
         ];
     }
 

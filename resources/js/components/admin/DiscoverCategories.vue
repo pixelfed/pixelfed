@@ -49,8 +49,10 @@ function saved(message: string) {
   <section aria-labelledby="discover-categories" class="flex scroll-mt-6 flex-col gap-3">
     <div class="flex flex-wrap items-center gap-3">
       <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h2 id="discover-categories" class="text-title">Discover categories</h2>
-        <p class="m-0 text-small text-mute">Curated groups of hashtags. The first ten that are on show in discover.</p>
+        <h2 id="discover-categories" class="text-title">Categories</h2>
+        <p class="m-0 text-small text-mute">
+          Curated groups of hashtags. They show as chips on Discover when they have posts.
+        </p>
       </div>
       <button type="button" :class="secondaryButton" @click="editing = 'new'">New category</button>
     </div>

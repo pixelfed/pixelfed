@@ -122,7 +122,7 @@ class DiscoverController extends Controller
 
     public function trendingApi(Request $request): JsonResponse
     {
-        abort_if(config('instance.discover.public') == false && ! $request->user(), 403);
+        abort_if(! config_cache('instance.discover.public') && ! $request->user(), 403);
 
         $this->validate($request, [
             'range' => 'nullable|string|in:daily,monthly,yearly',

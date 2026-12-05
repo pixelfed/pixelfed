@@ -37,6 +37,8 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::get('stories', [AdminWebController::class, 'index'])->middleware('staff:stories')->name('admin.stories');
     Route::get('groups', [AdminWebController::class, 'index'])->middleware('staff:groups')->name('admin.groups');
     Route::get('hashtags', [AdminWebController::class, 'index'])->middleware('staff:hashtags')->name('admin.hashtags');
+    Route::get('discover', [AdminWebController::class, 'index'])->middleware('staff:discover')->name('admin.discover');
+    Route::get('discover/removed', [AdminWebController::class, 'index'])->middleware('staff:discover')->name('admin.discover.removed');
     Route::get('emoji', [AdminWebController::class, 'index'])->middleware('staff:emoji')->name('admin.emoji');
     Route::get('servers', [AdminWebController::class, 'index'])->middleware('staff:servers')->name('admin.servers');
     Route::get('servers/{domain}', [AdminWebController::class, 'index'])->middleware('staff:servers')->where('domain', '[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+')->name('admin.servers.show');
@@ -97,9 +99,9 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::get('media/show/{id}', [AdminWebController::class, 'mediaShow'])->middleware('staff:posts')->whereNumber('id');
     Route::redirect('stories/list', '/i/admin/stories');
     Route::redirect('hashtags/home', '/i/admin/hashtags');
-    Route::redirect('discover/home', '/i/admin/hashtags?categories=1');
-    Route::redirect('discover/category/create', '/i/admin/hashtags?categories=1');
-    Route::redirect('discover/category/edit/{id}', '/i/admin/hashtags?categories=1');
+    Route::redirect('discover/home', '/i/admin/discover');
+    Route::redirect('discover/category/create', '/i/admin/discover');
+    Route::redirect('discover/category/edit/{id}', '/i/admin/discover');
     Route::redirect('custom-emoji', '/i/admin/emoji');
     Route::redirect('custom-emoji/home', '/i/admin/emoji');
     Route::redirect('custom-emoji/new', '/i/admin/emoji');

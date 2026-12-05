@@ -60,9 +60,14 @@ function ask() {
     <template v-else-if="settings">
       <SettingsSection :footer="`What Discover learns is only used for Discover and stays on ${server}.`">
         <SwitchRow
-          :model-value="settings.personalized"
+          :model-value="settings.personalized && settings.available"
+          :disabled="!settings.available"
           label="Personalize Discover"
-          :hint="`Picks posts from what you like, bookmark and add to collections here. When it's off, Discover shows what's popular on ${server}.`"
+          :hint="
+            settings.available
+              ? `Picks posts from what you like, bookmark and add to collections here. When it's off, Discover shows what's popular on ${server}.`
+              : `${server} shows everyone what's popular in Discover for now.`
+          "
           @update:model-value="(value) => discover.save({ personalized: value })"
         />
         <div class="flex min-h-[72px] items-center gap-3 py-2">

@@ -9,6 +9,13 @@ import type {
   AdminAppsPage,
   AdminCounts,
   AdminDiagnostics,
+  AdminDiscoverHidden,
+  AdminDiscoverOverview,
+  AdminDiscoverPreview,
+  AdminDiscoverRemoval,
+  AdminDiscoverRemovalKind,
+  AdminDiscoverRemovalsPage,
+  AdminDiscoverSettings,
   AdminEmoji,
   AdminGroup,
   AdminHashtag,
@@ -858,6 +865,45 @@ export function deleteDiscoverCategory(id: string): Promise<{ deleted: boolean }
 
 export function orderDiscoverCategories(ids: string[]): Promise<{ data: DiscoverCategory[] }> {
   return putJson<{ data: DiscoverCategory[] }>(`${BASE}/hashtags/categories/order`, { ids })
+}
+
+export function fetchAdminDiscover(): Promise<AdminDiscoverOverview> {
+  return getJson<AdminDiscoverOverview>(`${BASE}/discover`)
+}
+
+export function fetchAdminDiscoverHidden(limit: number): Promise<{ data: AdminDiscoverHidden[] }> {
+  return getJson<{ data: AdminDiscoverHidden[] }>(`${BASE}/discover/hidden`, { params: { limit } })
+}
+
+export function fetchAdminDiscoverPreview(feed: string, cursor: string | null): Promise<AdminDiscoverPreview> {
+  return getJson<AdminDiscoverPreview>(`${BASE}/discover/preview`, { params: { feed, ...(cursor ? { cursor } : {}) } })
+}
+
+export function rankAdminDiscover(): Promise<{ queued: boolean }> {
+  return postJson<{ queued: boolean }>(`${BASE}/discover/rank`, {})
+}
+
+export function updateAdminDiscoverSettings(patch: Partial<AdminDiscoverSettings>): Promise<AdminDiscoverSettings> {
+  return putJson<AdminDiscoverSettings>(`${BASE}/discover/settings`, patch)
+}
+
+export function fetchAdminDiscoverRemovals(
+  kind: AdminDiscoverRemovalKind,
+  page: number,
+): Promise<AdminDiscoverRemovalsPage> {
+  return getJson<AdminDiscoverRemovalsPage>(`${BASE}/discover/removals`, { params: { kind, page } })
+}
+
+export function createAdminDiscoverRemoval(input: {
+  kind: AdminDiscoverRemovalKind
+  id: string
+  note?: string
+}): Promise<AdminDiscoverRemoval> {
+  return postJson<AdminDiscoverRemoval>(`${BASE}/discover/removals`, input)
+}
+
+export function deleteAdminDiscoverRemoval(id: string): Promise<{ deleted: boolean }> {
+  return deleteJson<{ deleted: boolean }>(`${BASE}/discover/removals/${id}`)
 }
 
 export function fetchBlockedMedia(page: number): Promise<BlockedMediaPage> {

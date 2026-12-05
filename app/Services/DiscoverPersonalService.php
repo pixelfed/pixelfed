@@ -143,6 +143,10 @@ class DiscoverPersonalService
 
         Cache::put(self::CACHE_PREFIX.$profileId, $entry, self::CACHE_TTL);
 
+        if ($learned && $ids !== []) {
+            DiscoverFeedService::markPersonal($profileId);
+        }
+
         return $entry;
     }
 

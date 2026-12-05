@@ -123,6 +123,10 @@ class ConfigCacheService
                     'account.autofollow',
                     'account.autofollow_usernames',
                     'config.discover.features',
+                    'instance.discover.public',
+                    'pixelfed.discover.remote',
+                    'pixelfed.discover.window_days',
+                    'pixelfed.discover.personalize',
 
                     'instance.has_legal_notice',
 

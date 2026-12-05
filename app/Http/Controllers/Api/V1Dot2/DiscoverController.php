@@ -141,7 +141,7 @@ class DiscoverController extends Controller
     {
         $viewer = $this->optionalViewer($request);
 
-        abort_if(! $viewer && ! config('instance.discover.public'), 403, 'Log in to see Discover');
+        abort_if(! $viewer && ! config_cache('instance.discover.public'), 403, 'Log in to see Discover');
 
         return $viewer;
     }

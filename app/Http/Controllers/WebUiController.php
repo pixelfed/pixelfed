@@ -34,6 +34,11 @@ class WebUiController extends Controller
         return view('webui', ['meta' => WebUiMeta::page('Discover', '/discover', 'A curated feed of posts you might have missed on '.WebUiMeta::siteName().'.')]);
     }
 
+    public function discoverCategory(string $slug): RedirectResponse
+    {
+        return redirect('/discover?feed='.rawurlencode($slug), 301);
+    }
+
     public function tag(Request $request, string $name): View
     {
         $tag = PublicContentService::hashtag($name);

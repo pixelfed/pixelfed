@@ -36,7 +36,7 @@ class BuildDiscoverForYou implements ShouldBeUniqueUntilProcessing, ShouldQueue
             return;
         }
 
-        if (! DiscoverFeedService::settings($this->profileId)->personalized) {
+        if (! DiscoverFeedService::personalizes(DiscoverFeedService::settings($this->profileId))) {
             DiscoverPersonalService::forget($this->profileId);
 
             return;

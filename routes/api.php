@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\DeliveryController as AdminDeliveryV1D
 use App\Http\Controllers\Api\V1Dot2\Admin\DiagnosticsController as AdminDiagnosticsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\DirectoryController as AdminDirectoryV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\DiscoverCategoriesController as AdminDiscoverCategoriesV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\DiscoverController as AdminDiscoverV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\EmailChecksController as AdminEmailChecksV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\EmojiController as AdminEmojiV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\FeedFiltersController as AdminFeedFiltersV1Dot2Controller;
@@ -590,6 +591,15 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::put('hashtags/categories/{id}', [AdminDiscoverCategoriesV1Dot2Controller::class, 'update'])->whereNumber('id');
             Route::delete('hashtags/categories/{id}', [AdminDiscoverCategoriesV1Dot2Controller::class, 'destroy'])->whereNumber('id');
             Route::patch('hashtags/{id}', [AdminHashtagsV1Dot2Controller::class, 'update'])->whereNumber('id');
+            Route::get('discover', [AdminDiscoverV1Dot2Controller::class, 'index']);
+            Route::get('discover/hidden', [AdminDiscoverV1Dot2Controller::class, 'hidden']);
+            Route::get('discover/preview', [AdminDiscoverV1Dot2Controller::class, 'preview']);
+            Route::post('discover/rank', [AdminDiscoverV1Dot2Controller::class, 'rank'])->middleware('throttle:10,1');
+            Route::get('discover/settings', [AdminDiscoverV1Dot2Controller::class, 'settings']);
+            Route::put('discover/settings', [AdminDiscoverV1Dot2Controller::class, 'updateSettings']);
+            Route::get('discover/removals', [AdminDiscoverV1Dot2Controller::class, 'removals']);
+            Route::post('discover/removals', [AdminDiscoverV1Dot2Controller::class, 'remove']);
+            Route::delete('discover/removals/{id}', [AdminDiscoverV1Dot2Controller::class, 'restore'])->whereNumber('id');
             Route::get('emoji', [AdminEmojiV1Dot2Controller::class, 'index']);
             Route::post('emoji', [AdminEmojiV1Dot2Controller::class, 'store'])->middleware('throttle:60,1');
             Route::put('emoji/settings', [AdminEmojiV1Dot2Controller::class, 'settings']);

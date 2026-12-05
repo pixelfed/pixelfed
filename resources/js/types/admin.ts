@@ -1,4 +1,5 @@
 import type { LandingLayoutKey, LandingLayouts } from '@/lib/landingLayouts'
+import type { Account, Status } from '@/types/pixelfed'
 
 export type StaffArea =
   | 'reports'
@@ -13,6 +14,7 @@ export type StaffArea =
   | 'stories'
   | 'groups'
   | 'hashtags'
+  | 'discover'
   | 'emoji'
   | 'servers'
   | 'delivery'
@@ -1752,4 +1754,63 @@ export interface RemoteAccountDetail extends RemoteAccountRow {
   reports_list: AdminUserDetail['reports_list']
   history: AdminUserEvent[]
   can: { act: boolean; rules: boolean; refresh: boolean }
+}
+
+export interface AdminDiscoverHidden {
+  account: Account
+  hidden_by: number
+  not_interested: number
+  show_fewer: number
+  new: boolean
+  remote: boolean
+  removal_id: string | null
+}
+
+export interface AdminDiscoverSettings {
+  public: boolean
+  remote: boolean
+  personalize: boolean
+  window_days: number
+  windows: number[]
+  editable: boolean
+}
+
+export interface AdminDiscoverOverview {
+  lists: {
+    built_at: string | null
+    every_minutes: number
+    for_you: number
+    trending: number
+    categories: number
+    category_posts: number
+  }
+  people: { personalizing: number; turned_off: number; getting_picks: number }
+  hides: { not_interested: number; show_fewer: number }
+  removed: { posts: number; accounts: number }
+  hidden: AdminDiscoverHidden[]
+  settings: AdminDiscoverSettings
+}
+
+export type AdminDiscoverRemovalKind = 'post' | 'account'
+
+export interface AdminDiscoverRemoval {
+  id: string
+  kind: AdminDiscoverRemovalKind
+  target_id: string
+  note: string | null
+  created_at: string | null
+  post: { id: string; url: string | null; preview_url: string | null } | null
+  account: Account | null
+  removed_by: Account | null
+}
+
+export interface AdminDiscoverRemovalsPage {
+  data: AdminDiscoverRemoval[]
+  meta: { page: number; has_more: boolean }
+}
+
+export interface AdminDiscoverPreview {
+  data: Status[]
+  meta: { next_cursor: string | null; feed: string }
+  categories: { slug: string; name: string }[]
 }

@@ -22,6 +22,7 @@ class StaffService
         'stories',
         'groups',
         'hashtags',
+        'discover',
         'emoji',
         'servers',
         'delivery',
