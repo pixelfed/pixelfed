@@ -35,7 +35,10 @@ const lead = computed<PillItem[]>(() => {
   const unread = counts.data.value
   return [
     { label: 'Home', to: '/', icon: 'home-outline', activeIcon: 'home' },
-    { label: 'Search', to: '/search', icon: 'search-outline', activeIcon: 'search' },
+    ...(props.upright
+      ? [{ label: 'Search', to: '/search', icon: 'search-outline', activeIcon: 'search' } as PillItem]
+      : []),
+    { label: 'Discover', to: '/discover', icon: 'compass-outline', activeIcon: 'compass' },
     ...(config.value?.features?.groups
       ? [
           {

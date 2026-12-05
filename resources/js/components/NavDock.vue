@@ -28,8 +28,13 @@ const item = 'flex size-nav-item items-center justify-center rounded-full hover:
     <RouterLink to="/" aria-label="Home" :aria-current="isActive('/') ? 'page' : undefined" :class="item">
       <AppIcon :name="isActive('/') ? 'home' : 'home-outline'" :size="26" />
     </RouterLink>
-    <RouterLink to="/search" aria-label="Search" :aria-current="isActive('/search') ? 'page' : undefined" :class="item">
-      <AppIcon :name="isActive('/search') ? 'search' : 'search-outline'" :size="26" />
+    <RouterLink
+      to="/discover"
+      aria-label="Discover"
+      :aria-current="isActive('/discover') ? 'page' : undefined"
+      :class="item"
+    >
+      <AppIcon :name="isActive('/discover') ? 'compass' : 'compass-outline'" :size="26" />
     </RouterLink>
     <RouterLink
       to="/compose"

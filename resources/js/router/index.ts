@@ -41,6 +41,12 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, wide: true, title: 'Search' },
       },
       {
+        path: 'discover',
+        name: 'discover',
+        component: () => import('@/pages/discover/index.vue'),
+        meta: { wide: true, guestStandalone: true, title: '' },
+      },
+      {
         path: 'tags/:name',
         name: 'tag',
         component: () => import('@/pages/tags/show.vue'),
@@ -255,6 +261,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settingsTimelines',
             component: () => import('@/pages/settings/timelines.vue'),
             meta: { title: 'Timelines' },
+          },
+          {
+            path: 'discover',
+            name: 'settingsDiscover',
+            component: () => import('@/pages/settings/discover.vue'),
+            meta: { title: 'Discover' },
           },
           {
             path: 'relationships',

@@ -29,6 +29,11 @@ class WebUiController extends Controller
         return redirect('/settings/parental-controls/manage/'.$id);
     }
 
+    public function discover(): View
+    {
+        return view('webui', ['meta' => WebUiMeta::page('Discover', '/discover', 'A curated feed of posts you might have missed on '.WebUiMeta::siteName().'.')]);
+    }
+
     public function tag(Request $request, string $name): View
     {
         $tag = PublicContentService::hashtag($name);

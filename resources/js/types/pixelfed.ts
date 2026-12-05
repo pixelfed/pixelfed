@@ -469,3 +469,35 @@ export interface StarterKitCandidate {
   decision: StarterKitDecision
   item: { id: string; state: StarterKitItemState } | null
 }
+
+export type DiscoverState = 'popular' | 'learning' | 'personal' | 'off'
+
+export type DiscoverLayout = 'grid' | 'masonry'
+
+export type DiscoverHideKind = 'post' | 'author'
+
+export interface DiscoverCategory {
+  slug: string
+  name: string
+}
+
+export interface DiscoverSettings {
+  personalized: boolean
+  intro_seen: boolean
+}
+
+export interface DiscoverHome {
+  feeds: string[]
+  categories: DiscoverCategory[]
+  state: DiscoverState
+  settings: DiscoverSettings | null
+}
+
+export interface DiscoverPage {
+  data: Status[]
+  meta: {
+    next_cursor: string | null
+    feed: string
+    state: DiscoverState
+  }
+}

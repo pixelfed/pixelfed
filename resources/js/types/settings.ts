@@ -12,6 +12,7 @@ export type SettingsPageKey =
   | 'Portfolio'
   | 'Filters'
   | 'Timelines'
+  | 'Discover'
   | 'Relationships'
   | 'Accessibility'
   | 'Applications'

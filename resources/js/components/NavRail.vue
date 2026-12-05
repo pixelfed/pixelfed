@@ -32,6 +32,7 @@ const items = computed<RailItem[]>(() => {
   return [
     { label: 'Home', to: '/', icon: 'home-outline', activeIcon: 'home' },
     { label: 'Search', to: '/search', icon: 'search-outline', activeIcon: 'search' },
+    { label: 'Discover', to: '/discover', icon: 'compass-outline', activeIcon: 'compass' },
     ...(config.value?.features?.groups
       ? [
           {

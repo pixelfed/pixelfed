@@ -180,7 +180,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         });
     });
 
-    Route::redirect('discover', '/search')->name('discover');
+    Route::get('discover', [WebUiController::class, 'discover'])->name('discover');
 
     Route::get('discover/tags/{hashtag}', [DiscoverController::class, 'showTags']);
     Route::get('discover/places/{id}/{slug}', [PlaceController::class, 'show'])->whereNumber('id');
@@ -266,6 +266,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             Route::get('portfolio', [WebUiController::class, 'show']);
             Route::get('filters', [WebUiController::class, 'show'])->name('settings.filters');
             Route::get('timeline', [WebUiController::class, 'show'])->name('settings.timeline');
+            Route::get('discover', [WebUiController::class, 'show'])->name('settings.discover');
             Route::get('relationships', [WebUiController::class, 'show'])->name('settings.relationships');
             Route::get('accessibility', [WebUiController::class, 'show'])->name('settings.accessibility');
             Route::get('applications', [WebUiController::class, 'show'])->name('settings.applications');
