@@ -48,6 +48,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\StoriesController as AdminStoriesV1Dot
 use App\Http\Controllers\Api\V1Dot2\Admin\UsersController as AdminUsersV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
 use App\Http\Controllers\Api\V1Dot2\CountsController;
+use App\Http\Controllers\Api\V1Dot2\DiscoverController as DiscoverV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupAdminController as GroupAdminV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupCommentsController as GroupCommentsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupInvitesController as GroupInvitesV1Dot2Controller;
@@ -498,6 +499,16 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('starter-kits/{id}', [StarterKitsV1Dot2Controller::class, 'show'])->whereNumber('id');
         Route::post('starter-kits/{id}/follow-all', [StarterKitsV1Dot2Controller::class, 'followAll'])->middleware($middleware)->whereNumber('id');
         Route::post('starter-kits/{id}/unfollow', [StarterKitsV1Dot2Controller::class, 'unfollow'])->middleware($middleware)->whereNumber('id');
+
+        Route::prefix('discover')->group(function () use ($middleware) {
+            Route::get('/', [DiscoverV1Dot2Controller::class, 'index']);
+            Route::get('posts', [DiscoverV1Dot2Controller::class, 'posts']);
+            Route::get('settings', [DiscoverV1Dot2Controller::class, 'settings'])->middleware($middleware);
+            Route::patch('settings', [DiscoverV1Dot2Controller::class, 'updateSettings'])->middleware($middleware);
+            Route::post('reset', [DiscoverV1Dot2Controller::class, 'reset'])->middleware($middleware);
+            Route::post('hide', [DiscoverV1Dot2Controller::class, 'hide'])->middleware($middleware);
+            Route::post('unhide', [DiscoverV1Dot2Controller::class, 'unhide'])->middleware($middleware);
+        });
         Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+');
         Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
         Route::get('statuses/{id}/comments', [StatusCommentsController::class, 'index'])->whereNumber('id');
