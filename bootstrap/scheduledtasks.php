@@ -49,6 +49,8 @@ if (config('import.instagram.enabled')) {
 }
 
 $schedule->command('app:hashtag-cached-count-update')->hourlyAt(25)->onOneServer();
+$schedule->command('discover:rank')->everyFifteenMinutes()->onOneServer()->withoutOverlapping(30);
+$schedule->command('discover:prune')->dailyAt('04:20')->onOneServer();
 $schedule->command('app:account-post-count-stat-update')->everySixHours(25)->onOneServer();
 
 if ((bool) config('scheduledtasks.account_storage_reconcile')) {
