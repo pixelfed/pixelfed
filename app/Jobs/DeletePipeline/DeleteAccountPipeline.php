@@ -52,6 +52,7 @@ use App\Services\AccountRevocationService;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
+use App\Services\DiscoverFeedService;
 use App\Services\FollowerService;
 use App\Services\PublicTimelineService;
 use App\Services\StarterKitService;
@@ -227,6 +228,7 @@ class DeleteAccountPipeline implements ShouldQueue
         CollectionItemRemoval::whereProfileId($id)->delete();
         CollectionService::forgetCollectPolicy((int) $id);
         StarterKitService::purgeProfile((int) $id);
+        DiscoverFeedService::purgeProfile((int) $id);
         Contact::whereUserId($user->id)->delete();
         HashtagFollow::whereUserId($user->id)->delete();
         OauthClient::whereUserId($user->id)->delete();

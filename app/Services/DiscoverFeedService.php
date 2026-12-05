@@ -1,0 +1,210 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\DiscoverFeedback;
+use App\Models\DiscoverSetting;
+use App\Models\Profile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+class DiscoverFeedService
+{
+    public const string FEED_FOR_YOU = 'for_you';
+
+    public const string FEED_TRENDING = 'trending';
+
+    public const string STATE_POPULAR = 'popular';
+
+    public const string STATE_LEARNING = 'learning';
+
+    public const string STATE_OFF = 'off';
+
+    public const int PAGE_SIZE = 24;
+
+    public const int PRUNE_DAYS = 180;
+
+    private const string BLOCKED_BY_KEY = 'pf:discover:blocked-by:';
+
+    /**
+     * @return array{ids: list<int>, next_cursor: string|null}|null
+     */
+    public static function page(?int $viewerId, string $feed, ?string $cursor, int $limit = self::PAGE_SIZE): ?array
+    {
+        $lists = DiscoverRankingService::lists();
+        $ids = self::source($lists, $feed);
+
+        if ($ids === null) {
+            return null;
+        }
+
+        $skip = $viewerId ? self::excluded($viewerId) : ['posts' => [], 'authors' => []];
+        $authors = $skip['authors'] ? array_flip($skip['authors']) : [];
+        $posts = $skip['posts'] ? array_flip($skip['posts']) : [];
+        $authorOf = $lists['authors'];
+        $offset = self::offset($cursor);
+        $out = [];
+        $position = $offset;
+        $total = count($ids);
+
+        while ($position < $total && count($out) < $limit) {
+            $id = $ids[$position];
+            $position++;
+
+            if (isset($posts[$id]) || ($authors && isset($authors[$authorOf[$id] ?? 0]))) {
+                continue;
+            }
+
+            $out[] = $id;
+        }
+
+        return ['ids' => $out, 'next_cursor' => $position < $total ? (string) $position : null];
+    }
+
+    /**
+     * @param  array{for_you: list<int>, trending: list<int>, categories: array<string, list<int>>}  $lists
+     * @return list<int>|null
+     */
+    public static function source(array $lists, string $feed): ?array
+    {
+        return match ($feed) {
+            self::FEED_FOR_YOU => $lists['for_you'],
+            self::FEED_TRENDING => $lists['trending'],
+            default => $lists['categories'][$feed] ?? null,
+        };
+    }
+
+    public static function state(?int $viewerId): string
+    {
+        if (! $viewerId) {
+            return self::STATE_POPULAR;
+        }
+
+        return self::settings($viewerId)->personalized ? self::STATE_LEARNING : self::STATE_OFF;
+    }
+
+    public static function settings(int $profileId): DiscoverSetting
+    {
+        return DiscoverSetting::query()->firstOrNew(['profile_id' => $profileId], ['personalized' => true]);
+    }
+
+    /**
+     * @return array{personalized: bool, intro_seen: bool}
+     */
+    public static function present(DiscoverSetting $setting): array
+    {
+        return [
+            'personalized' => (bool) ($setting->personalized ?? true),
+            'intro_seen' => $setting->intro_seen_at !== null,
+        ];
+    }
+
+    /**
+     * @param  array{personalized?: bool, intro_seen?: bool}  $changes
+     */
+    public static function update(int $profileId, array $changes): DiscoverSetting
+    {
+        $setting = self::settings($profileId);
+
+        if (array_key_exists('personalized', $changes)) {
+            $setting->personalized = (bool) $changes['personalized'];
+        }
+
+        if (! empty($changes['intro_seen']) && ! $setting->intro_seen_at) {
+            $setting->intro_seen_at = Carbon::now();
+        }
+
+        $setting->save();
+
+        return $setting;
+    }
+
+    public static function reset(int $profileId): DiscoverSetting
+    {
+        DiscoverFeedback::query()->where('profile_id', $profileId)->delete();
+
+        $setting = self::settings($profileId);
+        $setting->reset_at = Carbon::now();
+        $setting->save();
+
+        return $setting;
+    }
+
+    public static function hide(int $profileId, int $statusId, int $authorId, string $kind): void
+    {
+        $target = $kind === DiscoverFeedback::KIND_AUTHOR ? $authorId : $statusId;
+
+        DiscoverFeedback::query()->firstOrCreate(
+            ['profile_id' => $profileId, 'kind' => $kind, 'target_id' => $target],
+            ['author_id' => $authorId]
+        );
+    }
+
+    public static function unhide(int $profileId, int $statusId, int $authorId, string $kind): void
+    {
+        $target = $kind === DiscoverFeedback::KIND_AUTHOR ? $authorId : $statusId;
+
+        DiscoverFeedback::query()->where('profile_id', $profileId)->where('kind', $kind)->where('target_id', $target)->delete();
+    }
+
+    public static function prune(): int
+    {
+        $total = 0;
+
+        do {
+            $deleted = DiscoverFeedback::query()
+                ->where('created_at', '<', now()->subDays(self::PRUNE_DAYS))
+                ->limit(1000)
+                ->delete();
+            $total += $deleted;
+        } while ($deleted > 0);
+
+        return $total;
+    }
+
+    public static function purgeProfile(int $profileId): void
+    {
+        DiscoverFeedback::query()->where('profile_id', $profileId)->delete();
+        DiscoverSetting::query()->where('profile_id', $profileId)->delete();
+    }
+
+    /**
+     * @return array{posts: list<int>, authors: list<int>}
+     */
+    public static function excluded(int $viewerId): array
+    {
+        $feedback = DiscoverFeedback::query()->where('profile_id', $viewerId)->get(['kind', 'target_id']);
+        $authors = array_map('intval', [
+            ...FollowerService::getFollowingIds($viewerId),
+            ...UserFilterService::filters($viewerId),
+            ...self::blockedBy($viewerId),
+            ...$feedback->where('kind', DiscoverFeedback::KIND_AUTHOR)->pluck('target_id')->all(),
+        ]);
+        $authors[] = $viewerId;
+
+        return [
+            'posts' => $feedback->where('kind', DiscoverFeedback::KIND_POST)->pluck('target_id')->map(fn ($id) => (int) $id)->values()->all(),
+            'authors' => array_values(array_unique($authors)),
+        ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    public static function blockedBy(int $viewerId): array
+    {
+        return Cache::remember(self::BLOCKED_BY_KEY.$viewerId, 600, fn () => DB::table('user_filters')
+            ->where('filterable_id', $viewerId)
+            ->where('filterable_type', Profile::class)
+            ->where('filter_type', 'block')
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all());
+    }
+
+    protected static function offset(?string $cursor): int
+    {
+        return $cursor !== null && ctype_digit($cursor) ? min((int) $cursor, 100000) : 0;
+    }
+}

@@ -7,6 +7,7 @@ use App\Models\DiscoverCategoryHashtag;
 use App\Models\Hashtag;
 use App\Models\Media;
 use App\Models\Status;
+use App\Services\DiscoverRankingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -46,6 +47,7 @@ class DiscoverCategoriesController extends AdminApiController
 
         $this->syncHashtags($category, $data['hashtags']);
         $this->audit($actor, 'discover.category_create', 'discover_category', (int) $category->id, ['name' => $category->name]);
+        DiscoverRankingService::forget();
 
         return $this->json($this->present($category->fresh(['media', 'hashtags']) ?? $category), 201);
     }
@@ -72,6 +74,7 @@ class DiscoverCategoriesController extends AdminApiController
 
         $this->syncHashtags($category, $data['hashtags']);
         $this->audit($actor, 'discover.category_update', 'discover_category', (int) $category->id, ['name' => $category->name]);
+        DiscoverRankingService::forget();
 
         return $this->json($this->present($category->fresh(['media', 'hashtags']) ?? $category));
     }
@@ -87,6 +90,8 @@ class DiscoverCategoriesController extends AdminApiController
         $category->delete();
 
         $this->audit($actor, 'discover.category_delete', 'discover_category', (int) $id, ['name' => $name]);
+
+        DiscoverRankingService::forget();
 
         return $this->json(['deleted' => true]);
     }
@@ -105,6 +110,8 @@ class DiscoverCategoriesController extends AdminApiController
         }
 
         $this->audit($actor, 'discover.category_order');
+
+        DiscoverRankingService::forget();
 
         return $this->index($request);
     }
