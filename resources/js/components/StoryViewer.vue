@@ -6,10 +6,12 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
-import type { StoryNode } from '@/types/stories'
+import type { StoryItem, StoryNode } from '@/types/stories'
 import { formatCount, timeAgo } from '@/utils/format'
 
 const DEFAULT_DURATION_MS = 5000
+const SLOW_MS = 250
+const PRELOAD_LIMIT = 4
 
 interface StoryLink {
   key: string
@@ -24,6 +26,12 @@ const composer = useStoryComposerState()
 
 const root = ref<HTMLElement | null>(null)
 const video = ref<HTMLVideoElement | null>(null)
+const image = ref<HTMLImageElement | null>(null)
+const readyFor = ref<string | null>(null)
+const failedFor = ref<string | null>(null)
+const buffering = ref(false)
+const slow = ref(false)
+const attempt = ref(0)
 const progress = ref(0)
 const paused = ref(false)
 const typing = ref(false)
@@ -36,8 +44,25 @@ const ownBar = ref<HTMLElement | null>(null)
 let frame = 0
 let last = 0
 let restore: HTMLElement | null = null
+let slowTimer = 0
+const preloaded = new Map<string, HTMLImageElement | HTMLVideoElement>()
 
+const ready = computed(() => !!item.value && readyFor.value === item.value.id)
+const failed = computed(() => !!item.value && failedFor.value === item.value.id)
+const loading = computed(() => !failed.value && (!ready.value || buffering.value))
 const halted = computed(() => paused.value || typing.value || reply.isPending.value || sheet.value !== null)
+const upcoming = computed<StoryItem | null>(() => {
+  const current = node.value
+  if (!current) {
+    return null
+  }
+  const following = current.stories[itemIndex.value + 1]
+  if (following) {
+    return following
+  }
+  const after = nextNode.value
+  return after ? (after.stories.find((story) => !story.viewed) ?? after.stories[0] ?? null) : null
+})
 const duration = computed(() => {
   const value = item.value?.duration ?? 0
   if (value <= 0) {
@@ -100,7 +125,7 @@ function tick(now: number) {
   const delta = last ? now - last : 0
   last = now
 
-  if (item.value?.type === 'photo' && !halted.value) {
+  if (item.value?.type === 'photo' && ready.value && !halted.value) {
     progress.value = Math.min(1, progress.value + delta / duration.value)
     if (progress.value >= 1) {
       next()
@@ -108,6 +133,69 @@ function tick(now: number) {
   }
 
   frame = requestAnimationFrame(tick)
+}
+
+function markReady(id: string) {
+  if (item.value?.id !== id || readyFor.value === id) {
+    return
+  }
+  readyFor.value = id
+  failedFor.value = null
+}
+
+async function onImageLoad(id: string, event: Event) {
+  const el = event.target
+  if (el instanceof HTMLImageElement) {
+    await el.decode().catch(() => undefined)
+  }
+  markReady(id)
+}
+
+function onMediaError(id: string) {
+  if (item.value?.id === id && readyFor.value !== id) {
+    failedFor.value = id
+  }
+}
+
+function retry() {
+  failedFor.value = null
+  attempt.value += 1
+}
+
+function preload(story: StoryItem) {
+  if (preloaded.has(story.url)) {
+    return
+  }
+  if (story.type === 'photo') {
+    const img = new Image()
+    img.decoding = 'async'
+    img.src = story.url
+    preloaded.set(story.url, img)
+  } else {
+    const clip = document.createElement('video')
+    clip.preload = 'auto'
+    clip.muted = true
+    clip.src = story.url
+    preloaded.set(story.url, clip)
+  }
+  for (const [url, el] of preloaded) {
+    if (preloaded.size <= PRELOAD_LIMIT) {
+      break
+    }
+    release(el)
+    preloaded.delete(url)
+  }
+}
+
+function release(el: HTMLImageElement | HTMLVideoElement) {
+  if (el instanceof HTMLVideoElement) {
+    el.removeAttribute('src')
+    el.load()
+  }
+}
+
+function play() {
+  video.value?.play().catch(() => {})
 }
 
 function onVideoTime() {
@@ -195,17 +283,45 @@ function onKeydown(event: KeyboardEvent) {
 
 watch(
   () => item.value?.id,
-  (id) => {
+  async (id) => {
     progress.value = 0
     sent.value = false
     sheet.value = null
+    buffering.value = false
+    slow.value = false
     reply.reset()
-    if (id && !item.value?.viewed) {
-      markSeen(id)
+    window.clearTimeout(slowTimer)
+    slowTimer = window.setTimeout(() => {
+      slow.value = true
+    }, SLOW_MS)
+    await nextTick()
+    const el = image.value
+    if (id && el?.complete && el.naturalWidth > 0) {
+      await el.decode().catch(() => undefined)
+      markReady(id)
     }
   },
   { immediate: true },
 )
+
+watch(ready, (value) => {
+  const current = item.value
+  if (!value || !current) {
+    return
+  }
+  if (!current.viewed) {
+    markSeen(current.id)
+  }
+  if (current.type === 'video' && !halted.value) {
+    play()
+  }
+})
+
+watch([ready, upcoming], ([value, story]) => {
+  if (value && story) {
+    preload(story)
+  }
+})
 
 watch(halted, (value) => {
   const el = video.value
@@ -214,8 +330,8 @@ watch(halted, (value) => {
   }
   if (value) {
     el.pause()
-  } else {
-    el.play().catch(() => {})
+  } else if (ready.value) {
+    play()
   }
 })
 
@@ -229,6 +345,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
+  window.clearTimeout(slowTimer)
+  preloaded.forEach(release)
+  preloaded.clear()
   window.removeEventListener('keydown', onKeydown)
   document.documentElement.style.overflow = ''
   restore?.focus()
@@ -304,21 +423,30 @@ const arrow =
       >
         <video
           v-if="item.type === 'video'"
-          :key="item.id"
+          :key="`video-${item.id}-${attempt}`"
           ref="video"
           :src="item.url"
-          autoplay
+          preload="auto"
           playsinline
           class="absolute inset-0 size-full object-cover"
+          :class="ready ? '' : 'invisible'"
+          @canplay="markReady(item.id)"
+          @waiting="buffering = true"
+          @playing="buffering = false"
+          @error="onMediaError(item.id)"
           @timeupdate="onVideoTime"
           @ended="next"
         />
         <img
           v-else
-          :key="`photo-${item.id}`"
+          :key="`photo-${item.id}-${attempt}`"
+          ref="image"
           :src="item.url"
           :alt="altText"
           class="absolute inset-0 size-full object-cover"
+          :class="ready ? '' : 'invisible'"
+          @load="onImageLoad(item.id, $event)"
+          @error="onMediaError(item.id)"
         />
 
         <div
@@ -326,8 +454,33 @@ const arrow =
           class="absolute inset-0 bg-[linear-gradient(rgb(0_0_0/0.5),transparent_22%,transparent_76%,rgb(0_0_0/0.55))]"
         />
 
+        <span
+          v-if="loading && slow"
+          role="status"
+          aria-label="Loading story"
+          class="pointer-events-none absolute inset-0 flex items-center justify-center"
+        >
+          <span class="size-10 rounded-full border-[3px] border-white/25 border-t-white motion-safe:animate-spin" />
+        </span>
+
         <button type="button" aria-label="Previous story" class="absolute inset-y-0 left-0 w-1/3" @click="previous" />
         <button type="button" aria-label="Next story" class="absolute inset-y-0 right-0 w-1/3" @click="next" />
+
+        <div
+          v-if="failed"
+          role="alert"
+          class="absolute top-1/2 left-1/2 flex w-[min(260px,80%)] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 rounded-2xl bg-black/60 px-5 py-5 text-center backdrop-blur-sm"
+        >
+          <AppIcon name="alert-circle-outline" :size="28" />
+          <p class="text-[15px]">This story did not load.</p>
+          <button
+            type="button"
+            class="inline-flex h-10 items-center rounded-full bg-white px-[18px] text-[14px] font-semibold text-black"
+            @click="retry"
+          >
+            Try again
+          </button>
+        </div>
 
         <div class="absolute inset-x-0 top-0 flex flex-col gap-1.5 pt-3 pr-2 pl-3">
           <div role="img" :aria-label="`Story ${itemIndex + 1} of ${node.stories.length}`" class="flex gap-1 pr-1">
