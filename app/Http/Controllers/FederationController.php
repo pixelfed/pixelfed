@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Federation\Handlers\GroupInboxHandler;
 use App\Jobs\InboxPipeline\DeleteWorker;
 use App\Jobs\InboxPipeline\InboxValidator;
 use App\Jobs\InboxPipeline\InboxWorker;
 use App\Models\DmMessage;
 use App\Models\FeatureAuthorization;
+use App\Models\Group;
 use App\Models\Profile;
 use App\Models\QuoteAuthorization;
 use App\Models\Status;
@@ -16,6 +18,7 @@ use App\Services\BlockSyncService;
 use App\Services\CollectionInboxService;
 use App\Services\FeaturedCollectionService;
 use App\Services\FollowersSyncService;
+use App\Services\Groups\GroupFederationService;
 use App\Services\InstanceService;
 use App\Services\PostCollectionService;
 use App\Services\QuoteService;
@@ -59,7 +62,7 @@ class FederationController extends Controller
             return response('', 400);
         }
 
-        $resource = $request->input('resource');
+        $resource = preg_replace('/^(acct:)?!/', '$1', (string) $request->input('resource'));
         $domain = config('pixelfed.domain.app');
 
         // Instance Actor
@@ -95,6 +98,10 @@ class FederationController extends Controller
         }
 
         if (str_starts_with($resource, 'https://')) {
+            if ($group = GroupInboxHandler::localGroup($resource)) {
+                return $this->groupWebfinger($group);
+            }
+
             if (str_starts_with($resource, 'https://'.$domain.'/users/')) {
                 $username = str_replace('https://'.$domain.'/users/', '', $resource);
                 if (strlen($username) > 30) {
@@ -137,6 +144,9 @@ class FederationController extends Controller
         }
         $username = $parsed['username'];
         $profile = Profile::whereUsername($username)->first();
+        if (! $profile && ($group = Group::whereLocal(true)->whereSlug(strtolower((string) $username))->first())) {
+            return $this->groupWebfinger($group);
+        }
         if (! $profile || $profile->status !== null || $profile->domain) {
             return response('', 400);
         }
@@ -144,6 +154,16 @@ class FederationController extends Controller
         Cache::put($key, $webfinger, 1209600);
 
         return response()->json($webfinger, 200, [], JSON_UNESCAPED_SLASHES)
+            ->header('Access-Control-Allow-Origin', '*');
+    }
+
+    protected function groupWebfinger(Group $group): JsonResponse|Response
+    {
+        if (! GroupFederationService::federates($group)) {
+            return response('', 400);
+        }
+
+        return response()->json(GroupFederationService::webfinger($group), 200, [], JSON_UNESCAPED_SLASHES)
             ->header('Access-Control-Allow-Origin', '*');
     }
 
@@ -353,6 +373,34 @@ class FederationController extends Controller
         } else {
             dispatch(new InboxWorker($headers, $payload))->onQueue('shared');
         }
+    }
+
+    public function groupInbox(Request $request, $id): void
+    {
+        abort_if(! (bool) config_cache('federation.activitypub.enabled'), 404);
+        abort_unless(GroupFederationService::federates(Group::whereLocal(true)->find($id)), 404);
+        abort_if(! $this->hasParsableSignature($request), 401);
+
+        $headers = $request->headers->all();
+        $payload = $request->getContent();
+
+        if (! $payload) {
+            return;
+        }
+
+        $obj = json_decode($payload, true, 8);
+
+        if (! is_array($obj) || ! isset($obj['id']) || ! is_string($obj['id'])) {
+            return;
+        }
+
+        if (in_array(parse_url($obj['id'], PHP_URL_HOST), InstanceService::getBannedDomains())) {
+            return;
+        }
+
+        dispatch(new InboxWorker($headers, $payload))->onQueue(
+            in_array($obj['type'] ?? null, ['Follow', 'Join', 'Accept'], true) ? 'follow' : 'shared'
+        );
     }
 
     public function userFollowing(Request $request, $username): JsonResponse

@@ -22,8 +22,10 @@ const props = defineProps<{
 const { active } = useLayout()
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const copied = ref(false)
+const copiedHandle = ref(false)
 const inviting = ref(false)
 
+const handle = computed(() => (props.group.acct ? `!${props.group.acct}` : null))
 const meta = computed(() =>
   [`${membershipLabel(props.group.membership)} group`, pluralize(props.group.member_count, 'member', 'members')].join(
     ' · ',
@@ -37,6 +39,22 @@ const tabs = computed(() =>
     active: item.key === props.tab,
   })),
 )
+
+async function copyHandle() {
+  if (!handle.value) {
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(handle.value)
+    copiedHandle.value = true
+    setTimeout(() => {
+      copiedHandle.value = false
+      dropdown.value?.close()
+    }, 900)
+  } catch {
+    dropdown.value?.close()
+  }
+}
 
 async function copyLink() {
   try {
@@ -70,6 +88,15 @@ async function copyLink() {
           >
             {{ group.name }}
           </h1>
+          <span
+            v-if="handle"
+            class="truncate text-ink-soft"
+            :class="active === 'dock' ? 'text-small' : 'text-[14px]'"
+            :title="handle"
+            data-group-acct
+          >
+            {{ handle }}
+          </span>
           <span class="text-mute" :class="active === 'dock' ? 'text-small' : 'text-[14px]'">{{ meta }}</span>
         </div>
       </div>
@@ -113,6 +140,9 @@ async function copyLink() {
           </DropdownItem>
           <DropdownItem icon="link-outline" keep-open @select="copyLink">
             {{ copied ? 'Link copied' : 'Copy link' }}
+          </DropdownItem>
+          <DropdownItem v-if="handle" icon="at-outline" keep-open @select="copyHandle">
+            {{ copiedHandle ? 'Handle copied' : 'Copy handle' }}
           </DropdownItem>
           <DropdownItem v-if="group.founder" icon="person-outline" :to="`/@${group.founder.acct}`">
             View founder

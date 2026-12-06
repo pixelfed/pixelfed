@@ -93,6 +93,8 @@ class GroupApiService
             return [
                 'id' => (string) $group->id,
                 'name' => $group->name,
+                'handle' => $group->slug,
+                'activitypub' => (bool) $group->activitypub,
                 'description' => self::plain($group->description),
                 'url' => $group->url(),
                 'avatar' => $metadata['avatar']['url'] ?? null,
@@ -117,7 +119,12 @@ class GroupApiService
 
         $res['category'] = self::category($res['category_id']);
         $res['founder'] = $res['founder_id'] ? AccountService::get($res['founder_id'], true) : null;
-        unset($res['category_id'], $res['founder_id']);
+        $res['federated'] = ($res['activitypub'] ?? false)
+            && ($res['handle'] ?? null)
+            && $res['membership'] !== 'local'
+            && GroupFederationService::enabled();
+        $res['acct'] = $res['federated'] ? $res['handle'].'@'.config('pixelfed.domain.app') : null;
+        unset($res['category_id'], $res['founder_id'], $res['activitypub']);
 
         if ($pid) {
             if (! $withMember) {

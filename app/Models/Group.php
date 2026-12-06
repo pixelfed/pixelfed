@@ -17,6 +17,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $profile_id
  * @property string|null $status
  * @property string|null $name
+ * @property string|null $slug
+ * @property string|null $public_key
+ * @property string|null $private_key
  * @property string|null $description
  * @property string|null $rules
  * @property int $local
@@ -67,6 +70,7 @@ use Illuminate\Support\Carbon;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereRecommended($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereRemoteUrl($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereRules($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereSlug($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereStatus($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereUpdatedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereVerified($value)
@@ -85,6 +89,8 @@ class Group extends Model
      * @var bool
      */
     public $incrementing = false;
+
+    protected $hidden = ['private_key'];
 
     protected function casts(): array
     {
@@ -106,6 +112,11 @@ class Group extends Model
         }
 
         return $this->url().$suffix;
+    }
+
+    public function keyId(): string
+    {
+        return $this->permalink('#main-key');
     }
 
     /**

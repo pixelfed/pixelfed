@@ -1,0 +1,350 @@
+<?php
+
+namespace App\Federation\ActivityBuilders;
+
+use App\Models\Group;
+use App\Models\GroupComment;
+use App\Models\GroupLike;
+use App\Models\GroupMedia;
+use App\Models\GroupPost;
+use App\Models\Profile;
+use App\Services\Groups\GroupApiService;
+use Illuminate\Support\Str;
+
+class GroupActivityBuilder
+{
+    const PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
+
+    const TITLE_LENGTH = 200;
+
+    const CONTEXT = [
+        'https://www.w3.org/ns/activitystreams',
+        'https://w3id.org/security/v1',
+        [
+            'lemmy' => 'https://join-lemmy.org/ns#',
+            'pt' => 'https://joinpeertube.org/ns#',
+            'toot' => 'http://joinmastodon.org/ns#',
+            'sensitive' => 'as:sensitive',
+            'manuallyApprovesFollowers' => 'as:manuallyApprovesFollowers',
+            'discoverable' => 'toot:discoverable',
+            'postingRestrictedToMods' => 'lemmy:postingRestrictedToMods',
+            'moderators' => [
+                '@type' => '@id',
+                '@id' => 'lemmy:moderators',
+            ],
+            'featured' => [
+                '@type' => '@id',
+                '@id' => 'toot:featured',
+            ],
+            'stickied' => 'lemmy:stickied',
+            'commentsEnabled' => 'pt:commentsEnabled',
+        ],
+    ];
+
+    public static function groupUrl(Group $group, string $suffix = ''): string
+    {
+        return (string) $group->permalink($suffix);
+    }
+
+    public static function postUrl(Group $group, int|string $postId): string
+    {
+        return self::groupUrl($group, '/p/'.$postId);
+    }
+
+    public static function commentUrl(Group $group, int|string $commentId): string
+    {
+        return self::groupUrl($group, '/c/'.$commentId);
+    }
+
+    public static function likeUrl(Group $group, int|string $likeId): string
+    {
+        return self::groupUrl($group, '/likes/'.$likeId);
+    }
+
+    public static function page(Group $group, GroupPost $post, Profile $author): array
+    {
+        $images = self::images(
+            GroupMedia::query()->where('status_id', $post->id)->where('is_comment', false)->orderBy('order')->get()
+        );
+        $url = self::postUrl($group, $post->id);
+        $text = GroupApiService::plain($post->caption) ?? '';
+
+        $page = [
+            'id' => $url,
+            'type' => 'Page',
+            'attributedTo' => $author->permalink(),
+            'to' => [self::groupUrl($group), self::PUBLIC],
+            'cc' => [],
+            'audience' => self::groupUrl($group),
+            'name' => self::title($text, $images),
+            'content' => self::html($group, $text),
+            'mediaType' => 'text/html',
+            'source' => [
+                'content' => $text,
+                'mediaType' => 'text/markdown',
+            ],
+            'attachment' => $images,
+            'sensitive' => (bool) $post->is_nsfw,
+            'commentsEnabled' => ! $post->comments_disabled,
+            'stickied' => false,
+            'published' => $post->created_at?->toAtomString(),
+            'url' => $url,
+        ];
+
+        if ($images) {
+            $page['image'] = $images[0];
+        }
+
+        if ($post->cw_summary) {
+            $page['summary'] = $post->cw_summary;
+        }
+
+        if ($post->edited_at) {
+            $page['updated'] = $post->edited_at->toAtomString();
+        }
+
+        return $page;
+    }
+
+    public static function note(Group $group, GroupComment $comment, Profile $author): array
+    {
+        $postUrl = self::postUrl($group, (int) $comment->status_id);
+        $parentUrl = $comment->in_reply_to_id ? self::commentUrl($group, $comment->in_reply_to_id) : $postUrl;
+        $text = GroupApiService::plain($comment->caption) ?? '';
+        $url = self::commentUrl($group, $comment->id);
+
+        $note = [
+            'id' => $url,
+            'type' => 'Note',
+            'attributedTo' => $author->permalink(),
+            'to' => [self::PUBLIC],
+            'cc' => [self::groupUrl($group)],
+            'audience' => self::groupUrl($group),
+            'inReplyTo' => $parentUrl,
+            'content' => self::html($group, $text),
+            'mediaType' => 'text/html',
+            'source' => [
+                'content' => $text,
+                'mediaType' => 'text/markdown',
+            ],
+            'attachment' => $comment->type === 'photo'
+                ? self::images(GroupMedia::query()->where('status_id', $comment->id)->where('is_comment', true)->orderBy('order')->get())
+                : [],
+            'sensitive' => (bool) $comment->is_nsfw,
+            'published' => $comment->created_at?->toAtomString(),
+            'url' => $url,
+        ];
+
+        if ($comment->cw_summary) {
+            $note['summary'] = $comment->cw_summary;
+        }
+
+        if ($comment->edited_at) {
+            $note['updated'] = $comment->edited_at->toAtomString();
+        }
+
+        return $note;
+    }
+
+    public static function create(array $object): array
+    {
+        return self::wrap('Create', $object, $object['id'].'#create');
+    }
+
+    public static function update(array $object): array
+    {
+        return self::wrap('Update', $object, $object['id'].'#update-'.now()->format('U'));
+    }
+
+    public static function delete(Group $group, string $objectId, Profile $actor): array
+    {
+        return [
+            '@context' => self::CONTEXT,
+            'id' => $objectId.'#delete',
+            'type' => 'Delete',
+            'actor' => $actor->permalink(),
+            'to' => [self::PUBLIC],
+            'cc' => [self::groupUrl($group)],
+            'audience' => self::groupUrl($group),
+            'object' => $objectId,
+        ];
+    }
+
+    public static function like(Group $group, GroupLike $like, string $objectId, Profile $actor): array
+    {
+        return [
+            '@context' => self::CONTEXT,
+            'id' => self::likeUrl($group, $like->id),
+            'type' => 'Like',
+            'actor' => $actor->permalink(),
+            'to' => [self::PUBLIC],
+            'cc' => [self::groupUrl($group)],
+            'audience' => self::groupUrl($group),
+            'object' => $objectId,
+        ];
+    }
+
+    public static function undo(Group $group, array $activity, Profile $actor): array
+    {
+        unset($activity['@context']);
+
+        return [
+            '@context' => self::CONTEXT,
+            'id' => $activity['id'].'#undo',
+            'type' => 'Undo',
+            'actor' => $actor->permalink(),
+            'to' => [self::PUBLIC],
+            'cc' => [self::groupUrl($group)],
+            'audience' => self::groupUrl($group),
+            'object' => $activity,
+        ];
+    }
+
+    public static function announce(Group $group, array $activity, ?string $id = null): array
+    {
+        unset($activity['@context']);
+
+        return [
+            '@context' => self::CONTEXT,
+            'id' => $id ?? self::groupUrl($group, '/activities/'.Str::uuid()),
+            'type' => 'Announce',
+            'actor' => self::groupUrl($group),
+            'to' => [self::PUBLIC],
+            'cc' => [self::groupUrl($group, '/followers')],
+            'audience' => self::groupUrl($group),
+            'object' => $activity,
+        ];
+    }
+
+    public static function answer(Group $group, string $type, array $follow): array
+    {
+        return [
+            '@context' => self::CONTEXT,
+            'id' => self::groupUrl($group, '#'.strtolower($type).'s/'.hash('sha256', (string) ($follow['id'] ?? ''))),
+            'type' => $type,
+            'actor' => self::groupUrl($group),
+            'object' => $follow,
+        ];
+    }
+
+    public static function updateGroup(Group $group, array $actor): array
+    {
+        unset($actor['@context']);
+
+        return [
+            '@context' => self::CONTEXT,
+            'id' => self::groupUrl($group, '#updates/'.now()->format('U')),
+            'type' => 'Update',
+            'actor' => self::groupUrl($group),
+            'to' => [self::PUBLIC],
+            'cc' => [self::groupUrl($group, '/followers')],
+            'object' => $actor,
+        ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $images
+     */
+    public static function title(string $text, array $images = []): string
+    {
+        $line = collect(preg_split('/\R/u', $text) ?: [])
+            ->map(fn ($part) => trim((string) $part))
+            ->first(fn ($part) => $part !== '');
+
+        if (! $line) {
+            $line = trim((string) ($images[0]['name'] ?? ''));
+        }
+
+        if ($line === '') {
+            return count($images) > 1 ? 'Photos' : 'Photo';
+        }
+
+        return Str::limit($line, self::TITLE_LENGTH - 1, '…');
+    }
+
+    public static function html(Group $group, string $text): string
+    {
+        if (trim($text) === '') {
+            return '';
+        }
+
+        $paragraphs = preg_split('/\R{2,}/u', trim($text)) ?: [];
+
+        return collect($paragraphs)
+            ->map(function ($paragraph) use ($group) {
+                $escaped = e(trim((string) $paragraph));
+                $linked = preg_replace_callback(
+                    '~(https?://[^\s<]+)|(?<![\w&])#([\p{L}\p{N}_]{1,64})~u',
+                    function (array $match) use ($group) {
+                        if ($match[1] !== '') {
+                            $href = html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+                            return '<a href="'.e($href).'" rel="nofollow noopener noreferrer" target="_blank">'.$match[1].'</a>';
+                        }
+
+                        $tag = $match[2];
+
+                        return '<a href="'.e(self::groupUrl($group, '/topics/'.rawurlencode(Str::lower($tag)))).'" class="hashtag" rel="tag">#'.e($tag).'</a>';
+                    },
+                    $escaped
+                );
+
+                return '<p>'.nl2br((string) $linked, false).'</p>';
+            })
+            ->implode('');
+    }
+
+    /**
+     * @param  iterable<GroupMedia>  $media
+     * @return array<int, array<string, mixed>>
+     */
+    public static function images(iterable $media): array
+    {
+        $out = [];
+
+        foreach ($media as $item) {
+            $url = (string) $item->url();
+
+            if ($url === '') {
+                continue;
+            }
+
+            $image = [
+                'type' => 'Image',
+                'url' => str_starts_with($url, 'http') ? $url : url($url),
+                'mediaType' => $item->mime ?: 'image/jpeg',
+            ];
+
+            if ($item->cw_summary) {
+                $image['name'] = $item->cw_summary;
+            }
+
+            if ($item->width && $item->height) {
+                $image['width'] = (int) $item->width;
+                $image['height'] = (int) $item->height;
+            }
+
+            if ($item->blurhash) {
+                $image['blurhash'] = $item->blurhash;
+            }
+
+            $out[] = $image;
+        }
+
+        return $out;
+    }
+
+    protected static function wrap(string $type, array $object, string $id): array
+    {
+        return [
+            '@context' => self::CONTEXT,
+            'id' => $id,
+            'type' => $type,
+            'actor' => $object['attributedTo'],
+            'to' => $object['to'],
+            'cc' => $object['cc'],
+            'audience' => $object['audience'],
+            'object' => $object,
+        ];
+    }
+}

@@ -14,6 +14,8 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupFederationService;
+use App\Services\Groups\GroupHandleService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
@@ -60,6 +62,8 @@ class GroupAdminController extends GroupsApiController
                 ? GroupMember::whereGroupId($group->id)->whereJoinRequest(true)->whereNull('rejected_at')->count()
                 : 0,
             'reports' => GroupReport::whereGroupId($group->id)->whereOpen(true)->distinct()->count('item_id'),
+            'handle_locked' => GroupHandleService::locked($group),
+            'remote_members' => GroupMember::whereGroupId($group->id)->whereLocalProfile(false)->whereJoinRequest(false)->count(),
         ]);
     }
 
@@ -72,6 +76,8 @@ class GroupAdminController extends GroupsApiController
             'name' => 'sometimes|string|min:2|max:'.GroupsController::NAME_LENGTH,
             'description' => 'sometimes|nullable|string|max:'.GroupsController::DESCRIPTION_LENGTH,
             'membership' => 'sometimes|in:public,local,private',
+            'handle' => 'sometimes|string|max:40',
+            'federated' => 'sometimes|boolean',
             'category' => ['sometimes', Rule::in(collect(GroupApiService::categories())->pluck('id')->all())],
             'discoverable' => 'sometimes|boolean',
             'sensitive' => 'sometimes|boolean',
@@ -100,6 +106,23 @@ class GroupAdminController extends GroupsApiController
             $group->description = $description === '' ? null : e($description);
         }
 
+        if ($request->has('handle')) {
+            $handle = GroupHandleService::normalize($request->input('handle'));
+
+            if ($handle !== $group->slug) {
+                if (GroupHandleService::locked($group)) {
+                    return $this->invalid('handle', 'The handle is locked because people on other servers have joined.');
+                }
+
+                if ($problem = GroupHandleService::problem($handle, (int) $group->id)) {
+                    return $this->invalid('handle', $problem);
+                }
+
+                $group->slug = $handle;
+                $changed[] = 'handle';
+            }
+        }
+
         if ($request->filled('category')) {
             $group->category_id = (int) $request->input('category');
         }
@@ -117,10 +140,13 @@ class GroupAdminController extends GroupsApiController
         if ($request->filled('membership')) {
             $membership = $request->input('membership');
             $wasPrivate = (bool) $group->is_private;
+            $wasLocal = (bool) $group->local_only;
             $group->is_private = (int) ($membership === 'private');
             $group->local_only = (int) ($membership === 'local');
             if ($membership === 'local') {
                 $group->activitypub = 0;
+            } elseif ($wasLocal) {
+                $group->activitypub = 1;
             }
 
             if ($wasPrivate && $membership !== 'private') {
@@ -128,7 +154,12 @@ class GroupAdminController extends GroupsApiController
             }
         }
 
+        if ($request->has('federated') && ! $group->local_only) {
+            $group->activitypub = (int) $request->boolean('federated');
+        }
+
         $names = [
+            'activitypub' => 'federation',
             'description' => 'description',
             'category_id' => 'category',
             'discoverable' => 'discoverable',
@@ -175,6 +206,11 @@ class GroupAdminController extends GroupsApiController
         $group->save();
 
         GroupService::del($group->id);
+
+        if (array_intersect($changed, ['name', 'description', 'handle', 'avatar', 'header', 'sensitive', 'discoverable', 'membership'])) {
+            GroupFederationService::actorUpdated($group);
+        }
+
         GroupService::log(
             $group->id,
             (int) $user->profile_id,
@@ -278,6 +314,7 @@ class GroupAdminController extends GroupsApiController
         $this->guardTarget($group, $user, $member);
 
         $member->delete();
+        GroupFederationService::memberRemoved($member);
 
         GroupLimit::whereGroupId($group->id)->whereProfileId($member->profile_id)->delete();
         GroupService::clearInteractionLimits($group->id, $member->profile_id);

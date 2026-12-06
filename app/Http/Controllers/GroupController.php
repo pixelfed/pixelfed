@@ -16,6 +16,7 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Services\AccountService;
 use App\Services\GroupPostService;
+use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use App\Services\HashidService;
@@ -55,11 +56,10 @@ class GroupController extends GroupFederationController
             return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
-        if ($request->wantsJson()) {
-            abort_unless($request->user(), 401);
-            abort_if(! $group->local || ! $group->activitypub || $group->local_only, 404);
+        if ($path === false && $this->wantsActivityPub($request)) {
+            abort_unless(GroupFederationService::federates($group), 404);
 
-            return $this->showGroupObject($group);
+            return $this->groupActorResponse($group);
         }
 
         return view('webui', ['meta' => WebUiMeta::group($group)]);
@@ -72,6 +72,12 @@ class GroupController extends GroupFederationController
 
         if (! $group || $group->status) {
             return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
+        }
+
+        if ($this->wantsActivityPub($request)) {
+            abort_unless(GroupFederationService::federates($group), 404);
+
+            return $this->postObjectResponse($request, $group, $sid);
         }
 
         GroupPost::whereGroupId($gid)->findOrFail($sid);

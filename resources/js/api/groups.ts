@@ -68,6 +68,9 @@ export function fetchGroupsFeed(cursor: string | null): Promise<CursorPage<Group
 export function createGroup(input: GroupInput): Promise<Group> {
   const body = new FormData()
   body.set('name', input.name)
+  if (input.handle) {
+    body.set('handle', input.handle)
+  }
   body.set('description', input.description)
   body.set('membership', input.membership)
   body.set('discoverable', input.discoverable ? '1' : '0')

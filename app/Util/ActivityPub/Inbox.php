@@ -2,6 +2,7 @@
 
 namespace App\Util\ActivityPub;
 
+use App\Federation\Handlers\GroupInboxHandler;
 use App\Util\ActivityPub\Inbox\HandlesAnnouncements;
 use App\Util\ActivityPub\Inbox\HandlesBlocks;
 use App\Util\ActivityPub\Inbox\HandlesCollections;
@@ -70,6 +71,12 @@ class Inbox
     public function handleVerb()
     {
         $verb = (string) $this->payload['type'];
+
+        if (GroupInboxHandler::claims($this->payload)) {
+            GroupInboxHandler::handle($this->payload);
+
+            return;
+        }
 
         switch ($verb) {
             case 'Add':

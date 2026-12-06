@@ -26,6 +26,9 @@ export type GroupMediaLayout = 'strip' | 'collage' | 'carousel' | 'thumbnails' |
 export interface Group {
   id: string
   name: string
+  handle?: string | null
+  acct?: string | null
+  federated?: boolean
   description: string | null
   url: string
   avatar: string | null
@@ -124,8 +127,11 @@ export interface GroupsConfig {
     comment_warning?: number
     photo?: number
     alt?: number
+    handle?: number
   }
   categories: GroupCategory[]
+  federation?: boolean
+  domain?: string
 }
 
 export interface GroupLikeState {
@@ -136,6 +142,7 @@ export interface GroupLikeState {
 
 export interface GroupInput {
   name: string
+  handle: string
   description: string
   membership: GroupMembership
   category: string | null
@@ -219,6 +226,8 @@ export interface GroupAdminSummary {
   role: GroupRole | null
   requests: number
   reports: number
+  handle_locked?: boolean
+  remote_members?: number
 }
 
 export type GroupReportReason =
@@ -268,6 +277,8 @@ export interface GroupActivity {
 
 export interface GroupSettingsInput {
   name?: string
+  handle?: string
+  federated?: boolean
   description?: string
   category?: string
   membership?: GroupMembership

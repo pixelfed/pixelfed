@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import FormField from '@/components/FormField.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupCover from '@/components/groups/GroupCover.vue'
+import GroupHandleInput from '@/components/groups/GroupHandleInput.vue'
 import MediaLayoutPicker from '@/components/groups/settings/MediaLayoutPicker.vue'
 import SelectInput from '@/components/Settings/SelectInput.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
-import { useUpdateGroupSettings } from '@/composables/useGroupAdmin'
+import { useGroupAdminSummary, useUpdateGroupSettings } from '@/composables/useGroupAdmin'
 import { useGroupsConfig } from '@/composables/useGroups'
 import { getErrorMessage, getValidationErrors, type ValidationErrors } from '@/lib/http'
 import type { Group, GroupMediaLayout } from '@/types/groups'
+import { appConfig } from '@/lib/config'
 import { inputClass, primaryButton, textareaClass } from '@/utils/form'
+import { handleProblem } from '@/utils/groupHandle'
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
@@ -21,8 +24,10 @@ const props = defineProps<{
 
 const config = useGroupsConfig()
 const update = useUpdateGroupSettings(() => props.group.id)
+const summary = useGroupAdminSummary(() => props.group.id)
 
 const name = ref(props.group.name)
+const handle = ref(props.group.handle ?? '')
 const description = ref(props.group.description ?? '')
 const category = ref(props.group.category?.id ?? '')
 const discoverable = ref(props.group.discoverable)
@@ -41,6 +46,19 @@ const saved = ref(false)
 const avatarInput = ref<HTMLInputElement | null>(null)
 const headerInput = ref<HTMLInputElement | null>(null)
 
+const domain = computed(() => config.data.value?.domain || appConfig.domain)
+const showHandle = computed(() => !!config.data.value?.federation && props.group.membership !== 'local')
+const handleLocked = computed(() => !!summary.data.value?.handle_locked)
+const handleChanged = computed(() => showHandle.value && handle.value !== (props.group.handle ?? ''))
+const handleError = computed(() => (handleChanged.value ? handleProblem(handle.value) : ''))
+
+watch(handle, () => {
+  if (errors.value.handle) {
+    const next = { ...errors.value }
+    delete next.handle
+    errors.value = next
+  }
+})
 const limits = computed(() => config.data.value?.limits)
 const nameMax = computed(() => limits.value?.name ?? 60)
 const descriptionMax = computed(() => limits.value?.description ?? 500)
@@ -52,6 +70,7 @@ const shownHeader = computed(() => headerPreview.value ?? (removeHeader.value ? 
 const dirty = computed(
   () =>
     name.value.trim() !== props.group.name ||
+    handleChanged.value ||
     description.value.trim() !== (props.group.description ?? '').trim() ||
     category.value !== (props.group.category?.id ?? '') ||
     discoverable.value !== props.group.discoverable ||
@@ -68,6 +87,8 @@ const canSave = computed(
     name.value.trim().length >= 2 &&
     [...name.value].length <= nameMax.value &&
     [...description.value].length <= descriptionMax.value &&
+    !handleError.value &&
+    !(handleChanged.value && !handle.value) &&
     !update.isPending.value,
 )
 
@@ -142,6 +163,7 @@ function submit() {
   update.mutate(
     {
       name: name.value.trim(),
+      handle: handleChanged.value ? handle.value : undefined,
       description: description.value.trim(),
       category: category.value || undefined,
       discoverable: discoverable.value,
@@ -225,6 +247,17 @@ const imageButton =
 
     <FormField label="Name" for="settings-name" :error="errors.name?.[0]" :count="[...name].length" :max="nameMax">
       <input id="settings-name" v-model="name" type="text" autocomplete="off" required :class="inputClass" />
+    </FormField>
+
+    <FormField v-if="showHandle" label="Handle" for="settings-handle" :error="errors.handle?.[0] || handleError">
+      <GroupHandleInput v-model="handle" id="settings-handle" :domain="domain" :disabled="handleLocked" />
+      <p class="text-caption text-pretty text-mute" data-handle-hint>
+        {{
+          handleLocked
+            ? 'Locked because people on other servers have joined. Their servers keep the handle they first saw.'
+            : 'How people on Mastodon, Lemmy and other servers find and join this group.'
+        }}
+      </p>
     </FormField>
 
     <FormField

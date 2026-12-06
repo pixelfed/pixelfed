@@ -13,6 +13,7 @@ use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
 use App\Services\Groups\GroupEditService;
+use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
@@ -124,6 +125,7 @@ class GroupCommentsController extends GroupsApiController
         }
 
         GroupContentService::recount($group, $post, $parent);
+        GroupFederationService::commentCreated($group, $comment);
 
         if ($parent) {
             GroupNotificationService::notify((int) $parent->profile_id, $pid, 'group:reply', (int) $comment->id, GroupComment::class);
@@ -265,6 +267,7 @@ class GroupCommentsController extends GroupsApiController
 
         GroupEditService::record(GroupEditService::COMMENT, $comment, $before, GroupEditService::snapshot($comment));
         GroupService::log($group->id, $pid, 'group:comment:edited', ['status_id' => $comment->id], GroupComment::class, $comment->id);
+        GroupFederationService::commentUpdated($group, $comment);
 
         return $this->present($comment, $pid);
     }
@@ -291,6 +294,7 @@ class GroupCommentsController extends GroupsApiController
         );
 
         GroupContentService::deleteComment($group, $comment, (int) $user->profile_id);
+        GroupFederationService::commentDeleted($group, (int) $comment->id, (int) $user->profile_id);
 
         return response()->json(['id' => (string) $comment->id, 'deleted' => true]);
     }
@@ -310,6 +314,7 @@ class GroupCommentsController extends GroupsApiController
         if ($like->wasRecentlyCreated) {
             GroupComment::whereKey($comment->id)->increment('likes_count');
             GroupService::log($group->id, $pid, 'group:comment:like', null, GroupLike::class, $like->id);
+            GroupFederationService::liked($group, $like);
         }
 
         return $this->likeState($comment, true);
@@ -320,13 +325,16 @@ class GroupCommentsController extends GroupsApiController
         $user = $this->viewer($request, 'write');
         [$group, $comment] = $this->interactive($user, $id, $commentId);
 
-        $deleted = GroupLike::whereGroupId($group->id)
+        $likes = GroupLike::whereGroupId($group->id)
             ->whereProfileId($user->profile_id)
             ->whereCommentId($comment->id)
-            ->delete();
+            ->get();
+
+        $deleted = GroupLike::query()->whereKey($likes->modelKeys())->delete();
 
         if ($deleted) {
             GroupComment::whereKey($comment->id)->where('likes_count', '>', 0)->decrement('likes_count');
+            $likes->each(fn (GroupLike $like) => GroupFederationService::unliked($group, $like));
         }
 
         return $this->likeState($comment, false);

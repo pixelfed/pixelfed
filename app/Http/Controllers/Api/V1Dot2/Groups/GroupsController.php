@@ -6,6 +6,8 @@ use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupPost;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupFederationService;
+use App\Services\Groups\GroupHandleService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
@@ -40,7 +42,10 @@ class GroupsController extends GroupsApiController
                 'comment_warning' => GroupCommentsController::MAX_SPOILER,
                 'photo' => (int) config_cache('pixelfed.max_photo_size'),
                 'alt' => (int) config_cache('pixelfed.max_altext_length'),
+                'handle' => GroupHandleService::MAX,
             ],
+            'federation' => GroupFederationService::enabled(),
+            'domain' => (string) config('pixelfed.domain.app'),
             'categories' => GroupApiService::categories(),
         ]);
     }
@@ -141,6 +146,7 @@ class GroupsController extends GroupsApiController
             'name' => 'required|string|min:2|max:'.self::NAME_LENGTH,
             'description' => 'sometimes|nullable|string|max:'.self::DESCRIPTION_LENGTH,
             'membership' => 'required|in:public,local,private',
+            'handle' => 'sometimes|nullable|string|max:40',
             'category' => ['sometimes', 'nullable', Rule::in(collect(GroupApiService::categories())->pluck('id')->all())],
             'discoverable' => 'sometimes|boolean',
             'sensitive' => 'sometimes|boolean',
@@ -153,6 +159,11 @@ class GroupsController extends GroupsApiController
 
         $membership = $request->input('membership');
         $pid = (int) $user->profile_id;
+        $handle = GroupHandleService::normalize($request->input('handle'));
+
+        if ($handle !== '' && $problem = GroupHandleService::problem($handle)) {
+            return $this->invalid('handle', $problem);
+        }
 
         $group = new Group;
         $group->profile_id = $pid;
@@ -163,7 +174,8 @@ class GroupsController extends GroupsApiController
         $group->local_only = $membership === 'local';
         $group->discoverable = $request->boolean('discoverable', true);
         $group->is_nsfw = $request->boolean('sensitive');
-        $group->activitypub = false;
+        $group->activitypub = (int) ($membership !== 'local');
+        $group->slug = $handle !== '' ? $handle : GroupHandleService::fromName($name);
         $group->last_active_at = now();
         $group->save();
 

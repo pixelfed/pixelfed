@@ -121,6 +121,7 @@ use App\Http\Controllers\UserAppSettingsController;
 $middleware = ['auth:sanctum,api'];
 
 Route::post('/f/inbox', [FederationController::class, 'sharedInbox']);
+Route::post('groups/{id}/inbox', [FederationController::class, 'groupInbox'])->whereNumber('id');
 Route::post('/users/{username}/inbox', [FederationController::class, 'userInbox']);
 Route::get('/users/{username}/followers_synchronization', [FederationController::class, 'userFollowersSynchronization']);
 Route::get('/f/block_sync', [FederationController::class, 'blockSynchronization']);

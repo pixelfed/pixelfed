@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import FormField from '@/components/FormField.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupCover from '@/components/groups/GroupCover.vue'
+import GroupHandleInput from '@/components/groups/GroupHandleInput.vue'
 import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
 import SelectInput from '@/components/Settings/SelectInput.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
@@ -14,6 +15,7 @@ import { appConfig } from '@/lib/config'
 import { getErrorMessage, getValidationErrors, type ValidationErrors } from '@/lib/http'
 import type { GroupMembership } from '@/types/groups'
 import { primaryButton, inputClass, textareaClass } from '@/utils/form'
+import { handleFromName, handleProblem } from '@/utils/groupHandle'
 import { groupRoute, membershipLabel } from '@/utils/groups'
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -24,6 +26,8 @@ const config = useGroupsConfig()
 const create = useCreateGroup()
 
 const name = ref('')
+const handle = ref('')
+const handleTouched = ref(false)
 const description = ref('')
 const category = ref('')
 const membership = ref<GroupMembership>('public')
@@ -45,6 +49,9 @@ const descriptionMax = computed(() => limits.value?.description ?? 500)
 const categoryOptions = computed(() =>
   (config.data.value?.categories ?? []).map((item) => ({ value: item.id, label: item.name })),
 )
+const domain = computed(() => config.data.value?.domain || appConfig.domain)
+const showHandle = computed(() => !!config.data.value?.federation && membership.value !== 'local')
+const handleError = computed(() => (showHandle.value ? handleProblem(handle.value) : ''))
 const categoryName = computed(
   () => config.data.value?.categories.find((item) => item.id === category.value)?.name ?? null,
 )
@@ -63,8 +70,25 @@ const canSubmit = computed(
     name.value.trim().length >= 2 &&
     [...name.value].length <= nameMax.value &&
     [...description.value].length <= descriptionMax.value &&
+    !handleError.value &&
     !create.isPending.value,
 )
+
+watch(name, (value) => {
+  if (!handleTouched.value) {
+    handle.value = handleFromName(value)
+  }
+})
+
+function onHandle(value: string) {
+  handleTouched.value = true
+  handle.value = value
+  if (errors.value.handle) {
+    const next = { ...errors.value }
+    delete next.handle
+    errors.value = next
+  }
+}
 
 function pick(kind: 'avatar' | 'header') {
   ;(kind === 'avatar' ? avatarInput : headerInput).value?.click()
@@ -112,6 +136,7 @@ function submit() {
   create.mutate(
     {
       name: name.value.trim(),
+      handle: showHandle.value ? handle.value : '',
       description: description.value.trim(),
       membership: membership.value,
       category: category.value || null,
@@ -232,6 +257,9 @@ onBeforeUnmount(() => {
             <span class="font-display text-[22px] leading-[1.15] font-bold tracking-[-0.03em] wrap-anywhere">
               {{ name.trim() || 'Group name' }}
             </span>
+            <span v-if="showHandle && handle" class="truncate text-small text-mute" data-group-acct>
+              !{{ handle }}@{{ domain }}
+            </span>
             <span class="text-small text-mute">{{ previewMeta }}</span>
             <p v-if="description.trim()" class="line-clamp-4 text-[14px] whitespace-pre-line text-ink-soft">
               {{ description.trim() }}
@@ -257,6 +285,13 @@ onBeforeUnmount(() => {
             placeholder="What is your group called?"
             :class="inputClass"
           />
+        </FormField>
+
+        <FormField v-if="showHandle" label="Handle" for="group-handle" :error="errors.handle?.[0] || handleError">
+          <GroupHandleInput id="group-handle" :model-value="handle" :domain="domain" @update:model-value="onHandle" />
+          <p class="text-caption text-pretty text-mute">
+            How people on Mastodon, Lemmy and other servers find and join this group.
+          </p>
         </FormField>
 
         <FormField

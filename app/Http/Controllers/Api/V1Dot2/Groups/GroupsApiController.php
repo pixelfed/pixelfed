@@ -172,6 +172,11 @@ abstract class GroupsApiController extends Controller
         return $user ? UserFilterService::filters((int) $user->profile_id) : [];
     }
 
+    protected function invalid(string $field, string $message): JsonResponse
+    {
+        return response()->json(['message' => $message, 'errors' => [$field => [$message]]], 422);
+    }
+
     protected function respond(array $data, ?string $next): JsonResponse
     {
         return response()->json([

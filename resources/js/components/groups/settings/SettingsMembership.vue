@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useGroupAdminSummary, useUpdateGroupSettings } from '@/composables/useGroupAdmin'
+import { useGroupsConfig } from '@/composables/useGroups'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { Group, GroupMembership } from '@/types/groups'
@@ -16,10 +17,12 @@ const props = defineProps<{
 
 const update = useUpdateGroupSettings(() => props.group.id)
 const summary = useGroupAdminSummary(() => props.group.id)
+const config = useGroupsConfig()
 
 const membership = ref<GroupMembership>(props.group.membership)
 const signedInOnly = ref(!!props.group.signed_in_only)
 const hideMembers = ref(!!props.group.members_hidden)
+const federated = ref(props.group.membership === 'local' ? true : !!props.group.federated)
 const saved = ref(false)
 
 const options = computed<{ value: GroupMembership; title: string; text: string }[]>(() => [
@@ -33,8 +36,17 @@ const opening = computed(() => props.group.membership === 'private' && membershi
 const closing = computed(() => props.group.membership !== 'private' && membership.value === 'private')
 const visibilityChanged = computed(() => signedInOnly.value !== !!props.group.signed_in_only)
 const membersChanged = computed(() => hideMembers.value !== !!props.group.members_hidden)
+const canFederate = computed(() => !!config.data.value?.federation)
+const federationChanged = computed(
+  () => canFederate.value && membership.value !== 'local' && federated.value !== !!props.group.federated,
+)
+const remoteMembers = computed(() => summary.data.value?.remote_members ?? 0)
 const dirty = computed(
-  () => membership.value !== props.group.membership || visibilityChanged.value || membersChanged.value,
+  () =>
+    membership.value !== props.group.membership ||
+    visibilityChanged.value ||
+    membersChanged.value ||
+    federationChanged.value,
 )
 
 function submit() {
@@ -47,6 +59,7 @@ function submit() {
       ...(membership.value !== props.group.membership ? { membership: membership.value } : {}),
       ...(visibilityChanged.value ? { signed_in_only: signedInOnly.value } : {}),
       ...(membersChanged.value ? { hide_members: hideMembers.value } : {}),
+      ...(federationChanged.value ? { federated: federated.value } : {}),
     },
     {
       onSuccess: () => {
@@ -98,6 +111,26 @@ function submit() {
         label="Hide the member list"
         hint="Only admins and moderators can see who is in the group"
       />
+    </fieldset>
+
+    <fieldset v-if="canFederate && membership !== 'local'" class="flex flex-col" data-group-federation>
+      <legend class="pb-1 font-display text-[18px] font-bold tracking-[-0.03em]">Other servers</legend>
+      <SwitchRow
+        v-model="federated"
+        label="Share with other servers"
+        :hint="
+          federated
+            ? 'People on Mastodon, Lemmy, PieFed and other servers can find, follow and join this group'
+            : 'Only people on this server can find and join this group'
+        "
+      />
+      <p
+        v-if="!federated && remoteMembers"
+        class="mt-1 rounded-2xl bg-tile px-4 py-3 text-small text-pretty text-ink-soft"
+      >
+        {{ pluralize(remoteMembers, 'member', 'members') }} on other servers stay in the group but stop getting new
+        posts.
+      </p>
     </fieldset>
 
     <p v-if="opening && pending" class="rounded-2xl bg-tile px-4 py-3 text-small text-pretty text-ink-soft">

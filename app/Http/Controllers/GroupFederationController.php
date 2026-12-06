@@ -2,108 +2,221 @@
 
 namespace App\Http\Controllers;
 
+use App\Federation\ActivityBuilders\GroupActivityBuilder;
 use App\Models\Group;
+use App\Models\GroupComment;
 use App\Models\GroupPost;
-use App\Models\InstanceActor;
-use App\Models\Status;
-use App\Services\MediaService;
-use App\Util\Lexer\Autolink;
+use App\Models\Profile;
+use App\Services\ActivityPubSignedFetchService;
+use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupFederationService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 
 class GroupFederationController extends Controller
 {
+    const OUTBOX_LIMIT = 20;
+
+    const CONTENT_TYPE = 'application/activity+json';
+
     public function getGroupObject(Request $request, $id): JsonResponse
     {
-        $group = Group::whereLocal(true)->whereActivitypub(true)->whereLocalOnly(false)->findOrFail($id);
-        $res = $this->showGroupObject($group);
-
-        return response()->json($res, 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        return $this->groupActorResponse($this->federatedGroup($id));
     }
 
-    public function showGroupObject($group)
+    public function groupActorResponse(Group $group): JsonResponse
     {
-        return Cache::remember('ap:groups:object:'.$group->id, 3600, function () use ($group) {
-            return [
+        return $this->activityJson(GroupFederationService::actor($group));
+    }
+
+    public function outbox(Request $request, $id): JsonResponse|RedirectResponse
+    {
+        $group = $this->federatedGroup($id);
+
+        if (! $this->wantsActivityPub($request)) {
+            return redirect($group->url());
+        }
+
+        $url = GroupActivityBuilder::groupUrl($group, '/outbox');
+
+        if (! $this->canReadContent($request, $group)) {
+            return $this->activityJson([
                 '@context' => 'https://www.w3.org/ns/activitystreams',
-                'id' => $group->url(),
-                'inbox' => $group->permalink('/inbox'),
-                'name' => $group->name,
-                'outbox' => $group->permalink('/outbox'),
-                'summary' => $group->description,
-                'type' => 'Group',
-                'attributedTo' => [
-                    'type' => 'Person',
-                    'id' => $group->admin->permalink(),
-                ],
-                // 'endpoints' => [
-                // 	'sharedInbox' => config('app.url') . '/f/inbox'
-                // ],
-                'preferredUsername' => 'gid_'.$group->id,
-                'publicKey' => [
-                    'id' => $group->permalink('#main-key'),
-                    'owner' => $group->permalink(),
-                    'publicKeyPem' => InstanceActor::first()->public_key,
-                ],
-                'url' => $group->permalink(),
-            ];
+                'id' => $url,
+                'type' => 'OrderedCollection',
+                'totalItems' => 0,
+                'orderedItems' => [],
+            ]);
+        }
 
-            // Dead - after a return
-            // if ($group->metadata && isset($group->metadata['avatar'])) {
-            //     $res['icon'] = [
-            //         'type' => 'Image',
-            //         'url' => $group->metadata['avatar']['url'],
-            //     ];
-            // }
+        $posts = GroupPost::query()->where('group_id', $group->id)
+            ->whereIn('type', GroupApiService::POST_TYPES)
+            ->orderByDesc('id')
+            ->limit(self::OUTBOX_LIMIT)
+            ->get();
 
-            // if ($group->metadata && isset($group->metadata['header'])) {
-            //     $res['image'] = [
-            //         'type' => 'Image',
-            //         'url' => $group->metadata['header']['url'],
-            //     ];
-            // }
-            // ksort($res);
+        $authors = Profile::query()->whereIn('id', $posts->pluck('profile_id')->unique()->all())
+            ->whereNull('domain')
+            ->whereNull('status')
+            ->get()
+            ->keyBy('id');
 
-            // return $res;
-        });
+        $items = [];
+
+        foreach ($posts as $post) {
+            $author = $authors->get($post->profile_id);
+
+            if (! $author instanceof Profile) {
+                continue;
+            }
+
+            $items[] = GroupActivityBuilder::announce(
+                $group,
+                GroupActivityBuilder::create(GroupActivityBuilder::page($group, $post, $author)),
+                GroupActivityBuilder::groupUrl($group, '/outbox/'.$post->id)
+            );
+        }
+
+        foreach ($items as $index => $item) {
+            unset($items[$index]['@context']);
+        }
+
+        return $this->activityJson([
+            '@context' => GroupActivityBuilder::CONTEXT,
+            'id' => $url,
+            'type' => 'OrderedCollection',
+            'totalItems' => GroupPost::query()->where('group_id', $group->id)->whereIn('type', GroupApiService::POST_TYPES)->count(),
+            'orderedItems' => $items,
+        ]);
+    }
+
+    public function followers(Request $request, $id): JsonResponse|RedirectResponse
+    {
+        $group = $this->federatedGroup($id);
+
+        if (! $this->wantsActivityPub($request)) {
+            return redirect($group->url());
+        }
+
+        return $this->activityJson([
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => GroupActivityBuilder::groupUrl($group, '/followers'),
+            'type' => 'Collection',
+            'totalItems' => $group->members()->whereJoinRequest(false)->count(),
+        ]);
+    }
+
+    public function moderators(Request $request, $id): JsonResponse|RedirectResponse
+    {
+        $group = $this->federatedGroup($id);
+
+        if (! $this->wantsActivityPub($request)) {
+            return redirect($group->url());
+        }
+
+        $items = GroupFederationService::moderatorUrls($group);
+
+        return $this->activityJson([
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => GroupActivityBuilder::groupUrl($group, '/moderators'),
+            'type' => 'OrderedCollection',
+            'totalItems' => count($items),
+            'orderedItems' => $items,
+        ]);
+    }
+
+    public function featured(Request $request, $id): JsonResponse|RedirectResponse
+    {
+        $group = $this->federatedGroup($id);
+
+        if (! $this->wantsActivityPub($request)) {
+            return redirect($group->url());
+        }
+
+        return $this->activityJson([
+            '@context' => GroupActivityBuilder::CONTEXT,
+            'id' => GroupActivityBuilder::groupUrl($group, '/featured'),
+            'type' => 'OrderedCollection',
+            'totalItems' => 0,
+            'orderedItems' => [],
+        ]);
     }
 
     public function getStatusObject(Request $request, $gid, $sid): JsonResponse
     {
-        $group = Group::whereLocal(true)->whereActivitypub(true)->whereLocalOnly(false)->whereIsPrivate(false)->findOrFail($gid);
-        $gp = GroupPost::whereGroupId($gid)->findOrFail($sid);
-        $status = Status::findOrFail($gp->status_id);
-        // permission check
-        $content = $status->caption ? Autolink::create()->autolink($status->caption) : null;
-        $res = [
-            '@context' => 'https://www.w3.org/ns/activitystreams',
-            'id' => $gp->url(),
+        return $this->postObjectResponse($request, $this->federatedGroup($gid), $sid);
+    }
 
-            'type' => 'Note',
+    public function postObjectResponse(Request $request, Group $group, $sid): JsonResponse
+    {
+        abort_unless($this->canReadContent($request, $group), 404);
 
-            'summary' => null,
-            'content' => $content,
-            'inReplyTo' => null,
+        $post = GroupPost::query()->where('group_id', $group->id)->whereIn('type', GroupApiService::POST_TYPES)->findOrFail($sid);
+        $author = $this->localAuthor($post->profile_id);
 
-            'published' => $status->created_at->toAtomString(),
-            'url' => $gp->url(),
-            'attributedTo' => $status->profile->permalink(),
-            'to' => [
-                'https://www.w3.org/ns/activitystreams#Public',
-                $group->permalink('/followers'),
-            ],
-            'cc' => [],
-            'sensitive' => (bool) $status->is_nsfw,
-            'attachment' => MediaService::activitypub($status->id),
-            'target' => [
-                'type' => 'Collection',
-                'id' => $group->permalink('/wall'),
-                'attributedTo' => $group->permalink(),
-            ],
-        ];
+        $page = GroupActivityBuilder::page($group, $post, $author);
 
-        // ksort($res);
-        return response()->json($res, 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        return $this->activityJson(['@context' => GroupActivityBuilder::CONTEXT, ...$page]);
+    }
+
+    public function comment(Request $request, $gid, $cid): JsonResponse|RedirectResponse
+    {
+        $group = Group::query()->whereNull('status')->findOrFail($gid);
+        $comment = GroupComment::query()->where('group_id', $group->id)->findOrFail($cid);
+
+        if (! $this->wantsActivityPub($request)) {
+            return redirect(url('/groups/'.$group->id.'/p/'.$comment->status_id));
+        }
+
+        abort_unless(GroupFederationService::federates($group) && $this->canReadContent($request, $group), 404);
+
+        $author = $this->localAuthor($comment->profile_id);
+        $note = GroupActivityBuilder::note($group, $comment, $author);
+
+        return $this->activityJson(['@context' => GroupActivityBuilder::CONTEXT, ...$note]);
+    }
+
+    protected function federatedGroup($id): Group
+    {
+        $group = Group::query()->where('local', true)->whereNull('status')->findOrFail($id);
+
+        abort_unless(GroupFederationService::federates($group), 404);
+
+        return $group;
+    }
+
+    protected function canReadContent(Request $request, Group $group): bool
+    {
+        if (! GroupFederationService::sharesContent($group)) {
+            return false;
+        }
+
+        if (GroupApiService::signedInOnly($group)) {
+            return ActivityPubSignedFetchService::verify($request) !== null;
+        }
+
+        return true;
+    }
+
+    protected function localAuthor(?int $profileId): Profile
+    {
+        $author = $profileId ? Profile::query()->whereNull('domain')->whereNull('status')->find($profileId) : null;
+
+        abort_unless($author, 404);
+
+        return $author;
+    }
+
+    protected function wantsActivityPub(Request $request): bool
+    {
+        $accept = strtolower((string) $request->header('Accept'));
+
+        return str_contains($accept, 'application/activity+json') || str_contains($accept, 'application/ld+json');
+    }
+
+    protected function activityJson(array $data): JsonResponse
+    {
+        return response()->json($data, 200, ['Content-Type' => self::CONTENT_TYPE], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 }

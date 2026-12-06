@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property int $join_request
  * @property string|null $approved_at
  * @property string|null $rejected_at
+ * @property string|null $activity_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Group|null $group
@@ -23,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereActivityId($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereApprovedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereCreatedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereGroupId($value)

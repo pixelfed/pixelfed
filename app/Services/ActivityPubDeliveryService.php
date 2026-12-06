@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\InvalidDeliveryDestinationException;
+use App\Models\Group;
 use App\Models\Profile;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
@@ -31,7 +32,7 @@ class ActivityPubDeliveryService
         Helpers::URL_PRIVATE_IP,
     ];
 
-    public ?Profile $sender = null;
+    public Profile|Group|null $sender = null;
 
     public ?string $to = null;
 
@@ -42,7 +43,7 @@ class ActivityPubDeliveryService
         return new static;
     }
 
-    public function from(Profile $profile): static
+    public function from(Profile|Group $profile): static
     {
         $this->sender = $profile;
 
@@ -271,7 +272,7 @@ class ActivityPubDeliveryService
      * @throws JsonException
      */
     public static function pool(
-        Profile $profile,
+        Profile|Group $profile,
         array $audience,
         array $activity,
         ?\Closure $onError = null,
@@ -318,7 +319,7 @@ class ActivityPubDeliveryService
          */
         $syncDigests = null;
 
-        if ($synchronizeFollowers && FollowersSyncService::enabled()) {
+        if ($synchronizeFollowers && $profile instanceof Profile && FollowersSyncService::enabled()) {
             try {
                 $syncDigests = FollowersSyncService::outboundDigests($profile);
             } catch (Throwable $e) {
@@ -682,8 +683,18 @@ class ActivityPubDeliveryService
      * Validate that the profile is a local, active profile that may be used
      * to sign outgoing ActivityPub requests.
      */
-    private static function validateSender(Profile $profile): void
+    private static function validateSender(Profile|Group $profile): void
     {
+        if ($profile instanceof Group) {
+            if (! $profile->local || $profile->status !== null || empty($profile->private_key)) {
+                throw new InvalidArgumentException(
+                    'Only active local groups with a key can sign outgoing ActivityPub deliveries.'
+                );
+            }
+
+            return;
+        }
+
         if ($profile->domain !== null) {
             throw new InvalidArgumentException(
                 'Remote profiles cannot sign outgoing ActivityPub deliveries.'
@@ -780,7 +791,7 @@ class ActivityPubDeliveryService
      * @return array<string, string>
      */
     private static function signedHeaders(
-        Profile $profile,
+        Profile|Group $profile,
         string $url,
         string $payload,
         array $extraHeaders = [],
@@ -823,7 +834,7 @@ class ActivityPubDeliveryService
     }
 
     private static function retryWithFormat(
-        Profile $profile,
+        Profile|Group $profile,
         string $url,
         string $payload,
         array $extraHeaders,
@@ -884,7 +895,7 @@ class ActivityPubDeliveryService
     }
 
     private static function retryRejectedSignatures(
-        Profile $profile,
+        Profile|Group $profile,
         string $payload,
         array $responses,
         array $deliveriesByIndex,
@@ -1065,7 +1076,7 @@ class ActivityPubDeliveryService
 
     private static function logFailedResponse(
         ?string $url,
-        Profile $profile,
+        Profile|Group $profile,
         Response $response,
         ?int $index = null
     ): void {

@@ -1,0 +1,417 @@
+<?php
+
+namespace App\Services\Groups;
+
+use App\Federation\ActivityBuilders\GroupActivityBuilder;
+use App\Jobs\Federation\DeliverGroupActivity;
+use App\Models\Group;
+use App\Models\GroupComment;
+use App\Models\GroupLike;
+use App\Models\GroupMember;
+use App\Models\GroupPost;
+use App\Models\Profile;
+use App\Services\ActivityPubFanoutService;
+use App\Services\ActorKeyService;
+use App\Services\GroupService;
+use App\Util\ActivityPub\KeyPair;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+class GroupFederationService
+{
+    const MODERATOR_ROLES = ['founder', 'admin', 'moderator'];
+
+    public static function enabled(): bool
+    {
+        return GroupService::enabled()
+            && GroupService::federationEnabled()
+            && (bool) config_cache('federation.activitypub.enabled');
+    }
+
+    public static function federates(?Group $group): bool
+    {
+        return $group !== null
+            && self::enabled()
+            && (bool) $group->local
+            && (bool) $group->activitypub
+            && ! $group->local_only
+            && $group->status === null
+            && $group->deleted_at === null
+            && (bool) $group->slug;
+    }
+
+    public static function sharesContent(?Group $group): bool
+    {
+        return self::federates($group) && ! $group->is_private;
+    }
+
+    public static function ensureKeys(Group $group): Group
+    {
+        if ($group->private_key) {
+            return $group;
+        }
+
+        $pair = KeyPair::generate();
+
+        Group::query()->whereKey($group->id)
+            ->whereNull('private_key')
+            ->update([
+                'private_key' => $pair['private'],
+                'public_key' => $pair['public'],
+            ]);
+
+        $fresh = Group::withTrashed()->find($group->id);
+
+        if ($fresh) {
+            $group->private_key = $fresh->private_key;
+            $group->public_key = $fresh->public_key;
+            ActorKeyService::flushLocal($group);
+        }
+
+        return $group;
+    }
+
+    public static function actor(Group $group): array
+    {
+        self::ensureKeys($group);
+        GroupHandleService::ensure($group);
+
+        $id = GroupActivityBuilder::groupUrl($group);
+        $metadata = is_array($group->metadata) ? $group->metadata : [];
+        $description = GroupApiService::plain($group->description);
+
+        $actor = [
+            '@context' => GroupActivityBuilder::CONTEXT,
+            'id' => $id,
+            'type' => 'Group',
+            'preferredUsername' => $group->slug,
+            'name' => $group->name,
+            'summary' => $description ? GroupActivityBuilder::html($group, $description) : '',
+            'source' => [
+                'content' => (string) $description,
+                'mediaType' => 'text/markdown',
+            ],
+            'url' => $id,
+            'inbox' => $id.'/inbox',
+            'outbox' => $id.'/outbox',
+            'followers' => $id.'/followers',
+            'featured' => $id.'/featured',
+            'moderators' => $id.'/moderators',
+            'attributedTo' => $id.'/moderators',
+            'postingRestrictedToMods' => false,
+            'manuallyApprovesFollowers' => (bool) $group->is_private,
+            'discoverable' => (bool) $group->discoverable,
+            'sensitive' => (bool) $group->is_nsfw,
+            'endpoints' => [
+                'sharedInbox' => config('app.url').'/f/inbox',
+            ],
+            'publicKey' => [
+                'id' => $group->keyId(),
+                'owner' => $id,
+                'publicKeyPem' => $group->public_key,
+            ],
+            'published' => $group->created_at?->toAtomString(),
+            'updated' => $group->updated_at?->toAtomString(),
+        ];
+
+        foreach (['avatar' => 'icon', 'header' => 'image'] as $kind => $property) {
+            if (isset($metadata[$kind]['url']) && is_string($metadata[$kind]['url'])) {
+                $actor[$property] = [
+                    'type' => 'Image',
+                    'url' => $metadata[$kind]['url'],
+                ];
+            }
+        }
+
+        return ActorKeyService::decorateActor($actor, $group);
+    }
+
+    public static function webfinger(Group $group): array
+    {
+        $id = GroupActivityBuilder::groupUrl($group);
+
+        return [
+            'subject' => 'acct:'.GroupHandleService::acct($group),
+            'aliases' => [$id],
+            'links' => [
+                [
+                    'rel' => 'http://webfinger.net/rel/profile-page',
+                    'type' => 'text/html',
+                    'href' => $id,
+                ],
+                [
+                    'rel' => 'self',
+                    'type' => 'application/activity+json',
+                    'href' => $id,
+                    'properties' => [
+                        'https://www.w3.org/ns/activitystreams#type' => 'Group',
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function moderatorUrls(Group $group): array
+    {
+        $ids = GroupMember::whereGroupId($group->id)
+            ->whereJoinRequest(false)
+            ->whereIn('role', self::MODERATOR_ROLES)
+            ->orderByRaw("CASE role WHEN 'founder' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END")
+            ->orderBy('id')
+            ->pluck('profile_id');
+
+        return Profile::query()->whereIn('id', $ids->all())
+            ->whereNull('status')
+            ->get()
+            ->sortBy(fn (Profile $profile) => $ids->search($profile->id))
+            ->map(fn (Profile $profile) => (string) $profile->permalink())
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function memberInboxes(Group $group): array
+    {
+        $ids = GroupMember::whereGroupId($group->id)
+            ->whereLocalProfile(false)
+            ->whereJoinRequest(false)
+            ->pluck('profile_id');
+
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        return Profile::query()->whereIn('id', $ids->all())
+            ->whereNotNull('domain')
+            ->whereNull('status')
+            ->get(['id', 'sharedInbox', 'inbox_url'])
+            ->map(fn (Profile $profile) => $profile->sharedInbox ?: $profile->inbox_url)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public static function hasRemoteMembers(Group $group): bool
+    {
+        return GroupMember::whereGroupId($group->id)
+            ->whereLocalProfile(false)
+            ->whereJoinRequest(false)
+            ->exists();
+    }
+
+    public static function deliver(Group $group, array $activity, array $inboxes): void
+    {
+        $inboxes = array_values(array_unique(array_filter($inboxes, fn ($inbox) => is_string($inbox) && $inbox !== '')));
+
+        if ($inboxes === []) {
+            return;
+        }
+
+        self::ensureKeys($group);
+
+        foreach (array_chunk($inboxes, ActivityPubFanoutService::chunkSize()) as $chunk) {
+            DeliverGroupActivity::dispatch((int) $group->id, $activity, $chunk)
+                ->onQueue(ActivityPubFanoutService::queue());
+        }
+    }
+
+    public static function announce(Group $group, array $activity): void
+    {
+        if (! self::sharesContent($group)) {
+            return;
+        }
+
+        self::deliver($group, GroupActivityBuilder::announce($group, $activity), self::memberInboxes($group));
+    }
+
+    public static function answerFollow(Group $group, Profile $follower, string $type, array $follow): void
+    {
+        if (! self::federates($group) || $follower->domain === null) {
+            return;
+        }
+
+        self::deliver(
+            $group,
+            GroupActivityBuilder::answer($group, $type, $follow),
+            [$follower->inbox_url ?: $follower->sharedInbox]
+        );
+    }
+
+    public static function followFor(Group $group, GroupMember $member, Profile $follower): array
+    {
+        return [
+            'id' => $member->activity_id ?: GroupActivityBuilder::groupUrl($group, '#follows/'.$member->id),
+            'type' => 'Follow',
+            'actor' => (string) $follower->permalink(),
+            'object' => GroupActivityBuilder::groupUrl($group),
+        ];
+    }
+
+    public static function memberApproved(GroupMember $member): void
+    {
+        self::answerMember($member, 'Accept');
+    }
+
+    public static function memberRejected(GroupMember $member): void
+    {
+        self::answerMember($member, 'Reject');
+    }
+
+    public static function memberRemoved(GroupMember $member): void
+    {
+        self::answerMember($member, 'Reject');
+    }
+
+    public static function actorUpdated(Group $group): void
+    {
+        self::safely(function () use ($group) {
+            if (! self::federates($group) || ! self::hasRemoteMembers($group)) {
+                return;
+            }
+
+            self::deliver($group, GroupActivityBuilder::updateGroup($group, self::actor($group)), self::memberInboxes($group));
+        });
+    }
+
+    public static function postCreated(Group $group, GroupPost $post): void
+    {
+        self::safely(function () use ($group, $post) {
+            if (! self::sharesContent($group) || ! $author = self::localAuthor($post->profile_id)) {
+                return;
+            }
+
+            self::announce($group, GroupActivityBuilder::create(GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author)));
+        });
+    }
+
+    public static function postUpdated(Group $group, GroupPost $post): void
+    {
+        self::safely(function () use ($group, $post) {
+            if (! self::sharesContent($group) || ! $author = self::localAuthor($post->profile_id)) {
+                return;
+            }
+
+            self::announce($group, GroupActivityBuilder::update(GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author)));
+        });
+    }
+
+    public static function commentCreated(Group $group, GroupComment $comment): void
+    {
+        self::safely(function () use ($group, $comment) {
+            if (! self::sharesContent($group) || ! $author = self::localAuthor($comment->profile_id)) {
+                return;
+            }
+
+            self::announce($group, GroupActivityBuilder::create(GroupActivityBuilder::note($group, $comment->fresh() ?? $comment, $author)));
+        });
+    }
+
+    public static function commentUpdated(Group $group, GroupComment $comment): void
+    {
+        self::safely(function () use ($group, $comment) {
+            if (! self::sharesContent($group) || ! $author = self::localAuthor($comment->profile_id)) {
+                return;
+            }
+
+            self::announce($group, GroupActivityBuilder::update(GroupActivityBuilder::note($group, $comment->fresh() ?? $comment, $author)));
+        });
+    }
+
+    public static function postDeleted(Group $group, int $postId, int $actorId): void
+    {
+        self::deleted($group, GroupActivityBuilder::postUrl($group, $postId), $actorId);
+    }
+
+    public static function commentDeleted(Group $group, int $commentId, int $actorId): void
+    {
+        self::deleted($group, GroupActivityBuilder::commentUrl($group, $commentId), $actorId);
+    }
+
+    public static function liked(Group $group, GroupLike $like): void
+    {
+        self::safely(function () use ($group, $like) {
+            if (! self::sharesContent($group) || ! $actor = self::localAuthor($like->profile_id)) {
+                return;
+            }
+
+            self::announce($group, GroupActivityBuilder::like($group, $like, self::likedObject($group, $like), $actor));
+        });
+    }
+
+    public static function unliked(Group $group, GroupLike $like): void
+    {
+        self::safely(function () use ($group, $like) {
+            if (! self::sharesContent($group) || ! $actor = self::localAuthor($like->profile_id)) {
+                return;
+            }
+
+            $activity = GroupActivityBuilder::like($group, $like, self::likedObject($group, $like), $actor);
+            self::announce($group, GroupActivityBuilder::undo($group, $activity, $actor));
+        });
+    }
+
+    protected static function deleted(Group $group, string $objectId, int $actorId): void
+    {
+        self::safely(function () use ($group, $objectId, $actorId) {
+            if (! self::sharesContent($group) || ! $actor = self::localAuthor($actorId)) {
+                return;
+            }
+
+            self::announce($group, GroupActivityBuilder::delete($group, $objectId, $actor));
+        });
+    }
+
+    protected static function answerMember(GroupMember $member, string $type): void
+    {
+        self::safely(function () use ($member, $type) {
+            if ($member->local_profile) {
+                return;
+            }
+
+            $group = Group::query()->find($member->group_id);
+            $follower = Profile::query()->find($member->profile_id);
+
+            if (! $group || ! $follower || $follower->domain === null) {
+                return;
+            }
+
+            self::answerFollow($group, $follower, $type, self::followFor($group, $member, $follower));
+        });
+    }
+
+    protected static function likedObject(Group $group, GroupLike $like): string
+    {
+        return $like->comment_id
+            ? GroupActivityBuilder::commentUrl($group, $like->comment_id)
+            : GroupActivityBuilder::postUrl($group, (int) $like->status_id);
+    }
+
+    protected static function localAuthor(?int $profileId): ?Profile
+    {
+        if (! $profileId) {
+            return null;
+        }
+
+        $profile = Profile::query()->find($profileId);
+
+        return $profile && $profile->domain === null ? $profile : null;
+    }
+
+    protected static function safely(callable $callback): void
+    {
+        try {
+            $callback();
+        } catch (Throwable $e) {
+            Log::warning('GroupFederationService: unable to federate group activity', [
+                'exception' => $e::class,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+}

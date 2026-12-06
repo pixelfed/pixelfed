@@ -16,6 +16,7 @@ use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
 use App\Services\Groups\GroupEditService;
+use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupFeedService;
 use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupNotificationService;
@@ -169,6 +170,7 @@ class GroupPostsController extends GroupsApiController
         NewPostPipeline::dispatchSync($post);
         GroupFeedService::add($group->id, $post->id);
         GroupApiService::touch($group);
+        GroupFederationService::postCreated($group, $post);
 
         GroupService::log(
             $group->id,
@@ -269,6 +271,7 @@ class GroupPostsController extends GroupsApiController
         GroupMediaService::del($post->id);
         GroupPostHashtag::whereGroupId($group->id)->whereStatusId($post->id)->delete();
         NewPostPipeline::dispatchSync($post);
+        GroupFederationService::postUpdated($group, $post);
         GroupApiService::forgetPost($group->id, $post->id);
         GroupApiService::del($group->id);
 
@@ -304,6 +307,7 @@ class GroupPostsController extends GroupsApiController
         );
 
         GroupContentService::deletePost($group, $post, (int) $user->profile_id);
+        GroupFederationService::postDeleted($group, (int) $post->id, (int) $user->profile_id);
 
         return response()->json(['id' => (string) $post->id, 'deleted' => true]);
     }
@@ -326,6 +330,7 @@ class GroupPostsController extends GroupsApiController
             GroupApiService::forgetPost($group->id, $post->id);
             GroupNotificationService::notify((int) $post->profile_id, $pid, 'group:like', (int) $post->id, GroupPost::class);
             GroupService::log($group->id, $pid, 'group:like', null, GroupLike::class, $like->id);
+            GroupFederationService::liked($group, $like);
         }
 
         return $this->likeState($post, true);
@@ -337,16 +342,19 @@ class GroupPostsController extends GroupsApiController
         [$group, $post] = $this->interactive($user, $id, $postId);
         $pid = (int) $user->profile_id;
 
-        $deleted = GroupLike::whereGroupId($group->id)
+        $likes = GroupLike::whereGroupId($group->id)
             ->whereProfileId($pid)
             ->whereStatusId($post->id)
-            ->delete();
+            ->get();
+
+        $deleted = GroupLike::query()->whereKey($likes->modelKeys())->delete();
 
         if ($deleted) {
             GroupPost::whereKey($post->id)->where('likes_count', '>', 0)->decrement('likes_count');
             GroupsLikeService::remove($pid, $post->id);
             GroupApiService::forgetPost($group->id, $post->id);
             GroupNotificationService::forget('group:like', (int) $post->id, GroupPost::class, $pid);
+            $likes->each(fn (GroupLike $like) => GroupFederationService::unliked($group, $like));
         }
 
         return $this->likeState($post, false);

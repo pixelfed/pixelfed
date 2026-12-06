@@ -2,6 +2,7 @@
 
 namespace App\Util\ActivityPub;
 
+use App\Models\Group;
 use App\Models\InstanceActor;
 use App\Models\Profile;
 use App\Services\ActorKeyService;
@@ -69,7 +70,7 @@ class HttpSignature
      * @throws JsonException
      */
     public static function sign(
-        Profile $profile,
+        Profile|Group $profile,
         string $url,
         mixed $body = false,
         array $addlHeaders = [],
@@ -104,7 +105,7 @@ class HttpSignature
     }
 
     public static function signWithDigest(
-        Profile $profile,
+        Profile|Group $profile,
         string $url,
         string $digest,
         array $addlHeaders = [],
