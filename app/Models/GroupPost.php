@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property string|null $caption
+ * @property string|null $title
  * @property string|null $visibility
  * @property int $is_nsfw
  * @property int $likes_count

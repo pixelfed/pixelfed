@@ -143,16 +143,21 @@ class GroupFederationController extends Controller
         ]);
     }
 
-    public function getStatusObject(Request $request, $gid, $sid): JsonResponse
+    public function getStatusObject(Request $request, $gid, $sid): JsonResponse|RedirectResponse
     {
         return $this->postObjectResponse($request, $this->federatedGroup($gid), $sid);
     }
 
-    public function postObjectResponse(Request $request, Group $group, $sid): JsonResponse
+    public function postObjectResponse(Request $request, Group $group, $sid): JsonResponse|RedirectResponse
     {
         abort_unless($this->canReadContent($request, $group), 404);
 
         $post = GroupPost::query()->where('group_id', $group->id)->whereIn('type', GroupApiService::POST_TYPES)->findOrFail($sid);
+
+        if ($post->remote_url) {
+            return redirect()->away($post->remote_url);
+        }
+
         $author = $this->localAuthor($post->profile_id);
 
         $page = GroupActivityBuilder::page($group, $post, $author);
@@ -170,6 +175,10 @@ class GroupFederationController extends Controller
         }
 
         abort_unless(GroupFederationService::federates($group) && $this->canReadContent($request, $group), 404);
+
+        if ($comment->remote_url) {
+            return redirect()->away($comment->remote_url);
+        }
 
         $author = $this->localAuthor($comment->profile_id);
         $note = GroupActivityBuilder::note($group, $comment, $author);

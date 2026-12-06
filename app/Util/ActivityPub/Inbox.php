@@ -72,9 +72,7 @@ class Inbox
     {
         $verb = (string) $this->payload['type'];
 
-        if (GroupInboxHandler::claims($this->payload)) {
-            GroupInboxHandler::handle($this->payload);
-
+        if (GroupInboxHandler::process($this->payload)) {
             return;
         }
 

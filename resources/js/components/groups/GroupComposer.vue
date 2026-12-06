@@ -10,6 +10,7 @@ import type { Group } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
 
 const MAX_MEDIA = 4
+const TITLE_MAX = 200
 const ACCEPT = ['image/jpeg', 'image/png']
 
 const props = defineProps<{
@@ -29,18 +30,25 @@ const create = useCreateGroupPost(() => props.group.id)
 
 const open = ref(false)
 const text = ref('')
+const title = ref('')
+const titleOpen = ref(false)
 const drafts = ref<Draft[]>([])
 const editingAlt = ref<number | null>(null)
 const failure = ref('')
 const textarea = ref<HTMLTextAreaElement | null>(null)
+const titleInput = ref<HTMLInputElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 let nextKey = 0
 
 const maxBytes = computed(() => (config.value?.uploader?.max_photo_size ?? 15000) * 1024)
 const length = computed(() => [...text.value].length)
 const tooLong = computed(() => length.value > limits.value.captionLength)
+const titleText = computed(() => (titleOpen.value ? title.value.trim() : ''))
 const canPost = computed(
-  () => !create.isPending.value && !tooLong.value && (text.value.trim().length > 0 || drafts.value.length > 0),
+  () =>
+    !create.isPending.value &&
+    !tooLong.value &&
+    (text.value.trim().length > 0 || drafts.value.length > 0 || titleText.value.length > 0),
 )
 const editing = computed(() => drafts.value.find((draft) => draft.key === editingAlt.value) ?? null)
 
@@ -50,6 +58,23 @@ async function expand(focus = true) {
     await nextTick()
     textarea.value?.focus()
   }
+}
+
+async function addTitle() {
+  if (titleOpen.value) {
+    removeTitle()
+    return
+  }
+  titleOpen.value = true
+  await expand(false)
+  await nextTick()
+  titleInput.value?.focus()
+}
+
+function removeTitle() {
+  title.value = ''
+  titleOpen.value = false
+  textarea.value?.focus()
 }
 
 function pickPhotos() {
@@ -114,6 +139,8 @@ function reset() {
   drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview))
   drafts.value = []
   text.value = ''
+  title.value = ''
+  titleOpen.value = false
   editingAlt.value = null
   failure.value = ''
   open.value = false
@@ -127,6 +154,7 @@ function submit() {
   create.mutate(
     {
       content: text.value.trim(),
+      title: titleText.value,
       media: drafts.value.map((draft) => draft.file),
       alt: drafts.value.map((draft) => draft.alt.trim()),
     },
@@ -141,8 +169,9 @@ function submit() {
 
 onBeforeUnmount(() => drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview)))
 
-const roundButton =
-  'flex size-touch shrink-0 items-center justify-center rounded-full bg-surface text-ink hover:bg-screen dark:bg-screen'
+const roundShape = 'flex size-touch shrink-0 items-center justify-center rounded-full'
+const roundButton = `${roundShape} bg-surface text-ink hover:bg-screen dark:bg-screen`
+const roundPressed = `${roundShape} bg-ink text-bg`
 </script>
 
 <template>
@@ -166,6 +195,9 @@ const roundButton =
       <button type="button" :class="roundButton" aria-label="Add photos" @click="pickPhotos">
         <AppIcon name="image-outline" :size="20" />
       </button>
+      <button type="button" :class="roundButton" aria-label="Add a title" @click="addTitle">
+        <AppIcon name="text-outline" :size="20" />
+      </button>
       <button type="button" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
         <AppIcon name="pricetag-outline" :size="20" />
       </button>
@@ -174,18 +206,42 @@ const roundButton =
     <form v-else class="flex flex-col gap-3 rounded-[28px] bg-tile p-3 pl-2.5" @submit.prevent="submit">
       <div class="flex items-start gap-2.5">
         <Avatar :src="user?.avatar" :name="user?.username" :size="40" />
-        <label class="min-w-0 flex-1">
-          <span class="sr-only">Write something to {{ group.name }}</span>
-          <textarea
-            ref="textarea"
-            v-model="text"
-            rows="3"
-            placeholder="Write something to the group"
-            class="block [field-sizing:content] max-h-[50vh] min-h-[84px] w-full resize-none bg-transparent pt-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
-            @keydown.meta.enter="submit"
-            @keydown.ctrl.enter="submit"
-          />
-        </label>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <div v-if="titleOpen" class="flex items-center gap-1 border-b border-line" data-group-title-field>
+            <label class="min-w-0 flex-1">
+              <span class="sr-only">Title</span>
+              <input
+                ref="titleInput"
+                v-model="title"
+                type="text"
+                :maxlength="TITLE_MAX"
+                placeholder="Title"
+                class="h-11 w-full bg-transparent text-[17px] font-semibold outline-none placeholder:font-normal placeholder:text-mute"
+                @keydown.enter.prevent="textarea?.focus()"
+              />
+            </label>
+            <button
+              type="button"
+              class="flex size-9 shrink-0 items-center justify-center rounded-full text-mute hover:bg-screen hover:text-ink"
+              aria-label="Remove title"
+              @click="removeTitle"
+            >
+              <AppIcon name="close" :size="18" />
+            </button>
+          </div>
+          <label class="min-w-0">
+            <span class="sr-only">Write something to {{ group.name }}</span>
+            <textarea
+              ref="textarea"
+              v-model="text"
+              rows="3"
+              placeholder="Write something to the group"
+              class="block [field-sizing:content] max-h-[50vh] min-h-[84px] w-full resize-none bg-transparent pt-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
+              @keydown.meta.enter="submit"
+              @keydown.ctrl.enter="submit"
+            />
+          </label>
+        </div>
       </div>
 
       <ul v-if="drafts.length" class="grid grid-cols-4 gap-2 pl-[50px]" aria-label="Photos">
@@ -238,6 +294,16 @@ const roundButton =
           @click="pickPhotos"
         >
           <AppIcon name="image-outline" :size="20" />
+        </button>
+        <button
+          type="button"
+          :class="titleOpen ? roundPressed : roundButton"
+          :aria-label="titleOpen ? 'Remove title' : 'Add a title'"
+          :aria-pressed="titleOpen"
+          data-group-title-toggle
+          @click="addTitle"
+        >
+          <AppIcon name="text-outline" :size="20" />
         </button>
         <button type="button" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
           <AppIcon name="pricetag-outline" :size="20" />

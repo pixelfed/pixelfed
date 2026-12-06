@@ -5,10 +5,12 @@ namespace App\Services\Groups;
 use App\Federation\ActivityBuilders\GroupActivityBuilder;
 use App\Jobs\Federation\DeliverGroupActivity;
 use App\Models\Group;
+use App\Models\GroupBlock;
 use App\Models\GroupComment;
 use App\Models\GroupLike;
 use App\Models\GroupMember;
 use App\Models\GroupPost;
+use App\Models\Instance;
 use App\Models\Profile;
 use App\Services\ActivityPubFanoutService;
 use App\Services\ActorKeyService;
@@ -20,6 +22,8 @@ use Throwable;
 class GroupFederationService
 {
     const MODERATOR_ROLES = ['founder', 'admin', 'moderator'];
+
+    const REMOTE_POSTING = ['members', 'anyone'];
 
     public static function enabled(): bool
     {
@@ -43,6 +47,55 @@ class GroupFederationService
     public static function sharesContent(?Group $group): bool
     {
         return self::federates($group) && ! $group->is_private;
+    }
+
+    public static function remotePosting(Group $group): string
+    {
+        $metadata = is_array($group->metadata) ? $group->metadata : [];
+        $value = $metadata['remote_posting'] ?? null;
+
+        return is_string($value) && in_array($value, self::REMOTE_POSTING, true) ? $value : self::REMOTE_POSTING[0];
+    }
+
+    public static function blocks(Group $group, Profile $actor): bool
+    {
+        if (GroupService::isBlocked($group->id, $actor->id)) {
+            return true;
+        }
+
+        if ($actor->domain === null) {
+            return false;
+        }
+
+        $instance = Instance::whereDomain($actor->domain)->value('id');
+
+        return $instance !== null && GroupBlock::whereGroupId($group->id)
+            ->whereIsUser(false)
+            ->whereInstanceId($instance)
+            ->exists();
+    }
+
+    public static function allows(Group $group, Profile $actor, string $ability): bool
+    {
+        if (! self::sharesContent($group) || $actor->domain === null || self::blocks($group, $actor)) {
+            return false;
+        }
+
+        $member = GroupMember::whereGroupId($group->id)
+            ->whereProfileId($actor->id)
+            ->whereJoinRequest(false)
+            ->exists();
+
+        if (! $member && self::remotePosting($group) !== 'anyone') {
+            return false;
+        }
+
+        return match ($ability) {
+            'post' => (bool) GroupService::canPost($group->id, $actor->id),
+            'comment' => (bool) GroupService::canComment($group->id, $actor->id),
+            'like' => (bool) GroupService::canLike($group->id, $actor->id),
+            default => false,
+        };
     }
 
     public static function ensureKeys(Group $group): Group
@@ -221,13 +274,36 @@ class GroupFederationService
         }
     }
 
-    public static function announce(Group $group, array $activity): void
+    public static function announce(Group $group, array $activity, array $extra = []): void
     {
         if (! self::sharesContent($group)) {
             return;
         }
 
-        self::deliver($group, GroupActivityBuilder::announce($group, $activity), self::memberInboxes($group));
+        self::deliver($group, GroupActivityBuilder::announce($group, $activity), [...self::memberInboxes($group), ...$extra]);
+    }
+
+    public static function relay(Group $group, array $activity, Profile $sender, ?Profile $recipient = null): void
+    {
+        self::safely(function () use ($group, $activity, $sender, $recipient) {
+            if (! self::sharesContent($group)) {
+                return;
+            }
+
+            $inboxes = self::memberInboxes($group);
+
+            if ($recipient && $recipient->domain !== null && $recipient->status === null) {
+                $inboxes[] = $recipient->sharedInbox ?: $recipient->inbox_url;
+            }
+
+            $origin = strtolower((string) $sender->domain);
+            $inboxes = array_values(array_filter(
+                $inboxes,
+                fn ($inbox) => is_string($inbox) && strtolower((string) parse_url($inbox, PHP_URL_HOST)) !== $origin
+            ));
+
+            self::deliver($group, GroupActivityBuilder::announce($group, $activity), $inboxes);
+        });
     }
 
     public static function answerFollow(Group $group, Profile $follower, string $type, array $follow): void
@@ -308,7 +384,8 @@ class GroupFederationService
                 return;
             }
 
-            self::announce($group, GroupActivityBuilder::create(GroupActivityBuilder::note($group, $comment->fresh() ?? $comment, $author)));
+            $note = GroupActivityBuilder::note($group, $comment->fresh() ?? $comment, $author);
+            self::announce($group, GroupActivityBuilder::create($note), self::outsiders($group, $note));
         });
     }
 
@@ -319,18 +396,19 @@ class GroupFederationService
                 return;
             }
 
-            self::announce($group, GroupActivityBuilder::update(GroupActivityBuilder::note($group, $comment->fresh() ?? $comment, $author)));
+            $note = GroupActivityBuilder::note($group, $comment->fresh() ?? $comment, $author);
+            self::announce($group, GroupActivityBuilder::update($note), self::outsiders($group, $note));
         });
     }
 
-    public static function postDeleted(Group $group, int $postId, int $actorId): void
+    public static function postDeleted(Group $group, GroupPost $post, int $actorId): void
     {
-        self::deleted($group, GroupActivityBuilder::postUrl($group, $postId), $actorId);
+        self::deleted($group, GroupActivityBuilder::postObjectId($group, $post), $actorId);
     }
 
-    public static function commentDeleted(Group $group, int $commentId, int $actorId): void
+    public static function commentDeleted(Group $group, GroupComment $comment, int $actorId): void
     {
-        self::deleted($group, GroupActivityBuilder::commentUrl($group, $commentId), $actorId);
+        self::deleted($group, GroupActivityBuilder::commentObjectId($group, $comment), $actorId);
     }
 
     public static function liked(Group $group, GroupLike $like): void
@@ -387,9 +465,40 @@ class GroupFederationService
 
     protected static function likedObject(Group $group, GroupLike $like): string
     {
-        return $like->comment_id
-            ? GroupActivityBuilder::commentUrl($group, $like->comment_id)
+        if ($like->comment_id) {
+            $comment = GroupComment::query()->where('group_id', $group->id)->find($like->comment_id);
+
+            return $comment
+                ? GroupActivityBuilder::commentObjectId($group, $comment)
+                : GroupActivityBuilder::commentUrl($group, $like->comment_id);
+        }
+
+        $post = GroupPost::query()->where('group_id', $group->id)->find($like->status_id);
+
+        return $post
+            ? GroupActivityBuilder::postObjectId($group, $post)
             : GroupActivityBuilder::postUrl($group, (int) $like->status_id);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected static function outsiders(Group $group, array $object): array
+    {
+        $urls = array_values(array_filter((array) ($object['cc'] ?? []), fn ($url) => is_string($url) && $url !== GroupActivityBuilder::groupUrl($group)));
+
+        if ($urls === []) {
+            return [];
+        }
+
+        return Profile::query()->whereIn('remote_url', $urls)
+            ->whereNotNull('domain')
+            ->whereNull('status')
+            ->get(['id', 'sharedInbox', 'inbox_url'])
+            ->map(fn (Profile $profile) => $profile->sharedInbox ?: $profile->inbox_url)
+            ->filter()
+            ->values()
+            ->all();
     }
 
     protected static function localAuthor(?int $profileId): ?Profile

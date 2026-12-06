@@ -1,0 +1,940 @@
+<?php
+
+namespace App\Federation\Handlers;
+
+use App\Federation\ActivityBuilders\GroupActivityBuilder;
+use App\Jobs\GroupsPipeline\NewPostPipeline;
+use App\Models\Group;
+use App\Models\GroupComment;
+use App\Models\GroupLike;
+use App\Models\GroupMedia;
+use App\Models\GroupPost;
+use App\Models\GroupPostHashtag;
+use App\Models\Profile;
+use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupContentService;
+use App\Services\Groups\GroupEditService;
+use App\Services\Groups\GroupFederationService;
+use App\Services\Groups\GroupFeedService;
+use App\Services\Groups\GroupMediaService;
+use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupRemoteMediaService;
+use App\Services\GroupService;
+use App\Util\ActivityPub\Helpers;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
+use Throwable;
+
+class GroupContentHandler
+{
+    const OBJECT_TYPES = ['Page', 'Note', 'Article'];
+
+    const TITLED_TYPES = ['Page', 'Article'];
+
+    const VOTES = ['Like', 'Dislike'];
+
+    const PUBLIC_ADDRESSES = [GroupActivityBuilder::PUBLIC, 'as:Public', 'Public'];
+
+    const POST_LENGTH = 20000;
+
+    const COMMENT_LENGTH = 5000;
+
+    const SPOILER_LENGTH = 140;
+
+    const MAX_IMAGES = 10;
+
+    const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'];
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{action: string, group: Group, post?: GroupPost|null, comment?: GroupComment|null, like?: GroupLike|null, mention?: bool, vote?: string}|null
+     */
+    public static function route(array $payload): ?array
+    {
+        if (! GroupFederationService::enabled()) {
+            return null;
+        }
+
+        $object = $payload['object'] ?? null;
+
+        return match ((string) ($payload['type'] ?? '')) {
+            'Create' => self::routeCreate($payload),
+            'Update' => self::routeExisting('update', $object),
+            'Delete' => self::routeExisting('delete', $object),
+            'Like', 'Dislike' => self::routeVote((string) $payload['type'], $object),
+            'Undo' => self::routeUndo($object),
+            default => null,
+        };
+    }
+
+    /**
+     * @param  array{action: string, group: Group, post?: GroupPost|null, comment?: GroupComment|null, like?: GroupLike|null, mention?: bool, vote?: string}  $route
+     * @param  array<string, mixed>  $payload
+     */
+    public static function handle(array $route, array $payload): bool
+    {
+        $consumed = ! ($route['mention'] ?? false);
+        $actor = self::actor($payload);
+
+        if (! $actor || $route['action'] === 'duplicate') {
+            return $consumed;
+        }
+
+        $group = $route['group'];
+        $post = $route['post'] ?? null;
+        $comment = $route['comment'] ?? null;
+
+        if ($route['action'] === 'post') {
+            self::createPost($group, $actor, $payload, (bool) ($route['mention'] ?? false));
+
+            return $consumed;
+        }
+
+        if (! $post) {
+            return $consumed;
+        }
+
+        $vote = ($route['vote'] ?? 'Like') === 'Like';
+
+        switch ($route['action']) {
+            case 'comment':
+                self::createComment($group, $post, $comment, $actor, $payload);
+                break;
+            case 'update':
+                $comment ? self::updateComment($group, $comment, $actor, $payload) : self::updatePost($group, $post, $actor, $payload);
+                break;
+            case 'delete':
+                $comment ? self::deleteComment($group, $comment, $actor, $payload) : self::deletePost($group, $post, $actor, $payload);
+                break;
+            case 'like':
+                if ($vote) {
+                    self::like($group, $post, $comment, $actor, $payload);
+                }
+                break;
+            case 'unlike':
+                if ($vote) {
+                    self::unlike($group, $post, $comment, $actor, $payload);
+                }
+                break;
+        }
+
+        return $consumed;
+    }
+
+    public static function known(mixed $id): bool
+    {
+        $id = self::id($id);
+
+        if ($id === null || ! GroupFederationService::enabled()) {
+            return false;
+        }
+
+        return GroupPost::query()->where('remote_url', $id)->exists()
+            || GroupComment::query()->where('remote_url', $id)->exists();
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected static function routeCreate(array $payload): ?array
+    {
+        $object = $payload['object'] ?? null;
+
+        if (! is_array($object) || ! in_array($object['type'] ?? null, self::OBJECT_TYPES, true) || self::id($object) === null) {
+            return null;
+        }
+
+        if ($existing = self::existing((string) self::id($object))) {
+            return ['action' => 'duplicate', ...$existing, 'mention' => self::viaMention($existing)];
+        }
+
+        $reply = self::id($object['inReplyTo'] ?? null);
+
+        if ($reply !== null) {
+            $target = self::find($reply);
+
+            if (! $target) {
+                return null;
+            }
+
+            return [
+                'action' => 'comment',
+                'group' => $target['group'],
+                'post' => $target['post'],
+                'comment' => $target['comment'],
+                'mention' => false,
+            ];
+        }
+
+        if ($group = self::firstGroup(self::addresses($payload, ['audience', 'target', 'to']))) {
+            return ['action' => 'post', 'group' => $group, 'mention' => false];
+        }
+
+        if ($group = self::firstGroup([...self::addresses($payload, ['cc']), ...self::mentions($object)])) {
+            return ['action' => 'post', 'group' => $group, 'mention' => true];
+        }
+
+        return null;
+    }
+
+    protected static function routeExisting(string $action, mixed $object): ?array
+    {
+        $id = self::id($object);
+        $existing = $id !== null ? self::existing($id) : null;
+
+        return $existing ? ['action' => $action, ...$existing, 'mention' => self::viaMention($existing)] : null;
+    }
+
+    protected static function routeVote(string $type, mixed $object): ?array
+    {
+        $id = self::id($object);
+        $target = $id !== null ? self::find($id) : null;
+
+        return $target ? ['action' => 'like', ...$target, 'vote' => $type] : null;
+    }
+
+    protected static function routeUndo(mixed $object): ?array
+    {
+        if (is_array($object) && in_array($object['type'] ?? null, self::VOTES, true)) {
+            $id = self::id($object['object'] ?? null);
+            $target = $id !== null ? self::find($id) : null;
+
+            return $target ? ['action' => 'unlike', ...$target, 'vote' => (string) $object['type']] : null;
+        }
+
+        if (! is_string($object) || $object === '') {
+            return null;
+        }
+
+        $like = GroupLike::query()->where('activity_id', $object)->first();
+
+        if (! $like) {
+            return null;
+        }
+
+        $target = $like->comment_id
+            ? self::located(null, GroupComment::query()->find($like->comment_id))
+            : self::located(GroupPost::query()->find($like->status_id), null);
+
+        return $target ? ['action' => 'unlike', ...$target, 'like' => $like, 'vote' => 'Like'] : null;
+    }
+
+    /**
+     * @return array{group: Group, post: GroupPost, comment: GroupComment|null}|null
+     */
+    protected static function find(string $id): ?array
+    {
+        $prefix = rtrim((string) config('app.url'), '/').'/groups/';
+
+        if (str_starts_with($id, $prefix) && preg_match('~^(\d+)/(p|c)/(\d+)$~', substr($id, strlen($prefix)), $match)) {
+            return $match[2] === 'p'
+                ? self::located(GroupPost::query()->where('group_id', $match[1])->find($match[3]), null)
+                : self::located(null, GroupComment::query()->where('group_id', $match[1])->find($match[3]));
+        }
+
+        return self::existing($id);
+    }
+
+    /**
+     * @return array{group: Group, post: GroupPost, comment: GroupComment|null}|null
+     */
+    protected static function existing(string $id): ?array
+    {
+        $post = GroupPost::query()->where('remote_url', $id)->first();
+
+        if ($post) {
+            return self::located($post, null);
+        }
+
+        return self::located(null, GroupComment::query()->where('remote_url', $id)->first());
+    }
+
+    /**
+     * @return array{group: Group, post: GroupPost, comment: GroupComment|null}|null
+     */
+    protected static function located(?GroupPost $post, ?GroupComment $comment): ?array
+    {
+        if ($comment) {
+            $post = GroupPost::query()->where('group_id', $comment->group_id)->find($comment->status_id);
+        }
+
+        if (! $post) {
+            return null;
+        }
+
+        $group = Group::query()->where('local', true)->find($post->group_id);
+
+        return $group ? ['group' => $group, 'post' => $post, 'comment' => $comment] : null;
+    }
+
+    /**
+     * @param  array{post: GroupPost, comment: GroupComment|null}  $target
+     */
+    protected static function viaMention(array $target): bool
+    {
+        if ($target['comment'] !== null) {
+            return false;
+        }
+
+        return (self::metadata($target['post'])['via'] ?? null) === 'mention';
+    }
+
+    protected static function createPost(Group $group, Profile $actor, array $payload, bool $mention): void
+    {
+        $object = $payload['object'];
+
+        if (
+            ! self::authoredBy($object, $actor)
+            || ! self::hostedBy(self::id($object), $actor)
+            || ! self::isPublic($payload)
+            || ! GroupFederationService::allows($group, $actor, 'post')
+        ) {
+            return;
+        }
+
+        $content = self::content($object, self::POST_LENGTH);
+
+        if ($content['text'] === '' && ! $content['images'] && $content['title'] === null && $content['link'] === null) {
+            return;
+        }
+
+        $post = new GroupPost;
+        $post->group_id = $group->id;
+        $post->profile_id = $actor->id;
+        $post->remote_url = (string) self::id($object);
+        $post->title = $content['title'];
+        $post->caption = e($content['text']);
+        $post->type = $content['images'] ? 'photo' : 'text';
+        $post->visibility = 'public';
+        $post->is_nsfw = (int) $content['sensitive'];
+        $post->cw_summary = $content['spoiler'];
+        $post->comments_disabled = (int) (($object['commentsEnabled'] ?? true) === false);
+        $post->metadata = self::encodeMetadata([
+            'via' => $mention ? 'mention' : 'audience',
+            'url' => $content['url'],
+            'link' => $content['link'],
+        ]);
+        $post->created_at = $content['published'];
+
+        try {
+            $post->save();
+        } catch (QueryException) {
+            return;
+        }
+
+        GroupRemoteMediaService::attach($group, $post, $content['images']);
+        NewPostPipeline::dispatchSync($post);
+        GroupFeedService::add($group->id, $post->id);
+        GroupApiService::touch($group);
+
+        GroupService::log(
+            (string) $group->id,
+            (string) $actor->id,
+            'group:status:created',
+            ['type' => $post->type, 'status_id' => $post->id],
+            GroupPost::class,
+            (string) $post->id
+        );
+
+        GroupFederationService::relay($group, $payload, $actor);
+    }
+
+    protected static function createComment(Group $group, GroupPost $post, ?GroupComment $parent, Profile $actor, array $payload): void
+    {
+        $object = $payload['object'];
+
+        if (
+            ! self::authoredBy($object, $actor)
+            || ! self::hostedBy(self::id($object), $actor)
+            || ! self::isPublic($payload)
+            || $post->comments_disabled
+            || ! GroupFederationService::allows($group, $actor, 'comment')
+        ) {
+            return;
+        }
+
+        if ($parent && $parent->in_reply_to_id) {
+            $parent = GroupComment::query()->where('group_id', $group->id)->find($parent->in_reply_to_id) ?? $parent;
+        }
+
+        $content = self::content($object, self::COMMENT_LENGTH);
+        $images = array_slice($content['images'], 0, 1);
+
+        if ($content['text'] === '' && ! $images) {
+            return;
+        }
+
+        $comment = new GroupComment;
+        $comment->group_id = $group->id;
+        $comment->profile_id = $actor->id;
+        $comment->status_id = $post->id;
+        $comment->in_reply_to_id = $parent?->id;
+        $comment->remote_url = (string) self::id($object);
+        $comment->caption = e($content['text']);
+        $comment->visibility = 'public';
+        $comment->type = $images ? 'photo' : 'text';
+        $comment->is_nsfw = (int) $content['sensitive'];
+        $comment->cw_summary = $content['spoiler'];
+        $comment->local = 0;
+        $comment->created_at = $content['published'];
+
+        try {
+            $comment->save();
+        } catch (QueryException) {
+            return;
+        }
+
+        if ($images) {
+            $ids = GroupRemoteMediaService::attach($group, $comment, $images);
+            $comment->media_ids = (string) json_encode(array_map('strval', $ids));
+            $comment->saveQuietly();
+        }
+
+        GroupContentService::recount($group, $post, $parent);
+
+        if ($parent) {
+            self::notify((int) $parent->profile_id, $actor, 'group:reply', (int) $comment->id, GroupComment::class);
+        }
+
+        if (! $parent || (int) $parent->profile_id !== (int) $post->profile_id) {
+            self::notify((int) $post->profile_id, $actor, 'group:comment', (int) $comment->id, GroupComment::class);
+        }
+
+        GroupService::log(
+            (string) $group->id,
+            (string) $actor->id,
+            'group:comment:created',
+            ['type' => 'group:post:comment', 'status_id' => $comment->id],
+            GroupComment::class,
+            (string) $comment->id
+        );
+
+        GroupFederationService::relay($group, $payload, $actor, self::outsider($group, (int) $post->profile_id));
+    }
+
+    protected static function updatePost(Group $group, GroupPost $post, Profile $actor, array $payload): void
+    {
+        $object = $payload['object'] ?? null;
+
+        if (! is_array($object) || (int) $post->profile_id !== (int) $actor->id || ! self::authoredBy($object, $actor)) {
+            return;
+        }
+
+        $content = self::content($object, self::POST_LENGTH);
+        $before = GroupEditService::snapshot($post);
+        $metadata = self::metadata($post);
+        $metadata['url'] = $content['url'];
+        $metadata['link'] = $content['link'];
+
+        $post->title = $content['title'];
+        $post->caption = e($content['text']);
+        $post->is_nsfw = (int) $content['sensitive'];
+        $post->cw_summary = $content['spoiler'];
+        $post->comments_disabled = (int) (($object['commentsEnabled'] ?? ! $post->comments_disabled) === false);
+        $post->metadata = self::encodeMetadata($metadata);
+
+        $media = self::replaceMedia($group, $post, $content['images']);
+        $post->type = $media ? 'photo' : 'text';
+        $post->edited_at = Carbon::now();
+        $post->save();
+
+        GroupMediaService::del($post->id);
+        GroupPostHashtag::whereGroupId($group->id)->whereStatusId($post->id)->delete();
+        NewPostPipeline::dispatchSync($post);
+        GroupApiService::forgetPost($group->id, $post->id);
+        GroupApiService::del($group->id);
+
+        $after = GroupEditService::snapshot($post);
+
+        if (self::differs($before, $after) && GroupEditService::count(GroupEditService::POST, $post->id) < GroupEditService::LIMIT) {
+            GroupEditService::record(GroupEditService::POST, $post, $before, $after);
+        }
+
+        GroupService::log((string) $group->id, (string) $actor->id, 'group:status:edited', ['status_id' => $post->id], GroupPost::class, (string) $post->id);
+        GroupFederationService::relay($group, $payload, $actor);
+    }
+
+    protected static function updateComment(Group $group, GroupComment $comment, Profile $actor, array $payload): void
+    {
+        $object = $payload['object'] ?? null;
+
+        if (! is_array($object) || (int) $comment->profile_id !== (int) $actor->id || ! self::authoredBy($object, $actor)) {
+            return;
+        }
+
+        $content = self::content($object, self::COMMENT_LENGTH);
+        $before = GroupEditService::snapshot($comment);
+
+        $comment->caption = e($content['text']);
+        $comment->is_nsfw = (int) $content['sensitive'];
+        $comment->cw_summary = $content['spoiler'];
+
+        $media = self::replaceMedia($group, $comment, array_slice($content['images'], 0, 1));
+        $comment->type = $media ? 'photo' : 'text';
+        $comment->media_ids = $media ? (string) json_encode(array_map('strval', $media)) : null;
+        $comment->edited_at = Carbon::now();
+        $comment->save();
+
+        GroupMediaService::delComment((int) $comment->id);
+        GroupApiService::forgetPost($group->id, $comment->status_id);
+
+        $after = GroupEditService::snapshot($comment);
+
+        if (self::differs($before, $after) && GroupEditService::count(GroupEditService::COMMENT, $comment->id) < GroupEditService::LIMIT) {
+            GroupEditService::record(GroupEditService::COMMENT, $comment, $before, $after);
+        }
+
+        GroupService::log((string) $group->id, (string) $actor->id, 'group:comment:edited', ['status_id' => $comment->id], GroupComment::class, (string) $comment->id);
+        GroupFederationService::relay($group, $payload, $actor);
+    }
+
+    protected static function deletePost(Group $group, GroupPost $post, Profile $actor, array $payload): void
+    {
+        if ((int) $post->profile_id !== (int) $actor->id) {
+            return;
+        }
+
+        GroupContentService::deletePost($group, $post, $actor->id);
+        GroupFederationService::relay($group, $payload, $actor);
+    }
+
+    protected static function deleteComment(Group $group, GroupComment $comment, Profile $actor, array $payload): void
+    {
+        if ((int) $comment->profile_id !== (int) $actor->id) {
+            return;
+        }
+
+        $post = GroupPost::query()->find($comment->status_id);
+
+        GroupContentService::deleteComment($group, $comment, $actor->id);
+        GroupFederationService::relay($group, $payload, $actor, $post ? self::outsider($group, (int) $post->profile_id) : null);
+    }
+
+    protected static function like(Group $group, GroupPost $post, ?GroupComment $comment, Profile $actor, array $payload): void
+    {
+        if (! GroupFederationService::allows($group, $actor, 'like')) {
+            return;
+        }
+
+        $like = GroupLike::query()->firstOrCreate(
+            [
+                'group_id' => $group->id,
+                'profile_id' => $actor->id,
+                ...($comment ? ['comment_id' => $comment->id] : ['status_id' => $post->id]),
+            ],
+            [
+                'local' => false,
+                'activity_id' => is_string($payload['id'] ?? null) ? $payload['id'] : null,
+            ]
+        );
+
+        if (! $like->wasRecentlyCreated) {
+            return;
+        }
+
+        if ($comment) {
+            GroupComment::query()->whereKey($comment->id)->increment('likes_count');
+            GroupService::log((string) $group->id, (string) $actor->id, 'group:comment:like', null, GroupLike::class, (string) $like->id);
+        } else {
+            GroupPost::query()->whereKey($post->id)->increment('likes_count');
+            self::notify((int) $post->profile_id, $actor, 'group:like', (int) $post->id, GroupPost::class);
+            GroupService::log((string) $group->id, (string) $actor->id, 'group:like', null, GroupLike::class, (string) $like->id);
+        }
+
+        GroupApiService::forgetPost($group->id, $post->id);
+        GroupFederationService::relay($group, $payload, $actor, self::outsider($group, (int) ($comment ?? $post)->profile_id));
+    }
+
+    protected static function unlike(Group $group, GroupPost $post, ?GroupComment $comment, Profile $actor, array $payload): void
+    {
+        $likes = GroupLike::query()
+            ->where('group_id', $group->id)
+            ->where('profile_id', $actor->id)
+            ->when($comment, fn ($query) => $query->where('comment_id', $comment?->id), fn ($query) => $query->where('status_id', $post->id)->whereNull('comment_id'))
+            ->get();
+
+        if ($likes->isEmpty() || ! GroupLike::query()->whereKey($likes->modelKeys())->delete()) {
+            return;
+        }
+
+        if ($comment) {
+            GroupComment::query()->whereKey($comment->id)->where('likes_count', '>', 0)->decrement('likes_count');
+        } else {
+            GroupPost::query()->whereKey($post->id)->where('likes_count', '>', 0)->decrement('likes_count');
+            GroupNotificationService::forget('group:like', (int) $post->id, GroupPost::class, $actor->id);
+        }
+
+        GroupApiService::forgetPost($group->id, $post->id);
+        GroupFederationService::relay($group, $payload, $actor, self::outsider($group, (int) ($comment ?? $post)->profile_id));
+    }
+
+    /**
+     * @param  list<array{url: string, mime: string|null, name: string|null, width: int|null, height: int|null, blurhash: string|null}>  $images
+     * @return list<int>
+     */
+    protected static function replaceMedia(Group $group, GroupPost|GroupComment $item, array $images): array
+    {
+        $current = GroupMedia::query()
+            ->where('status_id', $item->id)
+            ->where('is_comment', $item instanceof GroupComment)
+            ->orderBy('order')
+            ->get();
+
+        if ($current->pluck('url')->values()->all() === array_column($images, 'url')) {
+            foreach ($current->values() as $index => $media) {
+                /** @var GroupMedia $media */
+                $media->cw_summary = $images[$index]['name'] ?? null;
+                $media->save();
+            }
+
+            return array_map('intval', $current->modelKeys());
+        }
+
+        $current->each(fn (GroupMedia $media) => GroupContentService::deleteMedia($media));
+
+        return GroupRemoteMediaService::attach($group, $item, $images);
+    }
+
+    /**
+     * @return array{title: string|null, text: string, images: list<array{url: string, mime: string|null, name: string|null, width: int|null, height: int|null, blurhash: string|null}>, link: array{url: string, image: string|null}|null, sensitive: bool, spoiler: string|null, url: string|null, published: Carbon}
+     */
+    public static function content(array $object, int $length): array
+    {
+        $html = is_string($object['content'] ?? null) ? $object['content'] : '';
+        $text = self::text($html);
+
+        if ($text === '' && is_array($object['source'] ?? null) && is_string($object['source']['content'] ?? null)) {
+            $text = trim($object['source']['content']);
+        }
+
+        $title = null;
+
+        if (in_array($object['type'] ?? null, self::TITLED_TYPES, true) && is_string($object['name'] ?? null)) {
+            $title = trim((string) preg_replace('/\s+/u', ' ', strip_tags($object['name'])));
+            $title = $title !== '' ? mb_substr($title, 0, GroupActivityBuilder::TITLE_LENGTH) : null;
+        }
+
+        $images = [];
+        $link = null;
+        $attachments = $object['attachment'] ?? [];
+        $attachments = is_array($attachments) && array_is_list($attachments) ? $attachments : [$attachments];
+
+        foreach ($attachments as $attachment) {
+            if (! is_array($attachment)) {
+                continue;
+            }
+
+            $type = (string) ($attachment['type'] ?? '');
+            $url = self::url($attachment['url'] ?? $attachment['href'] ?? null);
+            $mime = is_string($attachment['mediaType'] ?? null) ? strtolower($attachment['mediaType']) : null;
+
+            if ($url === null) {
+                continue;
+            }
+
+            if (self::isImage($type, $mime, $url)) {
+                if (count($images) < self::MAX_IMAGES) {
+                    $images[] = [
+                        'url' => $url,
+                        'mime' => $mime && str_starts_with($mime, 'image/') ? $mime : null,
+                        'name' => self::alt($attachment['name'] ?? $attachment['summary'] ?? null),
+                        'width' => is_numeric($attachment['width'] ?? null) ? (int) $attachment['width'] : null,
+                        'height' => is_numeric($attachment['height'] ?? null) ? (int) $attachment['height'] : null,
+                        'blurhash' => is_string($attachment['blurhash'] ?? null) ? mb_substr($attachment['blurhash'], 0, 100) : null,
+                    ];
+                }
+
+                continue;
+            }
+
+            if ($type === 'Link' && $link === null) {
+                $link = ['url' => $url, 'image' => null];
+            }
+        }
+
+        if ($link !== null) {
+            $image = $object['image'] ?? null;
+            $link['image'] = self::url(is_array($image) ? ($image['url'] ?? null) : $image);
+        }
+
+        $spoiler = is_string($object['summary'] ?? null) ? trim(strip_tags($object['summary'])) : '';
+        $published = null;
+
+        try {
+            $published = is_string($object['published'] ?? null) ? Carbon::parse($object['published']) : null;
+        } catch (Throwable) {
+            $published = null;
+        }
+
+        return [
+            'title' => $title,
+            'text' => mb_substr($text, 0, $length),
+            'images' => $images,
+            'link' => $link,
+            'sensitive' => (bool) ($object['sensitive'] ?? false) || $spoiler !== '',
+            'spoiler' => $spoiler !== '' ? mb_substr($spoiler, 0, self::SPOILER_LENGTH) : null,
+            'url' => self::url($object['url'] ?? null),
+            'published' => $published && $published->isPast() ? $published : Carbon::now(),
+        ];
+    }
+
+    public static function text(string $html): string
+    {
+        if (trim($html) === '') {
+            return '';
+        }
+
+        $html = (string) preg_replace_callback(
+            '~<a\b[^>]*\bhref\s*=\s*(["\'])(.*?)\1[^>]*>(.*?)</a>~is',
+            function (array $match) {
+                $href = html_entity_decode($match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $label = trim(html_entity_decode(strip_tags($match[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+                if ($label === '' || $label === $href || str_starts_with($label, '@') || str_starts_with($label, '#') || ! preg_match('~^https?://~i', $href)) {
+                    return $match[3];
+                }
+
+                $stem = (string) preg_replace('~[/…]+$~u', '', $label);
+
+                if ($stem !== '' && preg_match('~^(https?://)?(www\.)?'.preg_quote($stem, '~').'~iu', $href)) {
+                    return e($href);
+                }
+
+                return $match[3].' ('.e($href).')';
+            },
+            $html
+        );
+
+        $html = (string) preg_replace('~<br\s*/?>~i', "\n", $html);
+        $html = (string) preg_replace('~</li>~i', "\n", $html);
+        $html = (string) preg_replace('~</(p|div|ul|ol|h[1-6]|blockquote|pre)>~i', "\n\n", $html);
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $lines = array_map(fn ($line) => rtrim($line), preg_split('/\R/u', $text) ?: []);
+
+        return trim((string) preg_replace("/\n{3,}/", "\n\n", implode("\n", $lines)));
+    }
+
+    protected static function isImage(string $type, ?string $mime, string $url): bool
+    {
+        if ($mime !== null && ! str_starts_with($mime, 'image/')) {
+            return false;
+        }
+
+        if (in_array($type, ['Image', 'Document'], true)) {
+            return $type === 'Image' || $mime !== null;
+        }
+
+        if ($type !== 'Link') {
+            return false;
+        }
+
+        if ($mime !== null) {
+            return true;
+        }
+
+        $extension = strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
+
+        return in_array($extension, self::IMAGE_EXTENSIONS, true);
+    }
+
+    protected static function alt(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $text = trim(strip_tags($value));
+
+        return $text !== '' ? mb_substr($text, 0, (int) config_cache('pixelfed.max_altext_length')) : null;
+    }
+
+    protected static function url(mixed $value): ?string
+    {
+        if (is_array($value)) {
+            $value = array_is_list($value) ? ($value[0] ?? null) : $value;
+            $value = is_array($value) ? ($value['href'] ?? $value['url'] ?? null) : $value;
+        }
+
+        if (! is_string($value) || ! preg_match('~^https?://~i', $value) || mb_strlen($value) > 2000) {
+            return null;
+        }
+
+        $valid = Helpers::validateUrl($value, true);
+
+        return is_string($valid) ? $valid : null;
+    }
+
+    public static function id(mixed $value): ?string
+    {
+        if (is_array($value)) {
+            $value = $value['id'] ?? null;
+        }
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<int, string>  $keys
+     * @return array<int, mixed>
+     */
+    protected static function addresses(array $payload, array $keys): array
+    {
+        $object = is_array($payload['object'] ?? null) ? $payload['object'] : [];
+        $found = [];
+
+        foreach ([$payload, $object] as $source) {
+            foreach ($keys as $key) {
+                $value = $source[$key] ?? null;
+
+                if ($value === null) {
+                    continue;
+                }
+
+                $values = is_array($value) && array_is_list($value) ? $value : [$value];
+
+                foreach ($values as $item) {
+                    $found[] = $item;
+
+                    if (is_array($item) && isset($item['attributedTo'])) {
+                        $found[] = $item['attributedTo'];
+                    }
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    protected static function mentions(array $object): array
+    {
+        $tags = $object['tag'] ?? [];
+        $tags = is_array($tags) && array_is_list($tags) ? $tags : [$tags];
+
+        return collect($tags)
+            ->filter(fn ($tag) => is_array($tag) && ($tag['type'] ?? null) === 'Mention')
+            ->map(fn ($tag) => $tag['href'] ?? null)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<int, mixed>  $candidates
+     */
+    protected static function firstGroup(array $candidates): ?Group
+    {
+        foreach ($candidates as $candidate) {
+            if ($group = GroupInboxHandler::localGroup($candidate)) {
+                return $group;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected static function isPublic(array $payload): bool
+    {
+        foreach (self::addresses($payload, ['to', 'cc']) as $address) {
+            if (in_array(self::id($address), self::PUBLIC_ADDRESSES, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected static function authoredBy(mixed $object, Profile $actor): bool
+    {
+        if (! is_array($object)) {
+            return false;
+        }
+
+        $author = $object['attributedTo'] ?? null;
+
+        if (is_array($author) && array_is_list($author)) {
+            $author = $author[0] ?? null;
+        }
+
+        return self::id($author) === $actor->remote_url;
+    }
+
+    protected static function hostedBy(?string $id, Profile $actor): bool
+    {
+        if ($id === null || ! str_starts_with(strtolower($id), 'https://') || ! is_string($actor->remote_url)) {
+            return false;
+        }
+
+        $host = parse_url($id, PHP_URL_HOST);
+
+        return is_string($host) && $host !== '' && strtolower($host) === strtolower((string) parse_url($actor->remote_url, PHP_URL_HOST));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected static function actor(array $payload): ?Profile
+    {
+        $url = self::id($payload['actor'] ?? null);
+
+        if ($url === null) {
+            return null;
+        }
+
+        $actor = Helpers::profileFetch($url);
+
+        return $actor && $actor->domain !== null && $actor->status === null ? $actor : null;
+    }
+
+    protected static function outsider(Group $group, int $profileId): ?Profile
+    {
+        $profile = Profile::query()->whereNotNull('domain')->whereNull('status')->find($profileId);
+
+        if (! $profile || GroupService::isMember($group->id, $profile->id)) {
+            return null;
+        }
+
+        return $profile;
+    }
+
+    protected static function notify(int $recipient, Profile $actor, string $type, int $itemId, string $itemType): void
+    {
+        if (Profile::query()->whereKey($recipient)->whereNull('domain')->exists()) {
+            GroupNotificationService::notify($recipient, $actor->id, $type, $itemId, $itemType);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     */
+    protected static function differs(array $before, array $after): bool
+    {
+        return $before !== $after;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function metadata(GroupPost $post): array
+    {
+        $metadata = is_string($post->metadata) ? json_decode($post->metadata, true) : $post->metadata;
+
+        return is_array($metadata) ? $metadata : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    protected static function encodeMetadata(array $metadata): ?string
+    {
+        $metadata = array_filter($metadata, fn ($value) => $value !== null);
+
+        return $metadata ? (string) json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null;
+    }
+}

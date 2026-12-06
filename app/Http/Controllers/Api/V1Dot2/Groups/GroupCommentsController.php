@@ -247,6 +247,7 @@ class GroupCommentsController extends GroupsApiController
 
         $after = [
             'caption' => $comment->caption,
+            'title' => null,
             'spoiler_text' => $comment->cw_summary,
             'is_nsfw' => $sensitive,
             'media' => $media ? [['id' => (string) $media->id, 'description' => $alt !== '' ? $alt : null]] : [],
@@ -294,7 +295,7 @@ class GroupCommentsController extends GroupsApiController
         );
 
         GroupContentService::deleteComment($group, $comment, (int) $user->profile_id);
-        GroupFederationService::commentDeleted($group, (int) $comment->id, (int) $user->profile_id);
+        GroupFederationService::commentDeleted($group, $comment, (int) $user->profile_id);
 
         return response()->json(['id' => (string) $comment->id, 'deleted' => true]);
     }

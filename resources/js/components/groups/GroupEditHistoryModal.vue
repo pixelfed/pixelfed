@@ -97,8 +97,14 @@ function described(version: GroupRevision): number {
             <span class="min-w-0">{{ warning(version) }}</span>
           </p>
 
+          <p
+            v-if="version.title"
+            class="font-display text-[17px] leading-[1.25] font-bold tracking-[-0.02em] break-words"
+          >
+            {{ version.title }}
+          </p>
           <RichText v-if="version.content_text" :text="version.content_text" class="leading-[1.45] break-words" />
-          <p v-else class="text-mute">No text</p>
+          <p v-else-if="!version.title" class="text-mute">No text</p>
 
           <p v-if="version.media.length" class="flex items-center gap-1.5 text-small text-mute">
             <AppIcon name="images-outline" :size="16" />

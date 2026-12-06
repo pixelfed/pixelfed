@@ -29,6 +29,8 @@ class InboxWorker implements ShouldQueue
 
     protected $payload;
 
+    protected string $inboxPath = '/f/inbox';
+
     public $timeout = 300;
 
     // One attempt plus the retries in RetriesWhenActorUnavailable. Exceptions
@@ -42,10 +44,14 @@ class InboxWorker implements ShouldQueue
      *
      * @return void
      */
-    public function __construct($headers, $payload)
+    public function __construct($headers, $payload, ?string $inboxPath = null)
     {
         $this->headers = $headers;
         $this->payload = $payload;
+
+        if ($inboxPath) {
+            $this->inboxPath = $inboxPath;
+        }
     }
 
     /**
@@ -166,8 +172,7 @@ class InboxWorker implements ShouldQueue
         if (! $key) {
             return false;
         }
-        $inboxPath = '/f/inbox';
-        $verified = HttpSignature::verifyRequest($key, $signature, $headers, 'post', $inboxPath, $body, [
+        $verified = HttpSignature::verifyRequest($key, $signature, $headers, 'post', $this->inboxPath, $body, [
             'max_age' => 86400,
             'skew' => 86400,
             'check_expires' => false,

@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  * @property string $item_type
  * @property int $item_id
  * @property string|null $caption
+ * @property string|null $title
  * @property string|null $spoiler_text
  * @property bool $is_nsfw
  * @property array<int, array{id: string, description: string|null}>|null $media

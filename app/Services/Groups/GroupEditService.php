@@ -18,7 +18,7 @@ class GroupEditService
     public const int LIMIT = 10;
 
     /**
-     * @return array{caption: string|null, spoiler_text: string|null, is_nsfw: bool, media: list<array{id: string, description: string|null}>}
+     * @return array{caption: string|null, title: string|null, spoiler_text: string|null, is_nsfw: bool, media: list<array{id: string, description: string|null}>}
      */
     public static function snapshot(GroupPost|GroupComment $item): array
     {
@@ -35,6 +35,7 @@ class GroupEditService
 
         return [
             'caption' => $item->caption,
+            'title' => $item instanceof GroupPost ? $item->title : null,
             'spoiler_text' => $item->cw_summary,
             'is_nsfw' => (bool) $item->is_nsfw,
             'media' => $media,
@@ -47,8 +48,8 @@ class GroupEditService
     }
 
     /**
-     * @param  array{caption: string|null, spoiler_text: string|null, is_nsfw: bool, media: list<array{id: string, description: string|null}>}  $before
-     * @param  array{caption: string|null, spoiler_text: string|null, is_nsfw: bool, media: list<array{id: string, description: string|null}>}  $after
+     * @param  array{caption: string|null, title: string|null, spoiler_text: string|null, is_nsfw: bool, media: list<array{id: string, description: string|null}>}  $before
+     * @param  array{caption: string|null, title: string|null, spoiler_text: string|null, is_nsfw: bool, media: list<array{id: string, description: string|null}>}  $after
      */
     public static function record(string $type, GroupPost|GroupComment $item, array $before, array $after): void
     {
@@ -79,6 +80,7 @@ class GroupEditService
 
                 return [
                     'content_text' => GroupApiService::plain($edit->caption) ?? '',
+                    'title' => $edit->title,
                     'spoiler_text' => GroupApiService::plain($edit->spoiler_text) ?? '',
                     'sensitive' => $edit->is_nsfw,
                     'media' => collect($edit->media ?? [])
@@ -107,7 +109,7 @@ class GroupEditService
     }
 
     /**
-     * @param  array{caption: string|null, spoiler_text: string|null, is_nsfw: bool, media: list<array{id: string, description: string|null}>}  $version
+     * @param  array{caption: string|null, title: string|null, spoiler_text: string|null, is_nsfw: bool, media: list<array{id: string, description: string|null}>}  $version
      */
     protected static function store(string $type, GroupPost|GroupComment $item, array $version, ?Carbon $at): void
     {
@@ -117,6 +119,7 @@ class GroupEditService
         $edit->item_type = $type;
         $edit->item_id = $item->id;
         $edit->caption = $version['caption'];
+        $edit->title = $version['title'];
         $edit->spoiler_text = $version['spoiler_text'];
         $edit->is_nsfw = $version['is_nsfw'];
         $edit->media = $version['media'];

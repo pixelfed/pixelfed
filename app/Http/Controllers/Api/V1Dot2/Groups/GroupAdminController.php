@@ -88,6 +88,7 @@ class GroupAdminController extends GroupsApiController
             'signed_in_only' => 'sometimes|boolean',
             'hide_members' => 'sometimes|boolean',
             'media_layout' => 'sometimes|string|in:'.implode(',', GroupApiService::MEDIA_LAYOUTS),
+            'remote_posting' => 'sometimes|string|in:'.implode(',', GroupFederationService::REMOTE_POSTING),
         ]);
 
         $changed = [];
@@ -186,6 +187,11 @@ class GroupAdminController extends GroupsApiController
         if ($request->filled('media_layout') && GroupApiService::mediaLayout($group) !== $request->input('media_layout')) {
             $metadata['media_layout'] = (string) $request->input('media_layout');
             $changed[] = 'media';
+        }
+
+        if ($request->filled('remote_posting') && GroupFederationService::remotePosting($group) !== $request->input('remote_posting')) {
+            $metadata['remote_posting'] = (string) $request->input('remote_posting');
+            $changed[] = 'posting';
         }
 
         foreach (['avatar', 'header'] as $kind) {

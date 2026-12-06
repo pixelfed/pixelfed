@@ -30,6 +30,8 @@ class GroupPostsController extends GroupsApiController
 {
     const MAX_MEDIA = 4;
 
+    const TITLE_LENGTH = 200;
+
     public function index(Request $request, $id): JsonResponse
     {
         $user = $this->optionalViewer($request);
@@ -142,6 +144,7 @@ class GroupPostsController extends GroupsApiController
 
         $this->validate($request, [
             'content' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_caption_length'),
+            'title' => 'sometimes|nullable|string|max:'.self::TITLE_LENGTH,
             'media' => 'sometimes|array|max:'.self::MAX_MEDIA,
             'media.*' => 'required|image|mimes:jpeg,png|max:'.(int) config_cache('pixelfed.max_photo_size'),
             'alt' => 'sometimes|array|max:'.self::MAX_MEDIA,
@@ -149,13 +152,15 @@ class GroupPostsController extends GroupsApiController
         ]);
 
         $content = trim((string) $request->input('content', ''));
+        $title = $this->title($request->input('title'));
         $files = array_values(array_filter((array) $request->file('media', []), fn ($file) => $file instanceof UploadedFile));
 
-        abort_if($content === '' && ! $files, 422, 'Write something or add a photo.');
+        abort_if($content === '' && $title === null && ! $files, 422, 'Write something or add a photo.');
 
         $post = new GroupPost;
         $post->group_id = $group->id;
         $post->profile_id = $pid;
+        $post->title = $title;
         $post->caption = e($content);
         $post->type = $files ? 'photo' : 'text';
         $post->visibility = 'public';
@@ -204,6 +209,7 @@ class GroupPostsController extends GroupsApiController
 
         $this->validate($request, [
             'content' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_caption_length'),
+            'title' => 'sometimes|nullable|string|max:'.self::TITLE_LENGTH,
             'media_order' => 'present|nullable|string|max:400',
             'media' => 'sometimes|array|max:'.self::MAX_MEDIA,
             'media.*' => 'required|image|mimes:jpeg,png|max:'.(int) config_cache('pixelfed.max_photo_size'),
@@ -228,7 +234,9 @@ class GroupPostsController extends GroupsApiController
             }
         }
 
-        abort_if($content === '' && $tokens === [], 422, 'Write something or add a photo.');
+        $title = $request->has('title') ? $this->title($request->input('title')) : $post->title;
+
+        abort_if($content === '' && $title === null && $tokens === [], 422, 'Write something or add a photo.');
 
         $before = GroupEditService::snapshot($post);
         $caption = e($content);
@@ -238,7 +246,7 @@ class GroupPostsController extends GroupsApiController
             'description' => $describe($token, $existing->get($token)?->cw_summary),
         ], $tokens);
 
-        if ($caption === (string) $before['caption'] && $planned === $before['media']) {
+        if ($caption === (string) $before['caption'] && $title === $before['title'] && $planned === $before['media']) {
             return response()->json(GroupApiService::posts([$post], $pid)[0] ?? null);
         }
 
@@ -264,6 +272,7 @@ class GroupPostsController extends GroupsApiController
         }
 
         $post->caption = $caption;
+        $post->title = $title;
         $post->type = $tokens ? 'photo' : 'text';
         $post->edited_at = now();
         $post->save();
@@ -307,7 +316,7 @@ class GroupPostsController extends GroupsApiController
         );
 
         GroupContentService::deletePost($group, $post, (int) $user->profile_id);
-        GroupFederationService::postDeleted($group, (int) $post->id, (int) $user->profile_id);
+        GroupFederationService::postDeleted($group, $post, (int) $user->profile_id);
 
         return response()->json(['id' => (string) $post->id, 'deleted' => true]);
     }
@@ -376,6 +385,13 @@ class GroupPostsController extends GroupsApiController
             'favourited' => $liked,
             'favourites_count' => (int) GroupPost::whereKey($post->id)->value('likes_count'),
         ]);
+    }
+
+    protected function title(mixed $value): ?string
+    {
+        $text = is_string($value) ? trim((string) preg_replace('/\s+/u', ' ', strip_tags($value))) : '';
+
+        return $text !== '' ? mb_substr($text, 0, self::TITLE_LENGTH) : null;
     }
 
     protected function altText(mixed $value): ?string

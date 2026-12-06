@@ -107,6 +107,7 @@ class GroupApiService
                 'signed_in_only' => self::signedInOnly($group),
                 'members_hidden' => self::membersHidden($group),
                 'media_layout' => self::mediaLayout($group),
+                'remote_posting' => GroupFederationService::remotePosting($group),
                 'founder_id' => $group->profile_id ? (string) $group->profile_id : null,
                 'created_at' => $group->created_at?->toAtomString(),
                 'last_active_at' => $group->last_active_at?->toAtomString(),
@@ -332,11 +333,16 @@ class GroupApiService
             $liked = $pid ? GroupLike::whereProfileId($pid)->whereStatusId($id)->exists() : false;
         }
 
+        $remote = is_string($status['remote_url'] ?? null) ? $status['remote_url'] : null;
+        $origin = is_string($status['origin_url'] ?? null) && str_starts_with($status['origin_url'], 'https://') ? $status['origin_url'] : $remote;
+        $link = is_array($status['link'] ?? null) && is_string($status['link']['url'] ?? null) ? $status['link'] : null;
+
         return [
             'id' => (string) $status['id'],
             'group_id' => (string) $gid,
             'url' => $status['url'],
             'type' => $status['pf_type'],
+            'title' => is_string($status['title'] ?? null) && $status['title'] !== '' ? $status['title'] : null,
             'content_text' => self::plain($status['content_text'] ?? null) ?? '',
             'created_at' => $status['created_at'],
             'edited_at' => $status['edited_at'] ?? null,
@@ -347,6 +353,16 @@ class GroupApiService
             'favourited' => $liked,
             'reply_count' => (int) ($status['reply_count'] ?? 0),
             'comments_disabled' => (bool) ($status['comments_disabled'] ?? false),
+            'remote' => $remote !== null,
+            'origin' => $remote !== null ? [
+                'domain' => (string) parse_url($remote, PHP_URL_HOST),
+                'url' => $origin !== null && str_starts_with($origin, 'https://') ? $origin : null,
+            ] : null,
+            'link' => $link ? [
+                'url' => $link['url'],
+                'domain' => preg_replace('/^www\./', '', (string) parse_url($link['url'], PHP_URL_HOST)),
+                'image' => is_string($link['image'] ?? null) ? $link['image'] : null,
+            ] : null,
             'account' => $account,
         ];
     }

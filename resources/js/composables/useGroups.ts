@@ -426,6 +426,7 @@ export function useUpdateGroupPost() {
       patchGroupPost(queryClient, post.group_id, post.id, (item) => ({
         ...item,
         type: updated.type,
+        title: updated.title ?? null,
         content_text: updated.content_text,
         media_attachments: updated.media_attachments,
         sensitive: updated.sensitive,

@@ -6,6 +6,7 @@ import type { GroupPost } from '@/types/groups'
 import { decodeEntities } from '@/utils/statuses'
 
 export const GROUP_MAX_MEDIA = 4
+export const GROUP_TITLE_MAX = 200
 const ACCEPT = ['image/jpeg', 'image/png']
 
 export function useGroupPostEditor(post: GroupPost) {
@@ -13,6 +14,8 @@ export function useGroupPostEditor(post: GroupPost) {
   const update = useUpdateGroupPost()
 
   const caption = ref(decodeEntities(post.content_text))
+  const title = ref(post.title ?? '')
+  const titleOpen = ref(!!post.title)
   const media = ref<EditableMedia[]>(
     post.media_attachments.map((item) => {
       const description = decodeEntities(item.description)
@@ -36,6 +39,7 @@ export function useGroupPostEditor(post: GroupPost) {
   const fingerprint = computed(() =>
     JSON.stringify({
       caption: caption.value.trim(),
+      title: titleOpen.value ? title.value.trim() : '',
       media: media.value.map((item) => [item.id, item.description.trim()]),
     }),
   )
@@ -129,7 +133,19 @@ export function useGroupPostEditor(post: GroupPost) {
       order.push(token)
       alt[token] = item.description.trim()
     }
-    update.mutate({ post, input: { content: caption.value.trim(), order, files: uploads, alt } }, { onSuccess })
+    update.mutate(
+      {
+        post,
+        input: {
+          content: caption.value.trim(),
+          title: titleOpen.value ? title.value.trim() : '',
+          order,
+          files: uploads,
+          alt,
+        },
+      },
+      { onSuccess },
+    )
   }
 
   onBeforeUnmount(() => {
@@ -144,6 +160,8 @@ export function useGroupPostEditor(post: GroupPost) {
 
   return {
     caption,
+    title,
+    titleOpen,
     media,
     removed,
     selected,

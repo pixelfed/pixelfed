@@ -3,9 +3,7 @@
 namespace App\Federation\Handlers;
 
 use App\Models\Group;
-use App\Models\GroupBlock;
 use App\Models\GroupMember;
-use App\Models\Instance;
 use App\Models\Profile;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupNotificationService;
@@ -21,28 +19,43 @@ class GroupInboxHandler
 
     public static function claims(array $payload): bool
     {
-        return self::target($payload) !== null;
+        return self::route($payload) !== null;
     }
 
-    public static function handle(array $payload): void
+    public static function handle(array $payload): bool
+    {
+        return self::process($payload);
+    }
+
+    public static function process(array $payload): bool
     {
         $group = self::target($payload);
 
         if (! $group) {
-            return;
+            $route = GroupContentHandler::route($payload);
+
+            return $route !== null && GroupContentHandler::handle($route, $payload);
         }
 
         $type = (string) ($payload['type'] ?? '');
 
         if (in_array($type, self::JOINS, true)) {
             self::join($group, $payload);
-
-            return;
-        }
-
-        if (in_array($type, self::LEAVES, true) || $type === 'Undo') {
+        } elseif (in_array($type, self::LEAVES, true) || $type === 'Undo') {
             self::leave($group, $payload);
         }
+
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected static function route(array $payload): ?array
+    {
+        $group = self::target($payload);
+
+        return $group ? ['action' => 'membership', 'group' => $group] : GroupContentHandler::route($payload);
     }
 
     public static function target(array $payload): ?Group
@@ -116,7 +129,7 @@ class GroupInboxHandler
             'object' => (string) $group->permalink(),
         ];
 
-        if (self::blocked($group, $actor)) {
+        if (GroupFederationService::blocks($group, $actor)) {
             GroupFederationService::answerFollow($group, $actor, 'Reject', $follow);
 
             return;
@@ -230,19 +243,5 @@ class GroupInboxHandler
         $actor = Helpers::profileFetch($url);
 
         return $actor && $actor->domain !== null && $actor->status === null ? $actor : null;
-    }
-
-    protected static function blocked(Group $group, Profile $actor): bool
-    {
-        if (GroupService::isBlocked($group->id, $actor->id)) {
-            return true;
-        }
-
-        $instance = Instance::whereDomain($actor->domain)->value('id');
-
-        return $instance !== null && GroupBlock::whereGroupId($group->id)
-            ->whereIsUser(false)
-            ->whereInstanceId($instance)
-            ->exists();
     }
 }

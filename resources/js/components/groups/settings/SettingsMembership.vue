@@ -23,6 +23,7 @@ const membership = ref<GroupMembership>(props.group.membership)
 const signedInOnly = ref(!!props.group.signed_in_only)
 const hideMembers = ref(!!props.group.members_hidden)
 const federated = ref(props.group.membership === 'local' ? true : !!props.group.federated)
+const openPosting = ref(props.group.remote_posting === 'anyone')
 const saved = ref(false)
 
 const options = computed<{ value: GroupMembership; title: string; text: string }[]>(() => [
@@ -41,12 +42,17 @@ const federationChanged = computed(
   () => canFederate.value && membership.value !== 'local' && federated.value !== !!props.group.federated,
 )
 const remoteMembers = computed(() => summary.data.value?.remote_members ?? 0)
+const showPosting = computed(() => canFederate.value && federated.value && membership.value === 'public')
+const postingChanged = computed(
+  () => showPosting.value && openPosting.value !== (props.group.remote_posting === 'anyone'),
+)
 const dirty = computed(
   () =>
     membership.value !== props.group.membership ||
     visibilityChanged.value ||
     membersChanged.value ||
-    federationChanged.value,
+    federationChanged.value ||
+    postingChanged.value,
 )
 
 function submit() {
@@ -60,6 +66,9 @@ function submit() {
       ...(visibilityChanged.value ? { signed_in_only: signedInOnly.value } : {}),
       ...(membersChanged.value ? { hide_members: hideMembers.value } : {}),
       ...(federationChanged.value ? { federated: federated.value } : {}),
+      ...(postingChanged.value
+        ? { remote_posting: openPosting.value ? ('anyone' as const) : ('members' as const) }
+        : {}),
     },
     {
       onSuccess: () => {
@@ -123,6 +132,17 @@ function submit() {
             ? 'People on Mastodon, Lemmy, PieFed and other servers can find, follow and join this group'
             : 'Only people on this server can find and join this group'
         "
+      />
+      <SwitchRow
+        v-if="showPosting"
+        v-model="openPosting"
+        label="Let people elsewhere post without joining"
+        :hint="
+          openPosting
+            ? 'Like Lemmy, people on other servers can post, comment and like without joining. Blocked people and servers stay out.'
+            : 'Only members can post, comment and like from other servers'
+        "
+        data-group-remote-posting
       />
       <p
         v-if="!federated && remoteMembers"

@@ -45,6 +45,8 @@ const showLikes = ref(false)
 const postRoute = computed(() => groupPostRoute(props.post.group_id, props.post.id))
 const profileRoute = computed(() => ({ name: 'profile', params: { username: props.post.account.acct } }))
 const topic = computed(() => props.post.content_text.match(/(?:^|\s)#([\p{L}\p{N}_]+)/u)?.[1] ?? null)
+const authorName = computed(() => (props.post.remote ? props.post.account.username : props.post.account.acct))
+const linkLabel = computed(() => props.post.link?.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '') ?? '')
 const tagRoute = (name: string) => groupTopicRoute(props.post.group_id, name)
 
 function toggleLike() {
@@ -98,7 +100,7 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
           {{ post.group.name }}
         </RouterLink>
         <RouterLink v-else :to="profileRoute" class="truncate font-semibold hover:underline">
-          {{ post.account.acct }}
+          {{ authorName }}
         </RouterLink>
         <span class="truncate text-small text-mute">
           <template v-if="showGroup && post.group">
@@ -109,6 +111,25 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
             <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'short') }}</time>
           </RouterLink>
           <GroupEditedLabel :group-id="post.group_id" kind="post" :item-id="post.id" :edited-at="post.edited_at" />
+          <template v-if="post.origin">
+            ·
+            <a
+              v-if="post.origin.url"
+              :href="post.origin.url"
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              class="inline-flex items-center gap-0.5 align-bottom hover:underline"
+              :title="`View on ${post.origin.domain}`"
+              data-group-origin
+            >
+              <AppIcon name="globe-outline" :size="12" />
+              {{ post.origin.domain }}
+            </a>
+            <span v-else class="inline-flex items-center gap-0.5 align-bottom" data-group-origin>
+              <AppIcon name="globe-outline" :size="12" />
+              {{ post.origin.domain }}
+            </span>
+          </template>
           <template v-if="topic">
             ·
             <RouterLink :to="tagRoute(topic)" class="text-accent hover:underline">#{{ topic }}</RouterLink>
@@ -118,6 +139,17 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
 
       <GroupPostMenu :post="post" :can-moderate="canModerate" :can-report="canInteract" :detail="detail" />
     </header>
+
+    <component
+      :is="detail ? 'h1' : 'h2'"
+      v-if="post.title"
+      class="font-display leading-[1.2] font-bold tracking-[-0.03em] text-pretty break-words"
+      :class="detail ? 'text-[24px]' : 'text-[20px]'"
+      data-group-post-title
+    >
+      <RouterLink v-if="!detail" :to="postRoute" class="hover:underline">{{ post.title }}</RouterLink>
+      <template v-else>{{ post.title }}</template>
+    </component>
 
     <RichText
       v-if="post.content_text"
@@ -146,6 +178,31 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
     </div>
 
     <GroupPostMedia v-else-if="post.media_attachments.length" :post="post" :layout="layout" :detail="detail" />
+
+    <a
+      v-if="post.link"
+      :href="post.link.url"
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      class="flex items-center gap-3 rounded-2xl p-2.5 ring-1 ring-line ring-inset hover:bg-tile"
+      data-group-link
+    >
+      <img
+        v-if="post.link.image"
+        :src="post.link.image"
+        alt=""
+        loading="lazy"
+        class="h-[66px] w-[88px] shrink-0 rounded-[10px] bg-tile object-cover"
+      />
+      <span v-else class="flex size-[66px] shrink-0 items-center justify-center rounded-[10px] bg-tile text-ink-soft">
+        <AppIcon name="link-outline" :size="22" />
+      </span>
+      <span class="flex min-w-0 flex-1 flex-col gap-0.5 leading-[1.3]">
+        <span class="text-caption text-mute">{{ post.link.domain }}</span>
+        <span class="truncate text-[14px] font-semibold">{{ linkLabel }}</span>
+      </span>
+      <AppIcon name="open-outline" :size="16" class="shrink-0 text-mute" />
+    </a>
 
     <div class="flex items-center gap-[18px]">
       <span class="group/like -ml-2 flex h-9 items-center rounded-full hover:bg-tile">

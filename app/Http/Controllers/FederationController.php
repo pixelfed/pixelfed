@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Federation\Handlers\GroupContentHandler;
 use App\Federation\Handlers\GroupInboxHandler;
 use App\Jobs\InboxPipeline\DeleteWorker;
 use App\Jobs\InboxPipeline\InboxValidator;
@@ -288,7 +289,8 @@ class FederationController extends Controller
 
         return Status::whereObjectUrl($id)->exists()
             || DmMessage::whereObjectUri($id)->exists()
-            || CollectionInboxService::isKnown($id);
+            || CollectionInboxService::isKnown($id)
+            || GroupContentHandler::known($id);
     }
 
     protected function hasParsableSignature(Request $request): bool
@@ -365,6 +367,10 @@ class FederationController extends Controller
                 return;
             }
 
+            if (GroupContentHandler::known($obj['object'] ?? null)) {
+                dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
+            }
+
             return;
         }
 
@@ -398,7 +404,7 @@ class FederationController extends Controller
             return;
         }
 
-        dispatch(new InboxWorker($headers, $payload))->onQueue(
+        dispatch(new InboxWorker($headers, $payload, $request->getPathInfo()))->onQueue(
             in_array($obj['type'] ?? null, ['Follow', 'Join', 'Accept'], true) ? 'follow' : 'shared'
         );
     }

@@ -61,6 +61,16 @@ class GroupActivityBuilder
         return self::groupUrl($group, '/likes/'.$likeId);
     }
 
+    public static function postObjectId(Group $group, GroupPost $post): string
+    {
+        return $post->remote_url ?: self::postUrl($group, $post->id);
+    }
+
+    public static function commentObjectId(Group $group, GroupComment $comment): string
+    {
+        return $comment->remote_url ?: self::commentUrl($group, $comment->id);
+    }
+
     public static function page(Group $group, GroupPost $post, Profile $author): array
     {
         $images = self::images(
@@ -76,7 +86,7 @@ class GroupActivityBuilder
             'to' => [self::groupUrl($group), self::PUBLIC],
             'cc' => [],
             'audience' => self::groupUrl($group),
-            'name' => self::title($text, $images),
+            'name' => $post->title ?: self::title($text, $images),
             'content' => self::html($group, $text),
             'mediaType' => 'text/html',
             'source' => [
@@ -108,17 +118,39 @@ class GroupActivityBuilder
 
     public static function note(Group $group, GroupComment $comment, Profile $author): array
     {
-        $postUrl = self::postUrl($group, (int) $comment->status_id);
-        $parentUrl = $comment->in_reply_to_id ? self::commentUrl($group, $comment->in_reply_to_id) : $postUrl;
+        $post = GroupPost::query()->where('group_id', $group->id)->find($comment->status_id);
+        $parent = $comment->in_reply_to_id
+            ? GroupComment::query()->where('group_id', $group->id)->find($comment->in_reply_to_id)
+            : null;
+        $repliedTo = $parent ?? $post;
+        $parentUrl = match (true) {
+            $parent !== null => self::commentObjectId($group, $parent),
+            $post !== null => self::postObjectId($group, $post),
+            default => self::postUrl($group, (int) $comment->status_id),
+        };
         $text = GroupApiService::plain($comment->caption) ?? '';
         $url = self::commentUrl($group, $comment->id);
+        $cc = [self::groupUrl($group)];
+        $tags = [];
+        $recipient = $repliedTo && $repliedTo->profile_id !== $author->id
+            ? Profile::query()->whereNotNull('domain')->find($repliedTo->profile_id)
+            : null;
+
+        if ($recipient) {
+            $cc[] = (string) $recipient->permalink();
+            $tags[] = [
+                'type' => 'Mention',
+                'href' => (string) $recipient->permalink(),
+                'name' => '@'.ltrim((string) $recipient->username, '@'),
+            ];
+        }
 
         $note = [
             'id' => $url,
             'type' => 'Note',
             'attributedTo' => $author->permalink(),
             'to' => [self::PUBLIC],
-            'cc' => [self::groupUrl($group)],
+            'cc' => $cc,
             'audience' => self::groupUrl($group),
             'inReplyTo' => $parentUrl,
             'content' => self::html($group, $text),
@@ -134,6 +166,10 @@ class GroupActivityBuilder
             'published' => $comment->created_at?->toAtomString(),
             'url' => $url,
         ];
+
+        if ($tags) {
+            $note['tag'] = $tags;
+        }
 
         if ($comment->cw_summary) {
             $note['summary'] = $comment->cw_summary;

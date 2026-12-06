@@ -149,6 +149,9 @@ export function handleGroupRequest(
 export function createGroupPost(id: string, input: GroupPostInput): Promise<GroupPost> {
   const body = new FormData()
   body.set('content', input.content)
+  if (input.title) {
+    body.set('title', input.title)
+  }
   input.media.forEach((file, index) => {
     body.append('media[]', file)
     body.append('alt[]', input.alt[index] ?? '')
@@ -163,6 +166,7 @@ export function fetchGroupPost(id: string, postId: string): Promise<GroupPost> {
 export function updateGroupPost(id: string, postId: string, input: GroupPostEditInput): Promise<GroupPost> {
   const body = new FormData()
   body.set('content', input.content)
+  body.set('title', input.title)
   body.set('media_order', input.order.join(','))
   input.files.forEach((file) => body.append('media[]', file))
   for (const [token, text] of Object.entries(input.alt)) {

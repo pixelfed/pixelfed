@@ -41,6 +41,7 @@ export interface Group {
   signed_in_only?: boolean
   members_hidden?: boolean
   media_layout?: GroupMediaLayout
+  remote_posting?: GroupRemotePosting
   founder: Account | null
   created_at: string | null
   last_active_at: string | null
@@ -49,6 +50,19 @@ export interface Group {
     accounts: Account[]
     followed_count: number
   } | null
+}
+
+export type GroupRemotePosting = 'members' | 'anyone'
+
+export interface GroupPostOrigin {
+  domain: string
+  url: string | null
+}
+
+export interface GroupPostLink {
+  url: string
+  domain: string
+  image: string | null
 }
 
 export type GroupSummary = Pick<Group, 'id' | 'name' | 'url' | 'avatar' | 'membership' | 'media_layout'>
@@ -86,6 +100,7 @@ export interface GroupPost {
   group_id: string
   url: string
   type: 'text' | 'photo'
+  title?: string | null
   content_text: string
   created_at: string
   edited_at?: string | null
@@ -96,6 +111,9 @@ export interface GroupPost {
   favourited: boolean
   reply_count: number
   comments_disabled: boolean
+  remote?: boolean
+  origin?: GroupPostOrigin | null
+  link?: GroupPostLink | null
   account: Account
   latest_comment: GroupComment | null
   top_comment: GroupComment | null
@@ -154,12 +172,14 @@ export interface GroupInput {
 
 export interface GroupPostInput {
   content: string
+  title: string
   media: File[]
   alt: string[]
 }
 
 export interface GroupPostEditInput {
   content: string
+  title: string
   order: string[]
   files: File[]
   alt: Record<string, string>
@@ -176,6 +196,7 @@ export type GroupEditKind = 'post' | 'comment'
 
 export interface GroupRevision {
   content_text: string
+  title?: string | null
   spoiler_text: string
   sensitive: boolean
   media: { description: string | null }[]
@@ -291,4 +312,5 @@ export interface GroupSettingsInput {
   signed_in_only?: boolean
   hide_members?: boolean
   media_layout?: GroupMediaLayout
+  remote_posting?: GroupRemotePosting
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
@@ -8,7 +8,7 @@ import ModalShell from '@/components/ModalShell.vue'
 import PostEditMedia from '@/components/PostEditMedia.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useGroupHistory } from '@/composables/useGroups'
-import { GROUP_MAX_MEDIA, useGroupPostEditor } from '@/composables/useGroupPostEditor'
+import { GROUP_MAX_MEDIA, GROUP_TITLE_MAX, useGroupPostEditor } from '@/composables/useGroupPostEditor'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupPost } from '@/types/groups'
@@ -24,7 +24,7 @@ const emit = defineEmits<{
 }>()
 
 const editor = useGroupPostEditor(props.post)
-const { caption, media, selected, selectedIndex, dirty, hasMedia, canAdd, addError, update } = editor
+const { caption, title, titleOpen, media, selected, selectedIndex, dirty, hasMedia, canAdd, addError, update } = editor
 const { limits } = useSiteConfig()
 const history = useGroupHistory(
   () => props.post.group_id,
@@ -34,6 +34,7 @@ const history = useGroupHistory(
 )
 
 const picker = ref<HTMLInputElement | null>(null)
+const titleInput = ref<HTMLInputElement | null>(null)
 const confirmDiscard = ref(false)
 
 const editsLeft = computed(() => {
@@ -43,7 +44,9 @@ const editsLeft = computed(() => {
 const captionLength = computed(() => [...caption.value].length)
 const captionTooLong = computed(() => captionLength.value > limits.value.captionLength)
 const altTooLong = computed(() => media.value.some((item) => item.description.length > limits.value.altTextLength))
-const empty = computed(() => media.value.length === 0 && !caption.value.trim())
+const empty = computed(
+  () => media.value.length === 0 && !caption.value.trim() && !(titleOpen.value && title.value.trim()),
+)
 const canSave = computed(
   () =>
     dirty.value &&
@@ -69,6 +72,17 @@ const hint = computed(() => {
   }
   return ''
 })
+
+async function openTitle() {
+  titleOpen.value = true
+  await nextTick()
+  titleInput.value?.focus()
+}
+
+function removeTitle() {
+  title.value = ''
+  titleOpen.value = false
+}
 
 function pick() {
   picker.value?.click()
@@ -140,6 +154,19 @@ function submit() {
               <Avatar :src="post.account.avatar" :name="post.account.username" :size="32" />
               <span class="truncate text-[15px] font-semibold">{{ post.account.username }}</span>
             </div>
+            <div v-if="titleOpen" class="flex items-center gap-1 border-b border-line" data-group-title-field>
+              <label for="group-edit-title" class="sr-only">Title</label>
+              <input
+                id="group-edit-title"
+                ref="titleInput"
+                v-model="title"
+                type="text"
+                :maxlength="GROUP_TITLE_MAX"
+                placeholder="Title"
+                class="h-11 min-w-0 flex-1 bg-transparent text-[17px] font-semibold outline-none placeholder:font-normal placeholder:text-mute"
+              />
+              <IconButton icon="close" label="Remove title" :size="18" @click="removeTitle" />
+            </div>
             <label for="group-edit-text" class="sr-only">Post text</label>
             <textarea
               id="group-edit-text"
@@ -168,6 +195,21 @@ function submit() {
                 :class="textareaClass"
               />
             </FormField>
+          </div>
+
+          <div v-if="!titleOpen" class="border-t border-line">
+            <button
+              type="button"
+              class="flex min-h-14 w-full items-center gap-3 text-left font-semibold"
+              data-group-title-toggle
+              @click="openTitle"
+            >
+              <AppIcon name="text-outline" :size="22" />
+              <span class="flex flex-col">
+                Add a title
+                <span class="text-caption font-normal text-mute">Shown above the text, here and on other servers</span>
+              </span>
+            </button>
           </div>
 
           <div v-if="!hasMedia" class="border-t border-line">
