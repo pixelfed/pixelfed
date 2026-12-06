@@ -36,6 +36,10 @@ class AccountController extends BaseSettingsController
     {
         $user = $this->authorizeRequest($request, 'write');
 
+        if (is_string($request->input('language'))) {
+            $request->merge(['language' => Localization::normalizeLocale($request->input('language'))]);
+        }
+
         $this->validate($request, [
             'pronouns' => 'sometimes|array|max:'.self::MAX_PRONOUNS,
             'pronouns.*' => ['string', Rule::in(PronounService::pronouns())],
@@ -188,7 +192,7 @@ class AccountController extends BaseSettingsController
             'pronouns' => array_values((array) PronounService::get($pid)),
             'pronoun_options' => PronounService::pronouns(),
             'pronoun_limit' => self::MAX_PRONOUNS,
-            'language' => $user->language ?? 'en',
+            'language' => Localization::normalizeLocale($user->language),
             'profile_layout' => Profile::headerLayout($user->profile?->profile_layout, true),
             'profile_layouts' => Profile::LAYOUTS,
             'profile_display' => ProfileDisplayService::fromOther($this->userSettings($user)->other),

@@ -173,7 +173,11 @@ async function save() {
       }
     }
     if (extrasDirty.value) {
-      await account.mutation.mutateAsync({ pronouns: [...extras.pronouns], language: extras.language })
+      const current = settings.value
+      await account.mutation.mutateAsync({
+        ...(extras.pronouns.join(',') !== current?.pronouns.join(',') ? { pronouns: [...extras.pronouns] } : {}),
+        ...(extras.language !== current?.language ? { language: extras.language } : {}),
+      })
     }
     saved.value = true
   } catch {
