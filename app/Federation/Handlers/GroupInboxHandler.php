@@ -29,6 +29,12 @@ class GroupInboxHandler
 
     public static function process(array $payload): bool
     {
+        $remote = GroupRemoteHandler::route($payload);
+
+        if ($remote && GroupRemoteHandler::handle($remote, $payload)) {
+            return true;
+        }
+
         $group = self::target($payload);
 
         if (! $group) {
@@ -59,6 +65,10 @@ class GroupInboxHandler
      */
     protected static function route(array $payload): ?array
     {
+        if ($remote = GroupRemoteHandler::route($payload)) {
+            return ['action' => 'remote', 'group' => $remote];
+        }
+
         $group = self::target($payload);
 
         if ($group) {

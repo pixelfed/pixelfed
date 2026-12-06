@@ -43,6 +43,7 @@ export interface Group {
   media_layout?: GroupMediaLayout
   remote_posting?: GroupRemotePosting
   pinned_layout?: GroupPinnedLayout
+  remote?: GroupRemote | null
   founder: Account | null
   created_at: string | null
   last_active_at: string | null
@@ -56,6 +57,18 @@ export interface Group {
 export type GroupRemotePosting = 'members' | 'anyone'
 
 export type GroupPinnedLayout = 'shelf' | 'full' | 'lines'
+
+export interface GroupRemote {
+  host: string
+  software: string | null
+  url: string | null
+  posting_restricted: boolean
+}
+
+export interface GroupSearchResult {
+  remote: Group | null
+  groups: Group[]
+}
 
 export interface GroupPostOrigin {
   domain: string

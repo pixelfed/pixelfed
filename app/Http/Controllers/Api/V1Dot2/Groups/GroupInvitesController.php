@@ -128,6 +128,8 @@ class GroupInvitesController extends GroupsApiController
         $group = $this->joined($id, $user);
         $pid = (int) $user->profile_id;
 
+        abort_unless($group->local, 422, 'Invites only work for groups on this server.');
+
         $this->validate($request, [
             'profile_ids' => 'required|array|min:1|max:'.self::PER_REQUEST,
             'profile_ids.*' => 'required|integer|min:1',

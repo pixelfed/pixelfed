@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
 import GroupAside from '@/components/groups/GroupAside.vue'
 import GroupComposer from '@/components/groups/GroupComposer.vue'
 import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
@@ -31,20 +32,48 @@ const onlyPinned = computed(
   <div class="@container">
     <div class="flex items-start gap-10">
       <section class="flex min-w-0 flex-1 flex-col gap-6" aria-label="Discussion">
-        <GroupComposer v-if="canPost" :group="group" />
+        <p
+          v-if="group.remote"
+          class="flex items-start gap-2.5 rounded-2xl bg-tile px-4 py-3.5 text-[14px] leading-[1.45] text-ink-soft"
+          data-group-remote-notice
+        >
+          <AppIcon name="information-circle-outline" :size="18" class="mt-px shrink-0" />
+          <span>
+            This group lives on {{ group.remote.host }}. Its admins and rules are there.
+            <template v-if="!self?.is_member">Showing recent posts; join to see new ones as they arrive.</template>
+          </span>
+        </p>
+
+        <div v-if="canPost && group.remote" class="flex flex-col gap-2">
+          <GroupComposer :group="group" />
+          <p class="px-4 text-caption text-mute" data-group-remote-hint>
+            Posts go to {{ group.remote.host }} and follow its rules.
+          </p>
+        </div>
+        <GroupComposer v-else-if="canPost" :group="group" />
 
         <div
           v-else-if="!self?.is_member"
           class="flex flex-wrap items-center justify-between gap-3 rounded-tile bg-tile py-3 pr-3 pl-5"
         >
           <p class="text-[15px] text-ink-soft">
-            {{ self?.requested ? 'Waiting for an admin to approve your request.' : 'Join to post, comment and like.' }}
+            {{
+              self?.requested
+                ? group.remote
+                  ? `Waiting for ${group.remote.host} to confirm.`
+                  : 'Waiting for an admin to approve your request.'
+                : 'Join to post, comment and like.'
+            }}
           </p>
           <GroupJoinButton :group="group" size="sm" />
         </div>
 
         <p v-else class="rounded-tile bg-tile px-5 py-4 text-[15px] text-ink-soft">
-          Posting is paused for your account in this group.
+          {{
+            group.remote?.posting_restricted
+              ? 'Only moderators can post in this group.'
+              : 'Posting is paused for your account in this group.'
+          }}
         </p>
 
         <GroupPinnedPosts

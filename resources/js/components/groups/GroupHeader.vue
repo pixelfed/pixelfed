@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { useQueryClient } from '@tanstack/vue-query'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { keys } from '@/api/keys'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
@@ -25,20 +27,55 @@ const copied = ref(false)
 const copiedHandle = ref(false)
 const inviting = ref(false)
 
+const queryClient = useQueryClient()
+const remote = computed(() => props.group.remote ?? null)
 const handle = computed(() => (props.group.acct ? `!${props.group.acct}` : null))
 const meta = computed(() =>
-  [`${membershipLabel(props.group.membership)} group`, pluralize(props.group.member_count, 'member', 'members')].join(
-    ' · ',
-  ),
+  (remote.value
+    ? [remote.value.software, pluralize(props.group.member_count, 'member', 'members')]
+    : [`${membershipLabel(props.group.membership)} group`, pluralize(props.group.member_count, 'member', 'members')]
+  )
+    .filter(Boolean)
+    .join(' · '),
 )
 const tabs = computed(() =>
-  GROUP_TABS.map((item) => ({
+  GROUP_TABS.filter((item) => !remote.value || (item.key !== 'topics' && item.key !== 'members')).map((item) => ({
     key: item.key,
     label: item.label,
     to: groupRoute(props.group.id, item.key),
     active: item.key === props.tab,
   })),
 )
+
+let polls = 0
+let timer: ReturnType<typeof setTimeout> | undefined
+
+function poll() {
+  clearTimeout(timer)
+  if (!remote.value || !props.group.self?.requested || polls >= 12) {
+    return
+  }
+  timer = setTimeout(() => {
+    polls += 1
+    queryClient.invalidateQueries({ queryKey: keys.group(props.group.id) })
+    poll()
+  }, 4000)
+}
+
+watch(
+  () => !!remote.value && !!props.group.self?.requested,
+  (waiting) => {
+    polls = 0
+    if (waiting) {
+      poll()
+    } else {
+      clearTimeout(timer)
+    }
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => clearTimeout(timer))
 
 async function copyHandle() {
   if (!handle.value) {
@@ -98,6 +135,18 @@ async function copyLink() {
             {{ handle }}
           </span>
           <span class="text-mute" :class="active === 'dock' ? 'text-small' : 'text-[14px]'">{{ meta }}</span>
+          <a
+            v-if="remote"
+            :href="remote.url ?? undefined"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 self-start text-mute hover:underline"
+            :class="active === 'dock' ? 'text-small' : 'text-[14px]'"
+            data-group-host
+          >
+            <AppIcon name="globe-outline" :size="13" />
+            Hosted on {{ remote.host }}
+          </a>
         </div>
       </div>
 
@@ -110,7 +159,7 @@ async function copyLink() {
           />
         </div>
         <button
-          v-if="group.self?.is_member"
+          v-if="group.self?.is_member && !remote"
           type="button"
           class="inline-flex h-touch shrink-0 items-center justify-center gap-1.5 rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
           :class="active === 'dock' ? 'flex-1' : ''"
@@ -143,6 +192,9 @@ async function copyLink() {
           </DropdownItem>
           <DropdownItem v-if="handle" icon="at-outline" keep-open @select="copyHandle">
             {{ copiedHandle ? 'Handle copied' : 'Copy handle' }}
+          </DropdownItem>
+          <DropdownItem v-if="remote?.url" icon="open-outline" :href="remote.url" external>
+            Open on {{ remote.host }}
           </DropdownItem>
           <DropdownItem v-if="group.founder" icon="person-outline" :to="`/@${group.founder.acct}`">
             View founder

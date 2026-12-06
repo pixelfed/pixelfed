@@ -9,6 +9,7 @@ use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupHandleService;
 use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupRemoteService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -80,12 +81,31 @@ class GroupsController extends GroupsApiController
         $this->validatePage($request, [
             'category' => 'sometimes|nullable|integer|min:1',
             'sort' => 'sometimes|in:popular,new',
+            'scope' => 'sometimes|in:here,elsewhere',
         ]);
 
         $limit = $this->limit($request, 18);
         $page = max(1, (int) $request->input('cursor', 1));
 
+        if ($request->input('scope') === 'elsewhere') {
+            $ids = Group::query()->whereNull('status')
+                ->where('local', false)
+                ->whereDiscoverable(true)
+                ->whereHas('members', fn ($q) => $q->whereJoinRequest(false)->whereLocalProfile(true))
+                ->withCount(['members as joined_count' => fn ($q) => $q->whereJoinRequest(false)->whereLocalProfile(true)])
+                ->orderByDesc('joined_count')
+                ->orderByDesc('id')
+                ->forPage($page, $limit + 1)
+                ->pluck('id');
+
+            return $this->respond(
+                GroupApiService::groups($ids->take($limit), $user ? (int) $user->profile_id : null),
+                $ids->count() > $limit ? (string) ($page + 1) : null
+            );
+        }
+
         $query = Group::whereNull('status')
+            ->where('local', true)
             ->whereDiscoverable(true)
             ->when($request->filled('category'), fn ($q) => $q->whereCategoryId($request->input('category')));
 
@@ -211,11 +231,58 @@ class GroupsController extends GroupsApiController
         return response()->json(GroupApiService::group($group->id, $pid), 201);
     }
 
+    public function search(Request $request): JsonResponse
+    {
+        $user = $this->optionalViewer($request);
+
+        $this->validate($request, [
+            'q' => 'required|string|min:2|max:300',
+            'remote' => 'sometimes|boolean',
+        ]);
+
+        $q = trim((string) $request->input('q'));
+        $pid = $user ? (int) $user->profile_id : null;
+        $remote = null;
+
+        if (GroupRemoteService::looksRemote($q)) {
+            $found = $user && GroupFederationService::enabled() ? GroupRemoteService::resolve($q) : null;
+            $remote = $found && ! GroupService::isBlocked($found->id, $pid) ? GroupApiService::group($found->id, $pid) : null;
+        } elseif (preg_match(GroupRemoteService::HANDLE, $q) || str_starts_with(strtolower($q), 'https://')) {
+            $found = GroupRemoteService::resolve($q);
+            $remote = $found && $found->local ? GroupApiService::group($found->id, $pid) : null;
+        }
+
+        $groups = [];
+
+        if (! $request->boolean('remote')) {
+            $term = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], ltrim($q, '!@')).'%';
+            $mine = $pid ? GroupMember::query()->where('profile_id', $pid)->whereJoinRequest(false)->pluck('group_id')->all() : [];
+
+            $ids = Group::query()->whereNull('status')
+                ->where(fn ($query) => $query->where('name', 'like', $term)->orWhere('slug', 'like', $term)->orWhere('acct', 'like', $term))
+                ->where(fn ($query) => $query->where(fn ($q2) => $q2->where('local', true)->where('discoverable', true))->orWhereIn('id', $mine))
+                ->withCount(['members as joined_count' => fn ($query) => $query->whereJoinRequest(false)])
+                ->orderByDesc('joined_count')
+                ->limit(12)
+                ->pluck('id')
+                ->reject(fn ($id) => $remote && (string) $id === $remote['id']);
+
+            $groups = GroupApiService::groups($ids, $pid);
+        }
+
+        return response()->json([
+            'remote' => $remote,
+            'groups' => $groups,
+        ]);
+    }
+
     public function show(Request $request, $id): JsonResponse
     {
         $user = $this->optionalViewer($request);
         $group = $this->visibleTo($id, $user);
         $pid = $user ? (int) $user->profile_id : null;
+
+        GroupRemoteService::refreshIfStale($group);
 
         $res = GroupApiService::group($group->id, $pid);
         abort_unless($res, 404, 'Record not found');
@@ -245,6 +312,15 @@ class GroupsController extends GroupsApiController
 
         if ($existing) {
             abort_if($existing->join_request && $existing->rejected_at, 422, 'Your request to join was not approved.');
+
+            return response()->json(GroupApiService::group($group->id, $pid));
+        }
+
+        if (! $group->local) {
+            abort_unless(GroupRemoteService::isRemote($group) && GroupFederationService::enabled(), 422, 'This group can not be joined from here.');
+            abort_if(GroupService::getRejoinTimeout($group->id, $pid), 422, 'You can join this group again 24 hours after leaving or cancelling a request.');
+
+            GroupRemoteService::join($group, $user);
 
             return response()->json(GroupApiService::group($group->id, $pid));
         }
@@ -300,7 +376,11 @@ class GroupsController extends GroupsApiController
 
         abort_unless($member, 404, 'Record not found');
 
-        $member->delete();
+        if (GroupRemoteService::isRemote($group)) {
+            GroupRemoteService::leave($group, $member);
+        } else {
+            $member->delete();
+        }
 
         GroupService::del($group->id);
         GroupService::delSelf($group->id, $pid);
@@ -319,7 +399,13 @@ class GroupsController extends GroupsApiController
 
         abort_if((int) $group->profile_id === $pid, 422, 'The founder of a group cannot leave it.');
 
-        GroupMember::whereGroupId($group->id)->whereProfileId($pid)->delete();
+        $member = GroupMember::whereGroupId($group->id)->whereProfileId($pid)->first();
+
+        if ($member && GroupRemoteService::isRemote($group)) {
+            GroupRemoteService::leave($group, $member);
+        } else {
+            GroupMember::whereGroupId($group->id)->whereProfileId($pid)->delete();
+        }
 
         GroupService::del($group->id);
         GroupService::delSelf($group->id, $pid);

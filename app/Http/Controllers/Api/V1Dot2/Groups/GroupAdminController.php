@@ -394,7 +394,7 @@ class GroupAdminController extends GroupsApiController
         $user = $this->viewer($request, 'write');
         $group = $this->joined($id, $user);
 
-        abort_unless($this->canModerate($group, $user), 403, 'Only group moderators can do that.');
+        abort_unless($group->local && $this->canModerate($group, $user), 403, 'Only group moderators can do that.');
 
         $this->validate($request, [
             'profile_id' => 'required_without:username|nullable|integer|min:1',

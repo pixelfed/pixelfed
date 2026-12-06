@@ -705,6 +705,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::prefix('groups')->group(function () {
             Route::get('config', [GroupsV1Dot2Controller::class, 'config']);
             Route::get('discover', [GroupsV1Dot2Controller::class, 'discover']);
+            Route::get('search', [GroupsV1Dot2Controller::class, 'search'])->middleware('throttle:30,1');
             Route::get('{id}', [GroupsV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::get('{id}/topics', [GroupsV1Dot2Controller::class, 'topics'])->whereNumber('id');
             Route::get('{id}/topics/{tag}', [GroupPostsV1Dot2Controller::class, 'topic'])->whereNumber('id')->where('tag', '[^/]+');

@@ -371,47 +371,64 @@ class GroupFederationService
     public static function postCreated(Group $group, GroupPost $post): void
     {
         self::safely(function () use ($group, $post) {
-            if (! self::sharesContent($group) || ! $author = self::localAuthor($post->profile_id)) {
+            if (! $author = self::localAuthor($post->profile_id)) {
                 return;
             }
 
-            self::announce($group, GroupActivityBuilder::create(GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author)));
+            self::publish($group, $author, GroupActivityBuilder::create(GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author)));
         });
     }
 
     public static function postUpdated(Group $group, GroupPost $post): void
     {
         self::safely(function () use ($group, $post) {
-            if (! self::sharesContent($group) || ! $author = self::localAuthor($post->profile_id)) {
+            if (! $author = self::localAuthor($post->profile_id)) {
                 return;
             }
 
-            self::announce($group, GroupActivityBuilder::update(GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author)));
+            self::publish($group, $author, GroupActivityBuilder::update(GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author)));
         });
     }
 
     public static function commentCreated(Group $group, GroupComment $comment): void
     {
         self::safely(function () use ($group, $comment) {
-            if (! self::sharesContent($group) || ! $author = self::localAuthor($comment->profile_id)) {
+            if (! $author = self::localAuthor($comment->profile_id)) {
                 return;
             }
 
             $note = GroupActivityBuilder::note($group, $comment->fresh() ?? $comment, $author);
-            self::announce($group, GroupActivityBuilder::create($note), self::outsiders($group, $note));
+            self::publish($group, $author, GroupActivityBuilder::create($note), self::outsiders($group, $note));
         });
     }
 
     public static function commentUpdated(Group $group, GroupComment $comment): void
     {
         self::safely(function () use ($group, $comment) {
-            if (! self::sharesContent($group) || ! $author = self::localAuthor($comment->profile_id)) {
+            if (! $author = self::localAuthor($comment->profile_id)) {
                 return;
             }
 
             $note = GroupActivityBuilder::note($group, $comment->fresh() ?? $comment, $author);
-            self::announce($group, GroupActivityBuilder::update($note), self::outsiders($group, $note));
+            self::publish($group, $author, GroupActivityBuilder::update($note), self::outsiders($group, $note));
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $activity
+     * @param  array<int, string>  $extra
+     */
+    protected static function publish(Group $group, Profile $author, array $activity, array $extra = []): void
+    {
+        if (GroupRemoteService::isRemote($group)) {
+            GroupRemoteService::send($group, $author, $activity, $extra);
+
+            return;
+        }
+
+        if (self::sharesContent($group)) {
+            self::announce($group, $activity, $extra);
+        }
     }
 
     public static function postDeleted(Group $group, GroupPost $post, int $actorId): void
@@ -482,34 +499,44 @@ class GroupFederationService
     public static function liked(Group $group, GroupLike $like): void
     {
         self::safely(function () use ($group, $like) {
-            if (! self::sharesContent($group) || ! $actor = self::localAuthor($like->profile_id)) {
+            if (! $actor = self::localAuthor($like->profile_id)) {
                 return;
             }
 
-            self::announce($group, GroupActivityBuilder::like($group, $like, self::likedObject($group, $like), $actor));
+            self::publish($group, $actor, GroupActivityBuilder::like($group, $like, self::likedObject($group, $like), $actor));
         });
     }
 
     public static function unliked(Group $group, GroupLike $like): void
     {
         self::safely(function () use ($group, $like) {
-            if (! self::sharesContent($group) || ! $actor = self::localAuthor($like->profile_id)) {
+            if (! $actor = self::localAuthor($like->profile_id)) {
                 return;
             }
 
             $activity = GroupActivityBuilder::like($group, $like, self::likedObject($group, $like), $actor);
-            self::announce($group, GroupActivityBuilder::undo($group, $activity, $actor));
+            self::publish($group, $actor, GroupActivityBuilder::undo($group, $activity, $actor));
         });
     }
 
     protected static function deleted(Group $group, string $objectId, int $actorId, bool $removal = false): void
     {
         self::safely(function () use ($group, $objectId, $actorId, $removal) {
-            if (! self::sharesContent($group) || ! $actor = self::localAuthor($actorId)) {
+            if (! $actor = self::localAuthor($actorId)) {
                 return;
             }
 
-            self::announce($group, GroupActivityBuilder::delete($group, $objectId, $actor, $removal ? '' : null));
+            if (GroupRemoteService::isRemote($group)) {
+                if (! $removal) {
+                    GroupRemoteService::send($group, $actor, GroupActivityBuilder::delete($group, $objectId, $actor));
+                }
+
+                return;
+            }
+
+            if (self::sharesContent($group)) {
+                self::announce($group, GroupActivityBuilder::delete($group, $objectId, $actor, $removal ? '' : null));
+            }
         });
     }
 

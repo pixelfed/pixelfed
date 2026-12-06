@@ -18,6 +18,7 @@ use App\Services\AccountService;
 use App\Services\GroupPostService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupRemoteService;
 use App\Services\GroupService;
 use App\Services\HashidService;
 use App\Services\WebUiMeta;
@@ -75,7 +76,7 @@ class GroupController extends GroupFederationController
         }
 
         if ($this->wantsActivityPub($request)) {
-            abort_unless(GroupFederationService::federates($group), 404);
+            abort_unless(GroupFederationService::federates($group) || GroupRemoteService::isRemote($group), 404);
 
             return $this->postObjectResponse($request, $group, $sid);
         }

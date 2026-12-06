@@ -21,6 +21,7 @@ use App\Services\Groups\GroupFeedService;
 use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupModerationService;
 use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupsLikeService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
@@ -206,6 +207,7 @@ class GroupPostsController extends GroupsApiController
         $pid = (int) $user->profile_id;
 
         abort_unless(GroupService::canPost($group->id, $pid), 403, 'You cannot post in this group right now.');
+        abort_if((bool) (GroupRemoteService::details($group)['posting_restricted'] ?? false), 403, 'Only moderators can post in this group.');
 
         $this->validate($request, [
             'content' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_caption_length'),
@@ -442,7 +444,7 @@ class GroupPostsController extends GroupsApiController
         $user = $this->viewer($request, 'write');
         $group = $this->joined($id, $user);
 
-        abort_unless($this->canModerate($group, $user), 403, 'Only group moderators can do that.');
+        abort_unless($group->local && $this->canModerate($group, $user), 403, 'Only group moderators can do that.');
 
         return [$user, $group, $this->findPost($group, $postId)];
     }

@@ -24,6 +24,7 @@ import type {
   GroupReportReason,
   GroupRevision,
   GroupRole,
+  GroupSearchResult,
   GroupSettingsInput,
   GroupsConfig,
   GroupTopic,
@@ -59,6 +60,18 @@ export function fetchDiscoverGroups(
   cursor: string | null,
 ): Promise<CursorPage<Group>> {
   return getJson<CursorPage<Group>>(`${BASE}/discover${query({ category, sort, cursor })}`, { skipAuthRedirect: true })
+}
+
+export function fetchElsewhereGroups(): Promise<CursorPage<Group>> {
+  return getJson<CursorPage<Group>>(`${BASE}/discover${query({ scope: 'elsewhere', limit: '6' })}`, {
+    skipAuthRedirect: true,
+  })
+}
+
+export function searchGroups(q: string, remoteOnly = false): Promise<GroupSearchResult> {
+  return getJson<GroupSearchResult>(`${BASE}/search${query({ q, remote: remoteOnly ? '1' : null })}`, {
+    skipAuthRedirect: true,
+  })
 }
 
 export function fetchGroupsFeed(cursor: string | null): Promise<CursorPage<GroupPost>> {

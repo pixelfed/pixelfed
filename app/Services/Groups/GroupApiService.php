@@ -101,7 +101,11 @@ class GroupApiService
                 'header' => $metadata['header']['url'] ?? null,
                 'category_id' => (string) $group->category_id,
                 'membership' => self::membership($group),
-                'member_count' => $group->members()->whereJoinRequest(false)->count(),
+                'member_count' => ! $group->local && is_numeric($metadata['member_count'] ?? null)
+                    ? (int) $metadata['member_count']
+                    : $group->members()->whereJoinRequest(false)->count(),
+                'remote' => GroupRemoteService::details($group),
+                'remote_acct' => $group->local ? null : $group->acct,
                 'discoverable' => (bool) $group->discoverable,
                 'sensitive' => (bool) $group->is_nsfw,
                 'signed_in_only' => self::signedInOnly($group),
@@ -121,18 +125,26 @@ class GroupApiService
 
         $res['category'] = self::category($res['category_id']);
         $res['founder'] = $res['founder_id'] ? AccountService::get($res['founder_id'], true) : null;
-        $res['federated'] = ($res['activitypub'] ?? false)
+        $remote = $res['remote'] ?? null;
+        $res['remote'] = $remote;
+        $res['federated'] = $remote !== null || (($res['activitypub'] ?? false)
             && ($res['handle'] ?? null)
             && $res['membership'] !== 'local'
-            && GroupFederationService::enabled();
-        $res['acct'] = $res['federated'] ? $res['handle'].'@'.config('pixelfed.domain.app') : null;
-        unset($res['category_id'], $res['founder_id'], $res['activitypub']);
+            && GroupFederationService::enabled());
+        $res['acct'] = $remote !== null
+            ? ($res['remote_acct'] ?? null)
+            : ($res['federated'] ? $res['handle'].'@'.config('pixelfed.domain.app') : null);
+        unset($res['category_id'], $res['founder_id'], $res['activitypub'], $res['remote_acct']);
 
         if ($pid) {
             if (! $withMember) {
                 $member = GroupMember::whereGroupId($id)->whereProfileId($pid)->first();
             }
             $res['self'] = self::self((int) $id, $pid, $member);
+
+            if ($remote !== null && ($remote['posting_restricted'] ?? false)) {
+                $res['self']['can_post'] = false;
+            }
         } else {
             $res['self'] = null;
         }

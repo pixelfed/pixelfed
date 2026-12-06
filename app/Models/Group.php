@@ -25,6 +25,10 @@ use Illuminate\Support\Carbon;
  * @property int $local
  * @property string|null $remote_url
  * @property string|null $inbox_url
+ * @property int|null $actor_id
+ * @property string|null $acct
+ * @property string|null $domain
+ * @property Carbon|null $remote_fetched_at
  * @property int $is_private
  * @property int $local_only
  * @property array<array-key, mixed>|null $metadata
@@ -97,6 +101,7 @@ class Group extends Model
         return [
             'metadata' => 'json',
             'last_active_at' => 'datetime',
+            'remote_fetched_at' => 'datetime',
         ];
     }
 

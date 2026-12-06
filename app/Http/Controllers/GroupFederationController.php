@@ -11,6 +11,7 @@ use App\Services\ActivityPubSignedFetchService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupModerationService;
+use App\Services\Groups\GroupRemoteService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -169,7 +170,7 @@ class GroupFederationController extends Controller
 
     public function postObjectResponse(Request $request, Group $group, $sid): JsonResponse|RedirectResponse
     {
-        abort_unless($this->canReadContent($request, $group), 404);
+        abort_unless($this->canServe($request, $group), 404);
 
         $post = GroupPost::query()->where('group_id', $group->id)->whereIn('type', GroupApiService::POST_TYPES)->findOrFail($sid);
 
@@ -193,7 +194,7 @@ class GroupFederationController extends Controller
             return redirect(url('/groups/'.$group->id.'/p/'.$comment->status_id));
         }
 
-        abort_unless(GroupFederationService::federates($group) && $this->canReadContent($request, $group), 404);
+        abort_unless((GroupFederationService::federates($group) || GroupRemoteService::isRemote($group)) && $this->canServe($request, $group), 404);
 
         if ($comment->remote_url) {
             return redirect()->away($comment->remote_url);
@@ -212,6 +213,15 @@ class GroupFederationController extends Controller
         abort_unless(GroupFederationService::federates($group), 404);
 
         return $group;
+    }
+
+    protected function canServe(Request $request, Group $group): bool
+    {
+        if (GroupRemoteService::isRemote($group)) {
+            return ! $group->is_private;
+        }
+
+        return $this->canReadContent($request, $group);
     }
 
     protected function canReadContent(Request $request, Group $group): bool

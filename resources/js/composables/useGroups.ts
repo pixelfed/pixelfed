@@ -16,6 +16,7 @@ import {
   deleteGroupComment,
   deleteGroupPost,
   fetchDiscoverGroups,
+  fetchElsewhereGroups,
   fetchGroup,
   fetchGroupComments,
   fetchGroupHistory,
@@ -36,6 +37,7 @@ import {
   leaveGroup,
   likeGroupComment,
   likeGroupPost,
+  searchGroups,
   setGroupPostLocked,
   setGroupPostPinned,
   updateGroupComment,
@@ -200,6 +202,26 @@ export function useDiscoverGroups(category: MaybeRefOrGetter<string | null>, sor
     queryFn: ({ pageParam }) => fetchDiscoverGroups(toValue(category), toValue(sort), pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export function useElsewhereGroups(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.elsewhereGroups(),
+    queryFn: () => fetchElsewhereGroups(),
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export function useGroupSearch(q: MaybeRefOrGetter<string>, remoteOnly: MaybeRefOrGetter<boolean> = false) {
+  return useQuery({
+    queryKey: computed(() => keys.groupSearch(toValue(q).trim(), toValue(remoteOnly))),
+    queryFn: () => searchGroups(toValue(q).trim(), toValue(remoteOnly)),
+    enabled: computed(() => toValue(q).trim().length >= 2),
     staleTime: 60_000,
     retry: false,
   })
@@ -433,6 +455,8 @@ export function useGroupMembership() {
       queryClient.invalidateQueries({ queryKey: keys.group(group.id) })
       queryClient.invalidateQueries({ queryKey: keys.myGroups() })
       queryClient.invalidateQueries({ queryKey: keys.groupsFeed() })
+      queryClient.invalidateQueries({ queryKey: keys.elsewhereGroups() })
+      queryClient.invalidateQueries({ queryKey: [...keys.groups(), 'search'] })
     },
   })
 }

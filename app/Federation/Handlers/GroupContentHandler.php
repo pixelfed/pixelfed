@@ -299,15 +299,25 @@ class GroupContentHandler
             return;
         }
 
+        if (self::storePost($group, $actor, $object, $mention ? 'mention' : 'audience')) {
+            GroupFederationService::relay($group, $payload, $actor);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    public static function storePost(Group $group, Profile $author, array $object, string $via = 'audience'): ?GroupPost
+    {
         $content = self::content($object, self::POST_LENGTH);
 
         if ($content['text'] === '' && ! $content['images'] && $content['title'] === null && $content['link'] === null) {
-            return;
+            return null;
         }
 
         $post = new GroupPost;
         $post->group_id = $group->id;
-        $post->profile_id = $actor->id;
+        $post->profile_id = $author->id;
         $post->remote_url = (string) self::id($object);
         $post->title = $content['title'];
         $post->caption = e($content['text']);
@@ -317,16 +327,20 @@ class GroupContentHandler
         $post->cw_summary = $content['spoiler'];
         $post->comments_disabled = (int) (($object['commentsEnabled'] ?? true) === false);
         $post->metadata = self::encodeMetadata([
-            'via' => $mention ? 'mention' : 'audience',
+            'via' => $via,
             'url' => $content['url'],
             'link' => $content['link'],
         ]);
         $post->created_at = $content['published'];
 
+        if (($object['stickied'] ?? false) === true && ! $group->local) {
+            $post->pinned_at = $content['published'];
+        }
+
         try {
             $post->save();
         } catch (QueryException) {
-            return;
+            return null;
         }
 
         GroupRemoteMediaService::attach($group, $post, $content['images']);
@@ -336,14 +350,14 @@ class GroupContentHandler
 
         GroupService::log(
             (string) $group->id,
-            (string) $actor->id,
+            (string) $author->id,
             'group:status:created',
             ['type' => $post->type, 'status_id' => $post->id],
             GroupPost::class,
             (string) $post->id
         );
 
-        GroupFederationService::relay($group, $payload, $actor);
+        return $post;
     }
 
     protected static function createComment(Group $group, GroupPost $post, ?GroupComment $parent, Profile $actor, array $payload): void
@@ -360,6 +374,16 @@ class GroupContentHandler
             return;
         }
 
+        if (self::storeComment($group, $post, $parent, $actor, $object)) {
+            GroupFederationService::relay($group, $payload, $actor, self::outsider($group, (int) $post->profile_id));
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    public static function storeComment(Group $group, GroupPost $post, ?GroupComment $parent, Profile $author, array $object): ?GroupComment
+    {
         if ($parent && $parent->in_reply_to_id) {
             $parent = GroupComment::query()->where('group_id', $group->id)->find($parent->in_reply_to_id) ?? $parent;
         }
@@ -368,12 +392,12 @@ class GroupContentHandler
         $images = array_slice($content['images'], 0, 1);
 
         if ($content['text'] === '' && ! $images) {
-            return;
+            return null;
         }
 
         $comment = new GroupComment;
         $comment->group_id = $group->id;
-        $comment->profile_id = $actor->id;
+        $comment->profile_id = $author->id;
         $comment->status_id = $post->id;
         $comment->in_reply_to_id = $parent?->id;
         $comment->remote_url = (string) self::id($object);
@@ -388,7 +412,7 @@ class GroupContentHandler
         try {
             $comment->save();
         } catch (QueryException) {
-            return;
+            return null;
         }
 
         if ($images) {
@@ -400,23 +424,23 @@ class GroupContentHandler
         GroupContentService::recount($group, $post, $parent);
 
         if ($parent) {
-            self::notify((int) $parent->profile_id, $actor, 'group:reply', (int) $comment->id, GroupComment::class);
+            self::notify((int) $parent->profile_id, $author, 'group:reply', (int) $comment->id, GroupComment::class);
         }
 
         if (! $parent || (int) $parent->profile_id !== (int) $post->profile_id) {
-            self::notify((int) $post->profile_id, $actor, 'group:comment', (int) $comment->id, GroupComment::class);
+            self::notify((int) $post->profile_id, $author, 'group:comment', (int) $comment->id, GroupComment::class);
         }
 
         GroupService::log(
             (string) $group->id,
-            (string) $actor->id,
+            (string) $author->id,
             'group:comment:created',
             ['type' => 'group:post:comment', 'status_id' => $comment->id],
             GroupComment::class,
             (string) $comment->id
         );
 
-        GroupFederationService::relay($group, $payload, $actor, self::outsider($group, (int) $post->profile_id));
+        return $comment;
     }
 
     protected static function updatePost(Group $group, GroupPost $post, Profile $actor, array $payload): void
@@ -427,6 +451,15 @@ class GroupContentHandler
             return;
         }
 
+        self::applyPostUpdate($group, $post, $actor, $object);
+        GroupFederationService::relay($group, $payload, $actor);
+    }
+
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    public static function applyPostUpdate(Group $group, GroupPost $post, Profile $actor, array $object): void
+    {
         $content = self::content($object, self::POST_LENGTH);
         $before = GroupEditService::snapshot($post);
         $metadata = self::metadata($post);
@@ -458,7 +491,6 @@ class GroupContentHandler
         }
 
         GroupService::log((string) $group->id, (string) $actor->id, 'group:status:edited', ['status_id' => $post->id], GroupPost::class, (string) $post->id);
-        GroupFederationService::relay($group, $payload, $actor);
     }
 
     protected static function updateComment(Group $group, GroupComment $comment, Profile $actor, array $payload): void
@@ -469,6 +501,15 @@ class GroupContentHandler
             return;
         }
 
+        self::applyCommentUpdate($group, $comment, $actor, $object);
+        GroupFederationService::relay($group, $payload, $actor);
+    }
+
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    public static function applyCommentUpdate(Group $group, GroupComment $comment, Profile $actor, array $object): void
+    {
         $content = self::content($object, self::COMMENT_LENGTH);
         $before = GroupEditService::snapshot($comment);
 
@@ -492,7 +533,6 @@ class GroupContentHandler
         }
 
         GroupService::log((string) $group->id, (string) $actor->id, 'group:comment:edited', ['status_id' => $comment->id], GroupComment::class, (string) $comment->id);
-        GroupFederationService::relay($group, $payload, $actor);
     }
 
     protected static function deletePost(Group $group, GroupPost $post, Profile $actor, array $payload): void
@@ -523,6 +563,13 @@ class GroupContentHandler
             return;
         }
 
+        if (self::storeLike($group, $post, $comment, $actor, is_string($payload['id'] ?? null) ? $payload['id'] : null)) {
+            GroupFederationService::relay($group, $payload, $actor, self::outsider($group, (int) ($comment ?? $post)->profile_id));
+        }
+    }
+
+    public static function storeLike(Group $group, GroupPost $post, ?GroupComment $comment, Profile $actor, ?string $activityId): ?GroupLike
+    {
         $like = GroupLike::query()->firstOrCreate(
             [
                 'group_id' => $group->id,
@@ -531,12 +578,12 @@ class GroupContentHandler
             ],
             [
                 'local' => false,
-                'activity_id' => is_string($payload['id'] ?? null) ? $payload['id'] : null,
+                'activity_id' => $activityId,
             ]
         );
 
         if (! $like->wasRecentlyCreated) {
-            return;
+            return null;
         }
 
         if ($comment) {
@@ -549,10 +596,18 @@ class GroupContentHandler
         }
 
         GroupApiService::forgetPost($group->id, $post->id);
-        GroupFederationService::relay($group, $payload, $actor, self::outsider($group, (int) ($comment ?? $post)->profile_id));
+
+        return $like;
     }
 
     protected static function unlike(Group $group, GroupPost $post, ?GroupComment $comment, Profile $actor, array $payload): void
+    {
+        if (self::removeLike($group, $post, $comment, $actor)) {
+            GroupFederationService::relay($group, $payload, $actor, self::outsider($group, (int) ($comment ?? $post)->profile_id));
+        }
+    }
+
+    public static function removeLike(Group $group, GroupPost $post, ?GroupComment $comment, Profile $actor): bool
     {
         $likes = GroupLike::query()
             ->where('group_id', $group->id)
@@ -561,7 +616,7 @@ class GroupContentHandler
             ->get();
 
         if ($likes->isEmpty() || ! GroupLike::query()->whereKey($likes->modelKeys())->delete()) {
-            return;
+            return false;
         }
 
         if ($comment) {
@@ -572,7 +627,8 @@ class GroupContentHandler
         }
 
         GroupApiService::forgetPost($group->id, $post->id);
-        GroupFederationService::relay($group, $payload, $actor, self::outsider($group, (int) ($comment ?? $post)->profile_id));
+
+        return true;
     }
 
     /**

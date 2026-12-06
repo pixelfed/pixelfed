@@ -8,9 +8,17 @@ import GroupInvitesList from '@/components/groups/GroupInvitesList.vue'
 import GroupNotificationsList from '@/components/groups/GroupNotificationsList.vue'
 import GroupPills from '@/components/groups/GroupPills.vue'
 import GroupPostList from '@/components/groups/GroupPostList.vue'
+import GroupRemoteJoinModal from '@/components/groups/GroupRemoteJoinModal.vue'
+import GroupSearch from '@/components/groups/GroupSearch.vue'
 import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
 import { useGroupCounts } from '@/composables/useGroupAdmin'
-import { useDiscoverGroups, useGroupsConfig, useGroupsFeed, useMyGroups } from '@/composables/useGroups'
+import {
+  useDiscoverGroups,
+  useElsewhereGroups,
+  useGroupsConfig,
+  useGroupsFeed,
+  useMyGroups,
+} from '@/composables/useGroups'
 import { useLayout } from '@/composables/useLayout'
 import { appConfig } from '@/lib/config'
 import { groupRoute } from '@/utils/groups'
@@ -33,6 +41,9 @@ const category = ref<string | null>(null)
 const sort = ref<GroupSort>('popular')
 const discover = useDiscoverGroups(category, sort)
 const feed = useGroupsFeed(() => props.tab === 'feed')
+const elsewhere = useElsewhereGroups(() => props.tab === 'discover')
+const search = ref('')
+const joining = ref(false)
 
 const counts = useGroupCounts(!guest)
 
@@ -41,6 +52,9 @@ const discovered = computed(() => discover.data.value?.pages.flatMap((page) => p
 const categories = computed(() => config.data.value?.categories ?? [])
 const categoryName = computed(() => categories.value.find((item) => item.id === category.value)?.name ?? null)
 const canCreate = computed(() => !!config.data.value?.can_create)
+const canFederate = computed(() => !!config.data.value?.federation)
+const searching = computed(() => search.value.trim().length >= 2)
+const elsewhereGroups = computed(() => elsewhere.data.value?.data ?? [])
 
 const pills = computed(() => [
   { key: 'discover', label: 'Discover', to: { name: 'groups' }, active: props.tab === 'discover' },
@@ -123,6 +137,37 @@ const chip = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px
     </section>
 
     <template v-if="tab === 'discover'">
+      <GroupSearch v-model="search" :federation="canFederate && !guest" />
+    </template>
+
+    <template v-if="tab === 'discover' && !searching">
+      <button
+        v-if="canFederate && !guest"
+        type="button"
+        class="flex min-h-14 items-center gap-3 rounded-[20px] bg-tile px-4 text-left hover:bg-screen"
+        data-group-remote-join-open
+        @click="joining = true"
+      >
+        <AppIcon name="globe-outline" :size="20" class="shrink-0" />
+        <span class="flex-1 text-[15px] font-semibold">Join a group on another server</span>
+        <AppIcon name="arrow-forward" :size="18" class="shrink-0 text-ink-soft" />
+      </button>
+
+      <section
+        v-if="elsewhereGroups.length && category === null"
+        class="@container flex flex-col gap-3.5"
+        aria-labelledby="groups-elsewhere-heading"
+        data-groups-elsewhere
+      >
+        <div class="flex flex-col gap-1">
+          <h2 id="groups-elsewhere-heading" class="font-display text-title">Joined from other servers</h2>
+          <p class="text-small text-mute">Groups on Lemmy, PieFed and other servers that people here are in.</p>
+        </div>
+        <div class="grid gap-x-4 gap-y-6 @lg:grid-cols-2 @2xl:grid-cols-3">
+          <GroupCard v-for="group in elsewhereGroups" :key="group.id" :group="group" />
+        </div>
+      </section>
+
       <div
         v-if="categories.length"
         role="group"
@@ -210,11 +255,13 @@ const chip = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14px
       </section>
     </template>
 
-    <GroupInvitesList v-else-if="tab === 'invites'" />
+    <GroupRemoteJoinModal v-if="joining" @close="joining = false" />
+
+    <GroupInvitesList v-if="tab === 'invites'" />
 
     <GroupNotificationsList v-else-if="tab === 'notifications'" />
 
-    <template v-else>
+    <template v-else-if="tab === 'feed'">
       <div
         v-if="mine.isSuccess.value && myGroups.length === 0"
         class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"

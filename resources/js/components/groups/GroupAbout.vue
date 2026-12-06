@@ -12,7 +12,17 @@ const props = defineProps<{
 }>()
 
 const facts = computed(() => {
-  const rows: { icon: IconName; title: string; text: string }[] = [
+  const rows: { icon: IconName; title: string; text: string }[] = []
+  if (props.group.remote) {
+    rows.push({
+      icon: 'globe-outline',
+      title: `Hosted on ${props.group.remote.host}`,
+      text: props.group.remote.software
+        ? `A ${props.group.remote.software} group. Its admins, rules and members are there.`
+        : 'Its admins, rules and members are there.',
+    })
+  }
+  rows.push(
     {
       icon: membershipIcon(props.group.membership),
       title: membershipLabel(props.group.membership),
@@ -23,7 +33,7 @@ const facts = computed(() => {
       title: pluralize(props.group.member_count, 'member', 'members'),
       text: props.group.last_active_at ? `Last active ${formatDate(props.group.last_active_at)}` : 'No posts yet',
     },
-  ]
+  )
   if (props.group.membership !== 'private') {
     rows.push(
       props.group.signed_in_only
@@ -41,7 +51,7 @@ const facts = computed(() => {
   if (props.group.category) {
     rows.push({ icon: 'pricetag-outline', title: props.group.category.name, text: 'Category' })
   }
-  if (props.group.created_at) {
+  if (props.group.created_at && !props.group.remote) {
     rows.push({ icon: 'time-outline', title: formatDate(props.group.created_at), text: 'Created' })
   }
   if (props.group.sensitive) {

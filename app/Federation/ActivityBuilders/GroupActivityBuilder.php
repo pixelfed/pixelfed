@@ -47,19 +47,24 @@ class GroupActivityBuilder
         return (string) $group->permalink($suffix);
     }
 
+    public static function localUrl(Group $group, string $suffix = ''): string
+    {
+        return rtrim((string) config('app.url'), '/').'/groups/'.$group->id.$suffix;
+    }
+
     public static function postUrl(Group $group, int|string $postId): string
     {
-        return self::groupUrl($group, '/p/'.$postId);
+        return self::localUrl($group, '/p/'.$postId);
     }
 
     public static function commentUrl(Group $group, int|string $commentId): string
     {
-        return self::groupUrl($group, '/c/'.$commentId);
+        return self::localUrl($group, '/c/'.$commentId);
     }
 
     public static function likeUrl(Group $group, int|string $likeId): string
     {
-        return self::groupUrl($group, '/likes/'.$likeId);
+        return self::localUrl($group, '/likes/'.$likeId);
     }
 
     public static function featuredUrl(Group $group): string
@@ -207,7 +212,7 @@ class GroupActivityBuilder
     {
         $activity = [
             '@context' => self::CONTEXT,
-            'id' => $reason === null ? $objectId.'#delete' : self::groupUrl($group, '/activities/'.Str::uuid()),
+            'id' => $reason === null ? $objectId.'#delete' : self::localUrl($group, '/activities/'.Str::uuid()),
             'type' => 'Delete',
             'actor' => $actor->permalink(),
             'to' => [self::PUBLIC],
@@ -227,7 +232,7 @@ class GroupActivityBuilder
     {
         return [
             '@context' => self::CONTEXT,
-            'id' => self::groupUrl($group, '/activities/'.Str::uuid()),
+            'id' => self::localUrl($group, '/activities/'.Str::uuid()),
             'type' => $type,
             'actor' => $actor->permalink(),
             'to' => [self::PUBLIC],
@@ -378,7 +383,7 @@ class GroupActivityBuilder
 
                         $tag = $match[2];
 
-                        return '<a href="'.e(self::groupUrl($group, '/topics/'.rawurlencode(Str::lower($tag)))).'" class="hashtag" rel="tag">#'.e($tag).'</a>';
+                        return '<a href="'.e(self::localUrl($group, '/topics/'.rawurlencode(Str::lower($tag)))).'" class="hashtag" rel="tag">#'.e($tag).'</a>';
                     },
                     $escaped
                 );
