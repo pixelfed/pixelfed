@@ -13,6 +13,7 @@ import {
   type TrendingKind,
 } from '@/api/discover'
 import { keys } from '@/api/keys'
+import { forgetProfilePosts } from '@/composables/useAccount'
 import { retryQuery } from '@/lib/queryClient'
 import type { DiscoverHideKind, DiscoverHome, DiscoverLayout, DiscoverSettings, Status } from '@/types/pixelfed'
 
@@ -141,12 +142,22 @@ export function useTrending(
 }
 
 export function useSearch(query: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
   const term = computed(() => toValue(query).trim())
   const lookup = computed(() => lookupHost(term.value) !== null)
 
   return useQuery({
     queryKey: computed(() => keys.search(term.value)),
-    queryFn: ({ signal }) => search(term.value, signal),
+    queryFn: async ({ signal }) => {
+      const results = await search(term.value, signal)
+      if (/^https?:\/\//i.test(term.value) && results.statuses.length) {
+        forgetProfilePosts(
+          queryClient,
+          results.statuses.map((status) => (status.reblog ?? status).account.id),
+        )
+      }
+      return results
+    },
     enabled: computed(() => term.value.length >= 1),
     placeholderData: <T>(previous: T | undefined) => (lookup.value ? undefined : previous),
     staleTime: 60_000,

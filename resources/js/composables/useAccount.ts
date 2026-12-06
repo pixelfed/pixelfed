@@ -1,9 +1,27 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/vue-query'
 import { computed, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { fetchAccountStatuses, fetchProfile, lookupAccount, type AccountFeed } from '@/api/accounts'
 import { keys } from '@/api/keys'
 import type { Paginated } from '@/lib/pagination'
-import type { Status } from '@/types/pixelfed'
+import type { ProfilePage, Status } from '@/types/pixelfed'
+
+export function forgetProfilePosts(queryClient: QueryClient, accountIds: string[]) {
+  const ids = new Set(accountIds.filter(Boolean))
+  if (ids.size === 0) {
+    return
+  }
+  const profiles = {
+    queryKey: keys.profiles(),
+    predicate: (query: { state: { data: unknown } }) =>
+      ids.has((query.state.data as ProfilePage | undefined)?.account.id ?? ''),
+  }
+  queryClient.removeQueries({ ...profiles, type: 'inactive' })
+  void queryClient.invalidateQueries(profiles)
+  for (const id of ids) {
+    queryClient.removeQueries({ queryKey: keys.accountStatuses(id), type: 'inactive' })
+    void queryClient.invalidateQueries({ queryKey: keys.accountStatuses(id) })
+  }
+}
 
 export function useAccount(acct: MaybeRefOrGetter<string>) {
   return useQuery({
