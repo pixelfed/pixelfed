@@ -48,6 +48,7 @@ const privacy = useSettingsResource({
   fetch: fetchPrivacySettings,
   update: updatePrivacySettings,
   invalidateSession: true,
+  onSaved: () => queryClient.invalidateQueries({ queryKey: keys.profiles() }),
 })
 
 const privateOpen = ref(false)
@@ -158,14 +159,28 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
       <SettingsSection title="Profile">
         <SwitchRow
           :model-value="settings.show_profile_follower_count"
-          label="Show follower count"
+          label="Show followers"
+          hint="Your follower count and list on your profile."
           @update:model-value="(value) => privacy.save({ show_profile_follower_count: value })"
         />
         <SwitchRow
           :model-value="settings.show_profile_following_count"
-          label="Show following count"
+          label="Show following"
+          hint="The count and list of accounts you follow."
           @update:model-value="(value) => privacy.save({ show_profile_following_count: value })"
         />
+        <div
+          v-if="!settings.show_profile_follower_count || !settings.show_profile_following_count"
+          class="ml-0.5 border-l-2 border-line pl-4"
+          data-counts-to-self
+        >
+          <SwitchRow
+            :model-value="settings.show_counts_to_self"
+            label="Still show them to me"
+            hint="When hidden, you still see your own counts and lists."
+            @update:model-value="(value) => privacy.save({ show_counts_to_self: value })"
+          />
+        </div>
       </SettingsSection>
 
       <SettingsSection title="Sharing">

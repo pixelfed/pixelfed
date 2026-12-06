@@ -83,7 +83,35 @@ class ProfileController extends Controller
             'banner' => $layout === 'banner' ? $this->banner(array_merge($pinned, $posts)) : [],
             'relationship' => $other ? RelationshipService::get($viewerId, $pid) : null,
             'mutuals' => $other && $canView && ! ($local && $this->hidesFollowers($pid, (int) $profile->user_id)) ? $this->mutuals($viewerId, $pid) : null,
+            'stats' => $local ? $this->stats($pid, (int) $profile->user_id, $isOwner) : null,
         ]);
+    }
+
+    /**
+     * @return array{followers: array{hidden: bool, count: int|null}, following: array{hidden: bool, count: int|null}}
+     */
+    private function stats(int $pid, int $userId, bool $isOwner): array
+    {
+        $followers = $this->hidesFollowers($pid, $userId);
+        $following = $this->hidesFollowing($pid, $userId);
+        $counts = null;
+
+        if ($isOwner && ($followers || $following) && $this->showsCountsToSelf($userId)) {
+            $counts = DB::table('profiles')->where('id', $pid)->first(['followers_count', 'following_count']);
+        }
+
+        return [
+            'followers' => ['hidden' => $followers, 'count' => $followers && $counts ? (int) $counts->followers_count : null],
+            'following' => ['hidden' => $following, 'count' => $following && $counts ? (int) $counts->following_count : null],
+        ];
+    }
+
+    private function showsCountsToSelf(int $userId): bool
+    {
+        $other = DB::table('user_settings')->where('user_id', $userId)->value('other');
+        $other = is_string($other) ? json_decode($other, true) : null;
+
+        return ! is_array($other) || ($other['show_counts_to_self'] ?? true) !== false;
     }
 
     private function starterKitsCount(int $pid, ?int $viewerId, bool $isOwner): int
@@ -249,6 +277,15 @@ class ProfileController extends Controller
     {
         return (bool) Cache::remember('pf:acct-trans:hideFollowers:'.$pid, 2592000, function () use ($userId) {
             $shown = DB::table('user_settings')->where('user_id', $userId)->value('show_profile_follower_count');
+
+            return $shown !== null && ! $shown;
+        });
+    }
+
+    private function hidesFollowing(int $pid, int $userId): bool
+    {
+        return (bool) Cache::remember('pf:acct-trans:hideFollowing:'.$pid, 2592000, function () use ($userId) {
+            $shown = DB::table('user_settings')->where('user_id', $userId)->value('show_profile_following_count');
 
             return $shown !== null && ! $shown;
         });

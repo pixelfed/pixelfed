@@ -67,6 +67,7 @@ export interface PrivacySettings {
   show_profile_follower_count: boolean
   show_profile_following_count: boolean
   disable_embeds: boolean
+  show_counts_to_self: boolean
   show_atom: boolean
   atom_url: string | null
   can_feature: InteractionPolicy

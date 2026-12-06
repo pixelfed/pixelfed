@@ -1,18 +1,28 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { FollowListKind } from '@/api/follows'
+import AppIcon from '@/components/AppIcon.vue'
 import FollowListModal from '@/components/FollowListModal.vue'
 import { appConfig } from '@/lib/config'
-import type { Account } from '@/types/pixelfed'
+import type { Account, ProfileStatsVisibility } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
+
+interface Stat {
+  label: string
+  value: number
+  list: FollowListKind | null
+  mine: boolean
+}
 
 const props = withDefaults(
   defineProps<{
     account: Account
+    visibility?: ProfileStatsVisibility | null
     mode?: 'inline' | 'columns' | 'divided' | 'stacked'
     small?: boolean
   }>(),
   {
+    visibility: null,
     mode: 'inline',
     small: false,
   },
@@ -20,15 +30,26 @@ const props = withDefaults(
 
 const list = ref<FollowListKind | null>(null)
 
-const stats = computed<{ label: string; value: number; list: FollowListKind | null }[]>(() => [
-  { label: props.account.statuses_count === 1 ? 'post' : 'posts', value: props.account.statuses_count, list: null },
+function followStat(kind: FollowListKind, fallback: number, label: (value: number) => string): Stat[] {
+  const state = props.visibility?.[kind]
+  if (state?.hidden && state.count === null) {
+    return []
+  }
+  const value = state?.hidden && state.count !== null ? state.count : fallback
+  return [{ label: label(value), value, list: appConfig.guest ? null : kind, mine: !!state?.hidden }]
+}
+
+const stats = computed<Stat[]>(() => [
   {
-    label: props.account.followers_count === 1 ? 'follower' : 'followers',
-    value: props.account.followers_count,
-    list: appConfig.guest ? null : 'followers',
+    label: props.account.statuses_count === 1 ? 'post' : 'posts',
+    value: props.account.statuses_count,
+    list: null,
+    mine: false,
   },
-  { label: 'following', value: props.account.following_count, list: appConfig.guest ? null : 'following' },
+  ...followStat('followers', props.account.followers_count, (value) => (value === 1 ? 'follower' : 'followers')),
+  ...followStat('following', props.account.following_count, () => 'following'),
 ])
+const hasMine = computed(() => stats.value.some((stat) => stat.mine))
 
 function open(kind: FollowListKind | null) {
   if (kind) {
@@ -38,18 +59,32 @@ function open(kind: FollowListKind | null) {
 </script>
 
 <template>
-  <div v-if="mode === 'inline'" class="flex flex-wrap gap-x-7 gap-y-1" :class="small ? 'text-[14px]' : 'text-[15px]'">
-    <component
-      :is="stat.list ? 'button' : 'span'"
-      v-for="stat in stats"
-      :key="stat.label"
-      :type="stat.list ? 'button' : undefined"
-      :class="stat.list ? 'hover:underline' : ''"
-      @click="open(stat.list)"
-    >
-      <strong class="font-semibold">{{ formatCount(stat.value) }}</strong>
-      {{ stat.label }}
-    </component>
+  <div v-if="mode === 'inline'" class="flex flex-col gap-1.5">
+    <div class="flex flex-wrap items-center gap-x-7 gap-y-1" :class="small ? 'text-[14px]' : 'text-[15px]'">
+      <component
+        :is="stat.list ? 'button' : 'span'"
+        v-for="stat in stats"
+        :key="stat.list ?? stat.label"
+        :type="stat.list ? 'button' : undefined"
+        :data-stat="stat.list ?? 'posts'"
+        class="inline-flex items-center gap-1.5"
+        :class="stat.list ? 'group' : ''"
+        @click="open(stat.list)"
+      >
+        <span :class="stat.list ? 'group-hover:underline' : ''">
+          <strong class="font-semibold">{{ formatCount(stat.value) }}</strong>
+          {{ stat.label }}
+        </span>
+        <span v-if="stat.mine" class="text-mute" title="Only you can see this" data-stat-private>
+          <AppIcon name="eye-off-outline" :size="15" />
+          <span class="sr-only">, hidden from others</span>
+        </span>
+      </component>
+    </div>
+    <p v-if="hasMine" class="inline-flex items-center gap-1.5 text-caption text-mute">
+      <AppIcon name="eye-off-outline" :size="14" />
+      Hidden from others
+    </p>
     <FollowListModal v-if="list" :account="account" :initial="list" @close="list = null" />
   </div>
 
@@ -57,8 +92,9 @@ function open(kind: FollowListKind | null) {
     <component
       :is="stat.list ? 'button' : 'div'"
       v-for="(stat, index) in stats"
-      :key="stat.label"
+      :key="stat.list ?? stat.label"
       :type="stat.list ? 'button' : undefined"
+      :data-stat="stat.list ?? 'posts'"
       class="relative flex flex-col items-center gap-0.5"
       :class="[mode === 'stacked' ? 'min-w-16 px-1' : 'flex-1', stat.list ? 'group' : '']"
       @click="open(stat.list)"
@@ -77,6 +113,15 @@ function open(kind: FollowListKind | null) {
         "
       >
         {{ formatCount(stat.value) }}
+        <span
+          v-if="stat.mine"
+          class="ml-0.5 inline-flex align-middle text-mute"
+          title="Only you can see this"
+          data-stat-private
+        >
+          <AppIcon name="eye-off-outline" :size="mode === 'stacked' ? 13 : 14" />
+          <span class="sr-only">, hidden from others</span>
+        </span>
       </strong>
       <span class="text-mute" :class="mode === 'stacked' ? 'text-caption' : 'text-small'">{{ stat.label }}</span>
     </component>

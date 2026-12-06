@@ -22,6 +22,7 @@ withDefaults(defineProps<HeaderProps>(), {
     <ProfileBio :account="profile.account" :lines="3" center :small="!wide" class="max-w-[560px]" />
     <ProfileStats
       :account="profile.account"
+      :visibility="profile.stats"
       mode="divided"
       :small="!wide"
       class="max-w-full"

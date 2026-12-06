@@ -154,6 +154,16 @@ export interface ProfileMutuals {
   accounts: Pick<Account, 'id' | 'username' | 'acct' | 'avatar'>[]
 }
 
+export interface HiddenStat {
+  hidden: boolean
+  count: number | null
+}
+
+export interface ProfileStatsVisibility {
+  followers: HiddenStat
+  following: HiddenStat
+}
+
 export interface ProfilePage {
   account: Account
   layout: ProfileLayout
@@ -167,6 +177,7 @@ export interface ProfilePage {
   banner: ProfileBannerPhoto[]
   relationship: Relationship | null
   mutuals: ProfileMutuals | null
+  stats?: ProfileStatsVisibility | null
 }
 
 export interface Hashtag {

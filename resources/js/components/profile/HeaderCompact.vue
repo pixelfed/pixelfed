@@ -20,7 +20,7 @@ withDefaults(defineProps<HeaderProps>(), {
     <div class="flex items-center gap-4">
       <Avatar :src="profile.account.avatar" :name="profile.account.username" :size="72" />
       <ProfileName :account="profile.account" :relationship="relationship" size="sm" class="flex-1" />
-      <ProfileStats :account="profile.account" mode="stacked" class="shrink-0 px-2" />
+      <ProfileStats :account="profile.account" :visibility="profile.stats" mode="stacked" class="shrink-0 px-2" />
       <ProfileActions :account="profile.account" :is-self="isSelf" class="shrink-0" />
     </div>
     <div class="flex max-w-[700px] flex-col gap-2 pl-[88px]">
@@ -34,7 +34,7 @@ withDefaults(defineProps<HeaderProps>(), {
       <Avatar :src="profile.account.avatar" :name="profile.account.username" :size="56" />
       <ProfileName :account="profile.account" :relationship="relationship" size="sm" class="flex-1" />
     </div>
-    <ProfileStats :account="profile.account" mode="stacked" class="justify-between" />
+    <ProfileStats :account="profile.account" :visibility="profile.stats" mode="stacked" class="justify-between" />
     <ProfileBio :account="profile.account" :lines="2" small />
     <ProfileMutuals :account="profile.account" :mutuals="profile.mutuals" />
     <ProfileActions :account="profile.account" :is-self="isSelf" grow bordered />

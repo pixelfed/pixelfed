@@ -52,6 +52,7 @@ class PrivacyController extends BaseSettingsController
             'show_profile_follower_count' => 'sometimes|boolean',
             'show_profile_following_count' => 'sometimes|boolean',
             'disable_embeds' => 'sometimes|boolean',
+            'show_counts_to_self' => 'sometimes|boolean',
             'show_atom' => 'sometimes|boolean',
             'can_feature' => ['sometimes', 'string', Rule::in(FeaturedCollectionService::POLICIES)],
             'can_quote' => ['sometimes', 'string', Rule::in(QuoteService::POLICIES)],
@@ -108,6 +109,12 @@ class PrivacyController extends BaseSettingsController
         if ($request->has('disable_embeds')) {
             $other = is_array($settings->other) ? $settings->other : [];
             $other['disable_embeds'] = $request->boolean('disable_embeds');
+            $settings->other = $other;
+        }
+
+        if ($request->has('show_counts_to_self')) {
+            $other = is_array($settings->other) ? $settings->other : [];
+            $other['show_counts_to_self'] = $request->boolean('show_counts_to_self');
             $settings->other = $other;
         }
 
@@ -317,6 +324,7 @@ class PrivacyController extends BaseSettingsController
             'show_profile_follower_count' => (bool) $settings->show_profile_follower_count,
             'show_profile_following_count' => (bool) $settings->show_profile_following_count,
             'disable_embeds' => (bool) ($other['disable_embeds'] ?? false),
+            'show_counts_to_self' => (bool) ($other['show_counts_to_self'] ?? true),
             'show_atom' => (bool) $settings->show_atom,
             'atom_url' => $showAtom ? $profile->permalink('.atom') : null,
             'can_feature' => $settings->can_feature ?? FeaturedCollectionService::POLICY_EVERYONE,
