@@ -22,7 +22,7 @@ defineProps<{
 }>()
 
 const { user } = useSession()
-const { draft, items, selected, selectedIndex, toggleCollection, maxCollections, camera } = useCompose()
+const { draft, items, selected, selectedIndex, toggleCollection, maxCollections, camera, readCameras } = useCompose()
 const { settings: mediaSettings } = useCameraView()
 
 const captionInput = ref<HTMLTextAreaElement | null>(null)
@@ -47,12 +47,8 @@ const collectionLabel = computed(() => {
 const cameraMode = computed(() => mediaSettings.value?.camera_mode ?? 'off')
 const cameraOn = computed(() => cameraMode.value !== 'off' && !!mediaSettings.value?.camera_details)
 const cameraAccountHidden = computed(() => cameraMode.value !== 'off' && mediaSettings.value?.camera_details === false)
-const photoIds = computed(() =>
-  items.value
-    .filter((item) => item.kind === 'image' && item.state === 'ready' && item.mediaId)
-    .map((item) => item.mediaId as string),
-)
-const cameraId = computed(() => (selected.value?.kind === 'image' ? selected.value.mediaId : null))
+const photoKeys = computed(() => items.value.filter((item) => item.kind === 'image').map((item) => item.key))
+const cameraId = computed(() => (selected.value?.kind === 'image' ? selected.value.key : null))
 const cameraEntry = computed(() => (cameraId.value ? (camera.entries[cameraId.value] ?? null) : null))
 const cameraEdited = computed(() => !!cameraId.value && !!cameraEntry.value?.source && !camera.fromFile(cameraId.value))
 
@@ -63,11 +59,10 @@ function resetCamera() {
 }
 
 watch(
-  [photoIds, cameraOn],
-  ([ids, on]) => {
-    const fresh = ids.filter((id) => !camera.entries[id])
-    if (on && fresh.length) {
-      camera.load(fresh)
+  [photoKeys, cameraOn],
+  ([keys, on]) => {
+    if (on && keys.some((key) => !camera.entries[key])) {
+      void readCameras(keys)
     }
   },
   { immediate: true },
@@ -218,7 +213,7 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
       </template>
     </div>
 
-    <div v-if="cameraOn && photoIds.length" data-camera-compose class="flex flex-col border-t border-line">
+    <div v-if="cameraOn && photoKeys.length" data-camera-compose class="flex flex-col border-t border-line">
       <SwitchRow v-model="draft.camera" label="Camera details" hint="Show the camera and settings on this post." />
       <div v-if="draft.camera && cameraEntry" class="flex flex-col gap-3 pb-4">
         <div class="flex items-center justify-between gap-3">
@@ -240,7 +235,7 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         <CameraFields v-model:form="cameraEntry.form" :show-date="mediaSettings?.camera_date" />
       </div>
     </div>
-    <p v-else-if="cameraAccountHidden && photoIds.length" class="border-t border-line py-4 text-caption text-mute">
+    <p v-else-if="cameraAccountHidden && photoKeys.length" class="border-t border-line py-4 text-caption text-mute">
       Camera details are hidden on your posts.
       <RouterLink :to="{ name: 'settingsMedia' }" class="font-semibold text-accent">Change this in Settings</RouterLink>
     </p>

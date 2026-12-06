@@ -2,9 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref } from 'vue'
 import { createStatus, type Visibility } from '@/api/compose'
 import { keys } from '@/api/keys'
-import { updateMediaDescription, uploadMedia } from '@/api/media'
+import { readMediaCamera, updateMediaDescription, uploadMedia } from '@/api/media'
 import { createCameraEditor } from '@/composables/useCameraEditor'
+import { readCameraExif, toBase64 } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
+import type { PhotoEdits } from '@/lib/photoEdits'
+import { findFilter } from '@/lib/photoFilters'
 import {
   autoQuality,
   canOptimizeVideo,
@@ -33,6 +36,12 @@ export interface ComposeVideo {
   estimate: number
 }
 
+export interface ComposePhoto {
+  originalUrl: string
+  edits: PhotoEdits | null
+  exif: Uint8Array | null | undefined
+}
+
 export interface ComposeItem {
   key: string
   file: File
@@ -41,16 +50,19 @@ export interface ComposeItem {
   kind: 'image' | 'video'
   alt: string
   progress: number
-  state: 'checking' | 'optimizing' | 'uploading' | 'ready' | 'error'
+  state: 'local' | 'checking' | 'optimizing' | 'uploading' | 'ready' | 'error'
   failedAt: 'prepare' | 'upload' | null
   mediaId: string | null
   error: string
   video: ComposeVideo | null
+  photo: ComposePhoto | null
 }
 
 const MAX_COLLECTIONS = 3
+const UPLOADS_AT_ONCE = 2
 
 const isOpen = ref(false)
+const sharing = ref(false)
 const items = ref<ComposeItem[]>([])
 const selectedKey = ref<string | null>(null)
 const notice = ref('')
@@ -70,6 +82,7 @@ let counter = 0
 let maxBytes = 15000 * 1024
 let allowedTypes: string[] = []
 const jobs = new Map<string, { run: number; abort: AbortController }>()
+const reading = new Set<string>()
 
 function find(key: string) {
   return items.value.find((item) => item.key === key)
@@ -107,13 +120,20 @@ async function upload(key: string, run?: number) {
   target.error = ''
   target.failedAt = null
 
+  const filter = findFilter(target.photo?.edits?.filter)
+  const fields: Record<string, string> = filter && target.photo?.edits?.strength ? { filter_name: filter.name } : {}
+
   try {
-    const media = await uploadMedia(target.file, (fraction) => {
-      const current = find(key)
-      if (current && isCurrent(key, run)) {
-        current.progress = fraction
-      }
-    })
+    const media = await uploadMedia(
+      target.file,
+      (fraction) => {
+        const current = find(key)
+        if (current && isCurrent(key, run)) {
+          current.progress = fraction
+        }
+      },
+      fields,
+    )
     const current = find(key)
     if (current && isCurrent(key, run)) {
       current.mediaId = media.id
@@ -271,27 +291,101 @@ function addFiles(files: File[], limit: number, mimeTypes: string[], maxUploadBy
   for (const file of accepted.slice(0, room)) {
     const key = `item-${++counter}`
     const isVideo = file.type.startsWith('video/')
+    const previewUrl = URL.createObjectURL(file)
     items.value.push({
       key,
       file,
       original: file,
-      previewUrl: URL.createObjectURL(file),
+      previewUrl,
       kind: isVideo ? 'video' : 'image',
       alt: '',
       progress: 0,
-      state: isVideo ? 'checking' : 'uploading',
+      state: isVideo ? 'checking' : 'local',
       failedAt: null,
       mediaId: null,
       error: '',
       video: isVideo ? { info: null, edits: null, optimized: null, problem: null, maxDuration: 0, estimate: 0 } : null,
+      photo: isVideo ? null : { originalUrl: previewUrl, edits: null, exif: undefined },
     })
     selectedKey.value ??= key
     if (isVideo) {
       void processVideo(key)
-    } else {
-      void upload(key)
     }
   }
+}
+
+async function photoExif(key: string): Promise<Uint8Array | null> {
+  const item = find(key)
+  if (!item?.photo) {
+    return null
+  }
+  if (item.photo.exif === undefined) {
+    const exif = await readCameraExif(item.original)
+    const current = find(key)
+    if (current?.photo) {
+      current.photo.exif = exif
+    }
+    return exif
+  }
+  return item.photo.exif
+}
+
+async function readCameras(keys: string[]) {
+  const wanted = keys.filter((key) => !camera.entries[key] && !reading.has(key))
+  if (!wanted.length) {
+    return
+  }
+  wanted.forEach((key) => reading.add(key))
+  try {
+    const blocks = await Promise.all(wanted.map(photoExif))
+    const exif = blocks.map((block) => (block ? toBase64(block) : null))
+    const result = exif.some(Boolean) ? await readMediaCamera(exif).catch(() => null) : { data: exif.map(() => null) }
+    if (!result) {
+      return
+    }
+    wanted.forEach((key, index) => {
+      if (find(key)) {
+        camera.seed(key, result.data[index] ?? null)
+      }
+    })
+  } finally {
+    wanted.forEach((key) => reading.delete(key))
+  }
+}
+
+function applyPhotoEdits(key: string, edits: PhotoEdits | null, file: File | null) {
+  const item = find(key)
+  const photo = item?.photo
+  if (!item || !photo || item.state === 'uploading') {
+    return
+  }
+  if (item.previewUrl !== photo.originalUrl) {
+    URL.revokeObjectURL(item.previewUrl)
+  }
+  if (edits && file) {
+    item.file = file
+    item.previewUrl = URL.createObjectURL(file)
+    photo.edits = edits
+  } else {
+    item.file = item.original
+    item.previewUrl = photo.originalUrl
+    photo.edits = null
+  }
+  item.mediaId = null
+  item.state = 'local'
+  item.progress = 0
+  item.error = ''
+  item.failedAt = null
+}
+
+async function uploadPending() {
+  const queue = items.value.filter((item) => item.state === 'local').map((item) => item.key)
+  const worker = async () => {
+    for (let key = queue.shift(); key; key = queue.shift()) {
+      await upload(key)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(UPLOADS_AT_ONCE, queue.length) }, worker))
 }
 
 function applyVideoEdits(key: string, edits: VideoEdits) {
@@ -318,17 +412,25 @@ function removeItem(key: string) {
     return
   }
   stopJob(key)
-  URL.revokeObjectURL(items.value[index].previewUrl)
+  revoke(items.value[index])
+  camera.drop(key)
   items.value.splice(index, 1)
   if (selectedKey.value === key) {
     selectedKey.value = items.value[Math.min(index, items.value.length - 1)]?.key ?? null
   }
 }
 
+function revoke(item: ComposeItem) {
+  URL.revokeObjectURL(item.previewUrl)
+  if (item.photo && item.photo.originalUrl !== item.previewUrl) {
+    URL.revokeObjectURL(item.photo.originalUrl)
+  }
+}
+
 function reset() {
   items.value.forEach((item) => {
     stopJob(item.key)
-    URL.revokeObjectURL(item.previewUrl)
+    revoke(item)
   })
   items.value = []
   selectedKey.value = null
@@ -381,27 +483,12 @@ export function useCompose() {
 
   const publish = useMutation({
     mutationFn: async () => {
-      const ready = items.value.filter((item) => item.state === 'ready' && item.mediaId)
-
-      await Promise.all(
-        ready
-          .filter((item) => item.alt.trim())
-          .map((item) => updateMediaDescription(item.mediaId as string, item.alt.trim())),
-      )
-
-      const photos = ready.filter((item) => item.kind === 'image').map((item) => item.mediaId as string)
-      await camera.save(photos, draft.camera ? null : true)
-
-      return createStatus({
-        status: draft.caption.trim(),
-        media_ids: ready.map((item) => item.mediaId as string),
-        visibility: draft.visibility,
-        sensitive: draft.sensitive,
-        ...(draft.sensitive && draft.spoiler.trim() ? { spoiler_text: draft.spoiler.trim() } : {}),
-        comments_disabled: !draft.comments,
-        ...(draft.place ? { place_id: draft.place.id } : {}),
-        ...(draft.collectionIds.length > 0 ? { collection_ids: [...draft.collectionIds] } : {}),
-      })
+      sharing.value = true
+      try {
+        return await share()
+      } finally {
+        sharing.value = false
+      }
     },
     onSuccess: () => {
       reset()
@@ -410,6 +497,40 @@ export function useCompose() {
       queryClient.invalidateQueries({ queryKey: keys.collections() })
     },
   })
+
+  async function share() {
+    await uploadPending()
+    if (items.value.some((item) => item.state === 'error')) {
+      throw new Error('A photo could not be uploaded. Try again or remove it.')
+    }
+
+    const ready = items.value.filter((item) => item.state === 'ready' && item.mediaId)
+
+    await Promise.all(
+      ready
+        .filter((item) => item.alt.trim())
+        .map((item) => updateMediaDescription(item.mediaId as string, item.alt.trim())),
+    )
+
+    const photos = ready.filter((item) => item.kind === 'image')
+    const keyOf = new Map(photos.map((item) => [item.mediaId as string, item.key]))
+    await camera.save(
+      photos.map((item) => item.mediaId as string),
+      draft.camera ? null : true,
+      (id) => keyOf.get(id) ?? id,
+    )
+
+    return createStatus({
+      status: draft.caption.trim(),
+      media_ids: ready.map((item) => item.mediaId as string),
+      visibility: draft.visibility,
+      sensitive: draft.sensitive,
+      ...(draft.sensitive && draft.spoiler.trim() ? { spoiler_text: draft.spoiler.trim() } : {}),
+      comments_disabled: !draft.comments,
+      ...(draft.place ? { place_id: draft.place.id } : {}),
+      ...(draft.collectionIds.length > 0 ? { collection_ids: [...draft.collectionIds] } : {}),
+    })
+  }
 
   return {
     items,
@@ -427,6 +548,10 @@ export function useCompose() {
     removeItem,
     retry,
     applyVideoEdits,
+    applyPhotoEdits,
+    photoExif,
+    readCameras,
+    sharing,
     uploadRules: () => ({ maxBytes, allowedTypes }),
     reset,
     toggleCollection,

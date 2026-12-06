@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import PhotoEditor from '@/components/PhotoEditor.vue'
 import VideoEditor from '@/components/VideoEditor.vue'
 import { useCompose, type ComposeItem } from '@/composables/useCompose'
+import type { PhotoEdits } from '@/lib/photoEdits'
 import { defaultEdits, formatBytes, formatClock, resolutionLabel, type VideoEdits } from '@/lib/videoTools'
 
 withDefaults(
@@ -24,7 +26,19 @@ const input = ref<HTMLInputElement | null>(null)
 const preview = ref<HTMLVideoElement | null>(null)
 const playing = ref(false)
 const editing = ref<string | null>(null)
-const { items, selected, selectedIndex, selectedKey, removeItem, retry, applyVideoEdits, uploadRules } = useCompose()
+const {
+  items,
+  selected,
+  selectedIndex,
+  selectedKey,
+  sharing,
+  removeItem,
+  retry,
+  applyVideoEdits,
+  applyPhotoEdits,
+  photoExif,
+  uploadRules,
+} = useCompose()
 
 const editingItem = computed(() => items.value.find((item) => item.key === editing.value) ?? null)
 const editorProps = computed(() => {
@@ -44,8 +58,34 @@ const editorProps = computed(() => {
   }
 })
 
+const photoProps = computed(() => {
+  const item = editingItem.value
+  if (!item?.photo) {
+    return null
+  }
+  const key = item.key
+  return {
+    file: item.original,
+    url: item.photo.originalUrl,
+    edits: item.photo.edits,
+    rules: uploadRules(),
+    exif: () => photoExif(key),
+  }
+})
+
 function canEdit(item: ComposeItem): boolean {
   return !!item.video?.info && item.state !== 'checking' && item.video.problem !== 'unsupported'
+}
+
+function canEditPhoto(item: ComposeItem): boolean {
+  return !!item.photo && !sharing.value && item.state !== 'uploading'
+}
+
+function applyPhoto(edits: PhotoEdits | null, file: File | null) {
+  if (editing.value) {
+    applyPhotoEdits(editing.value, edits, file)
+  }
+  editing.value = null
 }
 
 function videoChip(item: ComposeItem): string {
@@ -239,6 +279,16 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
       </button>
 
       <button
+        v-if="selected.kind === 'image' && canEditPhoto(selected)"
+        type="button"
+        class="absolute top-4 left-4 inline-flex h-9 items-center gap-[7px] rounded-full bg-black/60 px-3.5 text-[14px] font-semibold text-white hover:bg-black/75"
+        @click="editing = selected.key"
+      >
+        <AppIcon name="options-outline" :size="16" />
+        Edit
+      </button>
+
+      <button
         type="button"
         aria-label="Remove this file"
         class="absolute top-4 right-4 size-touch"
@@ -308,9 +358,18 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
           {{ formatClock((item.video.edits?.end ?? item.video.info.duration) - (item.video.edits?.start ?? 0)) }}
         </span>
         <span
-          v-if="item.state === 'checking' || item.state === 'optimizing'"
+          v-if="item.photo?.edits && item.state !== 'error'"
+          aria-label="Edited"
+          class="pointer-events-none absolute right-2 bottom-2 flex size-[18px] items-center justify-center rounded-[5px] bg-black/60 text-white"
+        >
+          <AppIcon name="options-outline" :size="11" />
+        </span>
+        <span
+          v-if="item.state === 'checking' || item.state === 'optimizing' || item.state === 'uploading'"
           class="absolute inset-0.5 flex items-center justify-center rounded-lg bg-black/45 text-white"
-          :aria-label="item.state === 'optimizing' ? 'Optimizing' : 'Checking'"
+          :aria-label="
+            item.state === 'optimizing' ? 'Optimizing' : item.state === 'uploading' ? 'Uploading' : 'Checking'
+          "
         >
           <span class="size-5 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" />
         </span>
@@ -348,5 +407,6 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
     </div>
 
     <VideoEditor v-if="editorProps" v-bind="editorProps" @close="editing = null" @apply="applyEdits" />
+    <PhotoEditor v-if="photoProps" v-bind="photoProps" @close="editing = null" @apply="applyPhoto" />
   </div>
 </template>

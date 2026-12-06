@@ -43,6 +43,18 @@ export function createCameraEditor() {
     }
   }
 
+  function seed(id: string, source: CameraDetails | null) {
+    if (entries[id]) {
+      return
+    }
+    const form = toCameraForm(source)
+    entries[id] = { source, hidden: false, form, initial: { ...form } }
+  }
+
+  function drop(id: string) {
+    delete entries[id]
+  }
+
   function reset(id: string) {
     const entry = entries[id]
     if (entry) {
@@ -50,13 +62,18 @@ export function createCameraEditor() {
     }
   }
 
-  async function save(ids: string[], hidden: boolean | null): Promise<void> {
+  async function save(
+    ids: string[],
+    hidden: boolean | null,
+    keyOf: (id: string) => string = (id) => id,
+  ): Promise<void> {
     for (const id of ids) {
-      const entry = entries[id]
-      if (!entry || !changed(id)) {
+      const key = keyOf(id)
+      const entry = entries[key]
+      if (!entry || !changed(key)) {
         continue
       }
-      const patch = entry.source && fromFile(id) ? { reset: true } : cameraPatch(entry.form, entry.initial)
+      const patch = entry.source && fromFile(key) ? { reset: true } : cameraPatch(entry.form, entry.initial)
       if (Object.keys(patch).length) {
         await updateMediaCamera(id, patch)
       }
@@ -73,7 +90,7 @@ export function createCameraEditor() {
     }
   }
 
-  return { entries, changed, fromFile, load, reset, save, clear }
+  return { entries, changed, fromFile, load, seed, drop, reset, save, clear }
 }
 
 export type CameraEditor = ReturnType<typeof createCameraEditor>
