@@ -198,9 +198,10 @@ export function fetchGroupComments(
   parent: string | null,
   cursor: string | null,
   sort: GroupCommentSort = 'oldest',
+  limit: number | null = null,
 ): Promise<CursorPage<GroupComment>> {
   return getJson<CursorPage<GroupComment>>(
-    `${BASE}/${id}/posts/${postId}/comments${query({ parent, cursor, sort: parent ? null : sort })}`,
+    `${BASE}/${id}/posts/${postId}/comments${query({ parent, cursor, sort: parent ? null : sort, limit })}`,
     { skipAuthRedirect: true },
   )
 }

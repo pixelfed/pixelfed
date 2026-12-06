@@ -58,6 +58,7 @@ import type { CursorPage } from '@/types/pixelfed'
 type Pages<T> = InfiniteData<CursorPage<T>, string | null>
 
 const POST_LISTS = ['posts', 'media', 'topic']
+export const FEED_COMMENT_STEP = 5
 
 function nextCursor<T>(page: CursorPage<T>): string | null {
   return page.meta.next_cursor
@@ -114,13 +115,24 @@ function patchComments(
   )
 }
 
+function patchPreview(post: GroupPost, update: (comment: GroupComment) => GroupComment | null): GroupPost {
+  const latest = post.latest_comment ? update(post.latest_comment) : null
+  const top = post.top_comment ? update(post.top_comment) : null
+  return { ...post, latest_comment: latest, top_comment: top }
+}
+
 function patchComment(queryClient: QueryClient, groupId: string, comment: GroupComment, fields: Partial<GroupComment>) {
-  patchComments(queryClient, groupId, comment.post_id, (item) =>
-    item.id === comment.id ? { ...item, ...fields } : item,
-  )
-  patchGroupPost(queryClient, groupId, comment.post_id, (post) =>
-    post.latest_comment?.id === comment.id ? { ...post, latest_comment: { ...post.latest_comment, ...fields } } : post,
-  )
+  const update = (item: GroupComment) => (item.id === comment.id ? { ...item, ...fields } : item)
+  patchComments(queryClient, groupId, comment.post_id, update)
+  patchGroupPost(queryClient, groupId, comment.post_id, (post) => patchPreview(post, update))
+}
+
+function freshKey(groupId: string, postId: string) {
+  return keys.groupComments(groupId, postId, 'fresh')
+}
+
+function emptyFresh(): Pages<GroupComment> {
+  return { pages: [{ data: [], meta: { next_cursor: null } }], pageParams: [null] }
 }
 
 function prepend<T>(data: Pages<T> | undefined, item: T): Pages<T> | undefined {
@@ -304,6 +316,39 @@ export function useGroupComments(
   })
 }
 
+export function useGroupFeedComments(
+  id: MaybeRefOrGetter<string>,
+  postId: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean>,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => [...keys.groupComments(toValue(id), toValue(postId), 'root'), 'top', 'feed']),
+    queryFn: ({ pageParam }) =>
+      fetchGroupComments(
+        toValue(id),
+        toValue(postId),
+        null,
+        pageParam,
+        'top',
+        pageParam ? FEED_COMMENT_STEP : FEED_COMMENT_STEP + 1,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+export function useFreshGroupComments(id: MaybeRefOrGetter<string>, postId: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => freshKey(toValue(id), toValue(postId))),
+    queryFn: () => emptyFresh(),
+    initialData: emptyFresh,
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+  })
+}
+
 export function useCreateGroup() {
   const queryClient = useQueryClient()
 
@@ -462,25 +507,35 @@ export function useCreateGroupComment(groupId: MaybeRefOrGetter<string>, postId:
           append(data, comment),
         )
       } else {
-        for (const [key] of queryClient.getQueriesData<Pages<GroupComment>>({
-          queryKey: keys.groupComments(gid, comment.post_id, 'root'),
-        })) {
-          const sort = key[key.length - 1]
+        const root = keys.groupComments(gid, comment.post_id, 'root')
+        for (const [key] of queryClient.getQueriesData<Pages<GroupComment>>({ queryKey: root })) {
+          if (key.includes('feed')) {
+            continue
+          }
+          const sort = key[root.length]
           queryClient.setQueryData<Pages<GroupComment>>(key, (data) =>
             sort === 'oldest' ? append(data, comment) : prepend(data, comment),
           )
         }
+        queryClient.setQueryData<Pages<GroupComment>>(freshKey(gid, comment.post_id), (data) => {
+          const base = data ?? emptyFresh()
+          const [first, ...rest] = base.pages
+          return { ...base, pages: [{ ...first, data: [...first.data, comment] }, ...rest] }
+        })
       }
+      const bump = (item: GroupComment) => (item.id === parent ? { ...item, reply_count: item.reply_count + 1 } : item)
       if (parent) {
-        patchComments(queryClient, gid, comment.post_id, (item) =>
-          item.id === parent ? { ...item, reply_count: item.reply_count + 1 } : item,
-        )
+        patchComments(queryClient, gid, comment.post_id, bump)
       }
-      patchGroupPost(queryClient, gid, comment.post_id, (post) => ({
-        ...post,
-        reply_count: post.reply_count + 1,
-        latest_comment: parent ? post.latest_comment : comment,
-      }))
+      patchGroupPost(queryClient, gid, comment.post_id, (post) => {
+        const next = parent ? patchPreview(post, bump) : post
+        return {
+          ...next,
+          reply_count: post.reply_count + 1,
+          latest_comment: parent ? next.latest_comment : comment,
+          top_level_count: post.top_level_count + (parent ? 0 : 1),
+        }
+      })
     },
   })
 }
@@ -508,16 +563,17 @@ export function useDeleteGroupComment(groupId: MaybeRefOrGetter<string>) {
     onSuccess: (_result, comment) => {
       const gid = toValue(groupId)
       const removed = comment.in_reply_to_id ? 1 : 1 + comment.reply_count
-      patchComments(queryClient, gid, comment.post_id, (item) => {
+      const update = (item: GroupComment) => {
         if (item.id === comment.id || item.in_reply_to_id === comment.id) {
           return null
         }
         return item.id === comment.in_reply_to_id ? { ...item, reply_count: Math.max(0, item.reply_count - 1) } : item
-      })
+      }
+      patchComments(queryClient, gid, comment.post_id, update)
       patchGroupPost(queryClient, gid, comment.post_id, (post) => ({
-        ...post,
+        ...patchPreview(post, update),
         reply_count: Math.max(0, post.reply_count - removed),
-        latest_comment: post.latest_comment?.id === comment.id ? null : post.latest_comment,
+        top_level_count: Math.max(0, post.top_level_count - (comment.in_reply_to_id ? 0 : 1)),
       }))
     },
   })

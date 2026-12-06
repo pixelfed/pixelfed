@@ -95,6 +95,8 @@ export interface GroupPost {
   comments_disabled: boolean
   account: Account
   latest_comment: GroupComment | null
+  top_comment: GroupComment | null
+  top_level_count: number
   group?: GroupSummary | null
 }
 

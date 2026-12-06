@@ -3,9 +3,8 @@ import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
-import GroupCommentComposer from '@/components/groups/GroupCommentComposer.vue'
-import GroupCommentItem from '@/components/groups/GroupCommentItem.vue'
 import GroupEditedLabel from '@/components/groups/GroupEditedLabel.vue'
+import GroupFeedComments from '@/components/groups/GroupFeedComments.vue'
 import GroupLikesModal from '@/components/groups/GroupLikesModal.vue'
 import GroupPostMedia from '@/components/groups/GroupPostMedia.vue'
 import GroupPostMenu from '@/components/groups/GroupPostMenu.vue'
@@ -13,7 +12,7 @@ import RichText from '@/components/RichText.vue'
 import { useGroupPostLike } from '@/composables/useGroups'
 import { requireSignIn } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
-import type { GroupComment, GroupMediaLayout, GroupPost } from '@/types/groups'
+import type { GroupMediaLayout, GroupPost } from '@/types/groups'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
 import { groupPostRoute, groupPostUrl, groupRoute, groupTopicRoute } from '@/utils/groups'
 
@@ -42,13 +41,11 @@ const guest = appConfig.guest
 const shared = ref(false)
 const revealed = ref(false)
 const showLikes = ref(false)
-const replyTo = ref<GroupComment | null>(null)
 
 const postRoute = computed(() => groupPostRoute(props.post.group_id, props.post.id))
 const profileRoute = computed(() => ({ name: 'profile', params: { username: props.post.account.acct } }))
 const topic = computed(() => props.post.content_text.match(/(?:^|\s)#([\p{L}\p{N}_]+)/u)?.[1] ?? null)
 const tagRoute = (name: string) => groupTopicRoute(props.post.group_id, name)
-const comment = computed(() => (props.detail ? null : props.post.latest_comment))
 
 function toggleLike() {
   if (requireSignIn()) {
@@ -193,32 +190,12 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
       </button>
     </div>
 
-    <RouterLink
-      v-if="!detail && post.reply_count > 1"
-      :to="postRoute"
-      class="self-start text-[14px] font-semibold text-mute hover:text-ink"
-    >
-      View all {{ formatCount(post.reply_count) }} comments
-    </RouterLink>
-
-    <GroupCommentItem
-      v-if="comment"
-      :comment="comment"
-      :group-id="post.group_id"
-      :post-author-id="post.account.id"
-      :can-interact="canInteract && canComment"
+    <GroupFeedComments
+      v-if="!detail"
+      :post="post"
+      :can-interact="canInteract"
+      :can-comment="canComment"
       :can-moderate="canModerate"
-      :thread="false"
-      @reply="replyTo = $event"
-    />
-
-    <GroupCommentComposer
-      v-if="!detail && canComment && !post.comments_disabled"
-      :group-id="post.group_id"
-      :post-id="post.id"
-      :reply-to="replyTo"
-      placement="below"
-      @clear-reply="replyTo = null"
     />
 
     <GroupLikesModal v-if="showLikes" :post="post" @close="showLikes = false" />

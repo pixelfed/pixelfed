@@ -11,6 +11,8 @@ use App\Models\GroupMember;
 use App\Models\GroupPostHashtag;
 use App\Services\AccountService;
 use App\Services\GroupService;
+use App\Services\UserFilterService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -206,14 +208,21 @@ class GroupApiService
             ? GroupComment::whereIn('id', $latest)->get()->keyBy('status_id')
             : collect();
 
+        $filtered = $pid ? UserFilterService::filters($pid) : [];
+        $counts = self::topLevelCounts($ids, $filtered);
+        $tops = self::topComments($ids, $filtered);
+        $topLiked = $pid && $tops->isNotEmpty()
+            ? GroupLike::whereProfileId($pid)->whereIn('comment_id', $tops->pluck('id')->all())->pluck('comment_id')->map(fn ($id) => (string) $id)->all()
+            : [];
+
         $groups = $withGroup
             ? collect(self::groups($models->pluck('group_id')->unique(), null))->keyBy('id')
             : collect();
 
-        $roles = self::commentRoles($comments->values());
+        $roles = self::commentRoles($comments->values()->merge($tops->values()));
 
         return $models
-            ->map(function ($gp) use ($liked, $comments, $groups, $pid, $withGroup, $roles) {
+            ->map(function ($gp) use ($liked, $comments, $tops, $topLiked, $counts, $groups, $pid, $withGroup, $roles) {
                 $post = self::post($gp->group_id, $gp->id, $pid, in_array((string) $gp->id, $liked, true));
 
                 if (! $post) {
@@ -222,6 +231,12 @@ class GroupApiService
 
                 $comment = $comments->get($gp->id);
                 $post['latest_comment'] = $comment ? self::comment($comment, false, $roles[$comment->group_id.':'.$comment->profile_id] ?? null) : null;
+
+                $top = $tops->get($gp->id);
+                $post['top_comment'] = $top
+                    ? self::comment($top, in_array((string) $top->id, $topLiked, true), $roles[$top->group_id.':'.$top->profile_id] ?? null)
+                    : null;
+                $post['top_level_count'] = (int) ($counts[$gp->id] ?? 0);
 
                 if ($withGroup) {
                     $group = $groups->get((string) $gp->group_id);
@@ -233,6 +248,63 @@ class GroupApiService
             ->filter()
             ->values()
             ->all();
+    }
+
+    /**
+     * @param  array<int, mixed>  $ids
+     * @param  array<int, mixed>  $filtered
+     * @return array<int|string, int>
+     */
+    public static function topLevelCounts(array $ids, array $filtered = []): array
+    {
+        if (! $ids) {
+            return [];
+        }
+
+        return GroupComment::query()->whereIn('status_id', $ids)
+            ->whereNull('in_reply_to_id')
+            ->when($filtered, fn ($q) => $q->whereNotIn('profile_id', $filtered))
+            ->selectRaw('status_id, count(*) as aggregate')
+            ->groupBy('status_id')
+            ->pluck('aggregate', 'status_id')
+            ->map(fn ($count) => (int) $count)
+            ->all();
+    }
+
+    /**
+     * @param  array<int, mixed>  $ids
+     * @param  array<int, mixed>  $filtered
+     * @return Collection<int|string, GroupComment>
+     */
+    public static function topComments(array $ids, array $filtered = []): Collection
+    {
+        if (! $ids) {
+            return collect();
+        }
+
+        $roots = fn () => GroupComment::query()->whereIn('status_id', $ids)
+            ->whereNull('in_reply_to_id')
+            ->when($filtered, fn ($q) => $q->whereNotIn('profile_id', $filtered));
+
+        $most = $roots()
+            ->selectRaw('status_id, max(likes_count) as top_likes')
+            ->groupBy('status_id')
+            ->pluck('top_likes', 'status_id');
+
+        if ($most->isEmpty()) {
+            return collect();
+        }
+
+        return $roots()
+            ->where(function ($q) use ($most) {
+                foreach ($most as $status => $likes) {
+                    $q->orWhere(fn ($pair) => $pair->where('status_id', $status)->where('likes_count', (int) $likes));
+                }
+            })
+            ->orderBy('id')
+            ->get()
+            ->unique('status_id')
+            ->keyBy('status_id');
     }
 
     public static function post($gid, $id, ?int $pid, ?bool $liked = null): ?array

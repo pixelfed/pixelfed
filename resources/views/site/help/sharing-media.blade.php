@@ -30,6 +30,17 @@ $maxSize = (int) config_cache('pixelfed.max_photo_size');
         <p>Up to <strong>{{ (int) config_cache('pixelfed.max_album_length') }}</strong>. Select several files at once, or add them one at a time.</p>
     </details>
     <details>
+        <summary>How do I edit a photo before sharing it?</summary>
+        <p>Select <strong>Edit</strong> on a photo in the composer. The editor has three tools:</p>
+        <ul>
+            <li><strong>Crop</strong>: pick a shape like Square or 4:5, drag the corners, straighten, rotate and flip.</li>
+            <li><strong>Filters</strong>: pick one of {{ count(\App\Util\Media\Filter::names()) }} filters and set its strength.</li>
+            <li><strong>Adjust</strong>: brightness, contrast, saturation, warmth, tint, highlights, shadows, fade, vignette, sharpen and grain.</li>
+        </ul>
+        <p>Hold the eye button to compare with the original. Your edits are saved into a new copy of the photo before it uploads, so everyone sees the same result. Camera details like the camera and lens are kept, but location is not.</p>
+        <p>Photos upload when you select <strong>Share</strong>, so you can keep editing until then. Photos you don't edit upload exactly as they are.</p>
+    </details>
+    <details>
         <summary>How long can a caption be?</summary>
         <p>Captions are optional and can be up to <strong>{{ (int) config_cache('pixelfed.max_caption_length') }}</strong> characters. You can mention up to {{ \App\Models\Status::MAX_MENTIONS }} people and use up to {{ \App\Models\Status::MAX_HASHTAGS }} hashtags.</p>
     </details>
