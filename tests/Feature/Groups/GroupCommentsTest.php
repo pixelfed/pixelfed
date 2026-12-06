@@ -5,7 +5,9 @@ use App\Models\GroupComment;
 use App\Models\GroupLike;
 use App\Models\GroupMember;
 use App\Models\GroupPost;
+use App\Models\Profile;
 use App\Models\User;
+use App\Models\UserFilter;
 use App\Services\GroupService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -120,6 +122,57 @@ it('sorts comments by likes when asked', function () {
     expect($ids($this->getJson("/api/v1.2/groups/{$group->id}/posts/{$post->id}/comments")))->toBe([(string) $first->id, (string) $second->id]);
     expect($ids($this->getJson("/api/v1.2/groups/{$group->id}/posts/{$post->id}/comments?sort=top")))->toBe([(string) $second->id, (string) $first->id]);
     expect($ids($this->getJson("/api/v1.2/groups/{$group->id}/posts/{$post->id}/comments?sort=newest")))->toBe([(string) $second->id, (string) $first->id]);
+});
+
+it('sends the top comment and the top level count with posts', function () {
+    [$owner, $group, $post] = commentGroup();
+    $fan = commentMember($group);
+    $comment = fn (string $caption, int $likes, ?int $parent = null) => GroupComment::create([
+        'group_id' => $group->id, 'profile_id' => $fan->profile_id, 'status_id' => $post->id, 'caption' => $caption,
+        'likes_count' => $likes, 'type' => 'text', 'in_reply_to_id' => $parent,
+    ]);
+    $comment('First', 1);
+    $top = $comment('Most liked', 9);
+    $comment('Tied but later', 9);
+    $comment('A reply with lots of likes', 50, $top->id);
+    GroupLike::create(['group_id' => $group->id, 'profile_id' => $owner->profile_id, 'comment_id' => $top->id]);
+    Passport::actingAs($owner, ['read']);
+
+    $this->getJson("/api/v1.2/groups/{$group->id}/posts")
+        ->assertOk()
+        ->assertJsonPath('data.0.top_comment.id', (string) $top->id)
+        ->assertJsonPath('data.0.top_comment.favourited', true)
+        ->assertJsonPath('data.0.top_level_count', 3)
+        ->assertJsonPath('data.0.latest_comment.content_text', 'Tied but later');
+
+    $this->getJson("/api/v1.2/groups/{$group->id}/posts/{$post->id}/comments?sort=top&limit=1")
+        ->assertJsonPath('data.0.id', (string) $top->id);
+});
+
+it('leaves people you filter out of the top comment', function () {
+    [$owner, $group, $post] = commentGroup();
+    $loud = commentMember($group);
+    $quiet = commentMember($group);
+    GroupComment::create(['group_id' => $group->id, 'profile_id' => $loud->profile_id, 'status_id' => $post->id, 'caption' => 'Loud', 'likes_count' => 20, 'type' => 'text']);
+    $kept = GroupComment::create(['group_id' => $group->id, 'profile_id' => $quiet->profile_id, 'status_id' => $post->id, 'caption' => 'Quiet', 'likes_count' => 2, 'type' => 'text']);
+    UserFilter::create(['user_id' => $owner->profile_id, 'filterable_id' => $loud->profile_id, 'filterable_type' => Profile::class, 'filter_type' => 'mute']);
+    Redis::flushdb();
+    Passport::actingAs($owner, ['read']);
+
+    $this->getJson("/api/v1.2/groups/{$group->id}/posts")
+        ->assertOk()
+        ->assertJsonPath('data.0.top_comment.id', (string) $kept->id)
+        ->assertJsonPath('data.0.top_level_count', 1);
+});
+
+it('sends no top comment when nobody has commented', function () {
+    [$owner, $group, $post] = commentGroup();
+    Passport::actingAs($owner, ['read']);
+
+    $this->getJson("/api/v1.2/groups/{$group->id}/posts")
+        ->assertOk()
+        ->assertJsonPath('data.0.top_comment', null)
+        ->assertJsonPath('data.0.top_level_count', 0);
 });
 
 it('marks comments from moderators', function () {
