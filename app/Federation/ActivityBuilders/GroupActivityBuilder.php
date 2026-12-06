@@ -36,6 +36,7 @@ class GroupActivityBuilder
                 '@type' => '@id',
                 '@id' => 'toot:featured',
             ],
+            'removeData' => 'lemmy:removeData',
             'stickied' => 'lemmy:stickied',
             'commentsEnabled' => 'pt:commentsEnabled',
         ],
@@ -61,6 +62,16 @@ class GroupActivityBuilder
         return self::groupUrl($group, '/likes/'.$likeId);
     }
 
+    public static function featuredUrl(Group $group): string
+    {
+        return self::groupUrl($group, '/featured');
+    }
+
+    public static function moderatorsUrl(Group $group): string
+    {
+        return self::groupUrl($group, '/moderators');
+    }
+
     public static function postObjectId(Group $group, GroupPost $post): string
     {
         return $post->remote_url ?: self::postUrl($group, $post->id);
@@ -76,7 +87,7 @@ class GroupActivityBuilder
         $images = self::images(
             GroupMedia::query()->where('status_id', $post->id)->where('is_comment', false)->orderBy('order')->get()
         );
-        $url = self::postUrl($group, $post->id);
+        $url = self::postObjectId($group, $post);
         $text = GroupApiService::plain($post->caption) ?? '';
 
         $page = [
@@ -96,7 +107,7 @@ class GroupActivityBuilder
             'attachment' => $images,
             'sensitive' => (bool) $post->is_nsfw,
             'commentsEnabled' => ! $post->comments_disabled,
-            'stickied' => false,
+            'stickied' => $post->pinned_at !== null,
             'published' => $post->created_at?->toAtomString(),
             'url' => $url,
         ];
@@ -192,11 +203,11 @@ class GroupActivityBuilder
         return self::wrap('Update', $object, $object['id'].'#update-'.now()->format('U'));
     }
 
-    public static function delete(Group $group, string $objectId, Profile $actor): array
+    public static function delete(Group $group, string $objectId, Profile $actor, ?string $reason = null): array
     {
-        return [
+        $activity = [
             '@context' => self::CONTEXT,
-            'id' => $objectId.'#delete',
+            'id' => $reason === null ? $objectId.'#delete' : self::groupUrl($group, '/activities/'.Str::uuid()),
             'type' => 'Delete',
             'actor' => $actor->permalink(),
             'to' => [self::PUBLIC],
@@ -204,6 +215,53 @@ class GroupActivityBuilder
             'audience' => self::groupUrl($group),
             'object' => $objectId,
         ];
+
+        if ($reason !== null) {
+            $activity['summary'] = $reason;
+        }
+
+        return $activity;
+    }
+
+    public static function moderation(Group $group, string $type, Profile $actor, string $object, array $extra = []): array
+    {
+        return [
+            '@context' => self::CONTEXT,
+            'id' => self::groupUrl($group, '/activities/'.Str::uuid()),
+            'type' => $type,
+            'actor' => $actor->permalink(),
+            'to' => [self::PUBLIC],
+            'cc' => [self::groupUrl($group)],
+            'audience' => self::groupUrl($group),
+            'object' => $object,
+            ...$extra,
+        ];
+    }
+
+    public static function lock(Group $group, string $objectId, Profile $actor): array
+    {
+        return self::moderation($group, 'Lock', $actor, $objectId);
+    }
+
+    public static function feature(Group $group, string $objectId, Profile $actor, bool $pinned): array
+    {
+        return self::moderation($group, $pinned ? 'Add' : 'Remove', $actor, $objectId, ['target' => self::featuredUrl($group)]);
+    }
+
+    public static function moderator(Group $group, Profile $member, Profile $actor, bool $added): array
+    {
+        return self::moderation($group, $added ? 'Add' : 'Remove', $actor, (string) $member->permalink(), ['target' => self::moderatorsUrl($group)]);
+    }
+
+    public static function block(Group $group, Profile $target, Profile $actor, bool $removeData, ?string $reason): array
+    {
+        $extra = ['target' => self::groupUrl($group), 'removeData' => $removeData];
+
+        if ($reason !== null && $reason !== '') {
+            $extra['summary'] = $reason;
+        }
+
+        return self::moderation($group, 'Block', $actor, (string) $target->permalink(), $extra);
     }
 
     public static function like(Group $group, GroupLike $like, string $objectId, Profile $actor): array

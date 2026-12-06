@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $media_ids
  * @property int $comments_disabled
  * @property Carbon|null $edited_at
+ * @property Carbon|null $pinned_at
  * @property-read Group|null $group
  * @property-read Profile|null $profile
  *
@@ -70,6 +71,7 @@ class GroupPost extends Model
     {
         return [
             'edited_at' => 'datetime',
+            'pinned_at' => 'datetime',
         ];
     }
 

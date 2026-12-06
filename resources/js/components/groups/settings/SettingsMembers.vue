@@ -18,6 +18,7 @@ import {
 import { useGroupRequestAction, useGroupRequests } from '@/composables/useGroups'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useSession } from '@/composables/useSession'
+import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { Group, GroupMember, GroupRole } from '@/types/groups'
 import { formatDate, pluralize, timeAgo } from '@/utils/format'
@@ -55,6 +56,7 @@ const sentinel = ref<HTMLElement | null>(null)
 const acting = ref<string | null>(null)
 const failure = ref('')
 const confirming = ref<{ member: GroupMember; kind: 'remove' | 'block' } | null>(null)
+const removeContent = ref(false)
 const restricting = ref<GroupMember | null>(null)
 
 const isFounder = computed(() => props.group.self?.role === 'founder')
@@ -77,12 +79,21 @@ function editable(member: GroupMember): boolean {
   return isFounder.value || member.role !== 'admin'
 }
 
-function roleChoices(): { role: Exclude<GroupRole, 'founder'>; label: string }[] {
+function isRemote(member: GroupMember): boolean {
+  return member.account.acct.includes('@')
+}
+
+function roleChoices(member: GroupMember): { role: Exclude<GroupRole, 'founder'>; label: string }[] {
   const choices: { role: Exclude<GroupRole, 'founder'>; label: string }[] = [
     { role: 'moderator', label: 'Moderator' },
     { role: 'member', label: 'Member' },
   ]
-  return isFounder.value ? [{ role: 'admin', label: 'Admin' }, ...choices] : choices
+  return isFounder.value && !isRemote(member) ? [{ role: 'admin', label: 'Admin' }, ...choices] : choices
+}
+
+function ask(member: GroupMember, kind: 'remove' | 'block') {
+  removeContent.value = false
+  confirming.value = { member, kind }
 }
 
 function meta(member: GroupMember): string {
@@ -134,7 +145,7 @@ function confirmAction() {
   if (target.kind === 'remove') {
     remove.mutate(target.member, done)
   } else {
-    block.mutate({ profile_id: target.member.account.id }, done)
+    block.mutate({ profile_id: target.member.account.id, remove_content: removeContent.value }, done)
   }
 }
 
@@ -271,7 +282,10 @@ const pillButton =
           <Avatar :src="member.account.avatar" :name="member.account.username" :size="40" />
           <span class="flex min-w-0 flex-col leading-[1.3]">
             <span class="truncate font-semibold">{{ member.account.username }}</span>
-            <span class="truncate text-small text-mute">{{ meta(member) }}</span>
+            <span class="flex min-w-0 items-center gap-1 text-small text-mute">
+              <AppIcon v-if="isRemote(member)" name="globe-outline" :size="12" class="shrink-0" />
+              <span class="truncate">{{ meta(member) }}</span>
+            </span>
           </span>
         </RouterLink>
 
@@ -290,13 +304,17 @@ const pillButton =
             </button>
           </template>
           <DropdownItem
-            v-for="choice in roleChoices()"
+            v-for="choice in roleChoices(member)"
             :key="choice.role"
             :icon="member.role === choice.role ? 'checkmark' : undefined"
             @select="changeRole(member, choice.role)"
           >
             {{ choice.label }}
           </DropdownItem>
+          <p v-if="isRemote(member)" class="max-w-[260px] px-3 pt-1.5 pb-2 text-caption text-pretty text-mute">
+            People on other servers can remove, lock, pin and block. Only people on {{ appConfig.domain }} can be
+            admins.
+          </p>
         </DropdownMenu>
         <span
           v-else
@@ -317,12 +335,10 @@ const pillButton =
             />
           </template>
           <DropdownItem icon="hand-left-outline" @select="restricting = member">Interaction limits</DropdownItem>
-          <DropdownItem icon="person-remove-outline" divided @select="confirming = { member, kind: 'remove' }">
+          <DropdownItem icon="person-remove-outline" divided @select="ask(member, 'remove')">
             Remove from group
           </DropdownItem>
-          <DropdownItem icon="ban-outline" tone="danger" @select="confirming = { member, kind: 'block' }">
-            Block from group
-          </DropdownItem>
+          <DropdownItem icon="ban-outline" tone="danger" @select="ask(member, 'block')">Block from group</DropdownItem>
         </DropdownMenu>
         <span v-else class="size-touch shrink-0" aria-hidden="true" />
       </li>
@@ -354,6 +370,18 @@ const pillButton =
       :error="confirmError"
       @confirm="confirmAction"
       @close="confirming = null"
-    />
+    >
+      <label
+        v-if="confirming.kind === 'block'"
+        class="flex cursor-pointer items-start gap-3 rounded-2xl bg-tile px-4 py-3"
+        data-group-block-remove
+      >
+        <input v-model="removeContent" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-[var(--color-ink)]" />
+        <span class="flex flex-col gap-0.5">
+          <span class="text-[15px] font-semibold">Also remove their posts and comments</span>
+          <span class="text-small text-mute">Everything they shared in this group</span>
+        </span>
+      </label>
+    </ConfirmModal>
   </div>
 </template>

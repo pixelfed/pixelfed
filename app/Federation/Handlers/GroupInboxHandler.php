@@ -32,6 +32,12 @@ class GroupInboxHandler
         $group = self::target($payload);
 
         if (! $group) {
+            $moderation = GroupModerationHandler::route($payload);
+
+            if ($moderation !== null) {
+                return GroupModerationHandler::handle($moderation, $payload);
+            }
+
             $route = GroupContentHandler::route($payload);
 
             return $route !== null && GroupContentHandler::handle($route, $payload);
@@ -55,7 +61,11 @@ class GroupInboxHandler
     {
         $group = self::target($payload);
 
-        return $group ? ['action' => 'membership', 'group' => $group] : GroupContentHandler::route($payload);
+        if ($group) {
+            return ['action' => 'membership', 'group' => $group];
+        }
+
+        return GroupModerationHandler::route($payload) ?? GroupContentHandler::route($payload);
     }
 
     public static function target(array $payload): ?Group

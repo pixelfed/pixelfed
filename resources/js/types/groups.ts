@@ -42,6 +42,7 @@ export interface Group {
   members_hidden?: boolean
   media_layout?: GroupMediaLayout
   remote_posting?: GroupRemotePosting
+  pinned_layout?: GroupPinnedLayout
   founder: Account | null
   created_at: string | null
   last_active_at: string | null
@@ -53,6 +54,8 @@ export interface Group {
 }
 
 export type GroupRemotePosting = 'members' | 'anyone'
+
+export type GroupPinnedLayout = 'shelf' | 'full' | 'lines'
 
 export interface GroupPostOrigin {
   domain: string
@@ -111,6 +114,7 @@ export interface GroupPost {
   favourited: boolean
   reply_count: number
   comments_disabled: boolean
+  pinned?: boolean
   remote?: boolean
   origin?: GroupPostOrigin | null
   link?: GroupPostLink | null
@@ -252,7 +256,16 @@ export interface GroupAdminSummary {
 }
 
 export type GroupReportReason =
-  'spam' | 'sensitive' | 'abusive' | 'underage' | 'violence' | 'copyright' | 'impersonation' | 'scam' | 'terrorism'
+  | 'spam'
+  | 'sensitive'
+  | 'abusive'
+  | 'underage'
+  | 'violence'
+  | 'copyright'
+  | 'impersonation'
+  | 'scam'
+  | 'terrorism'
+  | 'other'
 
 export interface GroupReport {
   id: string
@@ -260,6 +273,7 @@ export interface GroupReport {
   item_id: string
   total: number
   reasons: { type: GroupReportReason; count: number }[]
+  notes?: { domain: string | null; text: string }[]
   latest_at: string | null
   post: GroupPost | null
   comment: GroupComment | null
@@ -313,4 +327,5 @@ export interface GroupSettingsInput {
   hide_members?: boolean
   media_layout?: GroupMediaLayout
   remote_posting?: GroupRemotePosting
+  pinned_layout?: GroupPinnedLayout
 }

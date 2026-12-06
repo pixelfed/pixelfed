@@ -22,6 +22,7 @@ import {
   fetchGroupMedia,
   fetchGroupMembers,
   fetchGroupPost,
+  fetchGroupPinned,
   fetchGroupPostLikes,
   fetchGroupPosts,
   fetchGroupRequests,
@@ -35,6 +36,8 @@ import {
   leaveGroup,
   likeGroupComment,
   likeGroupPost,
+  setGroupPostLocked,
+  setGroupPostPinned,
   updateGroupComment,
   updateGroupPost,
   type GroupSort,
@@ -101,6 +104,15 @@ export function patchGroupPost(
     mapPages(data, (post) => (post.id === postId ? update(post) : post)),
   )
   queryClient.setQueryData<GroupPost>(keys.groupPost(groupId, postId), (old) => (old ? (update(old) ?? old) : old))
+  queryClient.setQueryData<GroupPost[]>(keys.groupPinned(groupId), (old) =>
+    old?.flatMap((post) => {
+      if (post.id !== postId) {
+        return [post]
+      }
+      const next = update(post)
+      return next ? [next] : []
+    }),
+  )
 }
 
 function patchComments(
@@ -221,6 +233,44 @@ export function useGroupPosts(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrG
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled)),
     retry: false,
+  })
+}
+
+export function useGroupPinned(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: computed(() => keys.groupPinned(toValue(id))),
+    queryFn: () => fetchGroupPinned(toValue(id)),
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+export function usePinGroupPost() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ post, pinned }: { post: GroupPost; pinned: boolean }) =>
+      setGroupPostPinned(post.group_id, post.id, pinned),
+    onSuccess: (updated, { post }) => {
+      patchGroupPost(queryClient, post.group_id, post.id, (item) => ({ ...item, pinned: !!updated.pinned }))
+      queryClient.invalidateQueries({ queryKey: keys.groupPinned(post.group_id) })
+      queryClient.invalidateQueries({ queryKey: keys.groupPosts(post.group_id) })
+    },
+  })
+}
+
+export function useLockGroupPost() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ post, locked }: { post: GroupPost; locked: boolean }) =>
+      setGroupPostLocked(post.group_id, post.id, locked),
+    onSuccess: (updated, { post }) => {
+      patchGroupPost(queryClient, post.group_id, post.id, (item) => ({
+        ...item,
+        comments_disabled: updated.comments_disabled,
+      }))
+    },
   })
 }
 

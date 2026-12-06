@@ -322,7 +322,24 @@ export function fetchGroupBlocks(id: string, cursor: string | null): Promise<Cur
   return getJson<CursorPage<GroupBlock>>(`${BASE}/${id}/blocks${query({ cursor })}`)
 }
 
-export function blockGroupAccount(id: string, target: { profile_id?: string; username?: string }): Promise<GroupBlock> {
+export function fetchGroupPinned(id: string): Promise<GroupPost[]> {
+  return getJson<GroupPost[]>(`${BASE}/${id}/pinned`, { skipAuthRedirect: true })
+}
+
+export function setGroupPostPinned(id: string, postId: string, pinned: boolean): Promise<GroupPost> {
+  const url = `${BASE}/${id}/posts/${postId}/pin`
+  return pinned ? postJson<GroupPost>(url) : deleteJson<GroupPost>(url)
+}
+
+export function setGroupPostLocked(id: string, postId: string, locked: boolean): Promise<GroupPost> {
+  const url = `${BASE}/${id}/posts/${postId}/lock`
+  return locked ? postJson<GroupPost>(url) : deleteJson<GroupPost>(url)
+}
+
+export function blockGroupAccount(
+  id: string,
+  target: { profile_id?: string; username?: string; remove_content?: boolean },
+): Promise<GroupBlock> {
   return postJson<GroupBlock>(`${BASE}/${id}/blocks`, target)
 }
 

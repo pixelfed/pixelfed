@@ -173,9 +173,20 @@ class GroupReportsController extends GroupsApiController
 
     protected function present(Group $group, $row, int $pid): array
     {
-        $reasons = GroupReport::whereGroupId($group->id)
+        $reports = GroupReport::whereGroupId($group->id)
             ->whereItemType($row->item_type)
             ->whereItemId($row->item_id)
+            ->get(['type', 'metadata']);
+
+        $notes = $reports
+            ->map(fn ($report) => is_string($report->metadata) ? json_decode($report->metadata, true) : $report->metadata)
+            ->filter(fn ($meta) => is_array($meta) && is_string($meta['comment'] ?? null) && $meta['comment'] !== '')
+            ->map(fn (array $meta) => ['domain' => is_string($meta['domain'] ?? null) ? $meta['domain'] : null, 'text' => $meta['comment']])
+            ->take(5)
+            ->values()
+            ->all();
+
+        $reasons = $reports
             ->pluck('type')
             ->countBy()
             ->sortDesc()
@@ -201,6 +212,7 @@ class GroupReportsController extends GroupsApiController
             'item_id' => (string) $row->item_id,
             'total' => (int) $row->getAttribute('total'),
             'reasons' => $reasons,
+            'notes' => $notes,
             'latest_at' => $row->getAttribute('latest_at') ? Carbon::parse($row->getAttribute('latest_at'))->toAtomString() : null,
             'post' => $post,
             'comment' => $comment,

@@ -10,6 +10,7 @@ use App\Models\Profile;
 use App\Services\ActivityPubSignedFetchService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupFederationService;
+use App\Services\Groups\GroupModerationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -134,12 +135,30 @@ class GroupFederationController extends Controller
             return redirect($group->url());
         }
 
+        $items = [];
+
+        if ($this->canReadContent($request, $group)) {
+            $posts = GroupModerationService::pinned($group);
+            $authors = Profile::query()->whereIn('id', $posts->pluck('profile_id')->unique()->all())
+                ->whereNull('status')
+                ->get()
+                ->keyBy('id');
+
+            foreach ($posts as $post) {
+                $author = $authors->get($post->profile_id);
+
+                if ($author instanceof Profile) {
+                    $items[] = GroupActivityBuilder::page($group, $post, $author);
+                }
+            }
+        }
+
         return $this->activityJson([
             '@context' => GroupActivityBuilder::CONTEXT,
-            'id' => GroupActivityBuilder::groupUrl($group, '/featured'),
+            'id' => GroupActivityBuilder::featuredUrl($group),
             'type' => 'OrderedCollection',
-            'totalItems' => 0,
-            'orderedItems' => [],
+            'totalItems' => count($items),
+            'orderedItems' => $items,
         ]);
     }
 

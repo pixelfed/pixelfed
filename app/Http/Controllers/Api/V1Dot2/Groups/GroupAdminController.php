@@ -16,6 +16,7 @@ use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupHandleService;
+use App\Services\Groups\GroupModerationService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
@@ -47,6 +48,10 @@ class GroupAdminController extends GroupsApiController
         'group:status:deleted',
         'group:comment:deleted',
         'group:invite:accepted',
+        'group:status:pinned',
+        'group:status:unpinned',
+        'group:status:locked',
+        'group:status:unlocked',
     ];
 
     public function summary(Request $request, $id): JsonResponse
@@ -89,6 +94,7 @@ class GroupAdminController extends GroupsApiController
             'hide_members' => 'sometimes|boolean',
             'media_layout' => 'sometimes|string|in:'.implode(',', GroupApiService::MEDIA_LAYOUTS),
             'remote_posting' => 'sometimes|string|in:'.implode(',', GroupFederationService::REMOTE_POSTING),
+            'pinned_layout' => 'sometimes|string|in:'.implode(',', GroupModerationService::PINNED_LAYOUTS),
         ]);
 
         $changed = [];
@@ -194,6 +200,11 @@ class GroupAdminController extends GroupsApiController
             $changed[] = 'posting';
         }
 
+        if ($request->filled('pinned_layout') && GroupModerationService::pinnedLayout($group) !== $request->input('pinned_layout')) {
+            $metadata['pinned_layout'] = (string) $request->input('pinned_layout');
+            $changed[] = 'pinned';
+        }
+
         foreach (['avatar', 'header'] as $kind) {
             $file = $request->file($kind);
 
@@ -279,11 +290,23 @@ class GroupAdminController extends GroupsApiController
             403,
             'Only the founder can add or remove admins.'
         );
+        abort_if(
+            $role === 'admin' && ! $member->local_profile,
+            422,
+            'People on other servers can be moderators, not admins.'
+        );
 
         if ($member->role !== $role) {
             $previous = $member->role;
             $member->role = $role;
             $member->save();
+
+            $wasModerator = in_array($previous, GroupApiService::MODERATOR_ROLES, true);
+            $isModerator = in_array($role, GroupApiService::MODERATOR_ROLES, true);
+
+            if ($wasModerator !== $isModerator) {
+                GroupFederationService::moderatorChanged($group, $member, (int) $user->profile_id, $isModerator);
+            }
 
             GroupService::del($group->id);
             GroupService::delSelf($group->id, $member->profile_id);
@@ -369,12 +392,15 @@ class GroupAdminController extends GroupsApiController
     public function block(Request $request, $id): JsonResponse
     {
         $user = $this->viewer($request, 'write');
-        $group = $this->managed($id, $user);
+        $group = $this->joined($id, $user);
+
+        abort_unless($this->canModerate($group, $user), 403, 'Only group moderators can do that.');
 
         $this->validate($request, [
             'profile_id' => 'required_without:username|nullable|integer|min:1',
             'username' => 'required_without:profile_id|nullable|string|max:120',
             'reason' => 'sometimes|nullable|string|max:255',
+            'remove_content' => 'sometimes|boolean',
         ]);
 
         $profile = $request->filled('profile_id')
@@ -390,37 +416,25 @@ class GroupAdminController extends GroupsApiController
             $this->guardTarget($group, $user, $member);
         }
 
-        $block = GroupBlock::whereGroupId($group->id)->whereProfileId($profile->id)->whereIsUser(true)->first();
-
-        if (! $block) {
-            $block = new GroupBlock;
-            $block->group_id = $group->id;
-            $block->admin_id = $user->profile_id;
-            $block->profile_id = $profile->id;
-            $block->name = $profile->username;
-            $block->reason = $request->filled('reason') ? strip_tags((string) $request->input('reason')) : null;
-            $block->is_user = true;
-            $block->moderated = false;
-            $block->save();
-        }
-
-        if ($member) {
-            $member->delete();
-            GroupService::delSelf($group->id, $profile->id);
-        }
-
-        GroupInvitation::whereGroupId($group->id)->whereToProfileId($profile->id)->delete();
-        GroupNotificationService::forget('group:invite', (int) $group->id, Group::class, null, (int) $profile->id);
-        GroupNotificationService::forget('group:join:request', (int) $group->id, Group::class, (int) $profile->id);
-        GroupService::del($group->id);
-        GroupService::log(
-            $group->id,
-            (int) $user->profile_id,
-            'group:block:user',
-            ['profile_id' => (string) $profile->id],
-            GroupBlock::class,
-            $block->id
+        abort_unless(
+            $this->canManage($group, $user) || GroupModerationService::outranks($group, (int) $user->profile_id, (int) $profile->id),
+            403,
+            'Moderators can only block members.'
         );
+
+        $already = GroupBlock::whereGroupId($group->id)->whereProfileId($profile->id)->whereIsUser(true)->exists();
+        $reason = $request->filled('reason') ? (string) $request->input('reason') : null;
+        $removeContent = $request->boolean('remove_content');
+
+        [$block, $removed] = GroupModerationService::block($group, $profile, (int) $user->profile_id, $reason, $removeContent);
+
+        if ($removed && ! $removed->local_profile) {
+            GroupFederationService::memberRemoved($removed);
+        }
+
+        if (! $already) {
+            GroupFederationService::blocked($group, $profile, (int) $user->profile_id, $removeContent, $block->reason);
+        }
 
         $account = AccountService::get($profile->id, true);
 
@@ -440,16 +454,13 @@ class GroupAdminController extends GroupsApiController
         $block = GroupBlock::whereGroupId($group->id)->whereIsUser(true)->find($blockId);
         abort_unless($block, 404, 'Record not found');
 
-        GroupService::log(
-            $group->id,
-            (int) $user->profile_id,
-            'group:unblock:user',
-            ['profile_id' => (string) $block->profile_id],
-            GroupBlock::class,
-            $block->id
-        );
+        $target = $block->profile_id ? Profile::query()->find($block->profile_id) : null;
 
-        $block->delete();
+        GroupModerationService::unblock($group, $block, (int) $user->profile_id);
+
+        if ($target) {
+            GroupFederationService::unblocked($group, $target, (int) $user->profile_id);
+        }
 
         return response()->json(['id' => (string) $blockId, 'deleted' => true]);
     }

@@ -111,6 +111,20 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
             <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'short') }}</time>
           </RouterLink>
           <GroupEditedLabel :group-id="post.group_id" kind="post" :item-id="post.id" :edited-at="post.edited_at" />
+          <template v-if="post.pinned">
+            ·
+            <span class="inline-flex items-center gap-0.5 align-bottom font-semibold text-ink" data-group-pinned-label>
+              <AppIcon name="pin" :size="12" />
+              Pinned
+            </span>
+          </template>
+          <template v-if="post.comments_disabled">
+            ·
+            <span class="inline-flex items-center gap-0.5 align-bottom" data-group-comments-off>
+              <AppIcon name="lock-closed-outline" :size="12" />
+              Comments off
+            </span>
+          </template>
           <template v-if="post.origin">
             ·
             <a

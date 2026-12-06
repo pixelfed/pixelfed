@@ -3,8 +3,9 @@ import { computed } from 'vue'
 import GroupAside from '@/components/groups/GroupAside.vue'
 import GroupComposer from '@/components/groups/GroupComposer.vue'
 import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
+import GroupPinnedPosts from '@/components/groups/GroupPinnedPosts.vue'
 import GroupPostList from '@/components/groups/GroupPostList.vue'
-import { useGroupPosts, useGroupTopics } from '@/composables/useGroups'
+import { useGroupPinned, useGroupPosts, useGroupTopics } from '@/composables/useGroups'
 import type { Group } from '@/types/groups'
 
 const props = defineProps<{
@@ -12,10 +13,18 @@ const props = defineProps<{
 }>()
 
 const posts = useGroupPosts(() => props.group.id)
+const pinned = useGroupPinned(() => props.group.id)
 const topics = useGroupTopics(() => props.group.id)
 
 const self = computed(() => props.group.self)
 const canPost = computed(() => !!self.value?.is_member && !!self.value.can_post)
+const onlyPinned = computed(
+  () =>
+    (pinned.data.value?.length ?? 0) > 0 &&
+    !posts.isPending.value &&
+    !posts.isError.value &&
+    (posts.data.value?.pages.every((page) => page.data.length === 0) ?? true),
+)
 </script>
 
 <template>
@@ -38,7 +47,15 @@ const canPost = computed(() => !!self.value?.is_member && !!self.value.can_post)
           Posting is paused for your account in this group.
         </p>
 
+        <GroupPinnedPosts
+          :group="group"
+          :can-interact="!!self?.is_member"
+          :can-comment="!!self?.is_member && !!self?.can_comment"
+          :can-moderate="!!self?.can_moderate"
+        />
+
         <GroupPostList
+          v-if="!onlyPinned"
           :pages="posts.data.value?.pages"
           :pending="posts.isPending.value"
           :error="posts.isError.value"

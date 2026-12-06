@@ -262,9 +262,15 @@ export function useBlockAccount(id: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (target: { profile_id?: string; username?: string }) => blockGroupAccount(toValue(id), target),
-    onSuccess: (block) => {
+    mutationFn: (target: { profile_id?: string; username?: string; remove_content?: boolean }) =>
+      blockGroupAccount(toValue(id), target),
+    onSuccess: (block, target) => {
       const gid = toValue(id)
+      if (target.remove_content) {
+        queryClient.invalidateQueries({ queryKey: keys.groupPosts(gid) })
+        queryClient.invalidateQueries({ queryKey: keys.groupPinned(gid) })
+        queryClient.invalidateQueries({ queryKey: keys.groupMedia(gid) })
+      }
       queryClient.setQueryData<Pages<GroupBlock>>(keys.groupBlocks(gid), (data) => {
         if (!data || data.pages.length === 0) {
           return data

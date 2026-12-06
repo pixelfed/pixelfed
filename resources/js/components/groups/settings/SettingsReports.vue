@@ -116,6 +116,16 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
           </span>
         </div>
 
+        <ul v-if="report.notes?.length" class="flex flex-col gap-1.5" data-group-report-notes>
+          <li v-for="(note, index) in report.notes" :key="index" class="text-small text-pretty text-ink-soft">
+            <span v-if="note.domain" class="inline-flex items-center gap-0.5 font-semibold text-ink">
+              <AppIcon name="globe-outline" :size="12" />
+              {{ note.domain }}:
+            </span>
+            {{ note.text }}
+          </li>
+        </ul>
+
         <div v-if="account(report)" class="flex items-start gap-3">
           <Avatar :src="account(report)?.avatar" :name="account(report)?.username" :size="36" />
           <div class="flex min-w-0 flex-1 flex-col gap-1">

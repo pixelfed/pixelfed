@@ -108,6 +108,7 @@ class GroupApiService
                 'members_hidden' => self::membersHidden($group),
                 'media_layout' => self::mediaLayout($group),
                 'remote_posting' => GroupFederationService::remotePosting($group),
+                'pinned_layout' => GroupModerationService::pinnedLayout($group),
                 'founder_id' => $group->profile_id ? (string) $group->profile_id : null,
                 'created_at' => $group->created_at?->toAtomString(),
                 'last_active_at' => $group->last_active_at?->toAtomString(),
@@ -353,6 +354,7 @@ class GroupApiService
             'favourited' => $liked,
             'reply_count' => (int) ($status['reply_count'] ?? 0),
             'comments_disabled' => (bool) ($status['comments_disabled'] ?? false),
+            'pinned' => ! empty($status['pinned_at']),
             'remote' => $remote !== null,
             'origin' => $remote !== null ? [
                 'domain' => (string) parse_url($remote, PHP_URL_HOST),

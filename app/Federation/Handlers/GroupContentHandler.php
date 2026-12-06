@@ -60,7 +60,7 @@ class GroupContentHandler
         return match ((string) ($payload['type'] ?? '')) {
             'Create' => self::routeCreate($payload),
             'Update' => self::routeExisting('update', $object),
-            'Delete' => self::routeExisting('delete', $object),
+            'Delete' => self::routeDelete($object),
             'Like', 'Dislike' => self::routeVote((string) $payload['type'], $object),
             'Undo' => self::routeUndo($object),
             default => null,
@@ -129,8 +129,7 @@ class GroupContentHandler
             return false;
         }
 
-        return GroupPost::query()->where('remote_url', $id)->exists()
-            || GroupComment::query()->where('remote_url', $id)->exists();
+        return self::find($id) !== null;
     }
 
     /**
@@ -185,6 +184,14 @@ class GroupContentHandler
         return $existing ? ['action' => $action, ...$existing, 'mention' => self::viaMention($existing)] : null;
     }
 
+    protected static function routeDelete(mixed $object): ?array
+    {
+        $id = self::id($object);
+        $target = $id !== null ? self::find($id) : null;
+
+        return $target ? ['action' => 'delete', ...$target, 'mention' => self::viaMention($target)] : null;
+    }
+
     protected static function routeVote(string $type, mixed $object): ?array
     {
         $id = self::id($object);
@@ -222,7 +229,7 @@ class GroupContentHandler
     /**
      * @return array{group: Group, post: GroupPost, comment: GroupComment|null}|null
      */
-    protected static function find(string $id): ?array
+    public static function find(string $id): ?array
     {
         $prefix = rtrim((string) config('app.url'), '/').'/groups/';
 
@@ -490,7 +497,7 @@ class GroupContentHandler
 
     protected static function deletePost(Group $group, GroupPost $post, Profile $actor, array $payload): void
     {
-        if ((int) $post->profile_id !== (int) $actor->id) {
+        if ((int) $post->profile_id !== (int) $actor->id && ! GroupFederationService::moderates($group, $actor)) {
             return;
         }
 
@@ -500,7 +507,7 @@ class GroupContentHandler
 
     protected static function deleteComment(Group $group, GroupComment $comment, Profile $actor, array $payload): void
     {
-        if ((int) $comment->profile_id !== (int) $actor->id) {
+        if ((int) $comment->profile_id !== (int) $actor->id && ! GroupFederationService::moderates($group, $actor)) {
             return;
         }
 

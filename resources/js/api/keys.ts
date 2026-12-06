@@ -71,6 +71,7 @@ export const keys = {
   groupsFeed: () => [...keys.groups(), 'feed'] as const,
   group: (id: string) => [...keys.groups(), 'view', id] as const,
   groupPosts: (id: string) => [...keys.group(id), 'posts'] as const,
+  groupPinned: (id: string) => [...keys.group(id), 'pinned'] as const,
   groupMedia: (id: string) => [...keys.group(id), 'media'] as const,
   groupTopics: (id: string) => [...keys.group(id), 'topics'] as const,
   groupTopicPosts: (id: string, tag: string) => [...keys.group(id), 'topic', tag] as const,

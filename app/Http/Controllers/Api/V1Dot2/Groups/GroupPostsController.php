@@ -19,6 +19,7 @@ use App\Services\Groups\GroupEditService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupFeedService;
 use App\Services\Groups\GroupMediaService;
+use App\Services\Groups\GroupModerationService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupsLikeService;
 use App\Services\GroupService;
@@ -42,11 +43,75 @@ class GroupPostsController extends GroupsApiController
 
         $page = GroupPost::whereGroupId($group->id)
             ->whereIn('type', GroupApiService::POST_TYPES)
+            ->whereNull('pinned_at')
             ->when($filtered, fn ($q) => $q->whereNotIn('profile_id', $filtered))
             ->orderByDesc('id')
             ->cursorPaginate($this->limit($request, 10));
 
         return $this->respond(GroupApiService::posts($page->items(), $user ? (int) $user->profile_id : null), $this->cursor($page));
+    }
+
+    public function pinned(Request $request, $id): JsonResponse
+    {
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
+        $filtered = $this->filtered($user);
+
+        $posts = GroupModerationService::pinned($group)
+            ->reject(fn (GroupPost $post) => in_array($post->profile_id, $filtered))
+            ->values();
+
+        return response()->json(GroupApiService::posts($posts, $user ? (int) $user->profile_id : null));
+    }
+
+    public function pin(Request $request, $id, $postId): JsonResponse
+    {
+        [$user, $group, $post] = $this->moderating($request, $id, $postId);
+
+        abort_unless(
+            GroupModerationService::pin($group, $post, (int) $user->profile_id),
+            422,
+            'You can pin up to '.GroupModerationService::MAX_PINS.' posts. Unpin one first.'
+        );
+
+        if ($post->wasChanged('pinned_at')) {
+            GroupFederationService::pinned($group, $post, (int) $user->profile_id, true);
+        }
+
+        return $this->moderationState($post, (int) $user->profile_id);
+    }
+
+    public function unpin(Request $request, $id, $postId): JsonResponse
+    {
+        [$user, $group, $post] = $this->moderating($request, $id, $postId);
+
+        if (GroupModerationService::unpin($group, $post, (int) $user->profile_id)) {
+            GroupFederationService::pinned($group, $post, (int) $user->profile_id, false);
+        }
+
+        return $this->moderationState($post, (int) $user->profile_id);
+    }
+
+    public function lock(Request $request, $id, $postId): JsonResponse
+    {
+        [$user, $group, $post] = $this->moderating($request, $id, $postId);
+
+        if (GroupModerationService::lock($group, $post, (int) $user->profile_id, true)) {
+            GroupFederationService::locked($group, $post, (int) $user->profile_id, true);
+        }
+
+        return $this->moderationState($post, (int) $user->profile_id);
+    }
+
+    public function unlock(Request $request, $id, $postId): JsonResponse
+    {
+        [$user, $group, $post] = $this->moderating($request, $id, $postId);
+
+        if (GroupModerationService::lock($group, $post, (int) $user->profile_id, false)) {
+            GroupFederationService::locked($group, $post, (int) $user->profile_id, false);
+        }
+
+        return $this->moderationState($post, (int) $user->profile_id);
     }
 
     public function media(Request $request, $id): JsonResponse
@@ -367,6 +432,28 @@ class GroupPostsController extends GroupsApiController
         }
 
         return $this->likeState($post, false);
+    }
+
+    /**
+     * @return array{0: User, 1: Group, 2: GroupPost}
+     */
+    protected function moderating(Request $request, $id, $postId): array
+    {
+        $user = $this->viewer($request, 'write');
+        $group = $this->joined($id, $user);
+
+        abort_unless($this->canModerate($group, $user), 403, 'Only group moderators can do that.');
+
+        return [$user, $group, $this->findPost($group, $postId)];
+    }
+
+    protected function moderationState(GroupPost $post, int $pid): JsonResponse
+    {
+        $res = GroupApiService::posts([$post->fresh() ?? $post], $pid)[0] ?? null;
+
+        abort_unless($res, 404, 'Record not found');
+
+        return response()->json($res);
     }
 
     protected function interactive(User $user, $id, $postId): array

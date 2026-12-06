@@ -38,6 +38,7 @@ class GroupPostTransformer extends Fractal\TransformerAbstract
             'pf_type' => $status->type,
             'reply_count' => (int) $status->reply_count ?? 0,
             'comments_disabled' => (bool) $status->comments_disabled,
+            'pinned_at' => $status->pinned_at?->toAtomString(),
             'thread' => false,
             'media_attachments' => GroupMediaService::get($status->id),
             'replies' => [],

@@ -93,6 +93,9 @@ export const REPORT_REASONS: { value: GroupReportReason; label: string; hint: st
 ]
 
 export function reportReasonLabel(reason: string): string {
+  if (reason === 'other') {
+    return 'Other'
+  }
   return REPORT_REASONS.find((item) => item.value === reason)?.label ?? reason
 }
 
@@ -148,6 +151,10 @@ const ACTIVITY: Record<string, { verb: string; suffix?: string }> = {
   'group:report:create': { verb: 'reported content by' },
   'group:status:deleted': { verb: 'deleted a post by' },
   'group:comment:deleted': { verb: 'deleted a comment by' },
+  'group:status:pinned': { verb: 'pinned a post by' },
+  'group:status:unpinned': { verb: 'unpinned a post by' },
+  'group:status:locked': { verb: 'turned off comments on a post by' },
+  'group:status:unlocked': { verb: 'turned comments back on for a post by' },
 }
 
 const SETTING_NAMES: Record<string, string> = {
@@ -162,6 +169,10 @@ const SETTING_NAMES: Record<string, string> = {
   media: 'photo layout',
   avatar: 'photo',
   header: 'cover',
+  posting: 'posting setting',
+  pinned: 'pinned post layout',
+  federation: 'sharing setting',
+  handle: 'handle',
 }
 
 const ROLE_PHRASES: Record<string, string> = {

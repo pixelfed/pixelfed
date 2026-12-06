@@ -98,6 +98,19 @@ class GroupFederationService
         };
     }
 
+    public static function moderates(Group $group, Profile $actor): bool
+    {
+        if (! self::federates($group) || $actor->domain === null || self::blocks($group, $actor)) {
+            return false;
+        }
+
+        return GroupMember::whereGroupId($group->id)
+            ->whereProfileId($actor->id)
+            ->whereJoinRequest(false)
+            ->whereIn('role', self::MODERATOR_ROLES)
+            ->exists();
+    }
+
     public static function ensureKeys(Group $group): Group
     {
         if ($group->private_key) {
@@ -403,12 +416,67 @@ class GroupFederationService
 
     public static function postDeleted(Group $group, GroupPost $post, int $actorId): void
     {
-        self::deleted($group, GroupActivityBuilder::postObjectId($group, $post), $actorId);
+        self::deleted($group, GroupActivityBuilder::postObjectId($group, $post), $actorId, (int) $post->profile_id !== $actorId);
     }
 
     public static function commentDeleted(Group $group, GroupComment $comment, int $actorId): void
     {
-        self::deleted($group, GroupActivityBuilder::commentObjectId($group, $comment), $actorId);
+        self::deleted($group, GroupActivityBuilder::commentObjectId($group, $comment), $actorId, (int) $comment->profile_id !== $actorId);
+    }
+
+    public static function pinned(Group $group, GroupPost $post, int $actorId, bool $pinned): void
+    {
+        self::moderated($group, $actorId, fn (Profile $actor) => GroupActivityBuilder::feature($group, GroupActivityBuilder::postObjectId($group, $post), $actor, $pinned));
+    }
+
+    public static function locked(Group $group, GroupPost $post, int $actorId, bool $locked): void
+    {
+        self::moderated($group, $actorId, function (Profile $actor) use ($group, $post, $locked) {
+            $lock = GroupActivityBuilder::lock($group, GroupActivityBuilder::postObjectId($group, $post), $actor);
+
+            return $locked ? $lock : GroupActivityBuilder::undo($group, $lock, $actor);
+        });
+    }
+
+    public static function blocked(Group $group, Profile $target, int $actorId, bool $removeData, ?string $reason): void
+    {
+        if ($target->domain === null) {
+            return;
+        }
+
+        self::moderated(
+            $group,
+            $actorId,
+            fn (Profile $actor) => GroupActivityBuilder::block($group, $target, $actor, $removeData, $reason),
+            [$target->sharedInbox ?: $target->inbox_url]
+        );
+    }
+
+    public static function unblocked(Group $group, Profile $target, int $actorId): void
+    {
+        if ($target->domain === null) {
+            return;
+        }
+
+        self::moderated(
+            $group,
+            $actorId,
+            fn (Profile $actor) => GroupActivityBuilder::undo($group, GroupActivityBuilder::block($group, $target, $actor, false, null), $actor),
+            [$target->sharedInbox ?: $target->inbox_url]
+        );
+    }
+
+    public static function moderatorChanged(Group $group, GroupMember $member, int $actorId, bool $added): void
+    {
+        self::safely(function () use ($group, $member, $actorId, $added) {
+            $profile = Profile::query()->whereNull('status')->find($member->profile_id);
+
+            if (! $profile) {
+                return;
+            }
+
+            self::moderated($group, $actorId, fn (Profile $actor) => GroupActivityBuilder::moderator($group, $profile, $actor, $added));
+        });
     }
 
     public static function liked(Group $group, GroupLike $like): void
@@ -434,14 +502,29 @@ class GroupFederationService
         });
     }
 
-    protected static function deleted(Group $group, string $objectId, int $actorId): void
+    protected static function deleted(Group $group, string $objectId, int $actorId, bool $removal = false): void
     {
-        self::safely(function () use ($group, $objectId, $actorId) {
+        self::safely(function () use ($group, $objectId, $actorId, $removal) {
             if (! self::sharesContent($group) || ! $actor = self::localAuthor($actorId)) {
                 return;
             }
 
-            self::announce($group, GroupActivityBuilder::delete($group, $objectId, $actor));
+            self::announce($group, GroupActivityBuilder::delete($group, $objectId, $actor, $removal ? '' : null));
+        });
+    }
+
+    /**
+     * @param  callable(Profile): array<string, mixed>  $build
+     * @param  array<int, string|null>  $extra
+     */
+    protected static function moderated(Group $group, int $actorId, callable $build, array $extra = []): void
+    {
+        self::safely(function () use ($group, $actorId, $build, $extra) {
+            if (! self::sharesContent($group) || ! $actor = self::localAuthor($actorId)) {
+                return;
+            }
+
+            self::announce($group, $build($actor), array_values(array_filter($extra)));
         });
     }
 

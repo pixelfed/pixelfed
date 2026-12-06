@@ -711,6 +711,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('{id}/members', [GroupMembersV1Dot2Controller::class, 'index'])->whereNumber('id');
             Route::get('{id}/media', [GroupPostsV1Dot2Controller::class, 'media'])->whereNumber('id');
             Route::get('{id}/posts', [GroupPostsV1Dot2Controller::class, 'index'])->whereNumber('id');
+            Route::get('{id}/pinned', [GroupPostsV1Dot2Controller::class, 'pinned'])->whereNumber('id');
             Route::get('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'show'])->whereNumber(['id', 'postId']);
             Route::get('{id}/posts/{postId}/comments', [GroupCommentsV1Dot2Controller::class, 'index'])->whereNumber(['id', 'postId']);
             Route::get('{id}/posts/{postId}/history', [GroupPostsV1Dot2Controller::class, 'history'])->whereNumber(['id', 'postId']);
@@ -753,6 +754,10 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::delete('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'destroy'])->whereNumber(['id', 'postId']);
             Route::post('{id}/posts/{postId}/like', [GroupPostsV1Dot2Controller::class, 'like'])->whereNumber(['id', 'postId']);
             Route::delete('{id}/posts/{postId}/like', [GroupPostsV1Dot2Controller::class, 'unlike'])->whereNumber(['id', 'postId']);
+            Route::post('{id}/posts/{postId}/pin', [GroupPostsV1Dot2Controller::class, 'pin'])->whereNumber(['id', 'postId']);
+            Route::delete('{id}/posts/{postId}/pin', [GroupPostsV1Dot2Controller::class, 'unpin'])->whereNumber(['id', 'postId']);
+            Route::post('{id}/posts/{postId}/lock', [GroupPostsV1Dot2Controller::class, 'lock'])->whereNumber(['id', 'postId']);
+            Route::delete('{id}/posts/{postId}/lock', [GroupPostsV1Dot2Controller::class, 'unlock'])->whereNumber(['id', 'postId']);
             Route::post('{id}/posts/{postId}/comments', [GroupCommentsV1Dot2Controller::class, 'store'])->whereNumber(['id', 'postId']);
             Route::get('{id}/posts/{postId}/likes', [GroupPostsV1Dot2Controller::class, 'likes'])->whereNumber(['id', 'postId']);
             Route::get('{id}/mentions', [GroupCommentsV1Dot2Controller::class, 'mentions'])->whereNumber('id');

@@ -185,7 +185,14 @@ const signInWall = computed(() => appConfig.guest && !!group.data.value?.signed_
           :post-id="postId"
           class="sticky bottom-24 z-[1] bg-bg py-2 rail:bottom-0 dock:after:absolute dock:after:inset-x-0 dock:after:top-full dock:after:h-24 dock:after:bg-bg"
         />
-        <p v-else-if="post.data.value.comments_disabled" class="text-small text-mute">Comments are turned off.</p>
+        <p
+          v-else-if="post.data.value.comments_disabled"
+          class="flex items-center gap-2.5 rounded-2xl bg-tile px-4 py-3.5 text-[14px] text-ink-soft"
+          data-group-comments-off-notice
+        >
+          <AppIcon name="lock-closed-outline" :size="18" class="shrink-0" />
+          Comments are turned off. Existing comments stay.
+        </p>
         <p v-else-if="!self" class="text-small text-mute">
           <a :href="loginUrl(route.fullPath)" class="font-semibold text-accent">Log in</a>
           and join the group to comment.
