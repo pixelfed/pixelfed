@@ -58,11 +58,14 @@ export type GroupRemotePosting = 'members' | 'anyone'
 
 export type GroupPinnedLayout = 'shelf' | 'full' | 'lines'
 
+export type GroupRemoteStyle = 'thread' | 'wall' | 'boost'
+
 export interface GroupRemote {
   host: string
   software: string | null
   url: string | null
   posting_restricted: boolean
+  style?: GroupRemoteStyle
 }
 
 export interface GroupSearchResult {

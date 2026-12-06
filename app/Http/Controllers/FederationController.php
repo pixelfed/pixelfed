@@ -221,8 +221,8 @@ class FederationController extends Controller
         }
         if (isset($obj['type']) && $obj['type'] === 'Delete') {
             if (isset($obj['object']) && isset($obj['object']['type']) && isset($obj['object']['id'])) {
-                if ($obj['object']['type'] === 'Person') {
-                    if (Profile::whereRemoteUrl($obj['object']['id'])->exists()) {
+                if (in_array($obj['object']['type'], ['Person', 'Group'], true) && $obj['object']['id'] === ($obj['actor'] ?? null)) {
+                    if ($this->isKnownActor($obj['object']['id'])) {
                         dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('inbox');
 
                         return;
@@ -253,7 +253,7 @@ class FederationController extends Controller
             if (
                 is_string($obj['object'] ?? null)
                 && $obj['object'] === ($obj['actor'] ?? null)
-                && Profile::whereRemoteUrl($obj['object'])->exists()
+                && $this->isKnownActor($obj['object'])
             ) {
                 dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('inbox');
 
@@ -293,6 +293,12 @@ class FederationController extends Controller
             || GroupContentHandler::known($id);
     }
 
+    protected function isKnownActor(string $url): bool
+    {
+        return Profile::whereRemoteUrl($url)->exists()
+            || Group::query()->where('local', false)->where('remote_url', $url)->whereNull('status')->exists();
+    }
+
     protected function hasParsableSignature(Request $request): bool
     {
         return HttpSignature::acceptsEnvelope($request->headers->all());
@@ -322,8 +328,8 @@ class FederationController extends Controller
         }
         if (isset($obj['type']) && $obj['type'] === 'Delete') {
             if (isset($obj['object']) && isset($obj['object']['type']) && isset($obj['object']['id'])) {
-                if ($obj['object']['type'] === 'Person') {
-                    if (Profile::whereRemoteUrl($obj['object']['id'])->exists()) {
+                if (in_array($obj['object']['type'], ['Person', 'Group'], true) && $obj['object']['id'] === ($obj['actor'] ?? null)) {
+                    if ($this->isKnownActor($obj['object']['id'])) {
                         dispatch(new DeleteWorker($headers, $payload))->onQueue('inbox');
 
                         return;
@@ -354,7 +360,7 @@ class FederationController extends Controller
             if (
                 is_string($obj['object'] ?? null)
                 && $obj['object'] === ($obj['actor'] ?? null)
-                && Profile::whereRemoteUrl($obj['object'])->exists()
+                && $this->isKnownActor($obj['object'])
             ) {
                 dispatch(new DeleteWorker($headers, $payload))->onQueue('inbox');
 

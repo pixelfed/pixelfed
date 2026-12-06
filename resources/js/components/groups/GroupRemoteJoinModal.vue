@@ -65,7 +65,7 @@ onMounted(() => input.value?.focus())
         <IconButton icon="close" label="Close" @click="emit('close')" />
       </div>
       <p class="text-small text-pretty text-mute">
-        Works with Lemmy communities, PieFed, and groups on other Pixelfed servers.
+        Works with Lemmy, PieFed, Smithereen, Friendica, Hubzilla, NodeBB and groups on other Pixelfed servers.
       </p>
       <label class="flex flex-col gap-1.5">
         <span class="sr-only">Group handle or link</span>

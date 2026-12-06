@@ -87,8 +87,9 @@ const empty = computed(() => !loading.value && !remote.value && groups.value.len
         <p v-else-if="empty" class="text-[15px] text-ink-soft">No groups match that search.</p>
 
         <p v-if="federation && !looksRemote" class="text-small text-pretty text-mute" data-group-search-hint>
-          Looking for a group on Lemmy, PieFed or another Pixelfed server? Search for its handle, like
-          <strong class="font-semibold text-ink">!film@lemmy.world</strong>
+          Looking for a group on Lemmy, PieFed, Smithereen, Friendica or another Pixelfed server? Search for its handle,
+          like
+          <strong class="font-semibold text-ink">!fediverse@lemmy.world</strong>
           , or paste a link to it.
         </p>
       </template>

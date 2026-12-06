@@ -416,6 +416,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('{gid}/p/{sid}.json', [GroupController::class, 'getStatusObject']);
         Route::get('{gid}/c/{cid}', [GroupFederationController::class, 'comment'])->whereNumber(['gid', 'cid']);
         Route::get('{id}/outbox', [GroupFederationController::class, 'outbox'])->whereNumber('id');
+        Route::get('{id}/wall', [GroupFederationController::class, 'wall'])->whereNumber('id');
         Route::get('{id}/followers', [GroupFederationController::class, 'followers'])->whereNumber('id');
         Route::get('{id}/moderators', [GroupFederationController::class, 'moderators'])->whereNumber('id');
         Route::get('{id}/featured', [GroupFederationController::class, 'featured'])->whereNumber('id');

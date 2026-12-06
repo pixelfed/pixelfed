@@ -197,6 +197,9 @@ class GroupRemoteService
         $metadata['moderators'] = $url($actor['moderators'] ?? null);
         $metadata['shared_inbox'] = $url($endpoints['sharedInbox'] ?? null);
         $metadata['posting_restricted'] = (bool) ($actor['postingRestrictedToMods'] ?? false);
+        $metadata['wall'] = $url($actor['wall'] ?? $actor['sm:wall'] ?? null);
+        $access = $actor['accessType'] ?? $actor['sm:accessType'] ?? null;
+        $metadata['style'] = GroupDialectService::detect(is_string($metadata['software'] ?? null) ? $metadata['software'] : null, array_filter($metadata));
 
         $group->local = 0;
         $group->remote_url = $id;
@@ -206,7 +209,7 @@ class GroupRemoteService
         $group->actor_id = $profile?->id;
         $group->name = mb_substr($name !== '' ? $name : $username, 0, self::NAME_LENGTH);
         $group->description = $summary !== '' ? e(mb_substr($summary, 0, self::DESCRIPTION_LENGTH)) : null;
-        $group->is_private = (int) (bool) ($actor['manuallyApprovesFollowers'] ?? false);
+        $group->is_private = (int) (($actor['manuallyApprovesFollowers'] ?? false) === true || in_array($access, ['closed', 'private'], true));
         $group->local_only = 0;
         $group->activitypub = 1;
         $group->discoverable = (int) (($actor['discoverable'] ?? true) !== false);
@@ -277,11 +280,13 @@ class GroupRemoteService
             }
         }
 
-        $software = InstanceService::software((string) $group->domain);
+        $software = InstanceService::software((string) $group->domain) ?: (GroupPrivacyService::software((string) $group->domain)['name'] ?? null);
 
         if (is_string($software) && $software !== '') {
-            $metadata['software'] = $software;
+            $metadata['software'] = strtolower($software);
         }
+
+        $metadata['style'] = GroupDialectService::detect($metadata['software'] ?? null, $metadata);
 
         if ($backfill && ! isset($metadata['backfilled_at']) && (! $group->is_private || self::hasLocalMembers($group))) {
             self::backfill($group);
@@ -296,7 +301,10 @@ class GroupRemoteService
     public static function backfill(Group $group): int
     {
         $metadata = is_array($group->metadata) ? $group->metadata : [];
-        $outbox = is_string($metadata['outbox'] ?? null) ? self::fetch($metadata['outbox']) : null;
+        $source = GroupDialectService::style($group) === GroupDialectService::WALL && is_string($metadata['wall'] ?? null)
+            ? $metadata['wall']
+            : ($metadata['outbox'] ?? null);
+        $outbox = is_string($source) ? self::fetch($source) : null;
 
         if (! $outbox) {
             return 0;
@@ -571,7 +579,7 @@ class GroupRemoteService
     }
 
     /**
-     * @return array{host: string, software: string|null, url: string|null, posting_restricted: bool}|null
+     * @return array{host: string, software: string|null, url: string|null, posting_restricted: bool, style: string}|null
      */
     public static function details(Group $group): ?array
     {
@@ -583,9 +591,10 @@ class GroupRemoteService
 
         return [
             'host' => (string) $group->domain,
-            'software' => is_string($metadata['software'] ?? null) ? ucfirst($metadata['software']) : null,
+            'software' => is_string($metadata['software'] ?? null) ? (GroupPrivacyService::NAMES[$metadata['software']] ?? ucfirst($metadata['software'])) : null,
             'url' => is_string($metadata['url'] ?? null) ? $metadata['url'] : $group->remote_url,
             'posting_restricted' => (bool) ($metadata['posting_restricted'] ?? false),
+            'style' => GroupDialectService::style($group),
         ];
     }
 }

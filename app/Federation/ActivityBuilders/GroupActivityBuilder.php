@@ -9,6 +9,7 @@ use App\Models\GroupMedia;
 use App\Models\GroupPost;
 use App\Models\Profile;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupDialectService;
 use Illuminate\Support\Str;
 
 class GroupActivityBuilder
@@ -22,6 +23,7 @@ class GroupActivityBuilder
         'https://w3id.org/security/v1',
         [
             'lemmy' => 'https://join-lemmy.org/ns#',
+            'sm' => 'http://smithereen.software/ns#',
             'pt' => 'https://joinpeertube.org/ns#',
             'toot' => 'http://joinmastodon.org/ns#',
             'sensitive' => 'as:sensitive',
@@ -39,6 +41,11 @@ class GroupActivityBuilder
             'removeData' => 'lemmy:removeData',
             'stickied' => 'lemmy:stickied',
             'commentsEnabled' => 'pt:commentsEnabled',
+            'wall' => [
+                '@type' => '@id',
+                '@id' => 'sm:wall',
+            ],
+            'accessType' => 'sm:accessType',
         ],
     ];
 
@@ -86,6 +93,29 @@ class GroupActivityBuilder
         $metadata = is_array($group->metadata) ? $group->metadata : [];
 
         return is_string($metadata['followers'] ?? null) ? $metadata['followers'] : (string) $group->remote_url;
+    }
+
+    public static function wallUrl(Group $group): string
+    {
+        if ($group->local) {
+            return self::groupUrl($group, '/wall');
+        }
+
+        $metadata = is_array($group->metadata) ? $group->metadata : [];
+
+        return is_string($metadata['wall'] ?? null) ? $metadata['wall'] : (string) $group->remote_url;
+    }
+
+    /**
+     * @return array{type: string, id: string, attributedTo: string}
+     */
+    public static function wallTarget(Group $group): array
+    {
+        return [
+            'type' => 'Collection',
+            'id' => self::wallUrl($group),
+            'attributedTo' => self::groupUrl($group),
+        ];
     }
 
     public static function everyone(Group $group): string
@@ -145,7 +175,7 @@ class GroupActivityBuilder
             $page['updated'] = $post->edited_at->toAtomString();
         }
 
-        return $page;
+        return self::restyle($group, $page, $post->title);
     }
 
     public static function note(Group $group, GroupComment $comment, Profile $author): array
@@ -175,6 +205,14 @@ class GroupActivityBuilder
                 'href' => (string) $recipient->permalink(),
                 'name' => '@'.ltrim((string) $recipient->username, '@'),
             ];
+        }
+
+        $starter = $post && $parent && GroupDialectService::style($group) === GroupDialectService::WALL && (int) $post->profile_id !== (int) $author->id
+            ? Profile::query()->whereNotNull('domain')->find($post->profile_id)
+            : null;
+
+        if ($starter && ! in_array((string) $starter->permalink(), $cc, true)) {
+            $cc[] = (string) $starter->permalink();
         }
 
         $note = [
@@ -211,7 +249,101 @@ class GroupActivityBuilder
             $note['updated'] = $comment->edited_at->toAtomString();
         }
 
-        return $note;
+        return GroupDialectService::style($group) === GroupDialectService::BOOST ? self::mentionGroup($group, $note) : $note;
+    }
+
+    /**
+     * @param  array<string, mixed>  $page
+     * @return array<string, mixed>
+     */
+    protected static function restyle(Group $group, array $page, ?string $title): array
+    {
+        $style = GroupDialectService::style($group);
+
+        if ($style === GroupDialectService::THREAD) {
+            return $page;
+        }
+
+        $page['type'] = 'Note';
+        unset($page['name'], $page['commentsEnabled'], $page['stickied']);
+
+        if ($title !== null && trim($title) !== '') {
+            $page['content'] = '<p><strong>'.e($title).'</strong></p>'.$page['content'];
+            $page['source']['content'] = $title."\n\n".$page['source']['content'];
+        }
+
+        if ($style === GroupDialectService::WALL) {
+            $page['to'] = [];
+            $page['cc'] = [self::everyone($group), self::groupUrl($group)];
+            $page['target'] = self::wallTarget($group);
+
+            return $page;
+        }
+
+        $page['to'] = [self::everyone($group)];
+        $page['cc'] = [self::groupUrl($group)];
+
+        return self::mentionGroup($group, $page);
+    }
+
+    /**
+     * @param  array<string, mixed>  $object
+     * @return array<string, mixed>
+     */
+    protected static function mentionGroup(Group $group, array $object): array
+    {
+        $href = self::groupUrl($group);
+        $name = '@'.ltrim((string) $group->acct, '@');
+        $tags = is_array($object['tag'] ?? null) ? $object['tag'] : [];
+
+        if (! in_array($href, (array) ($object['cc'] ?? []), true)) {
+            $object['cc'][] = $href;
+        }
+
+        $tags[] = ['type' => 'Mention', 'href' => $href, 'name' => $name];
+        $object['tag'] = $tags;
+        $object['content'] = (string) ($object['content'] ?? '')
+            .'<p><span class="h-card"><a href="'.e($href).'" class="u-url mention">@<span>'.e(explode('@', ltrim($name, '@'))[0]).'</span></a></span></p>';
+
+        return $object;
+    }
+
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    public static function boost(Group $group, array $object): array
+    {
+        unset($object['@context']);
+
+        return [
+            '@context' => self::CONTEXT,
+            'id' => self::groupUrl($group, '/activities/'.Str::uuid()),
+            'type' => 'Announce',
+            'actor' => self::groupUrl($group),
+            'to' => [self::PUBLIC],
+            'cc' => [self::followersUrl($group)],
+            'object' => $object,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    public static function wallAdd(Group $group, array $object): array
+    {
+        unset($object['@context']);
+        $object['target'] = self::wallTarget($group);
+
+        return [
+            '@context' => self::CONTEXT,
+            'id' => self::groupUrl($group, '/activities/'.Str::uuid()),
+            'type' => 'Add',
+            'actor' => self::groupUrl($group),
+            'to' => [self::everyone($group)],
+            'cc' => [self::followersUrl($group)],
+            'object' => $object,
+            'target' => self::wallUrl($group),
+        ];
     }
 
     public static function create(array $object): array

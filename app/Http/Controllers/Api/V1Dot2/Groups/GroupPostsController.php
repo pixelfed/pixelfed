@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1Dot2\Groups;
 use App\Jobs\GroupsPipeline\ImageResizePipeline;
 use App\Jobs\GroupsPipeline\ImageS3UploadPipeline;
 use App\Jobs\GroupsPipeline\NewPostPipeline;
+use App\Jobs\GroupsPipeline\RemoteRepliesPipeline;
 use App\Models\Group;
 use App\Models\GroupHashtag;
 use App\Models\GroupLike;
@@ -168,6 +169,8 @@ class GroupPostsController extends GroupsApiController
         $res = GroupApiService::posts([$post], $user ? (int) $user->profile_id : null, true)[0] ?? null;
 
         abort_unless($res, 404, 'Record not found');
+
+        RemoteRepliesPipeline::queueFor($post);
 
         return response()->json($res);
     }

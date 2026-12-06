@@ -7,12 +7,13 @@ import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import PostEditMedia from '@/components/PostEditMedia.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
-import { useGroupHistory } from '@/composables/useGroups'
+import { useGroup, useGroupHistory } from '@/composables/useGroups'
 import { GROUP_MAX_MEDIA, GROUP_TITLE_MAX, useGroupPostEditor } from '@/composables/useGroupPostEditor'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupPost } from '@/types/groups'
 import { primaryButton, secondaryButton, textareaClass } from '@/utils/form'
+import { groupTakesTitles } from '@/utils/groups'
 import { MAX_EDITS } from '@/utils/statuses'
 
 const props = defineProps<{
@@ -24,6 +25,8 @@ const emit = defineEmits<{
 }>()
 
 const editor = useGroupPostEditor(props.post)
+const postGroup = useGroup(() => props.post.group_id)
+const titles = computed(() => groupTakesTitles(postGroup.data.value))
 const { caption, title, titleOpen, media, selected, selectedIndex, dirty, hasMedia, canAdd, addError, update } = editor
 const { limits } = useSiteConfig()
 const history = useGroupHistory(
@@ -197,7 +200,7 @@ function submit() {
             </FormField>
           </div>
 
-          <div v-if="!titleOpen" class="border-t border-line">
+          <div v-if="!titleOpen && titles" class="border-t border-line">
             <button
               type="button"
               class="flex min-h-14 w-full items-center gap-3 text-left font-semibold"

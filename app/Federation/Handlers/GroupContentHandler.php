@@ -301,6 +301,7 @@ class GroupContentHandler
 
         if (self::storePost($group, $actor, $object, $mention ? 'mention' : 'audience')) {
             GroupFederationService::relay($group, $payload, $actor);
+            GroupFederationService::shareNewPost($group, $object);
         }
     }
 
@@ -330,6 +331,7 @@ class GroupContentHandler
             'via' => $via,
             'url' => $content['url'],
             'link' => $content['link'],
+            'replies' => self::repliesUrl($object),
         ]);
         $post->created_at = $content['published'];
 
@@ -672,7 +674,9 @@ class GroupContentHandler
 
         $title = null;
 
-        if (in_array($object['type'] ?? null, self::TITLED_TYPES, true) && is_string($object['name'] ?? null)) {
+        $titled = in_array($object['type'] ?? null, self::TITLED_TYPES, true) || (($object['type'] ?? null) === 'Note' && ! isset($object['inReplyTo']));
+
+        if ($titled && is_string($object['name'] ?? null)) {
             $title = trim((string) preg_replace('/\s+/u', ' ', strip_tags($object['name'])));
             $title = $title !== '' ? mb_substr($title, 0, GroupActivityBuilder::TITLE_LENGTH) : null;
         }
@@ -996,6 +1000,21 @@ class GroupContentHandler
     /**
      * @return array<string, mixed>
      */
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    public static function repliesUrl(array $object): ?string
+    {
+        $url = self::id($object['replies'] ?? null);
+        $id = self::id($object);
+
+        if ($url === null || $id === null || ! str_starts_with(strtolower($url), 'https://')) {
+            return null;
+        }
+
+        return strtolower((string) parse_url($url, PHP_URL_HOST)) === strtolower((string) parse_url($id, PHP_URL_HOST)) ? $url : null;
+    }
+
     public static function metadata(GroupPost $post): array
     {
         $metadata = is_string($post->metadata) ? json_decode($post->metadata, true) : $post->metadata;

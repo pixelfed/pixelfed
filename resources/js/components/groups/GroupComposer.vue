@@ -8,6 +8,7 @@ import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage } from '@/lib/http'
 import type { Group } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
+import { groupTakesTitles } from '@/utils/groups'
 
 const MAX_MEDIA = 4
 const TITLE_MAX = 200
@@ -43,7 +44,8 @@ let nextKey = 0
 const maxBytes = computed(() => (config.value?.uploader?.max_photo_size ?? 15000) * 1024)
 const length = computed(() => [...text.value].length)
 const tooLong = computed(() => length.value > limits.value.captionLength)
-const titleText = computed(() => (titleOpen.value ? title.value.trim() : ''))
+const titles = computed(() => groupTakesTitles(props.group))
+const titleText = computed(() => (titles.value && titleOpen.value ? title.value.trim() : ''))
 const canPost = computed(
   () =>
     !create.isPending.value &&
@@ -195,7 +197,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       <button type="button" :class="roundButton" aria-label="Add photos" @click="pickPhotos">
         <AppIcon name="image-outline" :size="20" />
       </button>
-      <button type="button" :class="roundButton" aria-label="Add a title" @click="addTitle">
+      <button v-if="titles" type="button" :class="roundButton" aria-label="Add a title" @click="addTitle">
         <AppIcon name="text-outline" :size="20" />
       </button>
       <button type="button" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
@@ -207,7 +209,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       <div class="flex items-start gap-2.5">
         <Avatar :src="user?.avatar" :name="user?.username" :size="40" />
         <div class="flex min-w-0 flex-1 flex-col">
-          <div v-if="titleOpen" class="flex items-center gap-1 border-b border-line" data-group-title-field>
+          <div v-if="titles && titleOpen" class="flex items-center gap-1 border-b border-line" data-group-title-field>
             <label class="min-w-0 flex-1">
               <span class="sr-only">Title</span>
               <input
@@ -296,6 +298,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           <AppIcon name="image-outline" :size="20" />
         </button>
         <button
+          v-if="titles"
           type="button"
           :class="titleOpen ? roundPressed : roundButton"
           :aria-label="titleOpen ? 'Remove title' : 'Add a title'"

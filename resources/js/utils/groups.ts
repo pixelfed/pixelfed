@@ -1,5 +1,6 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type {
+  Group,
   GroupActivity,
   GroupMembership,
   GroupNotification,
@@ -206,6 +207,10 @@ export function activityParts(entry: GroupActivity): { verb: string; suffix?: st
     return { verb: names.length ? `updated the ${names.join(', ')}` : 'updated the group settings' }
   }
   return ACTIVITY[entry.type] ?? { verb: entry.type.replace(/^group:/, '').replace(/[:-]/g, ' ') }
+}
+
+export function groupTakesTitles(group?: Pick<Group, 'remote'> | null): boolean {
+  return !group?.remote || (group.remote.style ?? 'thread') === 'thread'
 }
 
 export function privateSoftwareText(list: GroupPrivateSoftware[]): string {

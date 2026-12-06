@@ -4,6 +4,7 @@ namespace App\Services\Groups;
 
 use App\Federation\ActivityBuilders\GroupActivityBuilder;
 use App\Jobs\Federation\DeliverGroupActivity;
+use App\Jobs\GroupsPipeline\GroupCompatFanoutPipeline;
 use App\Jobs\GroupsPipeline\PrivateGroupFanoutPipeline;
 use App\Models\Group;
 use App\Models\GroupBlock;
@@ -169,6 +170,8 @@ class GroupFederationService
             'followers' => $id.'/followers',
             'featured' => $id.'/featured',
             'moderators' => $id.'/moderators',
+            'wall' => $id.'/wall',
+            'accessType' => $group->is_private ? 'closed' : 'open',
             'attributedTo' => $id.'/moderators',
             'postingRestrictedToMods' => false,
             'manuallyApprovesFollowers' => (bool) $group->is_private,
@@ -398,8 +401,22 @@ class GroupFederationService
                 return;
             }
 
-            self::publish($group, $author, GroupActivityBuilder::create(GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author)));
+            $page = GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author);
+            self::publish($group, $author, GroupActivityBuilder::create($page));
+            self::shareNewPost($group, $page);
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    public static function shareNewPost(Group $group, array $object): void
+    {
+        if (! $group->local || ! self::sharesContent($group)) {
+            return;
+        }
+
+        GroupCompatFanoutPipeline::dispatch((int) $group->id, $object)->onQueue(ActivityPubFanoutService::queue());
     }
 
     public static function postUpdated(Group $group, GroupPost $post): void
@@ -528,7 +545,7 @@ class GroupFederationService
                 return;
             }
 
-            self::publish($group, $actor, GroupActivityBuilder::like($group, $like, self::likedObject($group, $like), $actor));
+            self::publish($group, $actor, GroupActivityBuilder::like($group, $like, self::likedObject($group, $like), $actor), self::likedAuthor($group, $like));
         });
     }
 
@@ -540,7 +557,7 @@ class GroupFederationService
             }
 
             $activity = GroupActivityBuilder::like($group, $like, self::likedObject($group, $like), $actor);
-            self::publish($group, $actor, GroupActivityBuilder::undo($group, $activity, $actor));
+            self::publish($group, $actor, GroupActivityBuilder::undo($group, $activity, $actor), self::likedAuthor($group, $like));
         });
     }
 
@@ -613,6 +630,24 @@ class GroupFederationService
         return $post
             ? GroupActivityBuilder::postObjectId($group, $post)
             : GroupActivityBuilder::postUrl($group, (int) $like->status_id);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected static function likedAuthor(Group $group, GroupLike $like): array
+    {
+        if (GroupDialectService::style($group) === GroupDialectService::THREAD) {
+            return [];
+        }
+
+        $item = $like->comment_id
+            ? GroupComment::query()->where('group_id', $group->id)->find($like->comment_id)
+            : GroupPost::query()->where('group_id', $group->id)->find($like->status_id);
+        $author = $item ? Profile::query()->whereNotNull('domain')->whereNull('status')->find($item->profile_id) : null;
+        $inbox = $author ? ($author->sharedInbox ?: $author->inbox_url) : null;
+
+        return is_string($inbox) && $inbox !== '' ? [$inbox] : [];
     }
 
     /**

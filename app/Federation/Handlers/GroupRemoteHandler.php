@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
 
 class GroupRemoteHandler
 {
-    const TYPES = ['Accept', 'Reject', 'Announce', 'Update', 'Delete'];
+    const TYPES = ['Accept', 'Reject', 'Announce', 'Update', 'Delete', 'Add', 'Remove'];
 
     /**
      * @param  array<string, mixed>  $payload
@@ -47,10 +47,69 @@ class GroupRemoteHandler
         return match ($payload['type']) {
             'Accept', 'Reject' => self::answer($group, $payload['type'], $object),
             'Update' => self::updateGroup($group, $object),
-            'Delete' => self::deleteGroup($group, $object),
+            'Delete' => self::deleteGroup($group, $object) || self::deleteFromWall($group, $object),
             'Announce' => self::announce($group, $object),
+            'Add', 'Remove' => self::wall($group, $payload, $payload['type'] === 'Add'),
             default => false,
         };
+    }
+
+    public static function actorDeleted(string $actor): bool
+    {
+        $group = Group::query()->where('local', false)->where('remote_url', $actor)->whereNull('status')->first();
+
+        return $group !== null && self::deleteGroup($group, $actor);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected static function wall(Group $group, array $payload, bool $added): bool
+    {
+        $metadata = is_array($group->metadata) ? $group->metadata : [];
+        $wall = is_string($metadata['wall'] ?? null) ? $metadata['wall'] : null;
+
+        if ($wall === null || GroupContentHandler::id($payload['target'] ?? null) !== $wall) {
+            return false;
+        }
+
+        if (! $added) {
+            self::remove($group, $payload['object'] ?? null);
+
+            return true;
+        }
+
+        if (! GroupRemoteService::hasLocalMembers($group, ! $group->is_private)) {
+            return true;
+        }
+
+        $object = $payload['object'] ?? null;
+
+        if (is_string($object)) {
+            $object = GroupRemoteService::fetch($object);
+        }
+
+        if (! is_array($object) || (isset($object['target']) && GroupContentHandler::id($object['target']) !== $wall)) {
+            return true;
+        }
+
+        GroupRemoteService::ingest($group, $object);
+        GroupApiService::del($group->id);
+
+        return true;
+    }
+
+    protected static function deleteFromWall(Group $group, mixed $object): bool
+    {
+        $id = GroupContentHandler::id($object);
+
+        if ($id === null || ! GroupRemoteService::locate($group, $id)) {
+            return false;
+        }
+
+        self::remove($group, $id);
+
+        return true;
     }
 
     protected static function answer(Group $group, string $type, mixed $object): bool
@@ -155,7 +214,9 @@ class GroupRemoteHandler
                 self::update($group, $inner);
                 break;
             case 'Delete':
-                self::remove($group, $inner);
+                GroupContentHandler::id($inner) === $group->remote_url
+                    ? self::deleteGroup($group, $inner)
+                    : self::remove($group, $inner);
                 break;
             case 'Like':
                 self::like($group, $object, true);

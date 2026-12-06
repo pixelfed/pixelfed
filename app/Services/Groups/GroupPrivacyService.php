@@ -96,6 +96,13 @@ class GroupPrivacyService
             : null;
     }
 
+    public static function cachedSoftware(string $domain): ?string
+    {
+        $cached = Cache::get(self::SOFTWARE_KEY.strtolower(trim($domain)));
+
+        return is_array($cached) && is_string($cached['name'] ?? null) && $cached['name'] !== '' ? $cached['name'] : null;
+    }
+
     public static function keepsPrivate(?string $domain): bool
     {
         $software = self::software($domain);

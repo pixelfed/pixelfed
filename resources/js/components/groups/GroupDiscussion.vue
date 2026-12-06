@@ -46,8 +46,16 @@ const onlyPinned = computed(
 
         <div v-if="canPost && group.remote" class="flex flex-col gap-2">
           <GroupComposer :group="group" />
-          <p class="px-4 text-caption text-mute" data-group-remote-hint>
-            Posts go to {{ group.remote.host }} and follow its rules.
+          <p class="px-4 text-caption text-pretty text-mute" data-group-remote-hint>
+            <template v-if="group.remote.style === 'wall'">
+              Posts go on the group's wall on {{ group.remote.host }}. Comments load when you open a post.
+            </template>
+            <template v-else-if="group.remote.style === 'boost'">
+              Posts mention
+              <strong class="font-semibold text-ink">@{{ group.acct }}</strong>
+              so the group shares them with its members.
+            </template>
+            <template v-else>Posts go to {{ group.remote.host }} and follow its rules.</template>
           </p>
         </div>
         <GroupComposer v-else-if="canPost" :group="group" />

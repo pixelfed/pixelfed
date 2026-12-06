@@ -94,6 +94,37 @@ class GroupFederationController extends Controller
         ]);
     }
 
+    public function wall(Request $request, $id): JsonResponse|RedirectResponse
+    {
+        $group = $this->federatedGroup($id);
+
+        if (! $this->wantsActivityPub($request)) {
+            return redirect($group->url());
+        }
+
+        $items = [];
+        $total = 0;
+
+        if ($this->canReadContent($request, $group)) {
+            $query = GroupPost::query()->where('group_id', $group->id)->whereIn('type', GroupApiService::POST_TYPES);
+            $total = (clone $query)->count();
+            $items = $query->orderByDesc('id')
+                ->limit(self::OUTBOX_LIMIT)
+                ->get()
+                ->map(fn (GroupPost $post) => GroupActivityBuilder::postObjectId($group, $post))
+                ->values()
+                ->all();
+        }
+
+        return $this->activityJson([
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => GroupActivityBuilder::wallUrl($group),
+            'type' => 'OrderedCollection',
+            'totalItems' => $total,
+            'orderedItems' => $items,
+        ]);
+    }
+
     public function followers(Request $request, $id): JsonResponse|RedirectResponse
     {
         $group = $this->federatedGroup($id);
