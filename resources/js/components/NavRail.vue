@@ -96,24 +96,9 @@ function isActive(path: string): boolean {
       aria-label="Compose"
       aria-haspopup="dialog"
       :aria-expanded="composeOpen"
-      class="group relative isolate flex size-nav-item items-center justify-center overflow-hidden rounded-2xl"
+      class="flex size-nav-item items-center justify-center rounded-2xl bg-ink text-bg transition-[background-color,box-shadow] duration-150 hover:bg-ink/85 aria-expanded:ring-2 aria-expanded:ring-ink aria-expanded:ring-offset-2 aria-expanded:ring-offset-bg motion-reduce:transition-none"
       @click="composer.open()"
     >
-      <span
-        aria-hidden="true"
-        class="absolute -inset-1/2 -z-20 bg-[conic-gradient(#0066cc,#7a5cff,#ff4f8b,#ff9f1c,#1fbf9f,#0066cc)]"
-        :class="composeOpen ? 'motion-safe:animate-spin' : 'motion-safe:group-hover:animate-spin'"
-        :style="{ animationDuration: composeOpen ? '2.4s' : '6s' }"
-      />
-      <span
-        aria-hidden="true"
-        class="absolute -z-10 transition-[inset,border-radius,background-color] duration-200 motion-reduce:transition-none"
-        :class="
-          composeOpen
-            ? 'inset-[3px] rounded-[13px] bg-tile'
-            : 'inset-0.5 rounded-[14px] bg-bg group-hover:inset-[3px] group-hover:rounded-[13px]'
-        "
-      />
       <AppIcon name="camera-outline" :size="26" />
     </button>
 
