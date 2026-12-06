@@ -88,7 +88,8 @@ const empty = computed(() => !loading.value && !remote.value && groups.value.len
 
         <p v-if="federation && !looksRemote" class="text-small text-pretty text-mute" data-group-search-hint>
           Looking for a group on Lemmy, PieFed or another Pixelfed server? Search for its handle, like
-          <strong class="font-semibold text-ink">!film@lemmy.world</strong>, or paste a link to it.
+          <strong class="font-semibold text-ink">!film@lemmy.world</strong>
+          , or paste a link to it.
         </p>
       </template>
     </div>

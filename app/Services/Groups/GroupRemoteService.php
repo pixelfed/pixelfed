@@ -237,10 +237,20 @@ class GroupRemoteService
 
         $metadata = is_array($group->metadata) ? $group->metadata : [];
         $stale = ! $group->remote_fetched_at || $group->remote_fetched_at->lt(Carbon::now()->subHours(self::STALE_HOURS));
+        $backfill = ! isset($metadata['backfilled_at']) && (! $group->is_private || self::hasLocalMembers($group));
 
-        if ($stale || ! isset($metadata['backfilled_at'])) {
-            RemoteGroupSyncPipeline::dispatch((int) $group->id, ! isset($metadata['backfilled_at']))->onQueue('groups');
+        if ($stale || $backfill) {
+            RemoteGroupSyncPipeline::dispatch((int) $group->id, $backfill)->onQueue('groups');
         }
+    }
+
+    public static function hasLocalMembers(Group $group, bool $includeRequests = false): bool
+    {
+        return GroupMember::query()
+            ->where('group_id', $group->id)
+            ->where('local_profile', true)
+            ->when(! $includeRequests, fn ($query) => $query->where('join_request', false))
+            ->exists();
     }
 
     public static function sync(Group $group, bool $backfill): void
@@ -273,7 +283,7 @@ class GroupRemoteService
             $metadata['software'] = $software;
         }
 
-        if ($backfill && ! isset($metadata['backfilled_at'])) {
+        if ($backfill && ! isset($metadata['backfilled_at']) && (! $group->is_private || self::hasLocalMembers($group))) {
             self::backfill($group);
             $metadata['backfilled_at'] = Carbon::now()->toAtomString();
         }
@@ -408,9 +418,11 @@ class GroupRemoteService
 
         $fetched = self::fetch($id);
 
-        return $fetched && GroupContentHandler::id($fetched) === $id && in_array($fetched['type'] ?? null, GroupContentHandler::OBJECT_TYPES, true)
-            ? $fetched
-            : null;
+        if ($fetched && GroupContentHandler::id($fetched) === $id && in_array($fetched['type'] ?? null, GroupContentHandler::OBJECT_TYPES, true)) {
+            return $fetched;
+        }
+
+        return $group->is_private && isset($object['attributedTo']) ? $object : null;
     }
 
     /**

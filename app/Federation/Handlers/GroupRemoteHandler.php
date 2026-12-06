@@ -2,6 +2,7 @@
 
 namespace App\Federation\Handlers;
 
+use App\Jobs\GroupsPipeline\RemoteGroupSyncPipeline;
 use App\Models\Group;
 use App\Models\GroupBlock;
 use App\Models\GroupMember;
@@ -75,6 +76,10 @@ class GroupRemoteHandler
                 $member->rejected_at = null;
                 $member->save();
                 GroupService::log((string) $group->id, (string) $member->profile_id, 'group:joined', null, GroupMember::class, (string) $member->id);
+
+                if ($group->is_private) {
+                    RemoteGroupSyncPipeline::dispatch((int) $group->id, true)->onQueue('groups');
+                }
             }
         } elseif ($member->join_request) {
             $member->rejected_at = Carbon::now()->toDateTimeString();
@@ -115,7 +120,7 @@ class GroupRemoteHandler
 
     protected static function announce(Group $group, mixed $object): bool
     {
-        if (! GroupMember::query()->where('group_id', $group->id)->where('local_profile', true)->exists()) {
+        if (! GroupRemoteService::hasLocalMembers($group, ! $group->is_private)) {
             return false;
         }
 

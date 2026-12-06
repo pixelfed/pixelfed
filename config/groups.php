@@ -16,4 +16,8 @@ return [
         'create_max' => env('GROUPS_LIMIT_CREATE_MAX', 10),
         'member_max' => env('GROUPS_LIMIT_MEMBER_MAX', 0),
     ],
+
+    'private' => [
+        'software' => env('GROUPS_PRIVATE_SOFTWARE', 'lemmy:1.0,pixelfed,smithereen,bonfire'),
+    ],
 ];

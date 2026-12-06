@@ -7,6 +7,7 @@ use App\Models\GroupMember;
 use App\Models\Profile;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupPrivacyService;
 use App\Services\GroupService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Database\QueryException;
@@ -177,6 +178,13 @@ class GroupInboxHandler
         }
 
         $pending = (bool) $group->is_private;
+
+        if ($pending && ! GroupPrivacyService::keepsPrivate($actor->domain)) {
+            GroupFederationService::answerFollow($group, $actor, 'Reject', $follow);
+            GroupPrivacyService::decline($group, $actor);
+
+            return;
+        }
 
         if ((! $pending && GroupService::isFull($group)) || GroupService::getRejoinTimeout($group->id, $actor->id)) {
             GroupFederationService::answerFollow($group, $actor, 'Reject', $follow);

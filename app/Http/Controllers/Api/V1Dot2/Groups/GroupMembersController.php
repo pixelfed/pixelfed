@@ -10,6 +10,7 @@ use App\Models\Profile;
 use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupPrivacyService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -103,6 +104,11 @@ class GroupMembersController extends GroupsApiController
         $approve = $request->input('action') === 'approve';
 
         abort_if($approve && GroupService::isFull($group), 422, 'This group has reached the member limit on this server.');
+        abort_if(
+            $approve && $group->is_private && ! $member->local_profile && ! $this->keepsPrivate((int) $member->profile_id),
+            422,
+            "Their server can't keep posts private, so they can't join a private group."
+        );
 
         if ($approve) {
             MemberJoinApprovedPipeline::dispatchSync($member);
@@ -134,6 +140,13 @@ class GroupMembersController extends GroupsApiController
             'profile_id' => (string) $member->profile_id,
             'status' => $approve ? 'approved' : 'rejected',
         ]);
+    }
+
+    protected function keepsPrivate(int $profileId): bool
+    {
+        $profile = Profile::query()->find($profileId);
+
+        return $profile !== null && GroupPrivacyService::keepsPrivate($profile->domain);
     }
 
     protected function member(GroupMember $member, $date): ?array

@@ -49,10 +49,13 @@ const tabs = computed(() =>
 
 let polls = 0
 let timer: ReturnType<typeof setTimeout> | undefined
+const confirming = computed(
+  () => !!remote.value && props.group.membership !== 'private' && !!props.group.self?.requested,
+)
 
 function poll() {
   clearTimeout(timer)
-  if (!remote.value || !props.group.self?.requested || polls >= 12) {
+  if (!confirming.value || polls >= 12) {
     return
   }
   timer = setTimeout(() => {
@@ -63,7 +66,7 @@ function poll() {
 }
 
 watch(
-  () => !!remote.value && !!props.group.self?.requested,
+  confirming,
   (waiting) => {
     polls = 0
     if (waiting) {

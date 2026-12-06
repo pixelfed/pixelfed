@@ -11,6 +11,7 @@ use App\Services\ActivityPubSignedFetchService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupModerationService;
+use App\Services\Groups\GroupPrivacyService;
 use App\Services\Groups\GroupRemoteService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -96,6 +97,10 @@ class GroupFederationController extends Controller
     public function followers(Request $request, $id): JsonResponse|RedirectResponse
     {
         $group = $this->federatedGroup($id);
+
+        if ($request->has('is_follower')) {
+            return $this->isFollower($request, $group);
+        }
 
         if (! $this->wantsActivityPub($request)) {
             return redirect($group->url());
@@ -215,10 +220,41 @@ class GroupFederationController extends Controller
         return $group;
     }
 
+    protected function isFollower(Request $request, Group $group): JsonResponse
+    {
+        abort_unless($group->is_private, 400, 'Only private groups answer membership checks.');
+
+        $actor = $request->query('is_follower');
+        $host = is_string($actor) && str_starts_with(strtolower($actor), 'https://') ? parse_url($actor, PHP_URL_HOST) : null;
+        $signer = ActivityPubSignedFetchService::verify($request);
+
+        abort_unless(
+            is_string($host)
+                && $signer
+                && GroupFederationService::sharesContent($group)
+                && GroupPrivacyService::memberServer($group, $signer->domain)
+                && GroupPrivacyService::memberServer($group, $host),
+            404
+        );
+
+        return $this->activityJson([
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => GroupActivityBuilder::followersUrl($group),
+            'type' => 'Collection',
+            'totalItems' => $group->members()->whereJoinRequest(false)->count(),
+        ]);
+    }
+
     protected function canServe(Request $request, Group $group): bool
     {
         if (GroupRemoteService::isRemote($group)) {
-            return ! $group->is_private;
+            if (! $group->is_private) {
+                return true;
+            }
+
+            $signer = ActivityPubSignedFetchService::verify($request);
+
+            return $signer !== null && GroupPrivacyService::follows($group, $signer);
         }
 
         return $this->canReadContent($request, $group);
@@ -228,6 +264,12 @@ class GroupFederationController extends Controller
     {
         if (! GroupFederationService::sharesContent($group)) {
             return false;
+        }
+
+        if ($group->is_private) {
+            $signer = ActivityPubSignedFetchService::verify($request);
+
+            return $signer !== null && GroupPrivacyService::memberServer($group, $signer->domain);
         }
 
         if (GroupApiService::signedInOnly($group)) {

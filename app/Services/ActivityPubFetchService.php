@@ -105,6 +105,30 @@ class ActivityPubFetchService
         return is_string($body) ? $body : null;
     }
 
+    public static function status(string $url): ?int
+    {
+        $url = Helpers::validateUrl($url);
+        $host = $url ? parse_url($url, PHP_URL_HOST) : null;
+
+        if (! $url || ! $host) {
+            return null;
+        }
+
+        $ips = Helpers::resolvePublicIps($host);
+
+        if ($ips === []) {
+            return null;
+        }
+
+        try {
+            return self::send($url, $host, parse_url($url, PHP_URL_PORT) ?: 443, $ips, self::signedHeaders($url))->status();
+        } catch (RequestException $e) {
+            return $e->response->status();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     public static function lastEtag(): ?string
     {
         return self::$lastEtag;

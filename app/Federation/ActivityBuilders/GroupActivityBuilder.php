@@ -77,6 +77,22 @@ class GroupActivityBuilder
         return self::groupUrl($group, '/moderators');
     }
 
+    public static function followersUrl(Group $group): string
+    {
+        if ($group->local) {
+            return self::groupUrl($group, '/followers');
+        }
+
+        $metadata = is_array($group->metadata) ? $group->metadata : [];
+
+        return is_string($metadata['followers'] ?? null) ? $metadata['followers'] : (string) $group->remote_url;
+    }
+
+    public static function everyone(Group $group): string
+    {
+        return $group->is_private ? self::followersUrl($group) : self::PUBLIC;
+    }
+
     public static function postObjectId(Group $group, GroupPost $post): string
     {
         return $post->remote_url ?: self::postUrl($group, $post->id);
@@ -99,7 +115,7 @@ class GroupActivityBuilder
             'id' => $url,
             'type' => 'Page',
             'attributedTo' => $author->permalink(),
-            'to' => [self::groupUrl($group), self::PUBLIC],
+            'to' => [self::groupUrl($group), self::everyone($group)],
             'cc' => [],
             'audience' => self::groupUrl($group),
             'name' => $post->title ?: self::title($text, $images),
@@ -165,7 +181,7 @@ class GroupActivityBuilder
             'id' => $url,
             'type' => 'Note',
             'attributedTo' => $author->permalink(),
-            'to' => [self::PUBLIC],
+            'to' => [self::everyone($group)],
             'cc' => $cc,
             'audience' => self::groupUrl($group),
             'inReplyTo' => $parentUrl,
@@ -215,7 +231,7 @@ class GroupActivityBuilder
             'id' => $reason === null ? $objectId.'#delete' : self::localUrl($group, '/activities/'.Str::uuid()),
             'type' => 'Delete',
             'actor' => $actor->permalink(),
-            'to' => [self::PUBLIC],
+            'to' => [self::everyone($group)],
             'cc' => [self::groupUrl($group)],
             'audience' => self::groupUrl($group),
             'object' => $objectId,
@@ -235,7 +251,7 @@ class GroupActivityBuilder
             'id' => self::localUrl($group, '/activities/'.Str::uuid()),
             'type' => $type,
             'actor' => $actor->permalink(),
-            'to' => [self::PUBLIC],
+            'to' => [self::everyone($group)],
             'cc' => [self::groupUrl($group)],
             'audience' => self::groupUrl($group),
             'object' => $object,
@@ -276,7 +292,7 @@ class GroupActivityBuilder
             'id' => self::likeUrl($group, $like->id),
             'type' => 'Like',
             'actor' => $actor->permalink(),
-            'to' => [self::PUBLIC],
+            'to' => [self::everyone($group)],
             'cc' => [self::groupUrl($group)],
             'audience' => self::groupUrl($group),
             'object' => $objectId,
@@ -292,7 +308,7 @@ class GroupActivityBuilder
             'id' => $activity['id'].'#undo',
             'type' => 'Undo',
             'actor' => $actor->permalink(),
-            'to' => [self::PUBLIC],
+            'to' => [self::everyone($group)],
             'cc' => [self::groupUrl($group)],
             'audience' => self::groupUrl($group),
             'object' => $activity,
@@ -308,8 +324,8 @@ class GroupActivityBuilder
             'id' => $id ?? self::groupUrl($group, '/activities/'.Str::uuid()),
             'type' => 'Announce',
             'actor' => self::groupUrl($group),
-            'to' => [self::PUBLIC],
-            'cc' => [self::groupUrl($group, '/followers')],
+            'to' => [self::everyone($group)],
+            'cc' => [$group->is_private ? self::groupUrl($group) : self::followersUrl($group)],
             'audience' => self::groupUrl($group),
             'object' => $activity,
         ];

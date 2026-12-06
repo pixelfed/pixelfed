@@ -38,6 +38,7 @@ class GroupAdminController extends GroupsApiController
         'group:left',
         'group:join:approved',
         'group:join:rejected',
+        'group:join:declined',
         'group:member:role',
         'group:member:removed',
         'group:block:user',

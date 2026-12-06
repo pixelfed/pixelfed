@@ -1,5 +1,12 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { GroupActivity, GroupMembership, GroupNotification, GroupReportReason, GroupRole } from '@/types/groups'
+import type {
+  GroupActivity,
+  GroupMembership,
+  GroupNotification,
+  GroupPrivateSoftware,
+  GroupReportReason,
+  GroupRole,
+} from '@/types/groups'
 import type { IconName } from '@/utils/ionicons'
 
 export type GroupTab = 'discussion' | 'media' | 'topics' | 'members' | 'about'
@@ -144,6 +151,7 @@ const ACTIVITY: Record<string, { verb: string; suffix?: string }> = {
   'group:left': { verb: 'left' },
   'group:join:approved': { verb: 'approved a request from' },
   'group:join:rejected': { verb: 'declined a request from' },
+  'group:join:declined': { verb: "was declined automatically because their server can't keep posts private" },
   'group:member:removed': { verb: 'removed' },
   'group:block:user': { verb: 'blocked' },
   'group:unblock:user': { verb: 'unblocked' },
@@ -198,6 +206,14 @@ export function activityParts(entry: GroupActivity): { verb: string; suffix?: st
     return { verb: names.length ? `updated the ${names.join(', ')}` : 'updated the group settings' }
   }
   return ACTIVITY[entry.type] ?? { verb: entry.type.replace(/^group:/, '').replace(/[:-]/g, ' ') }
+}
+
+export function privateSoftwareText(list: GroupPrivateSoftware[]): string {
+  const names = list.map((item) => (item.version ? `${item.name} ${item.version} or newer` : item.name))
+  if (names.length < 2) {
+    return names[0] ?? ''
+  }
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
 export function photoLabel(index: number, total: number): string {

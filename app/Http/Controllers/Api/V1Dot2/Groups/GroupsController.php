@@ -9,6 +9,7 @@ use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupHandleService;
 use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupPrivacyService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
@@ -46,6 +47,7 @@ class GroupsController extends GroupsApiController
                 'handle' => GroupHandleService::MAX,
             ],
             'federation' => GroupFederationService::enabled(),
+            'private_software' => GroupPrivacyService::allowed(),
             'domain' => (string) config('pixelfed.domain.app'),
             'categories' => GroupApiService::categories(),
         ]);

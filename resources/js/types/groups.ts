@@ -167,6 +167,12 @@ export interface GroupsConfig {
   categories: GroupCategory[]
   federation?: boolean
   domain?: string
+  private_software?: GroupPrivateSoftware[]
+}
+
+export interface GroupPrivateSoftware {
+  name: string
+  version: string | null
 }
 
 export interface GroupLikeState {

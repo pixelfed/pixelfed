@@ -21,9 +21,23 @@ const route = useRoute()
 
 const title = computed(() => (props.reason === 'signed-in' ? 'Log in to see this group' : 'This group is private'))
 
+const host = computed(() => props.group.remote?.host ?? null)
+
 const text = computed(() => {
   if (props.reason === 'signed-in') {
     return 'The admins only share posts, photos and members with people who are logged in.'
+  }
+  if (host.value) {
+    if (props.group.self?.requested) {
+      return `Waiting for the admins on ${host.value} to approve you.`
+    }
+    if (props.group.self?.rejected) {
+      return `The admins on ${host.value} did not approve your request to join this group.`
+    }
+    if (!props.group.self) {
+      return `Log in to ask to join. The admins on ${host.value} review requests, and only members see posts.`
+    }
+    return `Ask to join. The admins on ${host.value} review requests, and only members see posts.`
   }
   if (props.group.self?.requested) {
     return 'Your request is waiting for an admin. Once you are in, you can see posts, photos and members here.'

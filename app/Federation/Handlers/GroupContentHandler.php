@@ -293,7 +293,7 @@ class GroupContentHandler
         if (
             ! self::authoredBy($object, $actor)
             || ! self::hostedBy(self::id($object), $actor)
-            || ! self::isPublic($payload)
+            || ! self::addressed($group, $payload, $mention)
             || ! GroupFederationService::allows($group, $actor, 'post')
         ) {
             return;
@@ -367,7 +367,7 @@ class GroupContentHandler
         if (
             ! self::authoredBy($object, $actor)
             || ! self::hostedBy(self::id($object), $actor)
-            || ! self::isPublic($payload)
+            || ! self::addressed($group, $payload)
             || $post->comments_disabled
             || ! GroupFederationService::allows($group, $actor, 'comment')
         ) {
@@ -896,6 +896,18 @@ class GroupContentHandler
         }
 
         return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected static function addressed(Group $group, array $payload, bool $mention = false): bool
+    {
+        if (! $group->is_private) {
+            return self::isPublic($payload);
+        }
+
+        return ! $mention && ! self::isPublic($payload);
     }
 
     /**

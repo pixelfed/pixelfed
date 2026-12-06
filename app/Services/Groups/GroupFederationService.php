@@ -4,6 +4,7 @@ namespace App\Services\Groups;
 
 use App\Federation\ActivityBuilders\GroupActivityBuilder;
 use App\Jobs\Federation\DeliverGroupActivity;
+use App\Jobs\GroupsPipeline\PrivateGroupFanoutPipeline;
 use App\Models\Group;
 use App\Models\GroupBlock;
 use App\Models\GroupComment;
@@ -46,7 +47,7 @@ class GroupFederationService
 
     public static function sharesContent(?Group $group): bool
     {
-        return self::federates($group) && ! $group->is_private;
+        return self::federates($group);
     }
 
     public static function remotePosting(Group $group): string
@@ -63,11 +64,12 @@ class GroupFederationService
             return true;
         }
 
-        if ($actor->domain === null) {
-            return false;
-        }
+        return $actor->domain !== null && self::blocksDomain($group, $actor->domain);
+    }
 
-        $instance = Instance::whereDomain($actor->domain)->value('id');
+    public static function blocksDomain(Group $group, string $domain): bool
+    {
+        $instance = Instance::whereDomain(strtolower($domain))->value('id');
 
         return $instance !== null && GroupBlock::whereGroupId($group->id)
             ->whereIsUser(false)
@@ -86,7 +88,11 @@ class GroupFederationService
             ->whereJoinRequest(false)
             ->exists();
 
-        if (! $member && self::remotePosting($group) !== 'anyone') {
+        if (! $member && ($group->is_private || self::remotePosting($group) !== 'anyone')) {
+            return false;
+        }
+
+        if ($group->is_private && ! GroupPrivacyService::keepsPrivate($actor->domain)) {
             return false;
         }
 
@@ -263,6 +269,14 @@ class GroupFederationService
             ->all();
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public static function audience(Group $group): array
+    {
+        return $group->is_private ? GroupPrivacyService::inboxes($group) : self::memberInboxes($group);
+    }
+
     public static function hasRemoteMembers(Group $group): bool
     {
         return GroupMember::whereGroupId($group->id)
@@ -293,7 +307,16 @@ class GroupFederationService
             return;
         }
 
-        self::deliver($group, GroupActivityBuilder::announce($group, $activity), [...self::memberInboxes($group), ...$extra]);
+        $announce = GroupActivityBuilder::announce($group, $activity);
+
+        if ($group->is_private) {
+            PrivateGroupFanoutPipeline::dispatch((int) $group->id, $announce, array_values($extra))
+                ->onQueue(ActivityPubFanoutService::queue());
+
+            return;
+        }
+
+        self::deliver($group, $announce, [...self::memberInboxes($group), ...$extra]);
     }
 
     public static function relay(Group $group, array $activity, Profile $sender, ?Profile $recipient = null): void
@@ -303,9 +326,9 @@ class GroupFederationService
                 return;
             }
 
-            $inboxes = self::memberInboxes($group);
+            $inboxes = self::audience($group);
 
-            if ($recipient && $recipient->domain !== null && $recipient->status === null) {
+            if ($recipient && ! $group->is_private && $recipient->domain !== null && $recipient->status === null) {
                 $inboxes[] = $recipient->sharedInbox ?: $recipient->inbox_url;
             }
 
@@ -420,6 +443,8 @@ class GroupFederationService
      */
     protected static function publish(Group $group, Profile $author, array $activity, array $extra = []): void
     {
+        $extra = $group->is_private ? [] : $extra;
+
         if (GroupRemoteService::isRemote($group)) {
             GroupRemoteService::send($group, $author, $activity, $extra);
 

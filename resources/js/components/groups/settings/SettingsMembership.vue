@@ -9,7 +9,7 @@ import { getErrorMessage } from '@/lib/http'
 import type { Group, GroupMembership } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
 import { pluralize } from '@/utils/format'
-import { membershipIcon } from '@/utils/groups'
+import { membershipIcon, privateSoftwareText } from '@/utils/groups'
 
 const props = defineProps<{
   group: Group
@@ -42,6 +42,20 @@ const federationChanged = computed(
   () => canFederate.value && membership.value !== 'local' && federated.value !== !!props.group.federated,
 )
 const remoteMembers = computed(() => summary.data.value?.remote_members ?? 0)
+const privateServers = computed(() => privateSoftwareText(config.data.value?.private_software ?? []))
+const federatedHint = computed(() => {
+  if (!federated.value) {
+    return 'Only people on this server can find and join this group'
+  }
+  return membership.value === 'private'
+    ? "People elsewhere can ask to join; posts only go to members' servers"
+    : 'People on Mastodon, Lemmy, PieFed and other servers can find, follow and join this group'
+})
+const closingNote = computed(() =>
+  canFederate.value && federated.value && remoteMembers.value
+    ? "Current members stay in the group. New people will need an admin to approve them. Members on servers that can't keep posts private stop getting new posts."
+    : 'Current members stay in the group. New people will need an admin to approve them.',
+)
 const showPosting = computed(() => canFederate.value && federated.value && membership.value === 'public')
 const postingChanged = computed(
   () => showPosting.value && openPosting.value !== (props.group.remote_posting === 'anyone'),
@@ -124,15 +138,15 @@ function submit() {
 
     <fieldset v-if="canFederate && membership !== 'local'" class="flex flex-col" data-group-federation>
       <legend class="pb-1 font-display text-[18px] font-bold tracking-[-0.03em]">Other servers</legend>
-      <SwitchRow
-        v-model="federated"
-        label="Share with other servers"
-        :hint="
-          federated
-            ? 'People on Mastodon, Lemmy, PieFed and other servers can find, follow and join this group'
-            : 'Only people on this server can find and join this group'
-        "
-      />
+      <SwitchRow v-model="federated" label="Share with other servers" :hint="federatedHint" />
+      <p
+        v-if="federated && membership === 'private' && privateServers"
+        class="mt-1 flex items-start gap-2.5 rounded-2xl bg-tile px-4 py-3 text-small text-pretty text-ink-soft"
+        data-group-private-servers
+      >
+        <AppIcon name="shield-checkmark-outline" :size="18" class="mt-px shrink-0" />
+        <span>Only servers that keep posts private can join: {{ privateServers }}.</span>
+      </p>
       <SwitchRow
         v-if="showPosting"
         v-model="openPosting"
@@ -157,7 +171,7 @@ function submit() {
       {{ pluralize(pending, 'pending request', 'pending requests') }} will be approved when you save.
     </p>
     <p v-else-if="closing" class="rounded-2xl bg-tile px-4 py-3 text-small text-pretty text-ink-soft">
-      Current members stay in the group. New people will need an admin to approve them.
+      {{ closingNote }}
     </p>
 
     <p v-if="update.isError.value" class="text-small text-like" role="alert">
