@@ -100,7 +100,9 @@ defineExpose({ focusComposer })
         :class="variant === 'split' ? 'overflow-x-hidden overflow-y-auto px-4' : ''"
       >
         <div v-if="status.content || status.content_text" class="flex items-start gap-3">
-          <Avatar :src="status.account.avatar" :name="status.account.username" :size="32" />
+          <RouterLink :to="profile" tabindex="-1" aria-hidden="true" class="shrink-0 rounded-full" data-account-avatar>
+            <Avatar :src="status.account.avatar" :name="status.account.username" :size="32" />
+          </RouterLink>
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <RichText
               :html="status.content"

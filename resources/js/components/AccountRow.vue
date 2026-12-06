@@ -21,7 +21,10 @@ withDefaults(
 
 <template>
   <div class="flex min-h-[52px] items-center gap-3">
-    <Avatar :src="avatar" :name="name" :size="size" />
+    <RouterLink v-if="to" :to="to" tabindex="-1" aria-hidden="true" class="shrink-0 rounded-full" data-account-avatar>
+      <Avatar :src="avatar" :name="name" :size="size" />
+    </RouterLink>
+    <Avatar v-else :src="avatar" :name="name" :size="size" />
     <div class="flex min-w-0 flex-1 flex-col">
       <RouterLink v-if="to" :to="to" class="truncate font-semibold">{{ name }}</RouterLink>
       <span v-else class="truncate font-semibold">{{ name }}</span>

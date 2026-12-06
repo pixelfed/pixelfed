@@ -333,7 +333,17 @@ const softPill =
             {{ data.description }}
           </p>
           <div class="flex flex-wrap items-center gap-2 text-small text-mute">
-            <Avatar :src="owner?.avatar" :name="owner?.acct" :size="24" />
+            <RouterLink
+              v-if="owner"
+              :to="profile"
+              tabindex="-1"
+              aria-hidden="true"
+              class="flex rounded-full"
+              data-account-avatar
+            >
+              <Avatar :src="owner.avatar" :name="owner.acct" :size="24" />
+            </RouterLink>
+            <Avatar v-else :src="null" :size="24" />
             <RouterLink v-if="owner" :to="profile" class="font-semibold text-ink">{{ owner.acct }}</RouterLink>
             <span>· {{ meta }}</span>
             <RemoteSyncChip
