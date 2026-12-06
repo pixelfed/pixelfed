@@ -6,10 +6,9 @@ import SettingsPage from '@/components/Settings/SettingsPage.vue'
 
 <template>
   <SettingsPage
-    page="Privacy"
+    page="Muted accounts"
     title="Muted accounts"
     description="You won't see posts from muted accounts. They aren't told they're muted."
-    :back="{ to: { name: 'settingsPrivacy' }, label: 'Privacy' }"
   >
     <ManagedAccountList
       list-key="muted"

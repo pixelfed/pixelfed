@@ -34,6 +34,7 @@ function onKeydown(event: KeyboardEvent, options: { key: T }[], index: number) {
   <div
     role="radiogroup"
     :aria-label="label"
+    :data-setting="label"
     class="flex gap-1 rounded-full bg-tile p-1"
     :class="disabled ? 'opacity-50' : ''"
   >

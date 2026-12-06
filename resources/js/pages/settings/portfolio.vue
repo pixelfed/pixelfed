@@ -27,6 +27,7 @@ import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useSelfCollections } from '@/composables/useCollections'
 import { useLayout } from '@/composables/useLayout'
+import { useSettingHighlight } from '@/composables/useSettingHighlight'
 import { getErrorMessage } from '@/lib/http'
 import type { PortfolioViewModel } from '@/portfolio/model'
 import { TEMPLATE_DEFAULTS, THEME_COLORS } from '@/portfolio/theme'
@@ -97,6 +98,8 @@ const COLOR_FIELDS: { key: keyof PortfolioColors; label: string }[] = [
 const queryClient = useQueryClient()
 const router = useRouter()
 const { active } = useLayout()
+
+useSettingHighlight()
 
 const query = useQuery({
   queryKey: keys.settings('portfolio'),
@@ -361,11 +364,12 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
       <div class="flex min-w-0 flex-col gap-8 lg:w-[440px] lg:shrink-0">
         <header class="flex flex-col gap-1.5">
           <RouterLink
-            :to="{ name: 'settings' }"
+            :to="{ name: 'settingsProfile' }"
+            data-settings-back
             class="-ml-1 inline-flex min-h-touch items-center gap-1 self-start text-small font-semibold text-mute hover:text-ink"
           >
             <AppIcon name="chevron-back" :size="16" />
-            Settings
+            Profile
           </RouterLink>
           <h1 class="font-display text-display">Portfolio</h1>
           <p class="text-pretty text-mute">A simple site for your public photos, separate from your profile.</p>

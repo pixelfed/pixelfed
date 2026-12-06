@@ -14,7 +14,7 @@
     <h2>Edit your profile</h2>
     <details>
         <summary>How do I change my name, bio, photo or password?</summary>
-        <p>Open <a href="/settings">Settings</a>. Your photo, name, website, bio and pronouns are on the first page. Select <strong>Save</strong> when you are done. To change your password, go to <a href="/settings/password">Password</a>.</p>
+        <p>Open <a href="/settings">Settings</a> and select your profile at the top, or go straight to <a href="/settings/profile/edit">Edit profile</a>. Your photo, name, website, bio and pronouns are there. Select <strong>Save</strong> when you are done. To change your password, go to <a href="/settings/password">Password</a> under <strong>Account</strong>.</p>
     </details>
     <details>
         <summary>Why can't I change my username?</summary>
@@ -43,12 +43,12 @@
             <li>Use a strong password you don't use anywhere else, and never share it.</li>
             <li>Log out on shared computers.</li>
             <li>Turn on <a href="/settings/security/two-factor">two-factor authentication</a>.</li>
-            <li>Check where you are signed in and your recent activity in <a href="/settings/security">Security settings</a>.</li>
+            <li>Check <a href="/settings/security/sessions">where you are signed in</a> and your <a href="/settings/security/activity">account activity</a>.</li>
         </ul>
     </details>
     <details>
         <summary>Someone else is using my account. What do I do?</summary>
-        <p>Change your <a href="/settings/password">password</a> right away and review where you are signed in under <a href="/settings/security">Security settings</a>. Then <a href="/site/contact">contact the admins</a>.</p>
+        <p>Change your <a href="/settings/password">password</a> right away and review <a href="/settings/security/sessions">where you are signed in</a>. Then <a href="/site/contact">contact the admins</a>.</p>
     </details>
 
     <h2>Move to another server</h2>

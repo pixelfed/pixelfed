@@ -797,6 +797,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('privacy', [SettingsPrivacyController::class, 'show']);
             Route::put('privacy', [SettingsPrivacyController::class, 'update']);
             Route::post('privacy/private', [SettingsPrivacyController::class, 'makePrivateAccount'])->middleware('throttle:10,60');
+            Route::get('privacy/counts', [SettingsPrivacyController::class, 'counts']);
             Route::get('privacy/featured', [SettingsPrivacyController::class, 'featured']);
             Route::delete('privacy/featured/{id}', [SettingsPrivacyController::class, 'removeFeatured'])->whereNumber('id');
             Route::get('privacy/quotes', [SettingsPrivacyController::class, 'quotes']);

@@ -20,6 +20,7 @@ const model = defineModel<boolean>({ required: true })
     role="switch"
     :aria-checked="model"
     :disabled="disabled"
+    :data-setting="label"
     class="flex min-h-14 w-full items-center justify-between gap-4 py-2 text-left disabled:opacity-50"
     @click="model = !model"
   >

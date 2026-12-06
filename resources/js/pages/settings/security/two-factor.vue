@@ -147,11 +147,7 @@ function cancelSetup() {
 </script>
 
 <template>
-  <SettingsPage
-    page="Security"
-    title="Two-factor authentication"
-    :back="{ to: { name: 'settingsSecurity' }, label: 'Security' }"
-  >
+  <SettingsPage page="Two-factor authentication" title="Two-factor authentication">
     <SettingsSkeleton v-if="security.isPending.value" :rows="2" />
     <SettingsLoadError v-else-if="security.isError.value" @retry="security.refetch()" />
 

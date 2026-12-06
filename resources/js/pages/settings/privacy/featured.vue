@@ -38,10 +38,9 @@ function confirmPending() {
 
 <template>
   <SettingsPage
-    page="Privacy"
+    page="Featured collections"
     title="Featured collections"
     description="Collections on other servers that feature your account. Removing yourself asks the owner to drop you."
-    :back="{ to: { name: 'settingsPrivacy' }, label: 'Privacy' }"
   >
     <SettingsList
       :pending="list.query.isPending.value"

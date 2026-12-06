@@ -257,6 +257,15 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::prefix('settings')->group(function () {
         Route::middleware('auth')->group(function () {
             Route::get('/', [WebUiController::class, 'show'])->name('settings');
+            Route::get('account', [WebUiController::class, 'show'])->name('settings.account');
+            Route::get('account/language', [WebUiController::class, 'show'])->name('settings.language');
+            Route::get('profile', [WebUiController::class, 'show'])->name('settings.profile');
+            Route::get('profile/edit', [WebUiController::class, 'show'])->name('settings.profile.edit');
+            Route::get('profile-layout', [WebUiController::class, 'show']);
+            Route::get('privacy-and-safety', [WebUiController::class, 'show'])->name('settings.privacy-and-safety');
+            Route::get('blocked-and-muted', [WebUiController::class, 'show'])->name('settings.blocked-and-muted');
+            Route::get('feeds-and-media', [WebUiController::class, 'show'])->name('settings.feeds-and-media');
+            Route::get('apps-and-data', [WebUiController::class, 'show'])->name('settings.apps-and-data');
             Route::get('email', [WebUiController::class, 'show'])->name('settings.email');
             Route::get('password', [WebUiController::class, 'show'])->name('settings.password');
             Route::get('privacy', [WebUiController::class, 'show'])->name('settings.privacy');
@@ -267,6 +276,8 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             Route::get('privacy/quotes', [WebUiController::class, 'show'])->name('settings.privacy.quotes');
             Route::get('security', [WebUiController::class, 'show'])->name('settings.security');
             Route::get('security/two-factor', [WebUiController::class, 'show']);
+            Route::get('security/sessions', [WebUiController::class, 'show']);
+            Route::get('security/activity', [WebUiController::class, 'show']);
             Route::get('notifications', [WebUiController::class, 'show'])->name('settings.notifications');
             Route::get('media', [WebUiController::class, 'show'])->name('settings.media');
             Route::get('portfolio', [WebUiController::class, 'show']);
@@ -287,7 +298,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         });
 
         Route::get('home', [WebUiController::class, 'redirect'])->defaults('to', '/settings');
-        Route::get('avatar', [WebUiController::class, 'redirect'])->defaults('to', '/settings')->name('settings.avatar');
+        Route::get('avatar', [WebUiController::class, 'redirect'])->defaults('to', '/settings/profile/edit')->name('settings.avatar');
         Route::get('privacy/muted-users', [WebUiController::class, 'redirect'])->defaults('to', '/settings/privacy/muted')->name('settings.privacy.muted-users');
         Route::get('privacy/blocked-users', [WebUiController::class, 'redirect'])->defaults('to', '/settings/privacy/blocked')->name('settings.privacy.blocked-users');
         Route::get('privacy/domain-blocks', [WebUiController::class, 'redirect'])->defaults('to', '/settings/privacy/domains')->name('settings.privacy.domain-blocks');

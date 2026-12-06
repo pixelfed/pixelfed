@@ -78,7 +78,7 @@ function confirmMove() {
 </script>
 
 <template>
-  <SettingsPage page="Account" title="Move to another account" :back="{ to: { name: 'settings' }, label: 'Account' }">
+  <SettingsPage page="Move account" title="Move to another account">
     <SettingsSkeleton v-if="query.isPending.value" :rows="3" />
     <SettingsLoadError v-else-if="query.isError.value" @retry="query.refetch()" />
 

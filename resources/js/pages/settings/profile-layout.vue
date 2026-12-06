@@ -22,6 +22,7 @@ import { useProfile } from '@/composables/useAccount'
 import { useSelfCollections } from '@/composables/useCollections'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
+import { useSettingHighlight } from '@/composables/useSettingHighlight'
 import { getErrorMessage } from '@/lib/http'
 import type { ProfileCorners, ProfileDisplay, ProfileLayout, ProfileSpacing } from '@/types/pixelfed'
 import type { AccountSettings } from '@/types/settings'
@@ -56,6 +57,8 @@ const START_OPTIONS: { value: ProfileDisplay['start']; label: string }[] = [
 const queryClient = useQueryClient()
 const router = useRouter()
 const { active } = useLayout()
+
+useSettingHighlight()
 const { user } = useSession()
 
 const query = useQuery({
@@ -200,11 +203,12 @@ const textButton = 'inline-flex h-touch items-center px-2 text-[15px] font-semib
       <div class="flex min-w-0 flex-col gap-8 lg:w-[440px] lg:shrink-0">
         <header class="flex flex-col gap-1.5">
           <RouterLink
-            :to="{ name: 'settings' }"
+            :to="{ name: 'settingsProfile' }"
+            data-settings-back
             class="-ml-1 inline-flex min-h-touch items-center gap-1 self-start text-small font-semibold text-mute hover:text-ink"
           >
             <AppIcon name="chevron-back" :size="16" />
-            Settings
+            Profile
           </RouterLink>
           <div class="flex items-end justify-between gap-3">
             <h1 class="font-display text-display">Profile layout</h1>

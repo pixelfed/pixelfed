@@ -8,7 +8,7 @@ const model = defineModel<T>({ required: true })
 </script>
 
 <template>
-  <div role="group" :aria-label="label" class="flex gap-1.5">
+  <div role="group" :aria-label="label" :data-setting="label" class="flex gap-1.5">
     <button
       v-for="option in options"
       :key="option.value"

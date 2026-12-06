@@ -42,6 +42,7 @@ const attrs = computed(() => {
   <component
     :is="tag"
     v-bind="attrs"
+    :data-setting="label"
     class="flex min-h-14 w-full items-center gap-3 py-2 text-left disabled:opacity-50"
     :class="tone === 'danger' ? 'text-like' : ''"
   >

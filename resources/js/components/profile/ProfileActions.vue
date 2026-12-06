@@ -32,7 +32,9 @@ const secondary =
 
 <template>
   <div class="flex items-center gap-2" :class="grow ? 'w-full' : 'flex-wrap'">
-    <RouterLink v-if="isSelf" to="/settings" :class="[secondary, grow ? 'flex-1' : '']">Edit profile</RouterLink>
+    <RouterLink v-if="isSelf" to="/settings/profile/edit" :class="[secondary, grow ? 'flex-1' : '']">
+      Edit profile
+    </RouterLink>
     <template v-else>
       <FollowButton :account="account" variant="pill" :class="grow ? 'flex-1' : ''" />
       <RouterLink v-if="!guest && message" to="/messages" :class="[secondary, grow ? 'flex-1' : '']">

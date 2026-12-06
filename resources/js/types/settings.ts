@@ -1,25 +1,50 @@
 import type { Account, ProfileDisplay, ProfileLayout, Status } from '@/types/pixelfed'
 
 export type SettingsPageKey =
+  | 'Settings'
   | 'Account'
-  | 'Profile layout'
   | 'Email'
   | 'Password'
-  | 'Privacy'
-  | 'Security'
-  | 'Notifications'
-  | 'Media'
+  | 'Language'
+  | 'Account aliases'
+  | 'Move account'
+  | 'Profile'
+  | 'Edit profile'
+  | 'Profile layout'
   | 'Portfolio'
+  | 'Privacy and safety'
+  | 'Privacy'
+  | 'Blocked and muted'
+  | 'Blocked accounts'
+  | 'Muted accounts'
+  | 'Blocked servers'
+  | 'Featured collections'
+  | 'Quotes of your posts'
   | 'Filters'
+  | 'Relationships'
+  | 'Parental controls'
+  | 'Security'
+  | 'Two-factor authentication'
+  | "Where you're signed in"
+  | 'Account activity'
+  | 'Notifications'
+  | 'Feeds and media'
   | 'Timelines'
   | 'Discover'
-  | 'Relationships'
+  | 'Media'
   | 'Accessibility'
+  | 'Apps and data'
   | 'Applications'
+  | 'Developers'
   | 'Import'
   | 'Export'
-  | 'Parental controls'
-  | 'Developers'
+
+export interface PrivacyCounts {
+  blocked: number
+  muted: number
+  domains: number
+  filters: number
+}
 
 export type InteractionPolicy = 'everyone' | 'followers' | 'nobody'
 

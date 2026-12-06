@@ -23,7 +23,7 @@
     </details>
     <details>
         <summary>How do I update my name, bio or email?</summary>
-        <p>Open <a href="/settings">Settings</a>. Your name, bio, website and pronouns are on the first page. Your email address is under <a href="/settings/email">Email</a>.</p>
+        <p>Open <a href="/settings/profile/edit">Edit profile</a> in Settings to add your name, bio, website and pronouns. Your email address is under <a href="/settings/email">Email</a> in <strong>Account</strong>.</p>
     </details>
     <details>
         <summary>The username I want is taken. What can I do?</summary>

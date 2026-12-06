@@ -47,10 +47,9 @@ function confirmPending() {
 
 <template>
   <SettingsPage
-    page="Privacy"
+    page="Quotes of your posts"
     title="Quotes of your posts"
     description="Posts on other servers that quote yours. Revoking one removes your post from that quote."
-    :back="{ to: { name: 'settingsPrivacy' }, label: 'Privacy' }"
   >
     <SettingsList
       :pending="list.query.isPending.value"

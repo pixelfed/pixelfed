@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Api\V1Dot2\Settings;
 
 use App\Jobs\HomeFeedPipeline\FeedUnfollowPipeline;
 use App\Jobs\ProfilePipeline\FederateActorUpdate;
+use App\Models\CustomFilter;
 use App\Models\FeatureAuthorization;
 use App\Models\Follower;
+use App\Models\Profile;
 use App\Models\QuoteAuthorization;
 use App\Models\User;
+use App\Models\UserDomainBlock;
+use App\Models\UserFilter;
 use App\Models\UserSetting;
 use App\Services\AccountService;
 use App\Services\CollectionService;
@@ -209,6 +213,26 @@ class PrivacyController extends BaseSettingsController
         FeaturedCollectionService::revoke($auth);
 
         return $this->json(['id' => (string) $auth->id, 'removed' => true]);
+    }
+
+    public function counts(Request $request): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'read');
+        $pid = (int) $user->profile_id;
+
+        $filters = UserFilter::whereUserId($pid)
+            ->whereIn('filterable_type', ['App\\Profile', Profile::class])
+            ->whereIn('filter_type', ['block', 'mute'])
+            ->selectRaw('filter_type, count(*) as total')
+            ->groupBy('filter_type')
+            ->pluck('total', 'filter_type');
+
+        return $this->json([
+            'blocked' => (int) ($filters['block'] ?? 0),
+            'muted' => (int) ($filters['mute'] ?? 0),
+            'domains' => UserDomainBlock::whereProfileId($pid)->count(),
+            'filters' => CustomFilter::whereProfileId($pid)->unexpired()->count(),
+        ]);
     }
 
     public function quotes(Request $request): JsonResponse

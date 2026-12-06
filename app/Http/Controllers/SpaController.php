@@ -30,7 +30,8 @@ class SpaController extends Controller
             'notifications' => '/notifications',
             'bookmarks' => '/bookmarks',
             'groups' => '/groups',
-            'settings', 'language' => '/settings',
+            'settings' => '/settings',
+            'language' => '/settings/account/language',
             'direct' => $user && ($segments[1] ?? '') === 'thread' && isset($segments[2])
                 ? WebUiUrls::messagesWith((int) $user->profile_id, $segments[2])
                 : '/messages',

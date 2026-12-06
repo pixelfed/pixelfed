@@ -34,7 +34,7 @@
     <p>Select <strong>Undo</strong> on the hidden post to change your mind.</p>
 
     <h2>Turn it off or start over</h2>
-    <p>Go to <strong>Settings</strong>, then <strong>Discover</strong>. Turn off <strong>Personalize Discover</strong> to only see what is popular, or select <strong>Reset</strong> to make Discover forget what it learned, including posts you hid.</p>
+    <p>Go to <strong>Settings</strong>, <strong>Feeds and media</strong>, then <a href="/settings/discover">Discover</a>. Turn off <strong>Personalize Discover</strong> to only see what is popular, or select <strong>Reset</strong> to make Discover forget what it learned, including posts you hid.</p>
 
     <h2>Use Search</h2>
     <p>Select <strong>Search</strong> in the navigation, or the search button at the top of Discover on a phone. Before you type anything, you'll see:</p>

@@ -49,10 +49,9 @@ function submit() {
 
 <template>
   <SettingsPage
-    page="Privacy"
+    page="Blocked servers"
     title="Blocked servers"
     description="Block a whole server to hide its posts and notifications and stop its accounts from following you."
-    :back="{ to: { name: 'settingsPrivacy' }, label: 'Privacy' }"
   >
     <form aria-label="Block a server" @submit.prevent="submit">
       <FormField label="Server" for="block-domain" :error="blockError">

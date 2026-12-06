@@ -6,10 +6,9 @@ import SettingsPage from '@/components/Settings/SettingsPage.vue'
 
 <template>
   <SettingsPage
-    page="Privacy"
+    page="Blocked accounts"
     title="Blocked accounts"
     description="Blocked accounts can't follow you, see your posts or message you."
-    :back="{ to: { name: 'settingsPrivacy' }, label: 'Privacy' }"
   >
     <ManagedAccountList
       list-key="blocked"

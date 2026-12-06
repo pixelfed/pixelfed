@@ -259,9 +259,6 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
       </section>
 
       <SettingsSection title="Manage">
-        <SettingsLinkRow label="Muted accounts" :to="{ name: 'settingsMuted' }" />
-        <SettingsLinkRow label="Blocked accounts" :to="{ name: 'settingsBlocked' }" />
-        <SettingsLinkRow label="Blocked servers" :to="{ name: 'settingsDomainBlocks' }" />
         <SettingsLinkRow label="Featured collections" :to="{ name: 'settingsFeatured' }" />
         <SettingsLinkRow label="Quotes of your posts" :to="{ name: 'settingsQuotes' }" />
       </SettingsSection>

@@ -21,3 +21,9 @@
     }
   }
 }
+
+[data-setting-highlight] {
+  border-radius: 12px;
+  outline: 2px solid var(--color-ink);
+  outline-offset: 4px;
+}

@@ -73,10 +73,9 @@ function confirmRemove() {
 
 <template>
   <SettingsPage
-    page="Account"
+    page="Account aliases"
     title="Account aliases"
     description="Moving here from another account? Add your old account as an alias first, then start the move from your old account."
-    :back="{ to: { name: 'settings' }, label: 'Account' }"
   >
     <SettingsSkeleton v-if="query.isPending.value" :rows="2" />
     <SettingsLoadError v-else-if="query.isError.value" @retry="query.refetch()" />

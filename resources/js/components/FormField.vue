@@ -16,7 +16,7 @@ withDefaults(
 </script>
 
 <template>
-  <div class="flex flex-col gap-1.5">
+  <div class="flex flex-col gap-1.5" :data-setting="label">
     <label :for="$props.for" class="text-small font-semibold text-mute">{{ label }}</label>
     <slot />
     <div v-if="error || count != null" class="flex items-start justify-between gap-3 text-caption">

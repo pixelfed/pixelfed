@@ -18,6 +18,7 @@ import type {
   NotificationPatch,
   NotificationSettings,
   ParentalControlsOverview,
+  PrivacyCounts,
   PrivacyPatch,
   PrivacySettings,
   PrivateMode,
@@ -34,7 +35,7 @@ export interface ProfileInput {
   display_name: string
   note: string
   website: string
-  locked: boolean
+  locked?: boolean
   avatar?: File | null
 }
 
@@ -43,7 +44,9 @@ export async function updateProfile(input: ProfileInput): Promise<Account> {
   body.append('display_name', input.display_name)
   body.append('note', input.note)
   body.append('website', input.website)
-  body.append('locked', input.locked ? '1' : '0')
+  if (input.locked !== undefined) {
+    body.append('locked', input.locked ? '1' : '0')
+  }
   if (input.avatar) {
     body.append('avatar', input.avatar)
   }
@@ -67,6 +70,10 @@ export function updateAccountSettings(input: {
   profile_display?: Partial<ProfileDisplay>
 }): Promise<AccountSettings> {
   return putJson<AccountSettings>(`${BASE}/account`, input)
+}
+
+export function fetchPrivacyCounts(): Promise<PrivacyCounts> {
+  return getJson<PrivacyCounts>(`${BASE}/privacy/counts`)
 }
 
 export function deactivateAccount(password: string): Promise<unknown> {

@@ -2,12 +2,13 @@
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
-import SettingsSidebar from '@/components/Settings/SettingsSidebar.vue'
 import { useLayout } from '@/composables/useLayout'
+import { useSettingHighlight } from '@/composables/useSettingHighlight'
 import type { SaveStatus } from '@/composables/useSettings'
+import { settingsParent } from '@/lib/settingsNav'
 import type { SettingsPageKey } from '@/types/settings'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     page: SettingsPageKey
     title: string
@@ -25,27 +26,30 @@ withDefaults(
 const { active } = useLayout()
 
 const isDock = computed(() => active.value === 'dock')
+const backLink = computed(() => props.back ?? settingsParent(props.page))
+
+useSettingHighlight()
 </script>
 
 <template>
-  <div class="flex" :class="isDock ? 'flex-col gap-8' : 'flex-col items-start gap-x-16 md:flex-row'">
-    <SettingsSidebar :page="page" :is-dock="isDock" />
-
-    <section
-      :aria-label="title"
-      class="flex w-full min-w-0 flex-col gap-5 pb-8"
-      :class="isDock ? 'mx-auto max-w-[520px]' : 'max-w-[520px] flex-1'"
-    >
-      <header v-if="!isDock" class="-mb-2 flex h-16 items-center gap-1">
-        <RouterLink
-          v-if="back"
-          :to="back.to"
-          :aria-label="`Back to ${back.label}`"
-          class="-ml-2.5 flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-tile"
-        >
-          <AppIcon name="chevron-back" :size="24" />
-        </RouterLink>
-        <h2 class="min-w-0 flex-1 truncate font-display text-title">{{ title }}</h2>
+  <section
+    :aria-label="title"
+    data-settings-page
+    class="mx-auto flex w-full max-w-[560px] min-w-0 flex-col gap-5 pb-8"
+    :class="isDock ? '' : 'pt-2'"
+  >
+    <header v-if="!isDock" class="flex min-h-16 flex-col justify-end gap-0.5">
+      <RouterLink
+        v-if="backLink"
+        :to="backLink.to"
+        data-settings-back
+        class="-ml-1 inline-flex min-h-touch items-center gap-1 self-start text-small font-semibold text-mute hover:text-ink"
+      >
+        <AppIcon name="chevron-back" :size="16" />
+        {{ backLink.label }}
+      </RouterLink>
+      <div class="flex items-center justify-between gap-3">
+        <h1 class="min-w-0 flex-1 truncate font-display text-title">{{ title }}</h1>
         <span
           v-if="status"
           role="status"
@@ -54,26 +58,31 @@ const isDock = computed(() => active.value === 'dock')
         >
           {{ status.label }}
         </span>
-      </header>
-
-      <div v-else-if="back || status" class="-mb-2 flex min-h-touch items-center justify-between gap-3">
-        <RouterLink v-if="back" :to="back.to" class="-ml-1.5 flex h-touch items-center gap-1 text-[15px] font-semibold">
-          <AppIcon name="chevron-back" :size="20" />
-          {{ back.label }}
-        </RouterLink>
-        <span
-          v-if="status"
-          role="status"
-          class="ml-auto truncate text-small"
-          :class="status.tone === 'like' ? 'text-like' : 'text-mute'"
-        >
-          {{ status.label }}
-        </span>
       </div>
+    </header>
 
-      <p v-if="description" class="text-pretty text-mute">{{ description }}</p>
+    <div v-else-if="backLink || status" class="-mb-2 flex min-h-touch items-center justify-between gap-3">
+      <RouterLink
+        v-if="backLink"
+        :to="backLink.to"
+        data-settings-back
+        class="-ml-1.5 flex h-touch items-center gap-1 text-[15px] font-semibold"
+      >
+        <AppIcon name="chevron-back" :size="20" />
+        {{ backLink.label }}
+      </RouterLink>
+      <span
+        v-if="status"
+        role="status"
+        class="ml-auto truncate text-small"
+        :class="status.tone === 'like' ? 'text-like' : 'text-mute'"
+      >
+        {{ status.label }}
+      </span>
+    </div>
 
-      <slot />
-    </section>
-  </div>
+    <p v-if="description" class="text-pretty text-mute">{{ description }}</p>
+
+    <slot />
+  </section>
 </template>
