@@ -11,9 +11,11 @@ use App\Models\User;
 use App\Rules\ValidUsername;
 use App\Services\GroupService;
 use App\Services\Groups\GroupHandleService;
+use App\Services\Groups\GroupPrivacyService;
 use App\Util\ActivityPub\KeyPair;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Redis;
 use Laravel\Passport\Passport;
 
@@ -287,6 +289,7 @@ it('accepts Smithereen style Join and Leave', function () {
 it('holds follows to private groups until an admin approves', function () {
     [$owner, $group] = fedGroup(['is_private' => true, 'slug' => 'darkroom']);
     $alice = fedRemote();
+    Cache::put(GroupPrivacyService::SOFTWARE_KEY.'lemmy.example', ['name' => 'lemmy', 'version' => '1.0.0'], 3600);
 
     GroupInboxHandler::handle(fedFollow($group, $alice));
 
@@ -371,14 +374,20 @@ it('announces posts by local members to members elsewhere', function () {
     expect($create['object']['id'])->toBe(url('/groups/'.$group->id.'/p/'.$res->json('id')));
 });
 
-it('keeps private group posts at home for now', function () {
+it('sends private group posts only to servers that keep them private', function () {
     [$owner, $group] = fedGroup(['is_private' => true, 'slug' => 'darkroom']);
+    Cache::put(GroupPrivacyService::SOFTWARE_KEY.'lemmy.example', ['name' => 'lemmy', 'version' => '1.0.0'], 3600);
+    Cache::put(GroupPrivacyService::SOFTWARE_KEY.'mastodon.example', ['name' => 'mastodon', 'version' => '4.3.0'], 3600);
     fedMember($group, fedRemote()->id, 'member', false);
+    fedMember($group, fedRemote('tomas', 'mastodon.example')->id, 'member', false);
 
     Passport::actingAs($owner, ['read', 'write']);
     $this->post("/api/v1.2/groups/{$group->id}/posts", ['content' => 'Members only'], ['Accept' => 'application/json'])->assertCreated();
 
-    Bus::assertNotDispatched(DeliverGroupActivity::class);
+    [$job] = fedDelivered('Announce');
+    expect($job->inboxes())->toBe(['https://lemmy.example/inbox']);
+    expect($job->activity()['to'])->toBe([url("/groups/{$group->id}/followers")]);
+    expect($job->activity()['object']['object']['to'])->not->toContain('https://www.w3.org/ns/activitystreams#Public');
 });
 
 it('serves posts and the outbox as ActivityPub', function () {
