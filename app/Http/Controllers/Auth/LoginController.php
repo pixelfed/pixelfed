@@ -5,15 +5,18 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\AccountLog;
 use App\Models\User;
+use App\Services\Auth\LinkedAccountService;
 use App\Services\BouncerService;
 use App\Services\EmailVerificationService;
 use App\Services\PendingLoginService;
 use App\Services\RegistrationBlockService;
 use App\Support\LocalPath;
+use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
@@ -50,7 +53,17 @@ class LoginController extends Controller
 
     public function __construct()
     {
-        $this->middleware('guest')->except(['logout', 'confirmEmail']);
+        $this->middleware(function (Request $request, Closure $next) {
+            if (! Auth::guard('web')->check()) {
+                return $next($request);
+            }
+
+            if ($request->isMethod('get') && $request->routeIs('login') && $request->boolean('add')) {
+                LinkedAccountService::startAdding($request);
+            }
+
+            return LinkedAccountService::isAdding($request) ? $next($request) : redirect('/');
+        })->except(['logout', 'confirmEmail']);
     }
 
     public function showLoginForm(Request $request): View|RedirectResponse
@@ -69,6 +82,7 @@ class LoginController extends Controller
                 'step' => 'credentials',
                 'pendingUser' => null,
                 'returnTo' => $this->intendedClientName($request),
+                ...$this->addingState($request),
             ]);
         }
 
@@ -92,7 +106,30 @@ class LoginController extends Controller
             'returnTo' => $this->intendedClientName($request),
             'mode' => $request->query('mode') === 'backup' ? 'backup' : 'totp',
             'changeEmail' => $request->boolean('change'),
+            ...$this->addingState($request),
         ]);
+    }
+
+    /**
+     * @return array{adding: bool, currentUser: User|null, addingFull: bool, prefillEmail: string|null}
+     */
+    protected function addingState(Request $request): array
+    {
+        $adding = LinkedAccountService::isAdding($request);
+        $current = $adding ? Auth::guard('web')->user() : null;
+        $prefill = null;
+
+        if ($adding && $request->filled('account')) {
+            $target = User::query()->where('profile_id', (int) $request->query('account'))->first();
+            $prefill = $target instanceof User && LinkedAccountService::isLinked($request, $target) ? $target->email : null;
+        }
+
+        return [
+            'adding' => $adding,
+            'currentUser' => $current instanceof User ? $current : null,
+            'addingFull' => $adding && LinkedAccountService::atCapacity($request),
+            'prefillEmail' => $prefill,
+        ];
     }
 
     /**
@@ -124,6 +161,10 @@ class LoginController extends Controller
         }
 
         $this->ensureNetworkAllowed($request, $user);
+
+        if (LinkedAccountService::isAdding($request)) {
+            $this->ensureCanAdd($request, $user);
+        }
 
         $provider = $this->guard()->getProvider();
 
@@ -207,7 +248,9 @@ class LoginController extends Controller
     {
         PendingLoginService::clear($request);
 
-        return redirect()->route('login');
+        return LinkedAccountService::isAdding($request)
+            ? redirect()->route('login', ['add' => 1])
+            : redirect()->route('login');
     }
 
     public function continueAfterVerification(Request $request): Response
@@ -425,13 +468,51 @@ class LoginController extends Controller
             ]);
         }
 
+        $adding = LinkedAccountService::isAdding($request);
+
+        if ($adding) {
+            $this->ensureCanAdd($request, $user);
+
+            $current = Auth::guard('web')->user();
+
+            if ($current instanceof User) {
+                LinkedAccountService::ensureCurrent($request, $current);
+            }
+
+            $request->session()->forget(['auth.password_confirmed_at', 'sudoModeAttempts']);
+        }
+
         $this->guard()->login($user, $remember);
+
+        LinkedAccountService::link($request, $user, $remember);
+        LinkedAccountService::stopAdding($request);
 
         $response = $this->sendLoginResponse($request);
 
         PendingLoginService::clear($request);
 
         return $response;
+    }
+
+    protected function ensureCanAdd(Request $request, User $user): void
+    {
+        $current = Auth::guard('web')->user();
+
+        if ($current instanceof User && (int) $current->id === (int) $user->id) {
+            PendingLoginService::clear($request);
+
+            throw ValidationException::withMessages([
+                $this->username() => [__('You are already signed in to that account.')],
+            ]);
+        }
+
+        if (LinkedAccountService::atCapacity($request, $user)) {
+            PendingLoginService::clear($request);
+
+            throw ValidationException::withMessages([
+                $this->username() => [__('You can sign in to up to :count accounts at once.', ['count' => LinkedAccountService::MAX])],
+            ]);
+        }
     }
 
     /**

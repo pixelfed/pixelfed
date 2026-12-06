@@ -8,6 +8,7 @@
     $canRegister = (bool) config_cache('pixelfed.open_registration') || (bool) config_cache('instance.curated_registration.enabled');
     $backup = ($mode ?? 'totp') === 'backup';
     $showChange = ($changeEmail ?? false) || $errors->has('email');
+    $adding = $adding ?? false;
 @endphp
 
 @section('title')
@@ -15,6 +16,8 @@
         {{ __('Two-factor authentication') }}
     @elseif ($step === 'verify')
         {{ __('Verify your email') }}
+    @elseif ($adding)
+        {{ __('Add an account') }}
     @else
         {{ __('auth.loginTitle') }}
     @endif
@@ -28,6 +31,10 @@
     @elseif ($step === 'verify')
         <x-auth.heading :title="__('Verify your email')">
             {{ __('We sent a verification link to') }} <span class="font-semibold text-ink">{{ $pendingUser->email }}</span>. {{ __('Open it to finish signing in.') }}
+        </x-auth.heading>
+    @elseif ($adding)
+        <x-auth.heading :title="__('Add an account')">
+            {{ __('You are signed in as') }} <span class="font-semibold text-ink">{{ '@'.$currentUser?->username }}</span>. {{ __('Sign in to another account on :domain to switch between them.', ['domain' => config('pixelfed.domain.app')]) }}
         </x-auth.heading>
     @else
         <x-auth.heading :title="__('auth.loginTitle')">
@@ -123,6 +130,9 @@
                 <a href="{{ route('login', ['step' => 'verify', 'change' => 1]) }}" class="font-semibold text-accent hover:underline">{{ __('Wrong email address?') }}</a>
             </p>
         @endif
+    @elseif ($adding && ($addingFull ?? false))
+        <x-auth.alert tone="error">{{ __('You can sign in to up to :count accounts at once. Log out of one to add another.', ['count' => \App\Services\Auth\LinkedAccountService::MAX]) }}</x-auth.alert>
+        <x-auth.button href="/" variant="secondary">{{ __('Back') }}</x-auth.button>
     @else
         <form method="POST" action="{{ route('login') }}" class="flex flex-col gap-5">
             @csrf
@@ -131,6 +141,7 @@
                 name="email"
                 type="email"
                 :label="__('auth.emailAddress')"
+                :value="old('email', $prefillEmail ?? null)"
                 data-prefill-email
                 autocomplete="username"
                 required
@@ -153,10 +164,14 @@
 
             <x-captcha surface="login" wrapperClass="flex justify-center" />
 
-            <x-auth.button>{{ __('auth.login') }}</x-auth.button>
+            <x-auth.button>{{ $adding ? __('Sign in and add') : __('auth.login') }}</x-auth.button>
         </form>
 
-        @if ($mastodon || $oidc)
+        @if ($adding)
+            <p class="mt-5 text-center text-small">
+                <a href="/" class="font-semibold text-accent hover:underline" data-add-account-cancel>{{ __('Cancel') }}</a>
+            </p>
+        @elseif ($mastodon || $oidc)
             <x-auth.divider>{{ __('or') }}</x-auth.divider>
 
             <div class="flex flex-col gap-3">
@@ -182,7 +197,7 @@
     @endif
 @endsection
 
-@if ($step === 'credentials' && $canRegister)
+@if ($step === 'credentials' && $canRegister && ! $adding)
     @section('after')
         {{ __('New here?') }} <a href="/register" class="font-semibold text-ink hover:underline">{{ __('auth.register') }}</a>
     @endsection

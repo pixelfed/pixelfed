@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import AccountRow from '@/components/AccountRow.vue'
+import MoreMenu from '@/components/MoreMenu.vue'
 import Suggestions from '@/components/Suggestions.vue'
-import { useLogout, useSession } from '@/composables/useSession'
+import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
+import { useSession } from '@/composables/useSession'
 import { appConfig } from '@/lib/config'
 
 const { user } = useSession()
-const logout = useLogout()
+const { othersUnread } = useLinkedAccounts()
+const menuOpen = ref(false)
 </script>
 
 <template>
@@ -18,15 +22,21 @@ const logout = useLogout()
       :to="{ name: 'profile', params: { username: user.username } }"
       :size="44"
     >
-      <!-- TODO: replace with SelfAccountMenu -->
-      <button
-        type="button"
-        class="min-h-touch pl-2 text-small font-semibold text-accent"
-        :disabled="logout.isPending.value"
-        @click="logout.mutate()"
-      >
-        Log out
-      </button>
+      <div class="relative">
+        <button
+          type="button"
+          aria-haspopup="menu"
+          :aria-expanded="menuOpen"
+          :aria-label="othersUnread ? 'Switch accounts, new notifications in your other accounts' : 'Switch accounts'"
+          class="relative min-h-touch pl-2 text-small font-semibold text-accent"
+          data-switch-accounts
+          @click="menuOpen = !menuOpen"
+        >
+          Switch
+          <span v-if="othersUnread" aria-hidden="true" class="absolute top-2.5 -right-2 size-2 rounded-full bg-like" />
+        </button>
+        <MoreMenu v-if="menuOpen" placement="bottom-end" @close="menuOpen = false" />
+      </div>
     </AccountRow>
 
     <Suggestions variant="list" :limit="4" />

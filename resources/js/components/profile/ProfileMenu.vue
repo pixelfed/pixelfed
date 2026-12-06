@@ -123,7 +123,7 @@ function onBlock() {
       :class="bordered ? 'border-[1.5px] border-ink' : ''"
       @click="selfOpen = !selfOpen"
     />
-    <MoreMenu v-if="selfOpen" :placement="placement" @close="selfOpen = false">
+    <MoreMenu v-if="selfOpen" :placement="placement" :accounts="false" @close="selfOpen = false">
       <template #top="{ item, close }">
         <RouterLink :to="{ name: 'settingsProfileLayout' }" role="menuitem" :class="item" @click="close">
           <AppIcon name="grid-outline" :size="22" />

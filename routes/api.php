@@ -58,6 +58,7 @@ use App\Http\Controllers\Api\V1Dot2\Groups\GroupNotificationsController as Group
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupPostsController as GroupPostsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupReportsController as GroupReportsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupsController as GroupsV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\LinkedAccountsController;
 use App\Http\Controllers\Api\V1Dot2\MediaCameraController;
 use App\Http\Controllers\Api\V1Dot2\NewsroomController as NewsroomPublicController;
 use App\Http\Controllers\Api\V1Dot2\PlaceController as PlaceApiController;
@@ -450,6 +451,12 @@ Route::prefix('api')->group(function () use ($middleware) {
     });
 
     Route::prefix('v1.2')->group(function () use ($middleware) {
+        Route::prefix('auth/accounts')->middleware($middleware)->group(function () {
+            Route::get('/', [LinkedAccountsController::class, 'index']);
+            Route::post('switch', [LinkedAccountsController::class, 'switch'])->middleware('throttle:30,1');
+            Route::post('remove', [LinkedAccountsController::class, 'remove'])->middleware('throttle:30,1');
+        });
+
         Route::get('counts', [CountsController::class, 'index'])->middleware($middleware);
         Route::post('notifications/read', [CountsController::class, 'read'])->middleware($middleware);
         Route::get('search', [SearchV1Dot2Controller::class, 'index'])->middleware($middleware);

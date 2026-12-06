@@ -42,6 +42,11 @@
     $visibleScopes = $sortedScopes->take($visibleCount);
     $hiddenScopes = $sortedScopes->slice($visibleCount);
     $official = in_array($client->name, ['Pixelfed for iOS', 'Pixelfed for Android'], true);
+
+    $linkedAccounts = collect(\App\Services\Auth\LinkedAccountService::accounts(request(), $user, false))
+        ->reject(fn ($account) => $account['is_active'])
+        ->values();
+    $authorizeUrl = request()->getRequestUri();
 @endphp
 
 @section('title', __('Authorize :app', ['app' => $client->name]))
@@ -64,6 +69,42 @@
     <x-auth.heading :title="__('Authorize :app', ['app' => $client->name])" class="items-center text-center">
         {{ __(':app wants to access your', ['app' => $client->name]) }} <span class="font-semibold text-ink">{{ '@'.$user->username }}</span> {{ __('account.') }}
     </x-auth.heading>
+
+    <details class="group -mt-2 mb-6" data-oauth-accounts>
+        <summary class="mx-auto flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-full px-3 py-1.5 text-small font-semibold text-accent select-none hover:bg-tile [&::-webkit-details-marker]:hidden">
+            {{ $linkedAccounts->isNotEmpty() ? __('Use a different account') : __('Use another account') }}
+            <x-auth.icon name="chevron-down-outline" class="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div class="mt-3 overflow-hidden rounded-2xl border border-line">
+            <ul class="divide-y divide-line">
+                @foreach ($linkedAccounts as $account)
+                    <li>
+                        <form method="POST" action="{{ route('passport.authorizations.account') }}">
+                            @csrf
+                            <input type="hidden" name="id" value="{{ $account['id'] }}">
+                            <input type="hidden" name="return" value="{{ $authorizeUrl }}">
+                            <button type="submit" class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-tile" data-oauth-account="{{ $account['id'] }}">
+                                <img src="{{ $account['avatar'] }}" alt="" width="36" height="36" class="size-9 shrink-0 rounded-full bg-screen object-cover">
+                                <span class="flex min-w-0 flex-1 flex-col leading-tight">
+                                    <span class="truncate text-[15px] font-semibold text-ink">{{ $account['display_name'] ?: $account['username'] }}</span>
+                                    <span class="truncate text-small text-mute">{{ '@'.$account['username'] }}</span>
+                                </span>
+                                @if ($account['needs_login'])
+                                    <span class="shrink-0 text-small font-semibold text-accent">{{ __('Sign in again') }}</span>
+                                @endif
+                            </button>
+                        </form>
+                    </li>
+                @endforeach
+                <li>
+                    <a href="{{ route('login', ['add' => 1, 'next' => $authorizeUrl]) }}" class="flex items-center gap-3 px-4 py-3 text-[15px] font-semibold text-ink hover:bg-tile" data-oauth-add-account>
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-tile"><x-auth.icon name="person-add-outline" class="size-5" /></span>
+                        {{ __('Add account') }}
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </details>
 
     @if ($sortedScopes->isNotEmpty())
         <p class="mb-2 text-small font-semibold text-mute">{{ __('This app will be able to:') }}</p>

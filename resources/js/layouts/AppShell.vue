@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onMounted, shallowRef, watch } from 'vue'
 import { loadRouteLocation, RouterView, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
 import AppearanceModal from '@/components/AppearanceModal.vue'
 import AppToast from '@/components/AppToast.vue'
@@ -18,12 +18,14 @@ import { useAppearance } from '@/composables/useAppearance'
 import { useComposeModal } from '@/composables/useCompose'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { useLayout } from '@/composables/useLayout'
+import { takeSwitchedNotice } from '@/composables/useLinkedAccounts'
 import { useMediaViewer } from '@/composables/useMediaViewer'
 import { usePostModal } from '@/composables/usePostModal'
 import { useReactionsModal } from '@/composables/useReactions'
 import { useSession } from '@/composables/useSession'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
+import { useToast } from '@/composables/useToast'
 import { useUnreadBadges } from '@/composables/useUnreadCounts'
 import LandingPage from '@/pages/LandingPage.vue'
 import DockLayout from './DockLayout.vue'
@@ -43,6 +45,14 @@ const viewer = useMediaViewer()
 const composer = useComposeModal()
 const stories = useStoryViewerState()
 const storyComposer = useStoryComposerState()
+const toast = useToast()
+
+onMounted(() => {
+  const switched = takeSwitchedNotice()
+  if (switched) {
+    toast.show({ message: `Switched to @${switched}`, icon: 'swap-horizontal-outline' })
+  }
+})
 useUnreadBadges()
 
 const background = shallowRef<{ path: string; route: RouteLocationNormalizedLoaded } | null>(null)

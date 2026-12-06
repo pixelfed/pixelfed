@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminInviteController;
 use App\Http\Controllers\AppRegisterController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\OAuthAccountController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\AuthorizeInteractionController;
@@ -137,6 +138,10 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
 
             Route::post('/authorize', [OobAuthorizationController::class, 'approve'])
                 ->name('authorizations.approve');
+
+            Route::post('/authorize/account', [OAuthAccountController::class, 'switch'])
+                ->middleware('throttle:30,1')
+                ->name('authorizations.account');
 
             Route::delete('/authorize', [DenyAuthorizationController::class, 'deny'])
                 ->name('authorizations.deny');

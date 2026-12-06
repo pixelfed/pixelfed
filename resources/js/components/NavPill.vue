@@ -7,6 +7,7 @@ import Avatar from '@/components/Avatar.vue'
 import CountBadge from '@/components/CountBadge.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import { useComposeModal } from '@/composables/useCompose'
+import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useUnreadCounts } from '@/composables/useUnreadCounts'
@@ -30,6 +31,7 @@ const { config } = useSiteConfig()
 const counts = useUnreadCounts()
 const composer = useComposeModal()
 const menuOpen = ref(false)
+const { othersUnread } = useLinkedAccounts()
 
 const lead = computed<PillItem[]>(() => {
   const unread = counts.data.value
@@ -161,13 +163,19 @@ function isActive(path: string): boolean {
   <div v-if="upright" class="relative">
     <button
       type="button"
-      aria-label="More"
+      :aria-label="othersUnread ? 'More, new notifications in your other accounts' : 'More'"
       aria-haspopup="menu"
       :aria-expanded="menuOpen"
-      class="flex size-nav-item items-center justify-center rounded-full hover:bg-tile aria-expanded:bg-tile"
+      class="relative flex size-nav-item items-center justify-center rounded-full hover:bg-tile aria-expanded:bg-tile"
       @click="menuOpen = !menuOpen"
     >
       <AppIcon name="menu-outline" :size="26" />
+      <span
+        v-if="othersUnread"
+        aria-hidden="true"
+        data-other-accounts-unread
+        class="absolute top-2 right-2 size-2.5 rounded-full bg-like ring-2 ring-bg"
+      />
     </button>
     <MoreMenu v-if="menuOpen" placement="right-end" @close="menuOpen = false" />
   </div>

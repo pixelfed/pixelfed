@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import AccountSwitcherList from '@/components/AccountSwitcherList.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { useAppearance } from '@/composables/useAppearance'
+import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
 import { useLogout, useSession } from '@/composables/useSession'
 
 withDefaults(
   defineProps<{
     placement?: 'right-end' | 'bottom-end' | 'bottom-center'
+    accounts?: boolean
   }>(),
   {
     placement: 'right-end',
+    accounts: true,
   },
 )
 
@@ -21,6 +25,7 @@ const root = ref<HTMLElement | null>(null)
 const appearance = useAppearance()
 const logout = useLogout()
 const { user } = useSession()
+const linked = useLinkedAccounts()
 
 const PLACEMENTS = {
   'right-end': 'bottom-0 left-full ml-2',
@@ -51,12 +56,16 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
     ref="root"
     role="menu"
     aria-label="More"
-    class="absolute z-30 flex w-[248px] flex-col rounded-2xl border border-line bg-surface p-1.5 text-ink shadow-dock"
+    class="absolute z-30 flex w-[272px] flex-col rounded-2xl border border-line bg-surface p-1.5 text-ink shadow-dock"
     :class="PLACEMENTS[placement]"
     @keydown.esc="emit('close')"
   >
     <template v-if="$slots.top">
       <slot name="top" :item="item" :close="() => emit('close')" />
+      <div class="mx-3 my-1.5 h-px bg-line" />
+    </template>
+    <template v-if="accounts && user">
+      <AccountSwitcherList :item="item" />
       <div class="mx-3 my-1.5 h-px bg-line" />
     </template>
     <RouterLink to="/settings" role="menuitem" :class="item" @click="emit('close')">
@@ -82,7 +91,38 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
       Admin
     </RouterLink>
     <div class="mx-3 my-1.5 h-px bg-line" />
-    <button type="button" role="menuitem" :class="item" :disabled="logout.isPending.value" @click="logout.mutate()">
+    <template v-if="accounts && linked.others.value.length > 0 && linked.active.value">
+      <button
+        type="button"
+        role="menuitem"
+        :class="item"
+        :disabled="linked.leaving.value"
+        data-logout-current
+        @click="linked.logoutCurrent()"
+      >
+        <AppIcon name="log-out-outline" :size="22" />
+        <span class="min-w-0 truncate">Log out @{{ linked.active.value.username }}</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        :class="item"
+        :disabled="logout.isPending.value"
+        data-logout-all
+        @click="logout.mutate()"
+      >
+        <AppIcon name="log-out-outline" :size="22" />
+        Log out of all accounts
+      </button>
+    </template>
+    <button
+      v-else
+      type="button"
+      role="menuitem"
+      :class="item"
+      :disabled="logout.isPending.value"
+      @click="logout.mutate()"
+    >
       <AppIcon name="log-out-outline" :size="22" />
       Log out
     </button>
