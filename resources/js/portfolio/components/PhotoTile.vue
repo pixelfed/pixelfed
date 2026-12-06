@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { cropSrc, focusPosition } from '../focus'
 import { usePortfolioNav } from '../nav'
 import type { PortfolioPost } from '../types'
 import PfIcon from './PfIcon.vue'
@@ -27,8 +28,9 @@ const src = computed(() => {
   if (!media.value) {
     return ''
   }
-  return props.quality === 'full' && media.value.type === 'image' ? media.value.url : media.value.preview_url
+  return props.quality === 'full' && media.value.type === 'image' ? media.value.url : cropSrc(media.value)
 })
+const position = computed(() => focusPosition(media.value))
 const target = computed(() => ({ name: 'post' as const, id: props.post.id, gallery: props.gallery }))
 const label = computed(() => {
   const base = media.value?.description || props.post.caption || (media.value?.type === 'video' ? 'Video' : 'Photo')
@@ -60,6 +62,7 @@ const badge = computed(() => {
       draggable="false"
       class="absolute inset-0 size-full object-cover transition-opacity duration-200 group-hover:opacity-90 motion-reduce:transition-none"
       :class="post.sensitive ? 'scale-110 blur-2xl' : ''"
+      :style="position ? { objectPosition: position } : undefined"
     />
     <span
       v-if="post.sensitive"

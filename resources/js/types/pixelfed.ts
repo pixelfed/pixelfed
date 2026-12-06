@@ -36,6 +36,11 @@ export interface CameraDetails {
   software?: string
 }
 
+export interface MediaFocus {
+  x: number
+  y: number
+}
+
 export interface MediaAttachment {
   id: string
   type: string
@@ -47,6 +52,7 @@ export interface MediaAttachment {
   camera?: CameraDetails
   meta?: {
     original?: { width: number; height: number; aspect: number; duration?: number }
+    focus?: MediaFocus
     [key: string]: any
   }
   [key: string]: any
@@ -138,6 +144,7 @@ export interface ProfileBannerPhoto {
   url: string
   preview_url: string
   blurhash?: string | null
+  focus?: MediaFocus | null
   width?: number | null
   height?: number | null
 }
@@ -229,6 +236,7 @@ export interface CollectionThumbnail {
   url: string | null
   preview_url: string | null
   blurhash: string | null
+  focus?: MediaFocus | null
   sensitive?: boolean
 }
 
@@ -407,6 +415,7 @@ export interface StarterKitPreview {
   url: string | null
   preview_url: string | null
   blurhash: string | null
+  focus?: MediaFocus | null
   sensitive: boolean
 }
 

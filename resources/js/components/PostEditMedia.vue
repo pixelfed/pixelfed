@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { computed, ref, useSlots } from 'vue'
+import { computed, ref, useSlots, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
-import type { MediaListEditor } from '@/composables/usePostEditor'
+import FocusPreviews from '@/components/FocusPreviews.vue'
+import FocusStage from '@/components/FocusStage.vue'
+import type { EditableMedia, MediaListEditor } from '@/composables/usePostEditor'
+import { fromPoint, pointPosition, toPoint, type FocusPoint } from '@/lib/focus'
 
 const props = withDefaults(
   defineProps<{
     editor: MediaListEditor
     minimum?: number
+    focusable?: boolean
   }>(),
   {
     minimum: 1,
+    focusable: false,
   },
 )
 
@@ -19,6 +24,27 @@ const { media, removed, selected, selectedId, selectedIndex, move, moveTo, remov
 
 const dragFrom = ref<number | null>(null)
 const dragOver = ref<number | null>(null)
+const focusing = ref<string | null>(null)
+
+const focusItem = computed(() =>
+  props.focusable && selected.value?.kind === 'image' && selected.value.id === focusing.value ? selected.value : null,
+)
+const focusPoint = computed(() => toPoint(focusItem.value?.focus))
+
+watch(selectedId, () => {
+  focusing.value = null
+})
+
+function moveFocus(point: FocusPoint) {
+  if (focusItem.value) {
+    focusItem.value.focus = fromPoint(point)
+  }
+}
+
+function thumbPosition(item: EditableMedia): { objectPosition: string } | undefined {
+  const position = props.focusable && item.kind === 'image' ? pointPosition(toPoint(item.focus)) : undefined
+  return position ? { objectPosition: position } : undefined
+}
 
 const kindLabel = computed(() => (selected.value?.kind === 'video' ? 'video' : 'photo'))
 const removedLabel = computed(() => {
@@ -70,6 +96,15 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         muted
         class="absolute inset-0 size-full object-contain"
       />
+      <FocusStage
+        v-else-if="focusItem"
+        :key="`focus-${selected.id}`"
+        :src="focusItem.url"
+        :alt="focusItem.description"
+        :frame="1"
+        :model-value="focusPoint"
+        @update:model-value="moveFocus"
+      />
       <img
         v-else
         :key="selected.id"
@@ -78,8 +113,41 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         class="absolute inset-0 size-full object-contain"
       />
 
+      <template v-if="focusItem">
+        <button
+          type="button"
+          data-focus-done
+          class="absolute top-4 left-4 inline-flex h-9 items-center gap-[7px] rounded-full bg-white px-3.5 text-[14px] font-semibold text-black shadow-[0_1px_4px_rgba(0,0,0,.18)]"
+          @click="focusing = null"
+        >
+          <AppIcon name="locate-outline" :size="16" />
+          Done
+        </button>
+        <button
+          v-if="focusItem.focus"
+          type="button"
+          data-focus-center
+          class="absolute top-4 right-4 inline-flex h-9 items-center gap-[7px] rounded-full bg-black/60 px-3.5 text-[14px] font-semibold text-white hover:bg-black/75"
+          @click="focusItem.focus = null"
+        >
+          <AppIcon name="refresh-outline" :size="16" />
+          Center
+        </button>
+      </template>
       <button
-        v-if="media.length > minimum"
+        v-else-if="focusable && selected.kind === 'image'"
+        type="button"
+        data-focus-open
+        :aria-pressed="!!selected.focus"
+        class="absolute top-4 left-4 inline-flex h-9 items-center gap-[7px] rounded-full bg-black/60 px-3.5 text-[14px] font-semibold text-white hover:bg-black/75"
+        @click="focusing = selected.id"
+      >
+        <AppIcon name="locate-outline" :size="16" />
+        Focus
+      </button>
+
+      <button
+        v-if="media.length > minimum && !focusItem"
         type="button"
         :aria-label="`Remove this ${kindLabel}`"
         class="absolute top-4 right-4 size-touch"
@@ -89,7 +157,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         <AppIcon name="trash-outline" :size="20" />
       </button>
 
-      <template v-if="media.length > 1">
+      <template v-if="media.length > 1 && !focusItem">
         <span class="absolute bottom-4 left-4 h-8 px-3 text-small font-semibold" :class="overlay">
           {{ selectedIndex + 1 }} / {{ media.length }}
         </span>
@@ -118,7 +186,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
       </template>
     </div>
 
-    <div v-if="listed || slots.default" class="flex flex-wrap items-center gap-2">
+    <div v-if="listed || slots.default || focusItem" class="flex flex-wrap items-center gap-2">
       <div v-if="listed" role="list" aria-label="Media in this post" class="flex flex-wrap items-center gap-2">
         <button
           v-for="(item, index) in media"
@@ -141,7 +209,13 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
           @drop.prevent="onDrop(index)"
           @dragend="onDragEnd"
         >
-          <img :src="item.previewUrl" alt="" draggable="false" class="block size-16 rounded-lg bg-tile object-cover" />
+          <img
+            :src="thumbPosition(item) ? item.url : item.previewUrl"
+            alt=""
+            draggable="false"
+            class="block size-16 rounded-lg bg-tile object-cover"
+            :style="thumbPosition(item)"
+          />
           <span
             v-if="item.kind === 'video'"
             class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-black/60 text-white"
@@ -157,6 +231,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         </button>
       </div>
       <slot />
+      <FocusPreviews v-if="focusItem" :src="focusItem.url" :point="focusPoint" size="sm" class="ml-auto" />
     </div>
 
     <p v-if="removed.length > 0" class="flex flex-wrap items-center gap-x-3 text-small text-mute" role="status">

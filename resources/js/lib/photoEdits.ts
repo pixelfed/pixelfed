@@ -217,6 +217,25 @@ function unorient(rotate: PhotoRotation, flip: boolean): Affine {
   return multiply(unrotate, unflip)
 }
 
+export function applyAffine(matrix: Affine, point: { x: number; y: number }): { x: number; y: number } {
+  return {
+    x: matrix[0] * point.x + matrix[1] * point.y + matrix[2],
+    y: matrix[3] * point.x + matrix[4] * point.y + matrix[5],
+  }
+}
+
+export function invertAffine(matrix: Affine): Affine | null {
+  const det = matrix[0] * matrix[4] - matrix[1] * matrix[3]
+  if (Math.abs(det) < 1e-12) {
+    return null
+  }
+  const a = matrix[4] / det
+  const b = -matrix[1] / det
+  const d = -matrix[3] / det
+  const e = matrix[0] / det
+  return [a, b, -(a * matrix[2] + b * matrix[5]), d, e, -(d * matrix[2] + e * matrix[5])]
+}
+
 export function sourceTransform(edits: PhotoEdits, source: Size, full = false): Affine {
   const frame = orientedSize(source, edits.rotate)
   const crop = full ? FULL_CROP : edits.crop

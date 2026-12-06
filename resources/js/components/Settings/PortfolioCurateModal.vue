@@ -9,6 +9,7 @@ import ModalShell from '@/components/ModalShell.vue'
 import { useAccountStatuses } from '@/composables/useAccount'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useSession } from '@/composables/useSession'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
 import type { PortfolioPost } from '@/portfolio/types'
 import type { Status } from '@/types/pixelfed'
@@ -191,10 +192,11 @@ useInfiniteScroll(
                 @click="toggle(status)"
               >
                 <img
-                  :src="status.media_attachments?.[0]?.preview_url || status.media_attachments?.[0]?.url"
+                  :src="cropSrc(status.media_attachments?.[0])"
                   alt=""
                   loading="lazy"
                   class="absolute inset-0 size-full object-cover"
+                  :style="cropStyle(status.media_attachments?.[0])"
                 />
                 <AppIcon
                   v-if="isVideo(status.media_attachments?.[0])"

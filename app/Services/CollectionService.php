@@ -9,6 +9,7 @@ use App\Models\CollectionItemRemoval;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Media\FocalPoint;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -699,7 +700,7 @@ class CollectionService
     }
 
     /**
-     * @return list<array{status_id: string, type: string|null, url: string|null, preview_url: string|null, blurhash: string|null, sensitive: bool}>
+     * @return list<array{status_id: string, type: string|null, url: string|null, preview_url: string|null, blurhash: string|null, focus: array{x: float, y: float}|null, sensitive: bool}>
      */
     public static function covers(Collection $collection, int $count): array
     {
@@ -721,6 +722,7 @@ class CollectionService
                 'url' => $media['url'] ?? null,
                 'preview_url' => $media['preview_url'] ?? null,
                 'blurhash' => $media['blurhash'] ?? null,
+                'focus' => FocalPoint::fromPayload($media),
                 'sensitive' => ! empty($status['sensitive']),
             ];
         }, array_slice(self::filterVisible($statuses, (int) $collection->profile_id), 0, $count)));

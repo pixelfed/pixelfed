@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import PostLink from '@/components/PostLink.vue'
+import { focusStyle, mediaFocus } from '@/lib/focus'
 import type { ProfileBannerPhoto, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 
@@ -19,6 +20,10 @@ const props = withDefaults(
 const tiles = computed(() => props.photos.slice(0, props.wide ? 5 : 3))
 const large = computed(() => tiles.value.length <= (props.wide ? 2 : 1))
 const byId = computed(() => new Map(props.statuses.map((status) => [status.id, status])))
+
+function source(photo: ProfileBannerPhoto): string {
+  return large.value || mediaFocus(photo) ? photo.url : photo.preview_url
+}
 
 function placeholder(photo: ProfileBannerPhoto): string | null {
   const aspect = photo.width && photo.height ? photo.width / photo.height : 1
@@ -46,13 +51,15 @@ function placeholder(photo: ProfileBannerPhoto): string | null {
         :src="placeholder(photo) ?? undefined"
         alt=""
         class="absolute inset-0 size-full object-cover"
+        :style="focusStyle(photo)"
       />
       <img
-        :src="large ? photo.url : photo.preview_url"
+        :src="source(photo)"
         alt=""
         loading="lazy"
         decoding="async"
         class="absolute inset-0 size-full object-cover"
+        :style="focusStyle(photo)"
       />
     </component>
   </div>

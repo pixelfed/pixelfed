@@ -11,6 +11,7 @@ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useTag, useTagFollow, useTagTimeline } from '@/composables/useTag'
 import { loginHereUrl } from '@/lib/auth'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
 import { plainText } from '@/utils/statuses'
@@ -49,10 +50,10 @@ function isText(status: Status): boolean {
 
 const loaded = computed(() => timeline.data.value?.pages.flatMap((page) => page.data) ?? [])
 const posts = computed(() => (filter.value === 'text' ? loaded.value.filter(isText) : loaded.value))
-const cover = computed(() => {
-  const media = loaded.value.find((status) => status.media_attachments?.length)?.media_attachments?.[0]
-  return media ? media.preview_url || media.url : null
-})
+const coverMedia = computed(
+  () => loaded.value.find((status) => status.media_attachments?.length)?.media_attachments?.[0] ?? null,
+)
+const cover = computed(() => (coverMedia.value ? cropSrc(coverMedia.value) || null : null))
 const emptyText = computed(() => {
   if (filter.value === 'photos') {
     return 'No photos with this hashtag yet.'
@@ -133,7 +134,13 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
       <span
         class="relative flex size-[150px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-tile"
       >
-        <img v-if="cover" :src="cover" alt="" class="absolute inset-0 size-full object-cover" />
+        <img
+          v-if="cover"
+          :src="cover"
+          alt=""
+          class="absolute inset-0 size-full object-cover"
+          :style="cropStyle(coverMedia)"
+        />
         <AppIcon v-else name="pricetag-outline" :size="44" />
       </span>
       <div class="flex w-full min-w-0 flex-1 flex-col gap-3.5">

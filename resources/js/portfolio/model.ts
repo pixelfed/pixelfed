@@ -1,3 +1,4 @@
+import { focusPosition } from './focus'
 import type {
   PortfolioAccount,
   PortfolioCover,
@@ -69,6 +70,14 @@ export function coverImage(model: Pick<PortfolioViewModel, 'cover' | 'posts'>): 
   }
   const first = model.posts.find((post) => !post.sensitive && post.media[0]?.type === 'image')
   return first?.media[0]?.url ?? null
+}
+
+export function coverPosition(model: Pick<PortfolioViewModel, 'cover' | 'posts'>): string | undefined {
+  if (model.cover) {
+    return focusPosition(model.cover)
+  }
+  const first = model.posts.find((post) => !post.sensitive && post.media[0]?.type === 'image')
+  return focusPosition(first?.media[0])
 }
 
 export function hostOf(url: string | null | undefined): string {

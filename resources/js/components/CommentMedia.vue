@@ -5,6 +5,7 @@ import { useFeedSettings } from '@/composables/useFeedSettings'
 import { measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer, type ViewerPost } from '@/composables/useMediaViewer'
 import { motionReduced } from '@/composables/useMotion'
+import { cropStyle } from '@/lib/focus'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { isVideo } from '@/utils/media'
@@ -121,6 +122,7 @@ const arrow =
           alt=""
           aria-hidden="true"
           class="absolute inset-0 size-full object-cover"
+          :style="cropStyle(item)"
         />
         <img
           :src="isVideo(item) ? item.preview_url || item.url : item.url"
@@ -129,6 +131,7 @@ const arrow =
           decoding="async"
           class="absolute inset-0 size-full object-cover"
           :class="blurred ? 'scale-110 blur-xl' : ''"
+          :style="cropStyle(item)"
         />
         <template v-if="blurred">
           <span class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/30 text-white">

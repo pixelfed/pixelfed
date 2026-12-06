@@ -39,6 +39,10 @@ export function updateMediaDescription(id: string, description: string): Promise
   return putJson<MediaAttachment>(`/api/v1/media/${id}`, { description })
 }
 
+export function updateMedia(id: string, fields: { description?: string; focus?: string }): Promise<MediaAttachment> {
+  return putJson<MediaAttachment>(`/api/v1/media/${id}`, fields)
+}
+
 export function fetchMediaCamera(ids: string[]): Promise<{ data: MediaCamera[]; mode: CameraMode }> {
   const query = ids.map((id) => `ids[]=${encodeURIComponent(id)}`).join('&')
   return getJson<{ data: MediaCamera[]; mode: CameraMode }>(`/api/v1.2/media/camera?${query}`)

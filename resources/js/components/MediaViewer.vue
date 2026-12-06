@@ -8,6 +8,7 @@ import { useCameraView } from '@/composables/useCameraView'
 import { mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer } from '@/composables/useMediaViewer'
 import { useModalStack } from '@/composables/useModalStack'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import { transition } from '@/lib/viewTransition'
 import { hasCamera } from '@/utils/camera'
 import { timeAgo } from '@/utils/format'
@@ -584,7 +585,7 @@ const arrow =
             :class="position === index ? 'opacity-100 ring-2 ring-[#f5f5f7]' : 'opacity-45 hover:opacity-80'"
             @click="go(position)"
           >
-            <img :src="item.preview_url || item.url" alt="" class="size-full object-cover" />
+            <img :src="cropSrc(item)" alt="" class="size-full object-cover" :style="cropStyle(item)" />
             <span v-if="isVideo(item)" class="absolute inset-0 flex items-center justify-center bg-black/30">
               <AppIcon name="play" :size="16" />
             </span>

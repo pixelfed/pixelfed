@@ -6,6 +6,7 @@ import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
 import VisibilityBadge from '@/components/VisibilityBadge.vue'
 import { cornerClass, useFeedSettings, type CornerSurface, type FeedCorners } from '@/composables/useFeedSettings'
+import { cropSrc, focusPosition, hasFocus } from '@/lib/focus'
 import type { ProfileSpacing, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import type { Tile } from '@/utils/gridTiles'
@@ -90,7 +91,8 @@ const tiles = computed<Tile[]>(() =>
         kind: 'media',
         key: item.id,
         item,
-        src: media.preview_url || media.url,
+        src: cropSrc(media),
+        position: hasFocus(media) ? focusPosition(media) : undefined,
         alt: media.description ?? '',
         aspect,
         album: (status.media_attachments?.length ?? 0) > 1,
@@ -172,6 +174,7 @@ const stacks = computed(() => {
           loading="lazy"
           class="absolute inset-0 size-full"
           :class="contain ? 'object-contain' : 'object-cover'"
+          :style="!contain && tile.position ? { objectPosition: tile.position } : undefined"
         />
       </template>
       <template v-else>

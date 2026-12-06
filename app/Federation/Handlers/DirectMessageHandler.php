@@ -12,6 +12,7 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Services\DirectMessageService;
 use App\Services\FollowersSyncService;
+use App\Services\Media\FocalPoint;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -353,6 +354,8 @@ class DirectMessageHandler
                 $media->width = (int) $attachment['width'];
                 $media->height = (int) $attachment['height'];
             }
+
+            FocalPoint::applyRemote($media, $attachment);
 
             try {
                 $media->save();

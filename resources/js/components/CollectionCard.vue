@@ -3,7 +3,13 @@ import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import type { Collection } from '@/types/pixelfed'
-import { collectionCover, collectionHidden, collectionVeil, VISIBILITY_LABELS } from '@/utils/collections'
+import {
+  collectionCover,
+  collectionCoverStyle,
+  collectionHidden,
+  collectionVeil,
+  VISIBILITY_LABELS,
+} from '@/utils/collections'
 import { pluralize } from '@/utils/format'
 
 const props = withDefaults(
@@ -48,6 +54,7 @@ const badge = computed(() =>
         alt=""
         loading="lazy"
         class="absolute inset-0 size-full object-cover"
+        :style="collectionCoverStyle(collection)"
       />
       <span v-else-if="!blurred" class="absolute inset-0 flex items-center justify-center text-dim">
         <AppIcon name="albums-outline" :size="36" />

@@ -6,6 +6,7 @@ use App\Models\CustomEmoji;
 use App\Models\Status;
 use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\Media\ExifData;
+use App\Services\Media\FocalPoint;
 use App\Services\MediaService;
 use App\Services\QuoteService;
 use App\Util\Lexer\Autolink;
@@ -96,6 +97,7 @@ class UpdateNote extends Fractal\TransformerAbstract
                     ...License::NOTE_CONTEXT_TERMS,
                     ...ContentCredentialService::NOTE_CONTEXT_TERMS,
                     ...ExifData::NOTE_CONTEXT_TERMS,
+                    ...FocalPoint::NOTE_CONTEXT_TERMS,
                 ],
             ],
             'id' => $status->permalink('#updates/'.$latestEdit->id),

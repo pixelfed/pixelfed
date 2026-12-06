@@ -9,6 +9,7 @@ use App\Models\StarterKit;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\FollowerService;
+use App\Services\Media\FocalPoint;
 use App\Services\ProfileDisplayService;
 use App\Services\PublicContentService;
 use App\Services\RelationshipService;
@@ -201,6 +202,7 @@ class ProfileController extends Controller
                 'url' => $full,
                 'preview_url' => $preview,
                 'blurhash' => $media['blurhash'] ?? null,
+                'focus' => $video ? null : FocalPoint::fromPayload($media),
                 'width' => data_get($media, 'meta.original.width'),
                 'height' => data_get($media, 'meta.original.height'),
             ];

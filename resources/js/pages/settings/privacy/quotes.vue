@@ -7,6 +7,7 @@ import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SettingsList from '@/components/Settings/SettingsList.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import { useSettingsList } from '@/composables/useSettings'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
 import type { QuoteApproval } from '@/types/settings'
 import { timeAgo } from '@/utils/format'
@@ -30,7 +31,7 @@ function ask(item: QuoteApproval) {
 
 function thumbnail(item: QuoteApproval): string | null {
   const media = item.status?.media_attachments?.[0]
-  return media ? media.preview_url || media.url : null
+  return media ? cropSrc(media) || null : null
 }
 
 function caption(item: QuoteApproval): string {
@@ -69,6 +70,7 @@ function confirmPending() {
           alt=""
           loading="lazy"
           class="size-14 shrink-0 rounded-lg bg-tile object-cover"
+          :style="cropStyle(item.status?.media_attachments?.[0])"
         />
         <span v-else class="size-14 shrink-0 rounded-lg bg-tile" aria-hidden="true" />
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -8,6 +8,7 @@ import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import { useStatusCollections, useToggleStatusCollection } from '@/composables/useCollections'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
 import type { Collection, Status } from '@/types/pixelfed'
 import { VISIBILITY_LABELS } from '@/utils/collections'
@@ -108,9 +109,10 @@ useInfiniteScroll(
       <div class="flex min-h-0 flex-col overflow-y-auto px-4 py-3">
         <div v-if="preview" class="flex items-center gap-3 px-3 pb-3">
           <img
-            :src="preview.preview_url || preview.url"
+            :src="cropSrc(preview)"
             alt=""
             class="size-12 shrink-0 rounded-lg bg-tile object-cover"
+            :style="cropStyle(preview)"
           />
           <div class="flex min-w-0 flex-col">
             <span class="truncate text-[15px] font-semibold">{{ status.account.acct }}</span>

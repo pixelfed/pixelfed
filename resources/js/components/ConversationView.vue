@@ -20,6 +20,7 @@ import { useStatus } from '@/composables/useStatus'
 import { useFavourite } from '@/composables/useStatusActions'
 import { useToast } from '@/composables/useToast'
 import { loginHereUrl } from '@/lib/auth'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
 import { contentWarning } from '@/utils/statuses'
@@ -54,7 +55,7 @@ const parent = useStatus(parentId, () => !!parentId.value)
 
 const original = computed(() => (parent.data.value ? (parent.data.value.reblog ?? parent.data.value) : null))
 const originalMedia = computed(() => original.value?.media_attachments?.[0])
-const originalThumb = computed(() => originalMedia.value?.preview_url || originalMedia.value?.url || '')
+const originalThumb = computed(() => cropSrc(originalMedia.value))
 const originalText = computed(() => {
   const value = original.value
   if (!value) {
@@ -100,6 +101,7 @@ async function copyLink() {
             loading="lazy"
             class="size-full object-cover"
             :class="original.sensitive ? 'scale-110 blur-md' : ''"
+            :style="cropStyle(originalMedia)"
           />
         </span>
         <span v-else class="flex size-14 shrink-0 items-center justify-center">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DirectMessage } from '@/types/direct'
 import { feedAspect, isVideo } from '@/utils/media'
 
@@ -33,10 +34,10 @@ const text = computed(() => props.message.text?.trim() ?? '')
       />
       <a v-else :href="item.url" target="_blank" rel="noopener" aria-label="Open photo">
         <img
-          :src="item.preview_url || item.url"
+          :src="cropSrc(item)"
           :alt="item.description ?? ''"
           class="block w-60 max-w-full rounded-[20px] bg-tile object-cover"
-          :style="{ aspectRatio: String(feedAspect(item)) }"
+          :style="{ aspectRatio: String(feedAspect(item)), ...cropStyle(item) }"
         />
       </a>
     </template>

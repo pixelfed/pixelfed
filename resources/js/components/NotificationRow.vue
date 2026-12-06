@@ -6,6 +6,7 @@ import CollectionNotificationActions from '@/components/CollectionNotificationAc
 import FollowButton from '@/components/FollowButton.vue'
 import PostLink from '@/components/PostLink.vue'
 import StarterKitNotificationActions from '@/components/StarterKitNotificationActions.vue'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import { formatCount, timeAgo } from '@/utils/format'
 import { isVideo } from '@/utils/media'
 import type { NotificationEntry } from '@/utils/notifications'
@@ -27,7 +28,7 @@ const first = computed(() => props.entry.accounts[0])
 const second = computed(() => props.entry.accounts[1])
 const others = computed(() => props.entry.total - Math.min(2, props.entry.accounts.length))
 const media = computed(() => props.entry.status?.media_attachments?.[0])
-const thumb = computed(() => (media.value ? media.value.preview_url || media.value.url : null))
+const thumb = computed(() => (media.value ? cropSrc(media.value) || null : null))
 const noun = computed(() => {
   if (!media.value) {
     return 'post'
@@ -196,6 +197,7 @@ const parts = computed<Part[]>(() => {
         loading="lazy"
         class="block bg-tile object-cover"
         :class="variant === 'dock' ? 'size-14 rounded-sm' : 'size-11 rounded-md'"
+        :style="cropStyle(media)"
       />
       <template v-else>View</template>
     </PostLink>

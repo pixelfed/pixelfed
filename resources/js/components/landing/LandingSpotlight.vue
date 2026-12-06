@@ -58,6 +58,7 @@ const cards = computed(() =>
             :alt="star.cover.alt"
             decoding="async"
             class="block aspect-[4/5] w-full object-cover sm:aspect-[2/1] sm:max-h-[560px]"
+            :style="star.cover.position ? { objectPosition: star.cover.position } : undefined"
           />
           <span
             aria-hidden="true"
@@ -145,6 +146,7 @@ const cards = computed(() =>
                   :alt="photo.alt"
                   loading="lazy"
                   class="block aspect-square w-full rounded-[12px] bg-bg object-cover"
+                  :style="photo.position ? { objectPosition: photo.position } : undefined"
                 />
               </span>
             </RouterLink>

@@ -1,3 +1,4 @@
+import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Collection, CollectionVisibility, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 
@@ -10,7 +11,11 @@ export const VISIBILITY_LABELS: Record<CollectionVisibility, string> = {
 }
 
 export function collectionCover(collection: Collection): string | null {
-  return collection.thumbnail?.preview_url || collection.thumbnail?.url || null
+  return collection.thumbnail ? cropSrc(collection.thumbnail) || null : null
+}
+
+export function collectionCoverStyle(collection: Collection): { objectPosition: string } | undefined {
+  return cropStyle(collection.thumbnail)
 }
 
 export function collectionHidden(collection: Collection, blurSensitive = true): boolean {

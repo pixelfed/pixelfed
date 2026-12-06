@@ -16,6 +16,7 @@ export interface MediaTile {
   key: string
   item: Status
   src: string
+  position?: string
   alt: string
   aspect: number
   album: boolean

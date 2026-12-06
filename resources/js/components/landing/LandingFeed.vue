@@ -152,7 +152,7 @@ async function onTabKey(event: KeyboardEvent) {
                 loading="lazy"
                 decoding="async"
                 class="block w-full object-cover"
-                :style="{ aspectRatio: ratio(post.aspect) }"
+                :style="{ aspectRatio: ratio(post.aspect), objectPosition: post.position }"
               />
             </RouterLink>
             <p class="text-[15px] font-semibold tabular-nums">{{ likes(post.likes) }}</p>

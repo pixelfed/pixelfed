@@ -7,6 +7,7 @@ import { useAccountStatuses } from '@/composables/useAccount'
 import { useAddCollectionItems } from '@/composables/useCollections'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useSession } from '@/composables/useSession'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
 import type { Collection, Status } from '@/types/pixelfed'
 import { canCollect } from '@/utils/collections'
@@ -130,11 +131,12 @@ useInfiniteScroll(
               @click="toggle(status)"
             >
               <img
-                :src="status.media_attachments?.[0]?.preview_url || status.media_attachments?.[0]?.url"
+                :src="cropSrc(status.media_attachments?.[0])"
                 alt=""
                 loading="lazy"
                 class="absolute inset-0 size-full object-cover"
                 :class="isExisting(status) ? 'opacity-40' : ''"
+                :style="cropStyle(status.media_attachments?.[0])"
               />
               <AppIcon
                 v-if="isVideo(status.media_attachments?.[0])"

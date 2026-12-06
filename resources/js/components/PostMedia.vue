@@ -8,6 +8,7 @@ import { hasAspect, measureMedia, mediaAspect } from '@/composables/useMediaAspe
 import { useMediaFit } from '@/composables/useMediaFit'
 import { useMediaViewer } from '@/composables/useMediaViewer'
 import { motionReduced } from '@/composables/useMotion'
+import { cropStyle } from '@/lib/focus'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { cameraLine, cameraSubtitle, cameraTitle, hasCamera } from '@/utils/camera'
@@ -222,6 +223,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             aria-hidden="true"
             class="absolute inset-0 size-full"
             :class="objectClass"
+            :style="mode === 'crop' ? cropStyle(item) : undefined"
           />
           <img
             :src="item.url"
@@ -231,6 +233,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             decoding="async"
             class="absolute inset-0 size-full"
             :class="objectClass"
+            :style="mode === 'crop' ? cropStyle(item) : undefined"
           />
           <button
             type="button"

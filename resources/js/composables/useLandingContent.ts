@@ -2,6 +2,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import type { Landing } from '@/api/instance'
 import { useInstance } from '@/composables/useInstance'
 import { appConfig } from '@/lib/config'
+import { cropSrc, focusPosition, hasFocus } from '@/lib/focus'
 import { copyText } from '@/lib/landingLayouts'
 import type { Account, Status } from '@/types/pixelfed'
 import { plainText } from '@/utils/statuses'
@@ -15,6 +16,7 @@ export interface LandingPhoto {
   avatar: string
   src: string
   full: string
+  position?: string
   alt: string
   likes: number
   aspect: number | null
@@ -47,8 +49,9 @@ export function landingPhoto(status: Status): LandingPhoto | null {
     username: status.account.username,
     name: status.account.display_name || status.account.username,
     avatar: status.account.avatar,
-    src: media.preview_url || media.url,
+    src: cropSrc(media),
     full: media.url,
+    position: hasFocus(media) ? focusPosition(media) : undefined,
     alt: media.description ?? '',
     likes: status.favourites_count ?? 0,
     aspect: typeof aspect === 'number' && aspect > 0 ? aspect : null,

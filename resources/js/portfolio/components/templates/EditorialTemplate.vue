@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { activeGallery, coverImage, displayTagline, displayTitle, type PortfolioViewModel } from '../../model'
+import {
+  activeGallery,
+  coverImage,
+  coverPosition,
+  displayTagline,
+  displayTitle,
+  type PortfolioViewModel,
+} from '../../model'
 import { usePortfolioNav } from '../../nav'
 import { GAPS } from '../../theme'
 import GalleryNav from '../GalleryNav.vue'
@@ -23,6 +30,7 @@ const nav = usePortfolioNav()
 
 const gallery = computed(() => activeGallery(props.model))
 const cover = computed(() => (gallery.value ? null : coverImage(props.model)))
+const position = computed(() => (gallery.value ? undefined : coverPosition(props.model)))
 const sections = computed(() =>
   gallery.value ? [] : props.model.galleries.filter((item) => (item.posts?.length ?? 0) > 0),
 )
@@ -41,7 +49,12 @@ const home = { name: 'home' as const }
     </header>
 
     <div v-if="cover" class="h-[44vh] max-h-[560px] min-h-64 w-full bg-(--pf-tile)">
-      <img :src="cover" alt="" class="size-full object-cover" />
+      <img
+        :src="cover"
+        alt=""
+        class="size-full object-cover"
+        :style="position ? { objectPosition: position } : undefined"
+      />
     </div>
 
     <section

@@ -27,6 +27,7 @@ use App\Services\FetchCacheService;
 use App\Services\FollowersSyncService;
 use App\Services\InstanceService;
 use App\Services\Media\ExifData;
+use App\Services\Media\FocalPoint;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
 use App\Services\RemoteCollectionService;
@@ -2238,6 +2239,7 @@ class Helpers
         }
 
         ExifData::applyRemote($media, $data);
+        FocalPoint::applyRemote($media, $data);
     }
 
     /**
@@ -2362,6 +2364,7 @@ class Helpers
         }
 
         ExifData::applyRemote($media, $data);
+        FocalPoint::applyRemote($media, $data);
     }
 
     /**

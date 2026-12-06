@@ -62,6 +62,7 @@ export interface PortfolioMedia {
   url: string
   preview_url: string
   blurhash: string | null
+  focus?: { x: number; y: number } | null
   width: number | null
   height: number | null
   description: string | null
@@ -83,7 +84,7 @@ export interface PortfolioGallery {
   id: string
   title: string
   description: string | null
-  cover: { url: string; preview_url: string; blurhash: string | null } | null
+  cover: { url: string; preview_url: string; blurhash: string | null; focus?: { x: number; y: number } | null } | null
   posts?: PortfolioPost[]
 }
 
@@ -91,6 +92,7 @@ export interface PortfolioCover {
   status_id: string
   url: string
   blurhash: string | null
+  focus?: { x: number; y: number } | null
 }
 
 export interface PortfolioUrls {

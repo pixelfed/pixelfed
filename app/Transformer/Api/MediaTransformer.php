@@ -4,6 +4,7 @@ namespace App\Transformer\Api;
 
 use App\Models\Media;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Media\FocalPoint;
 use Illuminate\Support\Facades\Storage;
 use League\Fractal;
 
@@ -39,10 +40,7 @@ class MediaTransformer extends Fractal\TransformerAbstract
 
         if ($media->width && $media->height) {
             $res['meta'] = [
-                'focus' => [
-                    'x' => 0,
-                    'y' => 0,
-                ],
+                'focus' => FocalPoint::forApi($media),
                 'original' => [
                     'width' => $media->width,
                     'height' => $media->height,
@@ -50,6 +48,8 @@ class MediaTransformer extends Fractal\TransformerAbstract
                     'aspect' => $media->width / $media->height,
                 ],
             ];
+        } elseif (FocalPoint::isSet($media)) {
+            $res['meta'] = ['focus' => FocalPoint::forApi($media)];
         }
 
         return $res;

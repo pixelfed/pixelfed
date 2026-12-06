@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import PostLink from '@/components/PostLink.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { cornerClass, useFeedSettings, type FeedCorners } from '@/composables/useFeedSettings'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { formatCount, formatDate } from '@/utils/format'
@@ -74,10 +75,11 @@ const rows = computed(() =>
       >
         <img
           v-if="!row.hidden"
-          :src="row.media.preview_url || row.media.url"
+          :src="cropSrc(row.media)"
           :alt="row.media.description ?? ''"
           loading="lazy"
           class="absolute inset-0 size-full object-cover"
+          :style="cropStyle(row.media)"
         />
         <template v-else>
           <img v-if="row.cover" :src="row.cover" alt="" class="absolute inset-0 size-full object-cover" />

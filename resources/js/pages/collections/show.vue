@@ -23,6 +23,7 @@ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useRemoteSync } from '@/composables/useRemoteSync'
 import { useToast } from '@/composables/useToast'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
 import type { CollectionSort, Status } from '@/types/pixelfed'
 import { collectionVeil, VISIBILITY_LABELS } from '@/utils/collections'
@@ -479,11 +480,12 @@ const softPill =
             @click="toggle(post.id)"
           >
             <img
-              :src="post.media_attachments?.[0]?.preview_url || post.media_attachments?.[0]?.url"
+              :src="cropSrc(post.media_attachments?.[0])"
               alt=""
               loading="lazy"
               class="absolute inset-0 size-full object-cover"
               :class="selected.includes(post.id) ? 'opacity-80' : ''"
+              :style="cropStyle(post.media_attachments?.[0])"
             />
             <AppIcon
               v-if="isVideo(post.media_attachments?.[0])"

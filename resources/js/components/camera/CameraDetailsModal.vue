@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { hasCamera } from '@/utils/camera'
 import { isVideo } from '@/utils/media'
@@ -47,7 +48,7 @@ const current = computed(() => photos.value[index.value] ?? null)
             "
             @click="index = position"
           >
-            <img :src="item.preview_url || item.url" alt="" class="size-full object-cover" />
+            <img :src="cropSrc(item)" alt="" class="size-full object-cover" :style="cropStyle(item)" />
           </button>
         </div>
         <span class="ml-auto shrink-0 text-caption text-mute">Photo {{ index + 1 }} of {{ photos.length }}</span>

@@ -59,6 +59,7 @@ use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\MarkerService;
 use App\Services\Media\CameraDetails;
+use App\Services\Media\FocalPoint;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\MediaService;
@@ -2205,6 +2206,7 @@ class ApiV1Controller extends Controller
             'filter_name' => 'nullable|string|max:24',
             'filter_class' => 'nullable|alpha_dash|max:24',
             'description' => 'nullable|string|max:'.config_cache('pixelfed.max_altext_length'),
+            'focus' => ['nullable', 'string', 'max:64', 'regex:'.FocalPoint::PATTERN],
         ]);
 
         $user = $request->user();
@@ -2296,6 +2298,7 @@ class ApiV1Controller extends Controller
             $media->license = $license;
         }
         CameraDetails::capture($media, $photo->getRealPath());
+        FocalPoint::apply($media, FocalPoint::parse($request->input('focus')));
         $media->save();
 
         switch ($media->mime) {
@@ -2338,6 +2341,7 @@ class ApiV1Controller extends Controller
 
         $this->validate($request, [
             'description' => 'nullable|string|max:'.config_cache('pixelfed.max_altext_length'),
+            'focus' => ['nullable', 'string', 'max:64', 'regex:'.FocalPoint::PATTERN],
         ]);
 
         $user = $request->user();
@@ -2353,10 +2357,19 @@ class ApiV1Controller extends Controller
             'media:update:'.$user->id,
             10,
             function () use ($media, $request) {
-                $caption = app(SanitizeService::class)->html($request->input('description'));
+                if ($request->exists('description')) {
+                    $caption = app(SanitizeService::class)->html($request->input('description'));
 
-                if ($caption != $media->caption) {
-                    $media->caption = $caption;
+                    if ($caption != $media->caption) {
+                        $media->caption = $caption;
+                    }
+                }
+
+                if ($request->filled('focus')) {
+                    FocalPoint::apply($media, FocalPoint::parse($request->input('focus')));
+                }
+
+                if ($media->isDirty()) {
                     $media->save();
 
                     if ($media->status_id) {
@@ -2439,6 +2452,7 @@ class ApiV1Controller extends Controller
             'filter_name' => 'nullable|string|max:24',
             'filter_class' => 'nullable|alpha_dash|max:24',
             'description' => 'nullable|string|max:'.config_cache('pixelfed.max_altext_length'),
+            'focus' => ['nullable', 'string', 'max:64', 'regex:'.FocalPoint::PATTERN],
             'replace_id' => 'sometimes',
         ]);
 
@@ -2536,6 +2550,7 @@ class ApiV1Controller extends Controller
             $media->license = $license;
         }
         CameraDetails::capture($media, $photo->getRealPath());
+        FocalPoint::apply($media, FocalPoint::parse($request->input('focus')));
         $media->save();
 
         switch ($media->mime) {

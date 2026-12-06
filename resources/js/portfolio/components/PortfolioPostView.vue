@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { cropSrc, focusPosition } from '../focus'
 import { activeGallery, displayTitle, type PortfolioViewModel } from '../model'
 import { usePortfolioNav } from '../nav'
 import type { PortfolioPostDetail, PortfolioTarget } from '../types'
@@ -221,10 +222,11 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
               @click="index = position"
             >
               <img
-                :src="media.preview_url"
+                :src="cropSrc(media)"
                 alt=""
                 class="size-full object-cover"
                 :class="post.sensitive && !revealed ? 'blur-md' : ''"
+                :style="focusPosition(media) ? { objectPosition: focusPosition(media) } : undefined"
               />
             </button>
           </div>

@@ -18,6 +18,7 @@ defineProps<{ photo: LandingPhoto }>()
       loading="lazy"
       decoding="async"
       class="block size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+      :style="photo.position ? { objectPosition: photo.position } : undefined"
     />
     <span
       aria-hidden="true"

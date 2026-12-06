@@ -5,6 +5,7 @@ import ModalShell from '@/components/ModalShell.vue'
 import { useAccountStatuses } from '@/composables/useAccount'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useSession } from '@/composables/useSession'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { canCollect } from '@/utils/collections'
 import { secondaryButton, textButton } from '@/utils/form'
@@ -33,9 +34,12 @@ const posts = computed<Status[]>(() =>
   ),
 )
 
+function mediaOf(status: Status) {
+  return status.media_attachments?.find((item) => item.type === 'image')
+}
+
 function imageOf(status: Status): string {
-  const media = status.media_attachments?.find((item) => item.type === 'image')
-  return media?.preview_url || media?.url || ''
+  return cropSrc(mediaOf(status))
 }
 
 useInfiniteScroll(
@@ -73,7 +77,13 @@ useInfiniteScroll(
               :class="current === status.id ? 'ring-[3px] ring-accent ring-inset' : ''"
               @click="emit('select', status.id)"
             >
-              <img :src="imageOf(status)" alt="" loading="lazy" class="absolute inset-0 size-full object-cover" />
+              <img
+                :src="imageOf(status)"
+                alt=""
+                loading="lazy"
+                class="absolute inset-0 size-full object-cover"
+                :style="cropStyle(mediaOf(status))"
+              />
             </button>
           </li>
         </ul>

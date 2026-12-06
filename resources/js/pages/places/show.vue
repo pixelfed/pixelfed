@@ -9,6 +9,7 @@ import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { usePlace, usePlaceStatuses } from '@/composables/usePlaces'
+import { cropSrc, cropStyle } from '@/lib/focus'
 
 const props = defineProps<{
   id: string
@@ -24,10 +25,8 @@ const timeline = usePlaceStatuses(() => props.id)
 const posts = computed(() => timeline.data.value?.pages.flatMap((page) => page.data) ?? [])
 const name = computed(() => place.data.value?.name ?? '')
 const country = computed(() => place.data.value?.country ?? '')
-const cover = computed(() => {
-  const media = posts.value[0]?.media_attachments?.[0]
-  return media ? media.preview_url || media.url : null
-})
+const coverMedia = computed(() => posts.value[0]?.media_attachments?.[0] ?? null)
+const cover = computed(() => (coverMedia.value ? cropSrc(coverMedia.value) || null : null))
 const notFound = computed(
   () => isAxiosError(place.error.value) && [404, 410].includes(place.error.value.response?.status ?? 0),
 )
@@ -89,7 +88,13 @@ useInfiniteScroll(sentinel, () => {
       <span
         class="relative flex size-[150px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-tile"
       >
-        <img v-if="cover" :src="cover" alt="" class="absolute inset-0 size-full object-cover" />
+        <img
+          v-if="cover"
+          :src="cover"
+          alt=""
+          class="absolute inset-0 size-full object-cover"
+          :style="cropStyle(coverMedia)"
+        />
         <AppIcon v-else name="location-outline" :size="44" />
       </span>
       <div class="flex w-full min-w-0 flex-1 flex-col gap-2">

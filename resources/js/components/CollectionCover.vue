@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import type { CollectionThumbnail } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 
@@ -18,7 +19,8 @@ const props = withDefaults(
   },
 )
 
-const src = computed(() => props.thumb?.preview_url || props.thumb?.url || null)
+const src = computed(() => (props.thumb ? cropSrc(props.thumb) || null : null))
+const position = computed(() => cropStyle(props.thumb))
 const veil = computed(() => (props.hidden ? blurhashUrl(props.thumb?.blurhash, props.aspect) : null))
 </script>
 
@@ -34,7 +36,14 @@ const veil = computed(() => (props.hidden ? blurhashUrl(props.thumb?.blurhash, p
         <span class="sr-only">Sensitive content</span>
       </span>
     </template>
-    <img v-else-if="src" :src="src" alt="" loading="lazy" class="absolute inset-0 size-full object-cover" />
+    <img
+      v-else-if="src"
+      :src="src"
+      alt=""
+      loading="lazy"
+      class="absolute inset-0 size-full object-cover"
+      :style="position"
+    />
     <span v-else class="absolute inset-0 flex items-center justify-center text-dim">
       <AppIcon name="albums-outline" :size="iconSize" />
     </span>

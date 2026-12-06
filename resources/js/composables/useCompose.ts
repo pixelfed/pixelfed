@@ -2,9 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref } from 'vue'
 import { createStatus, type Visibility } from '@/api/compose'
 import { keys } from '@/api/keys'
-import { readMediaCamera, updateMediaDescription, uploadMedia } from '@/api/media'
+import { readMediaCamera, updateMedia, uploadMedia } from '@/api/media'
 import { createCameraEditor } from '@/composables/useCameraEditor'
 import { readCameraExif, toBase64 } from '@/lib/exif'
+import { focusParam, sameFocus } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
 import type { PhotoEdits } from '@/lib/photoEdits'
 import { findFilter } from '@/lib/photoFilters'
@@ -25,7 +26,7 @@ import {
   type VideoEdits,
   type VideoInfo,
 } from '@/lib/videoTools'
-import type { Place } from '@/types/pixelfed'
+import type { MediaFocus, Place } from '@/types/pixelfed'
 
 export interface ComposeVideo {
   info: VideoInfo | null
@@ -40,6 +41,8 @@ export interface ComposePhoto {
   originalUrl: string
   edits: PhotoEdits | null
   exif: Uint8Array | null | undefined
+  focus: MediaFocus | null
+  sentFocus: MediaFocus | null
 }
 
 export interface ComposeItem {
@@ -122,6 +125,10 @@ async function upload(key: string, run?: number) {
 
   const filter = findFilter(target.photo?.edits?.filter)
   const fields: Record<string, string> = filter && target.photo?.edits?.strength ? { filter_name: filter.name } : {}
+  const focus = target.photo?.focus ?? null
+  if (focus) {
+    fields.focus = focusParam(focus)
+  }
 
   try {
     const media = await uploadMedia(
@@ -139,6 +146,9 @@ async function upload(key: string, run?: number) {
       current.mediaId = media.id
       current.state = 'ready'
       current.progress = 1
+      if (current.photo) {
+        current.photo.sentFocus = focus
+      }
     }
   } catch (error) {
     const current = find(key)
@@ -305,7 +315,7 @@ function addFiles(files: File[], limit: number, mimeTypes: string[], maxUploadBy
       mediaId: null,
       error: '',
       video: isVideo ? { info: null, edits: null, optimized: null, problem: null, maxDuration: 0, estimate: 0 } : null,
-      photo: isVideo ? null : { originalUrl: previewUrl, edits: null, exif: undefined },
+      photo: isVideo ? null : { originalUrl: previewUrl, edits: null, exif: undefined, focus: null, sentFocus: null },
     })
     selectedKey.value ??= key
     if (isVideo) {
@@ -376,6 +386,13 @@ function applyPhotoEdits(key: string, edits: PhotoEdits | null, file: File | nul
   item.progress = 0
   item.error = ''
   item.failedAt = null
+}
+
+function setPhotoFocus(key: string, focus: MediaFocus | null) {
+  const photo = find(key)?.photo
+  if (photo) {
+    photo.focus = focus
+  }
 }
 
 async function uploadPending() {
@@ -507,9 +524,16 @@ export function useCompose() {
     const ready = items.value.filter((item) => item.state === 'ready' && item.mediaId)
 
     await Promise.all(
-      ready
-        .filter((item) => item.alt.trim())
-        .map((item) => updateMediaDescription(item.mediaId as string, item.alt.trim())),
+      ready.flatMap((item) => {
+        const fields: { description?: string; focus?: string } = {}
+        if (item.alt.trim()) {
+          fields.description = item.alt.trim()
+        }
+        if (item.photo && !sameFocus(item.photo.focus, item.photo.sentFocus)) {
+          fields.focus = focusParam(item.photo.focus)
+        }
+        return Object.keys(fields).length ? [updateMedia(item.mediaId as string, fields)] : []
+      }),
     )
 
     const photos = ready.filter((item) => item.kind === 'image')
@@ -549,6 +573,7 @@ export function useCompose() {
     retry,
     applyVideoEdits,
     applyPhotoEdits,
+    setPhotoFocus,
     photoExif,
     readCameras,
     sharing,

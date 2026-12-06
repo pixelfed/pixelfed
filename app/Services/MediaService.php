@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Media;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Media\FocalPoint;
 use App\Transformer\Api\MediaTransformer;
 use App\Util\Media\License;
 use Illuminate\Support\Arr;
@@ -85,7 +86,7 @@ class MediaService
                 'url' => $s['url'],
                 'name' => $s['description'],
                 'blurhash' => $s['blurhash'],
-                'focalPoint' => [0, 0],
+                'focalPoint' => FocalPoint::activityPub($s),
                 'width' => $original['width'] ?? null,
                 'height' => $original['height'] ?? null,
             ];

@@ -42,6 +42,7 @@ withDefaults(
       :alt="tile.alt"
       loading="lazy"
       class="absolute inset-0 size-full object-cover"
+      :style="tile.position ? { objectPosition: tile.position } : undefined"
     />
     <template v-else>
       <img v-if="tile.cover" :src="tile.cover" alt="" class="absolute inset-0 size-full object-cover" />

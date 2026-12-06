@@ -13,6 +13,7 @@ use App\Services\AccountService;
 use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\Media\CameraDetails;
+use App\Services\Media\FocalPoint;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\ReblogService;
@@ -223,6 +224,7 @@ class ApiV2Controller extends Controller
             'filter_name' => 'nullable|string|max:24',
             'filter_class' => 'nullable|alpha_dash|max:24',
             'description' => 'nullable|string|max:'.config_cache('pixelfed.max_altext_length'),
+            'focus' => ['nullable', 'string', 'max:64', 'regex:'.FocalPoint::PATTERN],
             'replace_id' => 'sometimes',
         ]);
 
@@ -320,6 +322,7 @@ class ApiV2Controller extends Controller
             $media->license = $license;
         }
         CameraDetails::capture($media, $photo->getRealPath());
+        FocalPoint::apply($media, FocalPoint::parse($request->input('focus')));
         $media->save();
 
         switch ($media->mime) {

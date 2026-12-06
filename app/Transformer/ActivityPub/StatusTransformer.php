@@ -5,6 +5,7 @@ namespace App\Transformer\ActivityPub;
 use App\Models\Status;
 use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\Media\ExifData;
+use App\Services\Media\FocalPoint;
 use App\Services\MediaService;
 use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
@@ -30,6 +31,7 @@ class StatusTransformer extends Fractal\TransformerAbstract
                     ...License::NOTE_CONTEXT_TERMS,
                     ...ContentCredentialService::NOTE_CONTEXT_TERMS,
                     ...ExifData::NOTE_CONTEXT_TERMS,
+                    ...FocalPoint::NOTE_CONTEXT_TERMS,
                 ],
             ],
             'id' => $status->url(),

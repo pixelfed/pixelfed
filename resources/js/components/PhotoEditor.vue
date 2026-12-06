@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import FocusPicker from '@/components/FocusPicker.vue'
+import FocusPreviews from '@/components/FocusPreviews.vue'
 import PhotoRuler from '@/components/PhotoRuler.vue'
 import { useModalStack } from '@/composables/useModalStack'
+import { clampPoint, fromPoint, sameFocus, toPoint, type FocusPoint } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
 import {
   ADJUSTMENTS,
   ASPECTS,
   MAX_STRAIGHTEN,
   MIN_CROP,
+  applyAffine,
   aspectRatio,
   clampCrop,
   clonePhotoEdits,
@@ -16,10 +20,13 @@ import {
   defaultPhotoEdits,
   fitCrop,
   flipEdits,
+  invertAffine,
   isPhotoEdited,
   orientedSize,
+  outputSize,
   rotateLeft,
   sameEdits,
+  sourceTransform,
   type AdjustKey,
   type PhotoAspect,
   type PhotoCrop,
@@ -35,15 +42,22 @@ import {
   type PhotoRenderer,
   type PhotoSource,
 } from '@/lib/photoRender'
+import type { MediaFocus } from '@/types/pixelfed'
 import type { IconName } from '@/utils/ionicons'
 
-type Tool = 'crop' | 'filters' | 'adjust'
+type Tool = 'crop' | 'filters' | 'adjust' | 'focus'
 type Grip = 'move' | 'nw' | 'ne' | 'sw' | 'se'
 
 const PREVIEW_MAX = 2048
 const THUMB = 112
 const CANVAS_PREVIEW_MAX = 900
 const GROUP_MS = 1200
+const FOCUS_PREVIEW_MAX = 320
+
+interface Snapshot {
+  edits: PhotoEdits
+  focus: FocusPoint | null
+}
 
 const props = defineProps<{
   file: File
@@ -51,17 +65,20 @@ const props = defineProps<{
   edits: PhotoEdits | null
   rules: { maxBytes: number; allowedTypes: string[] }
   exif: () => Promise<Uint8Array | null>
+  focus?: MediaFocus | null
 }>()
 
 const emit = defineEmits<{
   close: []
   apply: [edits: PhotoEdits | null, file: File | null]
+  focus: [focus: MediaFocus | null]
 }>()
 
 const TOOLS: { key: Tool; label: string; icon: IconName }[] = [
   { key: 'crop', label: 'Crop', icon: 'crop-outline' },
   { key: 'filters', label: 'Filters', icon: 'color-filter-outline' },
   { key: 'adjust', label: 'Adjust', icon: 'options-outline' },
+  { key: 'focus', label: 'Focus', icon: 'locate-outline' },
 ]
 
 const CORNERS: { key: Exclude<Grip, 'move'>; label: string; style: Record<string, string> }[] = [
@@ -80,8 +97,9 @@ const discardButton = ref<HTMLButtonElement | null>(null)
 
 const initial = clonePhotoEdits(props.edits ?? defaultPhotoEdits())
 const draft = ref<PhotoEdits>(clonePhotoEdits(initial))
-const history = ref<PhotoEdits[]>([])
-let committed = clonePhotoEdits(initial)
+const focusSource = ref<FocusPoint | null>(null)
+const history = ref<Snapshot[]>([])
+let committed: Snapshot = { edits: clonePhotoEdits(initial), focus: null }
 let lastGroup = ''
 let lastAt = 0
 
@@ -95,6 +113,7 @@ const confirming = ref(false)
 const space = ref<Size>({ width: 0, height: 0 })
 const sourceSize = ref<Size>({ width: 1, height: 1 })
 const thumbs = ref<Record<string, string>>({})
+const focusSnap = ref('')
 const dragging = ref<Grip | null>(null)
 
 const renderer = shallowRef<PhotoRenderer | null>(null)
@@ -102,6 +121,7 @@ let preview: PhotoSource | null = null
 let thumbRenderer: PhotoRenderer | null = null
 let thumbSource: PhotoSource | null = null
 let thumbsFor = ''
+let focusSnapTimer = 0
 let frameRequest = 0
 let observer: ResizeObserver | null = null
 let restore: HTMLElement | null = null
@@ -131,10 +151,32 @@ const cropStyle = computed(() => {
 const lockedRatio = computed(() => aspectRatio(draft.value.aspect, sourceSize.value, draft.value.rotate))
 const activeAdjustment = computed(() => ADJUSTMENTS.find((item) => item.key === active.value) ?? ADJUSTMENTS[0])
 const edited = computed(() => isPhotoEdited(draft.value))
-const changed = computed(() => !sameEdits(draft.value, initial))
+const focusPoint = computed(() => {
+  if (!focusSource.value) {
+    return null
+  }
+  const inverse = invertAffine(sourceTransform(draft.value, sourceSize.value))
+  return inverse ? clampPoint(applyAffine(inverse, focusSource.value)) : null
+})
+const focusValue = computed(() => fromPoint(focusPoint.value))
+const editsChanged = computed(() => !sameEdits(draft.value, initial))
+const focusChanged = computed(() => status.value === 'ready' && !sameFocus(focusValue.value, props.focus))
+const changed = computed(() => editsChanged.value || focusChanged.value)
+
+function sameSnapshot(a: Snapshot): boolean {
+  const focus = focusSource.value
+  return (
+    sameEdits(draft.value, a.edits) &&
+    (a.focus === focus || (!!a.focus && !!focus && a.focus.x === focus.x && a.focus.y === focus.y))
+  )
+}
+
+function snapshot(): Snapshot {
+  return { edits: clonePhotoEdits(draft.value), focus: focusSource.value ? { ...focusSource.value } : null }
+}
 
 function commit(group = '') {
-  if (sameEdits(draft.value, committed)) {
+  if (sameSnapshot(committed)) {
     return
   }
   const now = Date.now()
@@ -143,20 +185,31 @@ function commit(group = '') {
   }
   lastGroup = group
   lastAt = now
-  committed = clonePhotoEdits(draft.value)
+  committed = snapshot()
 }
 
 function undo() {
   const previous = history.value.pop()
   lastGroup = ''
   if (previous) {
-    draft.value = clonePhotoEdits(previous)
-    committed = clonePhotoEdits(previous)
+    draft.value = clonePhotoEdits(previous.edits)
+    focusSource.value = previous.focus ? { ...previous.focus } : null
+    committed = { edits: clonePhotoEdits(previous.edits), focus: previous.focus ? { ...previous.focus } : null }
   }
 }
 
 function resetAll() {
   draft.value = defaultPhotoEdits()
+  focusSource.value = null
+  commit()
+}
+
+function setFocus(point: FocusPoint) {
+  focusSource.value = applyAffine(sourceTransform(draft.value, sourceSize.value), clampPoint(point))
+}
+
+function centerFocus() {
+  focusSource.value = null
   commit()
 }
 
@@ -199,11 +252,7 @@ function renderThumbs() {
     return
   }
   thumbsFor = key
-  if (!thumbRenderer) {
-    thumbSource = scaledSource(preview, THUMB * 3)
-    thumbRenderer = createRenderer(document.createElement('canvas'), thumbSource, true)
-  }
-  const current = thumbRenderer
+  const current = thumbCanvas()
   if (!current) {
     return
   }
@@ -231,11 +280,42 @@ function renderThumbs() {
   thumbs.value = next
 }
 
+function thumbCanvas(): PhotoRenderer | null {
+  if (!thumbRenderer && preview) {
+    thumbSource = scaledSource(preview, THUMB * 3)
+    thumbRenderer = createRenderer(document.createElement('canvas'), thumbSource, true)
+  }
+  return thumbRenderer
+}
+
+function renderFocusSnap() {
+  focusSnapTimer = 0
+  if (!preview || status.value !== 'ready' || tool.value !== 'focus') {
+    return
+  }
+  const current = thumbCanvas()
+  if (!current) {
+    return
+  }
+  current.draw(draft.value, outputSize(draft.value, sourceSize.value, FOCUS_PREVIEW_MAX))
+  focusSnap.value = current.canvas.toDataURL('image/jpeg', 0.85)
+}
+
+function scheduleFocusSnap() {
+  if (focusSnapTimer) {
+    clearTimeout(focusSnapTimer)
+  }
+  focusSnapTimer = window.setTimeout(renderFocusSnap, focusSnap.value ? 120 : 30)
+}
+
 function chooseTool(next: Tool) {
   tool.value = next
   comparing.value = false
   if (next === 'filters') {
     setTimeout(renderThumbs, 30)
+  }
+  if (next === 'focus') {
+    scheduleFocusSnap()
   }
 }
 
@@ -402,6 +482,9 @@ async function done() {
   if (saving.value || status.value !== 'ready') {
     return
   }
+  if (focusChanged.value) {
+    emit('focus', focusValue.value)
+  }
   if (!edited.value) {
     if (props.edits) {
       emit('apply', null, null)
@@ -410,7 +493,7 @@ async function done() {
     }
     return
   }
-  if (props.edits && !changed.value) {
+  if (props.edits && !editsChanged.value) {
     emit('close')
     return
   }
@@ -449,6 +532,9 @@ async function load() {
     const image = await loadImage(props.url)
     preview = scaledSource(image, PREVIEW_MAX)
     sourceSize.value = { width: preview.width, height: preview.height }
+    const start = toPoint(props.focus)
+    focusSource.value = start ? applyAffine(sourceTransform(initial, sourceSize.value), start) : null
+    committed = snapshot()
     await nextTick()
     if (!canvas.value) {
       return
@@ -465,6 +551,16 @@ async function load() {
 }
 
 watch([draft, cropping, comparing, box], schedule, { deep: true })
+
+watch(
+  draft,
+  () => {
+    if (tool.value === 'focus') {
+      scheduleFocusSnap()
+    }
+  },
+  { deep: true },
+)
 
 watch(
   () => draft.value.filter,
@@ -500,6 +596,9 @@ onBeforeUnmount(() => {
     cancelAnimationFrame(frameRequest)
   }
   window.removeEventListener('keydown', onKeydown)
+  if (focusSnapTimer) {
+    clearTimeout(focusSnapTimer)
+  }
   renderer.value?.dispose()
   thumbRenderer?.dispose()
   for (const source of [preview, thumbSource]) {
@@ -550,7 +649,7 @@ const pill = 'inline-flex h-[38px] items-center gap-[7px] rounded-full px-3.5 te
           <button
             type="button"
             class="min-h-touch px-2 text-[14px] font-semibold text-[#d2d2d7] hover:text-white disabled:opacity-35"
-            :disabled="!edited || saving"
+            :disabled="(!edited && !focusSource) || saving"
             @click="resetAll"
           >
             Reset
@@ -642,6 +741,13 @@ const pill = 'inline-flex h-[38px] items-center gap-[7px] rounded-full px-3.5 te
             </div>
           </div>
 
+          <FocusPicker
+            v-if="tool === 'focus' && status === 'ready'"
+            :model-value="focusPoint"
+            @update:model-value="setFocus"
+            @commit="commit($event === 'key' ? 'focus' : '')"
+          />
+
           <span
             v-if="comparing"
             class="pointer-events-none absolute top-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-[12px] font-bold"
@@ -649,7 +755,7 @@ const pill = 'inline-flex h-[38px] items-center gap-[7px] rounded-full px-3.5 te
             Original
           </span>
           <button
-            v-if="!cropping && status === 'ready' && edited"
+            v-if="!cropping && status === 'ready' && edited && tool !== 'focus'"
             type="button"
             aria-label="Hold to see the original"
             class="absolute right-3 bottom-3 flex size-10 items-center justify-center rounded-full bg-black/55 text-white"
@@ -795,6 +901,26 @@ const pill = 'inline-flex h-[38px] items-center gap-[7px] rounded-full px-3.5 te
             </div>
           </template>
 
+          <template v-else-if="tool === 'focus'">
+            <div class="flex flex-wrap items-center justify-center gap-x-7 gap-y-3">
+              <FocusPreviews :src="focusSnap" :point="focusPoint" tone="dark" />
+              <span aria-hidden="true" class="hidden h-14 w-px bg-white/[.14] sm:block" />
+              <button
+                type="button"
+                data-focus-center
+                class="inline-flex h-9 items-center gap-2 rounded-full bg-white/[.12] px-3.5 text-[14px] font-semibold hover:bg-white/20 disabled:opacity-40"
+                :disabled="!focusSource"
+                @click="centerFocus"
+              >
+                <AppIcon name="refresh-outline" :size="16" />
+                Center
+              </button>
+            </div>
+            <p class="max-w-[440px] text-center text-[13px] text-[#8e8e93]">
+              Drag the circle or tap the photo. Grids and crops keep this spot in view.
+            </p>
+          </template>
+
           <template v-else>
             <PhotoRuler
               v-model="draft.adjust[active]"
@@ -840,7 +966,7 @@ const pill = 'inline-flex h-[38px] items-center gap-[7px] rounded-full px-3.5 te
           </template>
         </div>
 
-        <div role="tablist" aria-label="Photo tools" class="grid w-full max-w-[360px] grid-cols-3">
+        <div role="tablist" aria-label="Photo tools" class="grid w-full max-w-[440px] grid-cols-4">
           <button
             v-for="option in TOOLS"
             :key="option.key"

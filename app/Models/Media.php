@@ -47,6 +47,8 @@ use Illuminate\Support\Str;
  * @property array<array-key, mixed>|null $srcset
  * @property int|null $width
  * @property int|null $height
+ * @property float|null $focus_x
+ * @property float|null $focus_y
  * @property bool|null $skip_optimize
  * @property string|null $replicated_at
  * @property-read Profile|null $profile
@@ -110,6 +112,8 @@ class Media extends Model
             'srcset' => 'array',
             'deleted_at' => 'datetime',
             'skip_optimize' => 'boolean',
+            'focus_x' => 'float',
+            'focus_y' => 'float',
         ];
     }
 

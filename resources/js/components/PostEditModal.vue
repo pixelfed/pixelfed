@@ -150,7 +150,7 @@ function submit() {
 
       <div v-else class="flex min-h-0 flex-wrap overflow-y-auto">
         <div v-if="hasMedia" class="flex min-w-0 flex-[1_1_480px] flex-col p-5">
-          <PostEditMedia :editor="editor" />
+          <PostEditMedia :editor="editor" focusable />
         </div>
 
         <div

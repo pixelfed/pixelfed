@@ -13,6 +13,7 @@ import { formatCount } from '@/utils/format'
 interface Tile {
   key: string
   src: string
+  position?: string
   shape: string
 }
 
@@ -41,7 +42,12 @@ const mosaic = computed<Tile[][]>(() => {
   return Array.from({ length: COLUMNS }, (_, column) =>
     Array.from({ length: ROWS }, (_, row) => {
       const photo = list[(row * COLUMNS + column) % list.length]
-      return { key: `${column}-${row}`, src: photo.src, shape: SHAPES[(column + row) % SHAPES.length] }
+      return {
+        key: `${column}-${row}`,
+        src: photo.src,
+        position: photo.position,
+        shape: SHAPES[(column + row) % SHAPES.length],
+      }
     }),
   )
 })
@@ -83,6 +89,7 @@ const backdrop = computed(() => {
               decoding="async"
               class="block w-full rounded-[18px] bg-white/10 object-cover"
               :class="tile.shape"
+              :style="tile.position ? { objectPosition: tile.position } : undefined"
             />
           </div>
         </div>
@@ -153,6 +160,7 @@ const backdrop = computed(() => {
                 :alt="creator.cover.alt"
                 loading="lazy"
                 class="block aspect-[4/5] w-full rounded-tile bg-tile object-cover transition-transform duration-300 group-hover:scale-[1.015] motion-reduce:transition-none"
+                :style="creator.cover.position ? { objectPosition: creator.cover.position } : undefined"
               />
               <img
                 :src="creator.avatar"

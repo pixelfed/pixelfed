@@ -8,6 +8,7 @@ use App\Models\Profile;
 use App\Models\StarterKit;
 use App\Models\StarterKitItem;
 use App\Models\Status;
+use App\Services\Media\FocalPoint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Cache;
@@ -485,7 +486,7 @@ class StarterKitService
     }
 
     /**
-     * @return list<array{status_id: string, type: string|null, url: string|null, preview_url: string|null, blurhash: string|null, sensitive: bool}>
+     * @return list<array{status_id: string, type: string|null, url: string|null, preview_url: string|null, blurhash: string|null, focus: array{x: float, y: float}|null, sensitive: bool}>
      */
     public static function previews(int $profileId, int $count = 3): array
     {
@@ -515,6 +516,7 @@ class StarterKitService
                     'url' => $media['url'] ?? null,
                     'preview_url' => $media['preview_url'] ?? null,
                     'blurhash' => $media['blurhash'] ?? null,
+                    'focus' => FocalPoint::fromPayload($media),
                     'sensitive' => ! empty($status['sensitive']),
                 ];
 

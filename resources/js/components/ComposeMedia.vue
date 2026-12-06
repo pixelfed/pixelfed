@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import FocusPreviews from '@/components/FocusPreviews.vue'
+import FocusStage from '@/components/FocusStage.vue'
 import PhotoEditor from '@/components/PhotoEditor.vue'
 import VideoEditor from '@/components/VideoEditor.vue'
 import { useCompose, type ComposeItem } from '@/composables/useCompose'
+import { fromPoint, pointPosition, toPoint, type FocusPoint } from '@/lib/focus'
 import type { PhotoEdits } from '@/lib/photoEdits'
 import { defaultEdits, formatBytes, formatClock, resolutionLabel, type VideoEdits } from '@/lib/videoTools'
+import type { MediaFocus } from '@/types/pixelfed'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     limit: number
     accept: string[]
@@ -26,6 +30,7 @@ const input = ref<HTMLInputElement | null>(null)
 const preview = ref<HTMLVideoElement | null>(null)
 const playing = ref(false)
 const editing = ref<string | null>(null)
+const focusing = ref<string | null>(null)
 const {
   items,
   selected,
@@ -36,9 +41,25 @@ const {
   retry,
   applyVideoEdits,
   applyPhotoEdits,
+  setPhotoFocus,
   photoExif,
   uploadRules,
 } = useCompose()
+
+const focusItem = computed(() =>
+  selected.value && selected.value.key === focusing.value && selected.value.photo ? selected.value : null,
+)
+const focusPoint = computed(() => toPoint(focusItem.value?.photo?.focus))
+
+watch(selectedKey, () => {
+  focusing.value = null
+})
+
+watch(sharing, (value) => {
+  if (value) {
+    focusing.value = null
+  }
+})
 
 const editingItem = computed(() => items.value.find((item) => item.key === editing.value) ?? null)
 const editorProps = computed(() => {
@@ -70,6 +91,7 @@ const photoProps = computed(() => {
     edits: item.photo.edits,
     rules: uploadRules(),
     exif: () => photoExif(key),
+    focus: item.photo.focus,
   }
 })
 
@@ -79,6 +101,33 @@ function canEdit(item: ComposeItem): boolean {
 
 function canEditPhoto(item: ComposeItem): boolean {
   return !!item.photo && !sharing.value && item.state !== 'uploading'
+}
+
+function canFocus(item: ComposeItem): boolean {
+  return !!item.photo && !sharing.value && item.state !== 'error'
+}
+
+function photoPosition(item: ComposeItem): { objectPosition: string } | undefined {
+  const position = pointPosition(toPoint(item.photo?.focus))
+  return position ? { objectPosition: position } : undefined
+}
+
+function moveFocus(point: FocusPoint) {
+  if (focusItem.value) {
+    setPhotoFocus(focusItem.value.key, fromPoint(point))
+  }
+}
+
+function centerFocus() {
+  if (focusItem.value) {
+    setPhotoFocus(focusItem.value.key, null)
+  }
+}
+
+function applyFocus(focus: MediaFocus | null) {
+  if (editing.value) {
+    setPhotoFocus(editing.value, focus)
+  }
 }
 
 function applyPhoto(edits: PhotoEdits | null, file: File | null) {
@@ -164,7 +213,21 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
           </span>
         </button>
       </template>
-      <img v-else :src="selected.previewUrl" :alt="selected.alt" class="absolute inset-0 size-full object-cover" />
+      <FocusStage
+        v-else-if="focusItem"
+        :src="focusItem.previewUrl"
+        :alt="focusItem.alt"
+        :frame="props.variant === 'dock' ? 4 / 5 : 1"
+        :model-value="focusPoint"
+        @update:model-value="moveFocus"
+      />
+      <img
+        v-else
+        :src="selected.previewUrl"
+        :alt="selected.alt"
+        class="absolute inset-0 size-full object-cover"
+        :style="photoPosition(selected)"
+      />
 
       <div
         v-if="selected.state === 'checking'"
@@ -278,17 +341,56 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         Edit video
       </button>
 
-      <button
-        v-if="selected.kind === 'image' && canEditPhoto(selected)"
-        type="button"
-        class="absolute top-4 left-4 inline-flex h-9 items-center gap-[7px] rounded-full bg-black/60 px-3.5 text-[14px] font-semibold text-white hover:bg-black/75"
-        @click="editing = selected.key"
+      <template v-if="focusItem">
+        <button
+          type="button"
+          data-focus-done
+          class="absolute top-4 left-4 inline-flex h-9 items-center gap-[7px] rounded-full bg-white px-3.5 text-[14px] font-semibold text-black shadow-[0_1px_4px_rgba(0,0,0,.18)]"
+          @click="focusing = null"
+        >
+          <AppIcon name="locate-outline" :size="16" />
+          Done
+        </button>
+        <button
+          v-if="focusItem.photo?.focus"
+          type="button"
+          data-focus-center
+          class="absolute top-4 right-4 inline-flex h-9 items-center gap-[7px] rounded-full bg-black/60 px-3.5 text-[14px] font-semibold text-white hover:bg-black/75"
+          @click="centerFocus"
+        >
+          <AppIcon name="refresh-outline" :size="16" />
+          Center
+        </button>
+      </template>
+
+      <div
+        v-else-if="selected.kind === 'image' && (canEditPhoto(selected) || canFocus(selected))"
+        class="absolute top-4 left-4 flex gap-2"
       >
-        <AppIcon name="options-outline" :size="16" />
-        Edit
-      </button>
+        <button
+          v-if="canEditPhoto(selected)"
+          type="button"
+          class="inline-flex h-9 items-center gap-[7px] rounded-full bg-black/60 px-3.5 text-[14px] font-semibold text-white hover:bg-black/75"
+          @click="editing = selected.key"
+        >
+          <AppIcon name="options-outline" :size="16" />
+          Edit
+        </button>
+        <button
+          v-if="canFocus(selected)"
+          type="button"
+          data-focus-open
+          :aria-pressed="!!selected.photo?.focus"
+          class="inline-flex h-9 items-center gap-[7px] rounded-full bg-black/60 px-3.5 text-[14px] font-semibold text-white hover:bg-black/75"
+          @click="focusing = selected.key"
+        >
+          <AppIcon name="locate-outline" :size="16" />
+          Focus
+        </button>
+      </div>
 
       <button
+        v-if="!focusItem"
         type="button"
         aria-label="Remove this file"
         class="absolute top-4 right-4 size-touch"
@@ -298,7 +400,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         <AppIcon name="trash-outline" :size="20" />
       </button>
 
-      <div class="pointer-events-none absolute bottom-5 left-5 flex flex-wrap items-center gap-2">
+      <div v-if="!focusItem" class="pointer-events-none absolute bottom-5 left-5 flex flex-wrap items-center gap-2">
         <span v-if="items.length > 1" class="h-8 px-3 text-small font-semibold" :class="overlay">
           {{ selectedIndex + 1 }} / {{ items.length }}
         </span>
@@ -349,6 +451,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
           alt=""
           class="block size-16 bg-tile object-cover"
           :class="variant === 'dock' ? 'rounded-sm' : 'rounded-lg'"
+          :style="photoPosition(item)"
         />
         <span
           v-if="item.kind === 'video' && item.video?.info"
@@ -404,9 +507,16 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
       </template>
 
       <span class="ml-1 text-caption text-mute">{{ items.length }} of {{ limit }}</span>
+      <FocusPreviews v-if="focusItem" :src="focusItem.previewUrl" :point="focusPoint" size="sm" class="ml-auto" />
     </div>
 
     <VideoEditor v-if="editorProps" v-bind="editorProps" @close="editing = null" @apply="applyEdits" />
-    <PhotoEditor v-if="photoProps" v-bind="photoProps" @close="editing = null" @apply="applyPhoto" />
+    <PhotoEditor
+      v-if="photoProps"
+      v-bind="photoProps"
+      @close="editing = null"
+      @apply="applyPhoto"
+      @focus="applyFocus"
+    />
   </div>
 </template>

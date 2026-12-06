@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import PostLink from '@/components/PostLink.vue'
+import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DiscoverHideKind, Status } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
 import { isVideo } from '@/utils/media'
@@ -34,7 +35,7 @@ const MOVE_SLOP = 10
 
 const menu = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const media = computed(() => props.status.media_attachments?.[0])
-const src = computed(() => media.value?.preview_url || media.value?.url || '')
+const src = computed(() => cropSrc(media.value))
 const album = computed(() => (props.status.media_attachments?.length ?? 0) > 1)
 const video = computed(() => isVideo(media.value))
 const acct = computed(() => props.status.account.acct)
@@ -136,6 +137,7 @@ onBeforeUnmount(() => clearTimeout(timer))
           loading="lazy"
           draggable="false"
           class="absolute inset-0 size-full object-cover"
+          :style="cropStyle(media)"
         />
         <span v-if="album || video" class="absolute top-2.5 left-2.5 text-white drop-shadow">
           <AppIcon :name="video ? 'play' : 'albums-outline'" :size="20" />

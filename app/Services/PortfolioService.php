@@ -8,6 +8,7 @@ use App\Models\PortfolioItem;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Media\FocalPoint;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -427,6 +428,7 @@ class PortfolioService
                         'url' => $first['url'],
                         'preview_url' => $first['preview_url'],
                         'blurhash' => $first['blurhash'],
+                        'focus' => $first['focus'] ?? null,
                     ] : null,
                 ];
 
@@ -494,6 +496,7 @@ class PortfolioService
             'status_id' => (string) $status['id'],
             'url' => $media['url'],
             'blurhash' => $media['blurhash'] ?? null,
+            'focus' => FocalPoint::fromPayload($media),
         ] : null;
     }
 
@@ -619,6 +622,7 @@ class PortfolioService
                 'url' => $item['url'],
                 'preview_url' => $item['preview_url'] ?? $item['url'],
                 'blurhash' => $item['blurhash'] ?? null,
+                'focus' => FocalPoint::fromPayload($item),
                 'width' => $item['meta']['original']['width'] ?? null,
                 'height' => $item['meta']['original']['height'] ?? null,
                 'description' => self::plain($item['description'] ?? '') ?: null,

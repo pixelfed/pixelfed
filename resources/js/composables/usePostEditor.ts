@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/vue-query'
 import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { keys } from '@/api/keys'
-import { updateMediaDescription } from '@/api/media'
+import { updateMedia } from '@/api/media'
 import { fetchStatus, fetchStatusHistory, updateStatus } from '@/api/statuses'
 import { createCameraEditor } from '@/composables/useCameraEditor'
 import { patchStatus } from '@/composables/useStatusActions'
+import { focusParam, mediaFocus, sameFocus } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
 import type { Paginated } from '@/lib/pagination'
-import type { Place, Status } from '@/types/pixelfed'
+import type { MediaFocus, Place, Status } from '@/types/pixelfed'
 import { isVideo } from '@/utils/media'
 import { decodeEntities } from '@/utils/statuses'
 
@@ -18,6 +19,8 @@ export interface EditableMedia {
   previewUrl: string
   description: string
   original: string
+  focus?: MediaFocus | null
+  originalFocus?: MediaFocus | null
 }
 
 export interface RemovedMedia {
@@ -82,6 +85,7 @@ function applyEdit(queryClient: QueryClient, updated: Status) {
 function toEditable(status: Status): EditableMedia[] {
   return (status.media_attachments ?? []).map((media) => {
     const description = decodeEntities(media.description)
+    const focus = mediaFocus(media)
     return {
       id: media.id,
       kind: isVideo(media) ? 'video' : 'image',
@@ -89,6 +93,8 @@ function toEditable(status: Status): EditableMedia[] {
       previewUrl: media.preview_url || media.url,
       description,
       original: description,
+      focus,
+      originalFocus: focus,
     }
   })
 }
@@ -117,7 +123,7 @@ export function usePostEditor(source: Status) {
       sensitive: sensitive.value,
       spoiler: sensitive.value ? spoiler.value.trim() : '',
       place: place.value ? String(place.value.id) : null,
-      media: media.value.map((item) => [item.id, item.description.trim()]),
+      media: media.value.map((item) => [item.id, item.description.trim(), focusParam(item.focus)]),
     }),
   )
 
@@ -204,9 +210,17 @@ export function usePostEditor(source: Status) {
 
   const save = useMutation({
     mutationFn: async () => {
-      const changed = media.value.filter((item) => item.description.trim() !== item.original.trim())
-      for (const item of changed) {
-        await updateMediaDescription(item.id, item.description.trim())
+      for (const item of media.value) {
+        const fields: { description?: string; focus?: string } = {}
+        if (item.description.trim() !== item.original.trim()) {
+          fields.description = item.description.trim()
+        }
+        if (!sameFocus(item.focus, item.originalFocus)) {
+          fields.focus = focusParam(item.focus)
+        }
+        if (Object.keys(fields).length) {
+          await updateMedia(item.id, fields)
+        }
       }
 
       if (cameraReady.value) {
