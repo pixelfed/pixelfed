@@ -462,6 +462,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::prefix('media')->middleware($middleware)->group(function () {
             Route::get('camera', [MediaCameraController::class, 'index']);
             Route::put('camera', [MediaCameraController::class, 'visibility'])->middleware('throttle:120,10');
+            Route::post('camera/read', [MediaCameraController::class, 'read'])->middleware('throttle:120,10');
             Route::put('{id}/camera', [MediaCameraController::class, 'update'])->whereNumber('id')->middleware('throttle:120,10');
         });
 

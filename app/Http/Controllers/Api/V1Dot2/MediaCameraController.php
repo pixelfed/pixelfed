@@ -7,6 +7,7 @@ use App\Models\Media;
 use App\Models\User;
 use App\Services\CameraService;
 use App\Services\Media\CameraDetails;
+use App\Services\Media\ExifReader;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 class MediaCameraController extends Controller
 {
+    public const int MAX_READ_BLOCK = 16384;
+
     public function index(Request $request): JsonResponse
     {
         $user = $this->authorizeRequest($request, 'read');
@@ -54,6 +57,26 @@ class MediaCameraController extends Controller
         $media->pluck('status_id')->filter()->unique()->each(fn ($id) => CameraService::forget($id));
 
         return $this->json(['data' => $media->map(fn (Media $item) => $this->format($item))->values()]);
+    }
+
+    public function read(Request $request): JsonResponse
+    {
+        $this->authorizeRequest($request, 'read');
+        $this->ensureEnabled();
+
+        $this->validate($request, [
+            'exif' => 'required|array|min:1|max:20',
+            'exif.*' => 'nullable|string|max:'.self::MAX_READ_BLOCK,
+        ]);
+
+        $data = array_map(function (mixed $block): ?array {
+            $bytes = is_string($block) ? base64_decode($block, true) : false;
+            $exif = $bytes === false || $bytes === '' ? null : ExifReader::parseBlock($bytes);
+
+            return $exif === null ? null : CameraDetails::fromExif($exif);
+        }, array_values((array) $request->input('exif')));
+
+        return $this->json(['data' => $data]);
     }
 
     public function update(Request $request, string $id): JsonResponse

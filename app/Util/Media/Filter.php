@@ -13,7 +13,7 @@ class Filter
         'Borough' => 'filter-brooklyn',
         'Farms' => 'filter-charmes',
         'Hairsadone' => 'filter-clarendon',
-        'Cleana ' => 'filter-crema',
+        'Cleana' => 'filter-crema',
         'Catpatch' => 'filter-dogpatch',
         'Earlyworm' => 'filter-earlybird',
         'Plaid' => 'filter-gingham',
