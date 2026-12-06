@@ -29,6 +29,7 @@ const CLICK_WINDOW = 1000
 const HERO_WAIT = 200
 const DECODE_WAIT = 150
 const ROUTE_TIMEOUT = 1500
+const START_TIMEOUT = 800
 
 let lastClick: Click | null = null
 let cleanupActive: (() => void) | null = null
@@ -400,15 +401,30 @@ export function installViewTransitions(router: Router) {
     const current = historyPosition()
     const back = current !== null && position !== null && current < position
     return new Promise<boolean>((resolve) => {
-      void transition(
-        () =>
-          new Promise<void>((done) => {
-            finish = done
-            resolve(true)
-            window.setTimeout(done, ROUTE_TIMEOUT)
-          }),
-        hint ?? { kind: back ? 'back' : 'page', heroes: back ? 'return' : 'click' },
-      )
+      let late = false
+      const fallback = window.setTimeout(() => {
+        late = true
+        resolve(true)
+      }, START_TIMEOUT)
+      try {
+        void transition(
+          () =>
+            new Promise<void>((done) => {
+              window.clearTimeout(fallback)
+              if (late) {
+                done()
+                return
+              }
+              finish = done
+              resolve(true)
+              window.setTimeout(done, ROUTE_TIMEOUT)
+            }),
+          hint ?? { kind: back ? 'back' : 'page', heroes: back ? 'return' : 'click' },
+        )
+      } catch {
+        window.clearTimeout(fallback)
+        resolve(true)
+      }
     })
   })
 

@@ -5,6 +5,7 @@ import { keys } from './api/keys'
 import { initLayout } from './composables/useLayout'
 import { initMotion } from './composables/useMotion'
 import { initTheme } from './composables/useTheme'
+import { watchAppUpdates } from './lib/appUpdate'
 import { redirectToLogin, redirectToSudo } from './lib/auth'
 import { setSudoHandler, setUnauthorizedHandler } from './lib/http'
 import { queryClient } from './lib/queryClient'
@@ -14,6 +15,7 @@ import { router } from './router'
 initTheme()
 initLayout()
 initMotion()
+watchAppUpdates(router)
 installViewTransitions(router)
 
 setUnauthorizedHandler(() => {
