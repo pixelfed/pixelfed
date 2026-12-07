@@ -140,6 +140,7 @@ const fileLine = computed(() => {
   const parts = [
     file.size ? emojiBytes(file.size) : null,
     file.width && file.height ? `${file.width} × ${file.height}` : null,
+    file.type === 'JPG' ? 'JPEG' : file.type === 'WEBP' ? 'WebP' : file.type,
   ]
   return {
     where: file.cloud ? 'On cloud' : 'On this server',

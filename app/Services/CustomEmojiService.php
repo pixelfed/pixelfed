@@ -163,7 +163,7 @@ class CustomEmojiService
                 return;
             }
 
-            $file = CustomEmojiStorageService::prepare($body, $shrink);
+            $file = CustomEmojiStorageService::prepare($body, $shrink, null, true);
 
             if (! is_array($file) || strlen($file['bytes']) > $limit) {
                 return;
@@ -255,7 +255,7 @@ class CustomEmojiService
             return 'failed';
         }
 
-        $file = CustomEmojiStorageService::prepare($body, $shrink);
+        $file = CustomEmojiStorageService::prepare($body, $shrink, null, $emoji->uri !== null || CustomEmojiStorageService::webpLocal());
 
         if (! is_array($file) || ! CustomEmojiStorageService::store($emoji, $file)) {
             return 'failed';

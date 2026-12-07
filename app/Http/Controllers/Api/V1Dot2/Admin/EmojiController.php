@@ -374,6 +374,7 @@ class EmojiController extends AdminApiController
             'shrink' => 'required|boolean',
             'shrink_remote' => 'required|boolean',
             'shrink_size' => ['required', 'integer', Rule::in(CustomEmojiStorageService::SHRINK_SIZES)],
+            'webp_local' => 'sometimes|boolean',
         ]);
 
         $before = CustomEmojiStorageService::settings();
@@ -383,9 +384,13 @@ class EmojiController extends AdminApiController
         ConfigCacheService::put('federation.custom_emoji.shrink_remote', $data['shrink_remote'] ? '1' : '0');
         ConfigCacheService::put('federation.custom_emoji.shrink_size', (string) $data['shrink_size']);
 
+        if (array_key_exists('webp_local', $data)) {
+            ConfigCacheService::put('federation.custom_emoji.webp_local', $data['webp_local'] ? '1' : '0');
+        }
+
         $after = CustomEmojiStorageService::settings();
         $changed = array_filter(
-            ['limit', 'shrink', 'shrink_remote', 'shrink_size'],
+            ['limit', 'shrink', 'shrink_remote', 'shrink_size', 'webp_local'],
             fn (string $key) => $before[$key] !== $after[$key]
         );
 
@@ -403,17 +408,22 @@ class EmojiController extends AdminApiController
         $data = $request->validate([
             'action' => ['required', Rule::in(CustomEmojiMaintenanceService::ACTIONS)],
             'to' => ['required_if:action,move', Rule::in(['cloud', 'local'])],
-            'scope' => ['sometimes', Rule::in(['local', 'all'])],
+            'scope' => ['sometimes', Rule::in(['local', 'all', 'remote'])],
             'domains' => 'required_if:action,remove|array|max:200',
             'domains.*' => 'string|max:253',
         ]);
+
+        if ($data['action'] === 'webp' && ! in_array($data['scope'] ?? 'remote', ['remote', 'all'], true)) {
+            return $this->json(['message' => 'Pick emoji from other servers or everything.', 'errors' => ['scope' => ['Pick emoji from other servers or everything.']]], 422);
+        }
 
         if (CustomEmojiMaintenanceService::busy()) {
             return $this->json(['message' => 'Another storage job is still running. Try again when it finishes.'], 409);
         }
 
         $params = match ($data['action']) {
-            'move' => ['to' => $data['to'], 'scope' => $data['scope'] ?? 'local'],
+            'move' => ['to' => $data['to'], 'scope' => in_array($data['scope'] ?? 'local', ['local', 'all'], true) ? ($data['scope'] ?? 'local') : 'local'],
+            'webp' => ['scope' => $data['scope'] ?? 'remote'],
             'remove' => ['domains' => array_values(array_unique(array_filter(array_map(
                 fn ($domain) => is_string($domain) ? $this->cleanDomain($domain) : null,
                 $data['domains'] ?? []
@@ -461,6 +471,7 @@ class EmojiController extends AdminApiController
                 'total' => (int) $run['total'],
                 'done' => (int) $run['done'],
                 'failed' => (int) $run['failed'],
+                'kept' => (int) ($run['kept'] ?? 0),
                 'failed_names' => $run['failed_names'],
                 'started_at' => $run['started_at'],
                 'finished_at' => $run['finished_at'],
@@ -500,6 +511,7 @@ class EmojiController extends AdminApiController
                 'width' => $emoji->width,
                 'height' => $emoji->height,
                 'original_size' => $emoji->original_size,
+                'type' => strtoupper((string) pathinfo((string) $emoji->media_path, PATHINFO_EXTENSION)) ?: null,
                 'shared_with' => array_values(array_filter(
                     $key ? ($shared[$key] ?? []) : [],
                     fn (string $name) => $name !== $emoji->shortcode
@@ -554,7 +566,7 @@ class EmojiController extends AdminApiController
             return 'This image is '.$this->bytes(strlen($body)).'. Keep the original only up to '.$this->bytes($ceiling).', or shrink it.';
         }
 
-        $file = CustomEmojiStorageService::prepare($body, $shrink);
+        $file = CustomEmojiStorageService::prepare($body, $shrink, null, $shrink && CustomEmojiStorageService::webpLocal());
 
         if (is_array($file) && strlen($file['bytes']) > $ceiling) {
             return 'Still '.$this->bytes(strlen($file['bytes'])).' after shrinking, over the '.$this->bytes($ceiling).' most this server keeps.';

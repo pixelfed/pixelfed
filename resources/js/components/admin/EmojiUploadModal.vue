@@ -61,7 +61,7 @@ const choices = computed(() => [
   {
     key: true,
     label: 'Shrink it',
-    hint: `Fits in ${props.limits.shrink_size} × ${props.limits.shrink_size}, recompressed. Usually 10 to 40 KB.`,
+    hint: `Fits in ${props.limits.shrink_size} × ${props.limits.shrink_size}, ${props.limits.webp_local ? 'saved as WebP' : 'recompressed'}. Usually 10 to 40 KB.`,
     disabled: false,
   },
   { key: false, label: 'Keep the original', hint: keepHint.value, disabled: overCeiling.value },

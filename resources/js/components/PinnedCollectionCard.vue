@@ -68,8 +68,8 @@ function cellHidden(thumb: CollectionThumbnail): boolean {
   <span
     v-else
     data-pinned-card
-    class="flex flex-col gap-2 text-left"
-    :class="kind === 'circle' ? 'items-center text-center' : ''"
+    class="flex flex-col gap-2"
+    :class="kind === 'circle' ? 'items-center text-center' : 'text-left'"
     :style="{ width: px(kind === 'circle' ? size + 12 : size) }"
   >
     <span v-if="kind === 'circle'" class="rounded-full p-[3px] shadow-[inset_0_0_0_2px_var(--color-line)]">

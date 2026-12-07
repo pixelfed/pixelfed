@@ -880,6 +880,7 @@ export interface EmojiFile {
   width: number | null
   height: number | null
   original_size: number | null
+  type: string | null
   shared_with: string[]
 }
 
@@ -892,9 +893,10 @@ export interface EmojiLimits {
   shrink_remote: boolean
   shrink_size: number
   sizes: number[]
+  webp_local: boolean
 }
 
-export type EmojiStorageAction = 'scan' | 'move' | 'merge' | 'clear' | 'remove'
+export type EmojiStorageAction = 'scan' | 'move' | 'merge' | 'clear' | 'remove' | 'webp'
 
 export interface EmojiStorageSide {
   files: number
@@ -910,11 +912,12 @@ export interface EmojiStorageServer {
 
 export interface EmojiStorageRun {
   action: EmojiStorageAction
-  params: { to?: 'cloud' | 'local'; scope?: 'local' | 'all'; domains?: string[] }
+  params: { to?: 'cloud' | 'local'; scope?: 'local' | 'all' | 'remote'; domains?: string[] }
   state: 'running' | 'done' | 'failed'
   total: number
   done: number
   failed: number
+  kept: number
   failed_names: string[]
   started_at: string
   finished_at: string | null
@@ -930,6 +933,7 @@ export interface EmojiStorage {
     cloud: EmojiStorageSide
     unscanned: number
     duplicates: { groups: number; files: number; bytes: number }
+    not_webp: { remote: number; all: number }
     remote: { emoji: number; servers: number; list: EmojiStorageServer[] }
   }
   run: EmojiStorageRun | null

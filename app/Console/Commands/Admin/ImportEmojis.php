@@ -77,7 +77,8 @@ class ImportEmojis extends Command
                 continue;
             }
 
-            $file = CustomEmojiStorageService::prepare((string) file_get_contents($entry->getPathname()), CustomEmojiStorageService::shrinkUploads());
+            $shrink = CustomEmojiStorageService::shrinkUploads();
+            $file = CustomEmojiStorageService::prepare((string) file_get_contents($entry->getPathname()), $shrink, null, $shrink && CustomEmojiStorageService::webpLocal());
 
             if (! is_array($file)) {
                 $failed++;

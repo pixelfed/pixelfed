@@ -13,7 +13,7 @@ use Throwable;
 
 class CustomEmojiMaintenanceService
 {
-    public const ACTIONS = ['scan', 'move', 'merge', 'clear', 'remove'];
+    public const ACTIONS = ['scan', 'move', 'merge', 'clear', 'remove', 'webp'];
 
     public const RUN_KEY = 'pf:admin:emoji:storage-run';
 
@@ -47,7 +47,13 @@ class CustomEmojiMaintenanceService
                     $here = $row->uri === null;
 
                     if (! isset($locations[$key])) {
-                        $locations[$key] = ['cloud' => $disk !== $localDisk, 'size' => (int) $row->size, 'here' => $here, 'emoji' => 0];
+                        $locations[$key] = [
+                            'cloud' => $disk !== $localDisk,
+                            'size' => (int) $row->size,
+                            'here' => $here,
+                            'emoji' => 0,
+                            'webp' => CustomEmojiStorageService::isWebp($row->media_path),
+                        ];
                     }
 
                     $locations[$key]['emoji']++;
@@ -87,6 +93,7 @@ class CustomEmojiMaintenanceService
             }
 
             usort($servers, fn ($a, $b) => [$b['emoji'], $a['domain']] <=> [$a['emoji'], $b['domain']]);
+            $other = array_filter($locations, fn ($l) => ! $l['webp']);
 
             return [
                 'emoji' => $emoji,
@@ -96,6 +103,10 @@ class CustomEmojiMaintenanceService
                 'cloud' => $side(true),
                 'unscanned' => $unscanned,
                 'duplicates' => ['groups' => $groups, 'files' => $extra, 'bytes' => $freed],
+                'not_webp' => [
+                    'remote' => count(array_filter($other, fn ($l) => ! $l['here'])),
+                    'all' => count($other),
+                ],
                 'remote' => [
                     'emoji' => array_sum(array_column($servers, 'emoji')),
                     'servers' => count($servers),
@@ -140,6 +151,7 @@ class CustomEmojiMaintenanceService
             'total' => self::total($action, $params),
             'done' => 0,
             'failed' => 0,
+            'kept' => 0,
             'failed_names' => [],
             'cursor' => null,
             'started_at' => now()->toJSON(),
@@ -187,6 +199,7 @@ class CustomEmojiMaintenanceService
             'move' => self::moveStep($run),
             'merge' => self::mergeStep($run),
             'clear', 'remove' => self::clearStep($run),
+            'webp' => self::webpStep($run),
             default => false,
         };
 
@@ -197,7 +210,7 @@ class CustomEmojiMaintenanceService
             $run['finished_at'] = now()->toJSON();
             $run['total'] = max((int) $run['total'], (int) $run['done'] + (int) $run['failed']);
 
-            if (in_array($run['action'], ['move', 'merge', 'clear', 'remove'], true)) {
+            if (in_array($run['action'], ['move', 'merge', 'clear', 'remove', 'webp'], true)) {
                 $run['delete_at'] = now()->addHours(CustomEmojiStorageService::GRACE_HOURS)->toJSON();
             }
         }
@@ -232,6 +245,7 @@ class CustomEmojiMaintenanceService
             'merge' => (int) self::summary()['duplicates']['groups'],
             'clear' => CustomEmoji::query()->whereNotNull('uri')->count(),
             'remove' => CustomEmoji::query()->whereNotNull('uri')->whereIn('domain', (array) ($params['domains'] ?? []))->count(),
+            'webp' => self::webpQuery($params)->count(),
             default => 0,
         };
     }
@@ -450,6 +464,64 @@ class CustomEmojiMaintenanceService
             CustomEmoji::forget((string) $row->shortcode, $row->domain);
             $row->delete();
             CustomEmojiStorageService::deleteLater($disk, $path);
+            $run['done']++;
+        }
+
+        return $rows->count() === self::BATCH;
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     * @return Builder<CustomEmoji>
+     */
+    protected static function webpQuery(array $params): Builder
+    {
+        $query = CustomEmoji::query()->whereNotNull('media_path')->where('media_path', 'not like', '%.webp');
+
+        if (($params['scope'] ?? 'remote') !== 'all') {
+            $query->whereNotNull('uri');
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param  array<string, mixed>  $run
+     */
+    protected static function webpStep(array &$run): bool
+    {
+        $query = self::webpQuery((array) $run['params']);
+
+        if ($run['cursor']) {
+            $query->where('id', '>', (int) $run['cursor']);
+        }
+
+        /** @var EloquentCollection<int, CustomEmoji> $rows */
+        $rows = $query->orderBy('id')->limit(self::BATCH)->get();
+
+        foreach ($rows as $row) {
+            $run['cursor'] = $row->id;
+            $bytes = CustomEmojiStorageService::read($row->disk, $row->media_path);
+            $file = $bytes ? CustomEmojiStorageService::prepare($bytes, false, null, true) : null;
+
+            if (! is_array($file)) {
+                self::failed($run, $row);
+
+                continue;
+            }
+
+            if ($file['mime'] === 'image/webp') {
+                $file['original_size'] = $row->original_size ?? $file['original_size'];
+
+                if (! CustomEmojiStorageService::store($row, $file, CustomEmojiStorageService::diskName($row->disk))) {
+                    self::failed($run, $row);
+
+                    continue;
+                }
+            } else {
+                $run['kept'] = (int) ($run['kept'] ?? 0) + 1;
+            }
+
             $run['done']++;
         }
 

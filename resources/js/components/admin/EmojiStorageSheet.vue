@@ -23,7 +23,7 @@ const emit = defineEmits<{
   changed: []
 }>()
 
-type Confirm = 'move-cloud' | 'move-local' | 'merge' | 'clear' | 'remove'
+type Confirm = 'move-cloud' | 'move-local' | 'merge' | 'clear' | 'remove' | 'webp'
 
 const storage = useEmojiStorage(true)
 const run = useRunEmojiStorage()
@@ -31,12 +31,12 @@ const dismiss = useDismissEmojiStorage()
 const limits = useEmojiLimits()
 
 const confirm = ref<Confirm | null>(null)
-const scope = ref<'local' | 'all'>('local')
+const scope = ref<'local' | 'all' | 'remote'>('local')
 const domains = ref<string[]>([])
 const confirmError = ref('')
 const limitsError = ref('')
 const limitsSaved = ref(false)
-const form = ref({ limit: 0, shrink: true, shrink_remote: true, shrink_size: 128 })
+const form = ref({ limit: 0, shrink: true, shrink_remote: true, shrink_size: 128, webp_local: false })
 
 const data = computed(() => storage.data.value ?? null)
 const summary = computed(() => data.value?.summary ?? null)
@@ -54,7 +54,8 @@ const limitsDirty = computed(() => {
     (form.value.limit !== s.limit ||
       form.value.shrink !== s.shrink ||
       form.value.shrink_remote !== s.shrink_remote ||
-      form.value.shrink_size !== s.shrink_size)
+      form.value.shrink_size !== s.shrink_size ||
+      form.value.webp_local !== s.webp_local)
   )
 })
 
@@ -70,6 +71,7 @@ const ACTION_LABELS: Record<EmojiStorageAction, [string, string]> = {
   merge: ['Merging duplicates', 'Merged'],
   clear: ['Clearing emoji from other servers', 'Cleared'],
   remove: ['Removing emoji by server', 'Removed'],
+  webp: ['Converting to WebP', 'Converted'],
 }
 
 function jobTitle(value: EmojiStorageRun): string {
@@ -88,6 +90,12 @@ function jobTitle(value: EmojiStorageRun): string {
       : value.action === 'scan'
         ? pluralize(count, 'file', 'files')
         : pluralize(count, 'emoji', 'emoji')
+  if (value.action === 'webp') {
+    const converted = Math.max(0, count - value.kept)
+    return value.failed
+      ? `Converted ${formatCount(converted)} of ${formatCount(count + value.failed)}`
+      : `Converted ${pluralize(converted, 'file', 'files')} to WebP`
+  }
   const suffix = value.action === 'move' ? ` to ${where}` : ''
   return value.failed
     ? `${done} ${formatCount(count)} of ${formatCount(count + value.failed)}${suffix}`
@@ -98,25 +106,35 @@ function jobDetail(value: EmojiStorageRun): string {
   if (value.state === 'running') {
     return 'Runs in the background. You can close this.'
   }
+  const parts: string[] = []
   if (value.failed) {
     const names = value.failed_names.map((name) => `:${name}:`).join(', ')
-    return `${names || 'Some files'} could not be read. They stay where they are.`
+    parts.push(`${names || 'Some files'} could not be read. They stay where they are.`)
   }
-  if (value.delete_at) {
-    return `Old files are deleted ${formatDateTime(value.delete_at)}.`
+  if (value.action === 'webp' && value.kept) {
+    parts.push(`${pluralize(value.kept, 'file stays', 'files stay')} as is, WebP was not smaller.`)
   }
-  return ''
+  if (value.delete_at && !value.failed) {
+    parts.push(`Old files are deleted ${formatDateTime(value.delete_at)}.`)
+  }
+  return parts.join(' ')
 }
 
 function open(kind: Confirm) {
   confirmError.value = ''
-  scope.value = 'local'
+  scope.value = kind === 'webp' ? 'remote' : 'local'
   domains.value = kind === 'remove' && servers.value.length === 1 ? [servers.value[0].domain] : []
   confirm.value = kind
 }
 
 const moveOptions = computed(() => {
   const s = summary.value
+  if (s && confirm.value === 'webp') {
+    return [
+      { key: 'remote' as const, label: 'Emoji from other servers', count: s.not_webp.remote },
+      { key: 'all' as const, label: 'Everything, with emoji made here', count: s.not_webp.all },
+    ]
+  }
   if (!s || (confirm.value !== 'move-cloud' && confirm.value !== 'move-local')) {
     return []
   }
@@ -161,6 +179,19 @@ const confirmCopy = computed(() => {
         disabled: s.remote.emoji === 0,
         danger: true,
       }
+    case 'webp': {
+      const files = scope.value === 'all' ? s.not_webp.all : s.not_webp.remote
+      return {
+        title: 'Convert to WebP',
+        body:
+          scope.value === 'all'
+            ? 'Emoji made here are sent to other servers too. A few servers may show WebP emoji as :shortcode: text.'
+            : 'Emoji from other servers are only shown here, so converting them is safe.',
+        label: `Convert ${pluralize(files, 'file', 'files')}`,
+        disabled: files === 0,
+        danger: false,
+      }
+    }
     default: {
       const count = servers.value.filter((item) => domains.value.includes(item.domain)).reduce((t, i) => t + i.emoji, 0)
       return {
@@ -189,7 +220,9 @@ function confirmRun() {
         }
       : kind === 'remove'
         ? { action: 'remove' as const, domains: domains.value }
-        : { action: kind }
+        : kind === 'webp'
+          ? { action: 'webp' as const, scope: scope.value }
+          : { action: kind }
   run.mutate(input, {
     onSuccess: () => {
       confirm.value = null
@@ -238,6 +271,7 @@ watch(
         shrink: value.shrink,
         shrink_remote: value.shrink_remote,
         shrink_size: value.shrink_size,
+        webp_local: value.webp_local,
       }
     }
   },
@@ -446,7 +480,13 @@ const danger = `${small} border-[1.5px] border-like text-like`
             <AdminSwitchRow
               v-model="form.shrink_remote"
               label="Shrink emoji from other servers"
-              hint="When off, ones over the limit are skipped and show as :shortcode: text."
+              hint="When off, ones over the limit are skipped and show as :shortcode: text. They are always saved as WebP."
+              :disabled="!canEdit"
+            />
+            <AdminSwitchRow
+              v-model="form.webp_local"
+              label="Save emoji made here as WebP"
+              hint="Smaller files when shrinking uploads and copies. A few servers may show them as :shortcode: text."
               :disabled="!canEdit"
             />
             <p v-if="!canEdit" class="border-t border-line pt-3 text-small text-mute">
@@ -529,6 +569,21 @@ const danger = `${small} border-[1.5px] border-like text-like`
             </span>
             <button type="button" :class="outline" :disabled="!servers.length || running" @click="open('remove')">
               Choose
+            </button>
+          </div>
+          <div :class="row">
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="font-semibold">Convert to WebP</span>
+              <span class="text-small text-mute">
+                {{
+                  summary.not_webp.all
+                    ? `${pluralize(summary.not_webp.all, 'file is', 'files are')} PNG, GIF or JPEG, ${formatCount(summary.not_webp.remote)} from other servers.`
+                    : 'Every file is WebP.'
+                }}
+              </span>
+            </span>
+            <button type="button" :class="outline" :disabled="!summary.not_webp.all || running" @click="open('webp')">
+              Convert
             </button>
           </div>
         </section>

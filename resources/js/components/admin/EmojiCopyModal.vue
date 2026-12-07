@@ -171,7 +171,7 @@ function submit() {
           label="Shrink them"
           :hint="
             shrink
-              ? `Resized to fit ${limits.shrink_size} × ${limits.shrink_size} and recompressed. Images over ${emojiBytes(limits.intake)} are skipped.`
+              ? `Resized to fit ${limits.shrink_size} × ${limits.shrink_size}${limits.webp_local ? ' and saved as WebP' : ' and recompressed'}. Images over ${emojiBytes(limits.intake)} are skipped.`
               : `Originals are kept, up to ${emojiBytes(limits.ceiling)} each.`
           "
         />

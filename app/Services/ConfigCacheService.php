@@ -204,6 +204,7 @@ class ConfigCacheService
                     'federation.custom_emoji.shrink',
                     'federation.custom_emoji.shrink_remote',
                     'federation.custom_emoji.shrink_size',
+                    'federation.custom_emoji.webp_local',
 
                     'pixelfed.optimize_image',
                     'pixelfed.optimize_video',

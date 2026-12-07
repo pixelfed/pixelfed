@@ -108,6 +108,7 @@ return [
         'shrink' => (bool) env('CUSTOM_EMOJI_SHRINK', true),
         'shrink_remote' => (bool) env('CUSTOM_EMOJI_SHRINK_REMOTE', true),
         'shrink_size' => (int) env('CUSTOM_EMOJI_SHRINK_SIZE', 128),
+        'webp_local' => (bool) env('CUSTOM_EMOJI_WEBP_LOCAL', false),
     ],
 
     'migration' => env('PF_ACCT_MIGRATION_ENABLED', true),

@@ -511,7 +511,7 @@ export function fetchEmojiStorage(): Promise<EmojiStorage> {
 }
 
 export function updateEmojiLimits(
-  input: Pick<EmojiLimits, 'limit' | 'shrink' | 'shrink_remote' | 'shrink_size'>,
+  input: Pick<EmojiLimits, 'limit' | 'shrink' | 'shrink_remote' | 'shrink_size' | 'webp_local'>,
 ): Promise<EmojiLimits> {
   return putJson<EmojiLimits>(`${BASE}/emoji/limits`, input)
 }
@@ -519,7 +519,7 @@ export function updateEmojiLimits(
 export function runEmojiStorage(input: {
   action: EmojiStorageAction
   to?: 'cloud' | 'local'
-  scope?: 'local' | 'all'
+  scope?: 'local' | 'all' | 'remote'
   domains?: string[]
 }): Promise<EmojiStorage> {
   return postJson<EmojiStorage>(`${BASE}/emoji/storage/run`, input)

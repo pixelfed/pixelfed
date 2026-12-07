@@ -8,6 +8,7 @@ use App\Util\Media\ImageDriverManager;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Drivers\Gd\Driver as GdDriver;
 use Intervention\Image\Encoders\GifEncoder;
 use Intervention\Image\Encoders\JpegEncoder;
 use Intervention\Image\Encoders\PngEncoder;
@@ -36,6 +37,8 @@ class CustomEmojiStorageService
     public const MAX_FRAMES = 300;
 
     public const MAX_PIXELS = 50000000;
+
+    public const WEBP_QUALITY = 90;
 
     public static function ceiling(): int
     {
@@ -79,6 +82,13 @@ class CustomEmojiStorageService
         return self::flag('federation.custom_emoji.shrink_remote');
     }
 
+    public static function webpLocal(): bool
+    {
+        $value = config_cache('federation.custom_emoji.webp_local');
+
+        return $value !== null && $value !== '' && filter_var($value, FILTER_VALIDATE_BOOLEAN);
+    }
+
     public static function shrinkSize(): int
     {
         $value = (int) config_cache('federation.custom_emoji.shrink_size');
@@ -87,7 +97,7 @@ class CustomEmojiStorageService
     }
 
     /**
-     * @return array{limit: int, ceiling: int, intake: int, limits: array<int, int>, shrink: bool, shrink_remote: bool, shrink_size: int, sizes: array<int, int>}
+     * @return array{limit: int, ceiling: int, intake: int, limits: array<int, int>, shrink: bool, shrink_remote: bool, shrink_size: int, sizes: array<int, int>, webp_local: bool}
      */
     public static function settings(): array
     {
@@ -100,6 +110,7 @@ class CustomEmojiStorageService
             'shrink_remote' => self::shrinkRemote(),
             'shrink_size' => self::shrinkSize(),
             'sizes' => self::SHRINK_SIZES,
+            'webp_local' => self::webpLocal(),
         ];
     }
 
@@ -198,7 +209,7 @@ class CustomEmojiStorageService
     /**
      * @return array{bytes: string, mime: string, ext: string, width: int, height: int, original_size: int|null, hash: string}|string
      */
-    public static function prepare(string $bytes, bool $shrink, ?int $size = null): array|string
+    public static function prepare(string $bytes, bool $shrink, ?int $size = null, bool $webp = false): array|string
     {
         if ($bytes === '') {
             return 'The image is empty.';
@@ -219,7 +230,9 @@ class CustomEmojiStorageService
         $width = (int) $info[0];
         $height = (int) $info[1];
 
-        if (! $shrink) {
+        $webp = $webp && $mime !== 'image/webp';
+
+        if (! $shrink && ! $webp) {
             return self::result($bytes, $mime, $width, $height, null);
         }
 
@@ -236,24 +249,28 @@ class CustomEmojiStorageService
                 return 'This animation has too many frames to shrink.';
             }
 
-            $image = $image->scaleDown($size, $size);
+            if ($shrink) {
+                $image = $image->scaleDown($size, $size);
+            }
+
+            $target = $webp && ! ($image->isAnimated() && $image->driver() instanceof GdDriver) ? 'image/webp' : $mime;
             $quality = (int) config_cache('pixelfed.image_quality');
             $quality = $quality >= 1 && $quality <= 100 ? $quality : 80;
 
-            $encoded = $image->encode(match ($mime) {
+            $encoded = $image->encode(match ($target) {
                 'image/png' => new PngEncoder(strip: true),
                 'image/gif' => new GifEncoder,
-                'image/webp' => new WebpEncoder($quality, true),
+                'image/webp' => new WebpEncoder($target === $mime ? $quality : self::WEBP_QUALITY, true),
                 default => new JpegEncoder($quality, false, true),
             })->toString();
         } catch (Throwable $e) {
             report($e);
 
-            return 'This image could not be shrunk.';
+            return $shrink ? 'This image could not be shrunk.' : self::result($bytes, $mime, $width, $height, null);
         }
 
         if ($encoded === '') {
-            return 'This image could not be shrunk.';
+            return $shrink ? 'This image could not be shrunk.' : self::result($bytes, $mime, $width, $height, null);
         }
 
         $resized = $image->width() !== $width || $image->height() !== $height;
@@ -262,7 +279,12 @@ class CustomEmojiStorageService
             return self::result($bytes, $mime, $width, $height, null);
         }
 
-        return self::result($encoded, $mime, $image->width(), $image->height(), strlen($bytes));
+        return self::result($encoded, $target, $image->width(), $image->height(), strlen($bytes));
+    }
+
+    public static function isWebp(?string $mediaPath): bool
+    {
+        return $mediaPath !== null && str_ends_with(strtolower($mediaPath), '.webp');
     }
 
     /**
