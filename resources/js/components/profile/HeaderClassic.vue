@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import Avatar from '@/components/Avatar.vue'
 import ProfileActions from '@/components/profile/ProfileActions.vue'
 import ProfileBio from '@/components/profile/ProfileBio.vue'
 import ProfileMutuals from '@/components/profile/ProfileMutuals.vue'
 import ProfileName from '@/components/profile/ProfileName.vue'
 import ProfileStats from '@/components/profile/ProfileStats.vue'
+import StoryAvatar from '@/components/StoryAvatar.vue'
 import type { HeaderProps } from './headerProps'
 
 withDefaults(defineProps<HeaderProps>(), {
@@ -17,7 +17,15 @@ withDefaults(defineProps<HeaderProps>(), {
 
 <template>
   <header v-if="wide" class="flex items-start gap-16 px-12 pb-11">
-    <Avatar :src="profile.account.avatar" :name="profile.account.username" :size="150" />
+    <StoryAvatar
+      :account-id="profile.account.id"
+      :avatar="profile.account.avatar"
+      :name="profile.account.username"
+      :label="profile.account.username"
+      :size="150"
+      :story="profile.story"
+      :own="isSelf"
+    />
     <div class="flex min-w-0 flex-1 flex-col gap-3.5">
       <ProfileName :account="profile.account" :relationship="relationship" />
       <ProfileActions :account="profile.account" :is-self="isSelf" />
@@ -29,7 +37,15 @@ withDefaults(defineProps<HeaderProps>(), {
 
   <header v-else class="flex flex-col gap-4">
     <div class="flex items-center gap-5">
-      <Avatar :src="profile.account.avatar" :name="profile.account.username" :size="86" />
+      <StoryAvatar
+        :account-id="profile.account.id"
+        :avatar="profile.account.avatar"
+        :name="profile.account.username"
+        :label="profile.account.username"
+        :size="86"
+        :story="profile.story"
+        :own="isSelf"
+      />
       <ProfileStats
         :account="profile.account"
         :visibility="profile.stats"

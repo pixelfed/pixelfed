@@ -4,7 +4,9 @@ import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import CountBadge from '@/components/CountBadge.vue'
+import StoryRing from '@/components/StoryRing.vue'
 import { useSession } from '@/composables/useSession'
+import { useOwnStory } from '@/composables/useStoryRing'
 import { useUnreadCounts } from '@/composables/useUnreadCounts'
 import { loginUrl } from '@/lib/auth'
 import { badgeLabel } from '@/utils/format'
@@ -12,6 +14,7 @@ import { badgeLabel } from '@/utils/format'
 const route = useRoute()
 const { user } = useSession()
 const counts = useUnreadCounts()
+const ownStory = useOwnStory()
 const unread = computed(() => counts.data.value?.notifications ?? 0)
 
 const profilePath = computed(() => (user.value ? `/@${user.value.username}` : ''))
@@ -61,7 +64,9 @@ const item = 'flex size-nav-item items-center justify-center rounded-full hover:
       :aria-current="isActive(profilePath) ? 'page' : undefined"
       :class="item"
     >
-      <Avatar :src="user.avatar" :name="user.username" :size="28" />
+      <StoryRing :kind="ownStory?.kind" :count="ownStory?.count" :size="28">
+        <Avatar :src="user.avatar" :name="user.username" :size="28" />
+      </StoryRing>
     </RouterLink>
     <a v-else :href="loginUrl(route.fullPath)" aria-label="Log in" :class="item">
       <Avatar :size="28" />

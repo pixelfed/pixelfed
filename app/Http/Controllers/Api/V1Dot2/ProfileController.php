@@ -18,6 +18,7 @@ use App\Services\RemoteCollectionService;
 use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitService;
 use App\Services\StatusService;
+use App\Services\StoryIndexService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -91,7 +92,29 @@ class ProfileController extends Controller
             'mutuals' => $other && $canView && ! ($local && $this->hidesFollowers($pid, (int) $profile->user_id)) ? $this->mutuals($viewerId, $pid) : null,
             'stats' => $local ? $this->stats($pid, (int) $profile->user_id, $isOwner) : null,
             'group' => $group ? ['id' => (string) $group->id] : null,
+            'story' => $viewerId !== null && ($isOwner || $following) ? $this->story($pid, $viewerId, $isOwner) : null,
         ]);
+    }
+
+    /**
+     * @return array{count: int, seen: bool}|null
+     */
+    private function story(int $pid, int $viewerId, bool $isOwner): ?array
+    {
+        if (! (bool) config_cache('instance.stories.enabled')) {
+            return null;
+        }
+
+        $index = app(StoryIndexService::class);
+        $ids = $index->activeStoryIds($pid);
+
+        if ($ids === []) {
+            return null;
+        }
+
+        $seen = $isOwner || array_diff($ids, array_map('strval', $index->seenStoryIds($viewerId, $pid))) === [];
+
+        return ['count' => count($ids), 'seen' => $seen];
     }
 
     /**

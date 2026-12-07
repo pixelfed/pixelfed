@@ -774,6 +774,16 @@ class StoryIndexService
     }
 
     /**
+     * @return list<string>
+     */
+    public function activeStoryIds(int $profileId): array
+    {
+        $min = '('.(time() - self::STORY_TTL);
+
+        return array_values(array_map('strval', $this->redisArray(fn () => Redis::zrangebyscore($this->authorKey($profileId), $min, '+inf'))));
+    }
+
+    /**
      * Newest live story id for an author, or null. Same window as above.
      */
     public function latestStoryId(int $profileId): ?int

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import ActionBar from '@/components/ActionBar.vue'
-import Avatar from '@/components/Avatar.vue'
 import CameraInline from '@/components/camera/CameraInline.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
@@ -11,6 +10,7 @@ import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
 import SharedBy from '@/components/SharedBy.vue'
+import StoryAvatar from '@/components/StoryAvatar.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { useInlineCamera } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
@@ -50,9 +50,14 @@ const { photo, camera } = useInlineCamera(post)
     <SharedBy v-if="status.reblog" :status="status" class="pt-1" />
 
     <header class="flex items-center gap-2.5" :class="compact ? 'h-11' : 'h-14'">
-      <RouterLink :to="profile" :aria-label="post.account.acct">
-        <Avatar :src="post.account.avatar" :name="post.account.username" :size="compact ? 24 : 32" />
-      </RouterLink>
+      <StoryAvatar
+        :account-id="post.account.id"
+        :avatar="post.account.avatar"
+        :name="post.account.username"
+        :label="post.account.acct"
+        :size="compact ? 24 : 32"
+        :to="profile"
+      />
       <div class="flex min-w-0 flex-1 flex-col justify-center">
         <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ post.account.acct }}</RouterLink>
         <RouterLink

@@ -12,6 +12,7 @@ import LikesLine from '@/components/LikesLine.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import RichText from '@/components/RichText.vue'
+import StoryAvatar from '@/components/StoryAvatar.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { useInlineCamera } from '@/composables/useCameraView'
 import { provideCommentThreads } from '@/composables/useCommentThreads'
@@ -80,9 +81,14 @@ defineExpose({ focusComposer })
         class="flex h-16 shrink-0 items-center gap-2.5 border-b border-line"
         :class="variant === 'split' ? 'pr-2 pl-4' : ''"
       >
-        <RouterLink :to="profile" :aria-label="status.account.acct">
-          <Avatar :src="status.account.avatar" :name="status.account.username" :size="32" />
-        </RouterLink>
+        <StoryAvatar
+          :account-id="status.account.id"
+          :avatar="status.account.avatar"
+          :name="status.account.username"
+          :label="status.account.acct"
+          :size="32"
+          :to="profile"
+        />
         <div class="flex min-w-0 flex-1 flex-col">
           <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ status.account.acct }}</RouterLink>
           <RouterLink v-if="place && placeLink" :to="placeLink" class="truncate text-caption text-mute hover:text-ink">

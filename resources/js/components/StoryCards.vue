@@ -24,23 +24,48 @@ function cover(node: StoryNode): string | null {
 
 <template>
   <section aria-label="Stories" class="flex [scrollbar-width:none] gap-3 overflow-x-auto p-1">
-    <button
-      type="button"
+    <div
       class="flex w-[calc((100%-60px)/6)] min-w-24 shrink-0 flex-col gap-2.5 text-center text-caption text-mute"
-      @click="own ? emit('open', own) : emit('create')"
+      data-own-story
     >
-      <span
-        class="relative flex aspect-[9/14] items-center justify-center overflow-hidden rounded-2xl bg-tile"
-        :class="own && !own.hasViewed ? 'outline-2 outline-offset-2 outline-accent' : ''"
-        :data-hero="own ? `story:${own.id}` : undefined"
-      >
-        <img v-if="own && cover(own)" :src="cover(own) ?? ''" alt="" class="absolute inset-0 size-full object-cover" />
-        <span v-else class="flex size-9 items-center justify-center rounded-full bg-accent text-on-accent">
-          <AppIcon name="add" :size="22" />
-        </span>
-      </span>
+      <div class="relative">
+        <button
+          type="button"
+          class="block w-full"
+          aria-label="Your story"
+          @click="own ? emit('open', own) : emit('create')"
+        >
+          <span
+            class="relative flex aspect-[9/14] items-center justify-center overflow-hidden rounded-2xl bg-tile"
+            :class="own ? 'outline-2 outline-offset-2 outline-accent' : ''"
+            :data-hero="own ? `story:${own.id}` : undefined"
+          >
+            <img
+              v-if="own && cover(own)"
+              :src="cover(own) ?? ''"
+              alt=""
+              class="absolute inset-0 size-full object-cover"
+            />
+            <span
+              v-else-if="!own"
+              class="flex size-9 items-center justify-center rounded-full bg-accent text-on-accent"
+            >
+              <AppIcon name="add" :size="22" />
+            </span>
+          </span>
+        </button>
+        <button
+          v-if="own"
+          type="button"
+          aria-label="Add a story"
+          class="absolute right-2 bottom-2 flex size-[26px] items-center justify-center rounded-full bg-accent text-on-accent ring-2 ring-bg before:absolute before:-inset-2 before:content-['']"
+          @click="emit('create')"
+        >
+          <AppIcon name="add" :size="16" />
+        </button>
+      </div>
       <span class="truncate">Your story</span>
-    </button>
+    </div>
 
     <button
       v-for="node in others"

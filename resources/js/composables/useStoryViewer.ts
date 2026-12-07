@@ -8,6 +8,7 @@ import type { StoryCarouselResponse, StoryNode } from '@/types/stories'
 
 const openNodeId = ref<string | null>(null)
 const itemIndex = ref(0)
+const solo = ref(false)
 
 function firstUnseen(node: StoryNode): number {
   const index = node.stories.findIndex((story) => !story.viewed)
@@ -17,7 +18,7 @@ function firstUnseen(node: StoryNode): number {
 export function useStoryViewerState() {
   return {
     isOpen: computed(() => openNodeId.value !== null),
-    open: (node: StoryNode, index?: number) => {
+    open: (node: StoryNode, index?: number, only = false) => {
       if (node.stories.length === 0) {
         return
       }
@@ -25,6 +26,7 @@ export function useStoryViewerState() {
         () => {
           itemIndex.value =
             index === undefined ? firstUnseen(node) : Math.min(Math.max(index, 0), node.stories.length - 1)
+          solo.value = only
           openNodeId.value = node.id
         },
         { kind: 'open', heroes: 'click' },
@@ -37,7 +39,11 @@ export function useStoryViewer() {
   const queryClient = useQueryClient()
   const stories = useStories()
 
-  const nodes = computed(() => (stories.data.value ?? []).filter((node) => node.stories.length > 0))
+  const nodes = computed(() =>
+    (stories.data.value ?? []).filter(
+      (node) => node.stories.length > 0 && (!solo.value || node.id === openNodeId.value),
+    ),
+  )
   const nodeIndex = computed(() => nodes.value.findIndex((node) => node.id === openNodeId.value))
   const node = computed(() => nodes.value[nodeIndex.value] ?? null)
   const item = computed(() => node.value?.stories[itemIndex.value] ?? null)
@@ -49,6 +55,7 @@ export function useStoryViewer() {
   function dismiss() {
     openNodeId.value = null
     itemIndex.value = 0
+    solo.value = false
   }
 
   function close() {
@@ -138,6 +145,7 @@ export function useStoryViewer() {
       }
 
       queryClient.invalidateQueries({ queryKey: keys.stories() })
+      queryClient.invalidateQueries({ queryKey: keys.profiles() })
     },
   })
 

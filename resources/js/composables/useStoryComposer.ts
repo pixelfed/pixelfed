@@ -65,6 +65,7 @@ export function usePublishStory() {
         queryFn: fetchStoryCarousel,
         staleTime: 0,
       })
+      queryClient.invalidateQueries({ queryKey: keys.profiles() })
       const own = carousel.nodes?.find((node) => node.is_author)
       if (own && own.stories.length > 0) {
         viewer.open(own, own.stories.length - 1)

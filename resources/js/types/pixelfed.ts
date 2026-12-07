@@ -182,6 +182,12 @@ export interface ProfilePage {
   mutuals: ProfileMutuals | null
   stats?: ProfileStatsVisibility | null
   group?: { id: string } | null
+  story?: ProfileStory | null
+}
+
+export interface ProfileStory {
+  count: number
+  seen: boolean
 }
 
 export interface Hashtag {
