@@ -6,6 +6,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
+import { getErrorMessage } from '@/lib/http'
 import type { StoryItem, StoryNode } from '@/types/stories'
 import { formatCount, timeAgo } from '@/utils/format'
 
@@ -36,7 +37,9 @@ const progress = ref(0)
 const paused = ref(false)
 const typing = ref(false)
 const text = ref('')
-const sent = ref(false)
+const sent = ref<string | null>(null)
+const replyError = ref('')
+const postTip = ref(false)
 const sheet = ref<'viewers' | 'delete' | null>(null)
 const sheetRoot = ref<HTMLElement | null>(null)
 const ownBar = ref<HTMLElement | null>(null)
@@ -50,7 +53,19 @@ const preloaded = new Map<string, HTMLImageElement | HTMLVideoElement>()
 const ready = computed(() => !!item.value && readyFor.value === item.value.id)
 const failed = computed(() => !!item.value && failedFor.value === item.value.id)
 const loading = computed(() => !failed.value && (!ready.value || buffering.value))
-const halted = computed(() => paused.value || typing.value || reply.isPending.value || sheet.value !== null)
+const halted = computed(
+  () => paused.value || typing.value || reply.isPending.value || sheet.value !== null || postTip.value,
+)
+const post = computed(() => item.value?.post ?? null)
+const postRoute = computed(() =>
+  post.value?.id && post.value.username
+    ? { name: 'post', params: { username: post.value.username, id: post.value.id } }
+    : null,
+)
+
+function percent(value: number): string {
+  return `${Math.round(value * 10000) / 100}%`
+}
 const upcoming = computed<StoryItem | null>(() => {
   const current = node.value
   if (!current) {
@@ -212,17 +227,23 @@ function barWidth(index: number): string {
   return index === itemIndex.value ? `${Math.round(progress.value * 1000) / 10}%` : '0%'
 }
 
+const canReply = computed(() => !!node.value && !node.value.is_author && item.value?.can_reply !== false)
+
 function submit() {
-  const caption = text.value.trim()
-  if (!caption || !item.value || reply.isPending.value) {
+  const body = text.value.trim()
+  if (!body || !item.value || reply.isPending.value) {
     return
   }
+  replyError.value = ''
   reply.mutate(
-    { id: item.value.id, caption },
+    { id: item.value.id, text: body },
     {
-      onSuccess: () => {
+      onSuccess: (result) => {
         text.value = ''
-        sent.value = true
+        sent.value = result.conversation_id
+      },
+      onError: (error) => {
+        replyError.value = getErrorMessage(error, 'Your reply could not be sent.')
       },
     },
   )
@@ -285,7 +306,9 @@ watch(
   () => item.value?.id,
   async (id) => {
     progress.value = 0
-    sent.value = false
+    sent.value = null
+    replyError.value = ''
+    postTip.value = false
     sheet.value = null
     buffering.value = false
     slow.value = false
@@ -466,6 +489,68 @@ const arrow =
         <button type="button" aria-label="Previous story" class="absolute inset-y-0 left-0 w-1/3" @click="previous" />
         <button type="button" aria-label="Next story" class="absolute inset-y-0 right-0 w-1/3" @click="next" />
 
+        <template v-if="post">
+          <button
+            v-if="post.box"
+            type="button"
+            class="absolute rounded-[16px] focus-visible:outline-2 focus-visible:outline-white"
+            :style="{
+              left: percent(post.box.x),
+              top: percent(post.box.y),
+              width: percent(post.box.w),
+              height: percent(post.box.h),
+            }"
+            :aria-label="post.username ? `Post by ${post.username}` : 'Shared post'"
+            :aria-expanded="postTip"
+            data-story-post
+            @click="postTip = !postTip"
+          />
+          <div
+            v-if="postTip || !post.box"
+            class="absolute -translate-x-1/2"
+            :style="
+              post.box
+                ? {
+                    left: percent(post.box.x + post.box.w / 2),
+                    top: `calc(${percent(post.box.y + post.box.h)} - 64px)`,
+                  }
+                : { left: '50%', bottom: canReply || !node.is_author ? '92px' : '28px' }
+            "
+            data-story-post-tip
+          >
+            <RouterLink
+              v-if="post.available && postRoute"
+              :to="postRoute"
+              class="inline-flex h-9 items-center gap-1 rounded-full bg-white px-4 text-[14px] font-semibold whitespace-nowrap text-black shadow-[0_8px_24px_rgb(0_0_0/0.3)]"
+              @click="close"
+            >
+              View post
+              <AppIcon name="chevron-forward" :size="15" />
+            </RouterLink>
+            <a
+              v-else-if="post.available"
+              :href="post.url"
+              target="_blank"
+              rel="noopener"
+              class="inline-flex h-9 items-center gap-1 rounded-full bg-white px-4 text-[14px] font-semibold whitespace-nowrap text-black shadow-[0_8px_24px_rgb(0_0_0/0.3)]"
+            >
+              View post
+              <AppIcon name="open-outline" :size="15" />
+            </a>
+            <p
+              v-else
+              role="status"
+              class="flex w-[230px] items-center gap-2.5 rounded-2xl bg-white px-3.5 py-3 text-black shadow-[0_8px_24px_rgb(0_0_0/0.3)]"
+            >
+              <AppIcon name="eye-off-outline" :size="20" />
+              <span class="flex flex-col leading-tight">
+                <span class="text-[13.5px] font-semibold">Post no longer available</span>
+                <span class="text-[12px] text-[#555]">It was deleted or made private</span>
+              </span>
+            </p>
+          </div>
+        </template>
+
         <div
           v-if="failed"
           role="alert"
@@ -516,7 +601,7 @@ const arrow =
         <ul
           v-if="links.length"
           aria-label="In this story"
-          class="absolute inset-x-0 bottom-[84px] flex flex-wrap justify-center gap-2 px-4"
+          class="absolute inset-x-0 bottom-[104px] flex flex-wrap justify-center gap-2 px-4"
         >
           <li v-for="link in links" :key="link.key">
             <RouterLink
@@ -651,31 +736,54 @@ const arrow =
           </div>
         </div>
 
-        <form
-          v-if="!node.is_author"
-          :aria-label="`Reply to ${node.username}`"
-          class="absolute inset-x-0 bottom-0 flex items-center gap-1 pr-2 pb-4 pl-4"
-          @submit.prevent="submit"
+        <div v-if="canReply" class="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 pr-2 pb-4 pl-4">
+          <p v-if="replyError" role="alert" class="flex items-center gap-1.5 px-1.5 text-[13px] text-[#ffb3b3]">
+            <AppIcon name="alert-circle-outline" :size="15" />
+            <span>{{ replyError }}</span>
+            <button type="button" class="font-semibold text-white underline-offset-2 hover:underline" @click="submit">
+              Try again
+            </button>
+          </p>
+          <p v-else-if="sent" role="status" class="px-1.5 text-[13px] text-white/90">
+            Sent to your messages with {{ node.username }}.
+            <RouterLink
+              :to="{ name: 'messages', params: { id: sent } }"
+              class="font-semibold text-white underline-offset-2 hover:underline"
+              @click="close"
+            >
+              Open
+            </RouterLink>
+          </p>
+          <form :aria-label="`Reply to ${node.username}`" class="flex items-center gap-1" @submit.prevent="submit">
+            <input
+              v-model="text"
+              type="text"
+              :placeholder="sent ? 'Reply sent' : `Reply to ${node.username}`"
+              :aria-label="`Reply to ${node.username}`"
+              :aria-invalid="!!replyError"
+              autocomplete="off"
+              class="h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-white/70 bg-transparent px-5 text-[15px] text-white outline-none placeholder:text-white/90 focus-visible:border-white aria-[invalid=true]:border-[#ff6b6b]"
+              @focus="typing = true"
+              @blur="typing = false"
+              @input="replyError = ''"
+            />
+            <button
+              type="submit"
+              aria-label="Send reply"
+              :class="[control, 'disabled:opacity-40']"
+              :disabled="!text.trim() || reply.isPending.value"
+            >
+              <AppIcon name="paper-plane-outline" :size="26" />
+            </button>
+          </form>
+        </div>
+        <p
+          v-else-if="!node.is_author"
+          class="absolute inset-x-0 bottom-0 pb-5 text-center text-[13px] text-white/85"
+          data-replies-off
         >
-          <input
-            v-model="text"
-            type="text"
-            :placeholder="sent ? 'Reply sent' : `Reply to ${node.username}`"
-            :aria-label="`Reply to ${node.username}`"
-            autocomplete="off"
-            class="h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-white/70 bg-transparent px-5 text-[15px] text-white outline-none placeholder:text-white/90 focus-visible:border-white"
-            @focus="typing = true"
-            @blur="typing = false"
-          />
-          <button
-            type="submit"
-            aria-label="Send reply"
-            :class="[control, 'disabled:opacity-40']"
-            :disabled="!text.trim() || reply.isPending.value"
-          >
-            <AppIcon name="paper-plane-outline" :size="26" />
-          </button>
-        </form>
+          {{ node.username }} turned off replies
+        </p>
       </article>
 
       <button type="button" aria-label="Next" :class="arrow" @click="next">

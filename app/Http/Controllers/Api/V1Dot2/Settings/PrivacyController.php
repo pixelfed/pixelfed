@@ -19,6 +19,7 @@ use App\Services\FeaturedCollectionService;
 use App\Services\FollowerService;
 use App\Services\QuoteService;
 use App\Services\StatusService;
+use App\Services\StoryShareService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -57,6 +58,7 @@ class PrivacyController extends BaseSettingsController
             'show_profile_following_count' => 'sometimes|boolean',
             'disable_embeds' => 'sometimes|boolean',
             'show_counts_to_self' => 'sometimes|boolean',
+            StoryShareService::ALLOW => 'sometimes|boolean',
             'show_atom' => 'sometimes|boolean',
             'can_feature' => ['sometimes', 'string', Rule::in(FeaturedCollectionService::POLICIES)],
             'can_quote' => ['sometimes', 'string', Rule::in(QuoteService::POLICIES)],
@@ -119,6 +121,12 @@ class PrivacyController extends BaseSettingsController
         if ($request->has('show_counts_to_self')) {
             $other = is_array($settings->other) ? $settings->other : [];
             $other['show_counts_to_self'] = $request->boolean('show_counts_to_self');
+            $settings->other = $other;
+        }
+
+        if ($request->has(StoryShareService::ALLOW)) {
+            $other = is_array($settings->other) ? $settings->other : [];
+            $other[StoryShareService::ALLOW] = $request->boolean(StoryShareService::ALLOW);
             $settings->other = $other;
         }
 
@@ -349,6 +357,7 @@ class PrivacyController extends BaseSettingsController
             'show_profile_following_count' => (bool) $settings->show_profile_following_count,
             'disable_embeds' => (bool) ($other['disable_embeds'] ?? false),
             'show_counts_to_self' => (bool) ($other['show_counts_to_self'] ?? true),
+            StoryShareService::ALLOW => ($other[StoryShareService::ALLOW] ?? true) !== false,
             'show_atom' => (bool) $settings->show_atom,
             'atom_url' => $showAtom ? $profile->permalink('.atom') : null,
             'can_feature' => $settings->can_feature ?? FeaturedCollectionService::POLICY_EVERYONE,

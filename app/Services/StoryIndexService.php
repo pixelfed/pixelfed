@@ -175,6 +175,7 @@ class StoryIndexService
         $type = $story->type;
         $path = $story->path;
         $canReply = $story->can_reply ? '1' : '0';
+        $post = is_array($story->story) && is_array($story->story['post'] ?? null) ? json_encode($story->story['post']) : '';
 
         // The author key must live as long as the LONGEST-lived active story,
         // not whichever story is indexed last. rebuildIndex() reindexes an
@@ -201,7 +202,8 @@ class StoryIndexService
             $createdIso,
             $type,
             $path,
-            $canReply
+            $canReply,
+            $post
         ) {
             $keyStory = $this->storyKey($sid);
             $keyAuth = $this->authorKey($author);
@@ -215,6 +217,7 @@ class StoryIndexService
             $pipe->hset($keyStory, 'created_at', $createdIso);
             $pipe->hset($keyStory, 'view_count', (string) $viewCount);
             $pipe->hset($keyStory, 'can_reply', $canReply);
+            $pipe->hset($keyStory, 'post', $post);
             $pipe->expire($keyStory, (int) $ttl);
 
             if (config('database.redis.client') === 'predis') {
@@ -586,6 +589,7 @@ class StoryIndexService
                     'duration' => $durationMs,
                     'viewed' => $viewed,
                     'can_reply' => ! $isAuthor && ($h['can_reply'] ?? '1') !== '0' && StoryService::repliesEnabled(),
+                    'post' => StoryShareService::carouselPost(json_decode($h['post'] ?? '', true)),
                     'created_at' => $h['created_at'],
                     ...($isAuthor ? ['view_count' => (int) ($h['view_count'] ?? 0)] : []),
                 ];
@@ -680,6 +684,7 @@ class StoryIndexService
                     'duration' => $durationMs,
                     'viewed' => false,
                     'can_reply' => ! $isAuthor && (bool) $story->can_reply && StoryService::repliesEnabled(),
+                    'post' => StoryShareService::carouselPost(json_decode($story->story ?? '{}', true)['post'] ?? null),
                     'created_at' => $story->created_at,
                     ...($isAuthor ? ['view_count' => (int) ($story->view_count ?? 0)] : []),
                 ];

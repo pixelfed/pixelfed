@@ -15,7 +15,9 @@ class StoryVerb extends Fractal\TransformerAbstract
             ($story->type == 'video' ? 'Video' :
             'Document');
 
-        return [
+        $post = is_array($story->story) && is_array($story->story['post'] ?? null) ? $story->story['post'] : null;
+
+        return array_filter([
             '@context' => 'https://www.w3.org/ns/activitystreams',
             'id' => $story->url(),
             'type' => 'Story',
@@ -34,6 +36,12 @@ class StoryVerb extends Fractal\TransformerAbstract
                 'url' => url(Storage::url($story->path)),
                 'mediaType' => $story->mime,
             ],
-        ];
+            'tag' => $post && is_string($post['uri'] ?? null) ? [[
+                'type' => 'Link',
+                'mediaType' => 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+                'href' => $post['uri'],
+                'name' => is_string($post['url'] ?? null) ? $post['url'] : $post['uri'],
+            ]] : null,
+        ], fn ($value) => $value !== null);
     }
 }

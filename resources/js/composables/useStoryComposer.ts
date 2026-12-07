@@ -6,22 +6,42 @@ import { useStoryViewerState } from '@/composables/useStoryViewer'
 import { overlayFields, type Sticker } from '@/utils/storyCanvas'
 
 const isOpen = ref(false)
+const sharedPostId = ref<string | null>(null)
+
+export interface StoryPostFields {
+  id: string
+  box: { x: number; y: number; w: number; h: number }
+}
 
 export function useStoryComposerState() {
   return {
     isOpen: computed(() => isOpen.value),
+    sharedPostId: computed(() => sharedPostId.value),
     open: () => {
+      sharedPostId.value = null
+      isOpen.value = true
+    },
+    openWithPost: (id: string) => {
+      sharedPostId.value = id
       isOpen.value = true
     },
     close: () => {
       isOpen.value = false
+      sharedPostId.value = null
     },
   }
 }
 
-export function storyFormData(image: Blob, stickers: Sticker[]): FormData {
+export function storyFormData(image: Blob, stickers: Sticker[], post?: StoryPostFields | null): FormData {
   const body = new FormData()
   body.set('image', image, 'story.jpg')
+  if (post) {
+    body.set('post_id', post.id)
+    body.set('post_x', String(post.box.x))
+    body.set('post_y', String(post.box.y))
+    body.set('post_w', String(post.box.w))
+    body.set('post_h', String(post.box.h))
+  }
   stickers.forEach((sticker, index) => {
     for (const [field, value] of Object.entries(overlayFields(sticker))) {
       body.set(`overlays[${index}][${field}]`, String(value))
@@ -35,10 +55,11 @@ export function usePublishStory() {
   const viewer = useStoryViewerState()
 
   return useMutation({
-    mutationFn: ({ image, stickers }: { image: Blob; stickers: Sticker[] }) =>
-      publishStory(storyFormData(image, stickers)),
+    mutationFn: ({ image, stickers, post }: { image: Blob; stickers: Sticker[]; post?: StoryPostFields | null }) =>
+      publishStory(storyFormData(image, stickers, post)),
     onSuccess: async () => {
       isOpen.value = false
+      sharedPostId.value = null
       const carousel = await queryClient.fetchQuery({
         queryKey: keys.stories(),
         queryFn: fetchStoryCarousel,

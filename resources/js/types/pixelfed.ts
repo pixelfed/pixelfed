@@ -336,6 +336,7 @@ export type NotificationType =
   | 'newsroom'
   | 'collection'
   | 'starter_kit'
+  | 'story_share'
   | (string & {})
 
 export interface Announcement {
@@ -359,6 +360,15 @@ export interface Notification {
   newsroom?: { id: string; title: string; url: string }
   collection?: NotificationCollection
   starter_kit?: NotificationStarterKit
+  story_share?: NotificationStoryShare
+}
+
+export interface NotificationStoryShare {
+  id: string
+  count: number
+  story_profile_id: string
+  live: boolean
+  status_id: string
 }
 
 export interface NotificationStarterKit {

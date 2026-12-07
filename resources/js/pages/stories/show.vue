@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { keys } from '@/api/keys'
+import { fetchSharedStory } from '@/api/stories'
 import { useStories } from '@/composables/useStories'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
+import type { StoryCarouselResponse } from '@/types/stories'
 
 const props = defineProps<{
   username?: string
@@ -10,9 +14,13 @@ const props = defineProps<{
 }>()
 
 const router = useRouter()
+const route = useRoute()
+const queryClient = useQueryClient()
 const stories = useStories()
 const viewer = useStoryViewerState()
 const opened = ref(false)
+const sharing = ref(false)
+const shareTried = ref(false)
 
 const node = computed(() =>
   (stories.data.value ?? []).find((entry) => {
@@ -38,6 +46,26 @@ watch(
 )
 
 watch(
+  () => [stories.isSuccess.value, node.value] as const,
+  async ([loaded, found]) => {
+    const share = route.query.share
+    if (!loaded || found || shareTried.value || typeof share !== 'string' || !/^\d+$/.test(share)) {
+      return
+    }
+    shareTried.value = true
+    sharing.value = true
+    const shared = await fetchSharedStory(share).catch(() => null)
+    if (shared) {
+      queryClient.setQueryData<StoryCarouselResponse>(keys.stories(), (old) =>
+        old && !old.nodes.some((entry) => entry.id === shared.id) ? { ...old, nodes: [...old.nodes, shared] } : old,
+      )
+    }
+    sharing.value = false
+  },
+  { immediate: true },
+)
+
+watch(
   () => viewer.isOpen.value,
   (open) => {
     if (!open && opened.value) {
@@ -49,7 +77,7 @@ watch(
 
 <template>
   <section class="flex flex-col items-start gap-3 py-16">
-    <p v-if="stories.isPending.value || node" class="text-mute">Loading stories.</p>
+    <p v-if="stories.isPending.value || node || sharing" class="text-mute">Loading stories.</p>
     <template v-else>
       <h1 class="font-display text-display">No stories to show.</h1>
       <p class="text-mute">These stories may have expired or been deleted.</p>

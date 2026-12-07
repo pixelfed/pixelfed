@@ -16,6 +16,8 @@ import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useCameraView } from '@/composables/useCameraView'
 import { usePostModal } from '@/composables/usePostModal'
 import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
+import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useDeleteStatus } from '@/composables/useStatusActions'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
@@ -38,6 +40,8 @@ const props = withDefaults(
 )
 
 const { user } = useSession()
+const { config } = useSiteConfig()
+const storyComposer = useStoryComposerState()
 const queryClient = useQueryClient()
 const toast = useToast()
 const route = useRoute()
@@ -68,6 +72,16 @@ const profileRoute = computed(() => ({ name: 'profile', params: { username: post
 const origin = computed(() => remoteOrigin(post.value.url))
 const cameraMenu = computed(
   () => cameraStyle.value === 'menu' && (post.value.media_attachments ?? []).some((item) => hasCamera(item.camera)),
+)
+const storyShareable = computed(
+  () =>
+    !!user.value &&
+    config.value?.features?.stories === true &&
+    post.value.visibility === 'public' &&
+    !post.value.sensitive &&
+    (post.value.media_attachments ?? []).some(
+      (item) => item.type === 'image' || (item.type === 'video' && !!item.preview_url),
+    ),
 )
 const pinnable = computed(() => isSelf.value && post.value.visibility === 'public' && !props.status.reblog)
 const pinnedNow = ref<boolean | null>(null)
@@ -133,6 +147,9 @@ async function copyLink() {
     </DropdownItem>
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}
+    </DropdownItem>
+    <DropdownItem v-if="storyShareable" icon="add-circle-outline" @select="storyComposer.openWithPost(post.id)">
+      Add to your story
     </DropdownItem>
     <DropdownItem v-if="cameraMenu" icon="camera-outline" @select="cameraOpen = true">Camera details</DropdownItem>
     <DropdownItem v-if="editable" icon="create-outline" @select="editing = true">Edit</DropdownItem>

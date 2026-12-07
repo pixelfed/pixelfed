@@ -22,6 +22,8 @@ export interface StoryItem {
   url: string
   duration: number
   viewed: boolean
+  can_reply?: boolean
+  post?: StoryPostRef | null
   created_at: string
   overlays?: StoryOverlay[]
   view_count?: number
@@ -37,6 +39,30 @@ export interface StoryNode {
   stories: StoryItem[]
   url: string
   hasViewed: boolean
+}
+
+export interface StoryPostRef {
+  id: string | null
+  username: string | null
+  url: string
+  available: boolean
+  box: { x: number; y: number; w: number; h: number } | null
+}
+
+export interface StoryShareCard {
+  id: string
+  url: string
+  username: string
+  acct: string
+  image: string
+  avatar: string
+  width: number | null
+  height: number | null
+}
+
+export interface StoryReplyResult {
+  id: string
+  conversation_id: string
 }
 
 export interface StoryCarouselResponse {

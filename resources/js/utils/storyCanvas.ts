@@ -34,11 +34,36 @@ export interface StoryPhoto {
   zoom: number
 }
 
+export interface StoryPostCard {
+  photo: CanvasImageSource
+  photoWidth: number
+  photoHeight: number
+  avatar: CanvasImageSource | null
+  username: string
+  x: number
+  y: number
+  scale: number
+}
+
 export interface StoryScene {
   photo: StoryPhoto | null
   background: string
   stickers: Sticker[]
+  card?: StoryPostCard | null
+  backdrop?: [string, string] | null
 }
+
+export const CARD_WIDTH = 720
+export const MIN_CARD_SCALE = 0.55
+export const MAX_CARD_SCALE = 1.35
+
+export const CARD_BACKDROPS: { key: string; label: string; colors: [string, string] | null }[] = [
+  { key: 'photo', label: 'Colors from the photo', colors: null },
+  { key: 'dusk', label: 'Dusk', colors: ['#C9B8D9', '#3C4A6B'] },
+  { key: 'sea', label: 'Sea', colors: ['#9FB4C7', '#4F6B7A'] },
+  { key: 'charcoal', label: 'Charcoal', colors: ['#2C2C2E', '#111111'] },
+  { key: 'paper', label: 'Paper', colors: ['#F5F1EA', '#E2DACB'] },
+]
 
 export interface StickerBox {
   lines: string[]
@@ -161,6 +186,135 @@ function roundedRect(
   ctx.closePath()
 }
 
+export function cardLayout(card: Pick<StoryPostCard, 'photoWidth' | 'photoHeight' | 'scale' | 'x' | 'y'>) {
+  const aspect = clamp(card.photoWidth / Math.max(1, card.photoHeight), 0.8, 1.91)
+  const width = CARD_WIDTH * card.scale
+  const header = 104 * card.scale
+  const photoHeight = width / aspect
+  const height = header + photoHeight
+  return {
+    left: card.x - width / 2,
+    top: card.y - height / 2,
+    width,
+    height,
+    header,
+    photoHeight,
+    radius: 36 * card.scale,
+  }
+}
+
+export function hitCard(card: StoryPostCard | null | undefined, x: number, y: number): boolean {
+  if (!card) {
+    return false
+  }
+  const box = cardLayout(card)
+  return x >= box.left && x <= box.left + box.width && y >= box.top && y <= box.top + box.height
+}
+
+export function cardBox(card: StoryPostCard): { x: number; y: number; w: number; h: number } {
+  const box = cardLayout(card)
+  const x = clamp(box.left / STORY_WIDTH, 0, 1)
+  const y = clamp(box.top / STORY_HEIGHT, 0, 1)
+  return {
+    x: round(x, 4),
+    y: round(y, 4),
+    w: round(clamp(box.width / STORY_WIDTH, 0.05, 1 - x), 4),
+    h: round(clamp(box.height / STORY_HEIGHT, 0.05, 1 - y), 4),
+  }
+}
+
+function drawCard(ctx: CanvasRenderingContext2D, card: StoryPostCard, selected: boolean, scale: number) {
+  const box = cardLayout(card)
+  ctx.save()
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)'
+  ctx.shadowBlur = 60 * card.scale
+  ctx.shadowOffsetY = 24 * card.scale
+  roundedRect(ctx, box.left, box.top, box.width, box.height, box.radius)
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fill()
+  ctx.restore()
+
+  ctx.save()
+  roundedRect(ctx, box.left, box.top, box.width, box.height, box.radius)
+  ctx.clip()
+
+  const avatarSize = 60 * card.scale
+  const avatarX = box.left + 26 * card.scale
+  const avatarY = box.top + (box.header - avatarSize) / 2
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2)
+  ctx.closePath()
+  ctx.fillStyle = '#D2D2D7'
+  ctx.fill()
+  if (card.avatar) {
+    ctx.clip()
+    ctx.drawImage(card.avatar, avatarX, avatarY, avatarSize, avatarSize)
+  }
+  ctx.restore()
+
+  ctx.fillStyle = '#111111'
+  ctx.font = `600 ${Math.round(34 * card.scale)}px ${STICKER_FONTS.bold.family}`
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  const nameX = avatarX + avatarSize + 20 * card.scale
+  let name = card.username
+  const room = box.left + box.width - 26 * card.scale - nameX
+  while (name.length > 1 && ctx.measureText(name).width > room) {
+    name = name.slice(0, -1)
+  }
+  ctx.fillText(name === card.username ? name : `${name.slice(0, -1)}…`, nameX, box.top + box.header / 2)
+
+  const photoTop = box.top + box.header
+  const cover = Math.max(box.width / card.photoWidth, box.photoHeight / card.photoHeight)
+  const drawWidth = card.photoWidth * cover
+  const drawHeight = card.photoHeight * cover
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(
+    card.photo,
+    box.left + (box.width - drawWidth) / 2,
+    photoTop + (box.photoHeight - drawHeight) / 2,
+    drawWidth,
+    drawHeight,
+  )
+  ctx.restore()
+
+  if (selected) {
+    const line = 1 / scale
+    roundedRect(ctx, box.left - 14, box.top - 14, box.width + 28, box.height + 28, box.radius + 14)
+    ctx.lineWidth = line * 6
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'
+    ctx.stroke()
+    ctx.lineWidth = line * 3
+    ctx.strokeStyle = '#FFFFFF'
+    ctx.setLineDash([line * 10, line * 8])
+    ctx.stroke()
+    ctx.setLineDash([])
+  }
+}
+
+export function sampleBackdrop(source: CanvasImageSource): [string, string] {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1
+  canvas.height = 2
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) {
+    return ['#3C4A6B', '#1C1C1E']
+  }
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(source, 0, 0, 1, 2)
+  const data = ctx.getImageData(0, 0, 1, 2).data
+  const tone = (offset: number, shade: number) => {
+    const channel = (value: number) =>
+      Math.round(value * shade)
+        .toString(16)
+        .padStart(2, '0')
+    return `#${channel(data[offset])}${channel(data[offset + 1])}${channel(data[offset + 2])}`.toUpperCase()
+  }
+  return [tone(0, 0.92), tone(4, 0.62)]
+}
+
 export function drawScene(
   ctx: CanvasRenderingContext2D,
   scene: StoryScene,
@@ -168,8 +322,19 @@ export function drawScene(
 ) {
   ctx.setTransform(options.scale, 0, 0, options.scale, 0, 0)
   ctx.clearRect(0, 0, STORY_WIDTH, STORY_HEIGHT)
-  ctx.fillStyle = scene.background
+  if (scene.backdrop) {
+    const gradient = ctx.createLinearGradient(0, 0, STORY_WIDTH * 0.35, STORY_HEIGHT)
+    gradient.addColorStop(0, scene.backdrop[0])
+    gradient.addColorStop(1, scene.backdrop[1])
+    ctx.fillStyle = gradient
+  } else {
+    ctx.fillStyle = scene.background
+  }
   ctx.fillRect(0, 0, STORY_WIDTH, STORY_HEIGHT)
+
+  if (scene.card) {
+    drawCard(ctx, scene.card, options.selectedId === 'card', options.scale)
+  }
 
   const photo = scene.photo
   if (photo) {
@@ -353,4 +518,36 @@ export async function loadStickerFonts(): Promise<void> {
       document.fonts.load(`${font.weight} 64px ${font.family}`).catch(() => []),
     ),
   )
+}
+
+export async function loadShareImage(
+  url: string,
+): Promise<{ source: CanvasImageSource; width: number; height: number }> {
+  const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'image/*' } })
+  if (!response.ok) {
+    throw new Error('This photo could not be loaded.')
+  }
+  const blob = await response.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  try {
+    const image = new Image()
+    image.decoding = 'async'
+    image.src = objectUrl
+    await image.decode()
+    const shrink = Math.min(1, MAX_SOURCE_EDGE / Math.max(image.naturalWidth, image.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * shrink))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * shrink))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      throw new Error('This photo could not be loaded.')
+    }
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+    return { source: canvas, width: canvas.width, height: canvas.height }
+  } catch {
+    throw new Error('This photo could not be loaded.')
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
 }

@@ -110,7 +110,7 @@ export function useStoryViewer() {
   })
 
   const reply = useMutation({
-    mutationFn: ({ id, caption }: { id: string; caption: string }) => replyToStory(id, caption),
+    mutationFn: ({ id, text }: { id: string; text: string }) => replyToStory(id, text),
   })
 
   const remove = useMutation({

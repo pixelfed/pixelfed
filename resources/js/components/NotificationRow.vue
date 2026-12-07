@@ -66,6 +66,8 @@ const message = computed(() => {
       return `added your ${noun.value} to`
     case 'starter_kit':
       return 'added you to the starter kit'
+    case 'story_share':
+      return `shared your ${noun.value} to ${props.entry.total > 1 ? 'their stories' : 'their story'}.`
     default:
       return 'sent you a notification.'
   }
@@ -182,6 +184,29 @@ const parts = computed<Part[]>(() => {
     >
       Read
     </a>
+
+    <RouterLink
+      v-else-if="entry.type === 'story_share' && entry.storyShare?.live"
+      :to="{
+        name: 'remoteStories',
+        params: { id: entry.storyShare.story_profile_id },
+        query: { share: entry.storyShare.id },
+      }"
+      class="shrink-0 rounded-[10px] p-[2px] [background:linear-gradient(45deg,#e3a27c,#b07b62,#7a6a8f)]"
+      aria-label="Open the story"
+      data-story-share
+    >
+      <img
+        v-if="thumb"
+        :src="thumb"
+        alt=""
+        loading="lazy"
+        class="block border-2 border-bg bg-tile object-cover"
+        :class="variant === 'dock' ? 'size-[52px] rounded-[8px]' : 'size-10 rounded-[7px]'"
+        :style="media ? cropStyle(media) : undefined"
+      />
+      <span v-else class="block rounded-[7px] bg-bg px-2.5 py-2 text-small font-semibold text-accent">View</span>
+    </RouterLink>
 
     <PostLink
       v-else-if="entry.status"

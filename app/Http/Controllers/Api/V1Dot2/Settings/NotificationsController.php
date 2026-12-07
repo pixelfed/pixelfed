@@ -7,6 +7,7 @@ use App\Models\UserSetting;
 use App\Services\CollectionNotificationService;
 use App\Services\NotificationAppGatewayService;
 use App\Services\StarterKitNotificationService;
+use App\Services\StoryShareService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -28,6 +29,7 @@ class NotificationsController extends BaseSettingsController
         $rules = [
             CollectionNotificationService::SETTING => 'sometimes|boolean',
             StarterKitNotificationService::SETTING => 'sometimes|boolean',
+            StoryShareService::NOTIFY => 'sometimes|boolean',
         ];
         foreach (self::TYPES as $type) {
             $rules['notify_'.$type] = 'sometimes|boolean';
@@ -45,6 +47,14 @@ class NotificationsController extends BaseSettingsController
             StarterKitNotificationService::setEnabled(
                 UserSetting::query()->firstOrCreate(['user_id' => $user->id]),
                 $request->boolean(StarterKitNotificationService::SETTING)
+            );
+        }
+
+        if ($request->has(StoryShareService::NOTIFY)) {
+            StoryShareService::set(
+                UserSetting::query()->firstOrCreate(['user_id' => $user->id]),
+                StoryShareService::NOTIFY,
+                $request->boolean(StoryShareService::NOTIFY)
             );
         }
 
@@ -73,6 +83,7 @@ class NotificationsController extends BaseSettingsController
 
         $res[CollectionNotificationService::SETTING] = CollectionNotificationService::enabled((int) $user->profile_id);
         $res[StarterKitNotificationService::SETTING] = StarterKitNotificationService::enabled((int) $user->profile_id);
+        $res[StoryShareService::NOTIFY] = StoryShareService::setting((int) $user->profile_id, StoryShareService::NOTIFY);
 
         return $res;
     }

@@ -3,27 +3,36 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import { useModalStack } from '@/composables/useModalStack'
+import { fetchStoryShare } from '@/api/stories'
 import { usePasteAnywhere } from '@/composables/usePasteAnywhere'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { usePublishStory, useStoryComposerState, useStoryMentions } from '@/composables/useStoryComposer'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { Account } from '@/types/pixelfed'
+import type { StoryShareCard } from '@/types/stories'
 import {
+  CARD_BACKDROPS,
+  cardBox,
   clamp,
   drawScene,
+  hitCard,
   hitSticker,
+  loadShareImage,
   loadStickerFonts,
   loadStoryPhoto,
+  MAX_CARD_SCALE,
   MAX_PHOTO_ZOOM,
   MAX_STICKER_SCALE,
   MAX_STICKERS,
   MAX_TEXT_LENGTH,
+  MIN_CARD_SCALE,
   MIN_STICKER_SCALE,
   minPhotoZoom,
   normalizeHashtag,
   PHOTO_BACKGROUNDS,
   renderStory,
+  sampleBackdrop,
   STICKER_BACKGROUNDS,
   STICKER_COLORS,
   STICKER_FONTS,
@@ -33,6 +42,7 @@ import {
   type Sticker,
   type StickerFont,
   type StickerType,
+  type StoryPostCard,
   type StoryScene,
 } from '@/utils/storyCanvas'
 
@@ -44,14 +54,14 @@ interface Point {
 }
 
 interface Drag {
-  target: 'photo' | 'sticker'
+  target: 'photo' | 'sticker' | 'card'
   id: string | null
   start: Point
   origin: Point
 }
 
 interface Pinch {
-  target: 'photo' | 'sticker'
+  target: 'photo' | 'sticker' | 'card'
   id: string | null
   distance: number
   angle: number
@@ -81,6 +91,18 @@ const source = shallowRef<{ source: CanvasImageSource; width: number; height: nu
 const photo = reactive({ x: STORY_WIDTH / 2, y: STORY_HEIGHT / 2, zoom: 1 })
 const background = ref(PHOTO_BACKGROUNDS[0].value)
 const stickers = ref<Sticker[]>([])
+const shareInfo = shallowRef<StoryShareCard | null>(null)
+const shareImages = shallowRef<{
+  photo: CanvasImageSource
+  width: number
+  height: number
+  avatar: CanvasImageSource | null
+} | null>(null)
+const cardPos = reactive({ x: STORY_WIDTH / 2, y: STORY_HEIGHT * 0.47, scale: 1 })
+const backdropKey = ref(CARD_BACKDROPS[0].key)
+const photoBackdrop = ref<[string, string] | null>(null)
+const loadingShare = ref(false)
+const shareFailed = ref(false)
 const selectedId = ref<string | null>(null)
 const panel = ref<Panel | null>(null)
 const editingId = ref<string | null>(null)
@@ -113,16 +135,79 @@ const minZoom = computed(() => (source.value ? minPhotoZoom(source.value) : 1))
 const maxBytes = computed(() => (Number(config.value?.uploader?.max_photo_size) || DEFAULT_MAX_KB) * 1024)
 const results = computed<Account[]>(() => (mentionTerm.value ? (mentions.data.value ?? []) : []))
 
+const card = computed<StoryPostCard | null>(() =>
+  shareInfo.value && shareImages.value
+    ? {
+        photo: shareImages.value.photo,
+        photoWidth: shareImages.value.width,
+        photoHeight: shareImages.value.height,
+        avatar: shareImages.value.avatar,
+        username: shareInfo.value.acct,
+        x: cardPos.x,
+        y: cardPos.y,
+        scale: cardPos.scale,
+      }
+    : null,
+)
+const ready = computed(() => !!source.value || !!card.value)
+const backdrop = computed<[string, string] | null>(() => {
+  if (!card.value) {
+    return null
+  }
+  return (
+    CARD_BACKDROPS.find((option) => option.key === backdropKey.value)?.colors ??
+    photoBackdrop.value ?? ['#3C4A6B', '#1C1C1E']
+  )
+})
+
 const scene = computed<StoryScene>(() => ({
   photo: source.value ? { ...source.value, x: photo.x, y: photo.y, zoom: photo.zoom } : null,
   background: background.value,
   stickers: stickers.value,
+  card: card.value,
+  backdrop: backdrop.value,
 }))
 
 const stageLabel = computed(() => {
   const parts = stickers.value.map((sticker) => sticker.content.replace(/\s+/g, ' '))
+  if (card.value) {
+    parts.unshift(`a post by ${card.value.username}`)
+  }
   return parts.length ? `Story preview with ${parts.join(', ')}` : 'Story preview'
 })
+
+function backdropStyle(colors: [string, string] | null): string {
+  const pair = colors ?? photoBackdrop.value ?? ['#3C4A6B', '#1C1C1E']
+  return `linear-gradient(160deg, ${pair[0]}, ${pair[1]})`
+}
+
+async function loadShare(id: string) {
+  loadingShare.value = true
+  shareFailed.value = false
+  notice.value = ''
+  try {
+    const info = await fetchStoryShare(id)
+    const [picture, avatar] = await Promise.all([
+      loadShareImage(info.image),
+      loadShareImage(info.avatar).catch(() => null),
+    ])
+    shareInfo.value = info
+    shareImages.value = {
+      photo: picture.source,
+      width: picture.width,
+      height: picture.height,
+      avatar: avatar?.source ?? null,
+    }
+    photoBackdrop.value = sampleBackdrop(picture.source)
+    await nextTick()
+    canvas.value?.focus()
+  } catch (error) {
+    shareFailed.value = true
+    notice.value = getErrorMessage(error, 'This post could not be added to your story.')
+  } finally {
+    loadingShare.value = false
+  }
+}
 
 const backgroundLabel = computed(
   () => STICKER_BACKGROUNDS.find((option) => option.value === selected.value?.background)?.label ?? 'No background',
@@ -140,7 +225,7 @@ function schedule() {
 
 function draw() {
   const el = canvas.value
-  if (!el || !size.width || !source.value) {
+  if (!el || !size.width || !ready.value) {
     return
   }
   const ratio = Math.min(window.devicePixelRatio || 1, 2)
@@ -198,7 +283,7 @@ async function useFile(file: File | null | undefined) {
 
 usePasteAnywhere(
   (files) => useFile(files[0]),
-  () => !source.value && !opening.value,
+  () => !source.value && !opening.value && !composer.sharedPostId.value,
 )
 
 function onFileChange(event: Event) {
@@ -343,7 +428,7 @@ function requestClose() {
   if (busy.value) {
     return
   }
-  if (source.value || stickers.value.length > 0) {
+  if (source.value || card.value || stickers.value.length > 0) {
     openPanel('discard')
     return
   }
@@ -364,19 +449,20 @@ function storyPoint(event: PointerEvent | WheelEvent): Point {
 function startPinch() {
   const [a, b] = [...pointers.values()]
   const sticker = selected.value
+  const onCard = !sticker && !!card.value && (selectedId.value === 'card' || !source.value)
   pinch = {
-    target: sticker ? 'sticker' : 'photo',
+    target: sticker ? 'sticker' : onCard ? 'card' : 'photo',
     id: sticker?.id ?? null,
     distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
     angle: Math.atan2(b.y - a.y, b.x - a.x),
-    scale: sticker ? sticker.scale : photo.zoom,
+    scale: sticker ? sticker.scale : onCard ? cardPos.scale : photo.zoom,
     rotation: sticker ? sticker.rotation : 0,
   }
   drag = null
 }
 
 function onPointerDown(event: PointerEvent) {
-  if (!source.value || !measureCtx) {
+  if (!ready.value || !measureCtx) {
     return
   }
   canvas.value?.setPointerCapture(event.pointerId)
@@ -393,9 +479,14 @@ function onPointerDown(event: PointerEvent) {
     selectedId.value = hit.id
     bringToFront(hit.id)
     drag = { target: 'sticker', id: hit.id, start: point, origin: { x: hit.x, y: hit.y } }
-  } else {
+  } else if (card.value && hitCard(card.value, point.x, point.y)) {
+    selectedId.value = 'card'
+    drag = { target: 'card', id: null, start: point, origin: { x: cardPos.x, y: cardPos.y } }
+  } else if (source.value) {
     selectedId.value = null
     drag = { target: 'photo', id: null, start: point, origin: { x: photo.x, y: photo.y } }
+  } else {
+    selectedId.value = null
   }
 }
 
@@ -415,6 +506,8 @@ function onPointerMove(event: PointerEvent) {
         scale: clamp(pinch.scale * ratio, MIN_STICKER_SCALE, MAX_STICKER_SCALE),
         rotation: Math.round(pinch.rotation + turn),
       })
+    } else if (pinch.target === 'card') {
+      cardPos.scale = clamp(pinch.scale * ratio, MIN_CARD_SCALE, MAX_CARD_SCALE)
     } else {
       photo.zoom = clamp(pinch.scale * ratio, minZoom.value, MAX_PHOTO_ZOOM)
     }
@@ -428,6 +521,9 @@ function onPointerMove(event: PointerEvent) {
   const y = clamp(drag.origin.y + point.y - drag.start.y, 0, STORY_HEIGHT)
   if (drag.target === 'sticker') {
     update({ x, y })
+  } else if (drag.target === 'card') {
+    cardPos.x = x
+    cardPos.y = y
   } else {
     photo.x = x
     photo.y = y
@@ -445,13 +541,15 @@ function onPointerUp(event: PointerEvent) {
 }
 
 function onWheel(event: WheelEvent) {
-  if (!source.value) {
+  if (!ready.value) {
     return
   }
   const factor = Math.exp(-event.deltaY * 0.0015)
   const sticker = selected.value
   if (sticker) {
     update({ scale: clamp(sticker.scale * factor, MIN_STICKER_SCALE, MAX_STICKER_SCALE) })
+  } else if (card.value && (selectedId.value === 'card' || !source.value)) {
+    cardPos.scale = clamp(cardPos.scale * factor, MIN_CARD_SCALE, MAX_CARD_SCALE)
   } else {
     photo.zoom = clamp(photo.zoom * factor, minZoom.value, MAX_PHOTO_ZOOM)
   }
@@ -475,6 +573,9 @@ function onStageKeydown(event: KeyboardEvent) {
         x: clamp(sticker.x + move.x, 0, STORY_WIDTH),
         y: clamp(sticker.y + move.y, 0, STORY_HEIGHT),
       })
+    } else if (card.value && !source.value) {
+      cardPos.x = clamp(cardPos.x + move.x, 0, STORY_WIDTH)
+      cardPos.y = clamp(cardPos.y + move.y, 0, STORY_HEIGHT)
     } else {
       photo.x = clamp(photo.x + move.x, 0, STORY_WIDTH)
       photo.y = clamp(photo.y + move.y, 0, STORY_HEIGHT)
@@ -484,6 +585,8 @@ function onStageKeydown(event: KeyboardEvent) {
     const factor = event.key === '-' ? 1 / 1.08 : 1.08
     if (sticker) {
       update({ scale: clamp(sticker.scale * factor, MIN_STICKER_SCALE, MAX_STICKER_SCALE) })
+    } else if (card.value && !source.value) {
+      cardPos.scale = clamp(cardPos.scale * factor, MIN_CARD_SCALE, MAX_CARD_SCALE)
     } else {
       photo.zoom = clamp(photo.zoom * factor, minZoom.value, MAX_PHOTO_ZOOM)
     }
@@ -511,17 +614,18 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 async function share() {
-  if (!source.value || busy.value) {
+  if (!ready.value || busy.value) {
     return
   }
   notice.value = ''
   selectedId.value = null
   preparing.value = true
+  const post = card.value && shareInfo.value ? { id: shareInfo.value.id, box: cardBox(card.value) } : null
   try {
     await loadStickerFonts()
     const image = await renderStory(scene.value, maxBytes.value)
     publish.mutate(
-      { image, stickers: stickers.value },
+      { image, stickers: stickers.value, post },
       {
         onError: (error) => {
           notice.value = getErrorMessage(error, 'Your story was not shared. Try again.')
@@ -555,6 +659,9 @@ onMounted(() => {
   measure()
   root.value?.focus()
   loadStickerFonts().then(schedule)
+  if (composer.sharedPostId.value) {
+    loadShare(composer.sharedPostId.value)
+  }
 })
 
 onBeforeUnmount(() => {
@@ -589,11 +696,13 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
         <button type="button" aria-label="Close" :class="iconButton" :disabled="busy" @click="requestClose">
           <AppIcon name="close" :size="28" />
         </button>
-        <h1 class="flex-1 text-center text-[17px] font-semibold">New story</h1>
+        <h1 class="flex-1 text-center text-[17px] font-semibold">
+          {{ composer.sharedPostId.value ? 'Add to your story' : 'New story' }}
+        </h1>
         <button
           type="button"
           class="inline-flex h-10 min-w-[92px] items-center justify-center rounded-full bg-white px-5 text-[15px] font-semibold text-black disabled:opacity-40"
-          :disabled="!source || busy || !!panel"
+          :disabled="!ready || busy || !!panel"
           :aria-busy="busy"
           @click="share"
         >
@@ -610,7 +719,7 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
           @drop.prevent="onDrop"
         >
           <canvas
-            v-show="source"
+            v-show="ready"
             ref="canvas"
             tabindex="0"
             role="img"
@@ -630,7 +739,30 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
           </p>
 
           <div
-            v-if="!source"
+            v-if="!ready && composer.sharedPostId.value"
+            class="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center"
+            data-share-state
+          >
+            <template v-if="shareFailed">
+              <span class="flex size-16 items-center justify-center rounded-full bg-white/10">
+                <AppIcon name="alert-circle-outline" :size="30" />
+              </span>
+              <p class="max-w-[260px] text-[17px] font-semibold">{{ notice }}</p>
+              <button
+                type="button"
+                class="inline-flex h-11 items-center justify-center rounded-full bg-white px-6 text-[15px] font-semibold text-black"
+                @click="composer.close()"
+              >
+                Close
+              </button>
+            </template>
+            <p v-else role="status" class="text-small text-white/70">
+              {{ loadingShare ? 'Loading the post' : 'Getting ready' }}
+            </p>
+          </div>
+
+          <div
+            v-else-if="!ready"
             class="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center"
             :class="dragOver ? 'bg-white/10' : ''"
           >
@@ -652,7 +784,7 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
           </div>
 
           <div
-            v-if="source && !panel"
+            v-if="ready && !panel"
             role="toolbar"
             aria-label="Add to your story"
             aria-orientation="vertical"
@@ -689,6 +821,7 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
               <span aria-hidden="true" class="text-[19px] font-bold">#</span>
             </button>
             <button
+              v-if="!card"
               type="button"
               :class="toolButton"
               aria-label="Replace photo"
@@ -828,7 +961,11 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
       <footer
         class="flex min-h-[148px] shrink-0 flex-col items-center justify-center gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
-        <p v-if="notice" role="alert" class="max-w-[480px] text-center text-small font-medium text-[#ff8a80]">
+        <p
+          v-if="notice && !shareFailed"
+          role="alert"
+          class="max-w-[480px] text-center text-small font-medium text-[#ff8a80]"
+        >
           {{ notice }}
         </p>
 
@@ -891,6 +1028,51 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
             <button type="button" :class="[chip, 'text-[#ff8a80]']" @click="removeSelected">Remove</button>
             <button type="button" :class="chip" @click="selectedId = null">Done</button>
           </div>
+        </div>
+
+        <div v-else-if="card && !panel" class="flex w-full max-w-[520px] flex-col gap-3" data-card-controls>
+          <label class="flex items-center gap-3 text-small text-white/70">
+            Size
+            <input
+              v-model.number="cardPos.scale"
+              type="range"
+              :min="MIN_CARD_SCALE"
+              :max="MAX_CARD_SCALE"
+              step="0.01"
+              class="min-w-0 flex-1 accent-white"
+            />
+          </label>
+          <div class="flex flex-wrap items-center justify-center gap-2.5">
+            <span id="story-backdrop-label" class="text-small text-white/70">Background</span>
+            <div role="radiogroup" aria-labelledby="story-backdrop-label" class="flex gap-2.5">
+              <button
+                v-for="option in CARD_BACKDROPS"
+                :key="option.key"
+                type="button"
+                role="radio"
+                :aria-checked="backdropKey === option.key"
+                :aria-label="option.label"
+                class="size-7 rounded-full border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c]"
+                :class="backdropKey === option.key ? 'ring-white' : 'ring-transparent'"
+                :style="{ background: backdropStyle(option.colors) }"
+                @click="backdropKey = option.key"
+              />
+            </div>
+          </div>
+          <div v-if="stickers.length" role="group" aria-label="Stickers" class="flex flex-wrap justify-center gap-2">
+            <button
+              v-for="sticker in stickers"
+              :key="sticker.id"
+              type="button"
+              :class="[chip, 'max-w-[160px]']"
+              @click="selectedId = sticker.id"
+            >
+              <span class="truncate">{{ sticker.content.replace(/\s+/g, ' ') }}</span>
+            </button>
+          </div>
+          <p class="text-center text-caption text-white/60">
+            Drag the post to move it. Pinch, scroll or use the slider to resize it.
+          </p>
         </div>
 
         <div v-else-if="source && !panel" class="flex w-full max-w-[520px] flex-col gap-3">

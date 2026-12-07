@@ -12,12 +12,14 @@ use App\Models\DmMessage;
 use App\Models\Follower;
 use App\Models\Status;
 use App\Models\Story;
+use App\Models\StoryShare;
 use App\Models\StoryView;
 use App\Services\AccountService;
 use App\Services\DirectMessageService;
 use App\Services\MediaPathService;
 use App\Services\StoryIndexService;
 use App\Services\StoryService;
+use App\Services\StoryShareService;
 use App\Services\StoryViewService;
 use App\Services\UserRoleService;
 use Illuminate\Http\JsonResponse;
@@ -430,12 +432,25 @@ class StoryApiV1Controller extends Controller
             'overlays.*.x' => 'numeric',
             'overlays.*.y' => 'numeric',
             'overlays.*.type' => 'string|in:text,mention,url,hashtag',
+            'post_id' => 'sometimes|nullable|integer|min:1',
+            'post_x' => 'required_with:post_id|numeric|min:0|max:1',
+            'post_y' => 'required_with:post_id|numeric|min:0|max:1',
+            'post_w' => 'required_with:post_id|numeric|min:0.05|max:1',
+            'post_h' => 'required_with:post_id|numeric|min:0.05|max:1',
         ]);
 
         $user = $request->user();
         $pid = $user->profile_id;
 
         abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
+
+        $shared = ! empty($validated['post_id']) ? StoryShareService::shareable($user->profile, $validated['post_id']) : null;
+        $box = $shared ? [
+            'x' => round((float) $validated['post_x'], 4),
+            'y' => round((float) $validated['post_y'], 4),
+            'w' => round((float) $validated['post_w'], 4),
+            'h' => round((float) $validated['post_h'], 4),
+        ] : null;
 
         if (StoryService::reachedDailyLimit((int) $user->profile_id)) {
             return response()->json([
@@ -552,7 +567,16 @@ class StoryApiV1Controller extends Controller
             $story->story = ['overlays' => $filteredOverlays];
             $story->can_reply = $request->boolean('can_reply', true);
             $story->can_react = $request->boolean('can_react', true);
+
+            if ($shared) {
+                StoryShareService::attach($story, $shared['status'], $shared['author'], $box);
+            }
+
             $story->save();
+
+            if ($shared) {
+                StoryShareService::record($story, $shared['status'], $user->profile);
+            }
 
             StoryService::delLatest($story->profile_id);
             StoryFanout::dispatch($story)->onQueue('story');
@@ -692,6 +716,69 @@ class StoryApiV1Controller extends Controller
             'code' => 200,
             'msg' => 'Sent!',
         ];
+    }
+
+    public function shareCard(Request $request, $id): JsonResponse
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+        abort_if(UserRoleService::denies($request->user(), 'can-use-stories'), 403, 'Invalid permissions for this action');
+
+        return response()->json(StoryShareService::card($request->user()->profile, $id));
+    }
+
+    public function sharedStory(Request $request, $id): JsonResponse
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+        $pid = (int) $request->user()->profile_id;
+
+        $share = StoryShare::query()->find($id);
+        $story = $share ? Story::query()->whereKey($share->story_id)->where('active', true)->first() : null;
+        abort_if(! $share || ! $story || now()->gt($story->expires_at), 404, 'This story has expired.');
+
+        $follows = Follower::whereProfileId($pid)->whereFollowingId($story->profile_id)->exists();
+        abort_unless($share->status_profile_id === $pid || $follows || (int) $story->profile_id === $pid, 403, 'This story is not available.');
+        abort_if(in_array($pid, array_map('intval', $story->profile->blockedIds()->toArray()), true), 403, 'This story is not available.');
+
+        $profile = AccountService::get((int) $story->profile_id, true);
+        abort_if(! $profile, 404, 'This story has expired.');
+
+        $data = is_array($story->story) ? $story->story : [];
+
+        return response()->json([
+            'id' => 'pfs:'.$profile['id'],
+            'username' => $profile['username'],
+            'username_acct' => $profile['acct'],
+            'profile_id' => (string) $profile['id'],
+            'avatar' => $profile['avatar'],
+            'is_author' => (int) $story->profile_id === $pid,
+            'stories' => [[
+                'id' => (string) $story->id,
+                'type' => $story->type,
+                'url' => url(Storage::url($story->path)),
+                'overlays' => is_array($data['overlays'] ?? null) ? $data['overlays'] : [],
+                'duration' => max(((int) $story->duration) * 1000, 10000),
+                'viewed' => false,
+                'can_reply' => $follows && (bool) $story->can_reply && StoryService::repliesEnabled(),
+                'post' => StoryShareService::carouselPost($data['post'] ?? null),
+                'created_at' => $story->created_at?->toIso8601String(),
+            ]],
+            'url' => ! empty($profile['local']) ? url('/stories/'.$profile['username']) : url('/i/rs/'.$profile['id']),
+            'hasViewed' => false,
+        ]);
+    }
+
+    public function shareImage(Request $request, $id)
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+
+        $image = StoryShareService::image($request->user()->profile, $id, $request->input('part') === 'avatar' ? 'avatar' : 'photo');
+        abort_if(! $image, 404, 'This image could not be loaded.');
+
+        return response($image['bytes'], 200, [
+            'Content-Type' => $image['mime'],
+            'Cache-Control' => 'private, max-age=600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function reply(Request $request, $id): JsonResponse

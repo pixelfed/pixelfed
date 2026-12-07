@@ -8,10 +8,21 @@ export interface DirectMessage {
   type: string | null
   text: string | null
   media: MediaAttachment[]
+  meta?: Record<string, unknown> | null
   sensitive: boolean
   in_reply_to_id: string | null
   edited_at: string | null
   created_at: string
+}
+
+export interface StoryContext {
+  kind: 'reply' | 'reaction'
+  label: string
+  mediaUrl: string | null
+  video: boolean
+  profileId: string | null
+  reaction: string | null
+  expired: boolean
 }
 
 export interface Conversation {

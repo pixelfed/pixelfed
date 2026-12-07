@@ -1,4 +1,11 @@
-import type { Account, Notification, NotificationCollection, NotificationStarterKit, Status } from '@/types/pixelfed'
+import type {
+  Account,
+  Notification,
+  NotificationCollection,
+  NotificationStarterKit,
+  NotificationStoryShare,
+  Status,
+} from '@/types/pixelfed'
 
 export interface NotificationEntry {
   key: string
@@ -12,6 +19,7 @@ export interface NotificationEntry {
   newsroom?: { title: string; url: string }
   collection?: NotificationCollection
   starterKit?: NotificationStarterKit
+  storyShare?: NotificationStoryShare
 }
 
 export interface NotificationSection {
@@ -65,13 +73,14 @@ export function groupNotifications(items: Notification[], now: number = Date.now
       newestId: item.id,
       type: item.type,
       accounts: [item.account],
-      total: 1,
+      total: item.story_share ? Math.max(1, item.story_share.count) : 1,
       status: item.status,
       createdAt: item.created_at,
       conversationId: item.direct?.conversation_id,
       newsroom: item.newsroom ? { title: item.newsroom.title, url: item.newsroom.url } : undefined,
       collection: item.collection,
       starterKit: item.starter_kit,
+      storyShare: item.story_share,
     })
   }
 

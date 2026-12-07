@@ -48,6 +48,12 @@ const groups = useGroupsConfig()
           hint="When someone adds you to a starter kit, here or on another server."
           @update:model-value="(value) => notifications.save({ notify_starter_kits: value })"
         />
+        <SwitchRow
+          :model-value="settings.notify_story_shares"
+          label="Posts in stories"
+          hint="When someone adds your post to their story, here or on another server."
+          @update:model-value="(value) => notifications.save({ notify_story_shares: value })"
+        />
       </SettingsSection>
 
       <SettingsSection v-if="groups.isSuccess.value" title="Groups">

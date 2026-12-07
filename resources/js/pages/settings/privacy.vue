@@ -190,6 +190,12 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
           hint="Other websites can embed your posts and profile."
           @update:model-value="(value) => privacy.save({ disable_embeds: !value })"
         />
+        <SwitchRow
+          :model-value="settings.allow_story_shares"
+          label="Let people add my posts to their stories"
+          hint="Public posts only. You get a notification each time."
+          @update:model-value="(value) => privacy.save({ allow_story_shares: value })"
+        />
         <template v-if="!isPrivate">
           <SwitchRow
             :model-value="settings.show_atom"

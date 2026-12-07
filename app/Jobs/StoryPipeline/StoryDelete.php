@@ -6,6 +6,7 @@ use App\Models\Story;
 use App\Services\ActivityPubDeliveryService;
 use App\Services\FollowerService;
 use App\Services\StoryService;
+use App\Services\StoryShareService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -66,6 +67,7 @@ class StoryDelete implements ShouldQueue
         }
 
         $story->views()->delete();
+        StoryShareService::forgetStory((int) $story->id);
 
         $profile = $story->profile;
 

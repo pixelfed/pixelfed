@@ -486,6 +486,9 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('carousel', [StoryApiV1Controller::class, 'carouselNext'])->middleware($middleware);
             Route::get('mention-autocomplete', [StoryApiV1Controller::class, 'mentionAutocomplete'])->middleware($middleware);
             Route::post('{id}/reply', [StoryApiV1Controller::class, 'reply'])->whereNumber('id')->middleware($middleware);
+            Route::get('share/{id}', [StoryApiV1Controller::class, 'shareCard'])->whereNumber('id')->middleware($middleware);
+            Route::get('shared/{id}', [StoryApiV1Controller::class, 'sharedStory'])->whereNumber('id')->middleware($middleware);
+            Route::get('share/{id}/image', [StoryApiV1Controller::class, 'shareImage'])->whereNumber('id')->middleware($middleware);
         });
 
         Route::prefix('collections')->group(function () use ($middleware) {

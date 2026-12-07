@@ -12,10 +12,12 @@ use App\Models\Notification;
 use App\Models\StarterKit;
 use App\Models\StarterKitItem;
 use App\Models\Status;
+use App\Models\StoryShare;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\RelationshipService;
 use App\Services\StatusService;
+use App\Services\StoryShareService;
 use League\Fractal;
 
 class NotificationTransformer extends Fractal\TransformerAbstract
@@ -118,6 +120,15 @@ class NotificationTransformer extends Fractal\TransformerAbstract
             }
         }
 
+        if ($n->item_id && $n->item_type === StoryShare::class) {
+            $share = StoryShareService::present($n);
+
+            if ($share) {
+                $res['status'] = StatusService::get($share['status_id'], false);
+                $res['story_share'] = $share;
+            }
+        }
+
         if ($n->item_id && in_array($n->item_type, ['App\MediaTag', MediaTag::class])) {
             $ml = $n->item;
             if ($ml && $ml->tagged_username) {
@@ -150,6 +161,7 @@ class NotificationTransformer extends Fractal\TransformerAbstract
             'tagged' => 'tagged',
             'story:react' => 'story:react',
             'story:comment' => 'story:comment',
+            'story:share' => 'story_share',
         ];
 
         if (! isset($verbs[$verb])) {

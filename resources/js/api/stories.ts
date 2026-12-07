@@ -1,6 +1,12 @@
 import { getJson, postJson } from '@/lib/http'
 import type { Account } from '@/types/pixelfed'
-import type { StoryCarouselResponse, StoryViewersPage } from '@/types/stories'
+import type {
+  StoryCarouselResponse,
+  StoryNode,
+  StoryReplyResult,
+  StoryShareCard,
+  StoryViewersPage,
+} from '@/types/stories'
 
 export function fetchStoryCarousel(): Promise<StoryCarouselResponse> {
   return getJson<StoryCarouselResponse>('/api/v1.2/stories/carousel')
@@ -10,8 +16,8 @@ export function markStorySeen(id: string): Promise<unknown> {
   return postJson('/api/v1.1/stories/seen', { id })
 }
 
-export function replyToStory(id: string, caption: string): Promise<unknown> {
-  return postJson('/api/v1.1/stories/comment', { sid: id, caption })
+export function replyToStory(id: string, text: string): Promise<StoryReplyResult> {
+  return postJson<StoryReplyResult>(`/api/v1.2/stories/${encodeURIComponent(id)}/reply`, { text })
 }
 
 export function publishStory(body: FormData): Promise<unknown> {
@@ -32,4 +38,12 @@ export function fetchStoryViewers(id: string, cursor: string | null): Promise<St
 
 export function searchStoryMentions(query: string): Promise<Account[]> {
   return getJson<Account[]>(`/api/v1.2/stories/mention-autocomplete?${new URLSearchParams({ q: query })}`)
+}
+
+export function fetchStoryShare(statusId: string): Promise<StoryShareCard> {
+  return getJson<StoryShareCard>(`/api/v1.2/stories/share/${encodeURIComponent(statusId)}`)
+}
+
+export function fetchSharedStory(shareId: string): Promise<StoryNode> {
+  return getJson<StoryNode>(`/api/v1.2/stories/shared/${encodeURIComponent(shareId)}`)
 }
