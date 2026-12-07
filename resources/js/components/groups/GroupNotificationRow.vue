@@ -13,8 +13,14 @@ import {
 import { useToast } from '@/composables/useToast'
 import type { GroupNotification, GroupNotifyLevel } from '@/types/groups'
 import { timeAgo } from '@/utils/format'
-import { notificationExcerpt, notificationLabel, notificationParts } from '@/utils/groupNotifications'
-import { notificationRoute } from '@/utils/groups'
+import {
+  groupNotificationRoute,
+  notificationExcerpt,
+  notificationLabel,
+  notificationParts,
+  NOTIFY_ICONS,
+  NOTIFY_ROW_TYPES,
+} from '@/utils/groupNotifications'
 
 const props = defineProps<{
   item: GroupNotification
@@ -29,10 +35,16 @@ const open = ref(false)
 
 const parts = computed(() => notificationParts(props.item))
 const excerpt = computed(() => notificationExcerpt(props.item))
-const summary = computed(() => props.item.type === 'group:like:summary')
-const accounts = computed(() => (props.item.accounts?.length ? props.item.accounts : [props.item.account]))
-const isLike = computed(() => props.item.type === 'group:like' || summary.value)
-const canMute = computed(() => !!props.item.post_id && props.item.type !== 'group:like:summary')
+const lead = computed(() => NOTIFY_ICONS[props.item.type] ?? null)
+const accounts = computed(() =>
+  props.item.accounts?.length ? props.item.accounts : props.item.account ? [props.item.account] : [],
+)
+const rowType = computed(() => NOTIFY_ROW_TYPES[props.item.type] ?? null)
+const canMute = computed(
+  () =>
+    !!props.item.post_id &&
+    !['group:like:summary', 'group:report', 'group:removed', 'group:milestone'].includes(props.item.type),
+)
 
 function mutePost() {
   const postId = props.item.post_id
@@ -53,15 +65,19 @@ function mutePost() {
   )
 }
 
-function likesOff() {
+function typeOff() {
+  const type = rowType.value
+  if (!type) {
+    return
+  }
   settings.mutate(
-    { types: { likes: false } },
+    { types: { [type.key]: false } },
     {
       onSuccess: () =>
         toast.show({
-          message: 'Likes turned off',
-          icon: 'heart-outline',
-          action: { label: 'Undo', run: () => settings.mutate({ types: { likes: true } }) },
+          message: `Turned off ${type.label}`,
+          icon: 'notifications-off-outline',
+          action: { label: 'Undo', run: () => settings.mutate({ types: { [type.key]: true } }) },
         }),
     },
   )
@@ -88,16 +104,17 @@ function groupOff() {
 <template>
   <li class="group relative" :data-group-notification="item.type">
     <RouterLink
-      :to="notificationRoute(item)"
+      :to="groupNotificationRoute(item)"
       :aria-label="notificationLabel(item)"
       class="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-3 hover:bg-tile"
     >
       <span class="relative shrink-0">
         <span
-          v-if="summary"
-          class="flex size-11 items-center justify-center rounded-full bg-tile text-like group-hover:bg-surface"
+          v-if="lead"
+          class="flex size-11 items-center justify-center rounded-full bg-tile group-hover:bg-surface"
+          :class="lead.tone"
         >
-          <AppIcon name="heart" :size="20" />
+          <AppIcon :name="lead.icon" :size="20" />
         </span>
         <AvatarPair v-else :accounts="accounts" :size="44" />
         <GroupAvatar
@@ -151,7 +168,9 @@ function groupOff() {
           </button>
         </template>
         <DropdownItem v-if="canMute" icon="volume-mute-outline" @select="mutePost">Mute this post</DropdownItem>
-        <DropdownItem v-if="isLike" icon="heart-outline" @select="likesOff">Turn off likes everywhere</DropdownItem>
+        <DropdownItem v-if="rowType" icon="eye-off-outline" @select="typeOff">
+          Turn off {{ rowType.label }} everywhere
+        </DropdownItem>
         <DropdownItem v-if="level !== 'off'" icon="notifications-off-outline" @select="groupOff">
           Turn off {{ item.group.name }}
         </DropdownItem>

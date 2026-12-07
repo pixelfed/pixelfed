@@ -226,6 +226,11 @@ class GroupInvitesController extends GroupsApiController
 
         GroupService::del($group->id);
         GroupService::delSelf($group->id, $pid);
+
+        if (! $member->join_request) {
+            GroupNotificationService::inviteAccepted($invite, $pid);
+        }
+
         GroupService::log(
             $group->id,
             $pid,

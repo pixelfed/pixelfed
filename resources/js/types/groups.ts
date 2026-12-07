@@ -246,12 +246,21 @@ export type GroupNotificationType =
   | 'group:join:approved'
   | 'group:like'
   | 'group:like:summary'
+  | 'group:comment:like'
   | 'group:comment'
   | 'group:reply'
+  | 'group:mention'
+  | 'group:thread'
+  | 'group:busy'
+  | 'group:pin'
   | 'group:role'
   | 'group:post'
+  | 'group:invite:accepted'
+  | 'group:removed'
+  | 'group:report'
+  | 'group:milestone'
 
-export type GroupNotificationKind = 'replies' | 'likes' | 'requests'
+export type GroupNotificationKind = 'replies' | 'likes' | 'busy' | 'requests'
 
 export interface GroupNotification {
   id: string
@@ -259,7 +268,7 @@ export interface GroupNotification {
   kind?: GroupNotificationKind | null
   created_at: string
   read: boolean
-  account: Account
+  account: Account | null
   accounts?: Account[]
   count?: number
   group: GroupSummary
@@ -268,13 +277,32 @@ export interface GroupNotification {
   excerpt: string | null
   role: GroupRole | null
   summary?: { likes: number; posts: number; groups: number } | null
+  busy?: { own: boolean; comments: number; likes: number; minutes: number } | null
+  removed?: { kind: 'post' | 'comment'; excerpt: string | null; reason: GroupReportReason | null } | null
+  reasons?: GroupReportReason[] | null
+  milestone?: number | null
 }
 
 export type GroupNotifyLevel = 'everything' | 'default' | 'replies' | 'off' | 'custom'
 
-export type GroupNotifyType = 'likes' | 'comments' | 'replies' | 'invites' | 'approvals' | 'requests'
+export type GroupNotifyType =
+  | 'likes'
+  | 'comment_likes'
+  | 'comments'
+  | 'replies'
+  | 'mentions'
+  | 'busy'
+  | 'threads'
+  | 'pins'
+  | 'invites'
+  | 'approvals'
+  | 'accepted'
+  | 'removals'
+  | 'requests'
+  | 'reports'
+  | 'milestones'
 
-export type GroupNotifyGroupType = 'likes' | 'comments' | 'replies' | 'posts'
+export type GroupNotifyGroupType = 'likes' | 'comments' | 'replies' | 'mentions' | 'threads' | 'busy' | 'pins' | 'posts'
 
 export type GroupLikeMode = 'bundled' | 'daily'
 

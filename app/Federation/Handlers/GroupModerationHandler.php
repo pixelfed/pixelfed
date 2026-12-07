@@ -10,6 +10,7 @@ use App\Models\GroupReport;
 use App\Models\Profile;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupModerationService;
+use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use App\Util\ActivityPub\Helpers;
 
@@ -259,6 +260,8 @@ class GroupModerationHandler
                 'activity_id' => is_string($payload['id'] ?? null) ? $payload['id'] : null,
             ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             $report->save();
+
+            GroupNotificationService::reported($group, (int) $actor->id);
 
             GroupService::log(
                 (string) $group->id,

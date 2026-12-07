@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Groups\GroupNotificationService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -50,6 +51,15 @@ class GroupMember extends Model
         return [
             'notify_types' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (GroupMember $member) {
+            if (! $member->join_request && ($member->wasRecentlyCreated || $member->wasChanged('join_request'))) {
+                GroupNotificationService::grew((int) $member->group_id, (int) $member->profile_id);
+            }
+        });
     }
 
     public function group()

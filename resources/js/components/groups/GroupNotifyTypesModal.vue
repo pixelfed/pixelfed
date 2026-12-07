@@ -22,6 +22,10 @@ const types = reactive<Record<GroupNotifyGroupType, boolean>>({
   likes: true,
   comments: true,
   replies: true,
+  mentions: true,
+  threads: true,
+  busy: true,
+  pins: true,
   posts: false,
 })
 const failed = ref(false)
@@ -77,7 +81,7 @@ function reset() {
         <p class="pb-2 text-small text-pretty text-mute">
           What you hear about from
           <span class="font-semibold text-ink">{{ group.name }}</span>
-          . Requests and approvals always come through.
+          . Requests, reports and approvals always come through.
         </p>
         <div v-if="state.isPending.value" class="flex flex-col gap-3 py-2" aria-busy="true">
           <span v-for="index in 4" :key="index" class="h-12 rounded-xl bg-tile" />

@@ -20,4 +20,19 @@ return [
     'private' => [
         'software' => env('GROUPS_PRIVATE_SOFTWARE', 'lemmy:1.0,pixelfed,smithereen,bonfire'),
     ],
+
+    'notifications' => [
+        'busy' => [
+            'minutes' => env('GROUPS_BUSY_MINUTES', 60),
+            'comments' => env('GROUPS_BUSY_COMMENTS', 10),
+            'likes' => env('GROUPS_BUSY_LIKES', 25),
+            'thread' => env('GROUPS_BUSY_THREAD', 25),
+            'per_thousand' => [
+                'comments' => env('GROUPS_BUSY_COMMENTS_PER_THOUSAND', 2),
+                'likes' => env('GROUPS_BUSY_LIKES_PER_THOUSAND', 5),
+                'thread' => env('GROUPS_BUSY_THREAD_PER_THOUSAND', 4),
+            ],
+        ],
+        'milestones' => [100, 500, 1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000],
+    ],
 ];

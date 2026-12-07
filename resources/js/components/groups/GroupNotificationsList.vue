@@ -14,7 +14,7 @@ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import type { GroupNotificationKind } from '@/types/groups'
 import { NOTIFY_KINDS } from '@/utils/groupNotifications'
 
-const KIND_KEYS: GroupNotificationKind[] = ['replies', 'likes', 'requests']
+const KIND_KEYS: GroupNotificationKind[] = ['replies', 'likes', 'busy', 'requests']
 
 const route = useRoute()
 const router = useRouter()

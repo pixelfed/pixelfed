@@ -2,7 +2,10 @@
 
 namespace App\Services\Groups;
 
+use App\Jobs\GroupsPipeline\GroupBusyNotifyPipeline;
+use App\Jobs\GroupsPipeline\GroupPinNotifyPipeline;
 use App\Jobs\GroupsPipeline\GroupPostNotifyPipeline;
+use App\Jobs\GroupsPipeline\GroupThreadNotifyPipeline;
 use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupInvitation;
@@ -11,14 +14,17 @@ use App\Models\GroupLikeDigest;
 use App\Models\GroupMember;
 use App\Models\GroupNotificationMute;
 use App\Models\GroupPost;
+use App\Models\GroupReport;
 use App\Models\Notification;
 use App\Models\Profile;
 use App\Services\AccountService;
+use App\Services\GroupService;
 use App\Services\NotificationService;
 use App\Services\UserFilterService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class GroupNotificationService
@@ -29,25 +35,48 @@ class GroupNotificationService
         'group:join:approved',
         'group:like',
         'group:like:summary',
+        'group:comment:like',
         'group:comment',
         'group:reply',
+        'group:mention',
+        'group:thread',
+        'group:busy',
+        'group:pin',
         'group:role',
         'group:post',
+        'group:invite:accepted',
+        'group:removed',
+        'group:report',
+        'group:milestone',
     ];
 
     const KINDS = [
-        'replies' => ['group:comment', 'group:reply'],
-        'likes' => ['group:like', 'group:like:summary'],
-        'requests' => ['group:join:request'],
+        'replies' => ['group:comment', 'group:reply', 'group:mention', 'group:thread'],
+        'likes' => ['group:like', 'group:like:summary', 'group:comment:like'],
+        'busy' => ['group:busy'],
+        'requests' => ['group:join:request', 'group:report'],
     ];
 
-    const STAFF_KINDS = ['requests'];
+    const BUNDLED = [
+        'group:like' => GroupPost::class,
+        'group:comment:like' => GroupComment::class,
+        'group:thread' => GroupPost::class,
+        'group:report' => Group::class,
+    ];
+
+    const HIDDEN = ['group:busy', 'group:removed', 'group:report', 'group:milestone'];
 
     const BUNDLE = 'since:';
 
     const FRESH_HOURS = 2;
 
+    const THREAD_DAYS = 30;
+
+    const FANOUT_CHUNK = 500;
+
     const SIDEBAR_LIMIT = 100;
+
+    const MILESTONES = [100, 500, 1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000];
 
     public static function notify(int $profileId, int $actorId, string $type, int $itemId, string $itemType, ?string $message = null): void
     {
@@ -61,18 +90,20 @@ class GroupNotificationService
             return;
         }
 
-        if ($type === 'group:like' && $itemType === GroupPost::class) {
-            self::bundleLike($profileId, $actorId, $itemId);
+        if ((self::BUNDLED[$type] ?? null) === $itemType) {
+            self::bundle($profileId, $actorId, $type, $itemId, $itemType);
 
             return;
         }
 
-        $exists = Notification::whereProfileId($profileId)
-            ->whereActorId($actorId)
-            ->whereAction($type)
-            ->whereItemId($itemId)
-            ->whereItemType($itemType)
+        $exists = Notification::query()
+            ->where('profile_id', $profileId)
+            ->where('actor_id', $actorId)
+            ->where('action', $type)
+            ->where('item_id', $itemId)
+            ->where('item_type', $itemType)
             ->whereNull('read_at')
+            ->when($message !== null, fn ($query) => $query->where('message', $message))
             ->exists();
 
         if ($exists) {
@@ -87,17 +118,17 @@ class GroupNotificationService
         }
     }
 
-    protected static function bundleLike(int $profileId, int $actorId, int $postId): void
+    protected static function bundle(int $profileId, int $actorId, string $type, int $itemId, string $itemType): void
     {
-        if (GroupNotificationPreferences::likeMode($profileId) === 'daily') {
+        if ($type === 'group:like' && GroupNotificationPreferences::likeMode($profileId) === 'daily') {
             return;
         }
 
         $open = Notification::query()
             ->where('profile_id', $profileId)
-            ->where('action', 'group:like')
-            ->where('item_id', $postId)
-            ->where('item_type', GroupPost::class)
+            ->where('action', $type)
+            ->where('item_id', $itemId)
+            ->where('item_type', $itemType)
             ->whereNull('read_at')
             ->orderByDesc('id')
             ->first();
@@ -111,24 +142,24 @@ class GroupNotificationService
             $open->delete();
         }
 
-        $notification = NotificationService::createNotification($profileId, $actorId, 'group:like', $postId, GroupPost::class);
+        $notification = NotificationService::createNotification($profileId, $actorId, $type, $itemId, $itemType);
         $notification->setAttribute('message', $since);
         $notification->saveQuietly();
     }
 
-    public static function unliked(int $postId, int $actorId): void
+    public static function unliked(int $itemId, int $actorId, string $type = 'group:like'): void
     {
         $rows = Notification::query()
-            ->where('action', 'group:like')
-            ->where('item_id', $postId)
-            ->where('item_type', GroupPost::class)
+            ->where('action', $type)
+            ->where('item_id', $itemId)
+            ->where('item_type', self::BUNDLED[$type] ?? GroupPost::class)
             ->where('actor_id', $actorId)
             ->get();
 
         foreach ($rows as $row) {
             $since = self::since($row);
             $next = $since
-                ? self::bundleLikes($row, $since)->where('profile_id', '!=', $actorId)->orderByDesc('id')->value('profile_id')
+                ? self::bundleItems($row, $since)->where('profile_id', '!=', $actorId)->orderByDesc('id')->value('profile_id')
                 : null;
 
             if ($next) {
@@ -159,16 +190,16 @@ class GroupNotificationService
         }
     }
 
-    /**
-     * @return Builder<GroupLike>
-     */
-    protected static function bundleLikes(Notification $notification, Carbon $since): Builder
+    protected static function bundleItems(Notification $notification, Carbon $since): Builder
     {
-        $query = GroupLike::query()
-            ->where('status_id', $notification->item_id)
-            ->whereNull('comment_id')
-            ->where('profile_id', '!=', $notification->profile_id)
-            ->where('created_at', '>=', $since);
+        $query = match ($notification->action) {
+            'group:comment:like' => GroupLike::query()->where('comment_id', $notification->item_id),
+            'group:thread' => GroupComment::query()->where('status_id', $notification->item_id),
+            'group:report' => GroupReport::query()->where('group_id', $notification->item_id),
+            default => GroupLike::query()->where('status_id', $notification->item_id)->whereNull('comment_id'),
+        };
+
+        $query->where('profile_id', '!=', $notification->profile_id)->where('created_at', '>=', $since);
 
         if ($notification->read_at) {
             $query->where('created_at', '<=', $notification->read_at);
@@ -225,6 +256,368 @@ class GroupNotificationService
         return $sent;
     }
 
+    /**
+     * @param  array<int, Profile>  $mentions
+     */
+    public static function posted(Group $group, GroupPost $post, array $mentions = []): void
+    {
+        self::newPost($post);
+        self::mention($group, (int) $post->profile_id, $mentions, (int) $post->id, GroupPost::class, $post->created_at);
+    }
+
+    /**
+     * @param  array<int, Profile>  $mentions
+     */
+    public static function commented(Group $group, GroupPost $post, GroupComment $comment, ?GroupComment $parent, array $mentions = []): void
+    {
+        $author = (int) $comment->profile_id;
+        $told = [$author, (int) $post->profile_id];
+
+        if ($parent) {
+            self::notify((int) $parent->profile_id, $author, 'group:reply', (int) $comment->id, GroupComment::class);
+            $told[] = (int) $parent->profile_id;
+        }
+
+        if (! $parent || (int) $parent->profile_id !== (int) $post->profile_id) {
+            self::notify((int) $post->profile_id, $author, 'group:comment', (int) $comment->id, GroupComment::class);
+        }
+
+        $mentioned = self::mention($group, $author, $mentions, (int) $comment->id, GroupComment::class, $comment->created_at, $told);
+
+        if (self::fresh($comment->created_at)) {
+            GroupThreadNotifyPipeline::dispatch((int) $comment->id, array_values(array_unique([...$told, ...$mentioned])))->onQueue('groups');
+            self::busy($post);
+        }
+    }
+
+    public static function postLiked(GroupPost $post, int $actorId): void
+    {
+        self::notify((int) $post->profile_id, $actorId, 'group:like', (int) $post->id, GroupPost::class);
+        self::busy($post);
+    }
+
+    public static function commentLiked(GroupComment $comment, int $actorId): void
+    {
+        self::notify((int) $comment->profile_id, $actorId, 'group:comment:like', (int) $comment->id, GroupComment::class);
+    }
+
+    protected static function fresh(mixed $createdAt): bool
+    {
+        return ! $createdAt instanceof \DateTimeInterface || Carbon::instance($createdAt)->gte(now()->subHours(self::FRESH_HOURS));
+    }
+
+    /**
+     * @param  array<int, Profile>  $mentions
+     * @param  array<int, int>  $skip
+     * @return array<int, int>
+     */
+    public static function mention(Group $group, int $authorId, array $mentions, int $itemId, string $itemType, mixed $createdAt = null, array $skip = []): array
+    {
+        if (! self::fresh($createdAt)) {
+            return [];
+        }
+
+        $sent = [];
+
+        foreach ($mentions as $profile) {
+            $pid = (int) $profile->id;
+
+            if ($profile->domain !== null || $profile->status !== null || in_array($pid, [$authorId, ...$skip, ...$sent], true)) {
+                continue;
+            }
+
+            if ($group->is_private && ! GroupService::isMember($group->id, $pid)) {
+                continue;
+            }
+
+            self::notify($pid, $authorId, 'group:mention', $itemId, $itemType);
+            $sent[] = $pid;
+        }
+
+        return $sent;
+    }
+
+    /**
+     * @param  array<int, mixed>  $hrefs
+     * @return array<int, Profile>
+     */
+    public static function localProfiles(array $hrefs): array
+    {
+        $host = strtolower((string) config('pixelfed.domain.app'));
+        $names = [];
+
+        foreach (array_slice($hrefs, 0, 20) as $href) {
+            if (! is_string($href) || strtolower((string) parse_url($href, PHP_URL_HOST)) !== $host) {
+                continue;
+            }
+
+            $path = trim((string) parse_url($href, PHP_URL_PATH), '/');
+
+            if (preg_match('#^(?:users/|@)?([A-Za-z0-9_.-]{1,30})$#', $path, $match)) {
+                $names[] = strtolower($match[1]);
+            }
+        }
+
+        if ($names === []) {
+            return [];
+        }
+
+        return Profile::query()
+            ->whereNull('domain')
+            ->whereNull('status')
+            ->whereIn('username', array_values(array_unique($names)))
+            ->get()
+            ->all();
+    }
+
+    /**
+     * @param  array<int, int>  $skip
+     */
+    public static function threadFanOut(GroupComment $comment, array $skip): int
+    {
+        $post = GroupPost::query()->find($comment->status_id);
+
+        if (! $post) {
+            return 0;
+        }
+
+        $skip = array_map('intval', $skip);
+        $recipients = GroupComment::query()
+            ->where('status_id', $post->id)
+            ->where('id', '<', $comment->id)
+            ->where('created_at', '>=', now()->subDays(self::THREAD_DAYS))
+            ->whereNotIn('profile_id', $skip)
+            ->distinct()
+            ->limit(self::FANOUT_CHUNK)
+            ->pluck('profile_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $local = $recipients
+            ? Profile::query()->whereIn('id', $recipients)->whereNull('domain')->whereNull('status')->pluck('id')->map(fn ($id) => (int) $id)->all()
+            : [];
+
+        foreach ($local as $pid) {
+            self::notify($pid, (int) $comment->profile_id, 'group:thread', (int) $post->id, GroupPost::class);
+        }
+
+        return count($local);
+    }
+
+    /**
+     * @return array{comments: int, likes: int, thread: int, minutes: int}
+     */
+    public static function busyThresholds(int $members): array
+    {
+        $config = (array) config('groups.notifications.busy', []);
+        $scale = (array) ($config['per_thousand'] ?? []);
+        $pick = fn (string $key, int $base) => max((int) ($config[$key] ?? $base), (int) ceil($members * (float) ($scale[$key] ?? 0) / 1000));
+
+        return [
+            'comments' => $pick('comments', 10),
+            'likes' => $pick('likes', 25),
+            'thread' => $pick('thread', 25),
+            'minutes' => max(5, (int) ($config['minutes'] ?? 60)),
+        ];
+    }
+
+    public static function busy(GroupPost $post): void
+    {
+        $ownKey = 'pf:groups:busy:own:'.$post->id;
+        $threadKey = 'pf:groups:busy:thread:'.$post->id;
+
+        if (Cache::has($ownKey) && Cache::has($threadKey)) {
+            return;
+        }
+
+        $group = GroupApiService::group((int) $post->group_id);
+        $limits = self::busyThresholds((int) ($group['member_count'] ?? 0));
+        $since = now()->subMinutes($limits['minutes']);
+        $comments = GroupComment::query()->where('status_id', $post->id)->where('created_at', '>=', $since)->count();
+
+        if (! Cache::has($ownKey)) {
+            $likes = GroupLike::query()->where('status_id', $post->id)->whereNull('comment_id')->where('created_at', '>=', $since)->count();
+
+            if (($comments >= $limits['comments'] || $likes >= $limits['likes']) && Cache::add($ownKey, 1, now()->addDays(7))) {
+                $actor = GroupComment::query()->where('status_id', $post->id)->orderByDesc('id')->value('profile_id') ?? $post->profile_id;
+                self::busyNotice((int) $post->profile_id, (int) $actor, $post, ['own' => true, 'comments' => $comments, 'likes' => $likes, 'minutes' => $limits['minutes']]);
+            }
+        }
+
+        if (! Cache::has($threadKey) && $comments >= $limits['thread'] && Cache::add($threadKey, 1, now()->addDays(7))) {
+            GroupBusyNotifyPipeline::dispatch((int) $post->id, $comments, $limits['minutes'])->onQueue('groups');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public static function busyNotice(int $profileId, int $actorId, GroupPost $post, array $data): void
+    {
+        if ($profileId === $actorId) {
+            $actorId = (int) (GroupComment::query()->where('status_id', $post->id)->where('profile_id', '!=', $profileId)->orderByDesc('id')->value('profile_id') ?? 0);
+        }
+
+        $already = Notification::query()
+            ->where('profile_id', $profileId)
+            ->where('action', 'group:busy')
+            ->where('item_id', $post->id)
+            ->where('item_type', GroupPost::class)
+            ->exists();
+
+        if ($already || $actorId === 0 || ! Profile::query()->whereKey($profileId)->whereNull('domain')->exists()) {
+            return;
+        }
+
+        self::notify($profileId, $actorId, 'group:busy', (int) $post->id, GroupPost::class, (string) json_encode($data));
+    }
+
+    public static function busyFanOut(GroupPost $post, int $comments, int $minutes): int
+    {
+        $actor = (int) (GroupComment::query()->where('status_id', $post->id)->orderByDesc('id')->value('profile_id') ?? 0);
+        $recipients = GroupComment::query()
+            ->where('status_id', $post->id)
+            ->where('created_at', '>=', now()->subDays(self::THREAD_DAYS))
+            ->where('profile_id', '!=', $post->profile_id)
+            ->distinct()
+            ->limit(self::FANOUT_CHUNK)
+            ->pluck('profile_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        foreach ($recipients as $pid) {
+            self::busyNotice($pid, $actor, $post, ['own' => false, 'comments' => $comments, 'minutes' => $minutes]);
+        }
+
+        return count($recipients);
+    }
+
+    public static function pinned(GroupPost $post, int $actorId): void
+    {
+        GroupPinNotifyPipeline::dispatch((int) $post->id, $actorId)->onQueue('groups');
+    }
+
+    public static function unpinned(GroupPost $post): void
+    {
+        self::forget('group:pin', (int) $post->id, GroupPost::class);
+    }
+
+    public static function pinFanOut(GroupPost $post, int $actorId, int $after = 0): ?int
+    {
+        if (! $post->pinned_at) {
+            return null;
+        }
+
+        $members = GroupMember::query()
+            ->where('group_id', $post->group_id)
+            ->where('join_request', false)
+            ->where('id', '>', $after)
+            ->whereNotIn('profile_id', [$actorId])
+            ->orderBy('id')
+            ->limit(self::FANOUT_CHUNK)
+            ->get(['id', 'profile_id']);
+
+        $local = Profile::query()
+            ->whereIn('id', $members->pluck('profile_id')->all())
+            ->whereNull('domain')
+            ->whereNull('status')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        foreach ($local as $pid) {
+            self::notify($pid, $actorId, 'group:pin', (int) $post->id, GroupPost::class);
+        }
+
+        return $members->count() === self::FANOUT_CHUNK ? (int) $members->last()->id : null;
+    }
+
+    public static function inviteAccepted(GroupInvitation $invite, int $profileId): void
+    {
+        self::notify((int) $invite->from_profile_id, $profileId, 'group:invite:accepted', (int) $invite->group_id, Group::class);
+    }
+
+    public static function removed(Group $group, GroupPost|GroupComment $item, int $actorId, ?string $reason = null): void
+    {
+        $author = (int) $item->profile_id;
+
+        if ($author === $actorId || ! Profile::query()->whereKey($author)->whereNull('domain')->exists()) {
+            return;
+        }
+
+        $text = GroupApiService::plain($item instanceof GroupPost ? ($item->title ?: $item->caption) : $item->caption);
+        $message = (string) json_encode([
+            'id' => (string) $item->id,
+            'kind' => $item instanceof GroupPost ? 'post' : 'comment',
+            'excerpt' => $text ? Str::limit(preg_replace('/\s+/', ' ', $text), 80) : null,
+            'reason' => $reason,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        self::notify($author, $actorId, 'group:removed', (int) $group->id, Group::class, $message);
+    }
+
+    public static function reportReason(Group $group, string $itemType, int|string $itemId): ?string
+    {
+        $type = GroupReport::query()
+            ->where('group_id', $group->id)
+            ->where('item_type', $itemType)
+            ->where('item_id', (string) $itemId)
+            ->whereNotNull('type')
+            ->selectRaw('type, count(*) as total')
+            ->groupBy('type')
+            ->orderByDesc('total')
+            ->value('type');
+
+        return is_string($type) ? $type : null;
+    }
+
+    public static function reported(Group $group, int $reporterId): void
+    {
+        GroupMember::query()
+            ->where('group_id', $group->id)
+            ->where('join_request', false)
+            ->whereIn('role', GroupApiService::MODERATOR_ROLES)
+            ->pluck('profile_id')
+            ->each(fn ($pid) => self::notify((int) $pid, $reporterId, 'group:report', (int) $group->id, Group::class));
+    }
+
+    public static function grew(int $groupId, int $actorId): void
+    {
+        $group = Group::query()->whereKey($groupId)->where('local', true)->whereNull('status')->first(['id', 'local', 'status']);
+
+        if (! $group) {
+            return;
+        }
+
+        $count = GroupMember::query()->where('group_id', $groupId)->where('join_request', false)->count();
+        $reached = collect((array) config('groups.notifications.milestones', self::MILESTONES))
+            ->map(fn ($value) => (int) $value)
+            ->filter(fn (int $value) => $value > 0 && $value <= $count)
+            ->max();
+
+        if (! $reached || $count > $reached + max(5, (int) ceil($reached * 0.02))) {
+            return;
+        }
+
+        $sent = Notification::query()
+            ->where('action', 'group:milestone')
+            ->where('item_id', $groupId)
+            ->where('item_type', Group::class)
+            ->where('message', (string) $reached)
+            ->exists();
+
+        if ($sent || ! Cache::add('pf:groups:milestone:'.$groupId.':'.$reached, 1, now()->addMinutes(10))) {
+            return;
+        }
+
+        GroupMember::query()
+            ->where('group_id', $groupId)
+            ->where('join_request', false)
+            ->whereIn('role', GroupApiService::ADMIN_ROLES)
+            ->pluck('profile_id')
+            ->each(fn ($pid) => self::notify((int) $pid, $actorId, 'group:milestone', $groupId, Group::class, (string) $reached));
+    }
+
     public static function notifyAdmins(Group $group, int $actorId, string $type): void
     {
         GroupMember::whereGroupId($group->id)
@@ -257,14 +650,24 @@ class GroupNotificationService
 
     public static function forgetPost(GroupPost $post, Collection $commentIds): void
     {
-        self::forget('group:like', (int) $post->id, GroupPost::class);
-        self::forget('group:like:summary', (int) $post->id, GroupPost::class);
-        self::forget('group:post', (int) $post->id, GroupPost::class);
+        foreach (['group:like', 'group:like:summary', 'group:post', 'group:mention', 'group:thread', 'group:busy', 'group:pin'] as $type) {
+            self::forget($type, (int) $post->id, GroupPost::class);
+        }
+
         GroupNotificationMute::query()->where('post_id', $post->id)->delete();
 
+        self::forgetComments($commentIds);
+    }
+
+    /**
+     * @param  iterable<int|string>  $commentIds
+     */
+    public static function forgetComments(iterable $commentIds): void
+    {
         foreach ($commentIds as $id) {
-            self::forget('group:comment', (int) $id, GroupComment::class);
-            self::forget('group:reply', (int) $id, GroupComment::class);
+            foreach (['group:comment', 'group:reply', 'group:mention', 'group:comment:like'] as $type) {
+                self::forget($type, (int) $id, GroupComment::class);
+            }
         }
     }
 
@@ -480,9 +883,10 @@ class GroupNotificationService
 
         return $notifications
             ->map(function (Notification $n) use ($posts, $comments) {
-                $account = AccountService::get($n->actor_id, true);
+                $hidden = in_array($n->action, self::HIDDEN, true);
+                $account = $hidden ? null : AccountService::get($n->actor_id, true);
 
-                if (! $account) {
+                if (! $hidden && ! $account) {
                     return null;
                 }
 
@@ -518,7 +922,8 @@ class GroupNotificationService
                     return null;
                 }
 
-                [$actors, $count] = self::likers($n, $account);
+                [$actors, $count] = $account ? self::bundled($n, $account) : [[], self::bundleCount($n)];
+                $detail = self::detail($n);
 
                 return [
                     'id' => (string) $n->id,
@@ -535,6 +940,10 @@ class GroupNotificationService
                     'excerpt' => $excerpt,
                     'role' => $n->action === 'group:role' ? $n->getAttribute('message') : null,
                     'summary' => $n->action === 'group:like:summary' ? self::digestCounts($n) : null,
+                    'busy' => $n->action === 'group:busy' ? $detail : null,
+                    'removed' => $n->action === 'group:removed' ? $detail : null,
+                    'reasons' => $n->action === 'group:report' ? self::reportReasons($n) : null,
+                    'milestone' => $n->action === 'group:milestone' ? (int) $n->getAttribute('message') : null,
                 ];
             })
             ->filter()
@@ -546,20 +955,78 @@ class GroupNotificationService
      * @param  array<string, mixed>  $account
      * @return array{0: array<int, array<string, mixed>>, 1: int}
      */
-    protected static function likers(Notification $notification, array $account): array
+    protected static function bundled(Notification $notification, array $account): array
     {
-        $since = $notification->action === 'group:like' ? self::since($notification) : null;
+        $since = isset(self::BUNDLED[(string) $notification->action]) ? self::since($notification) : null;
 
         if (! $since) {
             return [[$account], 1];
         }
 
-        $likes = self::bundleLikes($notification, $since);
-        $count = (clone $likes)->count();
-        $ids = (clone $likes)->orderByDesc('id')->limit(2)->pluck('profile_id')->all();
-        $actors = collect($ids)->map(fn ($id) => AccountService::get((int) $id, true))->filter()->values()->all();
+        $items = self::bundleItems($notification, $since);
+        $count = (clone $items)->count();
+        $ids = (clone $items)->orderByDesc('id')->limit(10)->pluck('profile_id')->map(fn ($id) => (int) $id)->unique()->take(2)->all();
+        $actors = collect($ids)->map(fn ($id) => AccountService::get($id, true))->filter()->values()->all();
 
         return [$actors ?: [$account], max($count, 1)];
+    }
+
+    protected static function bundleCount(Notification $notification): int
+    {
+        $since = isset(self::BUNDLED[(string) $notification->action]) ? self::since($notification) : null;
+
+        return $since ? max(self::bundleItems($notification, $since)->count(), 1) : 1;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected static function reportReasons(Notification $notification): array
+    {
+        $since = self::since($notification);
+
+        if (! $since) {
+            return [];
+        }
+
+        return self::bundleItems($notification, $since)
+            ->whereNotNull('type')
+            ->selectRaw('type, count(*) as total')
+            ->groupBy('type')
+            ->orderByDesc('total')
+            ->limit(2)
+            ->pluck('type')
+            ->map(fn ($type) => (string) $type)
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected static function detail(Notification $notification): ?array
+    {
+        if (! in_array($notification->action, ['group:busy', 'group:removed'], true)) {
+            return null;
+        }
+
+        $data = json_decode((string) $notification->getAttribute('message'), true);
+
+        if (! is_array($data)) {
+            return null;
+        }
+
+        return $notification->action === 'group:busy'
+            ? [
+                'own' => (bool) ($data['own'] ?? false),
+                'comments' => (int) ($data['comments'] ?? 0),
+                'likes' => (int) ($data['likes'] ?? 0),
+                'minutes' => (int) ($data['minutes'] ?? 60),
+            ]
+            : [
+                'kind' => ($data['kind'] ?? 'post') === 'comment' ? 'comment' : 'post',
+                'excerpt' => is_string($data['excerpt'] ?? null) ? $data['excerpt'] : null,
+                'reason' => is_string($data['reason'] ?? null) ? $data['reason'] : null,
+            ];
     }
 
     /**

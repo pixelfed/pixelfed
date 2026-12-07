@@ -15,8 +15,12 @@ use Illuminate\Support\Facades\Storage;
 
 class GroupContentService
 {
-    public static function deletePost(Group $group, GroupPost $post, int $actorId): void
+    public static function deletePost(Group $group, GroupPost $post, int $actorId, ?string $reason = null, bool $notice = true): void
     {
+        if ($notice) {
+            GroupNotificationService::removed($group, $post, $actorId, $reason);
+        }
+
         $media = GroupMedia::whereStatusId($post->id)->get();
 
         foreach ($media as $item) {
@@ -63,8 +67,12 @@ class GroupContentService
         GroupApiService::del($group->id);
     }
 
-    public static function deleteComment(Group $group, GroupComment $comment, int $actorId): void
+    public static function deleteComment(Group $group, GroupComment $comment, int $actorId, ?string $reason = null, bool $notice = true): void
     {
+        if ($notice) {
+            GroupNotificationService::removed($group, $comment, $actorId, $reason);
+        }
+
         $post = GroupPost::whereGroupId($group->id)->find($comment->status_id);
         $parent = $comment->in_reply_to_id ? GroupComment::whereGroupId($group->id)->find($comment->in_reply_to_id) : null;
 
@@ -76,10 +84,7 @@ class GroupContentService
         GroupComment::whereGroupId($group->id)->whereIn('id', $ids->all())->delete();
         GroupEditService::forget(GroupEditService::COMMENT, $ids->all());
 
-        foreach ($ids as $deleted) {
-            GroupNotificationService::forget('group:comment', (int) $deleted, GroupComment::class);
-            GroupNotificationService::forget('group:reply', (int) $deleted, GroupComment::class);
-        }
+        GroupNotificationService::forgetComments($ids);
 
         self::closeReports($group, GroupComment::class, $ids->all());
 

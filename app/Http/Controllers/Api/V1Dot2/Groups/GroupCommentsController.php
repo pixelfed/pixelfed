@@ -129,13 +129,7 @@ class GroupCommentsController extends GroupsApiController
         GroupContentService::recount($group, $post, $parent);
         GroupFederationService::commentCreated($group, $comment);
 
-        if ($parent) {
-            GroupNotificationService::notify((int) $parent->profile_id, $pid, 'group:reply', (int) $comment->id, GroupComment::class);
-        }
-
-        if (! $parent || (int) $parent->profile_id !== (int) $post->profile_id) {
-            GroupNotificationService::notify((int) $post->profile_id, $pid, 'group:comment', (int) $comment->id, GroupComment::class);
-        }
+        GroupNotificationService::commented($group, $post, $comment, $parent, GroupRichTextService::render($group, $content)['mentions']);
 
         GroupService::log(
             $group->id,
@@ -318,6 +312,7 @@ class GroupCommentsController extends GroupsApiController
         if ($like->wasRecentlyCreated) {
             GroupComment::whereKey($comment->id)->increment('likes_count');
             GroupService::log($group->id, $pid, 'group:comment:like', null, GroupLike::class, $like->id);
+            GroupNotificationService::commentLiked($comment, $pid);
             GroupFederationService::liked($group, $like);
         }
 
@@ -338,6 +333,7 @@ class GroupCommentsController extends GroupsApiController
 
         if ($deleted) {
             GroupComment::whereKey($comment->id)->where('likes_count', '>', 0)->decrement('likes_count');
+            GroupNotificationService::unliked((int) $comment->id, (int) $user->profile_id, 'group:comment:like');
             $likes->each(fn (GroupLike $like) => GroupFederationService::unliked($group, $like));
         }
 

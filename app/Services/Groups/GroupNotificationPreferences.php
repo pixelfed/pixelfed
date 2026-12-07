@@ -14,15 +14,22 @@ class GroupNotificationPreferences
 {
     public const string SETTING = 'group_notifications_off';
 
-    public const array TYPES = ['likes', 'comments', 'replies', 'invites', 'approvals', 'requests'];
+    public const array TYPES = [
+        'likes', 'comment_likes', 'comments', 'replies', 'mentions',
+        'busy', 'threads', 'pins',
+        'invites', 'approvals', 'accepted', 'removals',
+        'requests', 'reports', 'milestones',
+    ];
 
-    public const array GROUP_TYPES = ['likes', 'comments', 'replies', 'posts'];
+    public const array GROUP_TYPES = ['likes', 'comments', 'replies', 'mentions', 'threads', 'busy', 'pins', 'posts'];
 
-    public const array STAFF_TYPES = ['requests'];
+    public const array STAFF_TYPES = ['requests', 'reports', 'milestones'];
 
-    public const array STEADY_TYPES = ['invites', 'approvals', 'requests'];
+    public const array STEADY_TYPES = ['invites', 'approvals', 'accepted', 'removals', 'requests', 'reports', 'milestones'];
 
-    public const array REPLY_TYPES = ['comments', 'replies'];
+    public const array REPLY_TYPES = ['comments', 'replies', 'mentions'];
+
+    public const array SCOPES = ['comment_likes' => 'likes'];
 
     public const array LEVELS = ['everything', 'default', 'replies', 'off', 'custom'];
 
@@ -31,19 +38,28 @@ class GroupNotificationPreferences
     public const array ACTIONS = [
         'group:like' => 'likes',
         'group:like:summary' => 'likes',
+        'group:comment:like' => 'comment_likes',
         'group:comment' => 'comments',
         'group:reply' => 'replies',
+        'group:mention' => 'mentions',
+        'group:thread' => 'threads',
+        'group:busy' => 'busy',
+        'group:pin' => 'pins',
         'group:invite' => 'invites',
+        'group:invite:accepted' => 'accepted',
         'group:join:approved' => 'approvals',
         'group:role' => 'approvals',
+        'group:removed' => 'removals',
         'group:join:request' => 'requests',
+        'group:report' => 'reports',
+        'group:milestone' => 'milestones',
         'group:post' => 'posts',
     ];
 
-    private const string KEY = 'pf:groups:notify-prefs:v1:';
+    private const string KEY = 'pf:groups:notify-prefs:v2:';
 
     /**
-     * @return array{off: array<int, string>, daily: bool}
+     * @return array{off: array<int, string>, daily: bool, local: bool}
      */
     public static function prefs(int $profileId): array
     {
@@ -56,6 +72,7 @@ class GroupNotificationPreferences
             return [
                 'off' => array_values(array_intersect(self::TYPES, $off)),
                 'daily' => GroupLikeDigest::query()->whereKey($profileId)->exists(),
+                'local' => $userId !== null,
             ];
         });
     }
@@ -143,22 +160,30 @@ class GroupNotificationPreferences
      */
     public static function groupTypes(int $profileId, string $level, ?array $custom = null): array
     {
-        $defaults = self::defaults($profileId);
         $types = [];
 
         foreach (self::GROUP_TYPES as $type) {
-            $base = $type === 'posts' ? false : ($defaults[$type] ?? true);
-
-            $types[$type] = match ($level) {
-                'everything' => $type === 'posts' ? true : $base,
-                'replies' => in_array($type, self::REPLY_TYPES, true) && $base,
-                'off' => false,
-                'custom' => is_bool($custom[$type] ?? null) ? $custom[$type] : $base,
-                default => $base,
-            };
+            $types[$type] = self::groupAllows($profileId, $level, $custom, $type);
         }
 
         return $types;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $custom
+     */
+    public static function groupAllows(int $profileId, string $level, ?array $custom, string $type): bool
+    {
+        $scope = self::SCOPES[$type] ?? $type;
+        $base = $type === 'posts' ? false : (self::defaults($profileId)[$type] ?? true);
+
+        return match ($level) {
+            'everything' => $type === 'posts' ? true : $base,
+            'replies' => in_array($scope, self::REPLY_TYPES, true) && $base,
+            'off' => false,
+            'custom' => is_bool($custom[$scope] ?? null) ? ($custom[$scope] && ($scope === $type || $base)) : $base,
+            default => $base,
+        };
     }
 
     /**
@@ -186,6 +211,10 @@ class GroupNotificationPreferences
             return true;
         }
 
+        if (! self::prefs($profileId)['local']) {
+            return false;
+        }
+
         if (in_array($type, self::STEADY_TYPES, true)) {
             return self::defaults($profileId)[$type] ?? true;
         }
@@ -203,7 +232,14 @@ class GroupNotificationPreferences
             return $type === 'posts' ? false : (self::defaults($profileId)[$type] ?? true);
         }
 
-        return self::forGroup($profileId, $groupId)['types'][$type] ?? false;
+        $member = GroupMember::query()
+            ->where('group_id', $groupId)
+            ->where('profile_id', $profileId)
+            ->where('join_request', false)
+            ->first(['id', 'notify_level', 'notify_types']);
+        $level = in_array($member?->notify_level, self::LEVELS, true) ? (string) $member->notify_level : 'default';
+
+        return self::groupAllows($profileId, $level, $member?->notify_types, $type);
     }
 
     /**
@@ -216,7 +252,7 @@ class GroupNotificationPreferences
             ->where('join_request', false)
             ->whereIn('notify_level', ['replies', 'off', 'custom'])
             ->get(['id', 'group_id', 'notify_level', 'notify_types'])
-            ->filter(fn (GroupMember $member) => ! (self::groupTypes($profileId, (string) $member->notify_level, $member->notify_types)[$type] ?? false))
+            ->filter(fn (GroupMember $member) => ! self::groupAllows($profileId, (string) $member->notify_level, $member->notify_types, $type))
             ->map(fn (GroupMember $member) => (int) $member->group_id)
             ->values()
             ->all();

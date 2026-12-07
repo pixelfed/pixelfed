@@ -17,17 +17,11 @@ import {
 import { useSaveStatus } from '@/composables/useSettings'
 import type { GroupLikeMode, GroupNotifyType } from '@/types/groups'
 import { groupPostRoute } from '@/utils/groups'
-import { NOTIFY_TYPES } from '@/utils/groupNotifications'
-
-const SECTIONS: { title: string; keys: GroupNotifyType[]; staff?: boolean }[] = [
-  { title: 'Your posts and comments', keys: ['likes', 'comments', 'replies'] },
-  { title: 'Membership', keys: ['invites', 'approvals'] },
-  { title: 'Running a group', keys: ['requests'], staff: true },
-]
+import { NOTIFY_SECTIONS, NOTIFY_TYPES } from '@/utils/groupNotifications'
 
 const LIKE_MODES: { value: GroupLikeMode; label: string; hint: string }[] = [
   { value: 'bundled', label: 'As they come', hint: 'One row per post that keeps updating' },
-  { value: 'daily', label: 'Once a day', hint: 'One summary a day across all your groups' },
+  { value: 'daily', label: 'Once a day', hint: 'One summary a day for likes on your posts' },
 ]
 
 const settings = useGroupNotificationSettings()
@@ -38,7 +32,7 @@ const mutes = useGroupNotificationMutes(hasMutes)
 const unmute = useMuteGroupPost()
 
 const data = computed(() => settings.data.value)
-const sections = computed(() => SECTIONS.filter((section) => !section.staff || data.value?.staff))
+const sections = computed(() => NOTIFY_SECTIONS.filter((section) => !section.staff || data.value?.staff))
 const muted = computed(() => mutes.data.value?.pages.flatMap((page) => page.data) ?? [])
 
 function type(key: GroupNotifyType) {
@@ -93,7 +87,7 @@ function setLikeMode(mode: GroupLikeMode | null) {
       <SettingsSection
         v-if="data.groups.length"
         title="Each group"
-        footer="Every post adds a notification for each new post. Off keeps requests and approvals coming."
+        footer="Every post adds a notification for each new post. Off keeps requests, reports and approvals coming."
       >
         <div
           v-for="entry in data.groups"

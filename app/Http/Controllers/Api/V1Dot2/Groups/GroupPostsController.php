@@ -79,6 +79,7 @@ class GroupPostsController extends GroupsApiController
 
         if ($post->wasChanged('pinned_at')) {
             GroupFederationService::pinned($group, $post, (int) $user->profile_id, true);
+            GroupNotificationService::pinned($post, (int) $user->profile_id);
         }
 
         return $this->moderationState($post, (int) $user->profile_id);
@@ -90,6 +91,7 @@ class GroupPostsController extends GroupsApiController
 
         if (GroupModerationService::unpin($group, $post, (int) $user->profile_id)) {
             GroupFederationService::pinned($group, $post, (int) $user->profile_id, false);
+            GroupNotificationService::unpinned($post);
         }
 
         return $this->moderationState($post, (int) $user->profile_id);
@@ -248,7 +250,7 @@ class GroupPostsController extends GroupsApiController
         GroupFeedService::add($group->id, $post->id);
         GroupApiService::touch($group);
         GroupFederationService::postCreated($group, $post);
-        GroupNotificationService::newPost($post);
+        GroupNotificationService::posted($group, $post, GroupRichTextService::render($group, $content)['mentions']);
 
         GroupService::log(
             $group->id,
@@ -411,7 +413,7 @@ class GroupPostsController extends GroupsApiController
             GroupPost::whereKey($post->id)->increment('likes_count');
             GroupsLikeService::add($pid, $post->id);
             GroupApiService::forgetPost($group->id, $post->id);
-            GroupNotificationService::notify((int) $post->profile_id, $pid, 'group:like', (int) $post->id, GroupPost::class);
+            GroupNotificationService::postLiked($post, $pid);
             GroupService::log($group->id, $pid, 'group:like', null, GroupLike::class, $like->id);
             GroupFederationService::liked($group, $like);
         }

@@ -351,7 +351,7 @@ class GroupContentHandler
         NewPostPipeline::dispatchSync($post);
         GroupFeedService::add($group->id, $post->id);
         GroupApiService::touch($group);
-        GroupNotificationService::newPost($post);
+        GroupNotificationService::posted($group, $post, GroupNotificationService::localProfiles(self::mentions($object)));
 
         GroupService::log(
             (string) $group->id,
@@ -429,13 +429,7 @@ class GroupContentHandler
 
         GroupContentService::recount($group, $post, $parent);
 
-        if ($parent) {
-            self::notify((int) $parent->profile_id, $author, 'group:reply', (int) $comment->id, GroupComment::class);
-        }
-
-        if (! $parent || (int) $parent->profile_id !== (int) $post->profile_id) {
-            self::notify((int) $post->profile_id, $author, 'group:comment', (int) $comment->id, GroupComment::class);
-        }
+        GroupNotificationService::commented($group, $post, $comment, $parent, GroupNotificationService::localProfiles(self::mentions($object)));
 
         GroupService::log(
             (string) $group->id,
@@ -596,10 +590,12 @@ class GroupContentHandler
 
         if ($comment) {
             GroupComment::query()->whereKey($comment->id)->increment('likes_count');
+            self::notify((int) $comment->profile_id, $actor, 'group:comment:like', (int) $comment->id, GroupComment::class);
             GroupService::log((string) $group->id, (string) $actor->id, 'group:comment:like', null, GroupLike::class, (string) $like->id);
         } else {
             GroupPost::query()->whereKey($post->id)->increment('likes_count');
             self::notify((int) $post->profile_id, $actor, 'group:like', (int) $post->id, GroupPost::class);
+            GroupNotificationService::busy($post);
             GroupService::log((string) $group->id, (string) $actor->id, 'group:like', null, GroupLike::class, (string) $like->id);
         }
 
@@ -629,6 +625,7 @@ class GroupContentHandler
 
         if ($comment) {
             GroupComment::query()->whereKey($comment->id)->where('likes_count', '>', 0)->decrement('likes_count');
+            GroupNotificationService::unliked((int) $comment->id, (int) $actor->id, 'group:comment:like');
         } else {
             GroupPost::query()->whereKey($post->id)->where('likes_count', '>', 0)->decrement('likes_count');
             GroupNotificationService::unliked((int) $post->id, (int) $actor->id);

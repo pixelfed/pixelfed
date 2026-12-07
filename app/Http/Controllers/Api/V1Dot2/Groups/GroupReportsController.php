@@ -9,6 +9,7 @@ use App\Models\GroupReport;
 use App\Models\User;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
+use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupPostService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
@@ -69,6 +70,8 @@ class GroupReportsController extends GroupsApiController
         $report->item_id = (string) $item->id;
         $report->open = true;
         $report->save();
+
+        GroupNotificationService::reported($group, $pid);
 
         GroupService::log(
             $group->id,
@@ -133,10 +136,12 @@ class GroupReportsController extends GroupsApiController
             ? $report->item_type::whereGroupId($group->id)->find($report->item_id)
             : null;
 
+        $reason = $action === 'delete' ? GroupNotificationService::reportReason($group, (string) $report->item_type, $report->item_id) : null;
+
         if ($action === 'delete' && $item instanceof GroupPost) {
-            GroupContentService::deletePost($group, $item, $pid);
+            GroupContentService::deletePost($group, $item, $pid, $reason);
         } elseif ($action === 'delete' && $item instanceof GroupComment) {
-            GroupContentService::deleteComment($group, $item, $pid);
+            GroupContentService::deleteComment($group, $item, $pid, $reason);
         } elseif ($action === 'sensitive') {
             abort_unless($item instanceof GroupPost, 422, 'Only posts can be marked sensitive.');
             $item->is_nsfw = true;

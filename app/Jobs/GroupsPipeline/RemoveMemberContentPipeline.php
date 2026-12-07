@@ -34,7 +34,7 @@ class RemoveMemberContentPipeline implements ShouldQueue
             ->chunkById(100, function ($posts) use ($group) {
                 foreach ($posts as $post) {
                     /** @var GroupPost $post */
-                    GroupContentService::deletePost($group, $post, $this->actorId);
+                    GroupContentService::deletePost($group, $post, $this->actorId, null, false);
                 }
             });
 
@@ -46,7 +46,7 @@ class RemoveMemberContentPipeline implements ShouldQueue
                 foreach ($comments as $comment) {
                     /** @var GroupComment $comment */
                     if (GroupComment::query()->whereKey($comment->id)->exists()) {
-                        GroupContentService::deleteComment($group, $comment, $this->actorId);
+                        GroupContentService::deleteComment($group, $comment, $this->actorId, null, false);
                     }
                 }
             });
