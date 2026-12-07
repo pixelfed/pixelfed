@@ -54,8 +54,10 @@ class GroupCompatFanoutPipeline implements ShouldQueue
             GroupFederationService::deliver($group, GroupActivityBuilder::boost($group, $this->object), $inboxes[GroupDialectService::MICROBLOG]);
         }
 
-        if ($inboxes[GroupDialectService::WALL] !== []) {
-            GroupFederationService::deliver($group, GroupActivityBuilder::wallAdd($group, $this->object), $inboxes[GroupDialectService::WALL]);
+        $add = $inboxes[GroupDialectService::WALL] !== [] ? GroupActivityBuilder::wallAdd($group, $this->object) : null;
+
+        if ($add !== null) {
+            GroupFederationService::deliver($group, $add, $inboxes[GroupDialectService::WALL]);
         }
     }
 }

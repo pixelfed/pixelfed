@@ -2,6 +2,7 @@
 
 namespace App\Federation\ActivityBuilders;
 
+use App\Federation\Handlers\GroupContentHandler;
 use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupLike;
@@ -181,6 +182,10 @@ class GroupActivityBuilder
             $page['updated'] = $post->edited_at->toAtomString();
         }
 
+        if ($group->local) {
+            $page['target'] = self::wallTarget($group);
+        }
+
         return self::restyle($group, $page, $post->title);
     }
 
@@ -343,11 +348,24 @@ class GroupActivityBuilder
 
     /**
      * @param  array<string, mixed>  $object
+     * @return array<string, mixed>|null
      */
-    public static function wallAdd(Group $group, array $object): array
+    public static function wallAdd(Group $group, array $object): ?array
     {
         unset($object['@context']);
-        $object['target'] = self::wallTarget($group);
+        $id = GroupContentHandler::id($object);
+
+        if ($id === null) {
+            return null;
+        }
+
+        if (self::sameHost($id, self::groupUrl($group))) {
+            $object['target'] = self::wallTarget($group);
+        } elseif (GroupContentHandler::id($object['target'] ?? null) === self::wallUrl($group)) {
+            $object = $id;
+        } else {
+            return null;
+        }
 
         return [
             '@context' => self::CONTEXT,
@@ -359,6 +377,13 @@ class GroupActivityBuilder
             'object' => $object,
             'target' => self::wallUrl($group),
         ];
+    }
+
+    protected static function sameHost(string $a, string $b): bool
+    {
+        $host = strtolower((string) parse_url($a, PHP_URL_HOST));
+
+        return $host !== '' && $host === strtolower((string) parse_url($b, PHP_URL_HOST));
     }
 
     public static function create(array $object): array

@@ -9,10 +9,12 @@ use App\Models\GroupPost;
 use App\Models\Profile;
 use App\Services\ActivityPubSignedFetchService;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupDialectService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupModerationService;
 use App\Services\Groups\GroupPrivacyService;
 use App\Services\Groups\GroupRemoteService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -102,27 +104,80 @@ class GroupFederationController extends Controller
             return redirect($group->url());
         }
 
-        $items = [];
-        $total = 0;
+        $url = GroupActivityBuilder::wallUrl($group);
+        $query = $this->canReadContent($request, $group) ? $this->wallPosts($group) : null;
+        $total = $query ? (clone $query)->count() : 0;
+        $last = max(1, (int) ceil($total / self::OUTBOX_LIMIT));
 
-        if ($this->canReadContent($request, $group)) {
-            $query = GroupPost::query()->where('group_id', $group->id)->whereIn('type', GroupApiService::POST_TYPES);
-            $total = (clone $query)->count();
-            $items = $query->orderByDesc('id')
-                ->limit(self::OUTBOX_LIMIT)
-                ->get()
-                ->map(fn (GroupPost $post) => GroupActivityBuilder::postObjectId($group, $post))
-                ->values()
-                ->all();
+        if (! $request->has('page')) {
+            return $this->activityJson([
+                '@context' => 'https://www.w3.org/ns/activitystreams',
+                'id' => $url,
+                'type' => 'OrderedCollection',
+                'totalItems' => $total,
+                'first' => $this->wallPage($group, $query, 1, $total, $last),
+                ...($last > 1 ? ['last' => $url.'?page='.$last] : []),
+            ]);
         }
 
         return $this->activityJson([
             '@context' => 'https://www.w3.org/ns/activitystreams',
-            'id' => GroupActivityBuilder::wallUrl($group),
-            'type' => 'OrderedCollection',
+            ...$this->wallPage($group, $query, max(1, (int) $request->query('page')), $total, $last),
+        ]);
+    }
+
+    /**
+     * @return Builder<GroupPost>
+     */
+    protected function wallPosts(Group $group): Builder
+    {
+        $domains = Profile::query()
+            ->whereIn('id', GroupPost::query()->where('group_id', $group->id)->whereNotNull('remote_url')->select('profile_id'))
+            ->whereNotNull('domain')
+            ->distinct()
+            ->pluck('domain')
+            ->filter(fn ($domain) => is_string($domain) && GroupDialectService::ofDomain($domain) === GroupDialectService::WALL)
+            ->values()
+            ->all();
+
+        return GroupPost::query()
+            ->where('group_id', $group->id)
+            ->whereIn('type', GroupApiService::POST_TYPES)
+            ->where(function (Builder $query) use ($domains) {
+                $query->whereNull('remote_url');
+
+                if ($domains !== []) {
+                    $query->orWhereIn('profile_id', Profile::query()->whereIn('domain', $domains)->select('id'));
+                }
+            });
+    }
+
+    /**
+     * @param  Builder<GroupPost>|null  $query
+     * @return array<string, mixed>
+     */
+    protected function wallPage(Group $group, ?Builder $query, int $page, int $total, int $last): array
+    {
+        $url = GroupActivityBuilder::wallUrl($group);
+        $items = $query !== null && $page <= $last
+            ? (clone $query)->orderByDesc('id')
+                ->offset(($page - 1) * self::OUTBOX_LIMIT)
+                ->limit(self::OUTBOX_LIMIT)
+                ->get()
+                ->map(fn (GroupPost $post) => GroupActivityBuilder::postObjectId($group, $post))
+                ->values()
+                ->all()
+            : [];
+
+        return [
+            'id' => $url.'?page='.$page,
+            'type' => 'OrderedCollectionPage',
+            'partOf' => $url,
             'totalItems' => $total,
             'orderedItems' => $items,
-        ]);
+            ...($page > 1 ? ['prev' => $url.'?page='.min($page - 1, $last)] : []),
+            ...($page < $last ? ['next' => $url.'?page='.($page + 1)] : []),
+        ];
     }
 
     public function followers(Request $request, $id): JsonResponse|RedirectResponse
