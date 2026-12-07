@@ -2,14 +2,18 @@
 import { computed } from 'vue'
 import AccountRow from '@/components/AccountRow.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import { useGroupStaff } from '@/composables/useGroups'
 import type { Group } from '@/types/groups'
 import type { IconName } from '@/utils/ionicons'
 import { formatDate, pluralize } from '@/utils/format'
-import { membershipHint, membershipIcon, membershipLabel } from '@/utils/groups'
+import { membershipHint, membershipIcon, membershipLabel, roleHint, roleLabel } from '@/utils/groups'
 
 const props = defineProps<{
   group: Group
 }>()
+
+const staff = useGroupStaff(() => props.group.id)
+const people = computed(() => staff.data.value ?? [])
 
 const facts = computed(() => {
   const rows: { icon: IconName; title: string; text: string }[] = []
@@ -83,7 +87,41 @@ const facts = computed(() => {
       </li>
     </ul>
 
-    <section v-if="group.founder" class="flex flex-col gap-2" aria-labelledby="group-about-founder">
+    <section
+      v-if="people.length"
+      class="flex flex-col gap-2"
+      aria-labelledby="group-about-staff"
+      data-group-about-staff
+    >
+      <h2 id="group-about-staff" class="font-display text-title-sm">
+        {{ group.remote ? 'Moderators' : 'Admins and moderators' }}
+      </h2>
+      <p v-if="group.remote" class="text-small text-mute">
+        This group is run on {{ group.remote.host }}. Ask its moderators about rules and reports.
+      </p>
+      <ul class="flex flex-col rounded-tile bg-tile px-5 py-1">
+        <li
+          v-for="(person, index) in people"
+          :key="person.account.id"
+          class="py-1.5"
+          :class="index > 0 ? 'border-t border-line' : ''"
+        >
+          <AccountRow
+            :name="person.account.acct"
+            :avatar="person.account.avatar"
+            :sub="roleHint(person.role)"
+            :to="{ name: 'profile', params: { username: person.account.acct } }"
+            :size="44"
+          >
+            <span class="shrink-0 rounded-full bg-screen px-2.5 py-1 text-caption font-semibold ring-1 ring-line">
+              {{ roleLabel(person.role) }}
+            </span>
+          </AccountRow>
+        </li>
+      </ul>
+    </section>
+
+    <section v-else-if="group.founder" class="flex flex-col gap-2" aria-labelledby="group-about-founder">
       <h2 id="group-about-founder" class="font-display text-title-sm">Founder</h2>
       <AccountRow
         :name="group.founder.acct"

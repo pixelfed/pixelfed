@@ -33,6 +33,8 @@ class GroupRemoteService
 
     const DESCRIPTION_LENGTH = 5000;
 
+    const STAFF_LIMIT = 25;
+
     public static function isRemote(?Group $group): bool
     {
         return $group !== null && ! $group->local && is_string($group->remote_url) && $group->remote_url !== '' && $group->status === null;
@@ -194,7 +196,10 @@ class GroupRemoteService
         $metadata['outbox'] = $url($actor['outbox'] ?? null);
         $metadata['followers'] = $url($actor['followers'] ?? null);
         $metadata['featured'] = $url($actor['featured'] ?? null);
-        $metadata['moderators'] = $url($actor['moderators'] ?? null);
+        $metadata['moderators'] = $url($actor['moderators'] ?? null) ?? $url($actor['attributedTo'] ?? null);
+        $metadata['moderator_urls'] = is_array($actor['attributedTo'] ?? null) && array_is_list($actor['attributedTo'])
+            ? array_values(array_filter(array_slice(array_map(fn ($item) => $url(GroupContentHandler::id($item)), $actor['attributedTo']), 0, self::STAFF_LIMIT)))
+            : null;
         $metadata['shared_inbox'] = $url($endpoints['sharedInbox'] ?? null);
         $metadata['posting_restricted'] = (bool) ($actor['postingRestrictedToMods'] ?? false);
         $metadata['wall'] = $url($actor['wall'] ?? $actor['sm:wall'] ?? null);
@@ -247,6 +252,52 @@ class GroupRemoteService
         }
     }
 
+    /**
+     * @param  array<string, mixed>  $metadata
+     * @return list<string>|null
+     */
+    protected static function staff(array $metadata): ?array
+    {
+        if (is_string($metadata['moderators'] ?? null)) {
+            $collection = self::fetch($metadata['moderators']);
+
+            if ($collection === null) {
+                return null;
+            }
+
+            if (in_array($collection['type'] ?? null, ['Person', 'Service', 'Application'], true)) {
+                $urls = [GroupContentHandler::id($collection)];
+            } else {
+                $items = $collection['orderedItems'] ?? $collection['items'] ?? null;
+
+                if (! is_array($items)) {
+                    $first = $collection['first'] ?? null;
+                    $page = is_string($first) ? self::fetch($first) : (is_array($first) ? $first : null);
+                    $items = $page['orderedItems'] ?? $page['items'] ?? [];
+                }
+
+                $urls = array_map(fn ($item) => GroupContentHandler::id($item), is_array($items) ? $items : []);
+            }
+        } elseif (is_array($metadata['moderator_urls'] ?? null)) {
+            $urls = $metadata['moderator_urls'];
+        } else {
+            return null;
+        }
+
+        $urls = array_slice(array_values(array_unique(array_filter($urls, fn ($url) => is_string($url) && str_starts_with(strtolower($url), 'https://')))), 0, self::STAFF_LIMIT);
+        $ids = [];
+
+        foreach ($urls as $url) {
+            $profile = Helpers::profileFetch($url);
+
+            if ($profile instanceof Profile && $profile->status === null) {
+                $ids[] = (string) $profile->id;
+            }
+        }
+
+        return $ids;
+    }
+
     public static function hasLocalMembers(Group $group, bool $includeRequests = false): bool
     {
         return GroupMember::query()
@@ -287,6 +338,12 @@ class GroupRemoteService
         }
 
         $metadata['style'] = GroupDialectService::detect($metadata['software'] ?? null, $metadata);
+
+        $staff = self::staff($metadata);
+
+        if ($staff !== null) {
+            $metadata['moderator_ids'] = $staff;
+        }
 
         if ($backfill && ! isset($metadata['backfilled_at']) && (! $group->is_private || self::hasLocalMembers($group))) {
             self::backfill($group);

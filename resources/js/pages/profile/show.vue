@@ -21,6 +21,7 @@ import { useSession } from '@/composables/useSession'
 import { useTextPosts } from '@/composables/useTextPosts'
 import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
+import { groupRoute } from '@/utils/groups'
 import { remoteOrigin } from '@/utils/origin'
 import { withDisplay } from '@/utils/profileDisplay'
 
@@ -72,6 +73,18 @@ watch(
   () => {
     pinPolls = 0
   },
+)
+
+const groupId = computed(() => profile.data.value?.group?.id ?? null)
+
+watch(
+  groupId,
+  (id) => {
+    if (id) {
+      router.replace(groupRoute(id))
+    }
+  },
+  { immediate: true },
 )
 
 onBeforeUnmount(() => clearTimeout(pinTimer))
@@ -179,7 +192,7 @@ useInfiniteScroll(sentinel, () => {
 
 <template>
   <div
-    v-if="profile.isPending.value"
+    v-if="profile.isPending.value || groupId"
     class="flex animate-pulse flex-col items-center gap-4 py-16 motion-reduce:animate-none"
     aria-hidden="true"
   >

@@ -125,6 +125,19 @@ abstract class GroupsApiController extends Controller
         return $group;
     }
 
+    protected function interactable($id, User $user): Group
+    {
+        $group = $this->viewable($id, $user);
+
+        abort_unless(
+            GroupService::isMember($group->id, $user->profile_id) || GroupApiService::opensInteractions($group),
+            403,
+            'Join this group first.'
+        );
+
+        return $group;
+    }
+
     protected function findPost(Group $group, $postId): GroupPost
     {
         abort_unless(is_numeric($postId), 404, 'Record not found');

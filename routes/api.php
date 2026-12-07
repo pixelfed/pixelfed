@@ -710,6 +710,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('{id}/topics', [GroupsV1Dot2Controller::class, 'topics'])->whereNumber('id');
             Route::get('{id}/topics/{tag}', [GroupPostsV1Dot2Controller::class, 'topic'])->whereNumber('id')->where('tag', '[^/]+');
             Route::get('{id}/members', [GroupMembersV1Dot2Controller::class, 'index'])->whereNumber('id');
+            Route::get('{id}/staff', [GroupMembersV1Dot2Controller::class, 'staff'])->whereNumber('id');
             Route::get('{id}/media', [GroupPostsV1Dot2Controller::class, 'media'])->whereNumber('id');
             Route::get('{id}/posts', [GroupPostsV1Dot2Controller::class, 'index'])->whereNumber('id');
             Route::get('{id}/pinned', [GroupPostsV1Dot2Controller::class, 'pinned'])->whereNumber('id');

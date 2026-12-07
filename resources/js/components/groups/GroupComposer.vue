@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
 import { useCreateGroupPost } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -231,6 +232,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
               <AppIcon name="close" :size="18" />
             </button>
           </div>
+          <GroupFormatBar v-model="text" :textarea="textarea" class="pt-1" />
           <label class="min-w-0">
             <span class="sr-only">Write something to {{ group.name }}</span>
             <textarea
@@ -286,6 +288,9 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       </label>
 
       <p v-if="failure" class="pl-[50px] text-caption text-like" role="alert">{{ failure }}</p>
+      <p v-else class="pl-[50px] text-caption text-mute" data-group-format-hint>
+        Select text and pick a style, or type Markdown. Tap ? for the full list.
+      </p>
 
       <div class="flex items-center gap-2">
         <button

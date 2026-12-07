@@ -61,6 +61,17 @@ export function roleLabel(role: GroupRole | null): string {
   return role ? ROLES[role] : ''
 }
 
+const ROLE_HINTS: Record<GroupRole, string> = {
+  founder: 'Started this group',
+  admin: 'Manages members and settings',
+  moderator: 'Removes posts and helps keep things on topic',
+  member: '',
+}
+
+export function roleHint(role: GroupRole): string {
+  return ROLE_HINTS[role]
+}
+
 export function groupTint(id: string): string {
   let hash = 0
   for (const char of id) {
@@ -180,6 +191,7 @@ const SETTING_NAMES: Record<string, string> = {
   header: 'cover',
   posting: 'posting setting',
   pinned: 'pinned post layout',
+  interactions: 'non-member replies setting',
   federation: 'sharing setting',
   handle: 'handle',
 }
@@ -207,6 +219,10 @@ export function activityParts(entry: GroupActivity): { verb: string; suffix?: st
     return { verb: names.length ? `updated the ${names.join(', ')}` : 'updated the group settings' }
   }
   return ACTIVITY[entry.type] ?? { verb: entry.type.replace(/^group:/, '').replace(/[:-]/g, ' ') }
+}
+
+export function canInteractIn(group?: Pick<Group, 'self' | 'open_interactions'> | null): boolean {
+  return !!group?.self && (group.self.is_member || !!group.open_interactions)
 }
 
 export function groupTakesTitles(group?: Pick<Group, 'remote'> | null): boolean {

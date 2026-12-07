@@ -78,6 +78,7 @@ export const keys = {
   groupTopics: (id: string) => [...keys.group(id), 'topics'] as const,
   groupTopicPosts: (id: string, tag: string) => [...keys.group(id), 'topic', tag] as const,
   groupMembers: (id: string, role: string) => [...keys.group(id), 'members', role] as const,
+  groupStaff: (id: string) => [...keys.group(id), 'staff'] as const,
   groupRequests: (id: string) => [...keys.group(id), 'requests'] as const,
   groupPost: (id: string, postId: string) => [...keys.group(id), 'post', postId] as const,
   groupComments: (id: string, postId: string, parent: string) =>

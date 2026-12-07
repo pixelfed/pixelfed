@@ -8,6 +8,7 @@ import GroupPinnedPosts from '@/components/groups/GroupPinnedPosts.vue'
 import GroupPostList from '@/components/groups/GroupPostList.vue'
 import { useGroupPinned, useGroupPosts, useGroupTopics } from '@/composables/useGroups'
 import type { Group } from '@/types/groups'
+import { canInteractIn } from '@/utils/groups'
 
 const props = defineProps<{
   group: Group
@@ -19,6 +20,7 @@ const topics = useGroupTopics(() => props.group.id)
 
 const self = computed(() => props.group.self)
 const canPost = computed(() => !!self.value?.is_member && !!self.value.can_post)
+const canInteract = computed(() => canInteractIn(props.group))
 const onlyPinned = computed(
   () =>
     (pinned.data.value?.length ?? 0) > 0 &&
@@ -70,7 +72,9 @@ const onlyPinned = computed(
                 ? group.remote
                   ? `Waiting for ${group.remote.host} to confirm.`
                   : 'Waiting for an admin to approve your request.'
-                : 'Join to post, comment and like.'
+                : group.open_interactions
+                  ? 'Join to post. Anyone signed in can comment and like.'
+                  : 'Join to post, comment and like.'
             }}
           </p>
           <GroupJoinButton :group="group" size="sm" />
@@ -86,8 +90,8 @@ const onlyPinned = computed(
 
         <GroupPinnedPosts
           :group="group"
-          :can-interact="!!self?.is_member"
-          :can-comment="!!self?.is_member && !!self?.can_comment"
+          :can-interact="canInteract"
+          :can-comment="canInteract && !!self?.can_comment"
           :can-moderate="!!self?.can_moderate"
         />
 
@@ -98,8 +102,8 @@ const onlyPinned = computed(
           :error="posts.isError.value"
           :has-next="posts.hasNextPage.value"
           :fetching-next="posts.isFetchingNextPage.value"
-          :can-interact="!!self?.is_member"
-          :can-comment="!!self?.is_member && !!self?.can_comment"
+          :can-interact="canInteract"
+          :can-comment="canInteract && !!self?.can_comment"
           :can-moderate="!!self?.can_moderate"
           :layout="group.media_layout"
           @more="posts.fetchNextPage()"

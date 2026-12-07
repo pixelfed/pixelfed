@@ -11,6 +11,7 @@ use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupPrivacyService;
+use App\Services\Groups\GroupStaffService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,16 @@ class GroupMembersController extends GroupsApiController
             ->all();
 
         return $this->respond($data, $this->cursor($page));
+    }
+
+    public function staff(Request $request, $id): JsonResponse
+    {
+        $user = $this->optionalViewer($request);
+        $group = $user ? $this->viewable($id, $user) : $this->findGroup($id);
+
+        abort_if(! $user && GroupApiService::signedInOnly($group), 403, 'Log in to see this group.');
+
+        return response()->json(['data' => GroupStaffService::get($group)]);
     }
 
     public function requests(Request $request, $id): JsonResponse

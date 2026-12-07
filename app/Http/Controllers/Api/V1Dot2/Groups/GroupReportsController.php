@@ -37,7 +37,7 @@ class GroupReportsController extends GroupsApiController
     public function store(Request $request, $id): JsonResponse
     {
         $user = $this->viewer($request, 'write');
-        $group = $this->joined($id, $user);
+        $group = $this->interactable($id, $user);
         $pid = (int) $user->profile_id;
 
         $this->validate($request, [

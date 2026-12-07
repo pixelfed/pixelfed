@@ -9,24 +9,27 @@ import ChoiceChips from '@/components/ChoiceChips.vue'
 import CollectionLinkCard from '@/components/CollectionLinkCard.vue'
 import CollectionResultCard from '@/components/CollectionResultCard.vue'
 import FollowButton from '@/components/FollowButton.vue'
+import GroupCard from '@/components/groups/GroupCard.vue'
 import PostCardDock from '@/components/PostCardDock.vue'
 import PostCardRail from '@/components/PostCardRail.vue'
 import PostGrid from '@/components/PostGrid.vue'
 import SearchField from '@/components/SearchField.vue'
-import { useSearch, useTrending } from '@/composables/useDiscover'
+import { openedSearches, useSearch, useTrending } from '@/composables/useDiscover'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
 import { useSuggestedAccounts } from '@/composables/useSuggestedAccounts'
 import { appConfig } from '@/lib/config'
 import { TRENDING_TEXT_PICKER } from '@/lib/features'
-import type { Status } from '@/types/pixelfed'
+import type { SearchOpen, Status } from '@/types/pixelfed'
 import { pluralize } from '@/utils/format'
+import { groupPostRoute, groupRoute } from '@/utils/groups'
 
-type Filter = 'all' | 'accounts' | 'hashtags' | 'collections' | 'posts'
+type Filter = 'all' | 'accounts' | 'groups' | 'hashtags' | 'collections' | 'posts'
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'accounts', label: 'Accounts' },
+  { key: 'groups', label: 'Groups' },
   { key: 'hashtags', label: 'Hashtags' },
   { key: 'collections', label: 'Collections' },
   { key: 'posts', label: 'Posts' },
@@ -51,6 +54,7 @@ const TRENDING_KINDS: { value: TrendingKind; label: string }[] = [
 let timer: ReturnType<typeof setTimeout> | undefined
 
 watch(text, (value) => {
+  openedSearches.delete(value.trim().toLowerCase())
   clearTimeout(timer)
   timer = setTimeout(() => {
     query.value = value.trim()
@@ -91,6 +95,7 @@ const accounts = computed(() => results.data.value?.accounts ?? [])
 const hashtags = computed(() => results.data.value?.hashtags ?? [])
 const statuses = computed(() => results.data.value?.statuses ?? [])
 const collections = computed(() => results.data.value?.collections ?? [])
+const groups = computed(() => results.data.value?.groups ?? [])
 const popularAccounts = computed(() =>
   (popular.data.value ?? []).filter((account) => account.id !== user.value?.id).slice(0, 5),
 )
@@ -101,8 +106,28 @@ const empty = computed(
     !accounts.value.length &&
     !hashtags.value.length &&
     !statuses.value.length &&
-    !collections.value.length,
+    !collections.value.length &&
+    !groups.value.length,
 )
+
+watch(
+  () => results.data.value?.open ?? null,
+  (open) => {
+    const key = query.value.toLowerCase()
+    if (!open || openedSearches.has(key)) {
+      return
+    }
+    openedSearches.add(key)
+    router.push(openRoute(open))
+  },
+  { immediate: true },
+)
+
+function openRoute(open: SearchOpen) {
+  return open.type === 'group_post' && open.post_id
+    ? groupPostRoute(open.group_id, open.post_id)
+    : groupRoute(open.group_id)
+}
 
 const opened = computed(() => (lookup.value ? statuses.value : []))
 const linked = computed(() => (lookup.value ? collections.value : []))
@@ -303,6 +328,35 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
             </RouterLink>
           </section>
         </div>
+
+        <section
+          v-if="show('groups') && groups.length"
+          aria-label="Groups"
+          data-search-groups
+          class="flex flex-col gap-2"
+        >
+          <div class="flex min-h-touch items-center justify-between">
+            <h2 class="font-display text-title">Groups</h2>
+            <button
+              v-if="filter === 'all' && groups.length > 2"
+              type="button"
+              class="min-h-touch text-small font-semibold text-accent"
+              :class="groups.length > 3 ? '' : 'sm:hidden'"
+              @click="filter = 'groups'"
+            >
+              See all
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
+            <GroupCard
+              v-for="(group, index) in limit(groups, 'groups', 3)"
+              :key="group.id"
+              :group="group"
+              stacked
+              :class="filter === 'all' && index === 2 ? 'max-sm:hidden' : ''"
+            />
+          </div>
+        </section>
 
         <section
           v-if="show('collections') && collections.length && !lookup"

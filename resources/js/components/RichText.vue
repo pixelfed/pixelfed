@@ -3,7 +3,14 @@ import { computed, h, ref, type FunctionalComponent, type VNodeChild } from 'vue
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { useReadMore } from '@/composables/useReadMore'
 import { useRichText } from '@/composables/useRichText'
-import { truncateRich, type RichMark, type RichMention, type RichNode, type RichTag } from '@/utils/richText'
+import {
+  truncateRich,
+  type RichBlockKind,
+  type RichMark,
+  type RichMention,
+  type RichNode,
+  type RichTag,
+} from '@/utils/richText'
 
 const props = withDefaults(
   defineProps<{
@@ -17,6 +24,7 @@ const props = withDefaults(
     linkClass?: string
     tag?: string
     tagRoute?: ((name: string) => RouteLocationRaw) | null
+    blocks?: boolean
   }>(),
   {
     html: null,
@@ -29,6 +37,7 @@ const props = withDefaults(
     linkClass: 'text-accent hover:underline',
     tag: 'p',
     tagRoute: null,
+    blocks: false,
   },
 )
 
@@ -42,6 +51,12 @@ const MARK_TAGS: Record<RichMark, string> = {
   code: 'code',
 }
 
+const BLOCK_TAGS: Record<RichBlockKind, [string, string]> = {
+  quote: ['blockquote', 'my-1.5 border-l-[3px] border-line pl-3 text-ink-soft'],
+  heading: ['strong', 'my-1 block font-display text-[1.06em] font-bold'],
+  pre: ['pre', 'my-1.5 overflow-x-auto rounded-xl bg-tile px-3 py-2 font-mono text-[0.88em] whitespace-pre'],
+}
+
 const box = ref<HTMLElement | null>(null)
 const content = ref<HTMLElement | null>(null)
 const ruler = ref<HTMLElement | null>(null)
@@ -52,6 +67,7 @@ const { nodes } = useRichText(() => ({
   mentions: props.mentions,
   tags: props.tags,
   tagRoute: props.tagRoute,
+  blocks: props.blocks,
 }))
 
 const { limit, isClamped, isTruncated, expand, collapse } = useReadMore({
@@ -75,6 +91,10 @@ function render(list: RichNode[], linkClass: string): VNodeChild[] {
     }
     if (node.type === 'break') {
       return h('br', { key: index })
+    }
+    if (node.type === 'block') {
+      const [element, className] = BLOCK_TAGS[node.block]
+      return h(element, { key: index, class: className }, render(node.children, linkClass))
     }
     if (node.type === 'mark') {
       return h(

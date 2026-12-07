@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $in_reply_to_id
  * @property string|null $remote_url
  * @property string|null $caption
+ * @property string|null $rendered
  * @property int $is_nsfw
  * @property string|null $visibility
  * @property int $likes_count

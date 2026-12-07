@@ -17,6 +17,7 @@ export interface GroupSelf {
   rejected: boolean
   can_post: boolean
   can_comment: boolean
+  can_like?: boolean
   can_moderate: boolean
   can_manage: boolean
 }
@@ -42,6 +43,7 @@ export interface Group {
   members_hidden?: boolean
   media_layout?: GroupMediaLayout
   remote_posting?: GroupRemotePosting
+  open_interactions?: boolean
   pinned_layout?: GroupPinnedLayout
   remote?: GroupRemote | null
   founder: Account | null
@@ -91,6 +93,7 @@ export interface GroupComment {
   post_id: string
   in_reply_to_id: string | null
   content_text: string
+  content_html?: string | null
   created_at: string
   favourites_count: number
   favourited: boolean
@@ -121,6 +124,7 @@ export interface GroupPost {
   type: 'text' | 'photo'
   title?: string | null
   content_text: string
+  content_html?: string | null
   created_at: string
   edited_at?: string | null
   sensitive: boolean
@@ -145,6 +149,11 @@ export interface GroupMember {
   account: Account
   role: GroupRole | null
   date: string | null
+}
+
+export interface GroupStaffMember {
+  account: Account
+  role: GroupRole
 }
 
 export interface GroupTopic {
@@ -349,5 +358,6 @@ export interface GroupSettingsInput {
   hide_members?: boolean
   media_layout?: GroupMediaLayout
   remote_posting?: GroupRemotePosting
+  open_interactions?: boolean
   pinned_layout?: GroupPinnedLayout
 }

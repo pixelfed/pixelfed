@@ -23,6 +23,7 @@ use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupModerationService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupRemoteService;
+use App\Services\Groups\GroupRichTextService;
 use App\Services\Groups\GroupsLikeService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
@@ -232,6 +233,7 @@ class GroupPostsController extends GroupsApiController
         $post->profile_id = $pid;
         $post->title = $title;
         $post->caption = e($content);
+        $post->rendered = GroupRichTextService::rendered($group, $content);
         $post->type = $files ? 'photo' : 'text';
         $post->visibility = 'public';
         $post->save();
@@ -342,6 +344,7 @@ class GroupPostsController extends GroupsApiController
         }
 
         $post->caption = $caption;
+        $post->rendered = GroupRichTextService::rendered($group, $content);
         $post->title = $title;
         $post->type = $tokens ? 'photo' : 'text';
         $post->edited_at = now();
@@ -463,7 +466,7 @@ class GroupPostsController extends GroupsApiController
 
     protected function interactive(User $user, $id, $postId): array
     {
-        $group = $this->joined($id, $user);
+        $group = $this->interactable($id, $user);
 
         abort_unless(GroupService::canLike($group->id, $user->profile_id), 403, 'You cannot like posts in this group right now.');
 

@@ -16,6 +16,7 @@ use App\Services\Groups\GroupEditService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupRichTextService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -68,7 +69,7 @@ class GroupCommentsController extends GroupsApiController
     public function store(Request $request, $id, $postId): JsonResponse
     {
         $user = $this->viewer($request, 'write');
-        $group = $this->joined($id, $user);
+        $group = $this->interactable($id, $user);
         $post = $this->findPost($group, $postId);
         $pid = (int) $user->profile_id;
 
@@ -111,6 +112,7 @@ class GroupCommentsController extends GroupsApiController
         $comment->status_id = $post->id;
         $comment->in_reply_to_id = $parent?->id;
         $comment->caption = e($content);
+        $comment->rendered = GroupRichTextService::rendered($group, $content);
         $comment->visibility = 'public';
         $comment->type = $file ? 'photo' : 'text';
         $comment->is_nsfw = (int) ($request->boolean('sensitive') || $spoiler !== '');
@@ -153,7 +155,7 @@ class GroupCommentsController extends GroupsApiController
     public function mentions(Request $request, int|string $id): JsonResponse
     {
         $user = $this->viewer($request);
-        $group = $this->joined($id, $user);
+        $group = $this->interactable($id, $user);
 
         $this->validate($request, [
             'q' => 'required|string|min:1|max:60',
@@ -211,7 +213,7 @@ class GroupCommentsController extends GroupsApiController
     public function update(Request $request, $id, $commentId): JsonResponse
     {
         $user = $this->viewer($request, 'write');
-        $group = $this->joined($id, $user);
+        $group = $this->interactable($id, $user);
         $comment = $this->findComment($group, $commentId);
         $pid = (int) $user->profile_id;
 
@@ -242,6 +244,7 @@ class GroupCommentsController extends GroupsApiController
         $alt = $request->has('alt') ? trim(strip_tags((string) $request->input('alt', ''))) : (string) $media?->cw_summary;
 
         $comment->caption = e($content);
+        $comment->rendered = GroupRichTextService::rendered($group, $content);
         $comment->is_nsfw = (int) $sensitive;
         $comment->cw_summary = $sensitive && $spoiler !== '' ? $spoiler : null;
 
@@ -343,7 +346,7 @@ class GroupCommentsController extends GroupsApiController
 
     protected function interactive(User $user, $id, $commentId): array
     {
-        $group = $this->joined($id, $user);
+        $group = $this->interactable($id, $user);
 
         abort_unless(GroupService::canLike($group->id, $user->profile_id), 403, 'You cannot like comments in this group right now.');
 

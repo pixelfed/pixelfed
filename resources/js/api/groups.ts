@@ -26,6 +26,7 @@ import type {
   GroupRole,
   GroupSearchResult,
   GroupSettingsInput,
+  GroupStaffMember,
   GroupsConfig,
   GroupTopic,
 } from '@/types/groups'
@@ -135,6 +136,12 @@ export function fetchGroupTopicPosts(id: string, tag: string, cursor: string | n
 }
 
 export type MemberFilter = 'all' | 'staff' | 'admin' | 'moderator'
+
+export function fetchGroupStaff(id: string): Promise<GroupStaffMember[]> {
+  return getJson<{ data: GroupStaffMember[] }>(`${BASE}/${id}/staff`, { skipAuthRedirect: true }).then(
+    (response) => response.data,
+  )
+}
 
 export function fetchGroupMembers(
   id: string,

@@ -24,6 +24,7 @@ const signedInOnly = ref(!!props.group.signed_in_only)
 const hideMembers = ref(!!props.group.members_hidden)
 const federated = ref(props.group.membership === 'local' ? true : !!props.group.federated)
 const openPosting = ref(props.group.remote_posting === 'anyone')
+const openInteractions = ref(!!props.group.open_interactions)
 const saved = ref(false)
 
 const options = computed<{ value: GroupMembership; title: string; text: string }[]>(() => [
@@ -60,9 +61,21 @@ const showPosting = computed(() => canFederate.value && federated.value && membe
 const postingChanged = computed(
   () => showPosting.value && openPosting.value !== (props.group.remote_posting === 'anyone'),
 )
+const interactionsChanged = computed(
+  () => membership.value !== 'private' && openInteractions.value !== !!props.group.open_interactions,
+)
+const interactionsHint = computed(() => {
+  if (!openInteractions.value) {
+    return 'Only members can comment and like'
+  }
+  return canFederate.value && federated.value && membership.value === 'public'
+    ? 'Anyone signed in here or on other servers can comment and like. Posting still needs membership.'
+    : 'Anyone signed in can comment and like. Posting still needs membership.'
+})
 const dirty = computed(
   () =>
     membership.value !== props.group.membership ||
+    interactionsChanged.value ||
     visibilityChanged.value ||
     membersChanged.value ||
     federationChanged.value ||
@@ -80,6 +93,7 @@ function submit() {
       ...(visibilityChanged.value ? { signed_in_only: signedInOnly.value } : {}),
       ...(membersChanged.value ? { hide_members: hideMembers.value } : {}),
       ...(federationChanged.value ? { federated: federated.value } : {}),
+      ...(interactionsChanged.value ? { open_interactions: openInteractions.value } : {}),
       ...(postingChanged.value
         ? { remote_posting: openPosting.value ? ('anyone' as const) : ('members' as const) }
         : {}),
@@ -133,6 +147,15 @@ function submit() {
         v-model="hideMembers"
         label="Hide the member list"
         hint="Only admins and moderators can see who is in the group"
+      />
+    </fieldset>
+
+    <fieldset v-if="membership !== 'private'" class="flex flex-col" data-group-open-interactions>
+      <legend class="pb-1 font-display text-[18px] font-bold tracking-[-0.03em]">Taking part</legend>
+      <SwitchRow
+        v-model="openInteractions"
+        label="Let people comment and like without joining"
+        :hint="interactionsHint"
       />
     </fieldset>
 

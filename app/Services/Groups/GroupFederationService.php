@@ -89,7 +89,9 @@ class GroupFederationService
             ->whereJoinRequest(false)
             ->exists();
 
-        if (! $member && ($group->is_private || self::remotePosting($group) !== 'anyone')) {
+        $open = $ability !== 'post' && GroupApiService::opensInteractions($group);
+
+        if (! $member && ($group->is_private || (self::remotePosting($group) !== 'anyone' && ! $open))) {
             return false;
         }
 
@@ -402,7 +404,7 @@ class GroupFederationService
             }
 
             $page = GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author);
-            self::publish($group, $author, GroupActivityBuilder::create($page));
+            self::publish($group, $author, GroupActivityBuilder::create($page), self::outsiders($group, $page));
             self::shareNewPost($group, $page);
         });
     }
@@ -426,7 +428,8 @@ class GroupFederationService
                 return;
             }
 
-            self::publish($group, $author, GroupActivityBuilder::update(GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author)));
+            $page = GroupActivityBuilder::page($group, $post->fresh() ?? $post, $author);
+            self::publish($group, $author, GroupActivityBuilder::update($page), self::outsiders($group, $page));
         });
     }
 

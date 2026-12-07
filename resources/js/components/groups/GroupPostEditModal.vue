@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
+import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import PostEditMedia from '@/components/PostEditMedia.vue'
@@ -38,6 +39,7 @@ const history = useGroupHistory(
 
 const picker = ref<HTMLInputElement | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
+const captionInput = ref<HTMLTextAreaElement | null>(null)
 const confirmDiscard = ref(false)
 
 const editsLeft = computed(() => {
@@ -170,9 +172,11 @@ function submit() {
               />
               <IconButton icon="close" label="Remove title" :size="18" @click="removeTitle" />
             </div>
+            <GroupFormatBar v-model="caption" :textarea="captionInput" />
             <label for="group-edit-text" class="sr-only">Post text</label>
             <textarea
               id="group-edit-text"
+              ref="captionInput"
               v-model="caption"
               rows="5"
               placeholder="Write something"

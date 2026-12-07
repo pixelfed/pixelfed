@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Avatar from '@/components/Avatar.vue'
+import { useGroupStaff } from '@/composables/useGroups'
 import type { Group, GroupTopic } from '@/types/groups'
 import { formatCount, pluralize } from '@/utils/format'
-import { groupRoute, groupTopicRoute, membershipLabel } from '@/utils/groups'
+import { groupRoute, groupTopicRoute, membershipLabel, roleLabel } from '@/utils/groups'
 
 const props = defineProps<{
   group: Group
   topics: GroupTopic[]
 }>()
 
+const staff = useGroupStaff(() => props.group.id)
+const people = computed(() => staff.data.value ?? [])
+const staffTitle = computed(() => (props.group.remote ? 'Moderators' : 'Run by'))
+
 const aboutMeta = computed(() =>
   [
     membershipLabel(props.group.membership),
-    props.group.category?.name,
-    props.group.founder ? `Created by ${props.group.founder.acct}` : null,
+    props.group.remote ? `Hosted on ${props.group.remote.host}` : props.group.category?.name,
+    props.group.founder && !people.value.length ? `Created by ${props.group.founder.acct}` : null,
   ]
     .filter(Boolean)
     .join(' · '),
@@ -52,6 +57,29 @@ const heading = 'font-display text-[18px] font-bold tracking-[-0.03em]'
         {{ group.description }}
       </p>
       <span class="text-small text-mute">{{ aboutMeta }}</span>
+    </section>
+
+    <section v-if="people.length" :class="card" aria-labelledby="group-aside-staff" data-group-staff>
+      <h2 id="group-aside-staff" :class="heading">{{ staffTitle }}</h2>
+      <RouterLink
+        v-for="person in people.slice(0, 3)"
+        :key="person.account.id"
+        :to="{ name: 'profile', params: { username: person.account.acct } }"
+        class="group/staff flex items-center gap-2.5"
+      >
+        <Avatar :src="person.account.avatar" :name="person.account.username" :size="36" />
+        <span class="flex min-w-0 flex-col leading-[1.25]">
+          <span class="truncate text-[14px] font-semibold group-hover/staff:underline">{{ person.account.acct }}</span>
+          <span class="text-caption text-mute">{{ roleLabel(person.role) }}</span>
+        </span>
+      </RouterLink>
+      <RouterLink
+        v-if="people.length > 3"
+        :to="groupRoute(group.id, 'about')"
+        class="self-start text-small font-semibold text-accent hover:underline"
+      >
+        See all {{ people.length }}
+      </RouterLink>
     </section>
 
     <section v-if="topics.length" :class="card" aria-labelledby="group-aside-topics">

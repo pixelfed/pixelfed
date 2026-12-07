@@ -9,6 +9,7 @@ use App\Models\StarterKit;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\FollowerService;
+use App\Services\Groups\GroupSearchService;
 use App\Services\Media\FocalPoint;
 use App\Services\ProfileDisplayService;
 use App\Services\PublicContentService;
@@ -46,6 +47,8 @@ class ProfileController extends Controller
         }
 
         $local = $profile->domain === null && $profile->user_id !== null;
+        $actor = $profile->domain !== null ? Profile::query()->find($profile->id) : null;
+        $group = $actor ? GroupSearchService::ofActor($actor, $viewer !== null) : null;
         $account = $viewer ? AccountService::get($profile->id, true) : PublicContentService::account($profile->id);
 
         if (! is_array($account) || ! isset($account['id']) || PublicContentService::bannedUrl($account['url'] ?? null)) {
@@ -84,6 +87,7 @@ class ProfileController extends Controller
             'relationship' => $other ? RelationshipService::get($viewerId, $pid) : null,
             'mutuals' => $other && $canView && ! ($local && $this->hidesFollowers($pid, (int) $profile->user_id)) ? $this->mutuals($viewerId, $pid) : null,
             'stats' => $local ? $this->stats($pid, (int) $profile->user_id, $isOwner) : null,
+            'group' => $group ? ['id' => (string) $group->id] : null,
         ]);
     }
 

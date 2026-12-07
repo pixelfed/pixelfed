@@ -95,6 +95,7 @@ class GroupAdminController extends GroupsApiController
             'hide_members' => 'sometimes|boolean',
             'media_layout' => 'sometimes|string|in:'.implode(',', GroupApiService::MEDIA_LAYOUTS),
             'remote_posting' => 'sometimes|string|in:'.implode(',', GroupFederationService::REMOTE_POSTING),
+            'open_interactions' => 'sometimes|boolean',
             'pinned_layout' => 'sometimes|string|in:'.implode(',', GroupModerationService::PINNED_LAYOUTS),
         ]);
 
@@ -199,6 +200,11 @@ class GroupAdminController extends GroupsApiController
         if ($request->filled('remote_posting') && GroupFederationService::remotePosting($group) !== $request->input('remote_posting')) {
             $metadata['remote_posting'] = (string) $request->input('remote_posting');
             $changed[] = 'posting';
+        }
+
+        if ($request->has('open_interactions') && (bool) ($metadata['open_interactions'] ?? false) !== $request->boolean('open_interactions')) {
+            $metadata['open_interactions'] = $request->boolean('open_interactions');
+            $changed[] = 'interactions';
         }
 
         if ($request->filled('pinned_layout') && GroupModerationService::pinnedLayout($group) !== $request->input('pinned_layout')) {

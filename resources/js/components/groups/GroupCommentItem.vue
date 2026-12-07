@@ -209,8 +209,11 @@ const metaButton = 'min-h-7 font-bold hover:underline'
                     </button>
                   </p>
                   <RichText
-                    v-if="comment.content_text"
+                    v-if="comment.content_text || comment.content_html"
+                    :html="comment.content_html"
                     :text="comment.content_text"
+                    tag="div"
+                    blocks
                     :tag-route="tagRoute"
                     :max-lines="5"
                     more-label="See more"

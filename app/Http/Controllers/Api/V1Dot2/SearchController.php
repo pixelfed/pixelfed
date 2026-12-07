@@ -3,7 +3,14 @@
 namespace App\Http\Controllers\Api\V1Dot2;
 
 use App\Http\Controllers\Controller;
+use App\Models\Group;
+use App\Models\GroupPost;
+use App\Models\Profile;
 use App\Services\CollectionSearchService;
+use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupRemoteService;
+use App\Services\Groups\GroupSearchService;
+use App\Services\GroupService;
 use App\Services\SearchApiV2Service;
 use App\Services\UserRoleService;
 use Illuminate\Http\JsonResponse;
@@ -11,7 +18,9 @@ use Illuminate\Http\Request;
 
 class SearchController extends Controller
 {
-    public const array TYPES = ['accounts', 'hashtags', 'statuses', 'collections'];
+    public const array TYPES = ['accounts', 'hashtags', 'statuses', 'collections', 'groups'];
+
+    public const int GROUP_LIMIT = 20;
 
     public function index(Request $request): JsonResponse
     {
@@ -32,6 +41,7 @@ class SearchController extends Controller
         ]);
 
         $res = array_fill_keys(self::TYPES, []);
+        $res['open'] = null;
 
         if (UserRoleService::denies($user, 'can-view-discover')) {
             return $this->respond($res);
@@ -39,8 +49,11 @@ class SearchController extends Controller
 
         $query = trim((string) $request->input('q'));
         $type = $request->input('type');
+        $pid = (int) $user->profile_id;
         $withCollections = $type === null || $type === 'collections';
+        $withGroups = ($type === null || $type === 'groups') && GroupService::enabled();
         $isLink = (bool) preg_match('#^https?://#i', $query);
+        $isHandle = ! $isLink && (bool) preg_match(GroupRemoteService::HANDLE, $query);
 
         if ($isLink) {
             $linked = CollectionSearchService::resolveLink($query, $user);
@@ -52,11 +65,42 @@ class SearchController extends Controller
             }
         }
 
-        if ($type !== 'collections') {
+        if ($withGroups && ($isLink || GroupSearchService::isGroupHandle($query))) {
+            $found = GroupSearchService::open($query, $pid, $request->boolean('resolve'));
+
+            if ($found) {
+                return $this->respond($this->opening($res, $found['group'], $found['post'], $pid));
+            }
+
+            if (GroupSearchService::isGroupHandle($query)) {
+                return $this->respond($res);
+            }
+        }
+
+        if ($type !== 'collections' && $type !== 'groups') {
             $base = SearchApiV2Service::query($request, false);
 
             foreach (['accounts', 'hashtags', 'statuses'] as $key) {
                 $res[$key] = collect($base[$key] ?? [])->values()->all();
+            }
+        }
+
+        if ($withGroups) {
+            $actors = GroupSearchService::actorGroups(array_values(array_filter(array_map(fn ($account) => $account['id'] ?? null, $res['accounts']))));
+            $res['accounts'] = array_values(array_filter($res['accounts'], fn ($account) => ! isset($actors[(int) ($account['id'] ?? 0)])));
+
+            if ($isHandle && ! $this->namesPerson($res['accounts'], $query)) {
+                $found = GroupSearchService::open($query, $pid, $request->boolean('resolve'));
+
+                if ($found) {
+                    return $this->respond($this->opening($res, $found['group'], $found['post'], $pid));
+                }
+            }
+
+            if (! $isLink) {
+                $limit = min((int) $request->input('limit', self::GROUP_LIMIT), self::GROUP_LIMIT);
+                $ids = array_values(array_unique([...GroupSearchService::named($query, $pid, $limit), ...array_filter(array_values($actors))]));
+                $res['groups'] = GroupApiService::groups(array_slice($ids, 0, $limit), $pid);
             }
         }
 
@@ -75,6 +119,44 @@ class SearchController extends Controller
         }
 
         return $this->respond($res);
+    }
+
+    /**
+     * @param  array<string, mixed>  $res
+     * @return array<string, mixed>
+     */
+    protected function opening(array $res, Group $group, ?GroupPost $post, int $pid): array
+    {
+        $res['groups'] = GroupApiService::groups([$group->id], $pid);
+        $res['open'] = [
+            'type' => $post ? 'group_post' : 'group',
+            'group_id' => (string) $group->id,
+            'post_id' => $post ? (string) $post->id : null,
+        ];
+
+        return $res;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $accounts
+     */
+    protected function namesPerson(array $accounts, string $query): bool
+    {
+        $handle = strtolower(ltrim($query, '@'));
+
+        foreach ($accounts as $account) {
+            if (strtolower((string) ($account['acct'] ?? '')) !== $handle) {
+                continue;
+            }
+
+            $type = Profile::query()->whereKey($account['id'] ?? 0)->value('actor_type');
+
+            if ($type !== null && $type !== 'Group') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

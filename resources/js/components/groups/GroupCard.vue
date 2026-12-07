@@ -8,9 +8,15 @@ import type { Group } from '@/types/groups'
 import { pluralize } from '@/utils/format'
 import { groupRoute, membershipLabel } from '@/utils/groups'
 
-const props = defineProps<{
-  group: Group
-}>()
+const props = withDefaults(
+  defineProps<{
+    group: Group
+    stacked?: boolean
+  }>(),
+  {
+    stacked: false,
+  },
+)
 
 const guest = appConfig.guest
 const route = computed(() => groupRoute(props.group.id))
@@ -29,8 +35,8 @@ const meta = computed(() =>
     <RouterLink :to="route" tabindex="-1" aria-hidden="true" class="block">
       <GroupCover :id="group.id" :src="group.header ?? group.avatar" class="aspect-[16/10] rounded-[20px]" />
     </RouterLink>
-    <div class="flex items-start gap-3">
-      <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+    <div class="flex gap-3" :class="stacked ? 'flex-col items-start gap-2.5' : 'items-start'">
+      <div class="flex min-w-0 flex-col gap-0.5" :class="stacked ? 'w-full' : 'flex-1'">
         <RouterLink :to="route" class="truncate text-[16px] font-semibold hover:underline">{{ group.name }}</RouterLink>
         <span class="flex min-w-0 items-center gap-1 text-small text-mute">
           <AppIcon v-if="group.remote" name="globe-outline" :size="12" class="shrink-0" />

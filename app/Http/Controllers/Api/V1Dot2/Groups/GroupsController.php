@@ -11,6 +11,7 @@ use App\Services\Groups\GroupHandleService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupPrivacyService;
 use App\Services\Groups\GroupRemoteService;
+use App\Services\Groups\GroupSearchService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -257,17 +258,7 @@ class GroupsController extends GroupsApiController
         $groups = [];
 
         if (! $request->boolean('remote')) {
-            $term = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], ltrim($q, '!@')).'%';
-            $mine = $pid ? GroupMember::query()->where('profile_id', $pid)->whereJoinRequest(false)->pluck('group_id')->all() : [];
-
-            $ids = Group::query()->whereNull('status')
-                ->where(fn ($query) => $query->where('name', 'like', $term)->orWhere('slug', 'like', $term)->orWhere('acct', 'like', $term))
-                ->where(fn ($query) => $query->where(fn ($q2) => $q2->where('local', true)->where('discoverable', true))->orWhereIn('id', $mine))
-                ->withCount(['members as joined_count' => fn ($query) => $query->whereJoinRequest(false)])
-                ->orderByDesc('joined_count')
-                ->limit(12)
-                ->pluck('id')
-                ->reject(fn ($id) => $remote && (string) $id === $remote['id']);
+            $ids = collect(GroupSearchService::named($q, $pid))->reject(fn ($id) => $remote && (string) $id === $remote['id']);
 
             $groups = GroupApiService::groups($ids, $pid);
         }

@@ -1,3 +1,5 @@
+import type { Group } from '@/types/groups'
+
 export interface Account {
   id: string
   username: string
@@ -178,6 +180,7 @@ export interface ProfilePage {
   relationship: Relationship | null
   mutuals: ProfileMutuals | null
   stats?: ProfileStatsVisibility | null
+  group?: { id: string } | null
 }
 
 export interface Hashtag {
@@ -186,11 +189,19 @@ export interface Hashtag {
   count?: number
 }
 
+export interface SearchOpen {
+  type: 'group' | 'group_post'
+  group_id: string
+  post_id: string | null
+}
+
 export interface SearchResults {
   accounts: Account[]
   hashtags: Hashtag[]
   statuses: Status[]
   collections?: CollectionWithPreviews[]
+  groups?: Group[]
+  open?: SearchOpen | null
 }
 
 export interface InstanceRule {

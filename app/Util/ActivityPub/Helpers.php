@@ -2652,7 +2652,21 @@ class Helpers
             'is_private' => isset($res['manuallyApprovesFollowers']) ? (bool) $res['manuallyApprovesFollowers'] : true,
             'can_collect' => CollectionService::policyFromActor($res),
             'feature_approval' => StarterKitConsentService::parseActor($res),
+            'actor_type' => self::actorType($res),
         ];
+    }
+
+    public static function actorType(array $res): ?string
+    {
+        $types = array_values(array_filter((array) ($res['type'] ?? []), 'is_string'));
+
+        foreach (['Group', 'Organization', 'Service', 'Application', 'Person'] as $type) {
+            if (in_array($type, $types, true)) {
+                return $type;
+            }
+        }
+
+        return null;
     }
 
     /**

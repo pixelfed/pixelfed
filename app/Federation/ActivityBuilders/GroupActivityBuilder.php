@@ -10,6 +10,7 @@ use App\Models\GroupPost;
 use App\Models\Profile;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupDialectService;
+use App\Services\Groups\GroupRichTextService;
 use Illuminate\Support\Str;
 
 class GroupActivityBuilder
@@ -140,16 +141,17 @@ class GroupActivityBuilder
         );
         $url = self::postObjectId($group, $post);
         $text = GroupApiService::plain($post->caption) ?? '';
+        [$html, $tags, $mentioned] = self::body($group, $text);
 
         $page = [
             'id' => $url,
             'type' => 'Page',
             'attributedTo' => $author->permalink(),
             'to' => [self::groupUrl($group), self::everyone($group)],
-            'cc' => [],
+            'cc' => $mentioned,
             'audience' => self::groupUrl($group),
             'name' => $post->title ?: self::title($text, $images),
-            'content' => self::html($group, $text),
+            'content' => $html,
             'mediaType' => 'text/html',
             'source' => [
                 'content' => $text,
@@ -165,6 +167,10 @@ class GroupActivityBuilder
 
         if ($images) {
             $page['image'] = $images[0];
+        }
+
+        if ($tags) {
+            $page['tag'] = $tags;
         }
 
         if ($post->cw_summary) {
@@ -192,19 +198,28 @@ class GroupActivityBuilder
         };
         $text = GroupApiService::plain($comment->caption) ?? '';
         $url = self::commentUrl($group, $comment->id);
+        [$html, $tags, $mentioned] = self::body($group, $text);
         $cc = [self::groupUrl($group)];
-        $tags = [];
         $recipient = $repliedTo && $repliedTo->profile_id !== $author->id
             ? Profile::query()->whereNotNull('domain')->find($repliedTo->profile_id)
             : null;
 
         if ($recipient) {
             $cc[] = (string) $recipient->permalink();
-            $tags[] = [
-                'type' => 'Mention',
-                'href' => (string) $recipient->permalink(),
-                'name' => '@'.ltrim((string) $recipient->username, '@'),
-            ];
+
+            if (! in_array((string) $recipient->permalink(), array_column($tags, 'href'), true)) {
+                $tags[] = [
+                    'type' => 'Mention',
+                    'href' => (string) $recipient->permalink(),
+                    'name' => '@'.ltrim((string) $recipient->username, '@'),
+                ];
+            }
+        }
+
+        foreach ($mentioned as $href) {
+            if (! in_array($href, $cc, true)) {
+                $cc[] = $href;
+            }
         }
 
         $starter = $post && $parent && GroupDialectService::style($group) === GroupDialectService::WALL && (int) $post->profile_id !== (int) $author->id
@@ -223,7 +238,7 @@ class GroupActivityBuilder
             'cc' => $cc,
             'audience' => self::groupUrl($group),
             'inReplyTo' => $parentUrl,
-            'content' => self::html($group, $text),
+            'content' => $html,
             'mediaType' => 'text/html',
             'source' => [
                 'content' => $text,
@@ -507,6 +522,32 @@ class GroupActivityBuilder
         }
 
         return Str::limit($line, self::TITLE_LENGTH - 1, '…');
+    }
+
+    /**
+     * @return array{0: string, 1: array<int, array{type: string, href: string, name: string}>, 2: array<int, string>}
+     */
+    protected static function body(Group $group, string $text): array
+    {
+        $render = GroupRichTextService::render($group, $text);
+        $tags = [];
+        $cc = [];
+
+        foreach ($render['mentions'] as $profile) {
+            $href = (string) $profile->permalink();
+            $acct = $profile->domain ? ltrim((string) $profile->username, '@') : $profile->username.'@'.config('pixelfed.domain.app');
+            $tags[] = ['type' => 'Mention', 'href' => $href, 'name' => '@'.$acct];
+
+            if ($profile->domain && ! $group->is_private) {
+                $cc[] = $href;
+            }
+        }
+
+        foreach ($render['tags'] as $tag) {
+            $tags[] = ['type' => 'Hashtag', 'href' => self::localUrl($group, '/topics/'.rawurlencode($tag)), 'name' => '#'.$tag];
+        }
+
+        return [$render['html'], $tags, $cc];
     }
 
     public static function html(Group $group, string $text): string

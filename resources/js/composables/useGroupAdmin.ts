@@ -228,6 +228,7 @@ export function useMemberRole(id: MaybeRefOrGetter<string>) {
         mapPages(data, (item) => (item.account.id === updated.account.id ? { ...item, role: updated.role } : item)),
       )
       queryClient.invalidateQueries({ queryKey: keys.groupMembers(gid, 'staff') })
+      queryClient.invalidateQueries({ queryKey: keys.groupStaff(gid) })
     },
   })
 }
@@ -243,6 +244,7 @@ export function useRemoveMember(id: MaybeRefOrGetter<string>) {
         filterPages(data, (item) => item.account.id !== result.profile_id),
       )
       queryClient.invalidateQueries({ queryKey: keys.groupLimits(gid) })
+      queryClient.invalidateQueries({ queryKey: keys.groupStaff(gid) })
       refreshGroup(queryClient, gid)
     },
   })

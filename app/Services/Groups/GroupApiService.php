@@ -112,6 +112,7 @@ class GroupApiService
                 'members_hidden' => self::membersHidden($group),
                 'media_layout' => self::mediaLayout($group),
                 'remote_posting' => GroupFederationService::remotePosting($group),
+                'open_interactions' => self::opensInteractions($group),
                 'pinned_layout' => GroupModerationService::pinnedLayout($group),
                 'founder_id' => $group->profile_id ? (string) $group->profile_id : null,
                 'created_at' => $group->created_at?->toAtomString(),
@@ -140,16 +141,32 @@ class GroupApiService
             if (! $withMember) {
                 $member = GroupMember::whereGroupId($id)->whereProfileId($pid)->first();
             }
-            $res['self'] = self::self((int) $id, $pid, $member);
+            $res['self'] = self::self((int) $id, $pid, $member, (bool) ($res['open_interactions'] ?? false));
 
             if ($remote !== null && ($remote['posting_restricted'] ?? false)) {
                 $res['self']['can_post'] = false;
             }
+
         } else {
             $res['self'] = null;
         }
 
         return $res;
+    }
+
+    public static function opensInteractions(Group $group): bool
+    {
+        if ($group->is_private || $group->status !== null) {
+            return false;
+        }
+
+        if (GroupRemoteService::isRemote($group)) {
+            return true;
+        }
+
+        $metadata = is_array($group->metadata) ? $group->metadata : [];
+
+        return (bool) ($metadata['open_interactions'] ?? false);
     }
 
     public static function signedInOnly(Group $group): bool
@@ -189,11 +206,12 @@ class GroupApiService
             ->all();
     }
 
-    public static function self(int $gid, int $pid, ?GroupMember $member): array
+    public static function self(int $gid, int $pid, ?GroupMember $member, bool $open = false): array
     {
         $joined = $member && ! $member->join_request;
         $role = $joined ? $member->role : null;
-        $limits = $joined ? GroupService::getInteractionLimits($gid, $pid)['limits'] : null;
+        $limits = $joined || $open ? GroupService::getInteractionLimits($gid, $pid)['limits'] : null;
+        $interacts = $joined || $open;
 
         return [
             'is_member' => $joined,
@@ -201,7 +219,8 @@ class GroupApiService
             'requested' => (bool) ($member && $member->join_request && ! $member->rejected_at),
             'rejected' => (bool) ($member && $member->join_request && $member->rejected_at),
             'can_post' => $joined && (bool) ($limits['can_post'] ?? true),
-            'can_comment' => $joined && (bool) ($limits['can_comment'] ?? true),
+            'can_comment' => $interacts && (bool) ($limits['can_comment'] ?? true),
+            'can_like' => $interacts && (bool) ($limits['can_like'] ?? true),
             'can_moderate' => in_array($role, self::MODERATOR_ROLES, true),
             'can_manage' => in_array($role, self::ADMIN_ROLES, true),
         ];
@@ -244,7 +263,7 @@ class GroupApiService
 
         return $models
             ->map(function ($gp) use ($liked, $comments, $tops, $topLiked, $counts, $groups, $pid, $withGroup, $roles) {
-                $post = self::post($gp->group_id, $gp->id, $pid, in_array((string) $gp->id, $liked, true));
+                $post = self::post($gp->group_id, $gp->id, $pid, in_array((string) $gp->id, $liked, true), $gp->rendered);
 
                 if (! $post) {
                     return null;
@@ -328,7 +347,7 @@ class GroupApiService
             ->keyBy('status_id');
     }
 
-    public static function post($gid, $id, ?int $pid, ?bool $liked = null): ?array
+    public static function post($gid, $id, ?int $pid, ?bool $liked = null, ?string $rendered = null): ?array
     {
         $status = GroupPostService::get($gid, $id);
 
@@ -357,6 +376,7 @@ class GroupApiService
             'type' => $status['pf_type'],
             'title' => is_string($status['title'] ?? null) && $status['title'] !== '' ? $status['title'] : null,
             'content_text' => self::plain($status['content_text'] ?? null) ?? '',
+            'content_html' => is_string($rendered) && $rendered !== '' ? $rendered : null,
             'created_at' => $status['created_at'],
             'edited_at' => $status['edited_at'] ?? null,
             'sensitive' => (bool) ($status['sensitive'] ?? false),
@@ -441,6 +461,7 @@ class GroupApiService
             'post_id' => (string) $comment->status_id,
             'in_reply_to_id' => $comment->in_reply_to_id ? (string) $comment->in_reply_to_id : null,
             'content_text' => self::plain($comment->caption) ?? '',
+            'content_html' => is_string($comment->rendered) && $comment->rendered !== '' ? $comment->rendered : null,
             'created_at' => $comment->created_at?->toAtomString(),
             'edited_at' => $comment->edited_at?->toAtomString(),
             'favourites_count' => (int) $comment->likes_count,

@@ -29,6 +29,7 @@ import {
   fetchGroupRequests,
   fetchGroupsConfig,
   fetchGroupsFeed,
+  fetchGroupStaff,
   fetchGroupTopicPosts,
   fetchGroupTopics,
   fetchMyGroups,
@@ -58,7 +59,7 @@ import type {
   GroupPostEditInput,
   GroupPostInput,
 } from '@/types/groups'
-import type { CursorPage } from '@/types/pixelfed'
+import type { CursorPage, SearchResults } from '@/types/pixelfed'
 
 type Pages<T> = InfiniteData<CursorPage<T>, string | null>
 
@@ -332,6 +333,15 @@ export function useGroupTopicPosts(
   })
 }
 
+export function useGroupStaff(id: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.groupStaff(toValue(id))),
+    queryFn: () => fetchGroupStaff(toValue(id)),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
 export function useGroupMembers(
   id: MaybeRefOrGetter<string>,
   role: 'all' | 'staff',
@@ -457,6 +467,9 @@ export function useGroupMembership() {
       queryClient.invalidateQueries({ queryKey: keys.groupsFeed() })
       queryClient.invalidateQueries({ queryKey: keys.elsewhereGroups() })
       queryClient.invalidateQueries({ queryKey: [...keys.groups(), 'search'] })
+      queryClient.setQueriesData<SearchResults>({ queryKey: [...keys.all, 'search'] }, (data) =>
+        data?.groups ? { ...data, groups: data.groups.map((item) => (item.id === group.id ? group : item)) } : data,
+      )
     },
   })
 }

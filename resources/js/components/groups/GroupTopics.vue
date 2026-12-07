@@ -5,7 +5,7 @@ import GroupPostList from '@/components/groups/GroupPostList.vue'
 import { useGroupTopicPosts, useGroupTopics } from '@/composables/useGroups'
 import type { Group } from '@/types/groups'
 import { pluralize } from '@/utils/format'
-import { groupRoute, groupTopicRoute } from '@/utils/groups'
+import { canInteractIn, groupRoute, groupTopicRoute } from '@/utils/groups'
 
 const props = withDefaults(
   defineProps<{
@@ -27,7 +27,7 @@ const posts = useGroupTopicPosts(
 )
 
 const list = computed(() => topics.data.value ?? [])
-const canInteract = computed(() => !!props.group.self?.is_member)
+const canInteract = computed(() => canInteractIn(props.group))
 const canModerate = computed(() => !!props.group.self?.can_moderate)
 </script>
 

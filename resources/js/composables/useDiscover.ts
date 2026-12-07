@@ -141,6 +141,8 @@ export function useTrending(
   })
 }
 
+export const openedSearches = new Set<string>()
+
 export function useSearch(query: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient()
   const term = computed(() => toValue(query).trim())

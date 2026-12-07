@@ -166,11 +166,15 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
     </component>
 
     <RichText
-      v-if="post.content_text"
+      v-if="post.content_text || post.content_html"
+      :html="post.content_html"
       :text="post.content_text"
       :tag-route="tagRoute"
       :max-lines="detail ? 0 : 8"
+      tag="div"
+      blocks
       class="text-[15px] leading-[1.45]"
+      data-group-post-body
     />
 
     <div

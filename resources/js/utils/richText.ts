@@ -2,6 +2,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import { appConfig } from '@/lib/config'
 
 export type RichMark = 'strong' | 'em' | 'u' | 's' | 'code'
+export type RichBlockKind = 'quote' | 'heading' | 'pre'
 export type RichLinkKind = 'mention' | 'hashtag' | 'internal' | 'external'
 
 export interface RichText {
@@ -27,7 +28,13 @@ export interface RichLink {
   href?: string
 }
 
-export type RichNode = RichText | RichBreak | RichMarked | RichLink
+export interface RichBlock {
+  type: 'block'
+  block: RichBlockKind
+  children: RichNode[]
+}
+
+export type RichNode = RichText | RichBreak | RichMarked | RichLink | RichBlock
 
 export interface RichMention {
   acct: string
@@ -46,6 +53,7 @@ export interface RichSource {
   mentions?: RichMention[] | null
   tags?: RichTag[] | null
   tagRoute?: ((name: string) => RouteLocationRaw) | null
+  blocks?: boolean
 }
 
 interface Gap {
@@ -114,6 +122,17 @@ const BLOCK_GAPS: Record<string, number> = {
   TABLE: 1,
   TR: 1,
   HR: 1,
+}
+
+const BLOCKS: Record<string, RichBlockKind> = {
+  BLOCKQUOTE: 'quote',
+  PRE: 'pre',
+  H1: 'heading',
+  H2: 'heading',
+  H3: 'heading',
+  H4: 'heading',
+  H5: 'heading',
+  H6: 'heading',
 }
 
 const TEXT_PATTERN =
@@ -269,7 +288,9 @@ function linkFromAnchor(anchor: Element, source: RichSource): Draft[] {
     (text.startsWith('#') && tags.some((tag) => sameUrl(tag.url, url)))
   if (isTag) {
     const name = text.startsWith('#') ? text.slice(1) : lastSegment(url)
-    return name ? [{ type: 'link', kind: 'hashtag', text, to: tagRoute(name) }] : [{ type: 'text', text }]
+    return name
+      ? [{ type: 'link', kind: 'hashtag', text, to: (source.tagRoute ?? tagRoute)(name) }]
+      : [{ type: 'text', text }]
   }
 
   const isMention =
@@ -287,6 +308,29 @@ function linkFromAnchor(anchor: Element, source: RichSource): Draft[] {
   }
 
   return [{ type: 'link', kind: 'external', text: displayUrl(text), href: url.href }]
+}
+
+function listMarker(item: Element): string {
+  const list = item.parentElement
+  if (list?.tagName !== 'OL') {
+    return '• '
+  }
+  const start = Number.parseInt(list.getAttribute('start') ?? '1', 10)
+  const position = Array.from(list.children)
+    .filter((sibling) => sibling.tagName === 'LI')
+    .indexOf(item)
+  return `${(Number.isFinite(start) ? start : 1) + Math.max(0, position)}. `
+}
+
+function block(element: Element, kind: RichBlockKind, source: RichSource): RichBlock | null {
+  if (kind === 'pre') {
+    const text = (element.textContent ?? '').replace(/^\n+|\s+$/g, '')
+    return text ? { type: 'block', block: 'pre', children: [{ type: 'text', text }] } : null
+  }
+  const children: Draft[] = []
+  walk(element, source, children)
+  const clean = finish(children)
+  return clean.length > 0 ? { type: 'block', block: kind, children: clean } : null
 }
 
 function walk(parent: Node, source: RichSource, out: Draft[]) {
@@ -321,11 +365,16 @@ function walk(parent: Node, source: RichSource, out: Draft[]) {
       if (clean.length > 0) {
         out.push({ type: 'mark', mark: MARKS[tag], children: clean })
       }
+    } else if (source.blocks && BLOCKS[tag]) {
+      const node = block(child, BLOCKS[tag], source)
+      if (node) {
+        out.push(node)
+      }
     } else if (BLOCK_GAPS[tag]) {
       const size = BLOCK_GAPS[tag]
       out.push({ type: 'gap', size })
       if (tag === 'LI') {
-        out.push({ type: 'text', text: '• ' })
+        out.push({ type: 'text', text: listMarker(child) })
       }
       walk(child, source, out)
       out.push({ type: 'gap', size })
@@ -339,9 +388,10 @@ function finish(drafts: Draft[], trimEdges = true): RichNode[] {
   const out: RichNode[] = []
   let breaks = 0
   let gap = 0
+  let afterBlock = false
 
   const flush = () => {
-    const count = Math.min(MAX_BREAKS, Math.max(breaks, gap))
+    const count = afterBlock ? 0 : Math.min(MAX_BREAKS, Math.max(breaks, gap))
     if (out.length > 0 || !trimEdges) {
       for (let i = 0; i < count; i++) {
         out.push({ type: 'break' })
@@ -361,9 +411,21 @@ function finish(drafts: Draft[], trimEdges = true): RichNode[] {
       continue
     }
 
+    if (node.type === 'block') {
+      breaks = 0
+      gap = 0
+      afterBlock = true
+      const previous = out.at(-1)
+      if (previous?.type === 'text') {
+        previous.text = previous.text.replace(/ +$/, '')
+      }
+      out.push(node)
+      continue
+    }
+
     const pending = breaks > 0 || gap > 0
     if (node.type === 'text') {
-      const atLineStart = pending || out.length === 0
+      const atLineStart = pending || out.length === 0 || out.at(-1)?.type === 'block'
       const text = atLineStart ? node.text.replace(/^ +/, '') : node.text
       if (!text) {
         continue
@@ -371,6 +433,7 @@ function finish(drafts: Draft[], trimEdges = true): RichNode[] {
       if (pending) {
         flush()
       }
+      afterBlock = false
       const previous = out.at(-1)
       if (previous?.type === 'text') {
         previous.text += text
@@ -383,6 +446,7 @@ function finish(drafts: Draft[], trimEdges = true): RichNode[] {
     if (pending) {
       flush()
     }
+    afterBlock = false
     out.push(node)
   }
 
@@ -494,7 +558,7 @@ export function richLength(nodes: RichNode[]): number {
   for (const node of nodes) {
     if (node.type === 'text' || node.type === 'link') {
       total += node.text.length
-    } else if (node.type === 'mark') {
+    } else if (node.type === 'mark' || node.type === 'block') {
       total += richLength(node.children)
     }
   }
@@ -510,7 +574,7 @@ function take(nodes: RichNode[], budget: { left: number }): RichNode[] {
     }
     if (node.type === 'break') {
       out.push(node)
-    } else if (node.type === 'mark') {
+    } else if (node.type === 'mark' || node.type === 'block') {
       const children = take(node.children, budget)
       if (children.length > 0) {
         out.push({ ...node, children })

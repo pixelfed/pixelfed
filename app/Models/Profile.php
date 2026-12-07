@@ -59,6 +59,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int $indexable
  * @property string|null $followers_url
  * @property array<string, mixed>|null $feature_approval
+ * @property string|null $actor_type
  * @property-read \Illuminate\Database\Eloquent\Collection<int, ProfileAlias> $aliases
  * @property-read int|null $aliases_count
  * @property-read Avatar $avatar

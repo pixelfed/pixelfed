@@ -19,6 +19,7 @@ use App\Services\Groups\GroupFeedService;
 use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupRemoteMediaService;
+use App\Services\Groups\GroupRichTextService;
 use App\Services\GroupService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Database\QueryException;
@@ -322,6 +323,7 @@ class GroupContentHandler
         $post->remote_url = (string) self::id($object);
         $post->title = $content['title'];
         $post->caption = e($content['text']);
+        $post->rendered = $content['html'];
         $post->type = $content['images'] ? 'photo' : 'text';
         $post->visibility = 'public';
         $post->is_nsfw = (int) $content['sensitive'];
@@ -404,6 +406,7 @@ class GroupContentHandler
         $comment->in_reply_to_id = $parent?->id;
         $comment->remote_url = (string) self::id($object);
         $comment->caption = e($content['text']);
+        $comment->rendered = $content['html'];
         $comment->visibility = 'public';
         $comment->type = $images ? 'photo' : 'text';
         $comment->is_nsfw = (int) $content['sensitive'];
@@ -470,6 +473,7 @@ class GroupContentHandler
 
         $post->title = $content['title'];
         $post->caption = e($content['text']);
+        $post->rendered = $content['html'];
         $post->is_nsfw = (int) $content['sensitive'];
         $post->cw_summary = $content['spoiler'];
         $post->comments_disabled = (int) (($object['commentsEnabled'] ?? ! $post->comments_disabled) === false);
@@ -516,6 +520,7 @@ class GroupContentHandler
         $before = GroupEditService::snapshot($comment);
 
         $comment->caption = e($content['text']);
+        $comment->rendered = $content['html'];
         $comment->is_nsfw = (int) $content['sensitive'];
         $comment->cw_summary = $content['spoiler'];
 
@@ -661,7 +666,7 @@ class GroupContentHandler
     }
 
     /**
-     * @return array{title: string|null, text: string, images: list<array{url: string, mime: string|null, name: string|null, width: int|null, height: int|null, blurhash: string|null}>, link: array{url: string, image: string|null}|null, sensitive: bool, spoiler: string|null, url: string|null, published: Carbon}
+     * @return array{title: string|null, text: string, html: string|null, images: list<array{url: string, mime: string|null, name: string|null, width: int|null, height: int|null, blurhash: string|null}>, link: array{url: string, image: string|null}|null, sensitive: bool, spoiler: string|null, url: string|null, published: Carbon}
      */
     public static function content(array $object, int $length): array
     {
@@ -719,10 +724,26 @@ class GroupContentHandler
             }
         }
 
-        if ($link !== null) {
-            $image = $object['image'] ?? null;
-            $link['image'] = self::url(is_array($image) ? ($image['url'] ?? null) : $image);
+        foreach (GroupRichTextService::images($html) as $inline) {
+            $url = self::url($inline['url']);
+
+            if ($url === null || count($images) >= self::MAX_IMAGES || in_array($url, array_column($images, 'url'), true)) {
+                continue;
+            }
+
+            $images[] = ['url' => $url, 'mime' => null, 'name' => self::alt($inline['name']), 'width' => null, 'height' => null, 'blurhash' => null];
         }
+
+        $image = $object['image'] ?? null;
+        $image = self::url(is_array($image) ? ($image['url'] ?? null) : $image);
+
+        if ($link !== null) {
+            $link['image'] = $image;
+        } elseif ($image !== null && $images === [] && ! isset($object['inReplyTo'])) {
+            $images[] = ['url' => $image, 'mime' => null, 'name' => null, 'width' => null, 'height' => null, 'blurhash' => null];
+        }
+
+        $rendered = GroupRichTextService::sanitize($html);
 
         $spoiler = is_string($object['summary'] ?? null) ? trim(strip_tags($object['summary'])) : '';
         $published = null;
@@ -736,6 +757,7 @@ class GroupContentHandler
         return [
             'title' => $title,
             'text' => mb_substr($text, 0, $length),
+            'html' => $rendered !== null && mb_strlen($rendered) <= $length * 3 ? $rendered : null,
             'images' => $images,
             'link' => $link,
             'sensitive' => (bool) ($object['sensitive'] ?? false) || $spoiler !== '',
@@ -772,6 +794,7 @@ class GroupContentHandler
             $html
         );
 
+        $html = (string) preg_replace('~<(script|style|template)\b[^>]*>.*?</\1\s*>~is', '', $html);
         $html = (string) preg_replace('~<br\s*/?>~i', "\n", $html);
         $html = (string) preg_replace('~</li>~i', "\n", $html);
         $html = (string) preg_replace('~</(p|div|ul|ol|h[1-6]|blockquote|pre)>~i', "\n\n", $html);

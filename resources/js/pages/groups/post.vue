@@ -16,7 +16,7 @@ import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
 import type { GroupComment, GroupCommentSort } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
-import { groupRoute } from '@/utils/groups'
+import { canInteractIn, groupRoute } from '@/utils/groups'
 
 const props = defineProps<{
   id: string
@@ -49,7 +49,7 @@ const sortLabel = computed(() => SORTS.find((option) => option.value === sort.va
 const replyTo = ref<GroupComment | null>(null)
 
 const self = computed(() => group.data.value?.self ?? null)
-const canInteract = computed(() => !!self.value?.is_member)
+const canInteract = computed(() => canInteractIn(group.data.value))
 const canComment = computed(() => canInteract.value && !!self.value?.can_comment && !post.data.value?.comments_disabled)
 const canModerate = computed(() => !!self.value?.can_moderate)
 const list = computed(() => comments.data.value?.pages.flatMap((page) => page.data) ?? [])
@@ -195,9 +195,9 @@ const signInWall = computed(() => appConfig.guest && !!group.data.value?.signed_
         </p>
         <p v-else-if="!self" class="text-small text-mute">
           <a :href="loginUrl(route.fullPath)" class="font-semibold text-accent">Log in</a>
-          and join the group to comment.
+          {{ group.data.value?.open_interactions ? 'to comment.' : 'and join the group to comment.' }}
         </p>
-        <p v-else-if="!self.is_member" class="text-small text-mute">
+        <p v-else-if="!canInteract" class="text-small text-mute">
           <RouterLink :to="groupRoute(id)" class="font-semibold text-accent">Join the group</RouterLink>
           to comment.
         </p>
