@@ -67,7 +67,7 @@ class AccountService
 
         $account['avatar_static'] = $account['avatar'];
         $account['bot'] = false;
-        $account['emojis'] = [];
+        $account['emojis'] = $account['emojis'] ?? [];
         $account['fields'] = [];
         $account['header'] = url('/storage/headers/missing.png');
         $account['header_static'] = url('/storage/headers/missing.png');

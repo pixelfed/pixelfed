@@ -871,6 +871,73 @@ export interface AdminEmoji {
   category: { id: string; name: string } | null
   copied_from: string | null
   created_at: string | null
+  file: EmojiFile | null
+}
+
+export interface EmojiFile {
+  cloud: boolean
+  size: number | null
+  width: number | null
+  height: number | null
+  original_size: number | null
+  shared_with: string[]
+}
+
+export interface EmojiLimits {
+  limit: number
+  ceiling: number
+  intake: number
+  limits: number[]
+  shrink: boolean
+  shrink_remote: boolean
+  shrink_size: number
+  sizes: number[]
+}
+
+export type EmojiStorageAction = 'scan' | 'move' | 'merge' | 'clear' | 'remove'
+
+export interface EmojiStorageSide {
+  files: number
+  files_here: number
+  emoji: number
+}
+
+export interface EmojiStorageServer {
+  domain: string
+  emoji: number
+  bytes: number
+}
+
+export interface EmojiStorageRun {
+  action: EmojiStorageAction
+  params: { to?: 'cloud' | 'local'; scope?: 'local' | 'all'; domains?: string[] }
+  state: 'running' | 'done' | 'failed'
+  total: number
+  done: number
+  failed: number
+  failed_names: string[]
+  started_at: string
+  finished_at: string | null
+  delete_at: string | null
+}
+
+export interface EmojiStorage {
+  summary: {
+    emoji: number
+    files: number
+    bytes: number
+    local: EmojiStorageSide
+    cloud: EmojiStorageSide
+    unscanned: number
+    duplicates: { groups: number; files: number; bytes: number }
+    remote: { emoji: number; servers: number; list: EmojiStorageServer[] }
+  }
+  run: EmojiStorageRun | null
+  settings: EmojiLimits
+  cloud_ready: boolean
+  target: 'cloud' | 'local'
+  can_edit_limits: boolean
+  grace_hours: number
 }
 
 export interface EmojiCategory {
@@ -884,7 +951,7 @@ export interface EmojiPage {
   meta: AdminPageMeta
   stats: { local: number; hidden: number; remote: number; servers: number }
   categories: EmojiCategory[]
-  settings: { enabled: boolean; can_toggle: boolean; max_size: number; types: string[] }
+  settings: { enabled: boolean; can_toggle: boolean; max_size: number; types: string[]; storage: EmojiLimits }
 }
 
 export interface RemoteEmoji {

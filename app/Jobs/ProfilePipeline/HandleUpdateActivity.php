@@ -3,6 +3,7 @@
 namespace App\Jobs\ProfilePipeline;
 
 use App\Jobs\AvatarPipeline\RemoteAvatarFetchFromUrl;
+use App\Jobs\CustomEmojiPipeline\ImportRemoteEmoji;
 use App\Models\Profile;
 use App\Services\ActorKeyService;
 use App\Services\CollectionService;
@@ -89,6 +90,7 @@ class HandleUpdateActivity implements ShouldQueue
         RemoteCollectionService::linkActor($profile, $object);
         RemoteStarterKitService::linkActor($profile, $object);
         RemoteCollectionService::pinsStale($profile);
+        ImportRemoteEmoji::dispatchFor($object, (int) $profile->id);
 
         $iconUrl = $object['icon']['url'] ?? null;
         if (is_string($iconUrl) && $iconUrl !== '') {

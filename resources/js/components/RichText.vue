@@ -4,8 +4,10 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { useReadMore } from '@/composables/useReadMore'
 import { useRichText } from '@/composables/useRichText'
 import {
+  EMOJI_CLASS,
   truncateRich,
   type RichBlockKind,
+  type RichEmojiRef,
   type RichMark,
   type RichMention,
   type RichNode,
@@ -18,6 +20,7 @@ const props = withDefaults(
     text?: string | null
     mentions?: RichMention[] | null
     tags?: RichTag[] | null
+    emojis?: RichEmojiRef[] | null
     maxLines?: number
     moreLabel?: string
     lessLabel?: string
@@ -31,6 +34,7 @@ const props = withDefaults(
     text: null,
     mentions: null,
     tags: null,
+    emojis: null,
     maxLines: 0,
     moreLabel: 'more',
     lessLabel: '',
@@ -68,6 +72,7 @@ const { nodes } = useRichText(() => ({
   tags: props.tags,
   tagRoute: props.tagRoute,
   blocks: props.blocks,
+  emojis: props.emojis,
 }))
 
 const { limit, isClamped, isTruncated, expand, collapse } = useReadMore({
@@ -91,6 +96,19 @@ function render(list: RichNode[], linkClass: string): VNodeChild[] {
     }
     if (node.type === 'break') {
       return h('br', { key: index })
+    }
+    if (node.type === 'emoji') {
+      return h('img', {
+        key: index,
+        src: node.url,
+        alt: `:${node.shortcode}:`,
+        title: `:${node.shortcode}:`,
+        class: EMOJI_CLASS,
+        draggable: false,
+        loading: 'lazy',
+        decoding: 'async',
+        'data-emoji': node.shortcode,
+      })
     }
     if (node.type === 'block') {
       const [element, className] = BLOCK_TAGS[node.block]

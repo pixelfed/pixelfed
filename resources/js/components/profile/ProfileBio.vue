@@ -30,6 +30,7 @@ const visible = computed(() => hasBio.value || !!website.value || !!location.val
       v-if="hasBio"
       :html="account.note"
       :text="account.note_text"
+      :emojis="account.emojis"
       :max-lines="lines"
       less-label="less"
       class="max-w-[60ch] text-ink-soft"

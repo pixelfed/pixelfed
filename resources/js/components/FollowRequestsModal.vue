@@ -35,6 +35,7 @@ const button = 'inline-flex h-touch items-center justify-center rounded-full px-
           :name="account.acct"
           :avatar="account.avatar"
           :sub="account.display_name"
+          :emojis="account.emojis"
           :to="{ name: 'profile', params: { username: account.acct } }"
           :size="44"
           class="min-h-[68px]"

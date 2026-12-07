@@ -624,6 +624,10 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('emoji', [AdminEmojiV1Dot2Controller::class, 'index']);
             Route::post('emoji', [AdminEmojiV1Dot2Controller::class, 'store'])->middleware('throttle:60,1');
             Route::put('emoji/settings', [AdminEmojiV1Dot2Controller::class, 'settings']);
+            Route::get('emoji/storage', [AdminEmojiV1Dot2Controller::class, 'storage']);
+            Route::put('emoji/limits', [AdminEmojiV1Dot2Controller::class, 'limits']);
+            Route::post('emoji/storage/run', [AdminEmojiV1Dot2Controller::class, 'runStorage'])->middleware('throttle:20,1');
+            Route::delete('emoji/storage/run', [AdminEmojiV1Dot2Controller::class, 'dismissStorage']);
             Route::post('emoji/browse', [AdminEmojiV1Dot2Controller::class, 'browse'])->middleware('throttle:20,1');
             Route::post('emoji/import', [AdminEmojiV1Dot2Controller::class, 'import'])->middleware('throttle:10,1');
             Route::patch('emoji/{id}', [AdminEmojiV1Dot2Controller::class, 'update'])->whereNumber('id');

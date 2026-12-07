@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CustomEmoji;
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
@@ -115,6 +116,7 @@ class DirectMessagePayloadService
             'is_author' => (int) $message->profile_id === $viewerId,
             'type' => $message->type,
             'text' => $message->body,
+            'emojis' => CustomEmoji::scan($message->body, false, CustomEmoji::domainFor($message->profile_id)),
             'media' => $this->media($message),
             'meta' => $message->meta,
             'sensitive' => (bool) $message->is_sensitive,
@@ -335,7 +337,7 @@ class DirectMessagePayloadService
             'content_text' => $message->body,
             'created_at' => $this->timestamp($message->created_at),
             'edited_at' => $this->timestamp($message->edited_at),
-            'emojis' => [],
+            'emojis' => CustomEmoji::scan($message->body, false, CustomEmoji::domainFor($message->profile_id)),
             'replies_count' => 0,
             'reblogs_count' => 0,
             'favourites_count' => 0,

@@ -2,6 +2,7 @@
 
 namespace App\Services\Groups;
 
+use App\Models\CustomEmoji;
 use App\Models\Group;
 use App\Models\GroupCategory;
 use App\Models\GroupComment;
@@ -378,6 +379,7 @@ class GroupApiService
             'title' => is_string($status['title'] ?? null) && $status['title'] !== '' ? $status['title'] : null,
             'content_text' => self::plain($status['content_text'] ?? null) ?? '',
             'content_html' => is_string($rendered) && $rendered !== '' ? $rendered : null,
+            'emojis' => CustomEmoji::scan(trim(($status['title'] ?? '')."\n".($status['content_text'] ?? '')), false, CustomEmoji::domainFor($account['id'] ?? null)),
             'created_at' => $status['created_at'],
             'edited_at' => $status['edited_at'] ?? null,
             'sensitive' => (bool) ($status['sensitive'] ?? false),
@@ -463,6 +465,7 @@ class GroupApiService
             'in_reply_to_id' => $comment->in_reply_to_id ? (string) $comment->in_reply_to_id : null,
             'content_text' => self::plain($comment->caption) ?? '',
             'content_html' => is_string($comment->rendered) && $comment->rendered !== '' ? $comment->rendered : null,
+            'emojis' => CustomEmoji::scan((string) $comment->caption, false, CustomEmoji::domainFor($comment->profile_id)),
             'created_at' => $comment->created_at?->toAtomString(),
             'edited_at' => $comment->edited_at?->toAtomString(),
             'favourites_count' => (int) $comment->likes_count,

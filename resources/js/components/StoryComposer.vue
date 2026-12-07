@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import { useModalStack } from '@/composables/useModalStack'
 import { fetchStoryShare } from '@/api/stories'
 import { usePasteAnywhere } from '@/composables/usePasteAnywhere'
@@ -941,7 +942,7 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
                   <span class="flex min-w-0 flex-col">
                     <span class="truncate text-[15px] font-semibold">{{ account.acct }}</span>
                     <span v-if="account.display_name" class="truncate text-small text-white/60">
-                      {{ account.display_name }}
+                      <EmojiText :text="account.display_name" :emojis="account.emojis" />
                     </span>
                   </span>
                 </button>

@@ -34,7 +34,18 @@ export interface RichBlock {
   children: RichNode[]
 }
 
-export type RichNode = RichText | RichBreak | RichMarked | RichLink | RichBlock
+export interface RichEmoji {
+  type: 'emoji'
+  shortcode: string
+  url: string
+}
+
+export type RichNode = RichText | RichBreak | RichMarked | RichLink | RichBlock | RichEmoji
+
+export interface RichEmojiRef {
+  shortcode: string
+  url: string
+}
 
 export interface RichMention {
   acct: string
@@ -54,6 +65,7 @@ export interface RichSource {
   tags?: RichTag[] | null
   tagRoute?: ((name: string) => RouteLocationRaw) | null
   blocks?: boolean
+  emojis?: RichEmojiRef[] | null
 }
 
 interface Gap {
@@ -544,13 +556,71 @@ export function parseText(text: string, source: RichSource = {}): RichNode[] {
   return finish(drafts)
 }
 
+const EMOJI_PATTERN = /(^|[^\p{L}\p{N}:]):([a-zA-Z0-9_]{2,}):(?=[^\p{L}\p{N}:]|$)/gu
+
+const EMOJI_WIDTH = 2
+
+export const EMOJI_CLASS = 'inline-block h-[1.25em] w-auto max-w-[3em] object-contain align-[-0.25em]'
+
+export function emojiMap(emojis: RichEmojiRef[] | null | undefined): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const emoji of emojis ?? []) {
+    if (emoji?.shortcode && typeof emoji.url === 'string' && /^https?:\/\//.test(emoji.url)) {
+      map.set(emoji.shortcode, emoji.url)
+    }
+  }
+  return map
+}
+
+export function splitEmoji(text: string, map: Map<string, string>): (RichText | RichEmoji)[] {
+  const out: (RichText | RichEmoji)[] = []
+  let cursor = 0
+
+  if (map.size === 0 || !text.includes(':')) {
+    return [{ type: 'text', text }]
+  }
+
+  for (const match of text.matchAll(EMOJI_PATTERN)) {
+    const url = map.get(match[2])
+    if (!url) {
+      continue
+    }
+    const start = (match.index ?? 0) + match[1].length
+    if (start > cursor) {
+      out.push({ type: 'text', text: text.slice(cursor, start) })
+    }
+    out.push({ type: 'emoji', shortcode: match[2], url })
+    cursor = start + match[2].length + 2
+  }
+
+  if (cursor < text.length) {
+    out.push({ type: 'text', text: text.slice(cursor) })
+  }
+
+  return out
+}
+
+export function withEmoji(nodes: RichNode[], map: Map<string, string>): RichNode[] {
+  if (map.size === 0) {
+    return nodes
+  }
+
+  return nodes.flatMap((node): RichNode[] => {
+    if (node.type === 'text') {
+      return splitEmoji(node.text, map)
+    }
+    if (node.type === 'mark' || node.type === 'block') {
+      return [{ ...node, children: withEmoji(node.children, map) }]
+    }
+    return [node]
+  })
+}
+
 export function parseRich(source: RichSource): RichNode[] {
   const html = source.html?.trim()
-  if (html) {
-    return parseHtml(html, source)
-  }
   const text = source.text?.trim()
-  return text ? parseText(text, source) : []
+  const nodes = html ? parseHtml(html, source) : text ? parseText(text, source) : []
+  return withEmoji(nodes, emojiMap(source.emojis))
 }
 
 export function richLength(nodes: RichNode[]): number {
@@ -558,6 +628,8 @@ export function richLength(nodes: RichNode[]): number {
   for (const node of nodes) {
     if (node.type === 'text' || node.type === 'link') {
       total += node.text.length
+    } else if (node.type === 'emoji') {
+      total += EMOJI_WIDTH
     } else if (node.type === 'mark' || node.type === 'block') {
       total += richLength(node.children)
     }
@@ -573,6 +645,9 @@ function take(nodes: RichNode[], budget: { left: number }): RichNode[] {
       break
     }
     if (node.type === 'break') {
+      out.push(node)
+    } else if (node.type === 'emoji') {
+      budget.left -= EMOJI_WIDTH
       out.push(node)
     } else if (node.type === 'mark' || node.type === 'block') {
       const children = take(node.children, budget)

@@ -17,7 +17,9 @@ import {
   copyGroupImages,
   copyEmoji,
   deleteEmoji,
+  dismissEmojiStorage,
   fetchEmoji,
+  fetchEmojiStorage,
   fetchGroups,
   fetchHashtags,
   fetchPost,
@@ -28,8 +30,10 @@ import {
   importRemoteEmoji,
   removeStory,
   restoreStory,
+  runEmojiStorage,
   unblockStarterKitServer,
   updateEmoji,
+  updateEmojiLimits,
   updateEmojiSettings,
   updateGroupSettings,
   updateHashtag,
@@ -44,6 +48,7 @@ import type {
   AdminHashtag,
   AdminPostDetail,
   EmojiFilter,
+  EmojiStorage,
   GroupAction,
   GroupFilter,
   GroupImageStats,
@@ -203,7 +208,8 @@ export function useCopyEmoji() {
   const changed = useEmojiChanged()
 
   return useMutation({
-    mutationFn: ({ id, shortcode }: { id: string; shortcode?: string }) => copyEmoji(id, shortcode),
+    mutationFn: ({ id, shortcode, shrink }: { id: string; shortcode?: string; shrink?: boolean }) =>
+      copyEmoji(id, shortcode, shrink),
     onSuccess: () => {
       void changed()
     },
@@ -232,6 +238,54 @@ export function useEmojiSettings() {
 
   return useMutation({
     mutationFn: (enabled: boolean) => updateEmojiSettings(enabled),
+    onSuccess: () => {
+      void changed()
+    },
+  })
+}
+
+export function useEmojiStorage(enabled: MaybeRefOrGetter<boolean>) {
+  return useQuery({
+    queryKey: keys.adminEmojiStorage(),
+    queryFn: fetchEmojiStorage,
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 5_000,
+    refetchInterval: (query) => (query.state.data?.run?.state === 'running' ? 1_500 : false),
+  })
+}
+
+function useStorageChanged() {
+  const queryClient = useQueryClient()
+
+  return (data: EmojiStorage) => {
+    queryClient.setQueryData(keys.adminEmojiStorage(), data)
+    void queryClient.invalidateQueries({ queryKey: keys.adminEmoji(), refetchType: 'active' })
+  }
+}
+
+export function useRunEmojiStorage() {
+  const changed = useStorageChanged()
+
+  return useMutation({
+    mutationFn: runEmojiStorage,
+    onSuccess: changed,
+  })
+}
+
+export function useDismissEmojiStorage() {
+  const changed = useStorageChanged()
+
+  return useMutation({
+    mutationFn: dismissEmojiStorage,
+    onSuccess: changed,
+  })
+}
+
+export function useEmojiLimits() {
+  const changed = useEmojiChanged()
+
+  return useMutation({
+    mutationFn: updateEmojiLimits,
     onSuccess: () => {
       void changed()
     },

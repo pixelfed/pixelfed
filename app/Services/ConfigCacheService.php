@@ -200,6 +200,10 @@ class ConfigCacheService
                     'captcha.active.forgot_email',
                     'captcha.active.curated_register',
                     'federation.custom_emoji.enabled',
+                    'federation.custom_emoji.limit',
+                    'federation.custom_emoji.shrink',
+                    'federation.custom_emoji.shrink_remote',
+                    'federation.custom_emoji.shrink_size',
 
                     'pixelfed.optimize_image',
                     'pixelfed.optimize_video',

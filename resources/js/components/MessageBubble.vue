@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DirectMessage } from '@/types/direct'
 import { storyContext } from '@/utils/direct'
@@ -113,7 +114,7 @@ const text = computed(() => (story.value?.kind === 'reaction' ? '' : (props.mess
       class="rounded-[20px] px-3.5 py-2.5 text-[15px] leading-[1.4] text-pretty wrap-anywhere whitespace-pre-line"
       :class="message.is_author ? 'bg-ink text-bg' : surface === 'bg' ? 'bg-bg' : 'bg-tile'"
     >
-      {{ text }}
+      <EmojiText :text="text" :emojis="message.emojis" />
     </p>
   </div>
 </template>

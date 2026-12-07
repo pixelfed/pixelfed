@@ -1,5 +1,12 @@
 import type { Group } from '@/types/groups'
 
+export interface CustomEmoji {
+  shortcode: string
+  url: string
+  static_url?: string
+  visible_in_picker?: boolean
+}
+
 export interface Account {
   id: string
   username: string
@@ -8,6 +15,7 @@ export interface Account {
   avatar: string
   note?: string
   note_text?: string
+  emojis?: CustomEmoji[]
   website?: string | null
   locked?: boolean
   followers_count: number
@@ -64,6 +72,7 @@ export interface Status {
   id: string
   content: string
   content_text?: string
+  emojis?: CustomEmoji[]
   created_at: string
   favourited: boolean
   favourites_count: number

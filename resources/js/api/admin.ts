@@ -67,7 +67,10 @@ import type {
   DiscoverCategoryInput,
   EmailChecksPage,
   EmojiFilter,
+  EmojiLimits,
   EmojiPage,
+  EmojiStorage,
+  EmojiStorageAction,
   FeedFilter,
   GroupAction,
   GroupFilter,
@@ -453,10 +456,16 @@ export function fetchEmoji(filter: EmojiFilter, category: string | null, q: stri
   })
 }
 
-export function uploadEmoji(input: { shortcode: string; category: string; file: File }): Promise<AdminEmoji> {
+export function uploadEmoji(input: {
+  shortcode: string
+  category: string
+  file: File
+  shrink: boolean
+}): Promise<AdminEmoji> {
   const form = new FormData()
   form.append('shortcode', input.shortcode)
   form.append('category', input.category)
+  form.append('shrink', input.shrink ? '1' : '0')
   form.append('file', input.file)
   return postJson<AdminEmoji>(`${BASE}/emoji`, form)
 }
@@ -472,8 +481,11 @@ export function deleteEmoji(id: string): Promise<{ deleted: boolean }> {
   return deleteJson<{ deleted: boolean }>(`${BASE}/emoji/${id}`)
 }
 
-export function copyEmoji(id: string, shortcode?: string): Promise<AdminEmoji> {
-  return postJson<AdminEmoji>(`${BASE}/emoji/${id}/copy`, shortcode ? { shortcode } : {})
+export function copyEmoji(id: string, shortcode?: string, shrink?: boolean): Promise<AdminEmoji> {
+  return postJson<AdminEmoji>(`${BASE}/emoji/${id}/copy`, {
+    ...(shortcode ? { shortcode } : {}),
+    ...(shrink === undefined ? {} : { shrink }),
+  })
 }
 
 export function browseRemoteEmoji(domain: string): Promise<RemoteEmojiList> {
@@ -485,12 +497,36 @@ export function importRemoteEmoji(input: {
   shortcodes: string[]
   category: string
   keep_categories: boolean
+  shrink: boolean
 }): Promise<{ added: number; skipped: { shortcode: string; reason: string }[] }> {
   return postJson(`${BASE}/emoji/import`, input)
 }
 
 export function updateEmojiSettings(enabled: boolean): Promise<{ enabled: boolean }> {
   return putJson<{ enabled: boolean }>(`${BASE}/emoji/settings`, { enabled })
+}
+
+export function fetchEmojiStorage(): Promise<EmojiStorage> {
+  return getJson<EmojiStorage>(`${BASE}/emoji/storage`)
+}
+
+export function updateEmojiLimits(
+  input: Pick<EmojiLimits, 'limit' | 'shrink' | 'shrink_remote' | 'shrink_size'>,
+): Promise<EmojiLimits> {
+  return putJson<EmojiLimits>(`${BASE}/emoji/limits`, input)
+}
+
+export function runEmojiStorage(input: {
+  action: EmojiStorageAction
+  to?: 'cloud' | 'local'
+  scope?: 'local' | 'all'
+  domains?: string[]
+}): Promise<EmojiStorage> {
+  return postJson<EmojiStorage>(`${BASE}/emoji/storage/run`, input)
+}
+
+export function dismissEmojiStorage(): Promise<EmojiStorage> {
+  return deleteJson<EmojiStorage>(`${BASE}/emoji/storage/run`)
 }
 
 export function fetchStories(filter: StoryFilter, page: number): Promise<StoriesPage> {

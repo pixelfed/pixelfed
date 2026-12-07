@@ -68,6 +68,7 @@ function pick(account: Account) {
             :name="account.acct"
             :avatar="account.avatar"
             :sub="account.display_name"
+            :emojis="account.emojis"
             :size="44"
             class="min-h-[60px]"
           />

@@ -141,6 +141,7 @@ function jumpToParent(event: MouseEvent) {
             :text="comment.content_text"
             :mentions="comment.mentions"
             :tags="comment.tags"
+            :emojis="comment.emojis"
             :max-lines="6"
             less-label="less"
             class="leading-[1.45]"

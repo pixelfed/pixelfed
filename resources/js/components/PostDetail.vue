@@ -115,6 +115,7 @@ defineExpose({ focusComposer })
               :text="status.content_text"
               :mentions="status.mentions"
               :tags="status.tags"
+              :emojis="status.emojis"
               class="leading-[1.45]"
             >
               <template #prefix>

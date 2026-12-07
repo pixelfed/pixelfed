@@ -103,6 +103,11 @@ return [
 
         // max size in bytes, default is 2mb
         'max_size' => env('CUSTOM_EMOJI_MAX_SIZE', 2000000),
+
+        'limit' => (int) env('CUSTOM_EMOJI_LIMIT', 256000),
+        'shrink' => (bool) env('CUSTOM_EMOJI_SHRINK', true),
+        'shrink_remote' => (bool) env('CUSTOM_EMOJI_SHRINK_REMOTE', true),
+        'shrink_size' => (int) env('CUSTOM_EMOJI_SHRINK_SIZE', 128),
     ],
 
     'migration' => env('PF_ACCT_MIGRATION_ENABLED', true),

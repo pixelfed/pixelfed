@@ -54,6 +54,7 @@ const mutation = useMutation({
       :name="account.acct"
       :avatar="account.avatar"
       :sub="account.display_name"
+      :emojis="account.emojis"
       :to="{ name: 'profile', params: { username: account.acct } }"
       :size="44"
       class="min-h-[68px]"

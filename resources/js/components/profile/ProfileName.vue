@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import type { Account, Relationship } from '@/types/pixelfed'
 
 const props = withDefaults(
@@ -32,7 +33,7 @@ const titleClass = computed(
 <template>
   <div class="flex min-w-0 flex-col gap-1" :class="center ? 'items-center text-center' : ''">
     <h1 class="flex max-w-full min-w-0 items-center gap-1.5 font-display wrap-anywhere" :class="titleClass">
-      <span class="min-w-0">{{ name }}</span>
+      <span class="min-w-0"><EmojiText :text="name" :emojis="account.emojis" /></span>
       <AppIcon v-if="account.locked" name="lock-closed-outline" :size="18" class="shrink-0 text-mute" />
       <span v-if="account.locked" class="sr-only">Private account</span>
     </h1>

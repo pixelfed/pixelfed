@@ -2,6 +2,7 @@
 
 namespace App\Transformer\Api\Mastodon\v1;
 
+use App\Models\CustomEmoji;
 use App\Models\Status;
 use App\Services\MediaService;
 use App\Services\ProfileService;
@@ -40,7 +41,7 @@ class StatusTransformer extends Fractal\TransformerAbstract
                 'website' => null,
             ],
             'mentions' => [],
-            'emojis' => [],
+            'emojis' => CustomEmoji::forStatus($status),
             'card' => null,
             'poll' => null,
             'media_attachments' => MediaService::get($status->id),

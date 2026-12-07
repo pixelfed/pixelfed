@@ -182,6 +182,7 @@ function confirmAction() {
         :name="account.acct"
         :avatar="account.avatar"
         :sub="account.display_name"
+        :emojis="account.emojis"
         :to="{ name: 'profile', params: { username: account.acct } }"
         :size="44"
         class="min-h-[68px]"
@@ -223,6 +224,7 @@ function confirmAction() {
       :name="pending.account.acct"
       :avatar="pending.account.avatar"
       :sub="pending.account.display_name"
+      :emojis="pending.account.emojis"
       :size="44"
     />
   </ConfirmModal>

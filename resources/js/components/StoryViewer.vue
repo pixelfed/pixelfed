@@ -4,6 +4,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
 import { getErrorMessage } from '@/lib/http'
@@ -683,7 +684,7 @@ const arrow =
                 <span class="flex min-w-0 flex-1 flex-col">
                   <span class="truncate text-[15px] font-semibold">{{ viewer.acct }}</span>
                   <span v-if="viewer.display_name" class="truncate text-small text-white/60">
-                    {{ viewer.display_name }}
+                    <EmojiText :text="viewer.display_name" :emojis="viewer.emojis" />
                   </span>
                 </span>
                 <span class="shrink-0 text-small text-white/60">{{ timeAgo(viewer.viewed_at, 'short') }}</span>

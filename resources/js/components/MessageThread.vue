@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AvatarPair from '@/components/AvatarPair.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import MessageBubble from '@/components/MessageBubble.vue'
 import MessageComposer from '@/components/MessageComposer.vue'
 import { useConversation, useConversationChat, useMarkConversationRead, useMessages } from '@/composables/useDirect'
@@ -56,6 +57,7 @@ const subtitle = computed(() => {
   }
   return participants.value.length > 1 ? `${participants.value.length + 1} people` : ''
 })
+const subtitleEmojis = computed(() => (participants.value.length === 1 ? (participants.value[0].emojis ?? null) : null))
 const surface = computed(() => (props.variant === 'dock' ? 'bg' : 'tile'))
 
 const rows = computed<Row[]>(() => {
@@ -150,7 +152,9 @@ watch(
         <span class="truncate font-semibold" :class="variant === 'dock' ? 'text-body-lg' : 'text-[15px]'">
           {{ title }}
         </span>
-        <span v-if="subtitle" class="truncate text-caption text-mute">{{ subtitle }}</span>
+        <span v-if="subtitle" class="truncate text-caption text-mute">
+          <EmojiText :text="subtitle" :emojis="subtitleEmojis" />
+        </span>
       </component>
     </header>
 

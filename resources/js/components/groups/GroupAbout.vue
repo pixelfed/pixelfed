@@ -127,6 +127,7 @@ const facts = computed(() => {
         :name="group.founder.acct"
         :avatar="group.founder.avatar"
         :sub="group.founder.display_name"
+        :emojis="group.founder.emojis"
         :to="{ name: 'profile', params: { username: group.founder.acct } }"
         :size="44"
       />

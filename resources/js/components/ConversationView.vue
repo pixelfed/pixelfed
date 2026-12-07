@@ -147,6 +147,7 @@ async function copyLink() {
           :text="status.content_text"
           :mentions="status.mentions"
           :tags="status.tags"
+          :emojis="status.emojis"
           class="text-body-lg"
         />
         <CommentMedia :status="status" :height="300" />

@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
 use App\Models\CustomEmoji;
 use App\Models\CustomEmojiCategory;
+use App\Models\User;
 use App\Services\Admin\StaffService;
 use App\Services\ConfigCacheService;
+use App\Services\CustomEmojiMaintenanceService;
+use App\Services\CustomEmojiStorageService;
 use App\Services\SecureMediaFetchService;
 use App\Util\Site\Config;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,7 +16,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Throwable;
@@ -22,12 +24,7 @@ class EmojiController extends AdminApiController
 {
     public const FILTERS = ['all', 'hidden', 'remote'];
 
-    public const MIMES = [
-        'image/png' => 'png',
-        'image/jpeg' => 'jpg',
-        'image/gif' => 'gif',
-        'image/webp' => 'webp',
-    ];
+    public const MIMES = CustomEmojiStorageService::MIMES;
 
     public const SHORTCODE = '/^:?([a-zA-Z0-9_]{2,60}):?$/';
 
@@ -37,7 +34,7 @@ class EmojiController extends AdminApiController
 
     private const BROWSE_KEY = 'pf:admin:emoji:browse:v1:';
 
-    private const STATS_KEY = 'pf:admin:emoji:stats:v1';
+    public const STATS_KEY = 'pf:admin:emoji:stats:v1';
 
     public function index(Request $request): JsonResponse
     {
@@ -68,9 +65,11 @@ class EmojiController extends AdminApiController
 
         $items = $query->offset(($page - 1) * self::PER_PAGE)->limit(self::PER_PAGE + 1)->get();
         $hasMore = $items->count() > self::PER_PAGE;
+        $items = $items->take(self::PER_PAGE);
+        $shared = $this->sharedNames($items->all());
 
         return $this->json([
-            'data' => $items->take(self::PER_PAGE)->map(fn (CustomEmoji $emoji) => $this->present($emoji))->values()->all(),
+            'data' => $items->map(fn (CustomEmoji $emoji) => $this->present($emoji, $shared))->values()->all(),
             'meta' => [
                 'page' => $page,
                 'per_page' => self::PER_PAGE,
@@ -81,8 +80,9 @@ class EmojiController extends AdminApiController
             'settings' => [
                 'enabled' => (bool) config_cache('federation.custom_emoji.enabled'),
                 'can_toggle' => StaffService::can($actor, 'settings'),
-                'max_size' => (int) config('federation.custom_emoji.max_size'),
+                'max_size' => CustomEmojiStorageService::ceiling(),
                 'types' => array_values(array_unique(self::MIMES)),
+                'storage' => CustomEmojiStorageService::settings(),
             ],
         ]);
     }
@@ -91,12 +91,11 @@ class EmojiController extends AdminApiController
     {
         $actor = $this->staff($request, 'emoji', true);
 
-        $maxKb = max(1, (int) floor((int) config('federation.custom_emoji.max_size') / 1000));
-
         $data = $request->validate([
             'shortcode' => ['required', 'string', 'regex:'.self::SHORTCODE],
             'category' => 'sometimes|nullable|string|max:60',
-            'file' => 'required|file|mimes:png,jpg,jpeg,gif,webp|max:'.$maxKb,
+            'file' => 'required|file|mimes:png,jpg,jpeg,gif,webp|max:'.(int) ceil(CustomEmojiStorageService::intake() / 1024),
+            'shrink' => 'sometimes|boolean',
         ], [
             'shortcode.regex' => 'Use 2 to 60 letters, numbers or underscores.',
         ]);
@@ -107,27 +106,19 @@ class EmojiController extends AdminApiController
             return $this->json(['message' => ':'.$shortcode.': is already used here.', 'errors' => ['shortcode' => [':'.$shortcode.': is already used here.']]], 422);
         }
 
-        $file = $request->file('file');
-        $mime = (string) $file->getMimeType();
+        $shrink = (bool) ($data['shrink'] ?? CustomEmojiStorageService::shrinkUploads());
+        $body = (string) $request->file('file')->get();
+        $file = $this->prepare($body, $shrink);
 
-        if (! isset(self::MIMES[$mime])) {
-            return $this->json(['message' => 'Use a PNG, JPG, GIF or WebP image.', 'errors' => ['file' => ['Use a PNG, JPG, GIF or WebP image.']]], 422);
+        if (is_string($file)) {
+            return $this->json(['message' => $file, 'errors' => ['file' => [$file]]], 422);
         }
 
-        $emoji = DB::transaction(function () use ($shortcode, $data, $file, $mime) {
-            $emoji = new CustomEmoji;
-            $emoji->shortcode = ':'.$shortcode.':';
-            $emoji->domain = $this->localDomain();
-            $emoji->category_id = $this->categoryId($data['category'] ?? null);
-            $emoji->save();
+        $emoji = $this->createFromFile($shortcode, $file, null, $data['category'] ?? null);
 
-            $name = $emoji->id.'.'.self::MIMES[$mime];
-            $file->storePubliclyAs('public/emoji', $name);
-            $emoji->media_path = 'emoji/'.$name;
-            $emoji->save();
-
-            return $emoji;
-        });
+        if (! $emoji) {
+            return $this->json(['message' => 'The image could not be saved. Try again.'], 500);
+        }
 
         $this->forget($shortcode);
         $this->audit($actor, 'emoji.create', 'emoji', (int) $emoji->id, ['shortcode' => $shortcode]);
@@ -178,6 +169,10 @@ class EmojiController extends AdminApiController
         $this->pruneCategories();
         $this->forget($before, trim($emoji->shortcode, ':'));
 
+        if ($emoji->uri) {
+            CustomEmoji::forget($before, $emoji->domain);
+        }
+
         $this->audit($actor, 'emoji.update', 'emoji', (int) $emoji->id, [
             'shortcode' => trim($emoji->shortcode, ':'),
             'from' => $before,
@@ -193,14 +188,12 @@ class EmojiController extends AdminApiController
         $emoji = CustomEmoji::query()->findOrFail((int) $id);
         $shortcode = trim($emoji->shortcode, ':');
 
-        if ($emoji->media_path && ! CustomEmoji::query()->where('id', '!=', $emoji->id)->where('media_path', $emoji->media_path)->exists()) {
-            Storage::delete('public/'.$emoji->media_path);
-        }
-
         $this->audit($actor, 'emoji.delete', 'emoji', (int) $emoji->id, ['shortcode' => $shortcode, 'domain' => $emoji->domain]);
         $emoji->delete();
+        CustomEmojiStorageService::deleteLater($emoji->disk, $emoji->media_path);
         $this->pruneCategories();
         $this->forget($shortcode);
+        CustomEmoji::forget($shortcode, $emoji->uri ? $emoji->domain : null);
 
         return $this->json(['deleted' => true]);
     }
@@ -211,6 +204,7 @@ class EmojiController extends AdminApiController
 
         $data = $request->validate([
             'shortcode' => ['sometimes', 'nullable', 'string', 'regex:'.self::SHORTCODE],
+            'shrink' => 'sometimes|boolean',
         ], [
             'shortcode.regex' => 'Use 2 to 60 letters, numbers or underscores.',
         ]);
@@ -228,14 +222,14 @@ class EmojiController extends AdminApiController
             return $this->json(['message' => ':'.$shortcode.': is already used here. Pick another name.', 'errors' => ['shortcode' => [':'.$shortcode.': is already used here.']]], 422);
         }
 
-        $body = $source->media_path && Storage::exists('public/'.$source->media_path)
-            ? Storage::get('public/'.$source->media_path)
-            : ($source->image_remote_url ? SecureMediaFetchService::get($source->image_remote_url, $this->maxBytes()) : false);
+        $shrink = (bool) ($data['shrink'] ?? CustomEmojiStorageService::shrinkUploads());
+        $body = CustomEmojiStorageService::read($source->disk, $source->media_path)
+            ?? ($source->image_remote_url ? SecureMediaFetchService::get($source->image_remote_url, $this->fetchLimit($shrink)) : null);
 
-        $emoji = $body ? $this->createFromBytes($shortcode, (string) $body, $source->image_remote_url ?? $source->uri, null) : null;
+        $emoji = $body ? $this->createFromBytes($shortcode, (string) $body, $source->image_remote_url ?? $source->uri, null, $shrink) : null;
 
-        if (! $emoji) {
-            return $this->json(['message' => 'The image could not be copied. It may be too large or not a supported type.'], 422);
+        if (! $emoji instanceof CustomEmoji) {
+            return $this->json(['message' => is_string($emoji) ? $emoji : 'The image could not be copied. It may be too large or not a supported type.'], 422);
         }
 
         $this->audit($actor, 'emoji.copy', 'emoji', (int) $emoji->id, ['shortcode' => $shortcode, 'from' => $source->domain]);
@@ -290,7 +284,10 @@ class EmojiController extends AdminApiController
             'shortcodes.*' => 'string|max:100',
             'category' => 'sometimes|nullable|string|max:60',
             'keep_categories' => 'sometimes|boolean',
+            'shrink' => 'sometimes|boolean',
         ]);
+
+        $shrink = (bool) ($data['shrink'] ?? CustomEmojiStorageService::shrinkUploads());
 
         $domain = $this->cleanDomain($data['domain']);
         $items = $domain ? $this->remoteList($domain) : null;
@@ -319,11 +316,11 @@ class EmojiController extends AdminApiController
             }
 
             $category = ($data['category'] ?? null) ?: (($data['keep_categories'] ?? true) ? $item['category'] : null);
-            $body = SecureMediaFetchService::get($item['url'], $this->maxBytes());
-            $emoji = $body ? $this->createFromBytes($item['shortcode'], (string) $body, $item['url'], $category) : null;
+            $body = SecureMediaFetchService::get($item['url'], $this->fetchLimit($shrink));
+            $emoji = $body ? $this->createFromBytes($item['shortcode'], (string) $body, $item['url'], $category, $shrink) : null;
 
-            if (! $emoji) {
-                $skipped[] = ['shortcode' => $code, 'reason' => 'The image could not be downloaded or is too large.'];
+            if (! $emoji instanceof CustomEmoji) {
+                $skipped[] = ['shortcode' => $code, 'reason' => is_string($emoji) ? $emoji : 'The image could not be downloaded or is over '.$this->bytes($this->fetchLimit($shrink)).'.'];
 
                 continue;
             }
@@ -361,48 +358,234 @@ class EmojiController extends AdminApiController
         return $this->json(['enabled' => (bool) $data['enabled']]);
     }
 
-    protected function present(CustomEmoji $emoji): array
+    public function storage(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'emoji');
+
+        return $this->json($this->storagePayload($actor));
+    }
+
+    public function limits(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'settings', true);
+
+        $data = $request->validate([
+            'limit' => ['required', 'integer', Rule::in(CustomEmojiStorageService::limitOptions())],
+            'shrink' => 'required|boolean',
+            'shrink_remote' => 'required|boolean',
+            'shrink_size' => ['required', 'integer', Rule::in(CustomEmojiStorageService::SHRINK_SIZES)],
+        ]);
+
+        $before = CustomEmojiStorageService::settings();
+
+        ConfigCacheService::put('federation.custom_emoji.limit', (string) $data['limit']);
+        ConfigCacheService::put('federation.custom_emoji.shrink', $data['shrink'] ? '1' : '0');
+        ConfigCacheService::put('federation.custom_emoji.shrink_remote', $data['shrink_remote'] ? '1' : '0');
+        ConfigCacheService::put('federation.custom_emoji.shrink_size', (string) $data['shrink_size']);
+
+        $after = CustomEmojiStorageService::settings();
+        $changed = array_filter(
+            ['limit', 'shrink', 'shrink_remote', 'shrink_size'],
+            fn (string $key) => $before[$key] !== $after[$key]
+        );
+
+        if ($changed) {
+            $this->audit($actor, 'settings.custom_emoji_limits', null, null, array_intersect_key($after, array_flip($changed)));
+        }
+
+        return $this->json($after);
+    }
+
+    public function runStorage(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'emoji', true);
+
+        $data = $request->validate([
+            'action' => ['required', Rule::in(CustomEmojiMaintenanceService::ACTIONS)],
+            'to' => ['required_if:action,move', Rule::in(['cloud', 'local'])],
+            'scope' => ['sometimes', Rule::in(['local', 'all'])],
+            'domains' => 'required_if:action,remove|array|max:200',
+            'domains.*' => 'string|max:253',
+        ]);
+
+        if (CustomEmojiMaintenanceService::busy()) {
+            return $this->json(['message' => 'Another storage job is still running. Try again when it finishes.'], 409);
+        }
+
+        $params = match ($data['action']) {
+            'move' => ['to' => $data['to'], 'scope' => $data['scope'] ?? 'local'],
+            'remove' => ['domains' => array_values(array_unique(array_filter(array_map(
+                fn ($domain) => is_string($domain) ? $this->cleanDomain($domain) : null,
+                $data['domains'] ?? []
+            ))))],
+            default => [],
+        };
+
+        if ($data['action'] === 'move' && $params['to'] === 'cloud' && ! CustomEmojiStorageService::cloudReady()) {
+            return $this->json(['message' => 'Turn on cloud storage first.'], 422);
+        }
+
+        if ($data['action'] === 'remove' && in_array($this->localDomain(), $params['domains'], true)) {
+            return $this->json(['message' => 'Emoji made here are not removed by server.'], 422);
+        }
+
+        if ($data['action'] === 'remove' && $params['domains'] === []) {
+            return $this->json(['message' => 'Pick at least one server.', 'errors' => ['domains' => ['Pick at least one server.']]], 422);
+        }
+
+        Cache::forget(CustomEmojiMaintenanceService::SUMMARY_KEY);
+        $run = CustomEmojiMaintenanceService::start($data['action'], $params);
+        $this->audit($actor, 'emoji.storage.'.$data['action'], null, null, $params + ['total' => $run['total']]);
+
+        return $this->json($this->storagePayload($actor), 202);
+    }
+
+    public function dismissStorage(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'emoji', true);
+        CustomEmojiMaintenanceService::dismiss();
+
+        return $this->json($this->storagePayload($actor));
+    }
+
+    protected function storagePayload(User $actor): array
+    {
+        $run = CustomEmojiMaintenanceService::run();
+
+        return [
+            'summary' => CustomEmojiMaintenanceService::summary(),
+            'run' => $run ? [
+                'action' => $run['action'],
+                'params' => $run['params'],
+                'state' => $run['state'],
+                'total' => (int) $run['total'],
+                'done' => (int) $run['done'],
+                'failed' => (int) $run['failed'],
+                'failed_names' => $run['failed_names'],
+                'started_at' => $run['started_at'],
+                'finished_at' => $run['finished_at'],
+                'delete_at' => $run['delete_at'],
+            ] : null,
+            'settings' => CustomEmojiStorageService::settings(),
+            'cloud_ready' => CustomEmojiStorageService::cloudReady(),
+            'target' => CustomEmojiStorageService::isCloud(CustomEmojiStorageService::targetDisk()) ? 'cloud' : 'local',
+            'can_edit_limits' => StaffService::can($actor, 'settings'),
+            'grace_hours' => CustomEmojiStorageService::GRACE_HOURS,
+        ];
+    }
+
+    /**
+     * @param  array<string, array<int, string>>|null  $shared
+     */
+    protected function present(CustomEmoji $emoji, ?array $shared = null): array
     {
         $local = $emoji->domain === $this->localDomain();
         $source = $local && $emoji->image_remote_url ? parse_url($emoji->image_remote_url, PHP_URL_HOST) : null;
+        $shared ??= $this->sharedNames([$emoji]);
+        $key = $this->location($emoji);
 
         return [
             'id' => (string) $emoji->id,
             'shortcode' => trim($emoji->shortcode, ':'),
-            'url' => $emoji->media_path ? url('storage/'.$emoji->media_path) : $emoji->image_remote_url,
+            'url' => CustomEmojiStorageService::emojiUrl($emoji) ?? $emoji->image_remote_url,
             'local' => $local,
             'domain' => $local ? null : $emoji->domain,
             'enabled' => ! $emoji->disabled,
             'category' => $emoji->category ? ['id' => (string) $emoji->category->id, 'name' => $emoji->category->name] : null,
             'copied_from' => $source ?: null,
             'created_at' => $emoji->created_at?->toJSON(),
+            'file' => $emoji->media_path ? [
+                'cloud' => CustomEmojiStorageService::isCloud($emoji->disk),
+                'size' => $emoji->size,
+                'width' => $emoji->width,
+                'height' => $emoji->height,
+                'original_size' => $emoji->original_size,
+                'shared_with' => array_values(array_filter(
+                    $key ? ($shared[$key] ?? []) : [],
+                    fn (string $name) => $name !== $emoji->shortcode
+                )),
+            ] : null,
         ];
     }
 
-    protected function createFromBytes(string $shortcode, string $body, ?string $origin, ?string $category): ?CustomEmoji
+    /**
+     * @param  array<int, CustomEmoji>  $items
+     * @return array<string, array<int, string>>
+     */
+    protected function sharedNames(array $items): array
     {
-        if (strlen($body) === 0 || strlen($body) > $this->maxBytes()) {
-            return null;
+        $paths = array_values(array_unique(array_filter(array_map(fn (CustomEmoji $emoji) => $emoji->media_path, $items))));
+
+        if ($paths === []) {
+            return [];
         }
 
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($body) ?: '';
+        $map = [];
 
-        if (! isset(self::MIMES[$mime])) {
-            return null;
+        CustomEmoji::query()
+            ->whereIn('media_path', $paths)
+            ->orderBy('id')
+            ->limit(500)
+            ->get(['id', 'shortcode', 'disk', 'media_path'])
+            ->each(function (CustomEmoji $row) use (&$map) {
+                $key = $this->location($row);
+
+                if ($key && count($map[$key] ?? []) < 6) {
+                    $map[$key][] = $row->shortcode;
+                }
+            });
+
+        return array_map(fn (array $names) => array_map(fn (string $name) => trim($name, ':'), $names), $map);
+    }
+
+    protected function location(CustomEmoji $emoji): ?string
+    {
+        return $emoji->media_path ? CustomEmojiStorageService::diskName($emoji->disk).'|'.$emoji->media_path : null;
+    }
+
+    /**
+     * @return array{bytes: string, mime: string, ext: string, width: int, height: int, original_size: int|null, hash: string}|string
+     */
+    protected function prepare(string $body, bool $shrink): array|string
+    {
+        $ceiling = CustomEmojiStorageService::ceiling();
+
+        if (! $shrink && strlen($body) > $ceiling) {
+            return 'This image is '.$this->bytes(strlen($body)).'. Keep the original only up to '.$this->bytes($ceiling).', or shrink it.';
         }
 
+        $file = CustomEmojiStorageService::prepare($body, $shrink);
+
+        if (is_array($file) && strlen($file['bytes']) > $ceiling) {
+            return 'Still '.$this->bytes(strlen($file['bytes'])).' after shrinking, over the '.$this->bytes($ceiling).' most this server keeps.';
+        }
+
+        return $file;
+    }
+
+    protected function createFromBytes(string $shortcode, string $body, ?string $origin, ?string $category, bool $shrink): CustomEmoji|string|null
+    {
+        $file = $this->prepare($body, $shrink);
+
+        if (is_string($file)) {
+            return $file;
+        }
+
+        return $this->createFromFile($shortcode, $file, $origin, $category);
+    }
+
+    /**
+     * @param  array{bytes: string, mime: string, ext: string, width: int, height: int, original_size: int|null, hash: string}  $file
+     */
+    protected function createFromFile(string $shortcode, array $file, ?string $origin, ?string $category): ?CustomEmoji
+    {
         try {
-            $emoji = DB::transaction(function () use ($shortcode, $body, $origin, $category, $mime) {
+            $emoji = DB::transaction(function () use ($shortcode, $origin, $category) {
                 $emoji = new CustomEmoji;
                 $emoji->shortcode = ':'.$shortcode.':';
                 $emoji->domain = $this->localDomain();
                 $emoji->image_remote_url = $origin ? Str::limit($origin, 250, '') : null;
                 $emoji->category_id = $this->categoryId($category);
-                $emoji->save();
-
-                $path = 'emoji/'.$emoji->id.'.'.self::MIMES[$mime];
-                Storage::put('public/'.$path, $body, 'public');
-                $emoji->media_path = $path;
                 $emoji->save();
 
                 return $emoji;
@@ -413,9 +596,30 @@ class EmojiController extends AdminApiController
             return null;
         }
 
+        if (! CustomEmojiStorageService::store($emoji, $file)) {
+            $emoji->delete();
+
+            return null;
+        }
+
         $this->forget($shortcode);
+        CustomEmojiMaintenanceService::refresh();
 
         return $emoji;
+    }
+
+    protected function fetchLimit(bool $shrink): int
+    {
+        return $shrink ? CustomEmojiStorageService::intake() : CustomEmojiStorageService::ceiling();
+    }
+
+    protected function bytes(int $bytes): string
+    {
+        if ($bytes >= 1000000) {
+            return rtrim(rtrim(number_format($bytes / 1000000, 1), '0'), '.').' MB';
+        }
+
+        return max(1, (int) round($bytes / 1000)).' KB';
     }
 
     /**
@@ -536,15 +740,11 @@ class EmojiController extends AdminApiController
         Cache::forget('pf:custom_emoji');
         Cache::forget('pf:admin:custom_emoji:stats');
         Cache::forget(self::STATS_KEY);
+        Cache::forget(CustomEmojiMaintenanceService::SUMMARY_KEY);
 
         foreach ($shortcodes as $code) {
-            Cache::forget(CustomEmoji::CACHE_KEY.$code);
+            CustomEmoji::forget($code);
         }
-    }
-
-    protected function maxBytes(): int
-    {
-        return max(1, (int) config('federation.custom_emoji.max_size'));
     }
 
     protected function localDomain(): string

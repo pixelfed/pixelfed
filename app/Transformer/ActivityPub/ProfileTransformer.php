@@ -2,6 +2,7 @@
 
 namespace App\Transformer\ActivityPub;
 
+use App\Models\CustomEmoji;
 use App\Models\Profile;
 use App\Services\AccountService;
 use App\Services\ActorKeyService;
@@ -33,6 +34,7 @@ class ProfileTransformer extends Fractal\TransformerAbstract
                     ],
                     'indexable' => 'toot:indexable',
                     'suspended' => 'toot:suspended',
+                    'Emoji' => 'toot:Emoji',
                     'gts' => 'https://gotosocial.org/ns#',
                     'interactionPolicy' => [
                         '@id' => 'gts:interactionPolicy',
@@ -118,6 +120,12 @@ class ProfileTransformer extends Fractal\TransformerAbstract
             }
 
             if ($profile->domain === null) {
+                $emoji = CustomEmoji::scan(trim($profile->name."\n".strip_tags((string) $profile->bio)), true);
+
+                if ($emoji) {
+                    $res['tag'] = $emoji;
+                }
+
                 $res = [...$res, ...PostCollectionService::actorProperties($profile)];
                 $res['featuredCollections'] = StarterKitFederationService::collectionsUrl($profile);
                 $res = ActorKeyService::decorateActor($res, $profile);

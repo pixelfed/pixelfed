@@ -125,6 +125,7 @@ onBeforeUnmount(() => clearTimeout(timer))
               :name="item.acct"
               :avatar="item.avatar"
               :sub="item.display_name"
+              :emojis="item.emojis"
               :to="{ name: 'profile', params: { username: item.acct } }"
               :size="44"
               class="min-h-[60px]"

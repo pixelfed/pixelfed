@@ -3,6 +3,7 @@
 namespace App\Federation\Handlers;
 
 use App\Federation\ActivityBuilders\GroupActivityBuilder;
+use App\Jobs\CustomEmojiPipeline\ImportRemoteEmoji;
 use App\Jobs\GroupsPipeline\NewPostPipeline;
 use App\Models\Group;
 use App\Models\GroupComment;
@@ -350,6 +351,7 @@ class GroupContentHandler
 
         GroupRemoteMediaService::attach($group, $post, $content['images']);
         GroupImageCopyService::queueLink($group, $post);
+        ImportRemoteEmoji::dispatchFor($object);
         NewPostPipeline::dispatchSync($post);
         GroupFeedService::add($group->id, $post->id);
         GroupApiService::touch($group);
@@ -422,6 +424,8 @@ class GroupContentHandler
         } catch (QueryException) {
             return null;
         }
+
+        ImportRemoteEmoji::dispatchFor($object);
 
         if ($images) {
             $ids = GroupRemoteMediaService::attach($group, $comment, $images);

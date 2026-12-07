@@ -93,6 +93,7 @@ function confirmMove() {
           :name="settings.moved_to.acct"
           :avatar="settings.moved_to.avatar"
           :sub="settings.moved_to.display_name"
+          :emojis="settings.moved_to.emojis"
           :size="44"
           class="border-y border-line py-2"
         />

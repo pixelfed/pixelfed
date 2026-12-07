@@ -6,6 +6,7 @@ import FormField from '@/components/FormField.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminSwitch from '@/components/admin/AdminSwitch.vue'
 import EmojiCopyModal from '@/components/admin/EmojiCopyModal.vue'
+import EmojiStorageSheet from '@/components/admin/EmojiStorageSheet.vue'
 import EmojiUploadModal from '@/components/admin/EmojiUploadModal.vue'
 import {
   useBrowseRemoteEmoji,
@@ -19,6 +20,7 @@ import { appConfig } from '@/lib/config'
 import { getErrorMessage, getValidationErrors } from '@/lib/http'
 import type { AdminEmoji, EmojiFilter, RemoteEmojiList } from '@/types/admin'
 import { compactNumber } from '@/utils/admin'
+import { emojiBytes } from '@/utils/emoji'
 import { inputClass, primaryButton, secondaryButton, textButton } from '@/utils/form'
 import { formatCount, pluralize } from '@/utils/format'
 
@@ -45,6 +47,7 @@ const domain = ref('')
 const browseError = ref('')
 const remoteList = ref<RemoteEmojiList | null>(null)
 const uploading = ref(false)
+const storageOpen = ref(false)
 const deleting = ref(false)
 const deleteError = ref('')
 const notice = ref('')
@@ -128,6 +131,23 @@ function select(item: AdminEmoji) {
     nextTick(() => asideEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 }
+
+const fileLine = computed(() => {
+  const file = selected.value?.file
+  if (!file) {
+    return null
+  }
+  const parts = [
+    file.size ? emojiBytes(file.size) : null,
+    file.width && file.height ? `${file.width} × ${file.height}` : null,
+  ]
+  return {
+    where: file.cloud ? 'On cloud' : 'On this server',
+    details: parts.filter(Boolean).join(' · '),
+    shrunk: file.original_size ? `Shrunk from ${emojiBytes(file.original_size)}` : null,
+    shared: file.shared_with.map((name) => `:${name}:`).join(', '),
+  }
+})
 
 function subLine(item: AdminEmoji): string {
   if (!item.local) {
@@ -298,7 +318,13 @@ onBeforeUnmount(() => {
         </h1>
         <p class="text-body-lg text-ink-soft">Emoji people can use in posts, bios and comments</p>
       </div>
-      <button type="button" :class="primaryButton" :disabled="!data" @click="uploading = true">Upload emoji</button>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" :class="secondaryButton" :disabled="!data" @click="storageOpen = true">
+          <AppIcon name="settings-outline" :size="18" class="mr-2" />
+          Storage and limits
+        </button>
+        <button type="button" :class="primaryButton" :disabled="!data" @click="uploading = true">Upload emoji</button>
+      </div>
     </div>
 
     <div
@@ -520,6 +546,25 @@ onBeforeUnmount(() => {
               }}
             </span>
           </div>
+          <div v-if="fileLine" class="flex flex-col gap-1.5 rounded-[18px] bg-surface px-4 py-3.5" data-emoji-file>
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-small">
+              <span
+                class="size-2.5 shrink-0 rounded-full"
+                :class="selected.file?.cloud ? 'bg-accent' : 'bg-ink'"
+                aria-hidden="true"
+              />
+              <span class="font-semibold">{{ fileLine.where }}</span>
+              <span v-if="fileLine.details" class="text-mute">· {{ fileLine.details }}</span>
+            </span>
+            <span v-if="fileLine.shrunk" class="text-small text-mute">{{ fileLine.shrunk }}</span>
+            <span v-if="fileLine.shared" class="flex items-start gap-2 border-t border-line pt-2 text-small">
+              <AppIcon name="copy-outline" :size="15" class="mt-0.5 shrink-0" />
+              <span class="min-w-0 break-all">
+                Same image as
+                <b class="font-semibold">{{ fileLine.shared }}</b>
+              </span>
+            </span>
+          </div>
           <form class="flex flex-col gap-3.5" @submit.prevent="save">
             <FormField label="Shortcode" for="emoji-edit-shortcode" :error="formErrors.shortcode">
               <input
@@ -601,18 +646,21 @@ onBeforeUnmount(() => {
     <EmojiUploadModal
       v-if="uploading && data"
       :categories="categories"
-      :max-size="data.settings.max_size"
+      :limits="data.settings.storage"
       @close="uploading = false"
       @uploaded="onUploaded"
     />
 
     <EmojiCopyModal
-      v-if="remoteList"
+      v-if="remoteList && data"
       :list="remoteList"
       :categories="categories"
+      :limits="data.settings.storage"
       @close="remoteList = null"
       @imported="onImported"
     />
+
+    <EmojiStorageSheet v-if="storageOpen" @close="storageOpen = false" @changed="list.refetch()" />
 
     <ConfirmModal
       v-if="deleting && selected"

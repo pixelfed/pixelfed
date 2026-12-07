@@ -4,6 +4,7 @@ namespace App\Federation\Handlers;
 
 use App\Exceptions\DirectMessageException;
 use App\Federation\Validators\DirectMessageValidator;
+use App\Jobs\CustomEmojiPipeline\ImportRemoteEmoji;
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
@@ -121,6 +122,8 @@ class DirectMessageHandler
             $this->uri($object['context'] ?? null),
             $this->uri($object['conversation'] ?? null)
         );
+
+        ImportRemoteEmoji::dispatchFor($object);
 
         try {
             return $this->service->storeMessage($conversation, $actor, [

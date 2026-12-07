@@ -7,7 +7,8 @@ import ModalShell from '@/components/ModalShell.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useImportRemoteEmoji } from '@/composables/useAdminContent'
 import { getErrorMessage } from '@/lib/http'
-import type { EmojiCategory, RemoteEmojiList } from '@/types/admin'
+import type { EmojiCategory, EmojiLimits, RemoteEmojiList } from '@/types/admin'
+import { emojiBytes } from '@/utils/emoji'
 import { inputClass, primaryButton, secondaryButton, textButton } from '@/utils/form'
 import { formatCount, pluralize } from '@/utils/format'
 
@@ -16,6 +17,7 @@ const LIMIT = 100
 const props = defineProps<{
   list: RemoteEmojiList
   categories: EmojiCategory[]
+  limits: EmojiLimits
 }>()
 
 const emit = defineEmits<{
@@ -28,6 +30,7 @@ const run = useImportRemoteEmoji()
 const filter = ref('')
 const picked = ref<string[]>([])
 const keepCategories = ref(true)
+const shrink = ref(props.limits.shrink)
 const category = ref('')
 const error = ref('')
 const skipped = ref<{ shortcode: string; reason: string }[]>([])
@@ -68,6 +71,7 @@ function submit() {
       shortcodes: picked.value,
       category: keepCategories.value ? '' : category.value.trim(),
       keep_categories: keepCategories.value,
+      shrink: shrink.value,
     },
     {
       onSuccess: (result) => {
@@ -161,6 +165,15 @@ function submit() {
           v-model="keepCategories"
           label="Keep their categories"
           hint="Use the categories from the other server."
+        />
+        <SwitchRow
+          v-model="shrink"
+          label="Shrink them"
+          :hint="
+            shrink
+              ? `Resized to fit ${limits.shrink_size} × ${limits.shrink_size} and recompressed. Images over ${emojiBytes(limits.intake)} are skipped.`
+              : `Originals are kept, up to ${emojiBytes(limits.ceiling)} each.`
+          "
         />
         <FormField v-if="!keepCategories" label="Put them all in" for="emoji-copy-category">
           <input

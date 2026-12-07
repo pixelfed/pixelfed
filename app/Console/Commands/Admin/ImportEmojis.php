@@ -3,9 +3,9 @@
 namespace App\Console\Commands\Admin;
 
 use App\Models\CustomEmoji;
+use App\Services\CustomEmojiStorageService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
 
 class ImportEmojis extends Command
 {
@@ -57,7 +57,6 @@ class ImportEmojis extends Command
             }
 
             $filename = pathinfo($entry->getFilename(), PATHINFO_FILENAME);
-            $extension = pathinfo($entry->getFilename(), PATHINFO_EXTENSION);
 
             // Skip macOS shadow files
             if (str_starts_with($filename, '._')) {
@@ -78,16 +77,29 @@ class ImportEmojis extends Command
                 continue;
             }
 
+            $file = CustomEmojiStorageService::prepare((string) file_get_contents($entry->getPathname()), CustomEmojiStorageService::shrinkUploads());
+
+            if (! is_array($file)) {
+                $failed++;
+
+                continue;
+            }
+
             $emoji = $customEmoji ?? new CustomEmoji;
             $emoji->shortcode = $shortcode;
             $emoji->domain = config('pixelfed.domain.app');
             $emoji->disabled = $this->option('disabled');
             $emoji->save();
 
-            $fileName = $emoji->id.'.'.$extension;
-            Storage::putFileAs('public/emoji', $entry->getPathname(), $fileName);
-            $emoji->media_path = 'emoji/'.$fileName;
-            $emoji->save();
+            if (! CustomEmojiStorageService::store($emoji, $file)) {
+                if (! $customEmoji) {
+                    $emoji->delete();
+                }
+                $failed++;
+
+                continue;
+            }
+
             $imported++;
             Cache::forget('pf:custom_emoji');
         }

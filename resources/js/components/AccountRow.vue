@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
+import type { CustomEmoji } from '@/types/pixelfed'
 
 withDefaults(
   defineProps<{
@@ -9,12 +11,14 @@ withDefaults(
     sub?: string
     to?: RouteLocationRaw | null
     size?: number
+    emojis?: CustomEmoji[] | null
   }>(),
   {
     avatar: null,
     sub: '',
     to: null,
     size: 36,
+    emojis: null,
   },
 )
 </script>
@@ -28,7 +32,9 @@ withDefaults(
     <div class="flex min-w-0 flex-1 flex-col">
       <RouterLink v-if="to" :to="to" class="truncate font-semibold">{{ name }}</RouterLink>
       <span v-else class="truncate font-semibold">{{ name }}</span>
-      <span v-if="sub" class="truncate text-mute" :class="size >= 44 ? 'text-small' : 'text-caption'">{{ sub }}</span>
+      <span v-if="sub" class="truncate text-mute" :class="size >= 44 ? 'text-small' : 'text-caption'">
+        <EmojiText :text="sub" :emojis="emojis" />
+      </span>
     </div>
     <slot />
   </div>

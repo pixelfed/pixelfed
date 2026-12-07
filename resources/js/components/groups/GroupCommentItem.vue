@@ -214,6 +214,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
                     v-if="comment.content_text || comment.content_html"
                     :html="comment.content_html"
                     :text="comment.content_text"
+                    :emojis="comment.emojis"
                     tag="div"
                     blocks
                     :tag-route="tagRoute"

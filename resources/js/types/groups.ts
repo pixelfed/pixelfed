@@ -1,4 +1,4 @@
-import type { Account, MediaAttachment } from '@/types/pixelfed'
+import type { Account, CustomEmoji, MediaAttachment } from '@/types/pixelfed'
 
 export type GroupMembership = 'public' | 'local' | 'private'
 
@@ -97,6 +97,7 @@ export interface GroupComment {
   in_reply_to_id: string | null
   content_text: string
   content_html?: string | null
+  emojis?: CustomEmoji[]
   created_at: string
   favourites_count: number
   favourited: boolean
@@ -128,6 +129,7 @@ export interface GroupPost {
   title?: string | null
   content_text: string
   content_html?: string | null
+  emojis?: CustomEmoji[]
   created_at: string
   edited_at?: string | null
   sensitive: boolean

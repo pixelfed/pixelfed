@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AvatarPair from '@/components/AvatarPair.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import type { Conversation } from '@/types/direct'
 import { conversationTitle, messagePreview } from '@/utils/direct'
 import { timeAgo } from '@/utils/format'
@@ -34,7 +35,9 @@ const stamp = computed(() =>
         {{ conversationTitle(conversation) }}
       </span>
       <span class="flex min-w-0 gap-1 text-small" :class="unread ? 'font-semibold' : 'text-mute'">
-        <span class="truncate">{{ messagePreview(conversation.last_message) }}</span>
+        <span class="truncate">
+          <EmojiText :text="messagePreview(conversation.last_message)" :emojis="conversation.last_message?.emojis" />
+        </span>
         <span v-if="stamp" class="shrink-0">· {{ stamp }}</span>
       </span>
     </span>

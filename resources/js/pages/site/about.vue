@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import RichText from '@/components/RichText.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import { useStartConversation } from '@/composables/useDirect'
@@ -310,7 +311,9 @@ const heading = 'font-display text-[22px] leading-[1.12] font-bold tracking-[-0.
                 >
                   <Avatar :src="contact.avatar" :name="contact.username" :size="40" />
                   <span class="flex min-w-0 flex-col leading-[1.3]">
-                    <span class="font-semibold wrap-anywhere">{{ contact.display_name || contact.username }}</span>
+                    <span class="font-semibold wrap-anywhere">
+                      <EmojiText :text="contact.display_name || contact.username" :emojis="contact.emojis" />
+                    </span>
                     <span class="text-small wrap-anywhere text-mute">@{{ contact.acct }}</span>
                   </span>
                 </RouterLink>
@@ -412,7 +415,9 @@ const heading = 'font-display text-[22px] leading-[1.12] font-bold tracking-[-0.
           >
             <Avatar :src="contact.avatar" :name="contact.username" :size="44" />
             <span class="flex min-w-0 flex-col leading-[1.3]">
-              <span class="font-semibold wrap-anywhere">{{ contact.display_name || contact.username }}</span>
+              <span class="font-semibold wrap-anywhere">
+                <EmojiText :text="contact.display_name || contact.username" :emojis="contact.emojis" />
+              </span>
               <span class="text-small wrap-anywhere text-mute">@{{ contact.acct }}</span>
             </span>
           </RouterLink>

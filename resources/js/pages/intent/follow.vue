@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AuthCard from '@/components/auth/AuthCard.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import { useAccount } from '@/composables/useAccount'
 import { profileTitle, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useFollow, useRelationship } from '@/composables/useFollow'
@@ -70,7 +71,9 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center rounded-ful
 
     <div v-else class="flex flex-col items-center text-center">
       <Avatar :src="data.avatar" :name="data.username" :size="96" />
-      <h1 class="mt-4 font-display text-title wrap-anywhere">{{ data.display_name || data.username }}</h1>
+      <h1 class="mt-4 font-display text-title wrap-anywhere">
+        <EmojiText :text="data.display_name || data.username" :emojis="data.emojis" />
+      </h1>
       <p class="text-[15px] wrap-anywhere text-mute">{{ handle }}</p>
       <p class="mt-3 text-[15px]">
         <strong class="font-semibold">{{ formatCount(data.followers_count) }}</strong>

@@ -8,7 +8,6 @@ use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 
 class CustomEmojiService
 {
@@ -22,6 +21,37 @@ class CustomEmojiService
         'image/gif',
         'image/webp',
     ];
+
+    public const TAG_LIMIT = 20;
+
+    /**
+     * @param  array<string, mixed>  $object
+     * @return array<int, string>
+     */
+    public static function emojiTagIds(array $object): array
+    {
+        $tags = $object['tag'] ?? [];
+
+        if (is_array($tags) && isset($tags['type'])) {
+            $tags = [$tags];
+        }
+
+        if (! is_array($tags)) {
+            return [];
+        }
+
+        return collect($tags)
+            ->filter(fn ($tag) => is_array($tag)
+                && ($tag['type'] ?? null) === 'Emoji'
+                && is_string($tag['id'] ?? null)
+                && is_string($tag['name'] ?? null)
+                && isset($tag['icon']))
+            ->pluck('id')
+            ->unique()
+            ->take(self::TAG_LIMIT)
+            ->values()
+            ->all();
+    }
 
     public static function get($shortcode)
     {
@@ -103,7 +133,11 @@ class CustomEmojiService
                 return;
             }
 
-            if (! self::headCheck($json['icon']['url'])) {
+            $shrink = CustomEmojiStorageService::shrinkRemote();
+            $limit = CustomEmojiStorageService::limit();
+            $max = $shrink ? CustomEmojiStorageService::ceiling() : $limit;
+
+            if (! self::headCheck($json['icon']['url'], $max)) {
                 return;
             }
 
@@ -117,51 +151,42 @@ class CustomEmojiService
                 return;
             }
 
+            try {
+                // SSRF-hardened: validated URL, resolved+pinned public IP,
+                // no internal redirects, size-capped.
+                $body = SecureMediaFetchService::get($json['icon']['url'], $max);
+            } catch (\Exception) {
+                return;
+            }
+
+            if (! is_string($body) || $body === '' || strlen($body) > $max) {
+                return;
+            }
+
+            $file = CustomEmojiStorageService::prepare($body, $shrink);
+
+            if (! is_array($file) || strlen($file['bytes']) > $limit) {
+                return;
+            }
+
+            $domain = strtolower((string) parse_url($json['id'], PHP_URL_HOST));
             $emoji = CustomEmoji::updateOrCreate([
                 'shortcode' => $json['name'],
-                'domain' => parse_url($json['id'], PHP_URL_HOST),
+                'domain' => $domain,
             ], [
                 'uri' => $json['id'],
                 'image_remote_url' => $json['icon']['url'],
             ]);
 
-            $ext = '.'.last(explode('/', $json['icon']['mediaType']));
-            $mediaPath = 'emoji/'.$emoji->id.$ext;
-
-            try {
-                // SSRF-hardened: validated URL, resolved+pinned public IP,
-                // no internal redirects, size-capped.
-                $maxSize = (int) config('federation.custom_emoji.max_size');
-                $body = SecureMediaFetchService::get($json['icon']['url'], $maxSize > 0 ? $maxSize : null);
-
-                if ($body === false) {
-                    // Download failed: keep the previous working media rather
-                    // than deleting it up-front, so the emoji keeps rendering.
-                    return;
+            if (! CustomEmojiStorageService::store($emoji, $file)) {
+                if ($emoji->wasRecentlyCreated) {
+                    $emoji->delete();
                 }
 
-                // Store the new bytes first, persist media_path, and only then
-                // delete the previous file if the path changed.
-                $oldPath = ($emoji->media_path && $emoji->media_path !== $mediaPath)
-                    ? $emoji->media_path
-                    : null;
-
-                Storage::put('public/'.$mediaPath, $body);
-
-                $emoji->media_path = $mediaPath;
-                $emoji->save();
-
-                if ($oldPath && Storage::exists('public/'.$oldPath)) {
-                    Storage::delete('public/'.$oldPath);
-                }
-            } catch (\Exception) {
-                // Download failed
                 return;
             }
 
-            $name = str_replace(':', '', $json['name']);
-            Cache::forget('pf:custom_emoji');
-            Cache::forget('pf:custom_emoji:'.$name);
+            CustomEmoji::forget((string) $json['name'], $domain);
             if ($id) {
                 StatusService::del($id);
             }
@@ -170,9 +195,9 @@ class CustomEmojiService
         }
     }
 
-    public static function headCheck($url)
+    public static function headCheck($url, ?int $max = null)
     {
-        $maxSize = (int) config('federation.custom_emoji.max_size');
+        $maxSize = $max ?? CustomEmojiStorageService::ceiling();
         // SSRF-hardened HEAD: validated URL, resolved+pinned public IP, no
         // internal redirects.
         $head = SecureMediaFetchService::head($url, $maxSize > 0 ? $maxSize : null);
@@ -190,10 +215,10 @@ class CustomEmojiService
 
     /**
      * Re-download a remote custom emoji's media from its origin
-     * (image_remote_url) and store it locally under public/{media_path}.
+     * (image_remote_url) and store it where new emoji are stored.
      *
      * Used by admin:resyncemoji to repair emoji whose local file is missing
-     * or corrupt. Only remote emoji (those with an origin URL) can be resynced.
+     * or corrupt. Only emoji with an origin URL can be resynced.
      *
      * @return string one of: resynced|skipped|failed
      */
@@ -213,44 +238,28 @@ class CustomEmojiService
             return 'skipped';
         }
 
-        if (! self::headCheck($url)) {
+        $shrink = CustomEmojiStorageService::shrinkRemote();
+        $max = $shrink ? CustomEmojiStorageService::ceiling() : CustomEmojiStorageService::limit();
+
+        if (! self::headCheck($url, $max)) {
             return 'failed';
         }
 
-        // Preserve the existing media_path when present; otherwise derive one
-        // from the emoji id and the origin URL's extension.
-        $mediaPath = $emoji->media_path;
-        if (! $mediaPath) {
-            $ext = pathinfo(parse_url($url, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION);
-            $ext = $ext ? '.'.strtolower($ext) : '.png';
-            $mediaPath = 'emoji/'.$emoji->id.$ext;
-        }
-
         try {
-            $maxSize = (int) config('federation.custom_emoji.max_size');
-            $body = SecureMediaFetchService::get($url, $maxSize > 0 ? $maxSize : null);
-
-            if ($body === false) {
-                return 'failed';
-            }
-
-            if (Storage::exists('public/'.$mediaPath)) {
-                Storage::delete('public/'.$mediaPath);
-            }
-
-            Storage::put('public/'.$mediaPath, $body);
-
-            if ($emoji->media_path !== $mediaPath) {
-                $emoji->media_path = $mediaPath;
-                $emoji->save();
-            }
+            $body = SecureMediaFetchService::get($url, $max);
         } catch (\Throwable) {
             return 'failed';
         }
 
-        $name = str_replace(':', '', (string) $emoji->shortcode);
-        Cache::forget('pf:custom_emoji');
-        Cache::forget('pf:custom_emoji:'.$name);
+        if (! is_string($body) || $body === '') {
+            return 'failed';
+        }
+
+        $file = CustomEmojiStorageService::prepare($body, $shrink);
+
+        if (! is_array($file) || ! CustomEmojiStorageService::store($emoji, $file)) {
+            return 'failed';
+        }
 
         return 'resynced';
     }
@@ -268,7 +277,7 @@ class CustomEmojiService
                 ->whereNull('uri')
                 ->get()
                 ->map(function ($emojo) use ($categories) {
-                    $url = url('storage/'.$emojo->media_path);
+                    $url = CustomEmojiStorageService::url($emojo->disk, $emojo->media_path);
 
                     return [
                         'shortcode' => str_replace(':', '', $emojo->shortcode),

@@ -2,6 +2,7 @@
 
 namespace App\Transformer\Api;
 
+use App\Models\CustomEmoji;
 use App\Models\Profile;
 use App\Models\User;
 use App\Models\UserSetting;
@@ -66,6 +67,7 @@ class AccountTransformer extends Fractal\TransformerAbstract
             'statuses_count' => (int) $profile->status_count,
             'note' => $profile->bio ?? '',
             'note_text' => $profile->bio ? strip_tags($profile->bio) : null,
+            'emojis' => CustomEmoji::forProfile($profile),
             'url' => $profile->url(),
             'avatar' => $profile->avatarUrl(),
             'website' => $profile->website,

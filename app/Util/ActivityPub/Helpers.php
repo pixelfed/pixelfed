@@ -3,6 +3,7 @@
 namespace App\Util\ActivityPub;
 
 use App\Jobs\AvatarPipeline\RemoteAvatarFetch;
+use App\Jobs\CustomEmojiPipeline\ImportRemoteEmoji;
 use App\Jobs\HomeFeedPipeline\FeedInsertRemotePipeline;
 use App\Jobs\InstancePipeline\FetchNodeinfoPipeline;
 use App\Jobs\MediaPipeline\MediaStoragePipeline;
@@ -2492,6 +2493,7 @@ class Helpers
         RemoteStarterKitService::linkActor($profile, $res);
 
         self::handleProfileAvatar($profile);
+        ImportRemoteEmoji::dispatchFor($res, (int) $profile->id);
 
         return $profile;
     }

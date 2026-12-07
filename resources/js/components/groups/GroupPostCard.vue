@@ -170,6 +170,7 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
       v-if="post.content_text || post.content_html"
       :html="post.content_html"
       :text="post.content_text"
+      :emojis="post.emojis"
       :tag-route="tagRoute"
       :max-lines="detail ? 0 : 8"
       tag="div"

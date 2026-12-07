@@ -2,6 +2,7 @@
 
 namespace App\Transformer\Api\Mastodon\v1;
 
+use App\Models\CustomEmoji;
 use App\Models\Profile;
 use Illuminate\Support\Facades\Cache;
 use League\Fractal;
@@ -31,7 +32,7 @@ class AccountTransformer extends Fractal\TransformerAbstract
             'following_count' => (int) $profile->followingCount(),
             'statuses_count' => (int) $profile->statusCount(),
             'last_status_at' => $profile->last_status_at?->toJSON(),
-            'emojis' => [],
+            'emojis' => CustomEmoji::forProfile($profile),
             'moved' => $this->resolveMoved($profile),
             'fields' => [],
         ];

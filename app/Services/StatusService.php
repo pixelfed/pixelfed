@@ -181,7 +181,7 @@ class StatusService
 
         $status['account']['avatar_static'] = $status['account']['avatar'];
         $status['account']['bot'] = false;
-        $status['account']['emojis'] = [];
+        $status['account']['emojis'] = $status['account']['emojis'] ?? [];
         $status['account']['fields'] = [];
         $status['account']['header'] = url('/storage/headers/missing.png');
         $status['account']['header_static'] = url('/storage/headers/missing.png');

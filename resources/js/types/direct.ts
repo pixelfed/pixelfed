@@ -1,4 +1,4 @@
-import type { Account, MediaAttachment } from '@/types/pixelfed'
+import type { Account, CustomEmoji, MediaAttachment } from '@/types/pixelfed'
 
 export interface DirectMessage {
   id: string
@@ -7,6 +7,7 @@ export interface DirectMessage {
   is_author: boolean
   type: string | null
   text: string | null
+  emojis?: CustomEmoji[]
   media: MediaAttachment[]
   meta?: Record<string, unknown> | null
   sensitive: boolean

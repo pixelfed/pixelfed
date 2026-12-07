@@ -40,7 +40,7 @@ class StatusStatelessTransformer extends Fractal\TransformerAbstract
             'content' => $rendered,
             'content_text' => $status->caption,
             'created_at' => str_replace('+00:00', 'Z', $status->created_at->format(DATE_RFC3339_EXTENDED)),
-            'emojis' => CustomEmoji::scan($status->caption),
+            'emojis' => CustomEmoji::forStatus($status),
             'reblogs_count' => $status->reblogs_count ?? 0,
             'favourites_count' => $status->likes_count ?? 0,
             'reblogged' => null,

@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
 import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import { useUploadEmoji } from '@/composables/useAdminContent'
 import { getErrorMessage, getValidationErrors } from '@/lib/http'
-import type { AdminEmoji, EmojiCategory } from '@/types/admin'
+import type { AdminEmoji, EmojiCategory, EmojiLimits } from '@/types/admin'
+import { emojiBytes } from '@/utils/emoji'
 import { inputClass, primaryButton, secondaryButton } from '@/utils/form'
-import { formatBytes } from '@/utils/format'
 
 const props = defineProps<{
   categories: EmojiCategory[]
-  maxSize: number
+  limits: EmojiLimits
 }>()
 
 const emit = defineEmits<{
@@ -28,9 +29,54 @@ const category = ref('')
 const errors = ref<Record<string, string>>({})
 const error = ref('')
 const fileEl = ref<HTMLInputElement | null>(null)
+const size = ref<{ width: number; height: number } | null>(null)
+const shrink = ref(props.limits.shrink)
 
 const validName = computed(() => /^:?[a-zA-Z0-9_]{2,60}:?$/.test(shortcode.value.trim()))
 const ready = computed(() => !!file.value && validName.value && !upload.isPending.value)
+const bytes = computed(() => file.value?.size ?? 0)
+const overLimit = computed(() => bytes.value > props.limits.limit)
+const overCeiling = computed(() => bytes.value > props.limits.ceiling)
+const info = computed(() => {
+  if (!file.value) {
+    return ''
+  }
+  const type = file.value.type.replace('image/', '').toUpperCase()
+  return [emojiBytes(bytes.value), size.value ? `${size.value.width} × ${size.value.height}` : null, type]
+    .filter(Boolean)
+    .join(' · ')
+})
+const keepHint = computed(() => {
+  if (overCeiling.value) {
+    return `Over ${emojiBytes(props.limits.ceiling)}, the most this server keeps`
+  }
+  if (overLimit.value) {
+    return `${emojiBytes(bytes.value)}, over the ${emojiBytes(props.limits.limit)} limit. Staff can keep it.`
+  }
+  return size.value
+    ? `${emojiBytes(bytes.value)}, ${size.value.width} × ${size.value.height}, as you picked it`
+    : 'As you picked it'
+})
+const choices = computed(() => [
+  {
+    key: true,
+    label: 'Shrink it',
+    hint: `Fits in ${props.limits.shrink_size} × ${props.limits.shrink_size}, recompressed. Usually 10 to 40 KB.`,
+    disabled: false,
+  },
+  { key: false, label: 'Keep the original', hint: keepHint.value, disabled: overCeiling.value },
+])
+
+function measure(chosen: File, url: string) {
+  size.value = null
+  const image = new Image()
+  image.onload = () => {
+    if (file.value === chosen) {
+      size.value = { width: image.naturalWidth, height: image.naturalHeight }
+    }
+  }
+  image.src = url
+}
 
 function pick(event: Event) {
   const input = event.target as HTMLInputElement
@@ -41,8 +87,10 @@ function pick(event: Event) {
   if (!chosen) {
     return
   }
-  if (chosen.size > props.maxSize) {
-    errors.value = { file: `That image is ${formatBytes(chosen.size)}. The limit is ${formatBytes(props.maxSize)}.` }
+  if (chosen.size > props.limits.intake) {
+    errors.value = {
+      file: `That image is ${emojiBytes(chosen.size)}. The most you can upload is ${emojiBytes(props.limits.intake)}.`,
+    }
     return
   }
   if (preview.value) {
@@ -50,6 +98,8 @@ function pick(event: Event) {
   }
   file.value = chosen
   preview.value = URL.createObjectURL(chosen)
+  measure(chosen, preview.value)
+  shrink.value = chosen.size > props.limits.ceiling ? true : chosen.size > props.limits.limit || props.limits.shrink
   if (!shortcode.value.trim()) {
     shortcode.value = chosen.name
       .replace(/\.[^.]+$/, '')
@@ -66,7 +116,12 @@ function submit() {
   errors.value = {}
   error.value = ''
   upload.mutate(
-    { shortcode: shortcode.value.trim(), category: category.value.trim(), file: file.value },
+    {
+      shortcode: shortcode.value.trim(),
+      category: category.value.trim(),
+      file: file.value,
+      shrink: shrink.value || overCeiling.value,
+    },
     {
       onSuccess: (emoji) => emit('uploaded', emoji),
       onError: (failure) => {
@@ -110,12 +165,54 @@ onBeforeUnmount(() => {
             <button type="button" :class="secondaryButton" @click="fileEl?.click()">
               {{ file ? 'Choose another image' : 'Choose an image' }}
             </button>
-            <span class="text-small text-mute">
-              PNG, JPG, GIF or WebP, up to {{ formatBytes(maxSize) }}. Square works best.
-            </span>
+            <span v-if="info" class="text-small text-mute" data-emoji-file-info>{{ info }}</span>
+            <span v-else class="text-small text-mute">PNG, JPG, GIF or WebP. Square works best.</span>
             <span v-if="errors.file" class="text-small text-like" role="alert">{{ errors.file }}</span>
           </div>
         </div>
+        <div
+          v-if="file && (overLimit || overCeiling)"
+          class="flex items-start gap-2.5 rounded-[14px] bg-tile px-3.5 py-3 text-small"
+          role="status"
+          data-emoji-over-limit
+        >
+          <AppIcon name="warning-outline" :size="18" class="mt-px shrink-0 text-like" />
+          <span v-if="overCeiling">
+            <b class="font-semibold">{{ emojiBytes(bytes) }} is over {{ emojiBytes(limits.ceiling) }}</b>
+            , the most this server keeps, so it will be shrunk.
+          </span>
+          <span v-else>
+            <b class="font-semibold">{{ emojiBytes(bytes) }} is over the {{ emojiBytes(limits.limit) }} limit.</b>
+            Shrink it, or keep the original.
+          </span>
+        </div>
+        <fieldset v-if="file" class="m-0 flex flex-col gap-2 border-0 p-0">
+          <legend class="mb-2 font-semibold">Size</legend>
+          <label
+            v-for="choice in choices"
+            :key="String(choice.key)"
+            class="flex items-start gap-3 rounded-[14px] px-3.5 py-3"
+            :class="[
+              shrink === choice.key && !choice.disabled
+                ? 'shadow-[inset_0_0_0_1.5px_var(--color-ink)]'
+                : 'shadow-[inset_0_0_0_1px_var(--color-edge)]',
+              choice.disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer',
+            ]"
+          >
+            <input
+              v-model="shrink"
+              type="radio"
+              name="emoji-size"
+              :value="choice.key"
+              :disabled="choice.disabled"
+              class="mt-0.5 size-5 shrink-0 accent-[var(--color-ink)]"
+            />
+            <span class="flex flex-col gap-0.5">
+              <span class="font-semibold">{{ choice.label }}</span>
+              <span class="text-small text-mute">{{ choice.hint }}</span>
+            </span>
+          </label>
+        </fieldset>
         <FormField label="Shortcode" for="emoji-shortcode" :error="errors.shortcode">
           <input
             id="emoji-shortcode"

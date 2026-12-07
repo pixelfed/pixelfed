@@ -3,6 +3,7 @@
 namespace App\Console\Commands\Status;
 
 use App\Models\CustomEmoji;
+use App\Services\CustomEmojiStorageService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -52,11 +53,12 @@ class StatusEmoji extends Command
         $this->newLine();
         $this->section('LOCAL STORAGE STATE');
         if ($emoji->media_path) {
-            $exists = $this->localExists($emoji->media_path);
+            $exists = CustomEmojiStorageService::exists($emoji->disk, $emoji->media_path) || $this->localExists($emoji->media_path);
             $this->table(['Field', 'Value'], [
                 ['media_path', $emoji->media_path],
+                ['disk', CustomEmojiStorageService::diskName($emoji->disk)],
                 ['stored file', $exists ? 'present ✓' : 'MISSING ✗'],
-                ['url', Str::startsWith($emoji->media_path, 'http') ? $emoji->media_path : url('/storage/'.$emoji->media_path)],
+                ['url', Str::startsWith($emoji->media_path, 'http') ? $emoji->media_path : (CustomEmojiStorageService::emojiUrl($emoji) ?? 'null')],
             ]);
             if (! $exists) {
                 $this->error('  ✗ Local file is missing.');
