@@ -1,0 +1,6 @@
+# Advisory only: imgaudit reports findings without failing CI.
+fail-on: none
+
+# The image this repository publishes itself (see .github/workflows/docker-push.yml).
+ignore-images:
+  - ghcr.io/pixelfed/pixelfed*
