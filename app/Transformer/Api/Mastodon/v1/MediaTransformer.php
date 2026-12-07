@@ -12,7 +12,7 @@ class MediaTransformer extends Fractal\TransformerAbstract
     {
         $res = [
             'id' => (string) $media->id,
-            'type' => lcfirst($media->activityVerb()),
+            'type' => $media->is_gifv ? 'gifv' : lcfirst($media->activityVerb()),
             'url' => $media->url(),
             'preview_url' => $media->thumbnailUrl(),
             'remote_url' => $media->remote_url,

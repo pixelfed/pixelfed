@@ -2308,6 +2308,7 @@ class ApiV1Controller extends Controller
             case 'image/webp':
             case 'image/heic':
             case 'image/avif':
+            case 'image/gif':
                 ProcessImage::dispatch($media);
                 break;
 
@@ -2560,6 +2561,7 @@ class ApiV1Controller extends Controller
             case 'image/webp':
             case 'image/heic':
             case 'image/avif':
+            case 'image/gif':
                 ProcessImage::dispatch($media);
                 break;
 
@@ -4295,7 +4297,7 @@ class ApiV1Controller extends Controller
                 $m->order = $k + 1;
                 $m->status_id = $status->id;
                 $m->save();
-                array_push($mimes, $m->mime);
+                array_push($mimes, $m->statusMime());
             }
 
             if (empty($mimes)) {

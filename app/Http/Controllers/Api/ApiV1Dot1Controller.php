@@ -1493,6 +1493,7 @@ class ApiV1Dot1Controller extends Controller
             case 'image/webp':
             case 'image/heic':
             case 'image/avif':
+            case 'image/gif':
                 ProcessImage::dispatch($media);
                 break;
 

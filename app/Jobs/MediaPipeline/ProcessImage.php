@@ -6,6 +6,7 @@ use App\Models\Media;
 use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\ContentCredentials\ManifestSummary;
 use App\Services\Media\CameraDetails;
+use App\Services\Media\GifVideo;
 use App\Services\Media\ImageProcessor;
 use App\Services\Media\ProcessedImage;
 use App\Services\StatusService;
@@ -34,6 +35,7 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
         'image/webp',
         'image/avif',
         'image/heic',
+        'image/gif',
     ];
 
     public $tries = 3;
@@ -48,6 +50,7 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
         public Media $media,
         public string $mode = ImageProcessor::MODE_FULL,
         public bool $force = false,
+        public bool $keepOriginal = false,
     ) {
         $this->onQueue('mmo');
     }
@@ -75,7 +78,7 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        $source = $this->localCopy($media);
+        $source = $this->localCopy($media, $media->mime === 'image/gif');
 
         if ($source === null) {
             Log::error("ProcessImage: media {$media->id} source file missing at {$media->media_path}, cannot process");
@@ -85,10 +88,10 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        [$path, $temporary] = $source;
+        [$path, $temporary, $fromCloud] = $source;
 
         try {
-            $this->process($media, $path);
+            $this->process($media, $path, $fromCloud);
         } finally {
             if ($temporary && is_file($path)) {
                 unlink($path);
@@ -112,9 +115,15 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
         }
     }
 
-    protected function process(Media $media, string $path): void
+    protected function process(Media $media, string $path, bool $fromCloud = false): void
     {
         MemoryLimit::raise(config('pixelfed.memory_limit', '1024M'));
+
+        if ($media->mime === 'image/gif') {
+            $this->gif($media, $path, $fromCloud);
+
+            return;
+        }
 
         $full = $this->mode === ImageProcessor::MODE_FULL;
         $sourceMime = $media->mime;
@@ -186,6 +195,84 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
         MediaStoragePipeline::dispatch($media);
     }
 
+    protected function gif(Media $media, string $path, bool $fromCloud): void
+    {
+        $processor = ImageProcessor::make();
+        $clip = GifVideo::animated($path) ? GifVideo::convert($path) : null;
+
+        try {
+            $processed = $clip !== null && $clip['poster'] !== null
+                ? $processor->posterFromBinary($clip['poster'])
+                : $processor->poster($path);
+        } catch (Throwable $e) {
+            Log::error(sprintf(
+                'ProcessImage: no poster for GIF media %s, keeping the original [%s]: %s',
+                $media->id,
+                $e::class,
+                $e->getMessage()
+            ));
+
+            $media->is_gifv = false;
+            $this->complete($media, ! $fromCloud);
+
+            return;
+        }
+
+        $disk = (string) config('filesystems.default');
+        $replicated = $this->replicated($media, $disk);
+        $previousMain = $media->media_path;
+        $previousThumbnail = $media->thumbnail_path;
+        $thumbnailPath = $this->derivativePath($previousMain, $processed->extension, true);
+        $mainSize = (int) filesize($path);
+        $video = $clip['video'] ?? null;
+
+        if ($video !== null) {
+            $mainPath = $this->derivativePath($previousMain, 'mp4');
+            $this->put($disk, $mainPath, $video);
+
+            $media->media_path = $mainPath;
+            $media->mime = 'video/mp4';
+            $media->cdn_url = null;
+            $media->optimized_url = null;
+            $mainSize = strlen($video);
+        } elseif ($fromCloud) {
+            $this->put($disk, $previousMain, (string) file_get_contents($path));
+        }
+
+        $this->put($disk, $thumbnailPath, $processed->thumbnail);
+
+        $media->is_gifv = $video !== null;
+        $media->width = $processed->width;
+        $media->height = $processed->height;
+        $media->orientation = $processed->orientation;
+        $media->thumbnail_path = $thumbnailPath;
+        $media->thumbnail_url = url(Storage::url($thumbnailPath));
+        $media->blurhash = $processed->blurhash ?? Blurhash::DEFAULT_HASH;
+        $media->size = $mainSize + strlen($processed->thumbnail);
+        $media->processed_at = now();
+        $media->save();
+
+        if (! $this->keepOriginal) {
+            $this->deleteSuperseded($disk, $previousMain, $media->media_path);
+        }
+
+        $this->deleteSuperseded($disk, $previousThumbnail, $thumbnailPath);
+
+        if ($replicated) {
+            $cloud = (string) config('filesystems.cloud');
+
+            if (! $this->keepOriginal) {
+                $this->deleteSuperseded($cloud, $previousMain, $media->media_path);
+            }
+
+            $this->deleteSuperseded($cloud, $previousThumbnail, $thumbnailPath);
+        }
+
+        $this->flushStatus($media);
+
+        MediaStoragePipeline::dispatch($media);
+    }
+
     protected function sign(
         Media $media,
         ProcessedImage $processed,
@@ -212,34 +299,61 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
         ) ?? $main;
     }
 
-    protected function complete(Media $media): void
+    protected function complete(Media $media, bool $store = true): void
     {
         $media->processed_at = now();
         $media->save();
 
-        MediaStoragePipeline::dispatch($media);
+        if ($store) {
+            MediaStoragePipeline::dispatch($media);
+        }
     }
 
-    protected function localCopy(Media $media): ?array
+    protected function replicated(Media $media, string $disk): bool
+    {
+        return $disk === 'local' && (bool) $media->cdn_url && (bool) config_cache('pixelfed.cloud_storage');
+    }
+
+    /**
+     * @return array{0: string, 1: bool, 2: bool}|null
+     */
+    protected function localCopy(Media $media, bool $cloud = false): ?array
     {
         $disk = (string) config('filesystems.default');
 
         if ($disk === 'local') {
             $path = storage_path('app/'.$media->media_path);
 
-            return is_file($path) ? [$path, false] : null;
+            if (is_file($path)) {
+                return [$path, false, false];
+            }
+
+            if (! $cloud || ! $this->replicated($media, $disk)) {
+                return null;
+            }
+
+            $copy = $this->download((string) config('filesystems.cloud'), $media->media_path);
+
+            return $copy === null ? null : [$copy, true, true];
         }
 
+        $copy = $this->download($disk, $media->media_path);
+
+        return $copy === null ? null : [$copy, true, false];
+    }
+
+    protected function download(string $disk, string $file): ?string
+    {
         $storage = Storage::disk($disk);
 
-        if (! $storage->exists($media->media_path)) {
+        if (! $storage->exists($file)) {
             return null;
         }
 
-        $stream = $storage->readStream($media->media_path);
+        $stream = $storage->readStream($file);
 
         if (! is_resource($stream)) {
-            throw new RuntimeException("ProcessImage: could not read {$media->media_path} from the {$disk} disk");
+            throw new RuntimeException("ProcessImage: could not read {$file} from the {$disk} disk");
         }
 
         $path = tempnam(sys_get_temp_dir(), 'pf_img_');
@@ -255,18 +369,29 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
         fclose($stream);
         fclose($target);
 
-        return [$path, true];
+        return $path;
     }
 
     protected function put(string $disk, string $path, string $bytes): void
     {
         $written = $disk === 'local'
-            ? file_put_contents(storage_path('app/'.$path), $bytes) !== false
+            ? $this->putLocal(storage_path('app/'.$path), $bytes)
             : Storage::disk($disk)->put($path, $bytes);
 
         if (! $written) {
             throw new RuntimeException("ProcessImage: could not write {$path} to the {$disk} disk");
         }
+    }
+
+    protected function putLocal(string $path, string $bytes): bool
+    {
+        $dir = dirname($path);
+
+        if (! is_dir($dir) && ! mkdir($dir, 0755, true) && ! is_dir($dir)) {
+            return false;
+        }
+
+        return file_put_contents($path, $bytes) !== false;
     }
 
     protected function derivativePath(string $path, string $extension, bool $thumbnail = false): string
@@ -312,6 +437,7 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
 
         Cache::forget('status:transformer:media:attachments:'.$media->status_id);
         Cache::forget('status:thumb:'.$media->status_id);
+        Cache::forget('pf:status:ap:v1:sid:'.$media->status_id);
         StatusService::del($media->status_id);
     }
 }

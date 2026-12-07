@@ -136,6 +136,7 @@ class ComposeController extends Controller
             case 'image/webp':
             case 'image/heic':
             case 'image/avif':
+            case 'image/gif':
                 ProcessImage::dispatch($media);
                 break;
 
@@ -576,7 +577,7 @@ class ComposeController extends Controller
             $m->is_nsfw = $cw;
             $m->save();
             $attachments[] = $m;
-            array_push($mimes, $m->mime);
+            array_push($mimes, $m->statusMime());
         }
 
         abort_if(empty($attachments), 422);

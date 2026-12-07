@@ -112,6 +112,43 @@ class ImageProcessor
         );
     }
 
+    public function poster(string $path): ProcessedImage
+    {
+        return $this->still($this->manager->decodePath($path));
+    }
+
+    public function posterFromBinary(string $bytes): ProcessedImage
+    {
+        return $this->still($this->manager->decodeBinary($bytes));
+    }
+
+    protected function still(ImageInterface $image): ProcessedImage
+    {
+        $animated = $image->isAnimated();
+
+        if ($animated) {
+            $image->removeAnimation(0);
+            $image->fillTransparentAreas(GifVideo::BACKGROUND);
+        }
+
+        $width = $image->width();
+        $height = $image->height();
+        $orientation = self::orientation($width, $height);
+        [$boxWidth, $boxHeight] = self::BOXES[$orientation];
+        $poster = $this->settle($image->scaleDown($boxWidth, $boxHeight));
+
+        return new ProcessedImage(
+            thumbnail: $this->encode($poster, 'webp', null, false),
+            extension: 'webp',
+            width: $width,
+            height: $height,
+            originalWidth: $width,
+            originalHeight: $height,
+            orientation: $orientation,
+            blurhash: Blurhash::fromImage($poster),
+        );
+    }
+
     protected function encode(ImageInterface $image, string $extension, ?ProfileInterface $profile, bool $optimize): string
     {
         $this->applyProfile($image, $profile);

@@ -46,7 +46,7 @@ class MediaService
                     $media['hls_manifest']
                 );
 
-                $media['type'] = $mime ? strtolower($mime[0]) : 'unknown';
+                $media['type'] = ($media['type'] ?? null) === 'gifv' ? 'gifv' : ($mime ? strtolower($mime[0]) : 'unknown');
 
                 return $media;
             })

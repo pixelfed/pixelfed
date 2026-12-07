@@ -14,6 +14,7 @@ class AccessibilityController extends BaseSettingsController
         'high_contrast_mode' => 'high_contrast_mode',
         'optimize_screen_reader' => 'optimize_screen_reader',
         'disable_video_autoplay' => 'video_autoplay',
+        'autoplay_gifs' => 'autoplay_gifs',
     ];
 
     public function show(Request $request): JsonResponse

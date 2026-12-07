@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property array<array-key, mixed>|null $other
  * @property int $show_atom
  * @property string $can_feature
+ * @property int $autoplay_gifs
  *
  * @method static \Illuminate\Database\Eloquent\Builder<static>|UserSetting newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|UserSetting newQuery()

@@ -200,7 +200,7 @@ class Status extends Model
         if (in_array($this->type, self::STATUS_TYPES)) {
             return $this->type;
         }
-        $mimes = $this->media->pluck('mime')->toArray();
+        $mimes = $this->media->map(fn (Media $media) => $media->statusMime())->all();
         $type = StatusController::mimeTypeCheck($mimes);
         if ($type) {
             $this->type = $type;

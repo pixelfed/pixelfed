@@ -319,7 +319,7 @@ class DirectMessagePayloadService
                 $item['hls_manifest']
             );
 
-            $item['type'] = $mime ? strtolower(explode('/', $mime)[0]) : 'unknown';
+            $item['type'] = ($item['type'] ?? null) === 'gifv' ? 'gifv' : ($mime ? strtolower(explode('/', $mime)[0]) : 'unknown');
 
             return $item;
         })->values()->all();
