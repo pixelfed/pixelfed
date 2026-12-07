@@ -153,9 +153,9 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
         </span>
         <span class="text-body-lg">
           <strong class="font-semibold">+{{ formatCount(data.people.today) }}</strong>
-          <span class="opacity-75">in the last day ·</span>
-          <strong class="font-semibold">+{{ formatCount(data.people.week) }}</strong>
-          <span class="opacity-75">this week · {{ formatCount(data.people.active) }} active this month</span>
+          <span class="opacity-75">&nbsp;in the last day ·</span>
+          <strong class="font-semibold">&nbsp;+{{ formatCount(data.people.week) }}</strong>
+          <span class="opacity-75">&nbsp;this week · {{ formatCount(data.people.active) }} active this month</span>
         </span>
         <div role="img" :aria-label="barsLabel" class="flex min-h-[110px] flex-1 items-end gap-1 pt-4">
           <span
