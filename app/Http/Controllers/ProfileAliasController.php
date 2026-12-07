@@ -39,8 +39,8 @@ class ProfileAliasController extends Controller
             return back()->with('error', 'Invalid account alias.');
         }
 
-        if ($nn['domain'] === config('pixelfed.domain.app')) {
-            if (strtolower($nn['username']) == ($request->user()->username)) {
+        if (strtolower($nn['domain']) === strtolower(config('pixelfed.domain.app'))) {
+            if (strtolower($nn['username']) === strtolower($request->user()->username)) {
                 return back()->with('error', 'You cannot add an alias to your own account.');
             }
         }
