@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import GifLoop from '@/components/GifLoop.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
 import VisibilityBadge from '@/components/VisibilityBadge.vue'
@@ -18,6 +20,8 @@ withDefaults(
     visibility: false,
   },
 )
+
+const hovered = ref(false)
 </script>
 
 <template>
@@ -27,6 +31,8 @@ withDefaults(
     :data-hero="`post:${(tile.item.reblog ?? tile.item).id}`"
     class="relative block overflow-hidden bg-tile"
     :style="{ aspectRatio: String(aspect) }"
+    @pointerenter="hovered = $event.pointerType === 'mouse'"
+    @pointerleave="hovered = false"
   >
     <PostTextTile
       v-if="tile.kind === 'text'"
@@ -36,14 +42,16 @@ withDefaults(
       :pinned="tile.pinned"
       :limited="visibility ? visibilityMeta(tile.item.reblog ?? tile.item) : null"
     />
-    <img
-      v-else-if="!tile.hidden"
-      :src="tile.src"
-      :alt="tile.alt"
-      loading="lazy"
-      class="absolute inset-0 size-full object-cover"
-      :style="tile.position ? { objectPosition: tile.position } : undefined"
-    />
+    <template v-else-if="!tile.hidden">
+      <img
+        :src="tile.src"
+        :alt="tile.alt"
+        loading="lazy"
+        class="absolute inset-0 size-full object-cover"
+        :style="tile.position ? { objectPosition: tile.position } : undefined"
+      />
+      <GifLoop v-if="tile.gif" :src="tile.gif" :hovered="hovered" :position="tile.position" :chip="!tile.album" />
+    </template>
     <template v-else>
       <img v-if="tile.cover" :src="tile.cover" alt="" class="absolute inset-0 size-full object-cover" />
       <span

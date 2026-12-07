@@ -2,10 +2,11 @@
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import EmojiText from '@/components/EmojiText.vue'
+import GifPlayer from '@/components/GifPlayer.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DirectMessage } from '@/types/direct'
 import { storyContext } from '@/utils/direct'
-import { feedAspect, isVideo } from '@/utils/media'
+import { feedAspect, isGif, isVideo } from '@/utils/media'
 
 const props = withDefaults(
   defineProps<{
@@ -90,8 +91,15 @@ const text = computed(() => (story.value?.kind === 'reaction' ? '' : (props.mess
       </span>
     </template>
     <template v-for="item in message.media" :key="item.id">
+      <div
+        v-if="isGif(item)"
+        class="relative w-60 max-w-full overflow-hidden rounded-[20px] bg-tile"
+        :style="{ aspectRatio: String(feedAspect(item)) }"
+      >
+        <GifPlayer :media="item" fit="cover" />
+      </div>
       <video
-        v-if="isVideo(item)"
+        v-else-if="isVideo(item)"
         :src="item.url"
         :poster="item.preview_url"
         controls

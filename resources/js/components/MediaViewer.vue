@@ -4,15 +4,17 @@ import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
+import GifPlayer from '@/components/GifPlayer.vue'
 import { useCameraView } from '@/composables/useCameraView'
 import { mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer } from '@/composables/useMediaViewer'
 import { useModalStack } from '@/composables/useModalStack'
+import { useMotion } from '@/composables/useMotion'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import { transition } from '@/lib/viewTransition'
 import { hasCamera } from '@/utils/camera'
 import { timeAgo } from '@/utils/format'
-import { isVideo } from '@/utils/media'
+import { isGif, isVideo } from '@/utils/media'
 
 const MAX_SCALE = 4
 const STEPS = [1, 1.5, 2, 3, 4]
@@ -39,6 +41,7 @@ interface Gesture {
 const route = useRoute()
 const stack = useModalStack()
 const { status, index, close, dismiss } = useMediaViewer()
+const { reduced } = useMotion()
 
 const root = ref<HTMLElement | null>(null)
 const stage = ref<HTMLElement | null>(null)
@@ -65,6 +68,7 @@ const media = computed(() => post.value?.media_attachments ?? [])
 const count = computed(() => media.value.length)
 const current = computed(() => media.value[index.value])
 const isImage = computed(() => !!current.value && !isVideo(current.value))
+const currentGif = computed(() => isGif(current.value))
 const zoomed = computed(() => scale.value > 1.001)
 const fitted = computed(() => {
   const { width, height } = stageSize.value
@@ -456,8 +460,18 @@ const arrow =
           @pointercancel="onPointerUp"
           @wheel="onWheel"
         >
+          <div
+            v-if="currentGif"
+            :key="current.id"
+            data-viewer-gif
+            class="relative shrink-0"
+            :class="fitted ? '' : 'size-full'"
+            :style="fitted ? { width: `${fitted.width}px`, height: `${fitted.height}px` } : undefined"
+          >
+            <GifPlayer :media="current" :hero="`media:${current.id}`" :autoplay="!reduced" />
+          </div>
           <video
-            v-if="!isImage"
+            v-else-if="!isImage"
             :key="current.id"
             :src="current.url"
             :poster="current.preview_url"

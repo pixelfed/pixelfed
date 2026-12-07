@@ -8,7 +8,7 @@ import { motionReduced } from '@/composables/useMotion'
 import { cropStyle } from '@/lib/focus'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
-import { isVideo, markLoaded } from '@/utils/media'
+import { isGif, isVideo, markLoaded } from '@/utils/media'
 
 const MIN_ASPECT = 0.5
 const MAX_ASPECT = 2
@@ -63,7 +63,7 @@ function duration(item: MediaAttachment): string {
 }
 
 function label(item: MediaAttachment, position: number): string {
-  const what = isVideo(item) ? 'Play video' : 'View photo'
+  const what = isGif(item) ? 'View GIF' : isVideo(item) ? 'Play video' : 'View photo'
   return media.value.length > 1 ? `${what} ${position + 1} of ${media.value.length}` : what
 }
 
@@ -151,6 +151,18 @@ const arrow =
             </span>
           </span>
         </template>
+        <span
+          v-else-if="isGif(item)"
+          aria-hidden="true"
+          class="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
+        >
+          <span class="flex size-11 items-center justify-center rounded-full bg-black/55 text-white">
+            <AppIcon name="play" :size="20" />
+          </span>
+          <span class="text-[10px] font-extrabold tracking-[0.08em] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
+            GIF
+          </span>
+        </span>
         <template v-else-if="isVideo(item)">
           <span
             aria-hidden="true"

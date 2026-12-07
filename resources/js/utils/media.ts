@@ -63,3 +63,7 @@ export function markLoaded(event: Event) {
 export function isVideo(media?: MediaAttachment): boolean {
   return media?.type === 'video' || media?.type === 'gifv'
 }
+
+export function isGif(media?: MediaAttachment | null): boolean {
+  return media?.type === 'gifv' && !!media.url
+}

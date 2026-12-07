@@ -213,6 +213,7 @@ export interface AccessibilitySettings {
   high_contrast_mode: boolean
   optimize_screen_reader: boolean
   disable_video_autoplay: boolean
+  autoplay_gifs: boolean
 }
 
 export interface TimelineSettings {

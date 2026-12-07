@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
+import GifPlayer from '@/components/GifPlayer.vue'
 import { useCameraView } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { hasAspect, measureMedia, mediaAspect } from '@/composables/useMediaAspect'
@@ -12,7 +13,7 @@ import { cropStyle } from '@/lib/focus'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { cameraLine, cameraSubtitle, cameraTitle, hasCamera } from '@/utils/camera'
-import { frameAspect, isVideo } from '@/utils/media'
+import { frameAspect, isGif, isVideo } from '@/utils/media'
 
 const props = withDefaults(
   defineProps<{
@@ -69,7 +70,7 @@ const frameStyle = computed(() =>
 const objectClass = computed(() => (mode.value === 'crop' ? 'object-cover' : 'object-contain'))
 const settled = computed(() => {
   const current = media.value[index.value]
-  return !hidden.value && !!current && !isVideo(current) && !!loaded.value[current.id]
+  return !hidden.value && !!current && (!isVideo(current) || isGif(current)) && !!loaded.value[current.id]
 })
 
 function markLoaded(item: MediaAttachment) {
@@ -90,7 +91,7 @@ function placeholder(item: MediaAttachment): string | null {
 }
 
 function needsFill(item: MediaAttachment): boolean {
-  if (isVideo(item)) {
+  if (isVideo(item) && !isGif(item)) {
     return false
   }
   if (mode.value === 'fill') {
@@ -101,11 +102,11 @@ function needsFill(item: MediaAttachment): boolean {
 }
 
 function fillSrc(item: MediaAttachment): string | null {
-  return item.url || null
+  return (isGif(item) ? item.preview_url : item.url) || null
 }
 
 function altText(item: MediaAttachment): string {
-  return settings.value.altBadges && !isVideo(item) ? (item.description ?? '').trim() : ''
+  return settings.value.altBadges && (!isVideo(item) || isGif(item)) ? (item.description ?? '').trim() : ''
 }
 
 function toggleAlt(item: MediaAttachment) {
@@ -194,7 +195,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         v-for="(item, position) in media"
         :key="item.id"
         class="relative h-full w-full shrink-0 snap-center snap-always overflow-hidden"
-        :class="isVideo(item) ? 'bg-black' : ''"
+        :class="isVideo(item) && !isGif(item) ? 'bg-black' : ''"
         :aria-hidden="position !== index"
       >
         <template v-if="needsFill(item)">
@@ -214,8 +215,36 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             class="absolute inset-0 size-full scale-125 object-cover blur-2xl saturate-[1.15]"
           />
         </template>
+        <GifPlayer
+          v-if="isGif(item)"
+          :media="item"
+          :fit="mode === 'crop' ? 'cover' : 'contain'"
+          :hero="heroKey(item, position)"
+          :open-label="viewLabel(position)"
+          :active="position === index"
+          :held="!!viewer.status.value"
+          :focusable="position === index"
+          @open="viewer.open(status, position)"
+          @loaded="markLoaded(item)"
+        >
+          <template #chips>
+            <button
+              v-if="altText(item)"
+              type="button"
+              :aria-expanded="altOpen === item.id"
+              :aria-controls="`alt-${status.id}-${item.id}`"
+              :aria-label="altOpen === item.id ? 'Hide description' : 'Show description'"
+              :tabindex="position === index ? 0 : -1"
+              class="flex h-[22px] items-center rounded-md px-1.5 text-[11px] font-bold tracking-[0.04em]"
+              :class="altOpen === item.id ? 'bg-white text-black' : 'bg-black/65 text-white hover:bg-black/80'"
+              @click="toggleAlt(item)"
+            >
+              ALT
+            </button>
+          </template>
+        </GifPlayer>
         <video
-          v-if="isVideo(item)"
+          v-else-if="isVideo(item)"
           :src="item.url"
           :poster="item.preview_url"
           :data-hero="heroKey(item, position)"
@@ -267,13 +296,6 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
               <span v-for="value in cameraLine(item.camera ?? {})" :key="value">{{ value }}</span>
             </span>
           </div>
-          <p
-            v-if="altText(item) && altOpen === item.id"
-            :id="`alt-${status.id}-${item.id}`"
-            class="absolute inset-x-2.5 bottom-11 max-h-[calc(100%-4rem)] overflow-y-auto rounded-xl bg-black/80 px-3 py-2.5 text-small text-pretty text-white"
-          >
-            {{ altText(item) }}
-          </p>
           <div
             v-if="cameraOf(item) && cameraOpen === item.id"
             :id="`camera-${status.id}-${item.id}`"
@@ -313,6 +335,13 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             </button>
           </div>
         </template>
+        <p
+          v-if="altText(item) && altOpen === item.id"
+          :id="`alt-${status.id}-${item.id}`"
+          class="absolute inset-x-2.5 bottom-11 max-h-[calc(100%-4rem)] overflow-y-auto rounded-xl bg-black/80 px-3 py-2.5 text-small text-pretty text-white"
+        >
+          {{ altText(item) }}
+        </p>
       </div>
     </div>
 

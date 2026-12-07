@@ -3,11 +3,12 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import GifLoop from '@/components/GifLoop.vue'
 import PostLink from '@/components/PostLink.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DiscoverHideKind, Status } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
-import { isVideo } from '@/utils/media'
+import { isGif, isVideo } from '@/utils/media'
 
 const props = withDefaults(
   defineProps<{
@@ -37,7 +38,9 @@ const menu = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const media = computed(() => props.status.media_attachments?.[0])
 const src = computed(() => cropSrc(media.value))
 const album = computed(() => (props.status.media_attachments?.length ?? 0) > 1)
-const video = computed(() => isVideo(media.value))
+const gif = computed(() => (isGif(media.value) ? (media.value?.url ?? null) : null))
+const video = computed(() => isVideo(media.value) && !gif.value)
+const hovered = ref(false)
 const acct = computed(() => props.status.account.acct)
 const likes = computed(() => formatCount(props.status.favourites_count ?? 0))
 const replies = computed(() => formatCount(props.status.reply_count ?? 0))
@@ -72,6 +75,11 @@ function onPointerMove(event: PointerEvent) {
 function cancelPress() {
   clearTimeout(timer)
   start = null
+}
+
+function onLeave() {
+  cancelPress()
+  hovered.value = false
 }
 
 function onClickCapture(event: MouseEvent) {
@@ -127,7 +135,8 @@ onBeforeUnmount(() => clearTimeout(timer))
         @pointermove="onPointerMove"
         @pointerup="cancelPress"
         @pointercancel="cancelPress"
-        @pointerleave="cancelPress"
+        @pointerenter="hovered = $event.pointerType === 'mouse'"
+        @pointerleave="onLeave"
         @contextmenu="onContextMenu"
       >
         <img
@@ -139,6 +148,7 @@ onBeforeUnmount(() => clearTimeout(timer))
           class="absolute inset-0 size-full object-cover"
           :style="cropStyle(media)"
         />
+        <GifLoop v-if="gif" :src="gif" :hovered="hovered" :chip="!album" chip-class="top-2.5 left-2.5" />
         <span v-if="album || video" class="absolute top-2.5 left-2.5 text-white drop-shadow">
           <AppIcon :name="video ? 'play' : 'albums-outline'" :size="20" />
         </span>

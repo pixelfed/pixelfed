@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import GifLoop from '@/components/GifLoop.vue'
 import PostGridTile from '@/components/PostGridTile.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
@@ -10,7 +11,7 @@ import { cropSrc, focusPosition, hasFocus } from '@/lib/focus'
 import type { ProfileSpacing, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import type { Tile } from '@/utils/gridTiles'
-import { feedAspect, isVideo, markLoaded, masonryAspect } from '@/utils/media'
+import { feedAspect, isGif, isVideo, markLoaded, masonryAspect } from '@/utils/media'
 import { contentWarning, plainText } from '@/utils/statuses'
 import { visibilityMeta } from '@/utils/visibility'
 
@@ -47,6 +48,7 @@ const props = withDefaults(
 )
 
 const { settings, corner } = useFeedSettings()
+const hovered = ref<string | null>(null)
 
 const GAPS: Record<ProfileSpacing, string> = { none: 'gap-0', small: 'gap-1', large: 'gap-3' }
 const GAP_PX: Record<ProfileSpacing, number> = { none: 0, small: 4, large: 12 }
@@ -98,7 +100,8 @@ const tiles = computed<Tile[]>(() =>
         alt: media.description ?? '',
         aspect,
         album: (status.media_attachments?.length ?? 0) > 1,
-        video: isVideo(media),
+        video: isVideo(media) && !isGif(media),
+        gif: isGif(media) ? media.url : null,
         hidden:
           !props.revealed && !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
         cover: status.sensitive ? blurhashUrl(media.blurhash, aspect) : null,
@@ -107,6 +110,12 @@ const tiles = computed<Tile[]>(() =>
     ]
   }),
 )
+
+function hover(event: PointerEvent, tile: Tile) {
+  if (event.pointerType === 'mouse' && tile.kind === 'media' && tile.gif) {
+    hovered.value = tile.key
+  }
+}
 
 const featured = computed(() => props.feature && (!props.featureId || tiles.value[0]?.item.id === props.featureId))
 const masonryFeature = computed(() =>
@@ -152,6 +161,8 @@ const stacks = computed(() => {
       ]"
       :style="featured && index === 0 ? { height: featureHeight } : undefined"
       :data-feature="featured && index === 0 ? '' : undefined"
+      @pointerenter="hover($event, tile)"
+      @pointerleave="hovered = null"
     >
       <PostTextTile
         v-if="tile.kind === 'text'"
@@ -179,6 +190,14 @@ const stacks = computed(() => {
           :class="contain ? 'object-contain' : 'object-cover'"
           :style="!contain && tile.position ? { objectPosition: tile.position } : undefined"
           @load="markLoaded"
+        />
+        <GifLoop
+          v-if="tile.kind === 'media' && tile.gif"
+          :src="tile.gif"
+          :hovered="hovered === tile.key"
+          :fit="contain ? 'contain' : 'cover'"
+          :position="!contain ? tile.position : undefined"
+          :chip="!tile.album"
         />
       </template>
       <template v-else>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import GifLoop from '@/components/GifLoop.vue'
 import PostLink from '@/components/PostLink.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { cornerClass, useFeedSettings, type FeedCorners } from '@/composables/useFeedSettings'
@@ -8,7 +9,7 @@ import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { formatCount, formatDate } from '@/utils/format'
-import { feedAspect, isVideo } from '@/utils/media'
+import { feedAspect, isGif, isVideo } from '@/utils/media'
 import { contentWarning, plainText } from '@/utils/statuses'
 
 const props = withDefaults(
@@ -26,6 +27,7 @@ const props = withDefaults(
 )
 
 const { settings } = useFeedSettings()
+const hovered = ref<string | null>(null)
 
 const rows = computed(() =>
   props.statuses.flatMap((item) => {
@@ -47,7 +49,8 @@ const rows = computed(() =>
         hidden: !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
         cover: media && status.sensitive ? blurhashUrl(media.blurhash, aspect) : null,
         album: (status.media_attachments?.length ?? 0) > 1,
-        video: !!media && isVideo(media),
+        video: !!media && isVideo(media) && !isGif(media),
+        gif: media && isGif(media) ? media.url : null,
         pinned: props.pinned.includes(item.id),
         date: formatDate(status.created_at),
         likes: status.favourites_count ?? 0,
@@ -72,15 +75,25 @@ const rows = computed(() =>
         class="relative block overflow-hidden bg-tile"
         :class="cornerClass('rail', corners)"
         :style="{ aspectRatio: String(row.aspect) }"
+        @pointerenter="hovered = $event.pointerType === 'mouse' ? row.key : null"
+        @pointerleave="hovered = null"
       >
-        <img
-          v-if="!row.hidden"
-          :src="cropSrc(row.media)"
-          :alt="row.media.description ?? ''"
-          loading="lazy"
-          class="absolute inset-0 size-full object-cover"
-          :style="cropStyle(row.media)"
-        />
+        <template v-if="!row.hidden">
+          <img
+            :src="cropSrc(row.media)"
+            :alt="row.media.description ?? ''"
+            loading="lazy"
+            class="absolute inset-0 size-full object-cover"
+            :style="cropStyle(row.media)"
+          />
+          <GifLoop
+            v-if="row.gif"
+            :src="row.gif"
+            :hovered="hovered === row.key"
+            :chip="!row.album"
+            chip-class="top-3 right-3"
+          />
+        </template>
         <template v-else>
           <img v-if="row.cover" :src="row.cover" alt="" class="absolute inset-0 size-full object-cover" />
           <span

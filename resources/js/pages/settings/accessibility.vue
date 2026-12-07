@@ -14,6 +14,11 @@ const OPTIONS: { key: keyof AccessibilitySettings; label: string; hint: string }
   { key: 'high_contrast_mode', label: 'High contrast', hint: 'Make text and controls stand out more.' },
   { key: 'optimize_screen_reader', label: 'Screen reader mode', hint: 'Simplify layouts for screen readers.' },
   { key: 'disable_video_autoplay', label: 'Turn off video autoplay', hint: 'Videos only play when you start them.' },
+  {
+    key: 'autoplay_gifs',
+    label: 'Play GIFs automatically',
+    hint: 'GIFs loop while they are on screen. When off, hover or tap to play them.',
+  },
 ]
 
 const accessibility = useSettingsResource({
@@ -27,7 +32,7 @@ const settings = computed(() => accessibility.data.value)
 
 <template>
   <SettingsPage page="Accessibility" title="Accessibility" :status="accessibility.status.value">
-    <SettingsSkeleton v-if="accessibility.query.isPending.value" :rows="4" />
+    <SettingsSkeleton v-if="accessibility.query.isPending.value" :rows="5" />
     <SettingsLoadError v-else-if="accessibility.query.isError.value" @retry="accessibility.query.refetch()" />
 
     <SettingsSection v-else-if="settings" footer="Saved to your account, so they follow you to other devices.">
