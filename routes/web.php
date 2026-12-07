@@ -207,6 +207,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::post('auth/sudo', [AccountController::class, 'confirmPasswordStore'])->middleware('throttle:5,1');
 
         Route::get('results', [WebUiController::class, 'searchResults']);
+        Route::get('welcome', [WebUiController::class, 'show'])->middleware('auth');
 
         Route::prefix('report')->group(function () {
             Route::get('/', [ReportController::class, 'showForm'])->name('report.form');

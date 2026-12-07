@@ -16,7 +16,9 @@ class StarterKitModerationService
 
     public const string REMOVED = 'starter_kit:removed';
 
-    public const array ACTIONS = [self::HIDDEN, self::SENSITIVE, self::REMOVED];
+    public const string PICKED = 'starter_kit:picked';
+
+    public const array ACTIONS = [self::HIDDEN, self::SENSITIVE, self::REMOVED, self::PICKED];
 
     public const string TYPE = 'starter_kit_staff';
 
@@ -31,6 +33,8 @@ class StarterKitModerationService
         $kit->hidden_at = Carbon::now();
         $kit->save();
 
+        StarterKitPickService::drop($kit->id);
+        StarterKitReportService::close($kit, 'hidden');
         self::notify($kit, self::HIDDEN);
     }
 
@@ -66,6 +70,8 @@ class StarterKitModerationService
         $kit->staff_sensitive = true;
         $kit->save();
 
+        StarterKitPickService::drop($kit->id);
+        StarterKitReportService::close($kit, 'sensitive');
         StarterKitFederationService::kitUpdated($kit);
         self::notify($kit, self::SENSITIVE);
     }
@@ -85,6 +91,8 @@ class StarterKitModerationService
 
     public static function remove(StarterKit $kit): void
     {
+        StarterKitPickService::drop($kit->id);
+        StarterKitReportService::close($kit, 'removed');
         self::notify($kit, self::REMOVED);
         StarterKitService::destroy($kit);
     }
@@ -130,6 +138,7 @@ class StarterKitModerationService
             self::HIDDEN => 'hidden',
             self::SENSITIVE => 'sensitive',
             self::REMOVED => 'removed',
+            self::PICKED => 'picked',
             default => null,
         };
 
@@ -159,7 +168,11 @@ class StarterKitModerationService
             'id' => (string) $kit->id,
             'name' => (string) $kit->name,
             'url' => $kit->url(),
-            'current' => $action === 'hidden' ? $kit->hidden_at !== null : (bool) $kit->staff_sensitive,
+            'current' => match ($action) {
+                'hidden' => $kit->hidden_at !== null,
+                'sensitive' => (bool) $kit->staff_sensitive,
+                default => StarterKitPickService::picked($kit->id),
+            },
             'server' => (string) config('pixelfed.domain.app'),
         ];
     }

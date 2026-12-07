@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Api\V1Dot2\Admin;
 use App\Models\Profile;
 use App\Models\StarterKit;
 use App\Models\StarterKitItem;
+use App\Models\StarterKitReport;
 use App\Models\User;
 use App\Services\AccountService;
 use App\Services\ConfigCacheService;
 use App\Services\StarterKitModerationService;
+use App\Services\StarterKitPickService;
+use App\Services\StarterKitReportService;
 use App\Services\StarterKitService;
 use App\Util\Site\Config;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,9 +23,9 @@ use Illuminate\Validation\Rule;
 
 class StarterKitsController extends AdminApiController
 {
-    public const array FILTERS = ['all', 'sensitive', 'hidden'];
+    public const array FILTERS = ['all', 'picked', 'sensitive', 'hidden', 'reported'];
 
-    public const array ACTIONS = ['hide', 'show', 'sensitive', 'unsensitive', 'remove'];
+    public const array ACTIONS = ['hide', 'show', 'sensitive', 'unsensitive', 'remove', 'pick', 'unpick'];
 
     private const int PER_PAGE = 25;
 
@@ -44,8 +47,10 @@ class StarterKitsController extends AdminApiController
         $like = '%'.addcslashes($q, '%_\\').'%';
 
         $kits = StarterKit::query()
+            ->when($filter === 'picked', fn (Builder $w) => $w->whereIn('id', StarterKitPickService::ids() ?: [0]))
             ->when($filter === 'sensitive', fn (Builder $w) => $w->where('sensitive', true))
             ->when($filter === 'hidden', fn (Builder $w) => $w->whereNotNull('hidden_at'))
+            ->when($filter === 'reported', fn (Builder $w) => $w->whereIn('id', StarterKitReport::query()->select('starter_kit_id')->where('open', true)))
             ->when($q !== '', fn (Builder $w) => $w->where(fn (Builder $m) => $m
                 ->where('name', 'like', $like)
                 ->orWhereIn('profile_id', Profile::query()->select('id')->whereNull('domain')->where('username', 'like', $like))))
@@ -61,6 +66,7 @@ class StarterKitsController extends AdminApiController
 
         return $this->json([
             'data' => $kits->map(fn (StarterKit $kit) => $this->present($kit, $counts[$kit->id] ?? [], $users))->values()->all(),
+            'picks' => $this->picks(),
             'meta' => [
                 'page' => $page,
                 'per_page' => self::PER_PAGE,
@@ -83,7 +89,15 @@ class StarterKitsController extends AdminApiController
         $action = $data['action'];
         $meta = ['name' => $kit->name, 'owner' => $kit->profile?->username];
 
+        if ($action === 'pick') {
+            $blocked = StarterKitPickService::blocked($kit);
+            abort_if($blocked !== null, 422, (string) $blocked);
+            abort_if(! StarterKitPickService::picked($kit->id) && count(StarterKitPickService::ids()) >= StarterKitPickService::MAX, 422, 'You can show up to '.StarterKitPickService::MAX.' kits to new people.');
+        }
+
         match ($action) {
+            'pick' => StarterKitPickService::add($kit),
+            'unpick' => StarterKitPickService::drop($kit->id),
             'hide' => StarterKitModerationService::hide($kit),
             'show' => StarterKitModerationService::unhide($kit),
             'sensitive' => StarterKitModerationService::markSensitive($kit),
@@ -102,6 +116,66 @@ class StarterKitsController extends AdminApiController
         $kit->refresh();
 
         return $this->json($this->present($kit, $this->counts([$kit->id])[$kit->id] ?? [], $this->users([(int) $kit->profile_id])));
+    }
+
+    public function reports(Request $request, $id): JsonResponse
+    {
+        $this->staff($request, 'kits');
+
+        $kit = StarterKit::query()->with('profile')->findOrFail((int) $id);
+        $reporters = StarterKitReport::query()->where('starter_kit_id', $kit->id)->where('open', true)->pluck('profile_id')->unique()->all();
+
+        return $this->json([
+            'kit' => $this->present($kit, $this->counts([$kit->id])[$kit->id] ?? [], $this->users([(int) $kit->profile_id])),
+            ...StarterKitReportService::details($kit, $this->users($reporters)),
+        ]);
+    }
+
+    public function closeReports(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'kits', true);
+
+        $kit = StarterKit::query()->with('profile')->findOrFail((int) $id);
+        $closed = StarterKitReportService::close($kit, 'dismissed', (int) $actor->profile_id);
+
+        Cache::forget(self::STATS_KEY);
+        $this->audit($actor, 'kit.reports.close', 'starter_kit', (int) $kit->id, ['name' => $kit->name, 'closed' => $closed]);
+
+        return $this->json($this->present($kit, $this->counts([$kit->id])[$kit->id] ?? [], $this->users([(int) $kit->profile_id])));
+    }
+
+    public function updatePicks(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'kits', true);
+
+        $data = $request->validate([
+            'ids' => 'present|array|max:'.StarterKitPickService::MAX,
+            'ids.*' => 'required|numeric',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $data['ids'])));
+        $kits = StarterKit::query()->with('profile')->whereIn('id', $ids)->get()->keyBy('id');
+        $before = StarterKitPickService::ids();
+
+        foreach ($ids as $kitId) {
+            $kit = $kits->get($kitId);
+            abort_unless($kit instanceof StarterKit, 422, 'One of these kits no longer exists.');
+
+            if (! in_array($kitId, $before, true)) {
+                $blocked = StarterKitPickService::blocked($kit);
+                abort_if($blocked !== null, 422, $kit->name.': '.$blocked);
+            }
+        }
+
+        StarterKitPickService::store($ids);
+
+        foreach (array_diff($ids, $before) as $added) {
+            StarterKitModerationService::notify($kits->get($added), StarterKitModerationService::PICKED);
+        }
+
+        $this->audit($actor, 'kit.picks', null, null, ['from' => $before, 'to' => $ids]);
+
+        return $this->json(['picks' => $this->picks()]);
     }
 
     public function updateSettings(Request $request): JsonResponse
@@ -143,7 +217,7 @@ class StarterKitsController extends AdminApiController
 
     /**
      * @param  array<int, int|string>  $ids
-     * @return array<int, array{people: int, declined: int}>
+     * @return array<int, array{people?: int, declined?: int, reports?: int}>
      */
     protected function counts(array $ids): array
     {
@@ -152,6 +226,10 @@ class StarterKitsController extends AdminApiController
         }
 
         $out = [];
+
+        foreach (StarterKitReportService::openCounts($ids) as $kitId => $total) {
+            $out[$kitId]['reports'] = $total;
+        }
 
         StarterKitItem::query()
             ->whereIn('starter_kit_id', $ids)
@@ -168,7 +246,7 @@ class StarterKitsController extends AdminApiController
     }
 
     /**
-     * @param  array{people?: int, declined?: int}  $counts
+     * @param  array{people?: int, declined?: int, reports?: int}  $counts
      * @param  array<int, int>  $users
      * @return array<string, mixed>
      */
@@ -191,6 +269,8 @@ class StarterKitsController extends AdminApiController
             'people' => $counts['people'] ?? 0,
             'declined' => $counts['declined'] ?? 0,
             'follows' => (int) $kit->follows_count,
+            'reports' => $counts['reports'] ?? 0,
+            'picked' => StarterKitPickService::picked($kit->id),
             'sensitive' => (bool) $kit->sensitive,
             'sensitive_by_staff' => (bool) $kit->staff_sensitive,
             'hidden' => $kit->hidden_at !== null,
@@ -198,6 +278,27 @@ class StarterKitsController extends AdminApiController
             'discoverable' => (bool) $kit->discoverable,
             'created_at' => $kit->created_at?->toJSON(),
         ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function picks(): array
+    {
+        $kits = StarterKitPickService::stored();
+        $counts = $this->counts($kits->pluck('id')->all());
+
+        return $kits->map(function (StarterKit $kit) use ($counts) {
+            $owner = AccountService::get($kit->profile_id, true);
+
+            return [
+                'id' => (string) $kit->id,
+                'name' => (string) $kit->name,
+                'owner' => $owner['acct'] ?? $owner['username'] ?? null,
+                'people' => $counts[$kit->id]['people'] ?? 0,
+                'blocked' => StarterKitPickService::blocked($kit),
+            ];
+        })->values()->all();
     }
 
     /**
@@ -231,6 +332,8 @@ class StarterKitsController extends AdminApiController
                 'follows' => (int) DB::table('starter_kit_follows')->count(),
                 'follows_week' => (int) DB::table('starter_kit_follows')->where('created_at', '>=', $since)->count(),
                 'hidden' => StarterKit::query()->whereNotNull('hidden_at')->count(),
+                'reported' => StarterKitReport::query()->where('open', true)->distinct()->count('starter_kit_id'),
+                'open_reports' => StarterKitReport::query()->where('open', true)->count(),
                 'sensitive' => StarterKit::query()->where('sensitive', true)->count(),
             ];
         });

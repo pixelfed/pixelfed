@@ -136,6 +136,8 @@ import type {
   StaffRoles,
   StarterKitAction,
   StarterKitFilter,
+  StarterKitPick,
+  StarterKitReports,
   StarterKitSettings,
   StarterKitSettingsInput,
   StarterKitsPage,
@@ -533,6 +535,18 @@ export function actOnStarterKit(
   action: StarterKitAction,
 ): Promise<AdminStarterKit | { id: string; removed: true }> {
   return postJson<AdminStarterKit | { id: string; removed: true }>(`${BASE}/starter-kits/${id}/action`, { action })
+}
+
+export function fetchStarterKitReports(id: string): Promise<StarterKitReports> {
+  return getJson<StarterKitReports>(`${BASE}/starter-kits/${id}/reports`)
+}
+
+export function closeStarterKitReports(id: string): Promise<AdminStarterKit> {
+  return postJson<AdminStarterKit>(`${BASE}/starter-kits/${id}/reports/close`, {})
+}
+
+export function updateStarterKitPicks(ids: string[]): Promise<{ picks: StarterKitPick[] }> {
+  return putJson<{ picks: StarterKitPick[] }>(`${BASE}/starter-kits/picks`, { ids })
 }
 
 export function updateStarterKitSettings(input: StarterKitSettingsInput): Promise<StarterKitSettings> {

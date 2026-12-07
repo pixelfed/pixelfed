@@ -13,6 +13,7 @@ import {
   actOnStarterKit,
   browseRemoteEmoji,
   clearGroupImages,
+  closeStarterKitReports,
   copyGroupImages,
   copyEmoji,
   deleteEmoji,
@@ -21,6 +22,7 @@ import {
   fetchHashtags,
   fetchPost,
   fetchPosts,
+  fetchStarterKitReports,
   fetchStarterKits,
   fetchStories,
   importRemoteEmoji,
@@ -30,6 +32,7 @@ import {
   updateEmojiSettings,
   updateGroupSettings,
   updateHashtag,
+  updateStarterKitPicks,
   updateStarterKitSettings,
   updateStorySettings,
   uploadEmoji,
@@ -360,6 +363,49 @@ export function useStarterKitAction() {
         }
         return { ...data, data: data.data.map((item) => (item.id === result.id ? result : item)) }
       })
+      void queryClient.invalidateQueries({ queryKey: keys.adminStarterKits() })
+    },
+  })
+}
+
+export function useStarterKitReports(id: MaybeRefOrGetter<string | null>) {
+  return useQuery({
+    queryKey: computed(() => keys.adminStarterKitReports(toValue(id) ?? '')),
+    queryFn: () => fetchStarterKitReports(toValue(id) ?? ''),
+    enabled: computed(() => !!toValue(id)),
+    staleTime: 0,
+  })
+}
+
+export function useCloseStarterKitReports() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => closeStarterKitReports(id),
+    onSuccess: (kit) => {
+      queryClient.setQueriesData<StarterKitsPage>({ queryKey: [...keys.adminStarterKits(), 'list'] }, (data) =>
+        data ? { ...data, data: data.data.map((item) => (item.id === kit.id ? kit : item)) } : data,
+      )
+      void queryClient.invalidateQueries({ queryKey: keys.adminStarterKits() })
+    },
+  })
+}
+
+export function useStarterKitPicks() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (ids: string[]) => updateStarterKitPicks(ids),
+    onSuccess: ({ picks }) => {
+      queryClient.setQueriesData<StarterKitsPage>({ queryKey: [...keys.adminStarterKits(), 'list'] }, (data) =>
+        data
+          ? {
+              ...data,
+              picks,
+              data: data.data.map((item) => ({ ...item, picked: picks.some((pick) => pick.id === item.id) })),
+            }
+          : data,
+      )
       void queryClient.invalidateQueries({ queryKey: keys.adminStarterKits() })
     },
   })

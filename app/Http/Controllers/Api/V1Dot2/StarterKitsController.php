@@ -17,12 +17,15 @@ use App\Services\RelationshipService;
 use App\Services\RemoteActorRefresher;
 use App\Services\StarterKitConsentService;
 use App\Services\StarterKitFollowService;
+use App\Services\StarterKitPickService;
+use App\Services\StarterKitReportService;
 use App\Services\StarterKitService;
 use App\Services\UserRoleService;
 use App\Services\WebfingerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class StarterKitsController extends Controller
 {
@@ -89,34 +92,7 @@ class StarterKitsController extends Controller
 
         $kits = $query->orderByDesc('id')->limit(max(StarterKitService::maxPerAccount(), 40))->get();
 
-        $data = $kits->map(function (StarterKit $kit) use ($viewerId) {
-            $items = StarterKitService::visibleItems($kit, $viewerId);
-            $faces = $items->take(5)->map(fn (StarterKitItem $item) => AccountService::get($item->profile_id, true))
-                ->filter()
-                ->map(fn (array $a) => ['id' => (string) $a['id'], 'acct' => $a['acct'] ?? null, 'avatar' => $a['avatar'] ?? null])
-                ->values()
-                ->all();
-            $covers = [];
-
-            foreach ($items as $item) {
-                $preview = StarterKitService::previews((int) $item->profile_id)[0] ?? null;
-
-                if ($preview) {
-                    $covers[] = $preview;
-                }
-
-                if (count($covers) >= 3) {
-                    break;
-                }
-            }
-
-            return [
-                ...StarterKitService::toMastodon($kit, $viewerId, $items),
-                ...StarterKitService::staffState($kit),
-                'faces' => $faces,
-                'covers' => $covers,
-            ];
-        })->values()->all();
+        $data = $kits->map(fn (StarterKit $kit) => StarterKitService::summary($kit, $viewerId))->values()->all();
 
         $self = $viewerId === (int) $owner->id;
         $note = $self ? StarterKitService::createBlock($viewer) : null;
@@ -239,6 +215,64 @@ class StarterKitsController extends Controller
             'limit_reached' => $limitReached,
             'relationships' => $this->relationships((int) $user->profile_id, [...$followed, ...$requested]),
         ]);
+    }
+
+    public function report(Request $request, $id): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'write');
+        $this->validate($request, [
+            'type' => ['required', 'string', Rule::in(StarterKitReportService::TYPES)],
+            'note' => 'sometimes|nullable|string|max:'.StarterKitReportService::NOTE_LIMIT,
+        ]);
+
+        $kit = StarterKitService::find($id);
+        abort_unless($kit && StarterKitService::canView($kit, (int) $user->profile_id), 404, 'Record not found');
+
+        StarterKitReportService::store($kit, $user->profile, (string) $request->input('type'), $request->input('note'));
+
+        return response()->json(['reported' => true]);
+    }
+
+    public function welcome(Request $request): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'read');
+        $viewerId = (int) $user->profile_id;
+
+        $data = StarterKitPickService::kits()
+            ->filter(fn (StarterKit $kit) => StarterKitService::canView($kit, $viewerId))
+            ->map(function (StarterKit $kit) use ($viewerId) {
+                $remaining = StarterKitItem::query()
+                    ->where('starter_kit_id', $kit->id)
+                    ->where('state', StarterKitItem::STATE_ACCEPTED)
+                    ->pluck('profile_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->reject(fn (int $id) => $id === $viewerId
+                        || FollowerService::follows((string) $viewerId, (string) $id)
+                        || StarterKitFollowService::requested($viewerId, $id))
+                    ->count();
+
+                return [
+                    ...StarterKitService::summary($kit, $viewerId),
+                    'account' => AccountService::get($kit->profile_id, true),
+                    'follow_all_count' => $remaining,
+                ];
+            })
+            ->values()
+            ->all();
+
+        return response()->json([
+            'data' => $data,
+            'show' => StarterKitPickService::shouldWelcome($user),
+        ]);
+    }
+
+    public function welcomeSeen(Request $request): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'write');
+
+        StarterKitPickService::markSeen((int) $user->id);
+
+        return response()->json(['seen' => true]);
     }
 
     public function followed(Request $request, $id): JsonResponse

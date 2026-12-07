@@ -12,6 +12,7 @@ import KitFollowAllButton from '@/components/KitFollowAllButton.vue'
 import KitMemberCard from '@/components/KitMemberCard.vue'
 import KitMemberRow from '@/components/KitMemberRow.vue'
 import KitPhotoStrip from '@/components/KitPhotoStrip.vue'
+import KitReportModal from '@/components/KitReportModal.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import StarterKitEditor from '@/components/StarterKitEditor.vue'
 import { useDocumentTitle } from '@/composables/useDocumentTitle'
@@ -61,6 +62,7 @@ const revealed = ref(false)
 const editing = ref(false)
 const confirmDelete = ref(false)
 const confirmLeave = ref(false)
+const reporting = ref(false)
 const busyCount = ref(0)
 
 const photosHidden = computed(() => !!data.value?.sensitive && !isOwner.value && !revealed.value)
@@ -303,7 +305,7 @@ const shareRound =
       </button>
       <span class="text-small font-semibold text-mute">Starter kit</span>
       <span class="flex-1" />
-      <DropdownMenu v-if="isOwner || mine" label="Starter kit options">
+      <DropdownMenu v-if="isOwner || mine || me" label="Starter kit options">
         <template #trigger="{ toggle, expanded }">
           <button
             type="button"
@@ -321,9 +323,12 @@ const shareRound =
           <DropdownItem icon="create-outline" @select="editing = true">Edit</DropdownItem>
           <DropdownItem icon="trash-outline" tone="danger" @select="askDelete">Delete</DropdownItem>
         </template>
-        <DropdownItem v-else icon="remove-circle-outline" tone="danger" @select="askLeave">
-          Remove me from it
-        </DropdownItem>
+        <template v-else>
+          <DropdownItem v-if="mine" icon="remove-circle-outline" tone="danger" @select="askLeave">
+            Remove me from it
+          </DropdownItem>
+          <DropdownItem icon="flag-outline" @select="reporting = true">Report</DropdownItem>
+        </template>
       </DropdownMenu>
     </div>
 
@@ -544,6 +549,16 @@ const shareRound =
       </ul>
     </section>
   </div>
+
+  <KitReportModal
+    v-if="reporting && data"
+    :kit-id="data.id"
+    :name="data.name"
+    :owner="data.account.acct"
+    :count="accepted.length"
+    :faces="faces"
+    @close="reporting = false"
+  />
 
   <StarterKitEditor
     v-if="editing && data"

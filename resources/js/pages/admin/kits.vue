@@ -7,6 +7,8 @@ import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import IconButton from '@/components/IconButton.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import StarterKitPicksPanel from '@/components/admin/StarterKitPicksPanel.vue'
+import StarterKitReportsPanel from '@/components/admin/StarterKitReportsPanel.vue'
 import StarterKitSettingsPanel from '@/components/admin/StarterKitSettingsPanel.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { useStarterKitAction, useStarterKits } from '@/composables/useAdminContent'
@@ -19,8 +21,10 @@ import { formatCount, pluralize } from '@/utils/format'
 
 const FILTERS: { key: StarterKitFilter; label: string }[] = [
   { key: 'all', label: 'All' },
+  { key: 'picked', label: 'Shown to new people' },
   { key: 'sensitive', label: 'Sensitive' },
   { key: 'hidden', label: 'Hidden' },
+  { key: 'reported', label: 'Reported' },
 ]
 
 const TONES = [
@@ -50,6 +54,7 @@ const act = useStarterKitAction()
 const search = ref(q.value)
 const notice = ref('')
 const removing = ref<AdminStarterKit | null>(null)
+const reportsFor = ref<AdminStarterKit | null>(null)
 const removeError = ref('')
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
@@ -58,6 +63,8 @@ const rows = computed(() => list.data.value?.data ?? [])
 const stats = computed(() => list.data.value?.stats ?? null)
 const settings = computed(() => list.data.value?.settings ?? null)
 const meta = computed(() => list.data.value?.meta ?? null)
+const picks = computed(() => list.data.value?.picks ?? [])
+const pickable = (kit: AdminStarterKit) => !kit.hidden && !kit.sensitive && kit.discoverable && kit.people > 0
 
 const languages = (() => {
   try {
@@ -134,6 +141,9 @@ function status(kit: AdminStarterKit): { label: string; dot: string } {
   if (kit.hidden) {
     return { label: 'Hidden', dot: 'bg-ink' }
   }
+  if (kit.picked) {
+    return { label: 'Shown to new people', dot: 'bg-accent' }
+  }
   if (kit.sensitive) {
     return { label: kit.sensitive_by_staff ? 'Marked sensitive' : 'Sensitive', dot: 'bg-mute' }
   }
@@ -154,12 +164,15 @@ function run(kit: AdminStarterKit, action: StarterKitAction) {
     sensitive: `${kit.name} is marked sensitive, and its owner was told.`,
     unsensitive: `${kit.name} is no longer marked sensitive.`,
     remove: `${kit.name} was removed, and its owner was told.`,
+    pick: `${kit.name} is shown to new people now, and its owner was told.`,
+    unpick: `${kit.name} is no longer shown to new people.`,
   }[action]
   act.mutate(
     { id: kit.id, action },
     {
       onSuccess: () => {
         removing.value = null
+        reportsFor.value = null
         showNotice(copy)
       },
       onError: (error) => {
@@ -226,23 +239,25 @@ onBeforeUnmount(() => {
           </span>
           <span class="text-small" :class="tile.dark ? 'opacity-75' : 'text-ink-soft'">{{ tile.hint }}</span>
         </section>
-        <section aria-label="Hidden kits" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Hidden kits</span>
+        <section aria-label="Reported kits" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
+          <span class="text-small font-semibold text-mute">Reported kits</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
-            {{ compactNumber(stats.hidden) }}
+            {{ compactNumber(stats.reported) }}
           </span>
           <button
-            v-if="stats.hidden && filter !== 'hidden'"
+            v-if="stats.reported && filter !== 'reported'"
             type="button"
             :class="textButton"
             class="mt-auto self-start"
-            @click="setQuery({ filter: 'hidden', q: null, page: null })"
+            @click="setQuery({ filter: 'reported', q: null, page: null })"
           >
-            Show them
+            {{ pluralize(stats.open_reports, 'open report', 'open reports') }}
           </button>
-          <span v-else class="text-small text-ink-soft">Only their owners can see them</span>
+          <span v-else class="text-small text-ink-soft">
+            {{ stats.reported ? pluralize(stats.open_reports, 'open report', 'open reports') : 'No open reports' }}
+          </span>
         </section>
       </template>
       <template v-else>
@@ -336,6 +351,17 @@ onBeforeUnmount(() => {
                         </RouterLink>
                         <span v-else>@{{ kit.owner?.acct ?? 'unknown' }}</span>
                         <template v-for="part in details(kit)" :key="part">· {{ part }}</template>
+                        <template v-if="kit.reports">
+                          ·
+                          <button
+                            type="button"
+                            class="font-semibold text-like hover:underline"
+                            data-admin-kit-reports
+                            @click="reportsFor = kit"
+                          >
+                            {{ pluralize(kit.reports, 'report', 'reports') }}
+                          </button>
+                        </template>
                       </span>
                     </span>
                   </span>
@@ -361,6 +387,20 @@ onBeforeUnmount(() => {
                       />
                     </template>
                     <DropdownItem :to="{ name: 'starterKit', params: { id: kit.id } }">Open kit</DropdownItem>
+                    <DropdownItem v-if="kit.reports" @select="reportsFor = kit">
+                      See {{ pluralize(kit.reports, 'report', 'reports') }}
+                    </DropdownItem>
+                    <DropdownItem v-if="kit.picked" @select="run(kit, 'unpick')"
+                      >Stop showing to new people</DropdownItem
+                    >
+                    <DropdownItem
+                      v-else-if="pickable(kit)"
+                      :disabled="picks.length >= 5"
+                      :sub="picks.length >= 5 ? 'Up to 5 kits. Remove one first.' : undefined"
+                      @select="run(kit, 'pick')"
+                    >
+                      Show to new people
+                    </DropdownItem>
                     <DropdownItem v-if="kit.hidden" @select="run(kit, 'show')">Show it again</DropdownItem>
                     <DropdownItem v-else @select="run(kit, 'hide')">Hide it</DropdownItem>
                     <DropdownItem v-if="kit.sensitive_by_staff" @select="run(kit, 'unsensitive')">
@@ -407,9 +447,21 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <StarterKitSettingsPanel v-if="settings" :settings="settings" />
-      <div v-else class="h-[340px] rounded-[28px] bg-tile" aria-busy="true" />
+      <div class="flex flex-col gap-4">
+        <StarterKitSettingsPanel v-if="settings" :settings="settings" />
+        <div v-else class="h-[340px] rounded-[28px] bg-tile" aria-busy="true" />
+        <StarterKitPicksPanel v-if="list.data.value" :picks="picks" />
+      </div>
     </div>
+
+    <StarterKitReportsPanel
+      v-if="reportsFor && !removing"
+      :kit="reportsFor"
+      :pending="act.isPending.value"
+      @act="(action) => reportsFor && run(reportsFor, action)"
+      @remove="((removeError = ''), (removing = reportsFor))"
+      @close="reportsFor = null"
+    />
 
     <ConfirmModal
       v-if="removing"

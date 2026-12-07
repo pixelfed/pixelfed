@@ -1,0 +1,82 @@
+<script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
+import { onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { fetchWelcomeKits, markWelcomeSeen } from '@/api/starterKits'
+import WelcomeKitCard from '@/components/WelcomeKitCard.vue'
+import { useSession } from '@/composables/useSession'
+import { appConfig } from '@/lib/config'
+
+const router = useRouter()
+const { user } = useSession()
+
+const query = useQuery({
+  queryKey: ['welcome-kits'],
+  queryFn: fetchWelcomeKits,
+  staleTime: Infinity,
+  retry: false,
+})
+
+function finish() {
+  router.replace({ name: 'home' })
+}
+
+onMounted(() => {
+  markWelcomeSeen().catch(() => {})
+})
+
+watch(
+  () => [query.data.value, query.isError.value] as const,
+  ([data, error]) => {
+    if (error || (data && data.data.length === 0)) {
+      finish()
+    }
+  },
+  { immediate: true },
+)
+</script>
+
+<template>
+  <main class="flex min-h-dvh justify-center bg-bg px-4 pt-10 pb-28 sm:pt-14" data-welcome>
+    <div class="flex w-full max-w-[560px] flex-col gap-6">
+      <header class="flex flex-col gap-2 sm:items-center sm:text-center">
+        <span class="text-small font-semibold text-mute">
+          Welcome to {{ appConfig.domain }}<template v-if="user">, {{ user.username }}</template>
+        </span>
+        <h1 class="font-display text-[30px] leading-[1.06] font-bold tracking-[-0.035em] sm:text-[38px]">
+          Find people to follow
+        </h1>
+        <p class="text-[15px] text-ink-soft">Starter kits picked by the {{ appConfig.domain }} team</p>
+      </header>
+
+      <div v-if="query.isPending.value" class="flex flex-col gap-3" aria-busy="true" aria-label="Loading starter kits">
+        <div v-for="index in 2" :key="index" class="flex flex-col gap-3 rounded-[22px] bg-tile p-3.5">
+          <span class="aspect-[3.2/1] rounded-[14px] bg-screen" />
+          <span class="h-4 w-1/2 rounded-full bg-screen" />
+        </div>
+      </div>
+
+      <div v-else-if="query.data.value" class="flex flex-col gap-3">
+        <WelcomeKitCard v-for="kit in query.data.value.data" :key="kit.id" :kit="kit" />
+      </div>
+    </div>
+
+    <div
+      class="fixed inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-bg from-60% to-transparent px-4 pt-8 pb-6"
+    >
+      <div class="flex w-full max-w-[560px] flex-col items-center gap-2.5">
+        <button
+          type="button"
+          class="h-12 w-full rounded-full bg-ink text-[15px] font-semibold text-bg"
+          data-welcome-continue
+          @click="finish"
+        >
+          Continue to your feed
+        </button>
+        <button type="button" class="min-h-touch px-3 text-small font-semibold text-mute" @click="finish">
+          Skip for now
+        </button>
+      </div>
+    </div>
+  </main>
+</template>

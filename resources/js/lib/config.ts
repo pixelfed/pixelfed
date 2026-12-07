@@ -6,6 +6,7 @@ export const appConfig = {
   domain: el?.dataset.domain || window.location.host,
   guest: el?.dataset.guest === '1',
   landing: el?.dataset.landing || 'gallery',
+  welcome: el?.dataset.welcome === '1',
 }
 
 export function pageTitle(title?: string | null): string {

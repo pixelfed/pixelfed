@@ -366,7 +366,7 @@ export interface Notification {
 }
 
 export interface NotificationStarterKitStaff {
-  action: 'hidden' | 'sensitive' | 'removed'
+  action: 'hidden' | 'sensitive' | 'removed' | 'picked'
   id: string | null
   name: string
   url: string | null

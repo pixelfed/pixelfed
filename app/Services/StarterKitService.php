@@ -495,6 +495,39 @@ class StarterKitService
     /**
      * @return SupportCollection<int, StarterKitItem>
      */
+    /**
+     * @return array<string, mixed>
+     */
+    public static function summary(StarterKit $kit, ?int $viewerId): array
+    {
+        $items = self::visibleItems($kit, $viewerId);
+        $faces = $items->take(5)->map(fn (StarterKitItem $item) => AccountService::get($item->profile_id, true))
+            ->filter()
+            ->map(fn (array $a) => ['id' => (string) $a['id'], 'acct' => $a['acct'] ?? null, 'avatar' => $a['avatar'] ?? null])
+            ->values()
+            ->all();
+        $covers = [];
+
+        foreach ($items as $item) {
+            $preview = self::previews((int) $item->profile_id)[0] ?? null;
+
+            if ($preview) {
+                $covers[] = $preview;
+            }
+
+            if (count($covers) >= 3) {
+                break;
+            }
+        }
+
+        return [
+            ...self::toMastodon($kit, $viewerId, $items),
+            ...self::staffState($kit),
+            'faces' => $faces,
+            'covers' => $covers,
+        ];
+    }
+
     public static function visibleItems(StarterKit $kit, ?int $viewerId): SupportCollection
     {
         $owner = $viewerId !== null && $viewerId === (int) $kit->profile_id;

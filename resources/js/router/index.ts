@@ -720,6 +720,12 @@ const routes: RouteRecordRaw[] = [
     meta: { guestOnly: true, title: 'Sign in with Mastodon' },
   },
   {
+    path: '/i/welcome',
+    name: 'welcome',
+    component: () => import('@/pages/welcome.vue'),
+    meta: { requiresAuth: true, title: 'Find people to follow' },
+  },
+  {
     path: '/i/intent/follow',
     name: 'followIntent',
     component: () => import('@/pages/intent/follow.vue'),
@@ -740,12 +746,21 @@ export const router = createRouter({
   },
 })
 
+let welcomePending = appConfig.welcome
+
 router.beforeEach(async (to) => {
   const user = await queryClient.ensureQueryData({ ...sessionQuery, revalidateIfStale: true }).catch(() => null)
 
   if (to.meta.requiresAuth && !user) {
     redirectToLogin(to.fullPath)
     return false
+  }
+
+  if (welcomePending && (to.name === 'home' || to.name === 'welcome')) {
+    welcomePending = false
+    if (user && to.name === 'home') {
+      return { name: 'welcome' }
+    }
   }
 
   if (to.meta.guestOnly && user) {

@@ -259,6 +259,7 @@ return [
         'create_mode' => env('PF_STARTER_KITS_CREATE_MODE', 'everyone'),
         'max_items' => (int) env('PF_STARTER_KIT_MAX_ITEMS', 25),
         'max_per_account' => (int) env('PF_STARTER_KIT_MAX_PER_ACCOUNT', 10),
+        'picks' => env('PF_STARTER_KITS_PICKS', ''),
     ],
 
     'discover' => [

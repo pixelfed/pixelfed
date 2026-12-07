@@ -54,6 +54,11 @@ const staffText = computed(() => {
       ? `was marked sensitive by ${team}.`
       : `was marked sensitive by ${team}. The mark has since been removed.`
   }
+  if (value.action === 'picked') {
+    return value.current
+      ? `was picked by ${team} to show to new people when they sign up.`
+      : `was picked by ${team} to show to new people. It is no longer shown.`
+  }
   return `was removed by ${team}.`
 })
 
@@ -161,7 +166,10 @@ const parts = computed<Part[]>(() => {
       class="flex shrink-0 items-center justify-center rounded-full bg-tile text-ink-soft"
       :class="variant === 'dock' ? 'size-[52px]' : 'size-11'"
     >
-      <AppIcon name="shield-checkmark-outline" :size="variant === 'dock' ? 24 : 22" />
+      <AppIcon
+        :name="staff.action === 'picked' ? 'sparkles-outline' : 'shield-checkmark-outline'"
+        :size="variant === 'dock' ? 24 : 22"
+      />
     </span>
     <RouterLink v-else :to="profile(first.acct)" :aria-label="first.acct">
       <AvatarPair :accounts="entry.accounts" :size="variant === 'dock' ? 52 : 44" />

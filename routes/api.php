@@ -512,10 +512,13 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('accounts/{id}/starter-kits', [StarterKitsV1Dot2Controller::class, 'accountKits'])->whereNumber('id');
         Route::get('starter-kits/people', [StarterKitsV1Dot2Controller::class, 'people'])->middleware($middleware);
         Route::get('starter-kits/suggested', [StarterKitsV1Dot2Controller::class, 'suggested'])->middleware($middleware);
+        Route::get('starter-kits/welcome', [StarterKitsV1Dot2Controller::class, 'welcome'])->middleware($middleware);
+        Route::post('starter-kits/welcome/seen', [StarterKitsV1Dot2Controller::class, 'welcomeSeen'])->middleware($middleware);
         Route::get('starter-kits/{id}', [StarterKitsV1Dot2Controller::class, 'show'])->whereNumber('id');
         Route::post('starter-kits/{id}/follow-all', [StarterKitsV1Dot2Controller::class, 'followAll'])->middleware($middleware)->whereNumber('id');
         Route::post('starter-kits/{id}/unfollow', [StarterKitsV1Dot2Controller::class, 'unfollow'])->middleware($middleware)->whereNumber('id');
         Route::post('starter-kits/{id}/followed', [StarterKitsV1Dot2Controller::class, 'followed'])->middleware($middleware)->whereNumber('id');
+        Route::post('starter-kits/{id}/report', [StarterKitsV1Dot2Controller::class, 'report'])->middleware($middleware)->whereNumber('id');
 
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('/', [DiscoverV1Dot2Controller::class, 'index']);
@@ -637,6 +640,9 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('starter-kits', [AdminStarterKitsV1Dot2Controller::class, 'index']);
             Route::put('starter-kits/settings', [AdminStarterKitsV1Dot2Controller::class, 'updateSettings']);
             Route::post('starter-kits/{id}/action', [AdminStarterKitsV1Dot2Controller::class, 'action'])->whereNumber('id');
+            Route::put('starter-kits/picks', [AdminStarterKitsV1Dot2Controller::class, 'updatePicks']);
+            Route::get('starter-kits/{id}/reports', [AdminStarterKitsV1Dot2Controller::class, 'reports'])->whereNumber('id');
+            Route::post('starter-kits/{id}/reports/close', [AdminStarterKitsV1Dot2Controller::class, 'closeReports'])->whereNumber('id');
             Route::get('servers', [AdminServersV1Dot2Controller::class, 'index']);
             Route::post('servers', [AdminServersV1Dot2Controller::class, 'store']);
             Route::get('servers/export', [AdminServersV1Dot2Controller::class, 'export']);

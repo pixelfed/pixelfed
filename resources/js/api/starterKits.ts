@@ -1,5 +1,6 @@
 import { deleteJson, getJson, postJson, putJson } from '@/lib/http'
 import type {
+  Account,
   ProfileKitStyle,
   Relationship,
   StarterKit,
@@ -77,6 +78,36 @@ export async function fetchKitSuggestions(kitId: string | null): Promise<Starter
 
 export function followAllInKit(id: string): Promise<FollowAllResult> {
   return postJson<FollowAllResult>(`${V12}/${id}/follow-all`, {})
+}
+
+export type KitReportType = 'spam' | 'sensitive' | 'abusive' | 'scam' | 'impersonation' | 'other'
+
+export const KIT_REPORT_TYPES: { value: KitReportType; label: string }[] = [
+  { value: 'spam', label: 'Spam' },
+  { value: 'sensitive', label: 'Sensitive content that is not marked' },
+  { value: 'abusive', label: 'Abusive or harmful' },
+  { value: 'scam', label: 'Scam or fraud' },
+  { value: 'impersonation', label: 'Impersonation' },
+  { value: 'other', label: 'Something else' },
+]
+
+export const KIT_REPORT_NOTE_LIMIT = 500
+
+export function reportStarterKit(id: string, type: KitReportType, note: string): Promise<{ reported: boolean }> {
+  return postJson<{ reported: boolean }>(`${V12}/${id}/report`, { type, ...(note ? { note } : {}) })
+}
+
+export interface WelcomeKit extends StarterKitSummary {
+  account: Account | null
+  follow_all_count: number
+}
+
+export function fetchWelcomeKits(): Promise<{ data: WelcomeKit[]; show: boolean }> {
+  return getJson<{ data: WelcomeKit[]; show: boolean }>(`${V12}/welcome`)
+}
+
+export function markWelcomeSeen(): Promise<{ seen: boolean }> {
+  return postJson<{ seen: boolean }>(`${V12}/welcome/seen`, {})
 }
 
 export function noteKitFollow(id: string, accountId: string): Promise<{ counted: boolean }> {

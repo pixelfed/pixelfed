@@ -1024,9 +1024,9 @@ export interface GroupsPage {
   settings: GroupSettings
 }
 
-export type StarterKitFilter = 'all' | 'sensitive' | 'hidden'
+export type StarterKitFilter = 'all' | 'picked' | 'sensitive' | 'hidden' | 'reported'
 
-export type StarterKitAction = 'hide' | 'show' | 'sensitive' | 'unsensitive' | 'remove'
+export type StarterKitAction = 'hide' | 'show' | 'sensitive' | 'unsensitive' | 'remove' | 'pick' | 'unpick'
 
 export type StarterKitCreateMode = 'everyone' | 'established' | 'staff' | 'nobody'
 
@@ -1040,6 +1040,8 @@ export interface AdminStarterKit {
   people: number
   declined: number
   follows: number
+  reports: number
+  picked: boolean
   sensitive: boolean
   sensitive_by_staff: boolean
   hidden: boolean
@@ -1062,8 +1064,32 @@ export type StarterKitSettingsInput = Pick<
   'enabled' | 'create_mode' | 'max_per_account' | 'max_items'
 >
 
+export interface StarterKitPick {
+  id: string
+  name: string
+  owner: string | null
+  people: number
+  blocked: string | null
+}
+
+export interface StarterKitReportEntry {
+  id: string
+  type: string
+  label: string
+  note: string | null
+  created_at: string | null
+  reporter: { id: string; acct: string | null; avatar: string | null; user_id: string | null } | null
+}
+
+export interface StarterKitReports {
+  kit: AdminStarterKit
+  reasons: { type: string; label: string; count: number }[]
+  reports: StarterKitReportEntry[]
+}
+
 export interface StarterKitsPage {
   data: AdminStarterKit[]
+  picks: StarterKitPick[]
   meta: AdminPageMeta
   stats: {
     total: number
@@ -1074,6 +1100,8 @@ export interface StarterKitsPage {
     follows_week: number
     hidden: number
     sensitive: number
+    reported: number
+    open_reports: number
   }
   settings: StarterKitSettings
 }

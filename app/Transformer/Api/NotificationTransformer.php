@@ -174,6 +174,7 @@ class NotificationTransformer extends Fractal\TransformerAbstract
             'starter_kit:hidden' => 'starter_kit_staff',
             'starter_kit:sensitive' => 'starter_kit_staff',
             'starter_kit:removed' => 'starter_kit_staff',
+            'starter_kit:picked' => 'starter_kit_staff',
         ];
 
         if (! isset($verbs[$verb])) {
