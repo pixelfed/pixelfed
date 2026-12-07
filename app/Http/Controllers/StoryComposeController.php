@@ -512,7 +512,10 @@ class StoryComposeController extends Controller
                 'story_username' => $story->profile->username,
                 'story_actor_username' => $request->user()->username,
                 'story_id' => $story->id,
+                'story_profile_id' => (string) $story->profile_id,
                 'story_media_url' => $mediaUrl,
+                'story_type' => $story->type,
+                'story_expires_at' => $story->expires_at?->toAtomString(),
                 'reaction' => $text,
             ],
             $status->id
@@ -577,7 +580,10 @@ class StoryComposeController extends Controller
                 'story_username' => $story->profile->username,
                 'story_actor_username' => $request->user()->username,
                 'story_id' => $story->id,
+                'story_profile_id' => (string) $story->profile_id,
                 'story_media_url' => $mediaUrl,
+                'story_type' => $story->type,
+                'story_expires_at' => $story->expires_at?->toAtomString(),
                 'caption' => $text,
             ],
             $status->id

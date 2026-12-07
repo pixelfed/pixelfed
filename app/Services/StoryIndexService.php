@@ -174,6 +174,7 @@ class StoryIndexService
         $createdIso = $createdAt->toIso8601String();
         $type = $story->type;
         $path = $story->path;
+        $canReply = $story->can_reply ? '1' : '0';
 
         // The author key must live as long as the LONGEST-lived active story,
         // not whichever story is indexed last. rebuildIndex() reindexes an
@@ -199,7 +200,8 @@ class StoryIndexService
             $viewCount,
             $createdIso,
             $type,
-            $path
+            $path,
+            $canReply
         ) {
             $keyStory = $this->storyKey($sid);
             $keyAuth = $this->authorKey($author);
@@ -212,6 +214,7 @@ class StoryIndexService
             $pipe->hset($keyStory, 'overlays', $overlays);
             $pipe->hset($keyStory, 'created_at', $createdIso);
             $pipe->hset($keyStory, 'view_count', (string) $viewCount);
+            $pipe->hset($keyStory, 'can_reply', $canReply);
             $pipe->expire($keyStory, (int) $ttl);
 
             if (config('database.redis.client') === 'predis') {
@@ -582,6 +585,7 @@ class StoryIndexService
                     'overlays' => json_decode($h['overlays'] ?? '[]', true) ?: [],
                     'duration' => $durationMs,
                     'viewed' => $viewed,
+                    'can_reply' => ! $isAuthor && ($h['can_reply'] ?? '1') !== '0' && StoryService::repliesEnabled(),
                     'created_at' => $h['created_at'],
                     ...($isAuthor ? ['view_count' => (int) ($h['view_count'] ?? 0)] : []),
                 ];
@@ -675,6 +679,7 @@ class StoryIndexService
                     'overlays' => json_decode($story->story ?? '{}', true)['overlays'] ?? [],
                     'duration' => $durationMs,
                     'viewed' => false,
+                    'can_reply' => ! $isAuthor && (bool) $story->can_reply && StoryService::repliesEnabled(),
                     'created_at' => $story->created_at,
                     ...($isAuthor ? ['view_count' => (int) ($story->view_count ?? 0)] : []),
                 ];

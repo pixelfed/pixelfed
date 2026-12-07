@@ -485,6 +485,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('publish', [StoryApiV1Controller::class, 'publishNext'])->middleware($middleware);
             Route::get('carousel', [StoryApiV1Controller::class, 'carouselNext'])->middleware($middleware);
             Route::get('mention-autocomplete', [StoryApiV1Controller::class, 'mentionAutocomplete'])->middleware($middleware);
+            Route::post('{id}/reply', [StoryApiV1Controller::class, 'reply'])->whereNumber('id')->middleware($middleware);
         });
 
         Route::prefix('collections')->group(function () use ($middleware) {

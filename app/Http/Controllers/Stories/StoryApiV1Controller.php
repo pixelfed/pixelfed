@@ -8,6 +8,7 @@ use App\Jobs\StoryPipeline\StoryDelete;
 use App\Jobs\StoryPipeline\StoryFanout;
 use App\Jobs\StoryPipeline\StoryReplyDeliver;
 use App\Jobs\StoryPipeline\StoryViewDeliver;
+use App\Models\DmMessage;
 use App\Models\Follower;
 use App\Models\Status;
 use App\Models\Story;
@@ -414,6 +415,8 @@ class StoryApiV1Controller extends Controller
                     ->dimensions(Rule::dimensions()->width(1080)->height(1920)),
             ],
             'overlays' => 'nullable|array|min:0|max:4',
+            'can_reply' => 'sometimes|boolean',
+            'can_react' => 'sometimes|boolean',
             'overlays.*.absoluteScale' => 'numeric|min:0.1|max:5',
             'overlays.*.absoluteX' => 'numeric',
             'overlays.*.absoluteY' => 'numeric',
@@ -547,8 +550,8 @@ class StoryApiV1Controller extends Controller
             $story->expires_at = now()->addDay();
             $story->active = true;
             $story->story = ['overlays' => $filteredOverlays];
-            $story->can_reply = false;
-            $story->can_react = false;
+            $story->can_reply = $request->boolean('can_reply', true);
+            $story->can_react = $request->boolean('can_react', true);
             $story->save();
 
             StoryService::delLatest($story->profile_id);
@@ -682,17 +685,48 @@ class StoryApiV1Controller extends Controller
             'sid' => 'required',
             'caption' => 'required|string',
         ]);
-        $pid = $request->user()->profile_id;
-        $text = strip_tags($request->input('caption'));
 
-        $story = Story::whereActive(true)->findOrFail($request->input('sid'));
-        abort_if(now()->gt($story->expires_at), 404);
+        $this->sendReply($request, $request->input('sid'), strip_tags($request->input('caption')));
+
+        return [
+            'code' => 200,
+            'msg' => 'Sent!',
+        ];
+    }
+
+    public function reply(Request $request, $id): JsonResponse
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+        $this->validate($request, [
+            'text' => 'required|string|max:'.(int) config('dm.max_message_length'),
+        ]);
+
+        $text = trim(strip_tags($request->input('text')));
+        abort_if($text === '', 422, 'Write a reply first.');
+
+        $message = $this->sendReply($request, $id, $text);
+
+        return response()->json([
+            'id' => (string) $message->id,
+            'conversation_id' => (string) $message->conversation_id,
+        ]);
+    }
+
+    protected function sendReply(Request $request, $storyId, string $text): DmMessage
+    {
+        $user = $request->user();
+        $pid = $user->profile_id;
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
+
+        $story = Story::whereActive(true)->find($storyId);
+        abort_if(! $story || now()->gt($story->expires_at), 404, 'This story has expired.');
+        abort_if((int) $story->profile_id === (int) $pid, 422, 'You cannot reply to your own story.');
 
         $following = Follower::whereProfileId($pid)->whereFollowingId($story->profile_id)->exists();
-        abort_if(! $following, 403, 'Invalid permission');
-        abort_if(in_array($pid, $story->profile->blockedIds()->toArray()), 403); // Reject if the story author has blocked the commenter.
-        abort_if(! $story->can_reply, 422);
+        abort_if(! $following, 403, 'Only people who follow '.$story->profile->username.' can reply.');
+        abort_if(in_array($pid, $story->profile->blockedIds()->toArray()), 403, 'You cannot reply to this story.');
         abort_if(! StoryService::repliesEnabled(), 422, 'Replies to stories are turned off on this server.');
+        abort_if(! $story->can_reply, 422, $story->profile->username.' turned off replies for this story.');
 
         $status = new Status;
         $status->type = 'story:reply';
@@ -709,16 +743,19 @@ class StoryApiV1Controller extends Controller
 
         // Shows up in the conversation with the story author, who is
         // notified when they are on this server
-        app(DirectMessageService::class)->storeStoryMessage(
-            $request->user()->profile,
+        $message = app(DirectMessageService::class)->storeStoryMessage(
+            $user->profile,
             $story->profile,
-            'story:comment',
+            DmMessage::TYPE_STORY_COMMENT,
             $text,
             [
                 'story_username' => $story->profile->username,
-                'story_actor_username' => $request->user()->username,
+                'story_actor_username' => $user->username,
                 'story_id' => $story->id,
+                'story_profile_id' => (string) $story->profile_id,
                 'story_media_url' => url(Storage::url($story->path)),
+                'story_type' => $story->type,
+                'story_expires_at' => $story->expires_at?->toAtomString(),
                 'caption' => $text,
             ],
             $status->id
@@ -728,10 +765,7 @@ class StoryApiV1Controller extends Controller
             StoryReplyDeliver::dispatch($story, $status)->onQueue('story');
         }
 
-        return [
-            'code' => 200,
-            'msg' => 'Sent!',
-        ];
+        return $message;
     }
 
     protected function storeMedia($photo, $user)
