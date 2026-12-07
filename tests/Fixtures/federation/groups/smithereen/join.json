@@ -1,0 +1,7 @@
+{
+  "@context": "https://www.w3.org/ns/activitystreams",
+  "type": "Join",
+  "id": "https://smithereen.example/users/1#join{{group_id}}",
+  "actor": "https://smithereen.example/users/1",
+  "object": "{{group}}"
+}

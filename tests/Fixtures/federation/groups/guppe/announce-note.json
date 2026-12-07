@@ -1,0 +1,14 @@
+{
+  "@context": "https://www.w3.org/ns/activitystreams",
+  "type": "Announce",
+  "id": "https://guppe.example/s/7f3a9b2c-1d4e-4f5a-8b6c-9d0e1f2a3b4c",
+  "actor": "https://guppe.example/u/darkroom",
+  "object": "https://mastodon.example/users/nils/statuses/113600",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "cc": [
+    "https://guppe.example/u/darkroom/followers",
+    "https://mastodon.example/users/nils"
+  ]
+}

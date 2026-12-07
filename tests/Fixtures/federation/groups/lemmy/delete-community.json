@@ -1,0 +1,28 @@
+{
+  "@context": [
+    "https://join-lemmy.org/context.json",
+    "https://www.w3.org/ns/activitystreams"
+  ],
+  "actor": "https://lemmy.example/c/film",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "object": {
+    "id": "https://lemmy.example/activities/delete/2b8f7c6d-1e0a-4f3b-9c2d-8e7f6a5b4c3d",
+    "type": "Delete",
+    "actor": "https://lemmy.example/u/mod",
+    "object": "https://lemmy.example/c/film",
+    "to": [
+      "https://www.w3.org/ns/activitystreams#Public"
+    ],
+    "cc": [
+      "https://lemmy.example/c/film"
+    ],
+    "audience": "https://lemmy.example/c/film"
+  },
+  "cc": [
+    "https://lemmy.example/c/film/followers"
+  ],
+  "type": "Announce",
+  "id": "https://lemmy.example/activities/announce/delete/8c9d0e1f-2a3b-4c5d-6e7f-8091a2b3c4d5"
+}

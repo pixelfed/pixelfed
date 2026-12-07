@@ -1,0 +1,40 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://w3id.org/security/v1",
+    {
+      "sm": "http://smithereen.software/ns#",
+      "wall": {
+        "@id": "sm:wall",
+        "@type": "@id"
+      },
+      "accessType": "sm:accessType"
+    }
+  ],
+  "type": "Group",
+  "id": "https://smithereen.example/groups/4",
+  "preferredUsername": "club4",
+  "name": "Darkroom Club",
+  "summary": "<p>Developing, printing and chemistry talk.</p>",
+  "url": "https://smithereen.example/club4",
+  "inbox": "https://smithereen.example/groups/4/inbox",
+  "outbox": "https://smithereen.example/groups/4/outbox",
+  "followers": "https://smithereen.example/groups/4/followers",
+  "wall": "https://smithereen.example/groups/4/wall",
+  "accessType": "open",
+  "attributedTo": [
+    {
+      "type": "Person",
+      "id": "https://smithereen.example/users/1",
+      "title": "Admin"
+    }
+  ],
+  "endpoints": {
+    "sharedInbox": "https://smithereen.example/activitypub/sharedInbox"
+  },
+  "publicKey": {
+    "id": "https://smithereen.example/groups/4#main-key",
+    "owner": "https://smithereen.example/groups/4",
+    "publicKeyPem": "{{key}}"
+  }
+}

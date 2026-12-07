@@ -1,0 +1,14 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://w3id.org/security/v1"
+  ],
+  "id": "https://bonfire.example/pub/objects/01JDKQ8Z3M4N5P6Q7R8S9T0V1W",
+  "type": "Follow",
+  "actor": "https://bonfire.example/pub/actors/ana",
+  "object": "{{group}}",
+  "to": [
+    "{{group}}"
+  ],
+  "published": "2026-12-01T16:00:00.000000Z"
+}

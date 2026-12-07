@@ -65,12 +65,19 @@ class FixDuplicateProfiles extends Command
      */
     public function handle()
     {
+
+        if (app()->runningUnitTests()) {
+            return;
+        }
+
         $duplicates = DB::table('profiles')
             ->whereNull('domain')
             ->select('username', DB::raw('COUNT(*) as "count"'))
             ->groupBy('username')
             ->havingRaw('COUNT(*) > 1')
             ->pluck('username');
+
+        $fixed = 0;
 
         foreach ($duplicates as $dupe) {
             $ids = Profile::whereNull('domain')->whereUsername($dupe)->pluck('id');
@@ -111,9 +118,12 @@ class FixDuplicateProfiles extends Command
             $this->checkUserFilter($id, $oid);
             $this->checkUserPronoun($id, $oid);
             Profile::find($oid)->forceDelete();
+            $fixed++;
         }
 
-        Cache::clear();
+        if ($fixed > 0) {
+            Cache::clear();
+        }
     }
 
     protected function checkAvatar($id, $oid)

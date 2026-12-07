@@ -1,0 +1,14 @@
+{
+  "@context": "https://www.w3.org/ns/activitystreams",
+  "type": "Note",
+  "id": "https://other-smithereen.example/posts/9",
+  "attributedTo": "https://other-smithereen.example/users/7",
+  "inReplyTo": "https://smithereen.example/posts/120",
+  "to": [],
+  "cc": [
+    "https://www.w3.org/ns/activitystreams#Public",
+    "https://smithereen.example/users/1"
+  ],
+  "published": "2026-12-01T13:20:00Z",
+  "content": "<p>Saving up for the same one.</p>"
+}

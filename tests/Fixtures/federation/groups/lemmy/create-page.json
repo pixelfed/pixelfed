@@ -1,0 +1,54 @@
+{
+  "@context": [
+    "https://join-lemmy.org/context.json",
+    "https://www.w3.org/ns/activitystreams"
+  ],
+  "actor": "https://lemmy.example/u/ana",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "object": {
+    "type": "Page",
+    "id": "https://lemmy.example/post/4410",
+    "attributedTo": "https://lemmy.example/u/ana",
+    "to": [
+      "{{group}}",
+      "https://www.w3.org/ns/activitystreams#Public"
+    ],
+    "name": "Kodak is bringing back Ektachrome in 120",
+    "cc": [],
+    "content": "<p>Finally. Anyone tried the new batch yet?</p>\n",
+    "mediaType": "text/html",
+    "source": {
+      "content": "Finally. Anyone tried the new batch yet?",
+      "mediaType": "text/markdown"
+    },
+    "attachment": [
+      {
+        "href": "https://www.kodak.com/en/consumer/product/film/ektachrome-120",
+        "mediaType": "text/html; charset=utf-8",
+        "type": "Link"
+      }
+    ],
+    "sensitive": false,
+    "published": "2026-12-01T10:00:00.000000Z",
+    "language": {
+      "identifier": "en",
+      "name": "English"
+    },
+    "audience": "{{group}}",
+    "tag": [
+      {
+        "href": "https://lemmy.example/post/4410",
+        "name": "#film",
+        "type": "Hashtag"
+      }
+    ]
+  },
+  "cc": [
+    "{{group}}"
+  ],
+  "type": "Create",
+  "id": "https://lemmy.example/activities/create/0f3c0d6e-8d43-4a77-9a8c-1b1e5c2e7a10",
+  "audience": "{{group}}"
+}

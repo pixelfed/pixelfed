@@ -1,0 +1,42 @@
+{
+  "id": "https://mastodon.example/users/nils/statuses/113600",
+  "type": "Note",
+  "summary": null,
+  "inReplyTo": null,
+  "published": "2026-12-01T08:30:00Z",
+  "url": "https://mastodon.example/@nils/113600",
+  "attributedTo": "https://mastodon.example/users/nils",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "cc": [
+    "https://mastodon.example/users/nils/followers",
+    "https://guppe.example/u/darkroom"
+  ],
+  "sensitive": false,
+  "atomUri": "https://mastodon.example/users/nils/statuses/113600",
+  "inReplyToAtomUri": null,
+  "conversation": "tag:mastodon.example,2026-12-01:objectId=99120:objectType=Conversation",
+  "content": "<p>Fog over the river this morning. <span class=\"h-card\" translate=\"no\"><a href=\"https://guppe.example/u/darkroom\" class=\"u-url mention\">@<span>darkroom</span></a></span></p>",
+  "contentMap": {
+    "en": "<p>Fog over the river this morning.</p>"
+  },
+  "attachment": [],
+  "tag": [
+    {
+      "type": "Mention",
+      "href": "https://guppe.example/u/darkroom",
+      "name": "@darkroom@guppe.example"
+    }
+  ],
+  "replies": {
+    "id": "https://mastodon.example/users/nils/statuses/113600/replies",
+    "type": "Collection",
+    "first": {
+      "type": "CollectionPage",
+      "next": "https://mastodon.example/users/nils/statuses/113600/replies?only_other_accounts=true&page=true",
+      "partOf": "https://mastodon.example/users/nils/statuses/113600/replies",
+      "items": []
+    }
+  }
+}

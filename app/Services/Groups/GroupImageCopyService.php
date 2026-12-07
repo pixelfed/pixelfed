@@ -14,6 +14,7 @@ use App\Services\SecureMediaFetchService;
 use App\Util\Media\ImageDriverManager;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Encoders\WebpEncoder;
@@ -234,17 +235,29 @@ class GroupImageCopyService
         $max = max(1, (int) config_cache('pixelfed.max_photo_size')) * 1000;
         $head = SecureMediaFetchService::head($source, $max);
 
-        if (! is_array($head) || ! in_array($head['mime'], self::TYPES, true) || $head['length'] > $max) {
-            return null;
+        if (! is_array($head)) {
+            return self::skip($kind, $source, 'HEAD request failed or was refused', ['max_bytes' => $max]);
+        }
+
+        if (! in_array($head['mime'], self::TYPES, true)) {
+            return self::skip($kind, $source, 'Unsupported type', ['mime' => $head['mime']]);
+        }
+
+        if ($head['length'] > $max) {
+            return self::skip($kind, $source, 'Too large', ['bytes' => $head['length'], 'max_bytes' => $max]);
         }
 
         $data = SecureMediaFetchService::get($source, $max, $head['length'] ?: null);
 
-        if (! is_string($data) || $data === '' || strlen($data) > $max) {
-            return null;
+        if (! is_string($data) || $data === '') {
+            return self::skip($kind, $source, 'Download failed', ['max_bytes' => $max]);
         }
 
-        $encoded = self::encode($kind, $data);
+        if (strlen($data) > $max) {
+            return self::skip($kind, $source, 'Too large', ['bytes' => strlen($data), 'max_bytes' => $max]);
+        }
+
+        $encoded = self::encode($kind, $data, $source);
 
         if ($encoded === null) {
             return null;
@@ -256,10 +269,10 @@ class GroupImageCopyService
 
         try {
             if (! $disk->put($path, $encoded['bytes'], 'public')) {
-                return null;
+                return self::skip($kind, $source, 'Storage write failed', ['disk' => $name], 'warning');
             }
-        } catch (Throwable) {
-            return null;
+        } catch (Throwable $e) {
+            return self::skip($kind, $source, 'Storage write failed', ['disk' => $name, 'error' => self::describe($e)], 'warning');
         }
 
         return [
@@ -275,13 +288,18 @@ class GroupImageCopyService
     /**
      * @return array{bytes: string, width: int, height: int}|null
      */
-    public static function encode(string $kind, string $data): ?array
+    public static function encode(string $kind, string $data, ?string $source = null): ?array
     {
         try {
             $image = ImageDriverManager::createImageManager(['decodeAnimation' => true, 'autoOrientation' => true, 'strip' => true])->decodeBinary($data);
+            $maxPixels = (int) config('groups.images.max_pixels', 50000000);
 
-            if ($image->width() * $image->height() > (int) config('groups.images.max_pixels', 50000000) || count($image) > self::MAX_FRAMES) {
-                return null;
+            if ($image->width() * $image->height() > $maxPixels) {
+                return self::skip($kind, $source, 'Too many pixels', ['width' => $image->width(), 'height' => $image->height(), 'max_pixels' => $maxPixels]);
+            }
+
+            if (count($image) > self::MAX_FRAMES) {
+                return self::skip($kind, $source, 'Too many frames', ['frames' => count($image), 'max_frames' => self::MAX_FRAMES]);
             }
 
             $image = match ($kind) {
@@ -294,10 +312,36 @@ class GroupImageCopyService
             $quality = (int) config_cache('pixelfed.image_quality');
             $bytes = $image->encode(new WebpEncoder($quality >= 1 && $quality <= 100 ? $quality : 80, true))->toString();
 
-            return $bytes === '' ? null : ['bytes' => $bytes, 'width' => $image->width(), 'height' => $image->height()];
-        } catch (Throwable) {
-            return null;
+            if ($bytes === '') {
+                return self::skip($kind, $source, 'Encoder returned no data', ['driver' => $image->driver()::class], 'warning');
+            }
+
+            return ['bytes' => $bytes, 'width' => $image->width(), 'height' => $image->height()];
+        } catch (Throwable $e) {
+            return self::skip($kind, $source, 'Could not decode or encode', [
+                'bytes' => strlen($data),
+                'driver' => config('image.driver'),
+                'error' => self::describe($e),
+            ], 'warning');
         }
+    }
+
+    protected static function skip(string $kind, ?string $source, string $reason, array $context = [], string $level = 'info'): null
+    {
+        Log::log($level, 'GroupImageCopyService: image not copied, '.$reason, array_merge(['kind' => $kind, 'source' => $source], $context));
+
+        return null;
+    }
+
+    protected static function describe(Throwable $e): string
+    {
+        $messages = [];
+
+        for ($current = $e; $current !== null; $current = $current->getPrevious()) {
+            $messages[] = class_basename($current).': '.$current->getMessage().' at '.basename($current->getFile()).':'.$current->getLine();
+        }
+
+        return implode(' <- ', $messages);
     }
 
     protected static function apply(GroupImageCopy $copy, Group $group, string $source, ?int $width = null, ?int $height = null): void
