@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\Federation\DeliverActivityChunk;
+use App\Jobs\ProfilePipeline\RefreshRemoteProfile;
 use App\Models\FeatureAuthorization;
 use App\Models\Follower;
 use App\Models\FollowRequest;
@@ -11,7 +12,6 @@ use App\Models\StarterKitItem;
 use App\Models\User;
 use App\Models\UserFilter;
 use App\Models\UserSetting;
-use App\Jobs\ProfilePipeline\RefreshRemoteProfile;
 use App\Services\FeaturedCollectionService;
 use App\Services\RemoteActorRefresher;
 use App\Services\StarterKitConsentService;

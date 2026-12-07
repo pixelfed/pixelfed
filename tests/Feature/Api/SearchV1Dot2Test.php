@@ -104,7 +104,7 @@ describe('GET /api/v1.2/search', function () {
         Passport::actingAs(sv12User(), ['read']);
 
         $this->getJson('/api/v1.2/search?q=')->assertStatus(422);
-        $this->getJson('/api/v1.2/search?q=film&type=groups')->assertStatus(422);
+        $this->getJson('/api/v1.2/search?q=film&type=places')->assertStatus(422);
     });
 
     it('returns every result type, collections included', function () {
@@ -112,7 +112,8 @@ describe('GET /api/v1.2/search', function () {
 
         $this->getJson('/api/v1.2/search?q=film')
             ->assertOk()
-            ->assertJsonStructure(['accounts', 'hashtags', 'statuses', 'collections']);
+            ->assertJsonStructure(['accounts', 'hashtags', 'statuses', 'collections', 'groups'])
+            ->assertJsonPath('open', null);
     });
 
     it('finds public collections by title, title matches first', function () {
