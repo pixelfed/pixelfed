@@ -4,6 +4,7 @@ import type {
   GroupActivity,
   GroupMembership,
   GroupNotification,
+  GroupPost,
   GroupPrivateSoftware,
   GroupReportReason,
   GroupRole,
@@ -239,4 +240,27 @@ export function privateSoftwareText(list: GroupPrivateSoftware[]): string {
 
 export function photoLabel(index: number, total: number): string {
   return total > 1 ? `View photo ${index + 1} of ${total}` : 'View photo'
+}
+
+export interface GroupPostPreview {
+  headline: string
+  excerpt: string
+  image: string | null
+  aspect: number
+  photos: number
+}
+
+export function groupPostPreview(post: GroupPost): GroupPostPreview {
+  const text = post.content_text.trim()
+  const [first, ...rest] = text.split(/\n+/)
+  const photos = post.media_attachments.length
+  const media = post.media_attachments[0]
+  const fallback = photos ? (photos === 1 ? 'Photo' : `${photos} photos`) : (post.link?.domain ?? 'Post')
+  const headline = post.title?.trim() || first || fallback
+  const excerpt = post.title?.trim() ? text : rest.join(' ')
+  const image = media ? media.preview_url || media.url : (post.link?.image ?? null)
+  const raw = media ? Number(media.meta?.original?.aspect ?? 0) : post.link?.image ? 1.91 : 0
+  const aspect = raw > 0 ? Math.min(1.91, Math.max(0.8, raw)) : 1.5
+
+  return { headline, excerpt, image, aspect, photos }
 }

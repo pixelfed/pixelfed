@@ -25,6 +25,8 @@ export interface GroupSelf {
 
 export type GroupMediaLayout = 'strip' | 'collage' | 'carousel' | 'thumbnails' | 'photo'
 
+export type GroupFeedLayout = 'column' | 'sidebar' | 'compact' | 'cards'
+
 export interface Group {
   id: string
   name: string

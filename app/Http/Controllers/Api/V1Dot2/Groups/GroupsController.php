@@ -7,6 +7,7 @@ use App\Models\GroupMember;
 use App\Models\GroupPost;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupFederationService;
+use App\Services\Groups\GroupFeedLayoutService;
 use App\Services\Groups\GroupHandleService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupPrivacyService;
@@ -131,7 +132,7 @@ class GroupsController extends GroupsApiController
     public function feed(Request $request): JsonResponse
     {
         $user = $this->viewer($request);
-        $this->validatePage($request);
+        $this->validatePage($request, ['group_id' => 'sometimes|nullable|integer|min:1']);
 
         $groupIds = GroupMember::join('groups', 'groups.id', '=', 'group_members.group_id')
             ->where('group_members.profile_id', $user->profile_id)
@@ -139,6 +140,10 @@ class GroupsController extends GroupsApiController
             ->whereNull('groups.status')
             ->whereNull('groups.deleted_at')
             ->pluck('groups.id');
+
+        if ($request->filled('group_id')) {
+            $groupIds = $groupIds->filter(fn ($id) => (int) $id === (int) $request->input('group_id'))->values();
+        }
 
         if ($groupIds->isEmpty()) {
             return $this->respond([], null);
@@ -156,6 +161,24 @@ class GroupsController extends GroupsApiController
             GroupApiService::posts($page->items(), (int) $user->profile_id, true),
             $this->cursor($page)
         );
+    }
+
+    public function feedLayout(Request $request): JsonResponse
+    {
+        $user = $this->viewer($request);
+
+        return response()->json(['layout' => GroupFeedLayoutService::get((int) $user->id)]);
+    }
+
+    public function updateFeedLayout(Request $request): JsonResponse
+    {
+        $user = $this->viewer($request, 'write');
+
+        $this->validate($request, [
+            'layout' => ['required', 'string', Rule::in(GroupFeedLayoutService::LAYOUTS)],
+        ]);
+
+        return response()->json(['layout' => GroupFeedLayoutService::set((int) $user->id, (string) $request->input('layout'))]);
     }
 
     public function store(Request $request): JsonResponse

@@ -29,6 +29,7 @@ import {
   fetchGroupRequests,
   fetchGroupsConfig,
   fetchGroupsFeed,
+  fetchGroupsFeedLayout,
   fetchGroupStaff,
   fetchGroupTopicPosts,
   fetchGroupTopics,
@@ -43,6 +44,7 @@ import {
   setGroupPostPinned,
   updateGroupComment,
   updateGroupPost,
+  updateGroupsFeedLayout,
   type GroupSort,
 } from '@/api/groups'
 import { keys } from '@/api/keys'
@@ -53,6 +55,7 @@ import type {
   GroupCommentInput,
   GroupCommentSort,
   GroupEditKind,
+  GroupFeedLayout,
   GroupInput,
   GroupMember,
   GroupPost,
@@ -228,14 +231,77 @@ export function useGroupSearch(q: MaybeRefOrGetter<string>, remoteOnly: MaybeRef
   })
 }
 
-export function useGroupsFeed(enabled: MaybeRefOrGetter<boolean> = true) {
+export function useGroupsFeed(
+  enabled: MaybeRefOrGetter<boolean> = true,
+  group: MaybeRefOrGetter<string | null> = null,
+) {
   return useInfiniteQuery({
-    queryKey: keys.groupsFeed(),
-    queryFn: ({ pageParam }) => fetchGroupsFeed(pageParam),
+    queryKey: computed(() => keys.groupsFeedFor(toValue(group))),
+    queryFn: ({ pageParam }) => fetchGroupsFeed(pageParam, toValue(group)),
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled)),
     retry: false,
+  })
+}
+
+export const FEED_LAYOUTS: GroupFeedLayout[] = ['column', 'sidebar', 'compact', 'cards']
+const FEED_LAYOUT_KEY = 'pf:groups-feed-layout'
+
+function storedFeedLayout(): GroupFeedLayout | undefined {
+  try {
+    const value = localStorage.getItem(FEED_LAYOUT_KEY)
+    return FEED_LAYOUTS.find((item) => item === value)
+  } catch {
+    return undefined
+  }
+}
+
+function storeFeedLayout(layout: GroupFeedLayout) {
+  try {
+    localStorage.setItem(FEED_LAYOUT_KEY, layout)
+  } catch {}
+}
+
+export function useGroupsFeedLayout(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.groupsFeedLayout(),
+    queryFn: async () => {
+      const result = await fetchGroupsFeedLayout()
+      storeFeedLayout(result.layout)
+      return result
+    },
+    placeholderData: () => {
+      const layout = storedFeedLayout()
+      return layout ? { layout } : undefined
+    },
+    staleTime: Infinity,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+export function useUpdateGroupsFeedLayout() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (layout: GroupFeedLayout) => updateGroupsFeedLayout(layout),
+    onMutate: (layout) => {
+      const previous = queryClient.getQueryData<{ layout: GroupFeedLayout }>(keys.groupsFeedLayout())
+      queryClient.setQueryData(keys.groupsFeedLayout(), { layout })
+      storeFeedLayout(layout)
+      return { previous }
+    },
+    onError: (_error, _layout, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(keys.groupsFeedLayout(), context.previous)
+        storeFeedLayout(context.previous.layout)
+      }
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData(keys.groupsFeedLayout(), result)
+      storeFeedLayout(result.layout)
+    },
   })
 }
 

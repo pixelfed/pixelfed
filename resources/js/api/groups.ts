@@ -9,6 +9,7 @@ import type {
   GroupCommentInput,
   GroupCommentSort,
   GroupEditKind,
+  GroupFeedLayout,
   GroupInput,
   GroupInvite,
   GroupInviteCandidate,
@@ -83,8 +84,16 @@ export function searchGroups(q: string, remoteOnly = false): Promise<GroupSearch
   })
 }
 
-export function fetchGroupsFeed(cursor: string | null): Promise<CursorPage<GroupPost>> {
-  return getJson<CursorPage<GroupPost>>(`${BASE}/feed${query({ cursor })}`)
+export function fetchGroupsFeed(cursor: string | null, group: string | null = null): Promise<CursorPage<GroupPost>> {
+  return getJson<CursorPage<GroupPost>>(`${BASE}/feed${query({ cursor, group_id: group })}`)
+}
+
+export function fetchGroupsFeedLayout(): Promise<{ layout: GroupFeedLayout }> {
+  return getJson<{ layout: GroupFeedLayout }>(`${BASE}/feed/layout`)
+}
+
+export function updateGroupsFeedLayout(layout: GroupFeedLayout): Promise<{ layout: GroupFeedLayout }> {
+  return putJson<{ layout: GroupFeedLayout }>(`${BASE}/feed/layout`, { layout })
 }
 
 export function createGroup(input: GroupInput): Promise<Group> {

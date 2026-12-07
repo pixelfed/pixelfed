@@ -731,6 +731,8 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::prefix('groups')->middleware($middleware)->group(function () {
             Route::get('self', [GroupsV1Dot2Controller::class, 'mine']);
             Route::get('feed', [GroupsV1Dot2Controller::class, 'feed']);
+            Route::get('feed/layout', [GroupsV1Dot2Controller::class, 'feedLayout']);
+            Route::put('feed/layout', [GroupsV1Dot2Controller::class, 'updateFeedLayout']);
             Route::get('counts', [GroupNotificationsV1Dot2Controller::class, 'counts']);
             Route::get('notifications', [GroupNotificationsV1Dot2Controller::class, 'index']);
             Route::post('notifications/read', [GroupNotificationsV1Dot2Controller::class, 'read']);
