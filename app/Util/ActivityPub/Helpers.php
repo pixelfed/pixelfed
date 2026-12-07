@@ -7,6 +7,7 @@ use App\Jobs\CustomEmojiPipeline\ImportRemoteEmoji;
 use App\Jobs\HomeFeedPipeline\FeedInsertRemotePipeline;
 use App\Jobs\InstancePipeline\FetchNodeinfoPipeline;
 use App\Jobs\MediaPipeline\MediaStoragePipeline;
+use App\Jobs\MediaPipeline\RemoteVideoPosterPipeline;
 use App\Jobs\StatusPipeline\StatusReplyPipeline;
 use App\Jobs\StatusPipeline\StatusTagsPipeline;
 use App\Models\Instance;
@@ -29,6 +30,7 @@ use App\Services\FollowersSyncService;
 use App\Services\InstanceService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
+use App\Services\Media\RemoteVideoPoster;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
 use App\Services\RemoteCollectionService;
@@ -2104,6 +2106,7 @@ class Helpers
         // FEP-6757: a license on the Note applies to attachments that do not declare their own.
         $object = isset($data['object']) && is_array($data['object']) ? $data['object'] : $data;
         $noteLicense = $object['license'] ?? null;
+        $videos = count(array_filter($attachments, fn ($item) => is_array($item) && RemoteVideoPoster::isVideo($item)));
 
         foreach ($attachments as $key => $media) {
             if (! self::isValidAttachment($media, $allowedTypes)) {
@@ -2117,6 +2120,10 @@ class Helpers
             $mediaModel = self::createMediaAttachment($media, $status, $key);
             if ($mediaModel) {
                 self::handleMediaStorage($mediaModel);
+
+                if ($mediaModel->mimeType() === 'video') {
+                    RemoteVideoPosterPipeline::dispatch($mediaModel, RemoteVideoPoster::posterUrl($media, $object, $videos === 1));
+                }
             }
         }
 

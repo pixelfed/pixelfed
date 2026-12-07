@@ -5,6 +5,7 @@ namespace App\Federation\Handlers;
 use App\Exceptions\DirectMessageException;
 use App\Federation\Validators\DirectMessageValidator;
 use App\Jobs\CustomEmojiPipeline\ImportRemoteEmoji;
+use App\Jobs\MediaPipeline\RemoteVideoPosterPipeline;
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
@@ -15,6 +16,7 @@ use App\Services\DirectMessageService;
 use App\Services\FollowersSyncService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\Media\FocalPoint;
+use App\Services\Media\RemoteVideoPoster;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -332,6 +334,7 @@ class DirectMessageHandler
 
         $allowed = explode(',', (string) config_cache('pixelfed.media_types'));
         $stored = collect();
+        $videos = count(array_filter($attachments, fn ($item) => is_array($item) && RemoteVideoPoster::isVideo($item)));
 
         foreach (array_slice($attachments, 0, (int) config('dm.max_media')) as $attachment) {
             if (! is_array($attachment)) {
@@ -380,6 +383,10 @@ class DirectMessageHandler
                 $media->save();
             } catch (Throwable) {
                 continue;
+            }
+
+            if ($media->mimeType() === 'video') {
+                RemoteVideoPosterPipeline::dispatch($media, RemoteVideoPoster::posterUrl($attachment, $object, $videos === 1));
             }
 
             $stored->push($media);

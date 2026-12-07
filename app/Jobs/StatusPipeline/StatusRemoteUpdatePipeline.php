@@ -2,6 +2,7 @@
 
 namespace App\Jobs\StatusPipeline;
 
+use App\Jobs\MediaPipeline\RemoteVideoPosterPipeline;
 use App\Models\Media;
 use App\Models\ModLog;
 use App\Models\Profile;
@@ -10,6 +11,7 @@ use App\Models\StatusEdit;
 use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
+use App\Services\Media\RemoteVideoPoster;
 use App\Services\MediaService;
 use App\Services\SanitizeService;
 use App\Services\SecureMediaFetchService;
@@ -161,6 +163,8 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
                 'status_id' => null,
             ]);
 
+        $videos = count(array_filter($validated, fn ($v) => str_starts_with((string) $v['res']['mime'], 'video/')));
+
         foreach ($validated as $v) {
             $n = $v['n'];
             $url = $v['url'];
@@ -187,6 +191,10 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $m->save();
 
             ContentCredentialService::storeRemote($m, $n);
+
+            if ($m->mimeType() === 'video') {
+                RemoteVideoPosterPipeline::dispatch($m, RemoteVideoPoster::posterUrl($n, $activity, $videos === 1));
+            }
         }
 
         MediaService::del($status->id);

@@ -91,6 +91,11 @@ class MediaService
                 'height' => $original['height'] ?? null,
             ];
 
+            $icon = self::icon($s);
+            if ($icon !== null) {
+                $res['icon'] = $icon;
+            }
+
             $license = License::uriForId(Arr::get($s, 'license.id'));
             if ($license) {
                 $res['license'] = $license;
@@ -102,6 +107,27 @@ class MediaService
 
             return [...$res, ...ContentCredentialService::activityPubProperties($s)];
         });
+    }
+
+    /**
+     * @return array{type: string, mediaType?: string, url: string}|null
+     */
+    public static function icon(array $media): ?array
+    {
+        $url = $media['preview_url'] ?? null;
+
+        if (! in_array($media['type'] ?? null, ['video', 'gifv'], true) || ! is_string($url) || $url === '' || str_contains($url, 'no-preview')) {
+            return null;
+        }
+
+        $type = match (strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION))) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            default => null,
+        };
+
+        return array_filter(['type' => 'Image', 'mediaType' => $type, 'url' => $url]);
     }
 
     /**
