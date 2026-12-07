@@ -9,6 +9,7 @@ import { measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { openModalCount } from '@/composables/useModalStack'
 import { usePostModal } from '@/composables/usePostModal'
 import { useStatus } from '@/composables/useStatus'
+import { isTyping } from '@/utils/keyboard'
 
 const SIDEBAR_WIDTH = 420
 const MAX_WIDTH = 1180
@@ -53,7 +54,7 @@ const size = computed(() => {
 const float = 'absolute z-10 flex size-touch items-center justify-center rounded-full text-white'
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.target instanceof HTMLInputElement || openModalCount.value > 1) {
+  if (isTyping(event.target) || openModalCount.value > 1) {
     return
   }
   if (event.key === 'ArrowLeft') {

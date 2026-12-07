@@ -10,6 +10,7 @@ import { useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
 import { getErrorMessage } from '@/lib/http'
 import type { StoryItem, StoryNode } from '@/types/stories'
 import { formatCount, timeAgo } from '@/utils/format'
+import { isTyping } from '@/utils/keyboard'
 
 const DEFAULT_DURATION_MS = 5000
 const SLOW_MS = 250
@@ -290,7 +291,7 @@ function onKeydown(event: KeyboardEvent) {
   if (sheet.value) {
     return
   }
-  if (event.target instanceof HTMLInputElement) {
+  if (isTyping(event.target)) {
     return
   }
   if (event.key === 'ArrowRight') {
