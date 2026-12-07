@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\ServersController as AdminServersV1Dot
 use App\Http\Controllers\Api\V1Dot2\Admin\SessionController as AdminSessionV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\SettingsController as AdminSettingsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\SignupRulesController as AdminSignupRulesV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\StarterKitsController as AdminStarterKitsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\StoriesController as AdminStoriesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\UsersController as AdminUsersV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
@@ -514,6 +515,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('starter-kits/{id}', [StarterKitsV1Dot2Controller::class, 'show'])->whereNumber('id');
         Route::post('starter-kits/{id}/follow-all', [StarterKitsV1Dot2Controller::class, 'followAll'])->middleware($middleware)->whereNumber('id');
         Route::post('starter-kits/{id}/unfollow', [StarterKitsV1Dot2Controller::class, 'unfollow'])->middleware($middleware)->whereNumber('id');
+        Route::post('starter-kits/{id}/followed', [StarterKitsV1Dot2Controller::class, 'followed'])->middleware($middleware)->whereNumber('id');
 
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('/', [DiscoverV1Dot2Controller::class, 'index']);
@@ -632,6 +634,9 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('groups/images/copy', [AdminGroupsV1Dot2Controller::class, 'copyImages']);
             Route::post('groups/images/clear', [AdminGroupsV1Dot2Controller::class, 'clearImages']);
             Route::post('groups/{id}/action', [AdminGroupsV1Dot2Controller::class, 'action'])->whereNumber('id');
+            Route::get('starter-kits', [AdminStarterKitsV1Dot2Controller::class, 'index']);
+            Route::put('starter-kits/settings', [AdminStarterKitsV1Dot2Controller::class, 'updateSettings']);
+            Route::post('starter-kits/{id}/action', [AdminStarterKitsV1Dot2Controller::class, 'action'])->whereNumber('id');
             Route::get('servers', [AdminServersV1Dot2Controller::class, 'index']);
             Route::post('servers', [AdminServersV1Dot2Controller::class, 'store']);
             Route::get('servers/export', [AdminServersV1Dot2Controller::class, 'export']);
