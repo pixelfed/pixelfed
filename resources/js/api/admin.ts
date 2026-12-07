@@ -70,6 +70,7 @@ import type {
   FeedFilter,
   GroupAction,
   GroupFilter,
+  GroupImageStats,
   GroupScope,
   GroupSettings,
   GroupSettingsInput,
@@ -515,6 +516,14 @@ export function actOnGroup(id: string, action: GroupAction): Promise<AdminGroup>
 
 export function updateGroupSettings(input: GroupSettingsInput): Promise<GroupSettings> {
   return putJson<GroupSettings>(`${BASE}/groups/settings`, input)
+}
+
+export function copyGroupImages(): Promise<GroupImageStats> {
+  return postJson<GroupImageStats>(`${BASE}/groups/images/copy`, {})
+}
+
+export function clearGroupImages(): Promise<GroupImageStats> {
+  return postJson<GroupImageStats>(`${BASE}/groups/images/clear`, {})
 }
 
 export function fetchServers(filter: ServerFilter, q: string, page: number): Promise<ServersPage> {

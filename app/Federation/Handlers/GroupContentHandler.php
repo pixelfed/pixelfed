@@ -16,6 +16,7 @@ use App\Services\Groups\GroupContentService;
 use App\Services\Groups\GroupEditService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupFeedService;
+use App\Services\Groups\GroupImageCopyService;
 use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupRemoteMediaService;
@@ -348,6 +349,7 @@ class GroupContentHandler
         }
 
         GroupRemoteMediaService::attach($group, $post, $content['images']);
+        GroupImageCopyService::queueLink($group, $post);
         NewPostPipeline::dispatchSync($post);
         GroupFeedService::add($group->id, $post->id);
         GroupApiService::touch($group);
@@ -463,8 +465,14 @@ class GroupContentHandler
         $content = self::content($object, self::POST_LENGTH);
         $before = GroupEditService::snapshot($post);
         $metadata = self::metadata($post);
+        $previous = is_array($metadata['link'] ?? null) ? ($metadata['link']['image'] ?? null) : null;
+        $copied = is_array($metadata['link'] ?? null) ? ($metadata['link']['copy'] ?? null) : null;
         $metadata['url'] = $content['url'];
         $metadata['link'] = $content['link'];
+
+        if ($metadata['link'] !== null && is_string($copied) && $previous === ($metadata['link']['image'] ?? null)) {
+            $metadata['link']['copy'] = $copied;
+        }
 
         $post->title = $content['title'];
         $post->caption = e($content['text']);
@@ -478,6 +486,11 @@ class GroupContentHandler
         $post->type = $media ? 'photo' : 'text';
         $post->edited_at = Carbon::now();
         $post->save();
+
+        if ($previous !== ($content['link']['image'] ?? null)) {
+            GroupImageCopyService::dropItems('link', [(int) $post->id]);
+            GroupImageCopyService::queueLink($group, $post);
+        }
 
         GroupMediaService::del($post->id);
         GroupPostHashtag::whereGroupId($group->id)->whereStatusId($post->id)->delete();

@@ -50,6 +50,7 @@ if (config('import.instagram.enabled')) {
 
 $schedule->command('app:hashtag-cached-count-update')->hourlyAt(25)->onOneServer();
 $schedule->command('app:group-like-digests')->hourlyAt(12)->onOneServer()->withoutOverlapping(60);
+$schedule->command('app:group-image-copies')->hourlyAt(47)->onOneServer()->withoutOverlapping(60);
 $schedule->command('discover:rank')->everyFifteenMinutes()->onOneServer()->withoutOverlapping(30);
 $schedule->command('discover:prune')->dailyAt('04:20')->onOneServer();
 $schedule->command('app:account-post-count-stat-update')->everySixHours(25)->onOneServer();

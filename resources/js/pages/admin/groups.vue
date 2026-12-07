@@ -160,6 +160,7 @@ function run(group: AdminGroup, action: GroupAction) {
     suspend: `${group.name} is suspended.`,
     unsuspend: `${group.name} is no longer suspended.`,
     sync: `Syncing ${group.name} from ${group.remote?.host ?? 'its server'}.`,
+    images: `Copying images from ${group.name} in the background.`,
     remove: `Removing ${group.name}. Everyone here leaves it, then its posts and images are deleted.`,
   }[action]
   act.mutate(
@@ -182,6 +183,19 @@ function run(group: AdminGroup, action: GroupAction) {
   )
 }
 
+let pollTimer: ReturnType<typeof setInterval> | undefined
+
+watch(
+  () => settings.value?.images?.state ?? null,
+  (state) => {
+    clearInterval(pollTimer)
+    if (state) {
+      pollTimer = setInterval(() => void list.refetch(), 10_000)
+    }
+  },
+  { immediate: true },
+)
+
 function synced(value: string | null | undefined): string {
   return value ? timeAgo(value) : 'Never'
 }
@@ -200,6 +214,7 @@ watch(q, (value) => {
 onBeforeUnmount(() => {
   clearTimeout(searchTimer)
   clearTimeout(noticeTimer)
+  clearInterval(pollTimer)
 })
 </script>
 
@@ -430,6 +445,14 @@ onBeforeUnmount(() => {
                       @select="run(group, 'sync')"
                     >
                       Sync now
+                    </DropdownItem>
+                    <DropdownItem
+                      v-if="
+                        group.status !== 'suspended' && settings?.federation_remote && settings.images_storage !== 'off'
+                      "
+                      @select="run(group, 'images')"
+                    >
+                      Copy its images here
                     </DropdownItem>
                   </template>
                   <template v-if="group.status !== 'suspended'">

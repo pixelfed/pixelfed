@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
+use App\Jobs\GroupsPipeline\GroupImageBackfillPipeline;
+use App\Jobs\GroupsPipeline\GroupImageClearPipeline;
 use App\Jobs\GroupsPipeline\RemoveRemoteGroupPipeline;
 use App\Models\Group;
 use App\Models\GroupComment;
@@ -12,6 +14,7 @@ use App\Models\User;
 use App\Services\AccountService;
 use App\Services\ConfigCacheService;
 use App\Services\Groups\GroupFederationService;
+use App\Services\Groups\GroupImageCopyService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupPrivacyService;
 use App\Services\Groups\GroupRemoteService;
@@ -20,8 +23,10 @@ use App\Util\Site\Config;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class GroupsController extends AdminApiController
 {
@@ -31,9 +36,9 @@ class GroupsController extends AdminApiController
 
     public const SCOPES = ['local', 'remote'];
 
-    public const ACTIONS = ['hide', 'show', 'suspend', 'unsuspend', 'sync', 'remove'];
+    public const ACTIONS = ['hide', 'show', 'suspend', 'unsuspend', 'sync', 'remove', 'images'];
 
-    public const REMOTE_ACTIONS = ['sync', 'remove'];
+    public const REMOTE_ACTIONS = ['sync', 'remove', 'images'];
 
     public const KNOWN_SOFTWARE = ['lemmy', 'piefed', 'mbin'];
 
@@ -102,13 +107,18 @@ class GroupsController extends AdminApiController
         $group = Group::query()->findOrFail((int) $id);
         $action = $data['action'];
 
-        abort_if(in_array($action, self::REMOTE_ACTIONS, true) && $group->local, 422, 'Only groups from other servers can be synced or removed here.');
+        abort_if(in_array($action, self::REMOTE_ACTIONS, true) && $group->local, 422, 'Only groups from other servers can be synced, copied or removed here.');
         abort_if($group->status === 'delete', 422, 'This group is being removed.');
 
         if ($action === 'sync') {
             abort_unless(GroupFederationService::remote(), 422, 'Joining groups on other servers is turned off.');
             abort_unless(GroupRemoteService::isRemote($group), 422, 'Lift the suspension first.');
             GroupRemoteService::forceSync($group);
+        } elseif ($action === 'images') {
+            abort_unless(GroupImageCopyService::active(), 422, 'Turn on image copies in Settings first.');
+            abort_unless(GroupFederationService::remote(), 422, 'Turn on joining groups on other servers first.');
+            abort_unless(GroupRemoteService::isRemote($group), 422, 'Lift the suspension first.');
+            GroupImageBackfillPipeline::dispatch((int) $group->id)->onQueue('groups');
         } elseif ($action === 'remove') {
             $group->status = 'delete';
             $group->discoverable = false;
@@ -141,6 +151,34 @@ class GroupsController extends AdminApiController
         ));
     }
 
+    public function copyImages(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'groups', true);
+
+        abort_unless(GroupImageCopyService::active(), 422, 'Turn on image copies first.');
+        abort_unless(GroupFederationService::remote(), 422, 'Turn on joining groups on other servers first.');
+        abort_if(GroupImageCopyService::stats()['state'] !== null, 422, 'Wait for the current copy or clear to finish.');
+
+        GroupImageCopyService::setState('copying');
+        GroupImageBackfillPipeline::dispatch()->onQueue('groups');
+        $this->audit($actor, 'groups.images.copy', null, null, []);
+
+        return $this->json(GroupImageCopyService::stats());
+    }
+
+    public function clearImages(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'groups', true);
+
+        abort_if(GroupImageCopyService::stats()['state'] !== null, 422, 'Wait for the current copy or clear to finish.');
+
+        GroupImageCopyService::setState('clearing');
+        GroupImageClearPipeline::dispatch()->onQueue('groups');
+        $this->audit($actor, 'groups.images.clear', null, null, []);
+
+        return $this->json(GroupImageCopyService::stats());
+    }
+
     public function updateSettings(Request $request): JsonResponse
     {
         $actor = $this->staff($request, 'groups', true);
@@ -156,7 +194,18 @@ class GroupsController extends AdminApiController
             'private_software.*' => ['string', 'max:80', 'regex:/^[A-Za-z0-9_.-]{1,64}(:\d+(\.\d+){0,3})?$/'],
             'busy_level' => ['sometimes', Rule::in(array_keys(GroupNotificationService::BUSY_LEVELS))],
             'milestones' => 'sometimes|boolean',
+            'images_storage' => ['sometimes', Rule::in(GroupImageCopyService::STORAGES)],
+            'images_avatars' => 'sometimes|boolean',
+            'images_photos' => 'sometimes|boolean',
+            'images_links' => 'sometimes|boolean',
+            'images_keep_days' => ['sometimes', 'integer', Rule::in(GroupImageCopyService::KEEP_DAYS)],
+        ], [
+            'images_storage.in' => 'Pick Off, This server or Cloud storage.',
         ]);
+
+        if (($data['images_storage'] ?? null) === 'cloud' && GroupImageCopyService::storage() !== 'cloud' && ! GroupImageCopyService::cloudReady()) {
+            throw ValidationException::withMessages(['images_storage' => 'Turn on cloud storage in Storage settings first.']);
+        }
 
         $before = $this->settings();
         $mode = $data['create_mode'];
@@ -191,10 +240,24 @@ class GroupsController extends AdminApiController
             ConfigCacheService::put('groups.notifications.milestones_enabled', (bool) $data['milestones']);
         }
 
+        if (array_key_exists('images_storage', $data)) {
+            ConfigCacheService::put('groups.images.storage', (string) $data['images_storage']);
+        }
+
+        foreach (['avatars', 'photos', 'links'] as $kind) {
+            if (array_key_exists('images_'.$kind, $data)) {
+                ConfigCacheService::put('groups.images.'.$kind, (bool) $data['images_'.$kind]);
+            }
+        }
+
+        if (array_key_exists('images_keep_days', $data)) {
+            ConfigCacheService::put('groups.images.keep_days', (int) $data['images_keep_days']);
+        }
+
         Cache::forget(Config::CACHE_KEY);
 
         $after = $this->settings();
-        $this->audit($actor, 'settings.groups', null, null, ['from' => $before, 'to' => $after]);
+        $this->audit($actor, 'settings.groups', null, null, ['from' => Arr::except($before, ['images']), 'to' => Arr::except($after, ['images'])]);
 
         return $this->json($after);
     }
@@ -250,7 +313,7 @@ class GroupsController extends AdminApiController
             'id' => (string) $group->id,
             'name' => (string) $group->name,
             'url' => $group->url(),
-            'avatar' => $metadata['avatar']['url'] ?? null,
+            'avatar' => $metadata['avatar']['copy'] ?? $metadata['avatar']['url'] ?? null,
             'founder' => $founder ? [
                 'acct' => $founder['acct'] ?? $founder['username'] ?? null,
                 'user_id' => isset($users[$group->profile_id]) ? (string) $users[$group->profile_id] : null,
@@ -341,6 +404,13 @@ class GroupsController extends AdminApiController
                 ? (string) config_cache('groups.notifications.busy_level')
                 : 'normal',
             'milestones' => (bool) config_cache('groups.notifications.milestones_enabled'),
+            'images_storage' => GroupImageCopyService::storage(),
+            'images_avatars' => GroupImageCopyService::switches()['avatars'],
+            'images_photos' => GroupImageCopyService::switches()['photos'],
+            'images_links' => GroupImageCopyService::switches()['links'],
+            'images_keep_days' => GroupImageCopyService::keepDays(),
+            'cloud_ready' => GroupImageCopyService::cloudReady(),
+            'images' => GroupImageCopyService::stats(),
         ];
     }
 

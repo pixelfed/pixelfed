@@ -17,6 +17,7 @@ use App\Models\GroupStore;
 use App\Models\Notification;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
+use App\Services\Groups\GroupImageCopyService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\GroupService;
 use App\Services\NotificationService;
@@ -77,6 +78,7 @@ class RemoveRemoteGroupPipeline implements ShouldQueue
         GroupStore::query()->where('group_id', $group->id)->delete();
         GroupEvent::query()->where('group_id', $group->id)->delete();
         GroupInteraction::query()->where('group_id', $group->id)->delete();
+        GroupImageCopyService::dropGroup((int) $group->id);
         GroupMember::query()->where('group_id', $group->id)->delete();
 
         Notification::query()

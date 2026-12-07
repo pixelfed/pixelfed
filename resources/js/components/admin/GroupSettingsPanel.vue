@@ -1,12 +1,22 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import AdminChoice from '@/components/admin/AdminChoice.vue'
 import AdminSwitch from '@/components/admin/AdminSwitch.vue'
-import { useGroupSettings } from '@/composables/useAdminContent'
+import { useGroupImages, useGroupSettings } from '@/composables/useAdminContent'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
-import type { GroupBusyLevel, GroupCreateMode, GroupSettings, GroupSettingsInput } from '@/types/admin'
+import type {
+  GroupBusyLevel,
+  GroupCreateMode,
+  GroupImageKeepDays,
+  GroupImageStorage,
+  GroupSettings,
+  GroupSettingsInput,
+} from '@/types/admin'
 import { primaryButton, secondaryButton, selectClass } from '@/utils/form'
+import { formatBytes, formatCount } from '@/utils/format'
 
 const props = defineProps<{
   settings: GroupSettings
@@ -31,7 +41,17 @@ const BUSY: { key: GroupBusyLevel; label: string }[] = [
   { key: 'more', label: 'More' },
 ]
 
+const KEEP: { key: GroupImageKeepDays; label: string }[] = [
+  { key: 30, label: '30 days' },
+  { key: 90, label: '90 days' },
+  { key: 365, label: '1 year' },
+  { key: 0, label: 'Never' },
+]
+
 const save = useGroupSettings()
+const images = useGroupImages()
+const clearing = ref(false)
+const imagesError = ref('')
 const form = ref<GroupSettingsInput>(pick(props.settings))
 const software = ref('')
 const softwareError = ref('')
@@ -50,6 +70,27 @@ const createMaxValid = computed(
 )
 const memberMaxValid = computed(
   () => Number.isInteger(form.value.member_max) && form.value.member_max >= 0 && form.value.member_max <= 1000000,
+)
+const storages = computed<{ key: GroupImageStorage; label: string; disabled?: boolean }[]>(() => [
+  { key: 'off', label: 'Off' },
+  { key: 'local', label: 'This server' },
+  {
+    key: 'cloud',
+    label: 'Cloud storage',
+    disabled: !props.settings.cloud_ready && props.settings.images_storage !== 'cloud',
+  },
+])
+const copying = computed(() => form.value.images_storage !== 'off')
+const stats = computed(() => props.settings.images)
+const busyImages = computed(
+  () => stats.value.state !== null || images.copy.isPending.value || images.clear.isPending.value,
+)
+const where = computed(() =>
+  props.settings.images_storage === 'cloud'
+    ? 'on Cloud storage'
+    : props.settings.images_storage === 'local'
+      ? 'on this server'
+      : 'stored',
 )
 const dirty = computed(() => JSON.stringify(form.value) !== JSON.stringify(pick(props.settings)))
 const valid = computed(() => createMaxValid.value && memberMaxValid.value)
@@ -73,6 +114,11 @@ function pick(value: GroupSettings): GroupSettingsInput {
     private_software: [...value.private_software],
     busy_level: value.busy_level,
     milestones: value.milestones,
+    images_storage: value.images_storage,
+    images_avatars: value.images_avatars,
+    images_photos: value.images_photos,
+    images_links: value.images_links,
+    images_keep_days: value.images_keep_days,
   }
 }
 
@@ -132,6 +178,27 @@ function submit() {
       },
     },
   )
+}
+
+function copyImages() {
+  imagesError.value = ''
+  images.copy.mutate(undefined, {
+    onError: (failure) => {
+      imagesError.value = getErrorMessage(failure, 'Copying could not start.')
+    },
+  })
+}
+
+function clearImages() {
+  imagesError.value = ''
+  images.clear.mutate(undefined, {
+    onSuccess: () => {
+      clearing.value = false
+    },
+    onError: (failure) => {
+      imagesError.value = getErrorMessage(failure, 'Clearing could not start.')
+    },
+  })
 }
 
 watch(
@@ -202,6 +269,83 @@ const field =
           </div>
         </section>
 
+        <section :class="card" aria-labelledby="group-settings-federation">
+          <h2 id="group-settings-federation" class="mb-2 text-title">Federation</h2>
+          <p v-if="!settings.activitypub" class="mb-2 rounded-[16px] bg-surface px-4 py-3 text-small" role="status">
+            Federation is off for this whole server, so these take effect once it is on again.
+          </p>
+          <div :class="row">
+            <span class="flex flex-1 flex-col">
+              <span class="font-semibold">Groups here federate</span>
+              <span class="text-small text-mute">
+                Groups started here get a handle like !photography@{{ appConfig.domain }} and take members and posts
+                from other servers
+              </span>
+            </span>
+            <AdminSwitch
+              :checked="form.federation"
+              label="Groups here federate"
+              @toggle="form.federation = !form.federation"
+            />
+          </div>
+          <div :class="row">
+            <span class="flex flex-1 flex-col">
+              <span class="font-semibold">Join groups on other servers</span>
+              <span class="text-small text-mute">
+                People here can join Lemmy, PieFed and Mbin communities. Off keeps the ones people joined readable, but
+                they stop updating.
+              </span>
+            </span>
+            <AdminSwitch
+              :checked="form.federation_remote"
+              label="Join groups on other servers"
+              @toggle="form.federation_remote = !form.federation_remote"
+            />
+          </div>
+          <div class="flex flex-col gap-2 border-t border-line py-3" data-group-private-software>
+            <span class="font-semibold">Private groups share posts with</span>
+            <span class="text-small text-mute">
+              Only servers running this software get posts from private groups, since they keep them private. Add a
+              version to require it or newer, like lemmy:1.0.
+            </span>
+            <ul class="flex flex-wrap gap-1.5" aria-label="Software that gets private group posts">
+              <li
+                v-for="entry in form.private_software"
+                :key="entry"
+                class="inline-flex h-8 items-center gap-1 rounded-full bg-surface pr-1 pl-3 text-small shadow-[inset_0_0_0_1px_var(--color-line)]"
+              >
+                {{ softwareLabel(entry) }}
+                <button
+                  type="button"
+                  class="flex size-6 items-center justify-center rounded-full hover:bg-tile"
+                  :aria-label="`Remove ${softwareLabel(entry)}`"
+                  @click="removeSoftware(entry)"
+                >
+                  <AppIcon name="close" :size="14" />
+                </button>
+              </li>
+              <li v-if="!form.private_software.length" class="text-small text-mute">
+                Nobody. Private groups stay on this server.
+              </li>
+            </ul>
+            <div class="flex gap-2">
+              <input
+                v-model="software"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Software, like mbin or lemmy:1.0"
+                aria-label="Add software"
+                :class="field"
+                class="min-w-0 flex-1"
+                @keydown.enter.prevent="addSoftware"
+              />
+              <button type="button" :class="secondaryButton" @click="addSoftware">Add</button>
+            </div>
+            <p v-if="softwareError" class="text-small text-like" role="alert">{{ softwareError }}</p>
+          </div>
+        </section>
+
         <section :class="card" aria-labelledby="group-settings-notifications">
           <h2 id="group-settings-notifications" class="mb-2 text-title">Notifications</h2>
           <div :class="row" class="flex-wrap">
@@ -209,24 +353,7 @@ const field =
               <span class="font-semibold">Busy post alerts</span>
               <span class="text-small text-mute">{{ busyHint }}</span>
             </span>
-            <span
-              role="radiogroup"
-              aria-label="Busy post alerts"
-              class="inline-flex gap-0.5 rounded-full bg-surface p-[3px] shadow-[inset_0_0_0_1px_var(--color-line)]"
-            >
-              <button
-                v-for="level in BUSY"
-                :key="level.key"
-                type="button"
-                role="radio"
-                :aria-checked="form.busy_level === level.key"
-                class="h-8 rounded-full px-3.5 text-small font-semibold"
-                :class="form.busy_level === level.key ? 'bg-ink text-bg' : 'text-ink-soft'"
-                @click="form.busy_level = level.key"
-              >
-                {{ level.label }}
-              </button>
-            </span>
+            <AdminChoice v-model="form.busy_level" :options="BUSY" label="Busy post alerts" />
           </div>
           <div :class="row">
             <span class="flex flex-1 flex-col">
@@ -242,82 +369,114 @@ const field =
         </section>
       </div>
 
-      <section :class="card" aria-labelledby="group-settings-federation">
-        <h2 id="group-settings-federation" class="mb-2 text-title">Federation</h2>
-        <p v-if="!settings.activitypub" class="mb-2 rounded-[16px] bg-surface px-4 py-3 text-small" role="status">
-          Federation is off for this whole server, so these take effect once it is on again.
-        </p>
-        <div :class="row">
-          <span class="flex flex-1 flex-col">
-            <span class="font-semibold">Groups here federate</span>
-            <span class="text-small text-mute">
-              Groups started here get a handle like !photography@{{ appConfig.domain }} and take members and posts from
-              other servers
+      <div class="flex flex-col gap-4">
+        <section :class="card" aria-labelledby="group-settings-images" data-group-images>
+          <h2 id="group-settings-images" class="text-title">Images from other servers</h2>
+          <p class="mb-2 text-small text-mute">Off links straight to the other server.</p>
+          <div :class="row" class="flex-wrap">
+            <span class="flex min-w-[200px] flex-1 flex-col">
+              <span class="font-semibold">Keep a copy</span>
+              <span class="text-small text-mute">Avatars, headers and photos from groups people here joined</span>
             </span>
-          </span>
-          <AdminSwitch
-            :checked="form.federation"
-            label="Groups here federate"
-            @toggle="form.federation = !form.federation"
-          />
-        </div>
-        <div :class="row">
-          <span class="flex flex-1 flex-col">
-            <span class="font-semibold">Join groups on other servers</span>
-            <span class="text-small text-mute">
-              People here can join Lemmy, PieFed and Mbin communities. Off keeps the ones people joined readable, but
-              they stop updating.
-            </span>
-          </span>
-          <AdminSwitch
-            :checked="form.federation_remote"
-            label="Join groups on other servers"
-            @toggle="form.federation_remote = !form.federation_remote"
-          />
-        </div>
-        <div class="flex flex-col gap-2 border-t border-line py-3" data-group-private-software>
-          <span class="font-semibold">Private groups share posts with</span>
-          <span class="text-small text-mute">
-            Only servers running this software get posts from private groups, since they keep them private. Add a
-            version to require it or newer, like lemmy:1.0.
-          </span>
-          <ul class="flex flex-wrap gap-1.5" aria-label="Software that gets private group posts">
-            <li
-              v-for="entry in form.private_software"
-              :key="entry"
-              class="inline-flex h-8 items-center gap-1 rounded-full bg-surface pr-1 pl-3 text-small shadow-[inset_0_0_0_1px_var(--color-line)]"
-            >
-              {{ softwareLabel(entry) }}
-              <button
-                type="button"
-                class="flex size-6 items-center justify-center rounded-full hover:bg-tile"
-                :aria-label="`Remove ${softwareLabel(entry)}`"
-                @click="removeSoftware(entry)"
-              >
-                <AppIcon name="close" :size="14" />
-              </button>
-            </li>
-            <li v-if="!form.private_software.length" class="text-small text-mute">
-              Nobody. Private groups stay on this server.
-            </li>
-          </ul>
-          <div class="flex gap-2">
-            <input
-              v-model="software"
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Software, like mbin or lemmy:1.0"
-              aria-label="Add software"
-              :class="field"
-              class="min-w-0 flex-1"
-              @keydown.enter.prevent="addSoftware"
-            />
-            <button type="button" :class="secondaryButton" @click="addSoftware">Add</button>
+            <AdminChoice v-model="form.images_storage" :options="storages" label="Keep a copy" />
           </div>
-          <p v-if="softwareError" class="text-small text-like" role="alert">{{ softwareError }}</p>
-        </div>
-      </section>
+          <p v-if="!settings.cloud_ready && settings.images_storage !== 'cloud'" class="pb-3 text-small text-mute">
+            Cloud storage needs to be set up in Storage settings first.
+          </p>
+          <fieldset :disabled="!copying" class="flex flex-col disabled:opacity-50">
+            <legend class="sr-only">What to copy</legend>
+            <div :class="row">
+              <span class="flex flex-1 flex-col">
+                <span class="font-semibold">Avatars and headers</span>
+                <span class="text-small text-mute">
+                  Resized to 400px and 1500px wide. Kept while anyone here is in the group
+                </span>
+              </span>
+              <AdminSwitch
+                :checked="form.images_avatars"
+                :disabled="!copying"
+                label="Avatars and headers"
+                @toggle="form.images_avatars = !form.images_avatars"
+              />
+            </div>
+            <div :class="row">
+              <span class="flex flex-1 flex-col">
+                <span class="font-semibold">Photos in posts and comments</span>
+                <span class="text-small text-mute">Up to the largest photo size in Posts and media</span>
+              </span>
+              <AdminSwitch
+                :checked="form.images_photos"
+                :disabled="!copying"
+                label="Photos in posts and comments"
+                @toggle="form.images_photos = !form.images_photos"
+              />
+            </div>
+            <div :class="row">
+              <span class="flex flex-1 flex-col">
+                <span class="font-semibold">Link previews</span>
+                <span class="text-small text-mute">Images on link cards from Lemmy and PieFed posts</span>
+              </span>
+              <AdminSwitch
+                :checked="form.images_links"
+                :disabled="!copying"
+                label="Link previews"
+                @toggle="form.images_links = !form.images_links"
+              />
+            </div>
+            <div class="flex flex-col gap-2 border-t border-line py-3">
+              <span class="flex flex-col">
+                <span class="font-semibold">Remove photo copies after</span>
+                <span class="text-small text-mute">
+                  Counted from when the copy was made. After that, photos load from the other server again
+                </span>
+              </span>
+              <AdminChoice v-model="form.images_keep_days" :options="KEEP" label="Remove photo copies after" />
+            </div>
+          </fieldset>
+
+          <div class="grid grid-cols-3 gap-2 border-t border-line pt-3" aria-label="Copies" role="group">
+            <div class="flex flex-col gap-0.5 rounded-[16px] bg-surface px-3.5 py-3">
+              <b class="font-display text-[18px] tabular-nums">{{ formatCount(stats.count) }}</b>
+              <span class="text-caption text-mute">images kept</span>
+            </div>
+            <div class="flex flex-col gap-0.5 rounded-[16px] bg-surface px-3.5 py-3">
+              <b class="font-display text-[18px] tabular-nums">{{ formatBytes(stats.bytes) }}</b>
+              <span class="text-caption text-mute">{{ where }}</span>
+            </div>
+            <div class="flex flex-col gap-0.5 rounded-[16px] bg-surface px-3.5 py-3">
+              <b class="font-display text-[18px] tabular-nums">{{ formatCount(stats.failed) }}</b>
+              <span class="text-caption text-mute">could not copy</span>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-3">
+            <button
+              type="button"
+              :class="secondaryButton"
+              :disabled="dirty || busyImages || settings.images_storage === 'off'"
+              @click="copyImages"
+            >
+              Copy existing images
+            </button>
+            <button
+              type="button"
+              :class="secondaryButton"
+              :disabled="dirty || busyImages || stats.count + stats.failed === 0"
+              @click="((imagesError = ''), (clearing = true))"
+            >
+              Clear copies
+            </button>
+            <span v-if="stats.state" class="text-small text-ink-soft" role="status">
+              {{ stats.state === 'copying' ? 'Copying images in the background' : 'Clearing copies in the background' }}
+            </span>
+            <span v-else-if="dirty" class="text-small text-mute">Save your changes first</span>
+          </div>
+          <p v-if="imagesError && !clearing" class="pt-2 text-small text-like" role="alert">{{ imagesError }}</p>
+          <p class="pt-3 text-small text-mute">
+            While a copy exists, people's browsers load it from here instead of the other server. Copies already made
+            stay where they are if you change these settings, until they are removed or cleared.
+          </p>
+        </section>
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center justify-end gap-2.5">
@@ -330,5 +489,18 @@ const field =
         {{ save.isPending.value ? 'Saving' : 'Save changes' }}
       </button>
     </div>
+
+    <ConfirmModal
+      v-if="clearing"
+      title="Clear image copies"
+      :body="`This deletes ${formatCount(stats.count)} copies ${where}. Avatars, headers and photos load from the other servers again until new copies are made.`"
+      confirm-label="Clear copies"
+      pending-label="Clearing"
+      tone="danger"
+      :pending="images.clear.isPending.value"
+      :error="imagesError"
+      @confirm="clearImages"
+      @close="clearing = false"
+    />
   </form>
 </template>

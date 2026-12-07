@@ -625,6 +625,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('stories/{id}/restore', [AdminStoriesV1Dot2Controller::class, 'restore'])->whereNumber('id');
             Route::get('groups', [AdminGroupsV1Dot2Controller::class, 'index']);
             Route::put('groups/settings', [AdminGroupsV1Dot2Controller::class, 'updateSettings']);
+            Route::post('groups/images/copy', [AdminGroupsV1Dot2Controller::class, 'copyImages']);
+            Route::post('groups/images/clear', [AdminGroupsV1Dot2Controller::class, 'clearImages']);
             Route::post('groups/{id}/action', [AdminGroupsV1Dot2Controller::class, 'action'])->whereNumber('id');
             Route::get('servers', [AdminServersV1Dot2Controller::class, 'index']);
             Route::post('servers', [AdminServersV1Dot2Controller::class, 'store']);

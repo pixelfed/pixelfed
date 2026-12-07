@@ -97,8 +97,8 @@ class GroupApiService
                 'activitypub' => (bool) $group->activitypub,
                 'description' => self::plain($group->description),
                 'url' => $group->url(),
-                'avatar' => $metadata['avatar']['url'] ?? null,
-                'header' => $metadata['header']['url'] ?? null,
+                'avatar' => $metadata['avatar']['copy'] ?? $metadata['avatar']['url'] ?? null,
+                'header' => $metadata['header']['copy'] ?? $metadata['header']['url'] ?? null,
                 'category_id' => (string) $group->category_id,
                 'membership' => self::membership($group),
                 'member_count' => ! $group->local && is_numeric($metadata['member_count'] ?? null)
@@ -396,7 +396,7 @@ class GroupApiService
             'link' => $link ? [
                 'url' => $link['url'],
                 'domain' => preg_replace('/^www\./', '', (string) parse_url($link['url'], PHP_URL_HOST)),
-                'image' => is_string($link['image'] ?? null) ? $link['image'] : null,
+                'image' => is_string($link['copy'] ?? null) ? $link['copy'] : (is_string($link['image'] ?? null) ? $link['image'] : null),
             ] : null,
             'account' => $account,
         ];

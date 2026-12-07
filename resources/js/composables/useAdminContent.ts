@@ -11,6 +11,8 @@ import {
   actOnGroup,
   actOnPost,
   browseRemoteEmoji,
+  clearGroupImages,
+  copyGroupImages,
   copyEmoji,
   deleteEmoji,
   fetchEmoji,
@@ -37,6 +39,7 @@ import type {
   EmojiFilter,
   GroupAction,
   GroupFilter,
+  GroupImageStats,
   GroupScope,
   GroupsPage,
   HashtagFilter,
@@ -307,6 +310,20 @@ export function useGroupAction() {
       void queryClient.invalidateQueries({ queryKey: keys.adminGroups(), refetchType: 'none' })
     },
   })
+}
+
+export function useGroupImages() {
+  const queryClient = useQueryClient()
+  const onSuccess = (images: GroupImageStats) => {
+    queryClient.setQueriesData<GroupsPage>({ queryKey: [...keys.adminGroups(), 'list'] }, (data) =>
+      data ? { ...data, settings: { ...data.settings, images } } : data,
+    )
+  }
+
+  return {
+    copy: useMutation({ mutationFn: copyGroupImages, onSuccess }),
+    clear: useMutation({ mutationFn: clearGroupImages, onSuccess }),
+  }
 }
 
 export function useGroupSettings() {

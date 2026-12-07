@@ -22,6 +22,8 @@ class GroupContentService
         }
 
         $media = GroupMedia::whereStatusId($post->id)->get();
+        GroupImageCopyService::dropItems('photo', array_map('intval', $media->modelKeys()));
+        GroupImageCopyService::dropItems('link', [(int) $post->id]);
 
         foreach ($media as $item) {
             if (Storage::exists($item->media_path)) {
@@ -116,6 +118,7 @@ class GroupContentService
         }
 
         $media = GroupMedia::query()->whereIn('status_id', $commentIds)->where('is_comment', true)->get();
+        GroupImageCopyService::dropItems('photo', array_map('intval', $media->modelKeys()));
 
         foreach ($media as $item) {
             /** @var GroupMedia $item */
@@ -133,6 +136,8 @@ class GroupContentService
 
     public static function deleteMedia(GroupMedia $item): void
     {
+        GroupImageCopyService::dropItems('photo', [(int) $item->id]);
+
         if (Storage::exists($item->media_path)) {
             Storage::delete($item->media_path);
         }

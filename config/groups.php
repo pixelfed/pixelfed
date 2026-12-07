@@ -38,4 +38,16 @@ return [
         'busy_level' => env('GROUPS_BUSY_LEVEL', 'normal'),
         'milestones_enabled' => env('GROUPS_MILESTONES', true),
     ],
+
+    'images' => [
+        'storage' => env('GROUPS_IMAGES_STORAGE'),
+        'avatars' => env('GROUPS_IMAGES_AVATARS', true),
+        'photos' => env('GROUPS_IMAGES_PHOTOS', true),
+        'links' => env('GROUPS_IMAGES_LINKS', false),
+        'keep_days' => env('GROUPS_IMAGES_KEEP_DAYS', 90),
+        'avatar_size' => 400,
+        'header_width' => 1500,
+        'photo_size' => 4096,
+        'max_pixels' => 50000000,
+    ],
 ];

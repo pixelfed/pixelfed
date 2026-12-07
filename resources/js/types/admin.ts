@@ -943,7 +943,18 @@ export type RemoteGroupFilter = 'all' | 'lemmy' | 'piefed' | 'mbin' | 'other' | 
 
 export type GroupScope = 'local' | 'remote'
 
-export type GroupAction = 'hide' | 'show' | 'suspend' | 'unsuspend' | 'sync' | 'remove'
+export type GroupAction = 'hide' | 'show' | 'suspend' | 'unsuspend' | 'sync' | 'remove' | 'images'
+
+export type GroupImageStorage = 'off' | 'local' | 'cloud'
+
+export type GroupImageKeepDays = 0 | 30 | 90 | 365
+
+export interface GroupImageStats {
+  count: number
+  bytes: number
+  failed: number
+  state: 'copying' | 'clearing' | null
+}
 
 export type GroupBusyLevel = 'fewer' | 'normal' | 'more'
 
@@ -984,9 +995,16 @@ export interface GroupSettings {
   private_software: string[]
   busy_level: GroupBusyLevel
   milestones: boolean
+  images_storage: GroupImageStorage
+  images_avatars: boolean
+  images_photos: boolean
+  images_links: boolean
+  images_keep_days: GroupImageKeepDays
+  cloud_ready: boolean
+  images: GroupImageStats
 }
 
-export type GroupSettingsInput = Omit<GroupSettings, 'established_days' | 'activitypub'>
+export type GroupSettingsInput = Omit<GroupSettings, 'established_days' | 'activitypub' | 'cloud_ready' | 'images'>
 
 export interface GroupsPage {
   data: AdminGroup[]

@@ -181,12 +181,18 @@ class GroupRemoteService
         $name = trim(strip_tags((string) ($actor['name'] ?? '')));
         $summary = is_string($actor['summary'] ?? null) ? GroupContentHandler::text($actor['summary']) : '';
 
+        $changed = [];
+
         foreach ([
             'avatar' => $image($actor['icon'] ?? null),
             'header' => $image($actor['image'] ?? null),
         ] as $kind => $value) {
+            if (($metadata[$kind]['url'] ?? null) !== $value) {
+                $changed[] = $kind;
+            }
+
             if ($value) {
-                $metadata[$kind] = ['url' => $value];
+                $metadata[$kind] = ($metadata[$kind]['url'] ?? null) === $value ? $metadata[$kind] : ['url' => $value];
             } else {
                 unset($metadata[$kind]);
             }
@@ -229,6 +235,16 @@ class GroupRemoteService
 
         $group->save();
         GroupApiService::del($group->id);
+
+        if (! $created) {
+            foreach ($changed as $kind) {
+                GroupImageCopyService::dropKind((int) $group->id, $kind);
+            }
+
+            if ($changed !== []) {
+                GroupImageCopyService::queueGroup($group);
+            }
+        }
 
         if ($created) {
             RemoteGroupSyncPipeline::dispatch((int) $group->id, true)->onQueue('groups');
@@ -350,9 +366,10 @@ class GroupRemoteService
             $metadata['backfilled_at'] = Carbon::now()->toAtomString();
         }
 
-        $group->metadata = $metadata;
+        $group->metadata = GroupImageCopyService::keepCopies((int) $group->id, $metadata);
         $group->saveQuietly();
         GroupApiService::del($group->id);
+        GroupImageCopyService::queueGroup($group);
     }
 
     public static function backfill(Group $group): int

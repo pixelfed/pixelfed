@@ -10,6 +10,7 @@ use App\Models\Profile;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
 use App\Services\Groups\GroupFederationService;
+use App\Services\Groups\GroupImageCopyService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\GroupService;
 use App\Util\ActivityPub\Helpers;
@@ -139,6 +140,8 @@ class GroupRemoteHandler
                 if ($group->is_private) {
                     RemoteGroupSyncPipeline::dispatch((int) $group->id, true)->onQueue('groups');
                 }
+
+                GroupImageCopyService::queueGroup($group);
             }
         } elseif ($member->join_request) {
             $member->rejected_at = Carbon::now()->toDateTimeString();

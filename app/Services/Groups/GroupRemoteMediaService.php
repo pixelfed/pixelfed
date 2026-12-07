@@ -2,7 +2,6 @@
 
 namespace App\Services\Groups;
 
-use App\Jobs\GroupsPipeline\RemoteMediaCachePipeline;
 use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupMedia;
@@ -39,9 +38,7 @@ class GroupRemoteMediaService
 
             $ids[] = (int) $media->id;
 
-            if (self::caches()) {
-                RemoteMediaCachePipeline::dispatch((int) $media->id)->onQueue('groups');
-            }
+            GroupImageCopyService::queue('photo', (int) $group->id, (int) $media->id);
         }
 
         $comment ? GroupMediaService::delComment((int) $item->id) : GroupMediaService::del($item->id);
@@ -51,6 +48,6 @@ class GroupRemoteMediaService
 
     public static function caches(): bool
     {
-        return (bool) config_cache('pixelfed.cloud_storage') && (bool) config('media.storage.remote.cloud');
+        return GroupImageCopyService::enabled('photo');
     }
 }
