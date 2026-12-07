@@ -21,6 +21,7 @@ export interface EditableMedia {
   original: string
   focus?: MediaFocus | null
   originalFocus?: MediaFocus | null
+  optimizing?: boolean
 }
 
 export interface RemovedMedia {

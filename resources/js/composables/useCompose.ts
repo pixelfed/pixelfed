@@ -8,6 +8,7 @@ import { readCameraExif, toBase64 } from '@/lib/exif'
 import { focusParam, sameFocus } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
 import type { PhotoEdits } from '@/lib/photoEdits'
+import { fitPhoto, fittedNotice, needsFit } from '@/lib/photoFit'
 import { findFilter } from '@/lib/photoFilters'
 import {
   autoQuality,
@@ -43,6 +44,7 @@ export interface ComposePhoto {
   exif: Uint8Array | null | undefined
   focus: MediaFocus | null
   sentFocus: MediaFocus | null
+  optimized: { file: File; from: number; to: number; width: number; height: number } | null
 }
 
 export interface ComposeItem {
@@ -301,6 +303,7 @@ function addFiles(files: File[], limit: number, mimeTypes: string[], maxUploadBy
   for (const file of accepted.slice(0, room)) {
     const key = `item-${++counter}`
     const isVideo = file.type.startsWith('video/')
+    const oversized = !isVideo && needsFit(file, maxBytes)
     const previewUrl = URL.createObjectURL(file)
     items.value.push({
       key,
@@ -310,17 +313,78 @@ function addFiles(files: File[], limit: number, mimeTypes: string[], maxUploadBy
       kind: isVideo ? 'video' : 'image',
       alt: '',
       progress: 0,
-      state: isVideo ? 'checking' : 'local',
+      state: isVideo ? 'checking' : oversized ? 'optimizing' : 'local',
       failedAt: null,
       mediaId: null,
       error: '',
       video: isVideo ? { info: null, edits: null, optimized: null, problem: null, maxDuration: 0, estimate: 0 } : null,
-      photo: isVideo ? null : { originalUrl: previewUrl, edits: null, exif: undefined, focus: null, sentFocus: null },
+      photo: isVideo
+        ? null
+        : { originalUrl: previewUrl, edits: null, exif: undefined, focus: null, sentFocus: null, optimized: null },
     })
     selectedKey.value ??= key
     if (isVideo) {
       void processVideo(key)
+    } else if (oversized) {
+      void fitOversized(key)
     }
+  }
+}
+
+async function fitOversized(key: string) {
+  const run = startJob(key)
+  const signal = jobs.get(key)?.abort.signal as AbortSignal
+  const item = find(key)
+  if (!item?.photo) {
+    return
+  }
+
+  item.state = 'optimizing'
+  item.progress = 0
+  item.error = ''
+  item.failedAt = null
+  item.mediaId = null
+
+  try {
+    const exif = await photoExif(key)
+    const fitted = await fitPhoto(
+      item.original,
+      { maxBytes, allowedTypes },
+      {
+        exif,
+        signal,
+        onProgress: (fraction) => {
+          if (isCurrent(key, run)) {
+            item.progress = fraction
+          }
+        },
+      },
+    )
+    if (!isCurrent(key, run) || !item.photo) {
+      return
+    }
+    item.photo.optimized = {
+      file: fitted.file,
+      from: fitted.from,
+      to: fitted.to,
+      width: fitted.width,
+      height: fitted.height,
+    }
+    if (!item.photo.edits) {
+      item.file = fitted.file
+      notice.value = fittedNotice(fitted, maxBytes)
+    }
+    if (item.state === 'optimizing') {
+      item.state = 'local'
+      item.progress = 0
+    }
+  } catch (error) {
+    if (signal.aborted || !isCurrent(key, run) || item.state !== 'optimizing') {
+      return
+    }
+    item.state = 'error'
+    item.failedAt = 'prepare'
+    item.error = getErrorMessage(error, 'This photo could not be optimized.')
   }
 }
 
@@ -377,7 +441,7 @@ function applyPhotoEdits(key: string, edits: PhotoEdits | null, file: File | nul
     item.previewUrl = URL.createObjectURL(file)
     photo.edits = edits
   } else {
-    item.file = item.original
+    item.file = photo.optimized?.file ?? item.original
     item.previewUrl = photo.originalUrl
     photo.edits = null
   }
@@ -386,6 +450,9 @@ function applyPhotoEdits(key: string, edits: PhotoEdits | null, file: File | nul
   item.progress = 0
   item.error = ''
   item.failedAt = null
+  if (!photo.edits && !photo.optimized && needsFit(item.original, maxBytes)) {
+    void fitOversized(key)
+  }
 }
 
 function setPhotoFocus(key: string, focus: MediaFocus | null) {
@@ -418,6 +485,8 @@ function retry(key: string) {
   const item = find(key)
   if (item?.video && item.failedAt !== 'upload') {
     void processVideo(key)
+  } else if (item?.photo && item.failedAt === 'prepare') {
+    void fitOversized(key)
   } else {
     void upload(key)
   }

@@ -2,6 +2,9 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useUpdateGroupPost } from '@/composables/useGroups'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import type { EditableMedia, MediaListEditor, RemovedMedia } from '@/composables/usePostEditor'
+import { readCameraExif } from '@/lib/exif'
+import { getErrorMessage } from '@/lib/http'
+import { canFit, fitPhoto, fittedNotice } from '@/lib/photoFit'
 import type { GroupPost } from '@/types/groups'
 import { decodeEntities } from '@/utils/statuses'
 
@@ -32,7 +35,9 @@ export function useGroupPostEditor(post: GroupPost) {
   const removed = ref<RemovedMedia[]>([])
   const selectedId = ref<string | null>(media.value[0]?.id ?? null)
   const files = new Map<string, File>()
+  const fitting = new Map<string, AbortController>()
   const addError = ref('')
+  const addNotice = ref('')
   let nextKey = 0
 
   const maxBytes = computed(() => (config.value?.uploader?.max_photo_size ?? 15000) * 1024)
@@ -50,6 +55,7 @@ export function useGroupPostEditor(post: GroupPost) {
   const dirty = computed(() => fingerprint.value !== baseline)
   const hasMedia = computed(() => media.value.length > 0 || removed.value.length > 0)
   const canAdd = computed(() => media.value.length < GROUP_MAX_MEDIA)
+  const optimizing = computed(() => media.value.some((item) => item.optimizing))
 
   function moveTo(from: number, to: number) {
     const list = [...media.value]
@@ -72,6 +78,7 @@ export function useGroupPostEditor(post: GroupPost) {
       return
     }
     const [item] = media.value.splice(index, 1)
+    fitting.get(item.id)?.abort()
     if (files.has(item.id)) {
       files.delete(item.id)
       URL.revokeObjectURL(item.url)
@@ -97,8 +104,37 @@ export function useGroupPostEditor(post: GroupPost) {
     selectedId.value = last.item.id
   }
 
+  async function fit(id: string, file: File) {
+    const controller = new AbortController()
+    fitting.set(id, controller)
+    try {
+      const exif = await readCameraExif(file)
+      const fitted = await fitPhoto(
+        file,
+        { maxBytes: maxBytes.value, allowedTypes: ACCEPT },
+        { exif, signal: controller.signal },
+      )
+      const item = media.value.find((entry) => entry.id === id)
+      if (item && !controller.signal.aborted) {
+        files.set(id, fitted.file)
+        item.optimizing = false
+        addNotice.value = fittedNotice(fitted, maxBytes.value)
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        remove(id)
+        addError.value = getErrorMessage(error, 'One of those photos is too large.')
+      }
+    } finally {
+      if (fitting.get(id) === controller) {
+        fitting.delete(id)
+      }
+    }
+  }
+
   function add(list: FileList | File[]) {
     addError.value = ''
+    addNotice.value = ''
     for (const file of Array.from(list)) {
       if (media.value.length >= GROUP_MAX_MEDIA) {
         addError.value = `A post can have up to ${GROUP_MAX_MEDIA} photos.`
@@ -108,15 +144,27 @@ export function useGroupPostEditor(post: GroupPost) {
         addError.value = 'Photos must be JPEG or PNG.'
         continue
       }
-      if (file.size > maxBytes.value) {
+      const oversized = file.size > maxBytes.value
+      if (oversized && !canFit(file, ACCEPT)) {
         addError.value = 'One of those photos is too large.'
         continue
       }
       const id = `new-${nextKey++}`
       const url = URL.createObjectURL(file)
       files.set(id, file)
-      media.value.push({ id, kind: 'image', url, previewUrl: url, description: '', original: '' })
+      media.value.push({
+        id,
+        kind: 'image',
+        url,
+        previewUrl: url,
+        description: '',
+        original: '',
+        optimizing: oversized,
+      })
       selectedId.value = id
+      if (oversized) {
+        void fit(id, file)
+      }
     }
   }
 
@@ -149,6 +197,7 @@ export function useGroupPostEditor(post: GroupPost) {
   }
 
   onBeforeUnmount(() => {
+    fitting.forEach((controller) => controller.abort())
     for (const item of media.value) {
       if (files.has(item.id)) {
         URL.revokeObjectURL(item.url)
@@ -169,7 +218,9 @@ export function useGroupPostEditor(post: GroupPost) {
     dirty,
     hasMedia,
     canAdd,
+    optimizing,
     addError,
+    addNotice,
     list,
     add,
     save,

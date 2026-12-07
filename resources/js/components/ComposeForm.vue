@@ -48,7 +48,10 @@ const canShare = computed(
 const failure = computed(() => (publish.isError.value ? getErrorMessage(publish.error.value) : ''))
 const status = computed(() => {
   if (isOptimizing.value) {
-    return 'Optimizing video'
+    const kinds = new Set(
+      items.value.filter((item) => item.state === 'checking' || item.state === 'optimizing').map((item) => item.kind),
+    )
+    return kinds.size > 1 ? 'Optimizing' : kinds.has('image') ? 'Optimizing photo' : 'Optimizing video'
   }
   if (isUploading.value) {
     return 'Uploading'
@@ -60,6 +63,9 @@ const status = computed(() => {
     }
     if (problems.includes('unsupported')) {
       return 'Remove the video to share.'
+    }
+    if (items.value.some((item) => item.state === 'error' && item.photo && item.failedAt === 'prepare')) {
+      return 'Remove the photo that couldn’t be optimized to share.'
     }
     return 'Remove or retry the failed upload to share.'
   }

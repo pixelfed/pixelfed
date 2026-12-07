@@ -6,7 +6,9 @@ import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
 import { useCreateGroupPost } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
+import { readCameraExif } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
+import { canFit, fitPhoto, fittedNotice } from '@/lib/photoFit'
 import type { Group } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
 import { groupTakesTitles } from '@/utils/groups'
@@ -25,6 +27,7 @@ interface Draft {
   file: File
   preview: string
   alt: string
+  optimizing: boolean
 }
 
 const { user } = useSession()
@@ -38,6 +41,8 @@ const titleOpen = ref(false)
 const drafts = ref<Draft[]>([])
 const editingAlt = ref<number | null>(null)
 const failure = ref('')
+const notice = ref('')
+const fitting = new Map<number, AbortController>()
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -48,9 +53,11 @@ const length = computed(() => [...text.value].length)
 const tooLong = computed(() => length.value > limits.value.captionLength)
 const titles = computed(() => groupTakesTitles(props.group))
 const titleText = computed(() => (titles.value && titleOpen.value ? title.value.trim() : ''))
+const optimizing = computed(() => drafts.value.some((draft) => draft.optimizing))
 const canPost = computed(
   () =>
     !create.isPending.value &&
+    !optimizing.value &&
     !tooLong.value &&
     (text.value.trim().length > 0 || drafts.value.length > 0 || titleText.value.length > 0),
 )
@@ -117,6 +124,7 @@ function onPaste(event: ClipboardEvent) {
 
 function addFiles(files: File[]) {
   failure.value = ''
+  notice.value = ''
 
   for (const file of files) {
     if (drafts.value.length >= MAX_MEDIA) {
@@ -127,11 +135,16 @@ function addFiles(files: File[]) {
       failure.value = 'Photos must be JPEG or PNG.'
       continue
     }
-    if (file.size > maxBytes.value) {
+    const oversized = file.size > maxBytes.value
+    if (oversized && !canFit(file, ACCEPT)) {
       failure.value = 'One of those photos is too large.'
       continue
     }
-    drafts.value.push({ key: nextKey++, file, preview: URL.createObjectURL(file), alt: '' })
+    const key = nextKey++
+    drafts.value.push({ key, file, preview: URL.createObjectURL(file), alt: '', optimizing: oversized })
+    if (oversized) {
+      void fitDraft(key, file)
+    }
   }
 
   if (drafts.value.length) {
@@ -139,7 +152,36 @@ function addFiles(files: File[]) {
   }
 }
 
+async function fitDraft(key: number, file: File) {
+  const controller = new AbortController()
+  fitting.set(key, controller)
+  try {
+    const exif = await readCameraExif(file)
+    const fitted = await fitPhoto(
+      file,
+      { maxBytes: maxBytes.value, allowedTypes: ACCEPT },
+      { exif, signal: controller.signal },
+    )
+    const draft = drafts.value.find((item) => item.key === key)
+    if (draft && !controller.signal.aborted) {
+      draft.file = fitted.file
+      draft.optimizing = false
+      notice.value = fittedNotice(fitted, maxBytes.value)
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      removeDraft(key)
+      failure.value = getErrorMessage(error, 'One of those photos is too large.')
+    }
+  } finally {
+    if (fitting.get(key) === controller) {
+      fitting.delete(key)
+    }
+  }
+}
+
 function removeDraft(key: number) {
+  fitting.get(key)?.abort()
   const draft = drafts.value.find((item) => item.key === key)
   if (draft) {
     URL.revokeObjectURL(draft.preview)
@@ -151,6 +193,7 @@ function removeDraft(key: number) {
 }
 
 function reset() {
+  fitting.forEach((controller) => controller.abort())
   drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview))
   drafts.value = []
   text.value = ''
@@ -158,6 +201,7 @@ function reset() {
   titleOpen.value = false
   editingAlt.value = null
   failure.value = ''
+  notice.value = ''
   open.value = false
 }
 
@@ -182,7 +226,10 @@ function submit() {
   )
 }
 
-onBeforeUnmount(() => drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview)))
+onBeforeUnmount(() => {
+  fitting.forEach((controller) => controller.abort())
+  drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview))
+})
 
 const roundShape = 'flex size-touch shrink-0 items-center justify-center rounded-full'
 const roundButton = `${roundShape} bg-surface text-ink hover:bg-screen dark:bg-screen`
@@ -272,6 +319,14 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           class="relative aspect-square overflow-hidden rounded-xl bg-screen"
         >
           <img :src="draft.preview" :alt="draft.alt" class="size-full object-cover" />
+          <span
+            v-if="draft.optimizing"
+            class="absolute inset-0 flex items-center justify-center bg-black/45 text-white"
+            role="status"
+            :aria-label="`Optimizing photo ${draft.file.name}`"
+          >
+            <span class="size-5 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" />
+          </span>
           <button
             type="button"
             class="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white"
@@ -304,6 +359,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         />
       </label>
 
+      <p v-if="notice && !failure" class="pl-[50px] text-caption text-mute" role="status">{{ notice }}</p>
       <p v-if="failure" class="pl-[50px] text-caption text-like" role="alert">{{ failure }}</p>
       <p v-else class="pl-[50px] text-caption text-mute" data-group-format-hint>
         Select text and pick a style, or type Markdown. Tap ? for the full list.

@@ -113,6 +113,15 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         class="absolute inset-0 size-full object-contain"
       />
 
+      <div
+        v-if="selected.optimizing"
+        class="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-black/55 p-6 text-center text-white"
+        role="status"
+      >
+        <span class="size-8 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" />
+        <span class="text-[15px] font-bold">Optimizing</span>
+      </div>
+
       <template v-if="focusItem">
         <button
           type="button"
@@ -221,6 +230,13 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
             class="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-black/60 text-white"
           >
             <AppIcon name="play" :size="10" />
+          </span>
+          <span
+            v-if="item.optimizing"
+            class="absolute inset-0.5 flex items-center justify-center rounded-lg bg-black/45 text-white"
+            aria-label="Optimizing"
+          >
+            <span class="size-5 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" />
           </span>
           <span
             v-if="item.description.trim()"

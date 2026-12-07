@@ -29,7 +29,21 @@ const emit = defineEmits<{
 const editor = useGroupPostEditor(props.post)
 const postGroup = useGroup(() => props.post.group_id)
 const titles = computed(() => groupTakesTitles(postGroup.data.value))
-const { caption, title, titleOpen, media, selected, selectedIndex, dirty, hasMedia, canAdd, addError, update } = editor
+const {
+  caption,
+  title,
+  titleOpen,
+  media,
+  selected,
+  selectedIndex,
+  dirty,
+  hasMedia,
+  canAdd,
+  optimizing,
+  addError,
+  addNotice,
+  update,
+} = editor
 const { limits } = useSiteConfig()
 const history = useGroupHistory(
   () => props.post.group_id,
@@ -60,6 +74,7 @@ const canSave = computed(
     !captionTooLong.value &&
     !altTooLong.value &&
     !empty.value &&
+    !optimizing.value &&
     !update.isPending.value,
 )
 const failure = computed(() => (update.isError.value ? getErrorMessage(update.error.value) : addError.value))
@@ -72,6 +87,12 @@ const hint = computed(() => {
   }
   if (altTooLong.value) {
     return 'Shorten the alt text to save.'
+  }
+  if (optimizing.value) {
+    return 'Optimizing photo'
+  }
+  if (addNotice.value) {
+    return addNotice.value
   }
   if (editsLeft.value <= 3) {
     return `${editsLeft.value} ${editsLeft.value === 1 ? 'edit' : 'edits'} left on this post.`

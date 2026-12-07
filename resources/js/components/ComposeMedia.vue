@@ -137,6 +137,13 @@ function applyPhoto(edits: PhotoEdits | null, file: File | null) {
   editing.value = null
 }
 
+function photoChip(item: ComposeItem): string {
+  const optimized = item.photo?.optimized
+  return optimized && item.file === optimized.file
+    ? `${formatBytes(optimized.from)} to ${formatBytes(optimized.to)}`
+    : ''
+}
+
 function videoChip(item: ComposeItem): string {
   const video = item.video
   if (video?.optimized) {
@@ -242,7 +249,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         v-else-if="selected.state === 'optimizing'"
         class="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-black/55 p-6 text-center text-white"
         role="progressbar"
-        aria-label="Optimizing the video"
+        :aria-label="selected.kind === 'video' ? 'Optimizing the video' : 'Optimizing the photo'"
         :aria-valuenow="Math.round(selected.progress * 100)"
         aria-valuemin="0"
         aria-valuemax="100"
@@ -260,6 +267,9 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         <span class="text-[15px] font-bold">Optimizing</span>
         <span v-if="selected.video?.estimate" class="text-small opacity-85">
           {{ formatBytes(selected.original.size) }}, about {{ formatBytes(selected.video.estimate) }} when done
+        </span>
+        <span v-else-if="selected.photo" class="text-small opacity-85">
+          {{ formatBytes(selected.original.size) }}, fitting it under {{ formatBytes(uploadRules().maxBytes) }}
         </span>
       </div>
 
@@ -416,6 +426,22 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
           <AppIcon v-if="selected.video?.optimized" name="checkmark-circle" :size="13" />
           {{
             selected.state === 'uploading' ? `Uploading ${Math.round(selected.progress * 100)}%` : videoChip(selected)
+          }}
+        </span>
+        <span
+          v-if="
+            selected.kind === 'image' &&
+            selected.state !== 'optimizing' &&
+            selected.state !== 'error' &&
+            photoChip(selected)
+          "
+          data-photo-optimized
+          class="h-[26px] gap-[5px] px-2.5 text-caption font-semibold"
+          :class="overlay"
+        >
+          <AppIcon name="checkmark-circle" :size="13" />
+          {{
+            selected.state === 'uploading' ? `Uploading ${Math.round(selected.progress * 100)}%` : photoChip(selected)
           }}
         </span>
       </div>
