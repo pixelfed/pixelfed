@@ -20,6 +20,7 @@ export interface GroupSelf {
   can_like?: boolean
   can_moderate: boolean
   can_manage: boolean
+  notify_level?: GroupNotifyLevel | null
 }
 
 export type GroupMediaLayout = 'strip' | 'collage' | 'carousel' | 'thumbnails' | 'photo'
@@ -244,21 +245,76 @@ export type GroupNotificationType =
   | 'group:join:request'
   | 'group:join:approved'
   | 'group:like'
+  | 'group:like:summary'
   | 'group:comment'
   | 'group:reply'
   | 'group:role'
+  | 'group:post'
+
+export type GroupNotificationKind = 'replies' | 'likes' | 'requests'
 
 export interface GroupNotification {
   id: string
   type: GroupNotificationType
+  kind?: GroupNotificationKind | null
   created_at: string
   read: boolean
   account: Account
+  accounts?: Account[]
+  count?: number
   group: GroupSummary
   post_id: string | null
   comment_id: string | null
   excerpt: string | null
   role: GroupRole | null
+  summary?: { likes: number; posts: number; groups: number } | null
+}
+
+export type GroupNotifyLevel = 'everything' | 'default' | 'replies' | 'off' | 'custom'
+
+export type GroupNotifyType = 'likes' | 'comments' | 'replies' | 'invites' | 'approvals' | 'requests'
+
+export type GroupNotifyGroupType = 'likes' | 'comments' | 'replies' | 'posts'
+
+export type GroupLikeMode = 'bundled' | 'daily'
+
+export interface GroupNotificationGroup {
+  group: GroupSummary
+  unread: number
+  level: GroupNotifyLevel
+}
+
+export interface GroupNotificationSummary {
+  kinds: Record<'all' | GroupNotificationKind, number>
+  staff: boolean
+  groups: GroupNotificationGroup[]
+}
+
+export interface GroupNotifyState {
+  level: GroupNotifyLevel
+  types: Record<GroupNotifyGroupType, boolean>
+  muted_posts: number
+}
+
+export interface GroupNotificationSettings {
+  types: Record<GroupNotifyType, boolean>
+  like_mode: GroupLikeMode
+  staff: boolean
+  groups: (GroupNotificationGroup & { types: Record<GroupNotifyGroupType, boolean> })[]
+  muted_posts: number
+}
+
+export interface GroupNotificationSettingsInput {
+  types?: Partial<Record<GroupNotifyType, boolean>>
+  like_mode?: GroupLikeMode
+}
+
+export interface GroupNotificationMute {
+  id: string
+  post_id: string
+  group: GroupSummary
+  excerpt: string | null
+  created_at: string
 }
 
 export interface GroupInvite {

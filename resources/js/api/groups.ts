@@ -1,4 +1,4 @@
-import { deleteJson, getJson, postJson } from '@/lib/http'
+import { deleteJson, getJson, postJson, putJson } from '@/lib/http'
 import type {
   Group,
   GroupActivity,
@@ -17,6 +17,14 @@ import type {
   GroupLimits,
   GroupMember,
   GroupNotification,
+  GroupNotificationKind,
+  GroupNotificationMute,
+  GroupNotificationSettings,
+  GroupNotificationSettingsInput,
+  GroupNotificationSummary,
+  GroupNotifyGroupType,
+  GroupNotifyLevel,
+  GroupNotifyState,
   GroupPost,
   GroupPostEditInput,
   GroupPostInput,
@@ -273,8 +281,57 @@ export function likeGroupComment(id: string, commentId: string, liked: boolean):
   return liked ? postJson<GroupLikeState>(url) : deleteJson<GroupLikeState>(url)
 }
 
-export function fetchGroupNotifications(cursor: string | null): Promise<CursorPage<GroupNotification>> {
-  return getJson<CursorPage<GroupNotification>>(`${BASE}/notifications${query({ cursor })}`)
+export interface GroupNotificationFilter {
+  kind: GroupNotificationKind | null
+  group: string | null
+}
+
+export function fetchGroupNotifications(
+  cursor: string | null,
+  filter: GroupNotificationFilter = { kind: null, group: null },
+): Promise<CursorPage<GroupNotification>> {
+  return getJson<CursorPage<GroupNotification>>(
+    `${BASE}/notifications${query({ cursor, kind: filter.kind, group_id: filter.group })}`,
+  )
+}
+
+export function fetchGroupNotificationSummary(): Promise<GroupNotificationSummary> {
+  return getJson<GroupNotificationSummary>(`${BASE}/notifications/summary`)
+}
+
+export function fetchGroupNotificationSettings(): Promise<GroupNotificationSettings> {
+  return getJson<GroupNotificationSettings>(`${BASE}/notifications/settings`)
+}
+
+export function updateGroupNotificationSettings(
+  input: GroupNotificationSettingsInput,
+): Promise<GroupNotificationSettings> {
+  return putJson<GroupNotificationSettings>(`${BASE}/notifications/settings`, input)
+}
+
+export function fetchGroupNotificationMutes(cursor: string | null): Promise<CursorPage<GroupNotificationMute>> {
+  return getJson<CursorPage<GroupNotificationMute>>(`${BASE}/notifications/mutes${query({ cursor })}`)
+}
+
+export function fetchGroupNotify(id: string): Promise<GroupNotifyState> {
+  return getJson<GroupNotifyState>(`${BASE}/${id}/notifications`)
+}
+
+export function updateGroupNotify(
+  id: string,
+  level: GroupNotifyLevel,
+  types?: Partial<Record<GroupNotifyGroupType, boolean>>,
+): Promise<GroupNotifyState> {
+  return putJson<GroupNotifyState>(`${BASE}/${id}/notifications`, types ? { level, types } : { level })
+}
+
+export function muteGroupPost(
+  id: string,
+  postId: string,
+  muted: boolean,
+): Promise<{ post_id: string; muted: boolean }> {
+  const url = `${BASE}/${id}/posts/${postId}/mute`
+  return muted ? postJson(url) : deleteJson(url)
 }
 
 export function markGroupNotificationsRead(): Promise<{ updated: number }> {

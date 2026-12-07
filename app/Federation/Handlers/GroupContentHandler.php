@@ -351,6 +351,7 @@ class GroupContentHandler
         NewPostPipeline::dispatchSync($post);
         GroupFeedService::add($group->id, $post->id);
         GroupApiService::touch($group);
+        GroupNotificationService::newPost($post);
 
         GroupService::log(
             (string) $group->id,
@@ -630,7 +631,7 @@ class GroupContentHandler
             GroupComment::query()->whereKey($comment->id)->where('likes_count', '>', 0)->decrement('likes_count');
         } else {
             GroupPost::query()->whereKey($post->id)->where('likes_count', '>', 0)->decrement('likes_count');
-            GroupNotificationService::forget('group:like', (int) $post->id, GroupPost::class, $actor->id);
+            GroupNotificationService::unliked((int) $post->id, (int) $actor->id);
         }
 
         GroupApiService::forgetPost($group->id, $post->id);

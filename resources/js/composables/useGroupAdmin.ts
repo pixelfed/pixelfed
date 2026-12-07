@@ -20,7 +20,6 @@ import {
   fetchGroupInvites,
   fetchGroupLimits,
   fetchGroupMembers,
-  fetchGroupNotifications,
   fetchGroupReports,
   fetchInviteCandidates,
   markGroupNotificationsRead,
@@ -76,17 +75,6 @@ function refreshGroup(queryClient: QueryClient, id: string) {
 export function useGroupCounts(enabled: MaybeRefOrGetter<boolean> = true) {
   const counts = useUnreadCounts(enabled)
   return { data: computed(() => counts.data.value?.groups) }
-}
-
-export function useGroupNotifications(enabled: MaybeRefOrGetter<boolean> = true) {
-  return useInfiniteQuery({
-    queryKey: keys.groupNotifications(),
-    queryFn: ({ pageParam }) => fetchGroupNotifications(pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: nextCursor,
-    enabled: computed(() => toValue(enabled)),
-    retry: false,
-  })
 }
 
 export function useMarkGroupNotificationsRead() {

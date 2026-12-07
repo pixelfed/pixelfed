@@ -61,6 +61,7 @@ const ROUTES: Record<SettingsPageKey, string> = {
   "Where you're signed in": 'settingsSessions',
   'Account activity': 'settingsActivity',
   Notifications: 'settingsNotifications',
+  'Group notifications': 'settingsGroupNotifications',
   'Feeds and media': 'settingsFeedsMedia',
   Timelines: 'settingsTimelines',
   Discover: 'settingsDiscover',
@@ -100,6 +101,7 @@ const PARENTS: Partial<Record<SettingsPageKey, SettingsPageKey>> = {
   "Where you're signed in": 'Security',
   'Account activity': 'Security',
   Notifications: 'Settings',
+  'Group notifications': 'Notifications',
   'Feeds and media': 'Settings',
   Timelines: 'Feeds and media',
   Discover: 'Feeds and media',
@@ -224,6 +226,8 @@ const SETTINGS: SearchEntry[] = [
   { label: 'Collections', page: 'Notifications' },
   { label: 'Starter kits', page: 'Notifications' },
   { label: 'Push notifications', page: 'Notifications', terms: 'browser device' },
+  { label: 'When likes arrive', page: 'Group notifications', terms: 'groups daily summary bundle' },
+  { label: 'Muted posts', page: 'Group notifications', terms: 'groups mute' },
   { label: 'Show shares', page: 'Timelines', terms: 'reblogs boosts' },
   { label: 'Only photo shares', page: 'Timelines', terms: 'reblogs boosts' },
   { label: 'Personalize Discover', page: 'Discover', terms: 'recommendations' },
@@ -242,6 +246,7 @@ const PAGE_TERMS: Partial<Record<SettingsPageKey, string>> = {
   Email: 'address',
   Language: 'locale translation',
   'Blocked and muted': 'block mute',
+  'Group notifications': 'groups likes comments levels mute',
   'Blocked accounts': 'block',
   'Muted accounts': 'mute silence',
   'Blocked servers': 'block domains instances',
@@ -302,6 +307,7 @@ function entries(settings: AccountSettings | undefined): SearchEntry[] {
     'Blocked servers',
     'Featured collections',
     'Quotes of your posts',
+    'Group notifications',
   ] as const) {
     pages.push({ label: key, page: key, terms: PAGE_TERMS[key] })
   }

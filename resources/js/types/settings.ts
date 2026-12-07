@@ -28,6 +28,7 @@ export type SettingsPageKey =
   | "Where you're signed in"
   | 'Account activity'
   | 'Notifications'
+  | 'Group notifications'
   | 'Feeds and media'
   | 'Timelines'
   | 'Discover'

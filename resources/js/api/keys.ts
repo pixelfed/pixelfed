@@ -86,6 +86,12 @@ export const keys = {
     [...keys.groupPost(id, postId), 'comments', parent] as const,
   groupHistory: (id: string, kind: string, itemId: string) => [...keys.group(id), 'history', kind, itemId] as const,
   groupNotifications: () => [...keys.groups(), 'notifications'] as const,
+  groupNotificationList: (kind: string | null, group: string | null) =>
+    [...keys.groupNotifications(), 'list', kind ?? 'all', group ?? 'all'] as const,
+  groupNotificationSummary: () => [...keys.groupNotifications(), 'summary'] as const,
+  groupNotificationSettings: () => [...keys.groupNotifications(), 'settings'] as const,
+  groupNotificationMutes: () => [...keys.groupNotifications(), 'mutes'] as const,
+  groupNotify: (id: string) => [...keys.groupNotifications(), 'group', id] as const,
   groupInvites: () => [...keys.groups(), 'invites'] as const,
   groupInviteCandidates: (id: string, q: string) => [...keys.group(id), 'invite-candidates', q] as const,
   groupAdmin: (id: string) => [...keys.group(id), 'admin'] as const,

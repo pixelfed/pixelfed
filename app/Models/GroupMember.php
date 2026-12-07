@@ -17,6 +17,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $approved_at
  * @property string|null $rejected_at
  * @property string|null $activity_id
+ * @property string|null $notify_level
+ * @property array<string, bool>|null $notify_types
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Group|null $group
@@ -42,6 +44,13 @@ use Illuminate\Support\Carbon;
 class GroupMember extends Model
 {
     use HasFactory;
+
+    protected function casts(): array
+    {
+        return [
+            'notify_types' => 'array',
+        ];
+    }
 
     public function group()
     {

@@ -297,6 +297,12 @@ const routes: RouteRecordRaw[] = [
             meta: { title: 'Notifications' },
           },
           {
+            path: 'notifications/groups',
+            name: 'settingsGroupNotifications',
+            component: () => import('@/pages/settings/groupNotifications.vue'),
+            meta: { title: 'Group notifications' },
+          },
+          {
             path: 'media',
             name: 'settingsMedia',
             component: () => import('@/pages/settings/media.vue'),

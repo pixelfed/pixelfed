@@ -223,6 +223,7 @@ class GroupApiService
             'can_like' => $interacts && (bool) ($limits['can_like'] ?? true),
             'can_moderate' => in_array($role, self::MODERATOR_ROLES, true),
             'can_manage' => in_array($role, self::ADMIN_ROLES, true),
+            'notify_level' => $joined ? (in_array($member->notify_level, GroupNotificationPreferences::LEVELS, true) ? $member->notify_level : 'default') : null,
         ];
     }
 

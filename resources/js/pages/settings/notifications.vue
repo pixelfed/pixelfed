@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { fetchNotificationSettings, updateNotificationSettings } from '@/api/settings'
+import SettingsLinkRow from '@/components/Settings/SettingsLinkRow.vue'
 import SettingsLoadError from '@/components/Settings/SettingsLoadError.vue'
 import SettingsNotice from '@/components/Settings/SettingsNotice.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import SettingsSection from '@/components/Settings/SettingsSection.vue'
 import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import { useGroupsConfig } from '@/composables/useGroups'
 import { useSettingsResource } from '@/composables/useSettings'
 import type { NotificationPatch } from '@/types/settings'
 
@@ -24,6 +26,7 @@ const notifications = useSettingsResource({
 })
 
 const settings = computed(() => notifications.data.value)
+const groups = useGroupsConfig()
 </script>
 
 <template>
@@ -44,6 +47,14 @@ const settings = computed(() => notifications.data.value)
           label="Starter kits"
           hint="When someone adds you to a starter kit, here or on another server."
           @update:model-value="(value) => notifications.save({ notify_starter_kits: value })"
+        />
+      </SettingsSection>
+
+      <SettingsSection v-if="groups.isSuccess.value" title="Groups">
+        <SettingsLinkRow
+          label="Group notifications"
+          hint="Likes, comments, requests and a level for each group."
+          :to="{ name: 'settingsGroupNotifications' }"
         />
       </SettingsSection>
 

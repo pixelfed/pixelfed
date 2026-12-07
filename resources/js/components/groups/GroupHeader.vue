@@ -9,6 +9,7 @@ import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupCover from '@/components/groups/GroupCover.vue'
 import GroupInviteModal from '@/components/groups/GroupInviteModal.vue'
 import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
+import GroupNotifyMenu from '@/components/groups/GroupNotifyMenu.vue'
 import GroupPills from '@/components/groups/GroupPills.vue'
 import IconButton from '@/components/IconButton.vue'
 import { useLayout } from '@/composables/useLayout'
@@ -171,6 +172,7 @@ async function copyLink() {
           <AppIcon name="person-add-outline" :size="18" />
           Invite
         </button>
+        <GroupNotifyMenu v-if="group.self?.is_member" :group="group" :level="group.self.notify_level ?? 'default'" />
         <DropdownMenu ref="dropdown" label="Group options" :title="group.name">
           <template #trigger="{ toggle, expanded }">
             <IconButton

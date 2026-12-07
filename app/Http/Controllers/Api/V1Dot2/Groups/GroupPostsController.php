@@ -248,6 +248,7 @@ class GroupPostsController extends GroupsApiController
         GroupFeedService::add($group->id, $post->id);
         GroupApiService::touch($group);
         GroupFederationService::postCreated($group, $post);
+        GroupNotificationService::newPost($post);
 
         GroupService::log(
             $group->id,
@@ -435,7 +436,7 @@ class GroupPostsController extends GroupsApiController
             GroupPost::whereKey($post->id)->where('likes_count', '>', 0)->decrement('likes_count');
             GroupsLikeService::remove($pid, $post->id);
             GroupApiService::forgetPost($group->id, $post->id);
-            GroupNotificationService::forget('group:like', (int) $post->id, GroupPost::class, $pid);
+            GroupNotificationService::unliked((int) $post->id, $pid);
             $likes->each(fn (GroupLike $like) => GroupFederationService::unliked($group, $like));
         }
 

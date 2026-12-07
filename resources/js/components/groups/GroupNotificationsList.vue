@@ -1,91 +1,191 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
-import Avatar from '@/components/Avatar.vue'
+import DropdownItem from '@/components/DropdownItem.vue'
+import DropdownMenu from '@/components/DropdownMenu.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
-import { useGroupNotifications, useMarkGroupNotificationsRead } from '@/composables/useGroupAdmin'
+import GroupNotificationRow from '@/components/groups/GroupNotificationRow.vue'
+import GroupNotificationsSidebar from '@/components/groups/GroupNotificationsSidebar.vue'
+import GroupNotifyMenu from '@/components/groups/GroupNotifyMenu.vue'
+import { useMarkGroupNotificationsRead } from '@/composables/useGroupAdmin'
+import { useGroupNotificationList, useGroupNotificationSummary } from '@/composables/useGroupNotifications'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
-import { timeAgo } from '@/utils/format'
-import { notificationRoute, notificationText } from '@/utils/groups'
+import type { GroupNotificationKind } from '@/types/groups'
+import { NOTIFY_KINDS } from '@/utils/groupNotifications'
 
-const notifications = useGroupNotifications()
+const KIND_KEYS: GroupNotificationKind[] = ['replies', 'likes', 'requests']
+
+const route = useRoute()
+const router = useRouter()
+
+const kind = computed<GroupNotificationKind | null>(() => {
+  const value = route.query.kind
+  return typeof value === 'string' && (KIND_KEYS as string[]).includes(value) ? (value as GroupNotificationKind) : null
+})
+const group = computed<string | null>(() => {
+  const value = route.query.group
+  return typeof value === 'string' && /^\d+$/.test(value) ? value : null
+})
+
+const summary = useGroupNotificationSummary()
+const notifications = useGroupNotificationList(kind, group)
 const markRead = useMarkGroupNotificationsRead()
 const sentinel = ref<HTMLElement | null>(null)
 const marked = ref(false)
 
 const list = computed(() => notifications.data.value?.pages.flatMap((page) => page.data) ?? [])
+const groups = computed(() => summary.data.value?.groups ?? [])
+const picked = computed(() => groups.value.find((item) => item.group.id === group.value) ?? null)
+const kinds = computed(() =>
+  NOTIFY_KINDS.filter((item) => item.key !== 'requests' || summary.data.value?.staff || kind.value === 'requests'),
+)
+const levels = computed(() => new Map(groups.value.map((item) => [item.group.id, item.level])))
+const filtered = computed(() => kind.value !== null || group.value !== null)
+
+function setFilter(next: { kind?: GroupNotificationKind | null; group?: string | null }) {
+  const query: LocationQueryRaw = { ...route.query }
+  const nextKind = next.kind === undefined ? kind.value : next.kind
+  const nextGroup = next.group === undefined ? group.value : next.group
+  delete query.kind
+  delete query.group
+  if (nextKind) {
+    query.kind = nextKind
+  }
+  if (nextGroup) {
+    query.group = nextGroup
+  }
+  router.replace({ query })
+}
 
 function markOnce() {
-  if (!marked.value && list.value.some((item) => !item.read)) {
+  if (marked.value || !summary.isFetched.value || !notifications.isFetched.value) {
+    return
+  }
+  if (list.value.some((item) => !item.read) || (summary.data.value?.kinds.all ?? 0) > 0) {
     marked.value = true
     markRead.mutate()
   }
 }
 
-onMounted(markOnce)
-watch(list, markOnce)
+watch([list, () => summary.isFetched.value], markOnce, { immediate: true })
 
 useInfiniteScroll(sentinel, () => {
   if (notifications.hasNextPage.value && !notifications.isFetchingNextPage.value) {
     notifications.fetchNextPage()
   }
 })
+
+const chip =
+  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold whitespace-nowrap'
 </script>
 
 <template>
-  <div class="flex flex-col">
-    <div v-if="notifications.isPending.value" class="flex flex-col gap-4" aria-busy="true">
-      <div v-for="index in 5" :key="index" class="flex items-center gap-3">
-        <span class="size-11 rounded-full bg-tile" />
-        <span class="h-3.5 w-3/5 rounded-full bg-tile" />
+  <div class="@container flex flex-col" data-group-notifications>
+    <div class="flex items-start gap-7">
+      <div class="flex min-w-0 flex-1 flex-col gap-3">
+        <div class="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 @4xl:hidden" data-group-notify-chips>
+          <DropdownMenu label="Show notifications from" title="Show notifications from" :width="300">
+            <template #trigger="{ toggle, expanded }">
+              <button
+                type="button"
+                :class="[chip, 'bg-tile pr-2.5 pl-2']"
+                aria-haspopup="menu"
+                :aria-expanded="expanded"
+                data-group-notify-picker
+                @click="toggle"
+              >
+                <GroupAvatar v-if="picked" :src="picked.group.avatar" :name="picked.group.name" :size="22" />
+                <AppIcon v-else name="people-outline" :size="18" />
+                <span class="max-w-[140px] truncate">{{ picked ? picked.group.name : 'All groups' }}</span>
+                <AppIcon name="chevron-down" :size="14" />
+              </button>
+            </template>
+            <DropdownItem icon="people-outline" :checked="group === null" @select="setFilter({ group: null })">
+              All groups
+            </DropdownItem>
+            <DropdownItem
+              v-for="entry in groups"
+              :key="entry.group.id"
+              :checked="group === entry.group.id"
+              :sub="entry.unread ? `${entry.unread} new` : entry.level === 'off' ? 'Turned off' : ''"
+              @select="setFilter({ group: entry.group.id })"
+            >
+              {{ entry.group.name }}
+            </DropdownItem>
+            <DropdownItem icon="settings-outline" divided :to="{ name: 'settingsGroupNotifications' }">
+              Notification settings
+            </DropdownItem>
+          </DropdownMenu>
+          <button
+            v-for="entry in kinds"
+            :key="entry.key ?? 'all'"
+            type="button"
+            :class="[chip, kind === entry.key ? 'bg-ink text-bg' : 'bg-tile']"
+            :aria-pressed="kind === entry.key"
+            @click="setFilter({ kind: entry.key })"
+          >
+            {{ entry.short }}
+          </button>
+        </div>
+
+        <div v-if="picked" class="flex items-center gap-3 pb-1" data-group-notify-picked>
+          <GroupAvatar :src="picked.group.avatar" :name="picked.group.name" :size="40" />
+          <div class="flex min-w-0 flex-1 flex-col leading-tight">
+            <RouterLink :to="`/groups/${picked.group.id}`" class="truncate text-[17px] font-semibold hover:underline">
+              {{ picked.group.name }}
+            </RouterLink>
+            <span class="text-small text-mute">{{ picked.unread ? `${picked.unread} new` : 'Nothing new' }}</span>
+          </div>
+          <GroupNotifyMenu :group="picked.group" :level="picked.level" variant="pill" />
+        </div>
+
+        <div v-if="notifications.isPending.value" class="flex flex-col gap-4 py-2" aria-busy="true">
+          <div v-for="index in 5" :key="index" class="flex items-center gap-3">
+            <span class="size-11 rounded-full bg-tile" />
+            <span class="h-3.5 w-3/5 rounded-full bg-tile" />
+          </div>
+        </div>
+
+        <p v-else-if="notifications.isError.value" class="py-10 text-center text-mute">Notifications did not load.</p>
+
+        <div
+          v-else-if="list.length === 0"
+          class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"
+        >
+          <AppIcon name="notifications-outline" :size="32" class="text-mute" />
+          <p class="font-semibold">{{ filtered ? 'Nothing here yet' : 'Nothing new' }}</p>
+          <p class="max-w-[320px] text-small text-pretty text-mute">
+            {{
+              filtered
+                ? 'Try another filter, or check back later.'
+                : 'Likes, comments and join requests from your groups show up here.'
+            }}
+          </p>
+        </div>
+
+        <ul v-else class="flex flex-col" data-group-notification-list>
+          <GroupNotificationRow
+            v-for="item in list"
+            :key="item.id"
+            :item="item"
+            :level="levels.get(item.group.id) ?? null"
+          />
+        </ul>
+
+        <p v-if="notifications.isFetchingNextPage.value" class="py-6 text-center text-small text-mute">Loading more</p>
+        <div ref="sentinel" class="h-px" />
+      </div>
+
+      <div class="hidden @4xl:block">
+        <GroupNotificationsSidebar
+          :summary="summary.data.value"
+          :kind="kind"
+          :group="group"
+          @kind="(value) => setFilter({ kind: value })"
+          @group="(value) => setFilter({ group: value })"
+        />
       </div>
     </div>
-
-    <p v-else-if="notifications.isError.value" class="py-10 text-center text-mute">Notifications did not load.</p>
-
-    <div
-      v-else-if="list.length === 0"
-      class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"
-    >
-      <AppIcon name="notifications-outline" :size="32" class="text-mute" />
-      <p class="font-semibold">Nothing new</p>
-      <p class="max-w-[320px] text-small text-pretty text-mute">
-        Likes, comments and join requests from your groups show up here.
-      </p>
-    </div>
-
-    <ul v-else class="flex flex-col">
-      <li v-for="item in list" :key="item.id">
-        <RouterLink
-          :to="notificationRoute(item)"
-          class="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-3 hover:bg-tile"
-        >
-          <span class="relative shrink-0">
-            <Avatar :src="item.account.avatar" :name="item.account.username" :size="44" />
-            <GroupAvatar
-              :src="item.group.avatar"
-              :name="item.group.name"
-              :size="22"
-              class="absolute -right-1 -bottom-1 ring-2 ring-bg"
-            />
-          </span>
-          <span class="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5 leading-[1.35]">
-            <span class="text-[15px] text-pretty">
-              <strong class="font-semibold">{{ item.account.acct }}</strong>
-              {{ notificationText(item) }}
-              <strong class="font-semibold">{{ item.group.name }}</strong>
-            </span>
-            <span v-if="item.excerpt" class="line-clamp-2 text-small text-ink-soft">{{ item.excerpt }}</span>
-            <time :datetime="item.created_at" class="text-caption text-mute">{{ timeAgo(item.created_at) }}</time>
-          </span>
-          <span v-if="!item.read" class="mt-2 size-2.5 shrink-0 rounded-full bg-accent">
-            <span class="sr-only">New</span>
-          </span>
-        </RouterLink>
-      </li>
-    </ul>
-
-    <p v-if="notifications.isFetchingNextPage.value" class="py-6 text-center text-small text-mute">Loading more</p>
-    <div ref="sentinel" class="h-px" />
   </div>
 </template>

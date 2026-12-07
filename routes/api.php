@@ -728,6 +728,10 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('counts', [GroupNotificationsV1Dot2Controller::class, 'counts']);
             Route::get('notifications', [GroupNotificationsV1Dot2Controller::class, 'index']);
             Route::post('notifications/read', [GroupNotificationsV1Dot2Controller::class, 'read']);
+            Route::get('notifications/summary', [GroupNotificationsV1Dot2Controller::class, 'summary']);
+            Route::get('notifications/settings', [GroupNotificationsV1Dot2Controller::class, 'settings']);
+            Route::put('notifications/settings', [GroupNotificationsV1Dot2Controller::class, 'updateSettings']);
+            Route::get('notifications/mutes', [GroupNotificationsV1Dot2Controller::class, 'mutes']);
             Route::get('invites', [GroupInvitesV1Dot2Controller::class, 'index']);
             Route::post('invites/{inviteId}/accept', [GroupInvitesV1Dot2Controller::class, 'accept'])->whereNumber('inviteId');
             Route::post('invites/{inviteId}/decline', [GroupInvitesV1Dot2Controller::class, 'decline'])->whereNumber('inviteId');
@@ -751,6 +755,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('{id}/join', [GroupsV1Dot2Controller::class, 'join'])->whereNumber('id');
             Route::delete('{id}/join', [GroupsV1Dot2Controller::class, 'cancelRequest'])->whereNumber('id');
             Route::post('{id}/leave', [GroupsV1Dot2Controller::class, 'leave'])->whereNumber('id');
+            Route::get('{id}/notifications', [GroupNotificationsV1Dot2Controller::class, 'group'])->whereNumber('id');
+            Route::put('{id}/notifications', [GroupNotificationsV1Dot2Controller::class, 'updateGroup'])->whereNumber('id');
             Route::get('{id}/requests', [GroupMembersV1Dot2Controller::class, 'requests'])->whereNumber('id');
             Route::post('{id}/requests/{profileId}', [GroupMembersV1Dot2Controller::class, 'handleRequest'])->whereNumber(['id', 'profileId']);
             Route::post('{id}/posts', [GroupPostsV1Dot2Controller::class, 'store'])->whereNumber('id');
@@ -758,6 +764,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::delete('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'destroy'])->whereNumber(['id', 'postId']);
             Route::post('{id}/posts/{postId}/like', [GroupPostsV1Dot2Controller::class, 'like'])->whereNumber(['id', 'postId']);
             Route::delete('{id}/posts/{postId}/like', [GroupPostsV1Dot2Controller::class, 'unlike'])->whereNumber(['id', 'postId']);
+            Route::post('{id}/posts/{postId}/mute', [GroupNotificationsV1Dot2Controller::class, 'mute'])->whereNumber(['id', 'postId']);
+            Route::delete('{id}/posts/{postId}/mute', [GroupNotificationsV1Dot2Controller::class, 'unmute'])->whereNumber(['id', 'postId']);
             Route::post('{id}/posts/{postId}/pin', [GroupPostsV1Dot2Controller::class, 'pin'])->whereNumber(['id', 'postId']);
             Route::delete('{id}/posts/{postId}/pin', [GroupPostsV1Dot2Controller::class, 'unpin'])->whereNumber(['id', 'postId']);
             Route::post('{id}/posts/{postId}/lock', [GroupPostsV1Dot2Controller::class, 'lock'])->whereNumber(['id', 'postId']);
