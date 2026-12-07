@@ -36,7 +36,28 @@ trait HandlesDeletes
             return;
         }
 
+        if (is_string($obj)) {
+            $this->handleDeleteById($actor, $obj);
+
+            return;
+        }
+
         $this->handleDeleteObject($actor, $obj);
+    }
+
+    protected function handleDeleteById(mixed $actor, string $objectId): void
+    {
+        if (! is_string($actor) || ! Helpers::validateUrl($actor) || ! Helpers::validateUrl($objectId) || ! $this->hostsMatch($objectId, $actor)) {
+            return;
+        }
+
+        $profile = Profile::whereRemoteUrl($actor)->first();
+
+        if (! $profile || $profile->private_key != null) {
+            return;
+        }
+
+        app(DirectMessageHandler::class)->handleDelete($profile, $objectId);
     }
 
     /**
@@ -68,7 +89,7 @@ trait HandlesDeletes
         }
 
         $type = $this->payload['object']['type'];
-        $typeCheck = in_array($type, ['Person', 'Tombstone', 'Story']);
+        $typeCheck = in_array($type, ['Person', 'Tombstone', 'Story', 'ChatMessage']);
 
         if (! Helpers::validateUrl($actor) || ! Helpers::validateUrl($obj['id']) || ! $typeCheck) {
             return;
@@ -82,7 +103,7 @@ trait HandlesDeletes
 
         match ($type) {
             'Person' => $this->handleDeletePerson($actor),
-            'Tombstone' => $this->handleDeleteTombstone($actor, $id),
+            'Tombstone', 'ChatMessage' => $this->handleDeleteTombstone($actor, $id),
             'Story' => $this->handleDeleteStory($actor, $id),
             default => null,
         };

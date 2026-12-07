@@ -17,7 +17,7 @@ import { useReactionsModal } from '@/composables/useReactions'
 import { useReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
 import { useStatus } from '@/composables/useStatus'
-import { useFavourite } from '@/composables/useStatusActions'
+import { useFavourite, useShareToggle } from '@/composables/useStatusActions'
 import { useToast } from '@/composables/useToast'
 import { loginHereUrl } from '@/lib/auth'
 import { cropSrc, cropStyle } from '@/lib/focus'
@@ -38,9 +38,11 @@ const props = withDefaults(
 const { user } = useSession()
 const toast = useToast()
 const like = useFavourite()
+const toggleShare = useShareToggle()
 const reactions = useReactionsModal()
 const threads = provideCommentThreads()
 const commentsOff = computed(() => !!props.status.comments_disabled)
+const shareable = computed(() => (props.status.visibility ?? 'public') === 'public')
 const noun = computed(() => (props.status.in_reply_to_id ? 'comment' : 'post'))
 const reply = useReplyForm(
   () => props.status.id,
@@ -180,6 +182,16 @@ async function copyLink() {
           @click="like.mutate(status)"
         />
         <IconButton v-if="!commentsOff" icon="chatbubble-outline" label="Reply" :size="23" @click="focus()" />
+        <IconButton
+          v-if="shareable"
+          icon="sync"
+          :label="status.reblogged ? 'Undo share' : 'Share'"
+          :pressed="!!status.reblogged"
+          :tone="status.reblogged ? 'accent' : 'default'"
+          :size="24"
+          data-conversation-share
+          @click="toggleShare(status)"
+        />
         <IconButton icon="link-outline" label="Copy link" :size="24" @click="copyLink" />
       </div>
     </div>

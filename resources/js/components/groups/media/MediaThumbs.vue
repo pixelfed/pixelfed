@@ -30,7 +30,7 @@ const more = computed(() => props.media.length - shown.value.length)
       :key="item.id"
       type="button"
       :aria-label="photoLabel(index, media.length)"
-      class="relative block aspect-square overflow-hidden bg-tile"
+      class="relative block aspect-square overflow-hidden bg-tile has-[img[data-loaded]]:bg-transparent"
       @click="emit('open', index)"
     >
       <MediaFill :item="item" large />
@@ -43,7 +43,7 @@ const more = computed(() => props.media.length - shown.value.length)
       :key="item.id"
       type="button"
       :aria-label="photoLabel(index, media.length)"
-      class="relative block shrink-0 overflow-hidden rounded-xl bg-tile"
+      class="relative block shrink-0 overflow-hidden rounded-xl bg-tile has-[img[data-loaded]]:bg-transparent"
       :style="{ width: `${size}px`, height: `${size}px` }"
       @click="emit('open', index)"
     >

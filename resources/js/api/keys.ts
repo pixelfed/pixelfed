@@ -54,6 +54,7 @@ export const keys = {
   conversations: () => [...keys.all, 'conversations'] as const,
   conversation: (id: string) => [...keys.all, 'conversation', id] as const,
   messages: (id: string) => [...keys.all, 'messages', id] as const,
+  conversationChat: (id: string) => [...keys.all, 'conversation', id, 'chat'] as const,
   siteConfig: () => [...keys.all, 'site-config'] as const,
   sitePage: (page: string) => [...keys.all, 'site-page', page] as const,
   newsroom: () => [...keys.all, 'newsroom'] as const,

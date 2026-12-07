@@ -4,7 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import AvatarPair from '@/components/AvatarPair.vue'
 import MessageBubble from '@/components/MessageBubble.vue'
 import MessageComposer from '@/components/MessageComposer.vue'
-import { useConversation, useMarkConversationRead, useMessages } from '@/composables/useDirect'
+import { useConversation, useConversationChat, useMarkConversationRead, useMessages } from '@/composables/useDirect'
 import type { DirectMessage } from '@/types/direct'
 import { conversationTitle, dayLabel } from '@/utils/direct'
 
@@ -35,6 +35,12 @@ let observer: ResizeObserver | null = null
 
 const conversation = useConversation(() => props.conversationId)
 const messages = useMessages(() => props.conversationId)
+const chat = useConversationChat(() => props.conversationId)
+const chatNote = computed(() =>
+  chat.data.value?.chat
+    ? `Chatting with someone on ${chat.data.value.software ?? chat.data.value.host ?? 'another server'}. Photos go along as images inside the message.`
+    : '',
+)
 const markRead = useMarkConversationRead()
 
 const ordered = computed(() => (messages.data.value?.pages.flatMap((page) => page.data) ?? []).slice().reverse())
@@ -184,6 +190,16 @@ watch(
         </template>
       </div>
     </div>
+
+    <p
+      v-if="chatNote"
+      class="flex items-start gap-2 rounded-[14px] px-3 py-2.5 text-caption text-pretty text-ink-soft"
+      :class="variant === 'dock' ? 'mx-4 mb-2 bg-tile' : 'mx-6 mb-2 bg-bg'"
+      data-message-chat-note
+    >
+      <AppIcon name="information-circle-outline" :size="16" class="mt-px shrink-0" />
+      <span>{{ chatNote }}</span>
+    </p>
 
     <MessageComposer
       :conversation-id="conversationId"

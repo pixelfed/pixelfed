@@ -4,6 +4,7 @@ import type { UnreadCounts } from '@/api/counts'
 import {
   createConversation,
   fetchConversation,
+  fetchConversationChat,
   fetchConversations,
   fetchMessages,
   markConversationRead,
@@ -24,6 +25,16 @@ export function useConversations() {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.meta.next_cursor,
     refetchInterval: 30_000,
+  })
+}
+
+export function useConversationChat(id: MaybeRefOrGetter<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => keys.conversationChat(toValue(id) ?? '')),
+    queryFn: () => fetchConversationChat(toValue(id) ?? ''),
+    enabled: computed(() => !!toValue(id)),
+    staleTime: 10 * 60_000,
+    retry: false,
   })
 }
 

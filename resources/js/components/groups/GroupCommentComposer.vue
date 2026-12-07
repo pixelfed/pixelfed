@@ -9,6 +9,7 @@ import { useCreateGroupComment, useGroupsConfig } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupComment } from '@/types/groups'
+import { takePastedImages } from '@/utils/paste'
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png']
 
@@ -139,6 +140,17 @@ function onFile(event: Event) {
   const el = event.target as HTMLInputElement
   const picked = el.files?.[0] ?? null
   el.value = ''
+  usePhoto(picked)
+}
+
+function onPaste(event: ClipboardEvent) {
+  const files = takePastedImages(event)
+  if (files.length > 0) {
+    usePhoto(files[0])
+  }
+}
+
+function usePhoto(picked: File | null) {
   failure.value = ''
   if (!picked) {
     return
@@ -216,6 +228,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
     @submit.prevent="submit"
     @focusin="onFocusIn"
     @focusout="onFocusOut"
+    @paste="onPaste"
   >
     <p
       v-if="replyTo"

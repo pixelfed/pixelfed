@@ -52,6 +52,14 @@ export function frameAspect(aspects: number[], fit: MediaFit): number {
   return clamp(aspects[0] ?? 1, MIN_ASPECT, MAX_ASPECT)
 }
 
+export function markLoaded(event: Event) {
+  const target = event.currentTarget
+
+  if (target instanceof HTMLElement) {
+    target.dataset.loaded = ''
+  }
+}
+
 export function isVideo(media?: MediaAttachment): boolean {
   return media?.type === 'video' || media?.type === 'gifv'
 }

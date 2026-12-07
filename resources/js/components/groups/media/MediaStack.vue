@@ -37,7 +37,7 @@ function frame(item: MediaAttachment) {
       :key="item.id"
       type="button"
       :aria-label="photoLabel(index, media.length)"
-      class="relative block w-full overflow-hidden rounded-2xl bg-tile"
+      class="relative block w-full overflow-hidden rounded-2xl bg-tile has-[img[data-loaded]]:bg-transparent"
       :style="frame(item)"
       @click="emit('open', index)"
     >

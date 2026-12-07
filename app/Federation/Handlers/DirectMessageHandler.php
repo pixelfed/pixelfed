@@ -12,6 +12,7 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Services\DirectMessageService;
 use App\Services\FollowersSyncService;
+use App\Services\Groups\GroupRichTextService;
 use App\Services\Media\FocalPoint;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Collection;
@@ -22,6 +23,15 @@ use Throwable;
 class DirectMessageHandler
 {
     public const MAX_BODY_LENGTH = 5000;
+
+    public const INLINE_TYPES = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        'avif' => 'image/avif',
+    ];
 
     public function __construct(protected DirectMessageService $service) {}
 
@@ -85,8 +95,13 @@ class DirectMessageHandler
             }
         }
 
+        $type = ($object['type'] ?? null) === 'ChatMessage' ? 'ChatMessage' : 'Note';
         $body = self::plainText($object['content'] ?? null);
         $media = $this->storeAttachments($object, $actor);
+
+        if ($type === 'ChatMessage' && $media->isEmpty()) {
+            $media = $this->storeInlineImages($object, $actor);
+        }
 
         if ($body === null && $media->isEmpty()) {
             return null;
@@ -114,6 +129,7 @@ class DirectMessageHandler
                 'ap_object_uri' => $id,
                 'in_reply_to_id' => $this->parentId($conversation, $object['inReplyTo'] ?? null),
                 'is_sensitive' => (bool) ($object['sensitive'] ?? false),
+                'ap_type' => $type,
             ]);
         } catch (Throwable $e) {
             // Most likely the same delivery processed twice at once
@@ -356,6 +372,48 @@ class DirectMessageHandler
             }
 
             FocalPoint::applyRemote($media, $attachment);
+
+            try {
+                $media->save();
+            } catch (Throwable) {
+                continue;
+            }
+
+            $stored->push($media);
+        }
+
+        return $stored;
+    }
+
+    /**
+     * @return Collection<int, Media>
+     */
+    protected function storeInlineImages(array $object, Profile $actor): Collection
+    {
+        $html = is_string($object['content'] ?? null) ? $object['content'] : null;
+        $allowed = explode(',', (string) config_cache('pixelfed.media_types'));
+        $stored = collect();
+
+        foreach (array_slice(GroupRichTextService::images($html), 0, (int) config('dm.max_media')) as $image) {
+            $url = $image['url'];
+            $mime = self::INLINE_TYPES[strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION))] ?? null;
+
+            if ($mime === null || ! in_array($mime, $allowed, true) || strlen($url) > 255 || ! Helpers::validateUrl($url)) {
+                continue;
+            }
+
+            $media = new Media;
+            $media->remote_media = true;
+            $media->status_id = null;
+            $media->profile_id = $actor->id;
+            $media->user_id = null;
+            $media->media_path = $url;
+            $media->remote_url = $url;
+            $media->mime = $mime;
+            $media->version = 3;
+            $media->order = $stored->count() + 1;
+            $media->is_nsfw = (bool) ($object['sensitive'] ?? false);
+            $media->caption = $image['name'] !== null ? mb_substr(Purify::clean($image['name']), 0, 1000) : null;
 
             try {
                 $media->save();

@@ -8,7 +8,7 @@ import { motionReduced } from '@/composables/useMotion'
 import { cropStyle } from '@/lib/focus'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
-import { isVideo } from '@/utils/media'
+import { isVideo, markLoaded } from '@/utils/media'
 
 const MIN_ASPECT = 0.5
 const MAX_ASPECT = 2
@@ -32,6 +32,12 @@ const track = ref<HTMLElement | null>(null)
 const revealed = ref(false)
 const atStart = ref(true)
 const atEnd = ref(true)
+const loaded = ref<Record<string, true>>({})
+
+function onLoad(event: Event, item: MediaAttachment) {
+  markLoaded(event)
+  loaded.value = { ...loaded.value, [item.id]: true }
+}
 let observer: ResizeObserver | null = null
 
 const media = computed(() => props.status.media_attachments ?? [])
@@ -112,12 +118,12 @@ const arrow =
         type="button"
         :aria-label="label(item, position)"
         :data-hero="`media:${item.id}`"
-        class="relative shrink-0 snap-start overflow-hidden rounded-xl bg-tile shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)] last:snap-end"
+        class="relative shrink-0 snap-start overflow-hidden rounded-xl bg-tile shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)] last:snap-end has-[img[data-loaded]]:bg-transparent"
         :style="{ width: `${widthOf(item)}px`, height: `${height}px` }"
         @click="blurred ? (revealed = true) : viewer.open(status, position)"
       >
         <img
-          v-if="blurhashUrl(item.blurhash, mediaAspect(item))"
+          v-if="blurhashUrl(item.blurhash, mediaAspect(item)) && !loaded[item.id]"
           :src="blurhashUrl(item.blurhash, mediaAspect(item)) ?? undefined"
           alt=""
           aria-hidden="true"
@@ -132,6 +138,7 @@ const arrow =
           class="absolute inset-0 size-full object-cover"
           :class="blurred ? 'scale-110 blur-xl' : ''"
           :style="cropStyle(item)"
+          @load="onLoad($event, item)"
         />
         <template v-if="blurred">
           <span class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/30 text-white">

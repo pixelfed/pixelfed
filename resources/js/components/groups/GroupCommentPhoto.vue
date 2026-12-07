@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { measureMedia } from '@/composables/useMediaAspect'
 import { useMediaViewer, type ViewerPost } from '@/composables/useMediaViewer'
 import type { MediaAttachment } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { commentPhotoAspect } from '@/utils/commentPhoto'
-import { isVideo } from '@/utils/media'
+import { isVideo, markLoaded } from '@/utils/media'
 
 const props = defineProps<{
   status: ViewerPost
@@ -22,6 +22,12 @@ watch(
 
 const aspect = computed(() => commentPhotoAspect(props.item))
 const cover = computed(() => blurhashUrl(props.item.blurhash, aspect.value))
+const loaded = ref(false)
+
+function onLoad(event: Event) {
+  markLoaded(event)
+  loaded.value = true
+}
 </script>
 
 <template>
@@ -30,17 +36,24 @@ const cover = computed(() => blurhashUrl(props.item.blurhash, aspect.value))
     :aria-label="isVideo(item) ? 'Play video' : 'View photo'"
     :data-hero="`media:${item.id}`"
     data-comment-photo
-    class="relative block w-full overflow-hidden bg-screen"
+    class="relative block w-full overflow-hidden bg-screen has-[img[data-loaded]]:bg-transparent"
     :style="{ aspectRatio: String(aspect) }"
     @click="viewer.open(status, 0)"
   >
-    <img v-if="cover" :src="cover" alt="" aria-hidden="true" class="absolute inset-0 size-full object-cover" />
+    <img
+      v-if="cover && !loaded"
+      :src="cover"
+      alt=""
+      aria-hidden="true"
+      class="absolute inset-0 size-full object-cover"
+    />
     <img
       :src="isVideo(item) ? item.preview_url || item.url : item.url"
       :alt="item.description ?? ''"
       loading="lazy"
       decoding="async"
       class="absolute inset-0 size-full object-cover"
+      @load="onLoad"
     />
     <span
       v-if="item.description"

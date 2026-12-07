@@ -391,6 +391,7 @@ class DirectMessageService
      *     meta?: ?array,
      *     entities?: ?array,
      *     ap_object_uri?: ?string,
+     *     ap_type?: ?string,
      *     in_reply_to_id?: ?int,
      *     status_id?: ?int,
      *     is_sensitive?: bool,
@@ -418,6 +419,7 @@ class DirectMessageService
             $message->in_reply_to_id = $data['in_reply_to_id'] ?? null;
             $message->status_id = $data['status_id'] ?? null;
             $message->ap_object_uri = ($data['ap_object_uri'] ?? null) ?: DmMessage::localObjectUri($message->id);
+            $message->ap_type = $data['ap_type'] ?? null;
             $message->save();
 
             $position = 0;
@@ -814,6 +816,18 @@ class DirectMessageService
         $inboxes = $this->remoteInboxes($others);
 
         if (empty($inboxes) || ! config('federation.activitypub.enabled')) {
+            return;
+        }
+
+        $partner = app(DirectMessageChatService::class)->partner($conversation, $others);
+
+        if ($partner) {
+            $activity = app(DirectMessageActivityBuilder::class)->buildChatCreate($message, $sender, $partner);
+
+            foreach ($this->remoteInboxes(collect([$partner])) as $inbox) {
+                DeliverDirectMessageActivity::dispatch($sender->id, $inbox, $activity)->onQueue('high');
+            }
+
             return;
         }
 

@@ -503,7 +503,13 @@ const softPill =
         </li>
       </ul>
 
-      <PostGrid v-else :statuses="posts" :variant="active === 'dock' ? 'masonry' : 'square'" />
+      <PostGrid
+        v-else
+        :statuses="posts"
+        :variant="active === 'dock' ? 'masonry' : 'square'"
+        :revealed="revealed"
+        data-collection-grid
+      />
 
       <p v-if="capped && !selecting" data-remote-cap class="py-6 text-center text-small text-pretty text-mute">
         Showing {{ formatCount(posts.length) }} of {{ formatCount(data.total_items ?? 0) }} posts.

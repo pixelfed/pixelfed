@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import { useModalStack } from '@/composables/useModalStack'
+import { usePasteAnywhere } from '@/composables/usePasteAnywhere'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { usePublishStory, useStoryComposerState, useStoryMentions } from '@/composables/useStoryComposer'
 import { appConfig } from '@/lib/config'
@@ -194,6 +195,11 @@ async function useFile(file: File | null | undefined) {
     opening.value = false
   }
 }
+
+usePasteAnywhere(
+  (files) => useFile(files[0]),
+  () => !source.value && !opening.value,
+)
 
 function onFileChange(event: Event) {
   const input = event.target as HTMLInputElement

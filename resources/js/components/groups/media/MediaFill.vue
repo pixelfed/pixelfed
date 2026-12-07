@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MediaAttachment } from '@/types/pixelfed'
+import { markLoaded } from '@/utils/media'
 
 withDefaults(
   defineProps<{
@@ -30,6 +31,7 @@ withDefaults(
       loading="lazy"
       decoding="async"
       class="absolute inset-0 size-full object-contain"
+      @load="markLoaded"
     />
   </template>
   <img
@@ -40,5 +42,6 @@ withDefaults(
     loading="lazy"
     decoding="async"
     class="absolute inset-0 size-full object-cover"
+    @load="markLoaded"
   />
 </template>

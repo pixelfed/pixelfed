@@ -49,7 +49,10 @@ const arrow =
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="group/carousel relative overflow-hidden rounded-2xl bg-tile" :style="{ height: `${height}px` }">
+    <div
+      class="group/carousel relative overflow-hidden rounded-2xl bg-tile has-[img[data-loaded]]:bg-transparent"
+      :style="{ height: `${height}px` }"
+    >
       <div
         ref="track"
         class="flex size-full snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
@@ -112,7 +115,7 @@ const arrow =
         type="button"
         :aria-label="`Show photo ${index + 1} of ${media.length}`"
         :aria-current="index === current ? 'true' : undefined"
-        class="relative size-14 shrink-0 overflow-hidden rounded-[10px] bg-tile"
+        class="relative size-14 shrink-0 overflow-hidden rounded-[10px] bg-tile has-[img[data-loaded]]:bg-transparent"
         :class="index === current ? 'ring-2 ring-ink' : 'opacity-60 hover:opacity-100'"
         @click="go(index)"
       >

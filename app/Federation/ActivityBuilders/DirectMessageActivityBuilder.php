@@ -85,6 +85,72 @@ class DirectMessageActivityBuilder
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function buildChatCreate(DmMessage $message, Profile $sender, Profile $recipient): array
+    {
+        $chat = $this->buildChatMessage($message, $sender, $recipient);
+
+        return [
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $chat['id'].'/activity',
+            'type' => 'Create',
+            'actor' => $chat['attributedTo'],
+            'to' => $chat['to'],
+            'object' => $chat,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function buildChatMessage(DmMessage $message, Profile $sender, Profile $recipient): array
+    {
+        $markdown = [];
+        $html = [];
+
+        if ($message->body !== null && $message->body !== '') {
+            $markdown[] = $message->body;
+            $html[] = DirectMessagePayloadService::renderHtml($message->body);
+        }
+
+        $message->media()->get()->each(function (Media $media) use (&$markdown, &$html) {
+            $url = (string) $media->url();
+            $label = trim((string) preg_replace('/\s+/', ' ', str_replace(['[', ']'], ' ', (string) $media->caption)));
+
+            if (str_starts_with((string) $media->mime, 'image/')) {
+                $markdown[] = '!['.$label.']('.$url.')';
+                $html[] = '<p><img src="'.e($url).'" alt="'.e($label).'"></p>';
+
+                return;
+            }
+
+            $markdown[] = '['.($label !== '' ? $label : 'Video').']('.$url.')';
+            $html[] = '<p><a href="'.e($url).'">'.e($label !== '' ? $label : 'Video').'</a></p>';
+        });
+
+        $chat = [
+            'id' => $message->objectUri(),
+            'type' => 'ChatMessage',
+            'attributedTo' => $sender->permalink(),
+            'to' => [$recipient->permalink()],
+            'content' => implode("\n", $html),
+            'mediaType' => 'text/html',
+            'source' => [
+                'content' => implode("\n\n", $markdown),
+                'mediaType' => 'text/markdown',
+            ],
+            'published' => $message->created_at->toAtomString(),
+        ];
+
+        if ($message->edited_at) {
+            $chat['updated'] = $message->edited_at->toAtomString();
+        }
+
+        return $chat;
+    }
+
+    /**
      * @param  Collection<int, Profile>  $others
      * @return array<string, mixed>
      */

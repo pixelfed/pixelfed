@@ -43,6 +43,7 @@ const altOpen = ref<string | null>(null)
 const cameraOpen = ref<string | null>(null)
 const hud = ref(false)
 const track = ref<HTMLElement | null>(null)
+const loaded = ref<Record<string, true>>({})
 let frame = 0
 
 const media = computed(() => props.status.media_attachments ?? [])
@@ -66,6 +67,14 @@ const frameStyle = computed(() =>
       },
 )
 const objectClass = computed(() => (mode.value === 'crop' ? 'object-cover' : 'object-contain'))
+const settled = computed(() => {
+  const current = media.value[index.value]
+  return !hidden.value && !!current && !isVideo(current) && !!loaded.value[current.id]
+})
+
+function markLoaded(item: MediaAttachment) {
+  loaded.value = { ...loaded.value, [item.id]: true }
+}
 
 watch(
   [media, mode],
@@ -172,7 +181,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   <div
     v-if="count > 0"
     class="@container relative w-full overflow-hidden"
-    :class="[rounded, fill ? 'h-full' : '', 'bg-tile']"
+    :class="[rounded, fill ? 'h-full' : '', settled ? '' : 'bg-tile']"
     :style="frameStyle"
   >
     <div
@@ -190,7 +199,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
       >
         <template v-if="needsFill(item)">
           <img
-            v-if="placeholder(item)"
+            v-if="placeholder(item) && !loaded[item.id]"
             :src="placeholder(item) ?? undefined"
             alt=""
             aria-hidden="true"
@@ -217,7 +226,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         />
         <template v-else>
           <img
-            v-if="placeholder(item)"
+            v-if="placeholder(item) && !loaded[item.id]"
             :src="placeholder(item) ?? undefined"
             alt=""
             aria-hidden="true"
@@ -234,6 +243,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             class="absolute inset-0 size-full"
             :class="objectClass"
             :style="mode === 'crop' ? cropStyle(item) : undefined"
+            @load="markLoaded(item)"
           />
           <button
             type="button"

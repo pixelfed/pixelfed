@@ -7,6 +7,7 @@ import ComposeDropzone from '@/components/ComposeDropzone.vue'
 import ComposeMedia from '@/components/ComposeMedia.vue'
 import IconButton from '@/components/IconButton.vue'
 import { useCompose } from '@/composables/useCompose'
+import { usePasteAnywhere } from '@/composables/usePasteAnywhere'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useToast } from '@/composables/useToast'
@@ -68,6 +69,8 @@ const status = computed(() => {
 function onFiles(files: File[]) {
   addFiles(files, limits.value.albumLimit, limits.value.mimeTypes, limits.value.maxUploadBytes)
 }
+
+usePasteAnywhere(onFiles)
 
 function share() {
   if (!canShare.value) {

@@ -15,6 +15,7 @@ import { getErrorMessage } from '@/lib/http'
 import type { GroupPost } from '@/types/groups'
 import { primaryButton, secondaryButton, textareaClass } from '@/utils/form'
 import { groupTakesTitles } from '@/utils/groups'
+import { takePastedImages } from '@/utils/paste'
 import { MAX_EDITS } from '@/utils/statuses'
 
 const props = defineProps<{
@@ -101,6 +102,13 @@ function onFiles(event: Event) {
   input.value = ''
 }
 
+function onPaste(event: ClipboardEvent) {
+  const files = takePastedImages(event)
+  if (files.length > 0) {
+    editor.add(files)
+  }
+}
+
 function requestClose() {
   if (update.isPending.value) {
     return
@@ -129,6 +137,7 @@ function submit() {
       data-group-post-editor
       class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface"
       @submit.prevent="submit"
+      @paste="onPaste"
     >
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
         <h2 class="truncate font-display text-title-sm">Edit post</h2>

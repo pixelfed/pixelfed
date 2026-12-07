@@ -22,7 +22,7 @@ const singleStyle = computed(() => {
   return { aspectRatio: String(aspect), maxHeight: `${props.height}px` }
 })
 
-const tile = 'relative block min-h-0 min-w-0 overflow-hidden bg-tile'
+const tile = 'relative block min-h-0 min-w-0 overflow-hidden bg-tile has-[img[data-loaded]]:bg-transparent'
 </script>
 
 <template>

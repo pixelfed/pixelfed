@@ -10,6 +10,7 @@ import type { ReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import type { IconName } from '@/utils/ionicons'
+import { pastedImages } from '@/utils/paste'
 
 const MAX_HEIGHT = 140
 
@@ -122,6 +123,15 @@ function onFile(event: Event) {
   }
 }
 
+function onPaste(event: ClipboardEvent) {
+  const file = event.defaultPrevented ? null : pastedImages(event).find((item) => imageTypes.value.includes(item.type))
+  if (file) {
+    event.preventDefault()
+    editingAlt.value = false
+    attach(file)
+  }
+}
+
 function onRemove() {
   removeAttachment()
   editingAlt.value = false
@@ -144,6 +154,7 @@ function setInput(el: unknown) {
     @submit.prevent="submit"
     @focusin="focused = true"
     @focusout="onFocusOut"
+    @paste="onPaste"
   >
     <p v-if="target" class="flex items-center justify-between pb-1.5 text-caption text-mute">
       Replying to {{ target.account.acct }}

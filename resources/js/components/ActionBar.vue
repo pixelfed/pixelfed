@@ -38,6 +38,7 @@ const size = computed(() =>
 const likes = computed(() => (props.counts ? Math.max(0, props.status.favourites_count ?? 0) : 0))
 const comments = computed(() => Math.max(0, props.status.reply_count ?? 0))
 const shares = computed(() => (props.counts ? Math.max(0, props.status.reblogs_count ?? 0) : 0))
+const shareable = computed(() => (props.status.visibility ?? 'public') === 'public')
 const showComments = computed(() => props.counts && (comments.value > 0 || !rail.value))
 
 const pill = 'flex h-[34px] items-center rounded-full group-has-[:focus-visible]:bg-hover group-hover:bg-hover'
@@ -90,7 +91,7 @@ const solo = `flex h-[34px] items-center rounded-full group-hover/part:bg-hover 
       </span>
     </button>
 
-    <span class="group flex h-touch items-center">
+    <span v-if="shareable" class="group flex h-touch items-center">
       <span :class="pill">
         <button
           type="button"

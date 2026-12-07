@@ -10,6 +10,7 @@ import { getErrorMessage } from '@/lib/http'
 import type { Group } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
 import { groupTakesTitles } from '@/utils/groups'
+import { takePastedImages } from '@/utils/paste'
 
 const MAX_MEDIA = 4
 const TITLE_MAX = 200
@@ -104,6 +105,17 @@ function onFiles(event: Event) {
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files ?? [])
   input.value = ''
+  addFiles(files)
+}
+
+function onPaste(event: ClipboardEvent) {
+  const files = takePastedImages(event)
+  if (files.length > 0) {
+    addFiles(files)
+  }
+}
+
+function addFiles(files: File[]) {
   failure.value = ''
 
   for (const file of files) {
@@ -206,7 +218,12 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       </button>
     </div>
 
-    <form v-else class="flex flex-col gap-3 rounded-[28px] bg-tile p-3 pl-2.5" @submit.prevent="submit">
+    <form
+      v-else
+      class="flex flex-col gap-3 rounded-[28px] bg-tile p-3 pl-2.5"
+      @submit.prevent="submit"
+      @paste="onPaste"
+    >
       <div class="flex items-start gap-2.5">
         <Avatar :src="user?.avatar" :name="user?.username" :size="40" />
         <div class="flex min-w-0 flex-1 flex-col">

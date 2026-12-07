@@ -3,6 +3,7 @@
 namespace App\Util\ActivityPub\Inbox;
 
 use App\Federation\Handlers\DirectMessageHandler;
+use App\Federation\Validators\DirectMessageValidator;
 use App\Jobs\ProfilePipeline\HandleUpdateActivity;
 use App\Jobs\StatusPipeline\StatusRemoteUpdatePipeline;
 use App\Models\Status;
@@ -24,7 +25,7 @@ trait HandlesUpdates
             return;
         }
 
-        if ($activity['type'] === 'Note') {
+        if (in_array($activity['type'], DirectMessageValidator::TYPES, true)) {
             $status = Status::whereObjectUrl($activity['id'])->first();
             $actor = Helpers::profileFetch(Helpers::pluckval($this->payload['actor']));
 

@@ -26,6 +26,16 @@ export function fetchMessages(id: string, maxId: string | null): Promise<Message
   return getJson<MessagePage>(`${BASE}/${id}/messages?limit=30${page}`)
 }
 
+export interface ConversationChat {
+  chat: boolean
+  software: string | null
+  host: string | null
+}
+
+export function fetchConversationChat(id: string): Promise<ConversationChat> {
+  return getJson<ConversationChat>(`/api/v1.2/direct/conversations/${id}/chat`)
+}
+
 export function sendMessage(id: string, input: MessageInput): Promise<DirectMessage> {
   return postJson<DirectMessage>(`${BASE}/${id}/messages`, input)
 }

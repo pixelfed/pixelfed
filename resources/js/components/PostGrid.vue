@@ -10,7 +10,7 @@ import { cropSrc, focusPosition, hasFocus } from '@/lib/focus'
 import type { ProfileSpacing, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import type { Tile } from '@/utils/gridTiles'
-import { feedAspect, isVideo, masonryAspect } from '@/utils/media'
+import { feedAspect, isVideo, markLoaded, masonryAspect } from '@/utils/media'
 import { contentWarning, plainText } from '@/utils/statuses'
 import { visibilityMeta } from '@/utils/visibility'
 
@@ -28,6 +28,7 @@ const props = withDefaults(
     spacing?: ProfileSpacing
     corners?: FeedCorners
     visibility?: boolean
+    revealed?: boolean
   }>(),
   {
     variant: 'square',
@@ -41,6 +42,7 @@ const props = withDefaults(
     spacing: undefined,
     corners: undefined,
     visibility: false,
+    revealed: false,
   },
 )
 
@@ -97,7 +99,8 @@ const tiles = computed<Tile[]>(() =>
         aspect,
         album: (status.media_attachments?.length ?? 0) > 1,
         video: isVideo(media),
-        hidden: !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
+        hidden:
+          !props.revealed && !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
         cover: status.sensitive ? blurhashUrl(media.blurhash, aspect) : null,
         pinned: props.pinned.includes(item.id),
       },
@@ -142,7 +145,7 @@ const stacks = computed(() => {
       :status="tile.item"
       :siblings="statuses"
       :data-hero="`post:${(tile.item.reblog ?? tile.item).id}`"
-      class="relative block overflow-hidden bg-tile"
+      class="relative block overflow-hidden bg-tile has-[img[data-loaded]]:bg-transparent"
       :class="[
         featured && index === 0 ? 'col-span-2 row-span-2' : portrait ? 'aspect-[4/5]' : 'aspect-square',
         tileCorner('tile'),
@@ -175,6 +178,7 @@ const stacks = computed(() => {
           class="absolute inset-0 size-full"
           :class="contain ? 'object-contain' : 'object-cover'"
           :style="!contain && tile.position ? { objectPosition: tile.position } : undefined"
+          @load="markLoaded"
         />
       </template>
       <template v-else>
