@@ -68,6 +68,7 @@
         data-domain="{{ config('pixelfed.domain.app') }}"
         data-guest="{{ auth()->check() ? '0' : '1' }}"
         data-landing="{{ auth()->check() ? '' : \App\Services\LandingLayoutService::layout() }}"
+        data-welcome="{{ auth()->check() && \App\Services\StarterKitPickService::shouldWelcome(auth()->user()) ? '1' : '0' }}"
     ></div>
 </body>
 </html>
