@@ -4,24 +4,41 @@ import { computed } from 'vue'
 import AccountRow from '@/components/AccountRow.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
-import { useGroupPostLikes } from '@/composables/useGroups'
-import type { GroupPost } from '@/types/groups'
+import { useGroupCommentLikes, useGroupPostLikes } from '@/composables/useGroups'
+import { getErrorMessage } from '@/lib/http'
 
-const props = defineProps<{
-  post: GroupPost
-}>()
+const props = withDefaults(
+  defineProps<{
+    groupId: string
+    postId?: string | null
+    commentId?: string | null
+  }>(),
+  {
+    postId: null,
+    commentId: null,
+  },
+)
 
 const emit = defineEmits<{
   close: []
 }>()
 
-const list = useGroupPostLikes(
-  () => props.post.group_id,
-  () => props.post.id,
-)
+const list = props.commentId
+  ? useGroupCommentLikes(
+      () => props.groupId,
+      () => props.commentId ?? '',
+    )
+  : useGroupPostLikes(
+      () => props.groupId,
+      () => props.postId ?? '',
+    )
 
 const accounts = computed(() => list.data.value?.pages.flatMap((page) => page.data) ?? [])
-const hidden = computed(() => isAxiosError(list.error.value) && list.error.value.response?.status === 403)
+const hidden = computed(() =>
+  isAxiosError(list.error.value) && list.error.value.response?.status === 403
+    ? getErrorMessage(list.error.value, 'The admins keep the member list private.')
+    : '',
+)
 
 function onScroll(event: Event) {
   const el = event.target as HTMLElement
@@ -56,8 +73,8 @@ function onScroll(event: Event) {
             <span class="h-3.5 flex-1 rounded-full bg-tile" />
           </div>
         </div>
-        <p v-else-if="hidden" class="py-8 text-center text-pretty text-mute">
-          The admins keep the member list private.
+        <p v-else-if="hidden" class="py-8 text-center text-pretty text-mute" data-likes-hidden>
+          {{ hidden }}
         </p>
         <div v-else-if="list.isError.value" class="flex flex-col items-center gap-2 py-8 text-center text-mute">
           <p>Likes did not load.</p>

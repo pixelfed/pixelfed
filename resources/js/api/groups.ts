@@ -277,6 +277,14 @@ export function fetchGroupPostLikes(id: string, postId: string, cursor: string |
   return getJson<CursorPage<Account>>(`${BASE}/${id}/posts/${postId}/likes${query({ cursor })}`)
 }
 
+export function fetchGroupCommentLikes(
+  id: string,
+  commentId: string,
+  cursor: string | null,
+): Promise<CursorPage<Account>> {
+  return getJson<CursorPage<Account>>(`${BASE}/${id}/comments/${commentId}/likes${query({ cursor })}`)
+}
+
 export function fetchGroupMentions(id: string, term: string, postId: string | null): Promise<Account[]> {
   return getJson<Account[]>(`${BASE}/${id}/mentions${query({ q: term, post: postId })}`, { skipAuthRedirect: true })
 }

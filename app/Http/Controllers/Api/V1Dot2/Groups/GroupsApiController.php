@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Api\V1Dot2\Groups;
 
 use App\Http\Controllers\Controller;
 use App\Models\Group;
+use App\Models\GroupLike;
 use App\Models\GroupPost;
 use App\Models\User;
+use App\Services\AccountService;
 use App\Services\Groups\GroupApiService;
 use App\Services\GroupService;
 use App\Services\PublicContentService;
 use App\Services\UserFilterService;
 use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -203,5 +206,30 @@ abstract class GroupsApiController extends Controller
     protected function cursor(CursorPaginator $page): ?string
     {
         return $page->nextCursor()?->encode();
+    }
+
+    /**
+     * @param  Builder<GroupLike>  $likes
+     */
+    protected function likers(Request $request, Group $group, User $user, Builder $likes): JsonResponse
+    {
+        abort_unless($this->canSeeMembers($group, $user), 403, 'The admins keep the member list private.');
+
+        $this->validatePage($request);
+        $filtered = $this->filtered($user);
+
+        $page = $likes
+            ->where('group_id', $group->id)
+            ->when($filtered, fn ($query) => $query->whereNotIn('profile_id', $filtered))
+            ->orderByDesc('id')
+            ->cursorPaginate($this->limit($request, 40));
+
+        $data = collect($page->items())
+            ->map(fn (GroupLike $like) => AccountService::get($like->profile_id, true))
+            ->filter()
+            ->values()
+            ->all();
+
+        return $this->respond($data, $this->cursor($page));
     }
 }

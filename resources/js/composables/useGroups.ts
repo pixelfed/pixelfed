@@ -18,6 +18,7 @@ import {
   fetchDiscoverGroups,
   fetchElsewhereGroups,
   fetchGroup,
+  fetchGroupCommentLikes,
   fetchGroupComments,
   fetchGroupHistory,
   fetchGroupMedia,
@@ -702,6 +703,21 @@ export function useGroupPostLikes(
   return useInfiniteQuery({
     queryKey: computed(() => [...keys.groupPost(toValue(id), toValue(postId)), 'likes']),
     queryFn: ({ pageParam }) => fetchGroupPostLikes(toValue(id), toValue(postId), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+export function useGroupCommentLikes(
+  id: MaybeRefOrGetter<string>,
+  commentId: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => [...keys.group(toValue(id)), 'comment', toValue(commentId), 'likes']),
+    queryFn: ({ pageParam }) => fetchGroupCommentLikes(toValue(id), toValue(commentId), pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled)),

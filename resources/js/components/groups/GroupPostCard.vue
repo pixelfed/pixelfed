@@ -41,6 +41,7 @@ const guest = appConfig.guest
 const shared = ref(false)
 const revealed = ref(false)
 const showLikes = ref(false)
+const canSeeLikes = computed(() => !!props.post.favourites_count && !guest)
 
 const postRoute = computed(() => groupPostRoute(props.post.group_id, props.post.id))
 const profileRoute = computed(() => ({ name: 'profile', params: { username: props.post.account.acct } }))
@@ -229,9 +230,7 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
           class="flex h-9 items-center gap-1.5 text-[14px] font-semibold disabled:opacity-60"
           :class="[
             post.favourited ? 'text-like' : 'text-ink-soft',
-            post.favourites_count && canInteract
-              ? 'rounded-l-full pr-1 pl-2 hover:bg-screen'
-              : 'rounded-full px-2 hover:bg-screen',
+            canSeeLikes ? 'rounded-l-full pr-1 pl-2 hover:bg-screen' : 'rounded-full px-2 hover:bg-screen',
           ]"
           :aria-pressed="post.favourited"
           :aria-label="post.favourited ? 'Unlike' : 'Like'"
@@ -239,10 +238,10 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
           @click="toggleLike"
         >
           <AppIcon :name="post.favourited ? 'heart' : 'heart-outline'" :size="22" />
-          <span v-if="post.favourites_count && !canInteract">{{ formatCount(post.favourites_count) }}</span>
+          <span v-if="post.favourites_count && !canSeeLikes">{{ formatCount(post.favourites_count) }}</span>
         </button>
         <button
-          v-if="post.favourites_count && canInteract"
+          v-if="canSeeLikes"
           type="button"
           class="flex h-9 min-w-7 items-center rounded-r-full pr-2.5 pl-1 text-[14px] font-semibold text-ink-soft hover:bg-screen"
           :aria-label="`See who liked this, ${pluralize(post.favourites_count, 'like', 'likes')}`"
@@ -273,6 +272,6 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
       :can-moderate="canModerate"
     />
 
-    <GroupLikesModal v-if="showLikes" :post="post" @close="showLikes = false" />
+    <GroupLikesModal v-if="showLikes" :group-id="post.group_id" :post-id="post.id" @close="showLikes = false" />
   </article>
 </template>

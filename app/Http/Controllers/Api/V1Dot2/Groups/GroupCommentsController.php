@@ -297,6 +297,15 @@ class GroupCommentsController extends GroupsApiController
         return response()->json(['id' => (string) $comment->id, 'deleted' => true]);
     }
 
+    public function likes(Request $request, $id, $commentId): JsonResponse
+    {
+        $user = $this->viewer($request);
+        $group = $this->readable($id, $user);
+        $comment = $this->findComment($group, $commentId);
+
+        return $this->likers($request, $group, $user, GroupLike::query()->where('comment_id', $comment->id));
+    }
+
     public function like(Request $request, $id, $commentId): JsonResponse
     {
         $user = $this->viewer($request, 'write');

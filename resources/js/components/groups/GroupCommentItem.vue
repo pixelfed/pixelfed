@@ -8,6 +8,7 @@ import GroupCommentComposer from '@/components/groups/GroupCommentComposer.vue'
 import GroupCommentEditor from '@/components/groups/GroupCommentEditor.vue'
 import GroupCommentPhoto from '@/components/groups/GroupCommentPhoto.vue'
 import GroupEditedLabel from '@/components/groups/GroupEditedLabel.vue'
+import GroupLikesModal from '@/components/groups/GroupLikesModal.vue'
 import GroupReportModal from '@/components/groups/GroupReportModal.vue'
 import RichText from '@/components/RichText.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -54,6 +55,7 @@ const confirming = ref(false)
 const reporting = ref(false)
 const revealed = ref(false)
 const editing = ref(false)
+const showLikes = ref(false)
 
 const isRoot = computed(() => !props.comment.in_reply_to_id)
 const replies = useGroupComments(
@@ -223,16 +225,24 @@ const metaButton = 'min-h-7 font-bold hover:underline'
               </div>
               <GroupCommentPhoto v-if="photo" :status="stripPost" :item="photo" />
             </div>
-            <span
+            <component
+              :is="user ? 'button' : 'span'"
               v-if="comment.favourites_count > 0"
-              class="absolute -right-3 -bottom-2.5 flex h-[22px] items-center gap-1 rounded-full bg-surface pr-1.5 pl-[3px] text-caption text-mute shadow-[0_1px_3px_rgb(0_0_0/0.18)]"
+              :type="user ? 'button' : undefined"
+              class="absolute -right-3 -bottom-2.5 flex h-[22px] items-center gap-1 rounded-full bg-surface pr-1.5 pl-[3px] text-caption text-mute shadow-[0_1px_3px_rgb(0_0_0/0.18)] before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']"
+              :class="user ? 'hover:text-ink' : ''"
+              :aria-label="
+                user ? `See who liked this, ${pluralize(comment.favourites_count, 'like', 'likes')}` : undefined
+              "
+              data-comment-likes
+              @click="user ? (showLikes = true) : undefined"
             >
               <span aria-hidden="true" class="flex size-4 items-center justify-center rounded-full bg-like text-white">
                 <AppIcon name="heart" :size="10" />
               </span>
-              <span class="sr-only">{{ pluralize(comment.favourites_count, 'like', 'likes') }}</span>
+              <span v-if="!user" class="sr-only">{{ pluralize(comment.favourites_count, 'like', 'likes') }}</span>
               <span aria-hidden="true">{{ formatCount(comment.favourites_count) }}</span>
-            </span>
+            </component>
           </div>
 
           <DropdownMenu
@@ -343,6 +353,8 @@ const metaButton = 'min-h-7 font-bold hover:underline'
       />
     </div>
   </div>
+
+  <GroupLikesModal v-if="showLikes" :group-id="groupId" :comment-id="comment.id" @close="showLikes = false" />
 
   <GroupReportModal
     v-if="reporting"

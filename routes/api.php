@@ -796,6 +796,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('{id}/mentions', [GroupCommentsV1Dot2Controller::class, 'mentions'])->whereNumber('id');
             Route::post('{id}/comments/{commentId}', [GroupCommentsV1Dot2Controller::class, 'update'])->whereNumber(['id', 'commentId']);
             Route::delete('{id}/comments/{commentId}', [GroupCommentsV1Dot2Controller::class, 'destroy'])->whereNumber(['id', 'commentId']);
+            Route::get('{id}/comments/{commentId}/likes', [GroupCommentsV1Dot2Controller::class, 'likes'])->whereNumber(['id', 'commentId']);
             Route::post('{id}/comments/{commentId}/like', [GroupCommentsV1Dot2Controller::class, 'like'])->whereNumber(['id', 'commentId']);
             Route::delete('{id}/comments/{commentId}/like', [GroupCommentsV1Dot2Controller::class, 'unlike'])->whereNumber(['id', 'commentId']);
         });
