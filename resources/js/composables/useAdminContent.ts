@@ -37,6 +37,7 @@ import type {
   EmojiFilter,
   GroupAction,
   GroupFilter,
+  GroupScope,
   GroupsPage,
   HashtagFilter,
   HashtagFlags,
@@ -45,6 +46,7 @@ import type {
   PostAction,
   PostFilter,
   PostsPage,
+  RemoteGroupFilter,
   StoriesPage,
   StoryFilter,
 } from '@/types/admin'
@@ -280,13 +282,14 @@ export function useStorySettings() {
 }
 
 export function useGroups(
-  filter: MaybeRefOrGetter<GroupFilter>,
+  scope: MaybeRefOrGetter<GroupScope>,
+  filter: MaybeRefOrGetter<GroupFilter | RemoteGroupFilter>,
   q: MaybeRefOrGetter<string>,
   page: MaybeRefOrGetter<number>,
 ) {
   return useQuery({
-    queryKey: computed(() => keys.adminGroupList(toValue(filter), toValue(q), toValue(page))),
-    queryFn: () => fetchGroups(toValue(filter), toValue(q), toValue(page)),
+    queryKey: computed(() => keys.adminGroupList(toValue(scope), toValue(filter), toValue(q), toValue(page))),
+    queryFn: () => fetchGroups(toValue(scope), toValue(filter), toValue(q), toValue(page)),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   })

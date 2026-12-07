@@ -80,7 +80,7 @@ class GroupSearchService
             return null;
         }
 
-        if (! Helpers::isLocalDomain(strtolower($match[2])) && ! ($resolve && GroupFederationService::enabled())) {
+        if (! Helpers::isLocalDomain(strtolower($match[2])) && ! ($resolve && GroupFederationService::remote())) {
             $known = Group::query()->where('local', false)->whereNull('status')->where('acct', strtolower($match[1].'@'.$match[2]))->first();
 
             return $known ? ['group' => $known, 'post' => null] : null;
@@ -108,7 +108,7 @@ class GroupSearchService
 
         $known = self::known($url);
 
-        if ($known || ! $resolve || ! GroupFederationService::enabled() || ! Helpers::validateUrl($url)) {
+        if ($known || ! $resolve || ! GroupFederationService::remote() || ! Helpers::validateUrl($url)) {
             return $known;
         }
 
@@ -270,7 +270,7 @@ class GroupSearchService
             ->where(fn ($query) => $query->where('actor_id', $profile->id)->orWhere('remote_url', $profile->remote_url))
             ->first();
 
-        if ($group || ! $resolve || $profile->actor_type !== 'Group' || ! GroupFederationService::enabled() || ! is_string($profile->remote_url)) {
+        if ($group || ! $resolve || $profile->actor_type !== 'Group' || ! GroupFederationService::remote() || ! is_string($profile->remote_url)) {
             return $group;
         }
 

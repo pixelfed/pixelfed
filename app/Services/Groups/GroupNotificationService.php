@@ -76,6 +76,8 @@ class GroupNotificationService
 
     const SIDEBAR_LIMIT = 100;
 
+    const BUSY_LEVELS = ['fewer' => 2.0, 'normal' => 1.0, 'more' => 0.5];
+
     const MILESTONES = [100, 500, 1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000];
 
     public static function notify(int $profileId, int $actorId, string $type, int $itemId, string $itemType, ?string $message = null): void
@@ -411,7 +413,8 @@ class GroupNotificationService
     {
         $config = (array) config('groups.notifications.busy', []);
         $scale = (array) ($config['per_thousand'] ?? []);
-        $pick = fn (string $key, int $base) => max((int) ($config[$key] ?? $base), (int) ceil($members * (float) ($scale[$key] ?? 0) / 1000));
+        $factor = self::BUSY_LEVELS[(string) config_cache('groups.notifications.busy_level')] ?? 1.0;
+        $pick = fn (string $key, int $base) => max(2, (int) ceil($factor * max((int) ($config[$key] ?? $base), (int) ceil($members * (float) ($scale[$key] ?? 0) / 1000))));
 
         return [
             'comments' => $pick('comments', 10),
@@ -583,6 +586,10 @@ class GroupNotificationService
 
     public static function grew(int $groupId, int $actorId): void
     {
+        if (! (bool) config_cache('groups.notifications.milestones_enabled')) {
+            return;
+        }
+
         $group = Group::query()->whereKey($groupId)->where('local', true)->whereNull('status')->first(['id', 'local', 'status']);
 
         if (! $group) {

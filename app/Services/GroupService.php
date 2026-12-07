@@ -143,6 +143,11 @@ class GroupService
         return (bool) config_cache('groups.federation');
     }
 
+    public static function remoteFederationEnabled(): bool
+    {
+        return (bool) config_cache('groups.federation_remote');
+    }
+
     public static function createMax(): int
     {
         $value = (int) config_cache('groups.limits.create_max');
@@ -338,8 +343,17 @@ class GroupService
         return Cache::forget(self::key(":il:{$gid}:{$pid}"));
     }
 
+    public static function paused($gid): bool
+    {
+        return ! self::remoteFederationEnabled() && (GroupApiService::group($gid)['remote'] ?? null) !== null;
+    }
+
     public static function canPost($gid, $pid)
     {
+        if (self::paused($gid)) {
+            return false;
+        }
+
         $limits = self::getInteractionLimits($gid, $pid);
         if ($limits) {
             return (bool) $limits['limits']['can_post'];
@@ -350,6 +364,10 @@ class GroupService
 
     public static function canComment($gid, $pid)
     {
+        if (self::paused($gid)) {
+            return false;
+        }
+
         $limits = self::getInteractionLimits($gid, $pid);
         if ($limits) {
             return (bool) $limits['limits']['can_comment'];
@@ -360,6 +378,10 @@ class GroupService
 
     public static function canLike($gid, $pid)
     {
+        if (self::paused($gid)) {
+            return false;
+        }
+
         $limits = self::getInteractionLimits($gid, $pid);
         if ($limits) {
             return (bool) $limits['limits']['can_like'];

@@ -47,7 +47,7 @@ class GroupsController extends GroupsApiController
                 'alt' => (int) config_cache('pixelfed.max_altext_length'),
                 'handle' => GroupHandleService::MAX,
             ],
-            'federation' => GroupFederationService::enabled(),
+            'federation' => GroupFederationService::remote(),
             'private_software' => GroupPrivacyService::allowed(),
             'domain' => (string) config('pixelfed.domain.app'),
             'categories' => GroupApiService::categories(),
@@ -248,7 +248,7 @@ class GroupsController extends GroupsApiController
         $remote = null;
 
         if (GroupRemoteService::looksRemote($q)) {
-            $found = $user && GroupFederationService::enabled() ? GroupRemoteService::resolve($q) : null;
+            $found = $user && GroupFederationService::remote() ? GroupRemoteService::resolve($q) : null;
             $remote = $found && ! GroupService::isBlocked($found->id, $pid) ? GroupApiService::group($found->id, $pid) : null;
         } elseif (preg_match(GroupRemoteService::HANDLE, $q) || str_starts_with(strtolower($q), 'https://')) {
             $found = GroupRemoteService::resolve($q);
@@ -310,7 +310,7 @@ class GroupsController extends GroupsApiController
         }
 
         if (! $group->local) {
-            abort_unless(GroupRemoteService::isRemote($group) && GroupFederationService::enabled(), 422, 'This group can not be joined from here.');
+            abort_unless(GroupRemoteService::isRemote($group) && GroupFederationService::remote(), 422, 'This group can not be joined from here.');
             abort_if(GroupService::getRejoinTimeout($group->id, $pid), 422, 'You can join this group again 24 hours after leaving or cancelling a request.');
 
             GroupRemoteService::join($group, $user);

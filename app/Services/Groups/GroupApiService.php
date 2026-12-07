@@ -131,7 +131,7 @@ class GroupApiService
         $res['federated'] = $remote !== null || (($res['activitypub'] ?? false)
             && ($res['handle'] ?? null)
             && $res['membership'] !== 'local'
-            && GroupFederationService::enabled());
+            && GroupFederationService::local());
         $res['acct'] = $remote !== null
             ? ($res['remote_acct'] ?? null)
             : ($res['federated'] ? $res['handle'].'@'.config('pixelfed.domain.app') : null);

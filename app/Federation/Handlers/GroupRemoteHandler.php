@@ -24,7 +24,7 @@ class GroupRemoteHandler
      */
     public static function route(array $payload): ?Group
     {
-        if (! in_array($payload['type'] ?? null, self::TYPES, true) || ! GroupFederationService::enabled()) {
+        if (! in_array($payload['type'] ?? null, self::TYPES, true) || ! GroupFederationService::remote()) {
             return null;
         }
 

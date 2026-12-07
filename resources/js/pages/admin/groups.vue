@@ -5,24 +5,43 @@ import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import IconButton from '@/components/IconButton.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
-import AdminSwitch from '@/components/admin/AdminSwitch.vue'
+import GroupSettingsPanel from '@/components/admin/GroupSettingsPanel.vue'
 import { useAdminSession } from '@/composables/useAdmin'
-import { useGroupAction, useGroups, useGroupSettings } from '@/composables/useAdminContent'
+import { useGroupAction, useGroups } from '@/composables/useAdminContent'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
-import type { AdminGroup, GroupAction, GroupCreateMode, GroupFilter } from '@/types/admin'
+import type { AdminGroup, GroupAction, GroupFilter, GroupScope, RemoteGroupFilter } from '@/types/admin'
 import { compactNumber } from '@/utils/admin'
-import { selectClass, secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize } from '@/utils/format'
+import { secondaryButton, textButton } from '@/utils/form'
+import { formatCount, pluralize, timeAgo } from '@/utils/format'
+
+type GroupTab = GroupScope | 'settings'
+
+const TABS: { key: GroupTab; label: string }[] = [
+  { key: 'local', label: 'Groups here' },
+  { key: 'remote', label: 'From other servers' },
+  { key: 'settings', label: 'Settings' },
+]
 
 const FILTERS: { key: GroupFilter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'public', label: 'Public' },
   { key: 'local', label: 'Server only' },
   { key: 'private', label: 'Private' },
+  { key: 'federated', label: 'Federated' },
   { key: 'flagged', label: 'Hidden or suspended' },
   { key: 'reported', label: 'Reported' },
+]
+
+const REMOTE_FILTERS: { key: RemoteGroupFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'lemmy', label: 'Lemmy' },
+  { key: 'piefed', label: 'PieFed' },
+  { key: 'mbin', label: 'Mbin' },
+  { key: 'other', label: 'Other' },
+  { key: 'flagged', label: 'Hidden or suspended' },
 ]
 
 const MEMBERSHIP: Record<AdminGroup['membership'], string> = {
@@ -35,6 +54,7 @@ const STATUS: Record<AdminGroup['status'], { label: string; dot: string }> = {
   active: { label: 'Active', dot: 'bg-faint' },
   hidden: { label: 'Hidden from Discover', dot: 'bg-mute' },
   suspended: { label: 'Suspended', dot: 'bg-ink' },
+  removing: { label: 'Removing', dot: 'bg-like' },
 }
 
 const TONES = [
@@ -51,30 +71,32 @@ const route = useRoute()
 const router = useRouter()
 const { can } = useAdminSession()
 
-const filter = computed<GroupFilter>(() => {
+const tab = computed<GroupTab>({
+  get: () => {
+    const value = route.query.tab
+    return typeof value === 'string' && TABS.some((t) => t.key === value) ? (value as GroupTab) : 'local'
+  },
+  set: (value) => setQuery({ tab: value === 'local' ? null : value, filter: null, q: null, page: null }),
+})
+const scope = computed<GroupScope>(() => (tab.value === 'remote' ? 'remote' : 'local'))
+const filters = computed(() => (scope.value === 'remote' ? REMOTE_FILTERS : FILTERS))
+const filter = computed<GroupFilter | RemoteGroupFilter>(() => {
   const value = route.query.filter
-  return typeof value === 'string' && FILTERS.some((f) => f.key === value) ? (value as GroupFilter) : 'all'
+  return typeof value === 'string' && filters.value.some((f) => f.key === value)
+    ? (value as GroupFilter | RemoteGroupFilter)
+    : 'all'
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 
-const list = useGroups(filter, q, page)
+const list = useGroups(scope, filter, q, page)
 const act = useGroupAction()
-const saveSettings = useGroupSettings()
 
 const search = ref(q.value)
 const notice = ref('')
 const suspending = ref<AdminGroup | null>(null)
+const removing = ref<AdminGroup | null>(null)
 const suspendError = ref('')
-const form = ref({
-  enabled: true,
-  federation: true,
-  create_mode: 'everyone' as GroupCreateMode,
-  create_max: 10,
-  member_max: 0,
-})
-const settingsError = ref('')
-const settingsSaved = ref(false)
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -83,47 +105,23 @@ const stats = computed(() => list.data.value?.stats ?? null)
 const settings = computed(() => list.data.value?.settings ?? null)
 const meta = computed(() => list.data.value?.meta ?? null)
 
-const modes = computed<{ key: GroupCreateMode; label: string }[]>(() => [
-  { key: 'everyone', label: 'Everyone' },
-  { key: 'established', label: `Accounts older than ${settings.value?.established_days ?? 7} days` },
-  { key: 'staff', label: 'Staff only' },
-  { key: 'nobody', label: 'Nobody' },
-])
-
-const createMaxValid = computed(
-  () => Number.isInteger(form.value.create_max) && form.value.create_max >= 1 && form.value.create_max <= 1000,
-)
-const memberMaxValid = computed(
-  () => Number.isInteger(form.value.member_max) && form.value.member_max >= 0 && form.value.member_max <= 1000000,
-)
-
-const dirty = computed(() => {
-  const s = settings.value
-  if (!s) {
-    return false
-  }
-  return (
-    form.value.enabled !== s.enabled ||
-    form.value.federation !== s.federation ||
-    form.value.create_mode !== s.create_mode ||
-    form.value.create_max !== s.create_max ||
-    form.value.member_max !== s.member_max
-  )
-})
-
 const tiles = computed(() => {
   const s = stats.value
   if (!s) {
     return []
   }
   return [
-    { label: 'Groups', value: compactNumber(s.total), hint: `+${formatCount(s.week)} this week`, dark: true },
+    { label: 'Groups here', value: compactNumber(s.total), hint: `+${formatCount(s.week)} this week`, dark: true },
+    {
+      label: 'From other servers',
+      value: compactNumber(s.remote),
+      hint: `${pluralize(s.remote_people, 'person', 'people')} here in them`,
+    },
     {
       label: 'Active this week',
       value: compactNumber(s.active),
       hint: pluralize(s.interactions, 'post and comment', 'posts and comments'),
     },
-    { label: 'Private or server only', value: `${s.closed_share}%`, hint: pluralize(s.closed, 'group', 'groups') },
   ]
 })
 
@@ -161,17 +159,20 @@ function run(group: AdminGroup, action: GroupAction) {
     show: `${group.name} shows in Discover again.`,
     suspend: `${group.name} is suspended.`,
     unsuspend: `${group.name} is no longer suspended.`,
+    sync: `Syncing ${group.name} from ${group.remote?.host ?? 'its server'}.`,
+    remove: `Removing ${group.name}. Everyone here leaves it, then its posts and images are deleted.`,
   }[action]
   act.mutate(
     { id: group.id, action },
     {
       onSuccess: () => {
         suspending.value = null
+        removing.value = null
         showNotice(copy)
       },
       onError: (error) => {
         const message = getErrorMessage(error, 'That change could not be saved.')
-        if (action === 'suspend') {
+        if (action === 'suspend' || action === 'remove') {
           suspendError.value = message
         } else {
           showNotice(message)
@@ -181,42 +182,9 @@ function run(group: AdminGroup, action: GroupAction) {
   )
 }
 
-function submitSettings() {
-  if (!dirty.value || !createMaxValid.value || !memberMaxValid.value || saveSettings.isPending.value) {
-    return
-  }
-  settingsError.value = ''
-  settingsSaved.value = false
-  saveSettings.mutate(
-    { ...form.value },
-    {
-      onSuccess: () => {
-        settingsSaved.value = true
-      },
-      onError: (error) => {
-        settingsError.value = getErrorMessage(error, 'The settings could not be saved.')
-      },
-    },
-  )
+function synced(value: string | null | undefined): string {
+  return value ? timeAgo(value) : 'Never'
 }
-
-watch(
-  settings,
-  (value) => {
-    if (value && !saveSettings.isPending.value) {
-      form.value = {
-        enabled: value.enabled,
-        federation: value.federation,
-        create_mode: value.create_mode,
-        create_max: value.create_max,
-        member_max: value.member_max,
-      }
-    }
-  },
-  { immediate: true },
-)
-
-watch(form, () => (settingsSaved.value = false), { deep: true })
 
 watch(search, (value) => {
   clearTimeout(searchTimer)
@@ -239,12 +207,12 @@ onBeforeUnmount(() => {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-col gap-2">
       <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Groups</h1>
-      <p class="text-body-lg text-ink-soft">Communities on {{ appConfig.domain }} and who can start them</p>
+      <p class="text-body-lg text-ink-soft">Communities on {{ appConfig.domain }} and the ones people join elsewhere</p>
     </div>
 
     <p v-if="settings && !settings.enabled" class="rounded-[28px] bg-tile px-[22px] py-5" role="status">
       <span class="block font-semibold">Groups are turned off</span>
-      <span class="text-body text-ink-soft">People cannot see or join groups. Turn them on in Group settings.</span>
+      <span class="text-body text-ink-soft">People cannot see or join groups. Turn them on in Settings.</span>
     </p>
 
     <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!stats">
@@ -276,7 +244,7 @@ onBeforeUnmount(() => {
             type="button"
             :class="textButton"
             class="mt-auto self-start"
-            @click="setQuery({ filter: 'reported', page: null })"
+            @click="setQuery({ tab: null, filter: 'reported', q: null, page: null })"
           >
             Show them
           </button>
@@ -288,96 +256,144 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
-    <div class="flex flex-wrap items-start gap-5">
-      <div class="flex min-w-0 flex-[3_1_640px] flex-col gap-3.5">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <label
-            class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[260px]"
-          >
-            <AppIcon name="search-outline" :size="18" />
-            <span class="sr-only">Search groups</span>
-            <input
-              v-model="search"
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Find a group"
-              class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
-            />
-          </label>
-          <div role="group" aria-label="Filter groups" class="flex flex-1 flex-wrap gap-1.5">
-            <button
-              v-for="f in FILTERS"
-              :key="f.key"
-              type="button"
-              :aria-pressed="filter === f.key"
-              class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
-              :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
-              @click="setQuery({ filter: f.key === 'all' ? null : f.key, page: null })"
-            >
-              {{ f.label }}
-            </button>
-          </div>
-        </div>
+    <SegmentedTabs v-model="tab" :options="TABS" label="Groups here, from other servers, or settings" />
 
-        <p
-          v-if="notice"
-          role="status"
-          class="inline-flex min-h-10 items-center self-start rounded-full bg-tile px-4 py-2 text-body font-semibold"
+    <p
+      v-if="notice"
+      role="status"
+      class="inline-flex min-h-10 items-center self-start rounded-full bg-tile px-4 py-2 text-body font-semibold"
+    >
+      {{ notice }}
+    </p>
+
+    <template v-if="tab === 'settings'">
+      <GroupSettingsPanel v-if="settings" :settings="settings" />
+      <div v-else class="grid gap-4 lg:grid-cols-2" aria-busy="true">
+        <div v-for="n in 2" :key="n" class="h-[320px] rounded-[28px] bg-tile" />
+      </div>
+    </template>
+
+    <div v-else class="flex min-w-0 flex-col gap-3.5">
+      <p
+        v-if="tab === 'remote' && settings && !settings.federation_remote"
+        class="rounded-[24px] bg-tile px-5 py-4 text-body"
+        role="status"
+      >
+        <span class="font-semibold">Joining groups on other servers is off.</span>
+        These stay readable for the people in them, but they do not update until it is on again.
+      </p>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label
+          class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[260px]"
         >
-          {{ notice }}
-        </p>
-
-        <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-          <p class="text-body-lg font-semibold">Groups could not be loaded.</p>
-          <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-          <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+          <AppIcon name="search-outline" :size="18" />
+          <span class="sr-only">{{ tab === 'remote' ? 'Search groups or servers' : 'Search groups' }}</span>
+          <input
+            v-model="search"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="tab === 'remote' ? 'Find a group or server' : 'Find a group'"
+            class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
+          />
+        </label>
+        <div role="group" aria-label="Filter groups" class="flex flex-1 flex-wrap gap-1.5">
+          <button
+            v-for="f in filters"
+            :key="f.key"
+            type="button"
+            :aria-pressed="filter === f.key"
+            class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
+            :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+            @click="setQuery({ filter: f.key === 'all' ? null : f.key, page: null })"
+          >
+            {{ f.label }}
+          </button>
         </div>
+      </div>
 
-        <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
-          <table class="w-full min-w-[760px] border-collapse text-[14px]">
-            <thead>
-              <tr class="text-left text-caption font-semibold text-mute">
-                <th class="border-b border-line px-2 py-3">Group</th>
-                <th class="border-b border-line px-2 py-3">Who can join</th>
-                <th class="border-b border-line px-2 py-3 text-right">Members</th>
-                <th class="border-b border-line px-2 py-3 text-right">This week</th>
-                <th class="border-b border-line px-2 py-3">Status</th>
-                <th class="w-10 border-b border-line px-1 py-3"><span class="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody v-if="!list.isPending.value">
-              <tr v-for="group in rows" :key="group.id">
-                <td class="border-b border-line px-2 py-2.5">
-                  <span class="flex items-center gap-3">
-                    <img
-                      v-if="group.avatar"
-                      :src="group.avatar"
-                      alt=""
-                      class="size-10 shrink-0 rounded-[12px] object-cover"
-                    />
-                    <span v-else class="size-10 shrink-0 rounded-[12px]" :class="tone(group.name)" aria-hidden="true" />
-                    <span class="flex min-w-0 flex-col leading-tight">
-                      <RouterLink :to="{ name: 'group', params: { id: group.id } }" class="truncate font-semibold">
-                        {{ group.name }}
+      <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
+        <p class="text-body-lg font-semibold">Groups could not be loaded.</p>
+        <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
+        <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      </div>
+
+      <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
+        <table class="w-full min-w-[760px] border-collapse text-[14px]" :data-admin-groups="scope">
+          <thead>
+            <tr v-if="scope === 'remote'" class="text-left text-caption font-semibold text-mute">
+              <th class="border-b border-line px-2 py-3">Group</th>
+              <th class="border-b border-line px-2 py-3">Software</th>
+              <th class="border-b border-line px-2 py-3 text-right">People here</th>
+              <th class="border-b border-line px-2 py-3 text-right">Members there</th>
+              <th class="border-b border-line px-2 py-3">Last synced</th>
+              <th class="border-b border-line px-2 py-3">Status</th>
+              <th class="w-10 border-b border-line px-1 py-3"><span class="sr-only">Actions</span></th>
+            </tr>
+            <tr v-else class="text-left text-caption font-semibold text-mute">
+              <th class="border-b border-line px-2 py-3">Group</th>
+              <th class="border-b border-line px-2 py-3">Who can join</th>
+              <th class="border-b border-line px-2 py-3 text-right">Members</th>
+              <th class="border-b border-line px-2 py-3 text-right">This week</th>
+              <th class="border-b border-line px-2 py-3">Status</th>
+              <th class="w-10 border-b border-line px-1 py-3"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody v-if="!list.isPending.value">
+            <tr v-for="group in rows" :key="group.id">
+              <td class="border-b border-line px-2 py-2.5">
+                <span class="flex items-center gap-3">
+                  <img
+                    v-if="group.avatar"
+                    :src="group.avatar"
+                    alt=""
+                    class="size-10 shrink-0 rounded-[12px] object-cover"
+                  />
+                  <span v-else class="size-10 shrink-0 rounded-[12px]" :class="tone(group.name)" aria-hidden="true" />
+                  <span class="flex min-w-0 flex-col leading-tight">
+                    <RouterLink :to="{ name: 'group', params: { id: group.id } }" class="truncate font-semibold">
+                      {{ group.name }}
+                    </RouterLink>
+                    <span v-if="group.remote" class="truncate text-caption text-mute">
+                      !{{ group.remote.acct ?? group.remote.host }}
+                      <template v-if="group.reports">
+                        · {{ pluralize(group.reports, 'open report', 'open reports') }}
+                      </template>
+                    </span>
+                    <span v-else class="truncate text-caption text-mute">
+                      Started by
+                      <RouterLink
+                        v-if="group.founder?.user_id && can('users.view')"
+                        :to="{ name: 'adminUser', params: { id: group.founder.user_id } }"
+                        class="font-semibold text-ink-soft"
+                      >
+                        @{{ group.founder.acct }}
                       </RouterLink>
-                      <span class="truncate text-caption text-mute">
-                        Started by
-                        <RouterLink
-                          v-if="group.founder?.user_id && can('users.view')"
-                          :to="{ name: 'adminUser', params: { id: group.founder.user_id } }"
-                          class="font-semibold text-ink-soft"
-                        >
-                          @{{ group.founder.acct }}
-                        </RouterLink>
-                        <span v-else>@{{ group.founder?.acct ?? 'unknown' }}</span>
-                        <template v-if="group.reports">
-                          · {{ pluralize(group.reports, 'open report', 'open reports') }}
-                        </template>
-                      </span>
+                      <span v-else>@{{ group.founder?.acct ?? 'unknown' }}</span>
+                      <template v-if="group.handle">· !{{ group.handle }}</template>
+                      <template v-if="group.reports">
+                        · {{ pluralize(group.reports, 'open report', 'open reports') }}
+                      </template>
                     </span>
                   </span>
+                </span>
+              </td>
+              <template v-if="group.remote">
+                <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
+                  {{ group.remote.software ?? 'Unknown' }}
                 </td>
+                <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">
+                  {{ formatCount(group.members) }}
+                </td>
+                <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">
+                  {{ group.remote.members_there === null ? 'Unknown' : compactNumber(group.remote.members_there) }}
+                </td>
+                <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
+                  {{ synced(group.remote.synced_at) }}
+                </td>
+              </template>
+              <template v-else>
                 <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
                   {{ MEMBERSHIP[group.membership] }}
                 </td>
@@ -385,148 +401,91 @@ onBeforeUnmount(() => {
                   {{ formatCount(group.members) }}
                 </td>
                 <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ formatCount(group.week) }}</td>
-                <td class="border-b border-line px-2 py-2.5">
-                  <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap">
-                    <span class="size-2 rounded-full" :class="STATUS[group.status].dot" aria-hidden="true" />
-                    {{ STATUS[group.status].label }}
-                  </span>
-                </td>
-                <td class="border-b border-line px-1 py-1 text-right">
-                  <DropdownMenu label="Group actions" :width="250" :title="group.name">
-                    <template #trigger="{ toggle, expanded }">
-                      <IconButton
-                        icon="ellipsis-horizontal"
-                        :label="`Manage ${group.name}`"
-                        :size="20"
-                        aria-haspopup="menu"
-                        :aria-expanded="expanded"
-                        @click="toggle"
-                      />
-                    </template>
-                    <DropdownItem :to="{ name: 'group', params: { id: group.id } }">Open group</DropdownItem>
-                    <template v-if="group.status !== 'suspended'">
-                      <DropdownItem v-if="group.status === 'hidden'" @select="run(group, 'show')">
-                        Show in Discover
-                      </DropdownItem>
-                      <DropdownItem v-else @select="run(group, 'hide')">Hide from Discover</DropdownItem>
-                      <DropdownItem tone="danger" divided @select="((suspendError = ''), (suspending = group))">
-                        Suspend group
-                      </DropdownItem>
-                    </template>
-                    <DropdownItem v-else divided @select="run(group, 'unsuspend')">Lift suspension</DropdownItem>
-                  </DropdownMenu>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <div v-if="list.isPending.value" class="flex flex-col gap-1 pt-2" aria-busy="true">
-            <div v-for="n in 6" :key="n" class="h-[60px] rounded-[16px] bg-tile" />
-          </div>
-          <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-            <span class="font-display text-title">No groups</span>
-            <span class="text-body text-mute">
-              {{
-                q || filter !== 'all' ? 'Nothing matches this search or filter.' : 'Groups people start show up here.'
-              }}
-            </span>
-          </div>
+              </template>
+              <td class="border-b border-line px-2 py-2.5">
+                <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap">
+                  <span class="size-2 rounded-full" :class="STATUS[group.status].dot" aria-hidden="true" />
+                  {{ STATUS[group.status].label }}
+                </span>
+              </td>
+              <td class="border-b border-line px-1 py-1 text-right">
+                <DropdownMenu v-if="group.status !== 'removing'" label="Group actions" :width="270" :title="group.name">
+                  <template #trigger="{ toggle, expanded }">
+                    <IconButton
+                      icon="ellipsis-horizontal"
+                      :label="`Manage ${group.name}`"
+                      :size="20"
+                      aria-haspopup="menu"
+                      :aria-expanded="expanded"
+                      @click="toggle"
+                    />
+                  </template>
+                  <DropdownItem :to="{ name: 'group', params: { id: group.id } }">Open group</DropdownItem>
+                  <template v-if="group.remote">
+                    <DropdownItem v-if="group.remote.url" :href="group.remote.url" external>
+                      Open on {{ group.remote.host }}
+                    </DropdownItem>
+                    <DropdownItem
+                      v-if="group.status !== 'suspended' && settings?.federation_remote"
+                      @select="run(group, 'sync')"
+                    >
+                      Sync now
+                    </DropdownItem>
+                  </template>
+                  <template v-if="group.status !== 'suspended'">
+                    <DropdownItem v-if="group.status === 'hidden'" @select="run(group, 'show')">
+                      Show in Discover
+                    </DropdownItem>
+                    <DropdownItem v-else @select="run(group, 'hide')">Hide from Discover</DropdownItem>
+                    <DropdownItem tone="danger" divided @select="((suspendError = ''), (suspending = group))">
+                      Suspend group
+                    </DropdownItem>
+                  </template>
+                  <DropdownItem v-else divided @select="run(group, 'unsuspend')">Lift suspension</DropdownItem>
+                  <DropdownItem v-if="group.remote" tone="danger" @select="((suspendError = ''), (removing = group))">
+                    Remove and leave for everyone
+                  </DropdownItem>
+                </DropdownMenu>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-if="list.isPending.value" class="flex flex-col gap-1 pt-2" aria-busy="true">
+          <div v-for="n in 6" :key="n" class="h-[60px] rounded-[16px] bg-tile" />
         </div>
-
-        <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-          <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
-          <button
-            type="button"
-            :class="secondaryButton"
-            :disabled="page <= 1"
-            @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            :class="secondaryButton"
-            :disabled="!meta?.has_more"
-            @click="setQuery({ page: String(page + 1) })"
-          >
-            Next
-          </button>
+        <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
+          <span class="font-display text-title">No groups</span>
+          <span class="text-body text-mute">
+            {{
+              q || filter !== 'all'
+                ? 'Nothing matches this search or filter.'
+                : scope === 'remote'
+                  ? 'Groups people here join on other servers show up here.'
+                  : 'Groups people start show up here.'
+            }}
+          </span>
         </div>
       </div>
 
-      <aside
-        aria-labelledby="groups-settings"
-        class="flex min-w-0 flex-[1_1_300px] flex-col rounded-[28px] bg-tile p-[22px]"
-      >
-        <h2 id="groups-settings" class="mb-2 text-title">Group settings</h2>
-        <form v-if="settings" class="flex flex-col" @submit.prevent="submitSettings">
-          <div class="flex items-center gap-3.5 border-t border-line py-3">
-            <span class="flex flex-1 flex-col">
-              <span class="font-semibold">Groups</span>
-              <span class="text-small text-mute">Turn off to hide groups everywhere</span>
-            </span>
-            <AdminSwitch :checked="form.enabled" label="Groups" @toggle="form.enabled = !form.enabled" />
-          </div>
-          <div class="flex items-center gap-3.5 border-t border-line py-3">
-            <span class="flex flex-1 flex-col">
-              <span class="font-semibold">Groups from other servers</span>
-              <span class="text-small text-mute">Groups do not federate yet. This takes effect when they do.</span>
-            </span>
-            <AdminSwitch
-              :checked="form.federation"
-              label="Groups from other servers"
-              @toggle="form.federation = !form.federation"
-            />
-          </div>
-          <label class="flex flex-col gap-1.5 border-t border-line py-3 font-semibold">
-            Who can start a group
-            <select v-model="form.create_mode" :class="selectClass" class="bg-surface font-normal">
-              <option v-for="mode in modes" :key="mode.key" :value="mode.key">{{ mode.label }}</option>
-            </select>
-          </label>
-          <div class="grid grid-cols-2 items-end gap-2.5 border-t border-line py-3">
-            <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Groups per person
-              <input
-                v-model.number="form.create_max"
-                type="number"
-                min="1"
-                max="1000"
-                inputmode="numeric"
-                class="h-11 rounded-[12px] border border-edge bg-surface px-3 text-[15px] font-normal tabular-nums"
-                :aria-invalid="!createMaxValid"
-              />
-            </label>
-            <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Members per group
-              <input
-                v-model.number="form.member_max"
-                type="number"
-                min="0"
-                max="1000000"
-                inputmode="numeric"
-                class="h-11 rounded-[12px] border border-edge bg-surface px-3 text-[15px] font-normal tabular-nums"
-                :aria-invalid="!memberMaxValid"
-              />
-            </label>
-            <p class="col-span-2 text-small text-mute">
-              Groups per person is how many one person can start. Admins have no limit. 0 members means no limit, and
-              the member limit applies when people join or get approved.
-            </p>
-          </div>
-          <p v-if="settingsError" class="text-small text-like" role="alert">{{ settingsError }}</p>
-          <p v-else-if="settingsSaved" class="text-small text-ink-soft" role="status">Saved.</p>
-          <button
-            type="submit"
-            class="mt-1 h-12 rounded-full bg-ink font-semibold text-bg disabled:opacity-40"
-            :disabled="!dirty || !createMaxValid || !memberMaxValid || saveSettings.isPending.value"
-          >
-            {{ saveSettings.isPending.value ? 'Saving' : 'Save' }}
-          </button>
-        </form>
-        <div v-else class="flex flex-col gap-2" aria-busy="true">
-          <div v-for="n in 5" :key="n" class="h-12 rounded-[14px] bg-screen" />
-        </div>
-      </aside>
+      <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
+        <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+        <button
+          type="button"
+          :class="secondaryButton"
+          :disabled="page <= 1"
+          @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          :class="secondaryButton"
+          :disabled="!meta?.has_more"
+          @click="setQuery({ page: String(page + 1) })"
+        >
+          Next
+        </button>
+      </div>
     </div>
 
     <ConfirmModal
@@ -540,6 +499,19 @@ onBeforeUnmount(() => {
       :error="suspendError"
       @confirm="run(suspending, 'suspend')"
       @close="suspending = null"
+    />
+
+    <ConfirmModal
+      v-if="removing"
+      :title="`Remove ${removing.name}`"
+      :body="`Everyone here leaves the group on ${removing.remote?.host ?? 'its server'}, and its posts, comments and images are deleted from this server. People can join it again later.`"
+      confirm-label="Remove"
+      pending-label="Removing"
+      tone="danger"
+      :pending="act.isPending.value"
+      :error="suspendError"
+      @confirm="run(removing, 'remove')"
+      @close="removing = null"
     />
   </div>
 </template>

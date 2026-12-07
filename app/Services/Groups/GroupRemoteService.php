@@ -239,7 +239,7 @@ class GroupRemoteService
 
     public static function refreshIfStale(Group $group): void
     {
-        if (! self::isRemote($group)) {
+        if (! self::isRemote($group) || ! GroupFederationService::remote()) {
             return;
         }
 
@@ -309,7 +309,7 @@ class GroupRemoteService
 
     public static function sync(Group $group, bool $backfill): void
     {
-        if (! self::isRemote($group)) {
+        if (! self::isRemote($group) || ! GroupFederationService::remote()) {
             return;
         }
 
@@ -600,6 +600,41 @@ class GroupRemoteService
         GroupService::delSelf($group->id, $member->profile_id);
     }
 
+    public static function forceSync(Group $group): void
+    {
+        $group->remote_fetched_at = null;
+        $group->saveQuietly();
+
+        RemoteGroupSyncPipeline::dispatch((int) $group->id, false)->onQueue('groups');
+    }
+
+    public static function leaveAll(Group $group, int $limit = 200): int
+    {
+        $members = GroupMember::query()->where('group_id', $group->id)->orderBy('id')->limit($limit)->get();
+
+        foreach ($members as $member) {
+            $profile = Profile::query()->find($member->profile_id);
+
+            if ($profile && $profile->domain === null && GroupFederationService::remote() && is_string($group->inbox_url) && $group->inbox_url !== '') {
+                $follow = self::follow($group, $member, $profile);
+                unset($follow['@context']);
+
+                DeliverMemberActivity::dispatch((int) $profile->id, (int) $group->id, [
+                    '@context' => 'https://www.w3.org/ns/activitystreams',
+                    'id' => $follow['id'].'#undo',
+                    'type' => 'Undo',
+                    'actor' => $follow['actor'],
+                    'object' => $follow,
+                ], [$group->inbox_url])->onQueue(ActivityPubFanoutService::queue());
+            }
+
+            $member->delete();
+            GroupService::delSelf($group->id, $member->profile_id);
+        }
+
+        return $members->count();
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -621,7 +656,7 @@ class GroupRemoteService
      */
     public static function send(Group $group, Profile $actor, array $activity, array $extra = []): void
     {
-        if (! self::isRemote($group) || $actor->domain !== null || ! GroupFederationService::enabled()) {
+        if (! self::isRemote($group) || $actor->domain !== null || ! GroupFederationService::remote()) {
             return;
         }
 

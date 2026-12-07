@@ -50,7 +50,10 @@ class RemoteRepliesPipeline implements ShouldBeUnique, ShouldQueue
     {
         $replies = GroupContentHandler::metadata($post)['replies'] ?? null;
 
-        if (! is_string($replies) || ! GroupFederationService::enabled() || ! Cache::add(self::CACHE_KEY.$post->id, 1, self::CACHE_TTL)) {
+        $local = (bool) Group::query()->whereKey($post->group_id)->value('local');
+        $federated = $local ? GroupFederationService::local() : GroupFederationService::remote();
+
+        if (! is_string($replies) || ! $federated || ! Cache::add(self::CACHE_KEY.$post->id, 1, self::CACHE_TTL)) {
             return;
         }
 

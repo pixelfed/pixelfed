@@ -29,15 +29,27 @@ class GroupFederationService
 
     public static function enabled(): bool
     {
+        return self::local() || self::remote();
+    }
+
+    public static function local(): bool
+    {
         return GroupService::enabled()
             && GroupService::federationEnabled()
+            && (bool) config_cache('federation.activitypub.enabled');
+    }
+
+    public static function remote(): bool
+    {
+        return GroupService::enabled()
+            && GroupService::remoteFederationEnabled()
             && (bool) config_cache('federation.activitypub.enabled');
     }
 
     public static function federates(?Group $group): bool
     {
         return $group !== null
-            && self::enabled()
+            && self::local()
             && (bool) $group->local
             && (bool) $group->activitypub
             && ! $group->local_only

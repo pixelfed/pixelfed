@@ -3,6 +3,7 @@
 return [
     'enabled' => env('GROUPS_ENABLED', false),
     'federation' => env('GROUPS_FEDERATION', true),
+    'federation_remote' => env('GROUPS_FEDERATION_REMOTE', true),
 
     'acl' => [
         'create_group' => [
@@ -34,5 +35,7 @@ return [
             ],
         ],
         'milestones' => [100, 500, 1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000],
+        'busy_level' => env('GROUPS_BUSY_LEVEL', 'normal'),
+        'milestones_enabled' => env('GROUPS_MILESTONES', true),
     ],
 ];

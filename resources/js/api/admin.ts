@@ -70,7 +70,9 @@ import type {
   FeedFilter,
   GroupAction,
   GroupFilter,
+  GroupScope,
   GroupSettings,
+  GroupSettingsInput,
   GroupsPage,
   HashtagFilter,
   HashtagFlags,
@@ -104,6 +106,7 @@ import type {
   PostsPage,
   RegistrationMode,
   RemoteEmojiList,
+  RemoteGroupFilter,
   ReportAction,
   ReportActionResult,
   ReportDetail,
@@ -497,15 +500,20 @@ export function updateStorySettings(input: Omit<StorySettings, 'video_limits'>):
   return putJson<StorySettings>(`${BASE}/stories/settings`, input)
 }
 
-export function fetchGroups(filter: GroupFilter, q: string, page: number): Promise<GroupsPage> {
-  return getJson<GroupsPage>(`${BASE}/groups`, { params: { filter, page, ...(q ? { q } : {}) } })
+export function fetchGroups(
+  scope: GroupScope,
+  filter: GroupFilter | RemoteGroupFilter,
+  q: string,
+  page: number,
+): Promise<GroupsPage> {
+  return getJson<GroupsPage>(`${BASE}/groups`, { params: { scope, filter, page, ...(q ? { q } : {}) } })
 }
 
 export function actOnGroup(id: string, action: GroupAction): Promise<AdminGroup> {
   return postJson<AdminGroup>(`${BASE}/groups/${id}/action`, { action })
 }
 
-export function updateGroupSettings(input: Omit<GroupSettings, 'established_days'>): Promise<GroupSettings> {
+export function updateGroupSettings(input: GroupSettingsInput): Promise<GroupSettings> {
   return putJson<GroupSettings>(`${BASE}/groups/settings`, input)
 }
 

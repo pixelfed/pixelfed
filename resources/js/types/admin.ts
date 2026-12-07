@@ -937,9 +937,15 @@ export interface StoriesPage {
   settings: StorySettings
 }
 
-export type GroupFilter = 'all' | 'public' | 'local' | 'private' | 'flagged' | 'reported'
+export type GroupFilter = 'all' | 'public' | 'local' | 'private' | 'federated' | 'flagged' | 'reported'
 
-export type GroupAction = 'hide' | 'show' | 'suspend' | 'unsuspend'
+export type RemoteGroupFilter = 'all' | 'lemmy' | 'piefed' | 'mbin' | 'other' | 'flagged'
+
+export type GroupScope = 'local' | 'remote'
+
+export type GroupAction = 'hide' | 'show' | 'suspend' | 'unsuspend' | 'sync' | 'remove'
+
+export type GroupBusyLevel = 'fewer' | 'normal' | 'more'
 
 export type GroupCreateMode = 'everyone' | 'established' | 'staff' | 'nobody'
 
@@ -953,18 +959,34 @@ export interface AdminGroup {
   members: number
   week: number
   reports: number
-  status: 'active' | 'hidden' | 'suspended'
+  status: 'active' | 'hidden' | 'suspended' | 'removing'
   created_at: string | null
+  remote?: {
+    acct: string | null
+    host: string
+    software: string | null
+    url: string | null
+    members_there: number | null
+    synced_at: string | null
+  } | null
+  handle?: string | null
 }
 
 export interface GroupSettings {
   enabled: boolean
   federation: boolean
+  federation_remote: boolean
+  activitypub: boolean
   create_mode: GroupCreateMode
   create_max: number
   member_max: number
   established_days: number
+  private_software: string[]
+  busy_level: GroupBusyLevel
+  milestones: boolean
 }
+
+export type GroupSettingsInput = Omit<GroupSettings, 'established_days' | 'activitypub'>
 
 export interface GroupsPage {
   data: AdminGroup[]
@@ -977,6 +999,8 @@ export interface GroupsPage {
     closed: number
     closed_share: number
     reported: number
+    remote: number
+    remote_people: number
   }
   settings: GroupSettings
 }

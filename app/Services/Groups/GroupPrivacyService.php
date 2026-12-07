@@ -35,7 +35,7 @@ class GroupPrivacyService
      */
     public static function rules(): array
     {
-        $value = config('groups.private.software');
+        $value = config_cache('groups.private.software');
         $entries = is_array($value) ? $value : explode(',', (string) $value);
         $rules = [];
 
