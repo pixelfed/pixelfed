@@ -78,6 +78,7 @@ class StarterKitsController extends Controller
         $query = StarterKit::query()
             ->with('profile')
             ->when(! StarterKitService::enabled(), fn ($q) => $q->whereRaw('1 = 0'))
+            ->whereNull('uri')
             ->whereIn('id', StarterKitItem::query()
                 ->where('profile_id', $user->profile_id)
                 ->where('state', StarterKitItem::STATE_ACCEPTED)

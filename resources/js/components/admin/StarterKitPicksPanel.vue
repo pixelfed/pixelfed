@@ -97,8 +97,8 @@ function add(kit: AdminStarterKit) {
             Not shown. {{ pick.blocked }}
           </span>
           <span v-else class="truncate text-caption text-mute">
-            <template v-if="pick.owner">by @{{ pick.owner }} · </template
-            >{{ pluralize(pick.people, 'person', 'people') }}
+            <template v-if="pick.owner">by @{{ pick.owner }} ·</template>
+            {{ pluralize(pick.people, 'person', 'people') }}
           </span>
         </span>
         <IconButton

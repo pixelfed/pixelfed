@@ -68,6 +68,12 @@ const routes: RouteRecordRaw[] = [
         meta: { wide: true, guestStandalone: true, title: '' },
       },
       {
+        path: 'i/kits/open',
+        name: 'openStarterKit',
+        component: () => import('@/pages/kits/open.vue'),
+        meta: { requiresAuth: true, title: 'Starter kit' },
+      },
+      {
         path: 'groups',
         name: 'groups',
         component: () => import('@/pages/groups/index.vue'),

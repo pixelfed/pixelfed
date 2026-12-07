@@ -191,6 +191,9 @@ class User extends Authenticatable implements OAuthenticatable
         return url(config('app.url').'/'.$this->username);
     }
 
+    /**
+     * @return HasOne<UserSetting, $this>
+     */
     public function settings()
     {
         return $this->hasOne(UserSetting::class);

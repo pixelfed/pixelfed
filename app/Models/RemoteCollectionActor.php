@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property list<string>|null $pinned_ids
  * @property CarbonInterface|null $collections_synced_at
  * @property CarbonInterface|null $pinned_synced_at
+ * @property string|null $kits_url
+ * @property CarbonInterface|null $kits_synced_at
  */
 class RemoteCollectionActor extends Model
 {
@@ -23,6 +25,8 @@ class RemoteCollectionActor extends Model
         'pinned_ids',
         'collections_synced_at',
         'pinned_synced_at',
+        'kits_url',
+        'kits_synced_at',
     ];
 
     protected function casts(): array
@@ -31,6 +35,7 @@ class RemoteCollectionActor extends Model
             'pinned_ids' => 'array',
             'collections_synced_at' => 'datetime',
             'pinned_synced_at' => 'datetime',
+            'kits_synced_at' => 'datetime',
         ];
     }
 

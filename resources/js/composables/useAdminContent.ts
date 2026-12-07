@@ -28,6 +28,7 @@ import {
   importRemoteEmoji,
   removeStory,
   restoreStory,
+  unblockStarterKitServer,
   updateEmoji,
   updateEmojiSettings,
   updateGroupSettings,
@@ -420,6 +421,20 @@ export function useStarterKitSettings() {
       queryClient.setQueriesData<StarterKitsPage>({ queryKey: [...keys.adminStarterKits(), 'list'] }, (data) =>
         data ? { ...data, settings } : data,
       )
+    },
+  })
+}
+
+export function useUnblockStarterKitServer() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (domain: string) => unblockStarterKitServer(domain),
+    onSuccess: (settings) => {
+      queryClient.setQueriesData<StarterKitsPage>({ queryKey: [...keys.adminStarterKits(), 'list'] }, (data) =>
+        data ? { ...data, settings } : data,
+      )
+      void queryClient.invalidateQueries({ queryKey: keys.adminStarterKits() })
     },
   })
 }

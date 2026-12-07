@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\StarterKitException;
 use App\Models\FeatureAuthorization;
 use App\Models\Profile;
+use App\Models\RemoteStarterKitItem;
 use App\Models\StarterKit;
 use App\Models\StarterKitItem;
 use App\Models\Status;
@@ -111,8 +112,31 @@ class StarterKitService
         return $kit && StarterKitFederationService::owner($kit) ? $kit : null;
     }
 
+    public static function findAny(mixed $id): ?StarterKit
+    {
+        if (! is_numeric($id) || ! self::enabled()) {
+            return null;
+        }
+
+        $kit = StarterKit::query()->with('profile')->find((int) $id);
+
+        if (! $kit) {
+            return null;
+        }
+
+        if ($kit->isRemote()) {
+            return RemoteStarterKitService::available($kit) ? $kit : null;
+        }
+
+        return StarterKitFederationService::owner($kit) ? $kit : null;
+    }
+
     public static function canView(StarterKit $kit, ?int $viewerId): bool
     {
+        if ($kit->isRemote()) {
+            return RemoteStarterKitService::canView($kit, $viewerId);
+        }
+
         $owner = StarterKitFederationService::owner($kit);
 
         if (! $owner) {
@@ -288,6 +312,12 @@ class StarterKitService
 
     public static function destroy(StarterKit $kit): void
     {
+        if ($kit->isRemote()) {
+            RemoteStarterKitService::purge($kit);
+
+            return;
+        }
+
         $inboxes = StarterKitFederationService::memberInboxes($kit);
         $items = StarterKitItem::query()->where('starter_kit_id', $kit->id)->get();
 
@@ -482,7 +512,12 @@ class StarterKitService
             ->get()
             ->each(fn (StarterKitItem $item) => self::removeItem($item));
 
-        StarterKit::query()->where('profile_id', $profileId)->get()->each(function (StarterKit $kit) {
+        RemoteStarterKitItem::query()->where('profile_id', $profileId)->delete();
+
+        StarterKit::query()->where('profile_id', $profileId)->whereNotNull('uri')->get()
+            ->each(fn (StarterKit $kit) => RemoteStarterKitService::purge($kit));
+
+        StarterKit::query()->where('profile_id', $profileId)->whereNull('uri')->get()->each(function (StarterKit $kit) {
             $items = StarterKitItem::query()->where('starter_kit_id', $kit->id)->get();
             StarterKitNotificationService::forget($items);
             FeatureAuthorization::query()->where('collection_url', StarterKitFederationService::id($kit))->delete();
@@ -523,8 +558,21 @@ class StarterKitService
         return [
             ...self::toMastodon($kit, $viewerId, $items),
             ...self::staffState($kit),
+            ...self::remoteState($kit),
             'faces' => $faces,
             'covers' => $covers,
+        ];
+    }
+
+    /**
+     * @return array{remote: bool, domain: string|null, remote_url: string|null}
+     */
+    public static function remoteState(StarterKit $kit): array
+    {
+        return [
+            'remote' => $kit->isRemote(),
+            'domain' => $kit->isRemote() ? $kit->domain : null,
+            'remote_url' => $kit->isRemote() ? ($kit->remote_url ?? $kit->uri) : null,
         ];
     }
 
@@ -553,12 +601,12 @@ class StarterKitService
 
         return [
             'id' => (string) $kit->id,
-            'uri' => StarterKitFederationService::id($kit),
+            'uri' => $kit->uri ?? StarterKitFederationService::id($kit),
             'name' => $kit->name,
             'description' => $kit->description,
             'language' => $kit->language,
             'account_id' => (string) $kit->profile_id,
-            'local' => true,
+            'local' => ! $kit->isRemote(),
             'sensitive' => (bool) $kit->sensitive,
             'discoverable' => (bool) $kit->discoverable,
             'url' => $kit->url(),

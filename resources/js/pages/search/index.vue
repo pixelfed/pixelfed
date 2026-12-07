@@ -10,6 +10,7 @@ import CollectionLinkCard from '@/components/CollectionLinkCard.vue'
 import CollectionResultCard from '@/components/CollectionResultCard.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import GroupCard from '@/components/groups/GroupCard.vue'
+import KitLinkCard from '@/components/KitLinkCard.vue'
 import PostCardDock from '@/components/PostCardDock.vue'
 import PostCardRail from '@/components/PostCardRail.vue'
 import PostGrid from '@/components/PostGrid.vue'
@@ -96,6 +97,7 @@ const hashtags = computed(() => results.data.value?.hashtags ?? [])
 const statuses = computed(() => results.data.value?.statuses ?? [])
 const collections = computed(() => results.data.value?.collections ?? [])
 const groups = computed(() => results.data.value?.groups ?? [])
+const kits = computed(() => results.data.value?.starter_kits ?? [])
 const popularAccounts = computed(() =>
   (popular.data.value ?? []).filter((account) => account.id !== user.value?.id).slice(0, 5),
 )
@@ -107,7 +109,8 @@ const empty = computed(
     !hashtags.value.length &&
     !statuses.value.length &&
     !collections.value.length &&
-    !groups.value.length,
+    !groups.value.length &&
+    !kits.value.length,
 )
 
 watch(
@@ -243,6 +246,10 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
       <p v-else-if="empty" class="text-mute">No results for “{{ query }}”.</p>
 
       <template v-else>
+        <section v-if="filter === 'all' && kits.length" aria-label="Starter kit" class="flex flex-col gap-6">
+          <KitLinkCard v-for="kit in kits" :key="kit.id" :kit="kit" />
+        </section>
+
         <section v-if="show('collections') && linked.length" aria-label="Collection" class="flex flex-col gap-6">
           <CollectionLinkCard v-for="collection in linked" :key="collection.id" :collection="collection" />
         </section>

@@ -23,6 +23,7 @@ class StarterKitController extends Controller
         }
 
         $viewerId = $request->user()?->profile_id;
+        $kit ??= StarterKitService::findAny($id);
 
         if (! $kit || ! StarterKitService::canView($kit, $viewerId ? (int) $viewerId : null)) {
             return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404)->header('Vary', 'Accept');

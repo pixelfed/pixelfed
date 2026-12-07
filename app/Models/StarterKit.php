@@ -20,6 +20,15 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $hidden_at
  * @property bool $staff_sensitive
  * @property int $follows_count
+ * @property string|null $uri
+ * @property string|null $remote_url
+ * @property string|null $domain
+ * @property bool $remote_sensitive
+ * @property string|null $remote_hash
+ * @property Carbon|null $last_fetched_at
+ * @property Carbon|null $last_viewed_at
+ * @property Carbon|null $fetch_failed_at
+ * @property int $opens_count
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Profile|null $profile
@@ -46,6 +55,11 @@ class StarterKit extends Model
             'hidden_at' => 'datetime',
             'staff_sensitive' => 'boolean',
             'follows_count' => 'integer',
+            'remote_sensitive' => 'boolean',
+            'last_fetched_at' => 'datetime',
+            'last_viewed_at' => 'datetime',
+            'fetch_failed_at' => 'datetime',
+            'opens_count' => 'integer',
         ];
     }
 
@@ -57,6 +71,11 @@ class StarterKit extends Model
     public function items(): HasMany
     {
         return $this->hasMany(StarterKitItem::class);
+    }
+
+    public function isRemote(): bool
+    {
+        return $this->uri !== null;
     }
 
     public function url(): string

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Follower;
 use App\Models\StarterKit;
 use App\Models\StarterKitItem;
 use App\Models\User;
@@ -45,6 +46,10 @@ class StarterKitPickService
 
     public static function blocked(StarterKit $kit): ?string
     {
+        if ($kit->isRemote()) {
+            return 'Kits from other servers cannot be shown to new people.';
+        }
+
         if ($kit->hidden_at) {
             return 'Hidden kits cannot be shown to new people.';
         }
@@ -122,15 +127,24 @@ class StarterKitPickService
 
     public static function shouldWelcome(?User $user): bool
     {
-        if (! $user || ! $user->profile_id || ! $user->created_at || $user->created_at->lt(now()->subDays(self::WELCOME_DAYS))) {
+        if (! $user || ! $user->profile_id || self::ids() === []) {
             return false;
         }
 
-        if (self::ids() === [] || self::seen((int) $user->id)) {
+        if (! self::eligible($user) || self::seen((int) $user->id)) {
             return false;
         }
 
         return self::kits()->isNotEmpty();
+    }
+
+    public static function eligible(User $user): bool
+    {
+        if ($user->created_at && $user->created_at->gte(now()->subDays(self::WELCOME_DAYS))) {
+            return true;
+        }
+
+        return ! Follower::query()->where('profile_id', $user->profile_id)->exists();
     }
 
     public static function seen(int $userId): bool

@@ -7,6 +7,7 @@ export const appConfig = {
   guest: el?.dataset.guest === '1',
   landing: el?.dataset.landing || 'gallery',
   welcome: el?.dataset.welcome === '1',
+  remoteKits: el?.dataset.remoteKits === '1',
 }
 
 export function pageTitle(title?: string | null): string {

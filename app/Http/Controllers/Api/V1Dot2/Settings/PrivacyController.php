@@ -9,6 +9,7 @@ use App\Models\FeatureAuthorization;
 use App\Models\Follower;
 use App\Models\Profile;
 use App\Models\QuoteAuthorization;
+use App\Models\StarterKit;
 use App\Models\User;
 use App\Models\UserDomainBlock;
 use App\Models\UserFilter;
@@ -18,10 +19,12 @@ use App\Services\CollectionService;
 use App\Services\FeaturedCollectionService;
 use App\Services\FollowerService;
 use App\Services\QuoteService;
+use App\Services\RemoteStarterKitService;
 use App\Services\StatusService;
 use App\Services\StoryShareService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 
@@ -197,17 +200,43 @@ class PrivacyController extends BaseSettingsController
             ->cursorPaginate((int) $request->input('limit', 20))
             ->withQueryString();
 
+        $urls = collect($page->items())->map(fn (FeatureAuthorization $auth) => $auth->collection_url)->all();
+        $kits = $urls === [] ? collect() : StarterKit::query()->with('profile')->whereIn('uri', $urls)->get()
+            ->filter(fn (StarterKit $kit) => RemoteStarterKitService::available($kit) && ! $kit->hidden_at)
+            ->keyBy('uri');
+
         $items = collect($page->items())
             ->map(fn (FeatureAuthorization $auth) => [
                 'id' => (string) $auth->id,
                 'collection_name' => $auth->collection_name,
                 'collection_url' => $auth->collection_url,
+                'kit_id' => $this->featuredKitId($auth, $kits),
                 'account' => AccountService::get($auth->actor_id, true) ?: null,
                 'created_at' => $auth->created_at?->toIso8601String(),
             ])
             ->values();
 
         return $this->paginated($page, $items);
+    }
+
+    /**
+     * @param  SupportCollection<string, StarterKit>  $kits
+     */
+    protected function featuredKitId(FeatureAuthorization $auth, SupportCollection $kits): ?string
+    {
+        $remote = $kits->get($auth->collection_url);
+
+        if ($remote) {
+            return (string) $remote->id;
+        }
+
+        $prefix = url('/kits/');
+
+        if (str_starts_with($auth->collection_url, $prefix.'/') && preg_match('#^/(\d+)$#', substr($auth->collection_url, strlen($prefix)), $match)) {
+            return $match[1];
+        }
+
+        return null;
     }
 
     public function removeFeatured(Request $request, string $id): JsonResponse

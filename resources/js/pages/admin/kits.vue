@@ -21,6 +21,7 @@ import { formatCount, pluralize } from '@/utils/format'
 
 const FILTERS: { key: StarterKitFilter; label: string }[] = [
   { key: 'all', label: 'All' },
+  { key: 'remote', label: 'From other servers' },
   { key: 'picked', label: 'Shown to new people' },
   { key: 'sensitive', label: 'Sensitive' },
   { key: 'hidden', label: 'Hidden' },
@@ -55,7 +56,9 @@ const search = ref(q.value)
 const notice = ref('')
 const removing = ref<AdminStarterKit | null>(null)
 const reportsFor = ref<AdminStarterKit | null>(null)
+const blocking = ref<AdminStarterKit | null>(null)
 const removeError = ref('')
+const blockError = ref('')
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -64,7 +67,8 @@ const stats = computed(() => list.data.value?.stats ?? null)
 const settings = computed(() => list.data.value?.settings ?? null)
 const meta = computed(() => list.data.value?.meta ?? null)
 const picks = computed(() => list.data.value?.picks ?? [])
-const pickable = (kit: AdminStarterKit) => !kit.hidden && !kit.sensitive && kit.discoverable && kit.people > 0
+const pickable = (kit: AdminStarterKit) =>
+  !kit.remote && !kit.hidden && !kit.sensitive && kit.discoverable && kit.people > 0
 
 const languages = (() => {
   try {
@@ -138,6 +142,18 @@ function details(kit: AdminStarterKit): string[] {
 }
 
 function status(kit: AdminStarterKit): { label: string; dot: string } {
+  if (kit.remote) {
+    if (kit.server_blocked) {
+      return { label: 'Server blocked', dot: 'bg-like' }
+    }
+    if (kit.hidden) {
+      return { label: 'Hidden here', dot: 'bg-ink' }
+    }
+    if (kit.sensitive_by_staff) {
+      return { label: 'Marked sensitive', dot: 'bg-mute' }
+    }
+    return { label: `From ${kit.domain}`, dot: 'bg-faint' }
+  }
   if (kit.hidden) {
     return { label: 'Hidden', dot: 'bg-ink' }
   }
@@ -158,27 +174,43 @@ function run(kit: AdminStarterKit, action: StarterKitAction) {
     return
   }
   removeError.value = ''
-  const copy = {
-    hide: `${kit.name} is hidden. Only its owner can see it now, and they were told.`,
-    show: `${kit.name} can be seen again.`,
-    sensitive: `${kit.name} is marked sensitive, and its owner was told.`,
-    unsensitive: `${kit.name} is no longer marked sensitive.`,
-    remove: `${kit.name} was removed, and its owner was told.`,
-    pick: `${kit.name} is shown to new people now, and its owner was told.`,
-    unpick: `${kit.name} is no longer shown to new people.`,
-  }[action]
+  blockError.value = ''
+  const copy = kit.remote
+    ? {
+        hide: `${kit.name} is hidden here.`,
+        show: `${kit.name} can be seen here again.`,
+        sensitive: `${kit.name} is marked sensitive here.`,
+        unsensitive: `${kit.name} is no longer marked sensitive here.`,
+        remove: '',
+        pick: '',
+        unpick: '',
+        block_server: `Kits from ${kit.domain} can't be opened here now.`,
+      }[action]
+    : {
+        hide: `${kit.name} is hidden. Only its owner can see it now, and they were told.`,
+        show: `${kit.name} can be seen again.`,
+        sensitive: `${kit.name} is marked sensitive, and its owner was told.`,
+        unsensitive: `${kit.name} is no longer marked sensitive.`,
+        remove: `${kit.name} was removed, and its owner was told.`,
+        pick: `${kit.name} is shown to new people now, and its owner was told.`,
+        unpick: `${kit.name} is no longer shown to new people.`,
+        block_server: '',
+      }[action]
   act.mutate(
     { id: kit.id, action },
     {
       onSuccess: () => {
         removing.value = null
         reportsFor.value = null
+        blocking.value = null
         showNotice(copy)
       },
       onError: (error) => {
         const message = getErrorMessage(error, 'That change could not be saved.')
         if (action === 'remove') {
           removeError.value = message
+        } else if (action === 'block_server') {
+          blockError.value = message
         } else {
           showNotice(message)
         }
@@ -317,7 +349,9 @@ onBeforeUnmount(() => {
               <tr class="text-left text-caption font-semibold text-mute">
                 <th class="border-b border-line px-2 py-3">Kit</th>
                 <th class="border-b border-line px-2 py-3 text-right">People</th>
-                <th class="border-b border-line px-2 py-3 text-right">Follows</th>
+                <th class="border-b border-line px-2 py-3 text-right">
+                  {{ filter === 'remote' ? 'Opened' : 'Follows' }}
+                </th>
                 <th class="border-b border-line px-2 py-3">Status</th>
                 <th class="w-10 border-b border-line px-1 py-3"><span class="sr-only">Actions</span></th>
               </tr>
@@ -367,7 +401,9 @@ onBeforeUnmount(() => {
                   </span>
                 </td>
                 <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ formatCount(kit.people) }}</td>
-                <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ formatCount(kit.follows) }}</td>
+                <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">
+                  {{ formatCount(filter === 'remote' ? kit.opens : kit.follows) }}
+                </td>
                 <td class="border-b border-line px-2 py-2.5">
                   <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap" data-admin-kit-status>
                     <span class="size-2 rounded-full" :class="status(kit).dot" aria-hidden="true" />
@@ -387,29 +423,50 @@ onBeforeUnmount(() => {
                       />
                     </template>
                     <DropdownItem :to="{ name: 'starterKit', params: { id: kit.id } }">Open kit</DropdownItem>
+                    <DropdownItem v-if="kit.remote && kit.remote_url" :href="kit.remote_url" external>
+                      Open on {{ kit.domain }}
+                    </DropdownItem>
                     <DropdownItem v-if="kit.reports" @select="reportsFor = kit">
                       See {{ pluralize(kit.reports, 'report', 'reports') }}
                     </DropdownItem>
-                    <DropdownItem v-if="kit.picked" @select="run(kit, 'unpick')"
-                      >Stop showing to new people</DropdownItem
-                    >
-                    <DropdownItem
-                      v-else-if="pickable(kit)"
-                      :disabled="picks.length >= 5"
-                      :sub="picks.length >= 5 ? 'Up to 5 kits. Remove one first.' : undefined"
-                      @select="run(kit, 'pick')"
-                    >
-                      Show to new people
-                    </DropdownItem>
-                    <DropdownItem v-if="kit.hidden" @select="run(kit, 'show')">Show it again</DropdownItem>
-                    <DropdownItem v-else @select="run(kit, 'hide')">Hide it</DropdownItem>
-                    <DropdownItem v-if="kit.sensitive_by_staff" @select="run(kit, 'unsensitive')">
-                      Remove sensitive mark
-                    </DropdownItem>
-                    <DropdownItem v-else @select="run(kit, 'sensitive')">Mark sensitive</DropdownItem>
-                    <DropdownItem tone="danger" divided @select="((removeError = ''), (removing = kit))">
-                      Remove kit
-                    </DropdownItem>
+                    <template v-if="kit.remote">
+                      <DropdownItem v-if="kit.hidden" @select="run(kit, 'show')">Show it here again</DropdownItem>
+                      <DropdownItem v-else @select="run(kit, 'hide')">Hide it here</DropdownItem>
+                      <DropdownItem v-if="kit.sensitive_by_staff" @select="run(kit, 'unsensitive')">
+                        Remove sensitive mark
+                      </DropdownItem>
+                      <DropdownItem v-else @select="run(kit, 'sensitive')">Mark sensitive here</DropdownItem>
+                      <DropdownItem
+                        v-if="!kit.server_blocked"
+                        tone="danger"
+                        divided
+                        @select="((blockError = ''), (blocking = kit))"
+                      >
+                        Block kits from {{ kit.domain }}
+                      </DropdownItem>
+                    </template>
+                    <template v-else>
+                      <DropdownItem v-if="kit.picked" @select="run(kit, 'unpick')">
+                        Stop showing to new people
+                      </DropdownItem>
+                      <DropdownItem
+                        v-else-if="pickable(kit)"
+                        :disabled="picks.length >= 5"
+                        :sub="picks.length >= 5 ? 'Up to 5 kits. Remove one first.' : undefined"
+                        @select="run(kit, 'pick')"
+                      >
+                        Show to new people
+                      </DropdownItem>
+                      <DropdownItem v-if="kit.hidden" @select="run(kit, 'show')">Show it again</DropdownItem>
+                      <DropdownItem v-else @select="run(kit, 'hide')">Hide it</DropdownItem>
+                      <DropdownItem v-if="kit.sensitive_by_staff" @select="run(kit, 'unsensitive')">
+                        Remove sensitive mark
+                      </DropdownItem>
+                      <DropdownItem v-else @select="run(kit, 'sensitive')">Mark sensitive</DropdownItem>
+                      <DropdownItem tone="danger" divided @select="((removeError = ''), (removing = kit))">
+                        Remove kit
+                      </DropdownItem>
+                    </template>
                   </DropdownMenu>
                 </td>
               </tr>
@@ -455,12 +512,26 @@ onBeforeUnmount(() => {
     </div>
 
     <StarterKitReportsPanel
-      v-if="reportsFor && !removing"
+      v-if="reportsFor && !removing && !blocking"
       :kit="reportsFor"
       :pending="act.isPending.value"
       @act="(action) => reportsFor && run(reportsFor, action)"
       @remove="((removeError = ''), (removing = reportsFor))"
+      @block="((blockError = ''), (blocking = reportsFor))"
       @close="reportsFor = null"
+    />
+
+    <ConfirmModal
+      v-if="blocking"
+      :title="`Block kits from ${blocking.domain}`"
+      :body="`People here can't open kits from ${blocking.domain} anymore, and the ones already opened stop showing. You can undo this in Starter kit settings.`"
+      confirm-label="Block"
+      pending-label="Blocking"
+      tone="danger"
+      :pending="act.isPending.value"
+      :error="blockError"
+      @confirm="run(blocking, 'block_server')"
+      @close="blocking = null"
     />
 
     <ConfirmModal

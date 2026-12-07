@@ -62,7 +62,8 @@ function followAll() {
           <bdi>{{ kit.name }}</bdi>
         </RouterLink>
         <span class="truncate text-small text-mute">
-          <template v-if="owner">by @{{ owner }} · </template>{{ pluralize(kit.item_count, 'person', 'people') }}
+          <template v-if="owner">by @{{ owner }} ·</template>
+          {{ pluralize(kit.item_count, 'person', 'people') }}
         </span>
       </span>
       <KitFollowAllButton

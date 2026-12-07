@@ -1024,9 +1024,10 @@ export interface GroupsPage {
   settings: GroupSettings
 }
 
-export type StarterKitFilter = 'all' | 'picked' | 'sensitive' | 'hidden' | 'reported'
+export type StarterKitFilter = 'all' | 'remote' | 'picked' | 'sensitive' | 'hidden' | 'reported'
 
-export type StarterKitAction = 'hide' | 'show' | 'sensitive' | 'unsensitive' | 'remove' | 'pick' | 'unpick'
+export type StarterKitAction =
+  'hide' | 'show' | 'sensitive' | 'unsensitive' | 'remove' | 'pick' | 'unpick' | 'block_server'
 
 export type StarterKitCreateMode = 'everyone' | 'established' | 'staff' | 'nobody'
 
@@ -1047,11 +1048,18 @@ export interface AdminStarterKit {
   hidden: boolean
   hidden_at: string | null
   discoverable: boolean
+  remote: boolean
+  domain: string | null
+  remote_url: string | null
+  opens: number
+  server_blocked: boolean
   created_at: string | null
 }
 
 export interface StarterKitSettings {
   enabled: boolean
+  remote: boolean
+  blocked_servers: string[]
   create_mode: StarterKitCreateMode
   established_days: number
   max_per_account: number
@@ -1061,7 +1069,7 @@ export interface StarterKitSettings {
 
 export type StarterKitSettingsInput = Pick<
   StarterKitSettings,
-  'enabled' | 'create_mode' | 'max_per_account' | 'max_items'
+  'enabled' | 'remote' | 'create_mode' | 'max_per_account' | 'max_items'
 >
 
 export interface StarterKitPick {
@@ -1102,6 +1110,7 @@ export interface StarterKitsPage {
     sensitive: number
     reported: number
     open_reports: number
+    remote: number
   }
   settings: StarterKitSettings
 }

@@ -83,7 +83,7 @@ class StarterKitModerationService
         }
 
         $kit->staff_sensitive = false;
-        $kit->sensitive = false;
+        $kit->sensitive = (bool) $kit->remote_sensitive;
         $kit->save();
 
         StarterKitFederationService::kitUpdated($kit);

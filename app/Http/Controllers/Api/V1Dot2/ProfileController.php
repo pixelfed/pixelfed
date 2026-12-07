@@ -15,6 +15,7 @@ use App\Services\ProfileDisplayService;
 use App\Services\PublicContentService;
 use App\Services\RelationshipService;
 use App\Services\RemoteCollectionService;
+use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitService;
 use App\Services\StatusService;
 use Illuminate\Http\JsonResponse;
@@ -82,7 +83,8 @@ class ProfileController extends Controller
             'pinned' => $pinned,
             'pinned_collections' => $pinnedCollections,
             'pinned_collections_syncing' => $remote && $viewer ? RemoteCollectionService::refreshActorIfStale($remote, 'pinned', $viewer) : false,
-            'starter_kits_count' => $local ? $this->starterKitsCount($pid, $viewerId, $isOwner) : 0,
+            'starter_kits_count' => $local ? $this->starterKitsCount($pid, $viewerId, $isOwner) : ($remote ? RemoteStarterKitService::forProfile($remote, $viewerId)->count() : 0),
+            'starter_kits_syncing' => $remote && $viewer ? RemoteStarterKitService::refreshActorIfStale($remote, $viewer) : false,
             'posts' => $posts,
             'banner' => $layout === 'banner' ? $this->banner(array_merge($pinned, $posts)) : [],
             'relationship' => $other ? RelationshipService::get($viewerId, $pid) : null,

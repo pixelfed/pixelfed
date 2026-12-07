@@ -23,6 +23,10 @@ const chip = 'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-smal
 
 <template>
   <div class="flex flex-wrap gap-2" :class="center ? 'justify-center' : ''" data-kit-chips>
+    <span v-if="kit.remote && kit.domain" :class="[chip, onTile ? 'bg-bg' : 'bg-tile', 'text-ink']" data-kit-from>
+      <AppIcon name="globe-outline" :size="14" />
+      From {{ kit.domain }}
+    </span>
     <RouterLink
       v-if="kit.tag"
       :to="{ name: 'tag', params: { name: kit.tag.name } }"

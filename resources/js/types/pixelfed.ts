@@ -175,6 +175,7 @@ export interface ProfilePage {
   pinned_collections?: PinnedCollection[]
   pinned_collections_syncing?: boolean
   starter_kits_count?: number
+  starter_kits_syncing?: boolean
   posts: Status[]
   banner: ProfileBannerPhoto[]
   relationship: Relationship | null
@@ -201,6 +202,7 @@ export interface SearchResults {
   statuses: Status[]
   collections?: CollectionWithPreviews[]
   groups?: Group[]
+  starter_kits?: StarterKitLinkResult[]
   open?: SearchOpen | null
 }
 
@@ -383,11 +385,15 @@ export interface NotificationStoryShare {
 }
 
 export interface NotificationStarterKit {
-  id: string
+  id: string | null
   name: string
   url: string
-  item_id: string
+  item_id: string | null
   faces: { id: string; avatar: string | null }[]
+  remote?: boolean
+  domain?: string | null
+  remote_url?: string
+  feature_id?: string
 }
 
 export interface NotificationCollection {
@@ -418,6 +424,7 @@ export interface SiteConfig {
     stories: boolean
     video: boolean
     starter_kits?: boolean
+    remote_starter_kits?: boolean
     mobile_apis?: boolean
     import?: {
       instagram?: boolean
@@ -489,6 +496,16 @@ export interface StarterKit {
   layout: StarterKitLayout
   hidden_by_staff?: boolean
   sensitive_by_staff?: boolean
+  remote?: boolean
+  domain?: string | null
+  remote_url?: string | null
+}
+
+export interface StarterKitSync {
+  state: 'idle' | 'checking' | 'updated' | 'unchanged' | 'failed' | 'filling'
+  resolved: number
+  total: number
+  synced_at: string | null
 }
 
 export interface StarterKitFace {
@@ -517,6 +534,13 @@ export interface StarterKitDetail extends StarterKit {
   members: StarterKitMember[]
   follow_all_count: number
   max_items?: number
+  sync?: StarterKitSync | null
+  feature_id?: string | null
+}
+
+export interface StarterKitLinkResult extends StarterKitSummary {
+  account: Account | null
+  sync: StarterKitSync | null
 }
 
 export interface StarterKitCandidate {

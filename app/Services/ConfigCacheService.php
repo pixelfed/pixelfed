@@ -112,6 +112,8 @@ class ConfigCacheService
                     'pixelfed.starter_kits.max_items',
                     'pixelfed.starter_kits.max_per_account',
                     'pixelfed.starter_kits.picks',
+                    'pixelfed.starter_kits.remote',
+                    'pixelfed.starter_kits.blocked_domains',
                     'pixelfed.oauth_enabled',
                     'pixelfed.import.instagram.enabled',
                     'pixelfed.bouncer.enabled',

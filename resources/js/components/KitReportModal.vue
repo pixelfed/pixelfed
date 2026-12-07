@@ -119,9 +119,9 @@ const primary =
           <div class="flex items-center gap-3 rounded-[14px] bg-tile p-3">
             <KitFaces v-if="faces.length" :faces="faces.slice(0, 3)" :size="26" />
             <p class="flex min-w-0 flex-1 flex-col leading-[1.3]">
-              <span class="truncate font-semibold"
-                ><bdi>{{ name }}</bdi></span
-              >
+              <span class="truncate font-semibold">
+                <bdi>{{ name }}</bdi>
+              </span>
               <span class="truncate text-small text-mute">
                 Starter kit by @{{ owner }} · {{ pluralize(count, 'person', 'people') }}
               </span>

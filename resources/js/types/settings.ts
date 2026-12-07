@@ -110,6 +110,7 @@ export interface FeaturedCollection {
   id: string
   collection_name: string | null
   collection_url: string
+  kit_id?: string | null
   account: Account | null
   created_at: string | null
 }

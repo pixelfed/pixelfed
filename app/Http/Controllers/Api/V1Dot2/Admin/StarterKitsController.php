@@ -9,6 +9,7 @@ use App\Models\StarterKitReport;
 use App\Models\User;
 use App\Services\AccountService;
 use App\Services\ConfigCacheService;
+use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitModerationService;
 use App\Services\StarterKitPickService;
 use App\Services\StarterKitReportService;
@@ -23,13 +24,15 @@ use Illuminate\Validation\Rule;
 
 class StarterKitsController extends AdminApiController
 {
-    public const array FILTERS = ['all', 'picked', 'sensitive', 'hidden', 'reported'];
+    public const array FILTERS = ['all', 'remote', 'picked', 'sensitive', 'hidden', 'reported'];
 
-    public const array ACTIONS = ['hide', 'show', 'sensitive', 'unsensitive', 'remove', 'pick', 'unpick'];
+    public const array ACTIONS = ['hide', 'show', 'sensitive', 'unsensitive', 'remove', 'pick', 'unpick', 'block_server'];
+
+    public const array REMOTE_ACTIONS = ['hide', 'show', 'sensitive', 'unsensitive', 'block_server'];
 
     private const int PER_PAGE = 25;
 
-    private const string STATS_KEY = 'pf:admin:starter-kits:stats:v1';
+    private const string STATS_KEY = 'pf:admin:starter-kits:stats:v2';
 
     public function index(Request $request): JsonResponse
     {
@@ -47,13 +50,16 @@ class StarterKitsController extends AdminApiController
         $like = '%'.addcslashes($q, '%_\\').'%';
 
         $kits = StarterKit::query()
+            ->when($filter === 'all', fn (Builder $w) => $w->whereNull('uri'))
+            ->when($filter === 'remote', fn (Builder $w) => $w->whereNotNull('uri'))
             ->when($filter === 'picked', fn (Builder $w) => $w->whereIn('id', StarterKitPickService::ids() ?: [0]))
             ->when($filter === 'sensitive', fn (Builder $w) => $w->where('sensitive', true))
             ->when($filter === 'hidden', fn (Builder $w) => $w->whereNotNull('hidden_at'))
             ->when($filter === 'reported', fn (Builder $w) => $w->whereIn('id', StarterKitReport::query()->select('starter_kit_id')->where('open', true)))
             ->when($q !== '', fn (Builder $w) => $w->where(fn (Builder $m) => $m
                 ->where('name', 'like', $like)
-                ->orWhereIn('profile_id', Profile::query()->select('id')->whereNull('domain')->where('username', 'like', $like))))
+                ->orWhere('domain', 'like', $like)
+                ->orWhereIn('profile_id', Profile::query()->select('id')->where('username', 'like', $like))))
             ->orderByDesc('id')
             ->offset(($page - 1) * self::PER_PAGE)
             ->limit(self::PER_PAGE + 1)
@@ -89,6 +95,13 @@ class StarterKitsController extends AdminApiController
         $action = $data['action'];
         $meta = ['name' => $kit->name, 'owner' => $kit->profile?->username];
 
+        abort_if($kit->isRemote() && ! in_array($action, self::REMOTE_ACTIONS, true), 422, 'This can\'t be done to a kit from another server.');
+        abort_if(! $kit->isRemote() && $action === 'block_server', 422, 'This kit was made on this server.');
+
+        if ($action === 'block_server') {
+            $meta['domain'] = $kit->domain;
+        }
+
         if ($action === 'pick') {
             $blocked = StarterKitPickService::blocked($kit);
             abort_if($blocked !== null, 422, (string) $blocked);
@@ -103,6 +116,7 @@ class StarterKitsController extends AdminApiController
             'sensitive' => StarterKitModerationService::markSensitive($kit),
             'unsensitive' => StarterKitModerationService::unmarkSensitive($kit),
             'remove' => StarterKitModerationService::remove($kit),
+            'block_server' => RemoteStarterKitService::blockDomain((string) $kit->domain),
             default => null,
         };
 
@@ -184,6 +198,7 @@ class StarterKitsController extends AdminApiController
 
         $data = $request->validate([
             'enabled' => 'required|boolean',
+            'remote' => 'sometimes|boolean',
             'create_mode' => ['required', Rule::in(StarterKitService::CREATE_MODES)],
             'max_per_account' => 'required|integer|min:1|max:100',
             'max_items' => 'required|integer|min:1|max:'.StarterKitService::ITEMS_CEILING,
@@ -196,12 +211,30 @@ class StarterKitsController extends AdminApiController
         ConfigCacheService::put('pixelfed.starter_kits.max_per_account', (int) $data['max_per_account']);
         ConfigCacheService::put('pixelfed.starter_kits.max_items', (int) $data['max_items']);
 
+        if (array_key_exists('remote', $data)) {
+            RemoteStarterKitService::setSwitch((bool) $data['remote']);
+        }
+
         Cache::forget(Config::CACHE_KEY);
 
         $after = $this->settings();
         $this->audit($actor, 'settings.kits', null, null, ['from' => $before, 'to' => $after]);
 
         return $this->json($after);
+    }
+
+    public function unblockServer(Request $request, string $domain): JsonResponse
+    {
+        $actor = $this->staff($request, 'kits', true);
+        $domain = strtolower(trim($domain));
+
+        abort_unless(in_array($domain, RemoteStarterKitService::blockedDomains(), true), 404, 'That server is not blocked.');
+
+        RemoteStarterKitService::unblockDomain($domain);
+        Cache::forget(Config::CACHE_KEY);
+        $this->audit($actor, 'kit.unblock_server', null, null, ['domain' => $domain]);
+
+        return $this->json($this->settings());
     }
 
     /**
@@ -276,6 +309,11 @@ class StarterKitsController extends AdminApiController
             'hidden' => $kit->hidden_at !== null,
             'hidden_at' => $kit->hidden_at?->toJSON(),
             'discoverable' => (bool) $kit->discoverable,
+            'remote' => $kit->isRemote(),
+            'domain' => $kit->isRemote() ? $kit->domain : null,
+            'remote_url' => $kit->isRemote() ? ($kit->remote_url ?? $kit->uri) : null,
+            'opens' => (int) $kit->opens_count,
+            'server_blocked' => $kit->isRemote() && in_array(strtolower((string) $kit->domain), RemoteStarterKitService::blockedDomains(), true),
             'created_at' => $kit->created_at?->toJSON(),
         ];
     }
@@ -302,12 +340,14 @@ class StarterKitsController extends AdminApiController
     }
 
     /**
-     * @return array{enabled: bool, create_mode: string, established_days: int, max_per_account: int, max_items: int, items_ceiling: int}
+     * @return array{enabled: bool, remote: bool, blocked_servers: list<string>, create_mode: string, established_days: int, max_per_account: int, max_items: int, items_ceiling: int}
      */
     protected function settings(): array
     {
         return [
             'enabled' => StarterKitService::enabled(),
+            'remote' => RemoteStarterKitService::switchedOn(),
+            'blocked_servers' => RemoteStarterKitService::blockedDomains(),
             'create_mode' => StarterKitService::createMode(),
             'established_days' => StarterKitService::ESTABLISHED_DAYS,
             'max_per_account' => StarterKitService::maxPerAccount(),
@@ -324,17 +364,20 @@ class StarterKitsController extends AdminApiController
         return Cache::remember(self::STATS_KEY, 300, function () {
             $since = now()->subDays(7);
 
+            $local = StarterKit::query()->select('id')->whereNull('uri');
+
             return [
-                'total' => StarterKit::query()->count(),
-                'week' => StarterKit::query()->where('created_at', '>=', $since)->count(),
-                'people' => StarterKitItem::query()->where('state', StarterKitItem::STATE_ACCEPTED)->distinct()->count('profile_id'),
-                'declined' => StarterKitItem::query()->where('state', StarterKitItem::STATE_REJECTED)->distinct()->count('profile_id'),
+                'total' => StarterKit::query()->whereNull('uri')->count(),
+                'week' => StarterKit::query()->whereNull('uri')->where('created_at', '>=', $since)->count(),
+                'people' => StarterKitItem::query()->whereIn('starter_kit_id', $local)->where('state', StarterKitItem::STATE_ACCEPTED)->distinct()->count('profile_id'),
+                'declined' => StarterKitItem::query()->whereIn('starter_kit_id', $local)->where('state', StarterKitItem::STATE_REJECTED)->distinct()->count('profile_id'),
                 'follows' => (int) DB::table('starter_kit_follows')->count(),
                 'follows_week' => (int) DB::table('starter_kit_follows')->where('created_at', '>=', $since)->count(),
                 'hidden' => StarterKit::query()->whereNotNull('hidden_at')->count(),
                 'reported' => StarterKitReport::query()->where('open', true)->distinct()->count('starter_kit_id'),
                 'open_reports' => StarterKitReport::query()->where('open', true)->count(),
                 'sensitive' => StarterKit::query()->where('sensitive', true)->count(),
+                'remote' => StarterKit::query()->whereNotNull('uri')->count(),
             ];
         });
     }

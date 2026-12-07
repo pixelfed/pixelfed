@@ -97,9 +97,9 @@ const accountId = computed(() => account.value?.id)
 const isSelf = computed(() => !!user.value && user.value.id === accountId.value)
 const showKits = computed(
   () =>
-    !origin.value &&
+    (!origin.value || appConfig.remoteKits) &&
     config.value?.features?.starter_kits !== false &&
-    (isSelf.value || (profile.data.value?.starter_kits_count ?? 0) > 0),
+    (isSelf.value || (profile.data.value?.starter_kits_count ?? 0) > 0 || !!profile.data.value?.starter_kits_syncing),
 )
 const textPosts = useTextPosts()
 const showText = computed(() => textPosts.showFor(accountId.value))

@@ -307,20 +307,21 @@ class WebUiMeta
     public static function starterKit(StarterKit $kit): PageMeta
     {
         $owner = $kit->profile;
-        $by = $owner ? ' by '.(self::text($owner->name) ?: '@'.$owner->username) : '';
+        $by = $owner ? ' by '.(self::text($owner->name) ?: ($owner->domain ? '@'.ltrim((string) $owner->username, '@') : '@'.$owner->username)) : '';
         $title = self::text($kit->name) ?: 'Starter kit';
         $federates = StarterKitFederationService::enabled();
+        $remote = $kit->isRemote();
 
         return new PageMeta(
             title: self::title($title.$by),
             siteName: self::siteName(),
             ogTitle: $title.$by,
             description: self::text($kit->description) ?: null,
-            canonical: $kit->url(),
+            canonical: $remote ? ($kit->remote_url ?? (string) $kit->uri) : $kit->url(),
             type: 'article',
             card: 'summary',
-            robots: $kit->discoverable ? null : 'noindex',
-            links: $federates ? [['rel' => 'alternate', 'type' => 'application/activity+json', 'href' => StarterKitFederationService::id($kit)]] : [],
+            robots: $remote || ! $kit->discoverable ? 'noindex' : null,
+            links: $federates ? [['rel' => 'alternate', 'type' => 'application/activity+json', 'href' => $remote ? (string) $kit->uri : StarterKitFederationService::id($kit)]] : [],
         );
     }
 

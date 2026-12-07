@@ -260,6 +260,8 @@ return [
         'max_items' => (int) env('PF_STARTER_KIT_MAX_ITEMS', 25),
         'max_per_account' => (int) env('PF_STARTER_KIT_MAX_PER_ACCOUNT', 10),
         'picks' => env('PF_STARTER_KITS_PICKS', ''),
+        'remote' => (bool) env('PF_STARTER_KITS_REMOTE', true),
+        'blocked_domains' => env('PF_STARTER_KITS_BLOCKED_DOMAINS', ''),
     ],
 
     'discover' => [

@@ -5,6 +5,7 @@ namespace App\Transformer\Api;
 use App\Models\Collection;
 use App\Models\CollectionItem;
 use App\Models\DmMessage;
+use App\Models\FeatureAuthorization;
 use App\Models\MediaTag;
 use App\Models\ModLog;
 use App\Models\Newsroom;
@@ -16,6 +17,7 @@ use App\Models\StoryShare;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\RelationshipService;
+use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitModerationService;
 use App\Services\StatusService;
 use App\Services\StoryShareService;
@@ -121,6 +123,14 @@ class NotificationTransformer extends Fractal\TransformerAbstract
             }
         }
 
+        if ($n->item_id && $n->item_type === FeatureAuthorization::class && $n->action === 'starter_kit') {
+            $remoteKit = $this->remoteKit((int) $n->item_id);
+
+            if ($remoteKit !== null) {
+                $res['starter_kit'] = $remoteKit;
+            }
+        }
+
         if ($n->item_id && $n->item_type === StarterKit::class && in_array($n->action, StarterKitModerationService::ACTIONS, true)) {
             $staff = StarterKitModerationService::present($n);
 
@@ -182,5 +192,47 @@ class NotificationTransformer extends Fractal\TransformerAbstract
         }
 
         return $verbs[$verb];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected function remoteKit(int $authId): ?array
+    {
+        $auth = FeatureAuthorization::query()->find($authId);
+
+        if (! $auth || ! $auth->isApproved()) {
+            return null;
+        }
+
+        $kit = StarterKit::query()->with('profile')->where('uri', $auth->collection_url)->first();
+        $kit = $kit && RemoteStarterKitService::available($kit) && ! $kit->hidden_at ? $kit : null;
+        $faces = [];
+
+        if ($kit) {
+            $faces = StarterKitItem::query()
+                ->where('starter_kit_id', $kit->id)
+                ->where('state', StarterKitItem::STATE_ACCEPTED)
+                ->orderBy('position')
+                ->limit(4)
+                ->pluck('profile_id')
+                ->map(fn ($id) => AccountService::get($id, true))
+                ->filter()
+                ->map(fn (array $account) => ['id' => (string) $account['id'], 'avatar' => $account['avatar'] ?? null])
+                ->values()
+                ->all();
+        }
+
+        return [
+            'id' => $kit ? (string) $kit->id : null,
+            'name' => $kit ? $kit->name : ($auth->collection_name ?: 'Untitled'),
+            'url' => $kit ? $kit->url() : $auth->collection_url,
+            'item_id' => null,
+            'faces' => $faces,
+            'remote' => true,
+            'domain' => parse_url($auth->collection_url, PHP_URL_HOST) ?: null,
+            'remote_url' => $kit ? ($kit->remote_url ?? $auth->collection_url) : $auth->collection_url,
+            'feature_id' => (string) $auth->id,
+        ];
     }
 }

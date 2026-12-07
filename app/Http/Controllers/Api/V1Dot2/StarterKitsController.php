@@ -15,6 +15,7 @@ use App\Services\MemberRoleService;
 use App\Services\ProfileDisplayService;
 use App\Services\RelationshipService;
 use App\Services\RemoteActorRefresher;
+use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitConsentService;
 use App\Services\StarterKitFollowService;
 use App\Services\StarterKitPickService;
@@ -35,7 +36,7 @@ class StarterKitsController extends Controller
     {
         $viewer = $this->optionalViewer($request);
         $viewerId = $viewer ? (int) $viewer->profile_id : null;
-        $kit = StarterKitService::find($id);
+        $kit = StarterKitService::findAny($id);
 
         abort_unless($kit && StarterKitService::canView($kit, $viewerId), 404, 'Record not found');
 
@@ -63,9 +64,16 @@ class StarterKitsController extends Controller
             ? $members->filter(fn (array $m) => $m['state'] === 'accepted' && ! $m['following'] && ! $m['requested'] && (int) $m['account']['id'] !== $viewerId)->count()
             : 0;
 
+        if ($kit->isRemote() && $viewer) {
+            RemoteStarterKitService::markOpened($kit, (int) $viewer->profile_id);
+        }
+
         return response()->json([
             ...StarterKitService::toMastodon($kit, $viewerId, $items),
             ...StarterKitService::staffState($kit),
+            ...StarterKitService::remoteState($kit),
+            'sync' => $kit->isRemote() ? RemoteStarterKitService::refreshIfStale($kit, $viewer) : null,
+            'feature_id' => $kit->isRemote() ? RemoteStarterKitService::featureId($kit, $viewerId) : null,
             'account' => AccountService::get($kit->profile_id, true),
             'is_owner' => $viewerId === (int) $kit->profile_id,
             'members' => $members->all(),
@@ -78,10 +86,20 @@ class StarterKitsController extends Controller
     {
         $viewer = $this->optionalViewer($request);
         $viewerId = $viewer ? (int) $viewer->profile_id : null;
-        $owner = Profile::query()->whereNull('status')->whereNull('domain')->find((int) $id);
+        $owner = Profile::query()->whereNull('status')->find((int) $id);
+        $empty = ['kit_style' => ProfileDisplayService::DEFAULTS['kit_style'], 'can_create' => false, 'create_note' => null, 'max_items' => StarterKitService::maxItems(), 'syncing' => false];
 
         if (! StarterKitService::enabled() || ! $owner || ($viewerId && $viewerId !== (int) $owner->id && CollectionService::blocks((int) $owner->id, $viewerId))) {
-            return response()->json(['data' => [], 'meta' => ['kit_style' => ProfileDisplayService::DEFAULTS['kit_style'], 'can_create' => false, 'create_note' => null, 'max_items' => StarterKitService::maxItems()]]);
+            return response()->json(['data' => [], 'meta' => $empty]);
+        }
+
+        if ($owner->domain !== null) {
+            $kits = RemoteStarterKitService::forProfile($owner, $viewerId);
+
+            return response()->json([
+                'data' => $kits->map(fn (StarterKit $kit) => StarterKitService::summary($kit, $viewerId))->values()->all(),
+                'meta' => [...$empty, 'syncing' => RemoteStarterKitService::refreshActorIfStale($owner, $viewer)],
+            ]);
         }
 
         $query = StarterKit::query()->with('profile')->where('profile_id', $owner->id);
@@ -104,8 +122,23 @@ class StarterKitsController extends Controller
                 'can_create' => $self && $note === null && count($data) < StarterKitService::maxPerAccount(),
                 'create_note' => $note,
                 'max_items' => StarterKitService::maxItems(),
+                'syncing' => false,
             ],
         ]);
+    }
+
+    public function resolve(Request $request): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'read');
+        $this->validate($request, [
+            'url' => 'required|string|max:500',
+        ]);
+
+        $result = StarterKitService::enabled() ? RemoteStarterKitService::searchResult(trim((string) $request->input('url')), $user, true) : null;
+
+        abort_unless($result !== null, 404, 'Record not found');
+
+        return response()->json($result);
     }
 
     public function people(Request $request): JsonResponse
@@ -180,7 +213,7 @@ class StarterKitsController extends Controller
         $user = $this->authorizeRequest($request, 'follow');
         abort_if(UserRoleService::denies($user, 'can-follow'), 403, 'Invalid permissions for this action');
 
-        $kit = StarterKitService::find($id);
+        $kit = StarterKitService::findAny($id);
         abort_unless($kit && StarterKitService::canView($kit, (int) $user->profile_id), 404, 'Record not found');
 
         $actor = $user->profile;
@@ -225,7 +258,7 @@ class StarterKitsController extends Controller
             'note' => 'sometimes|nullable|string|max:'.StarterKitReportService::NOTE_LIMIT,
         ]);
 
-        $kit = StarterKitService::find($id);
+        $kit = StarterKitService::findAny($id);
         abort_unless($kit && StarterKitService::canView($kit, (int) $user->profile_id), 404, 'Record not found');
 
         StarterKitReportService::store($kit, $user->profile, (string) $request->input('type'), $request->input('note'));
@@ -282,7 +315,7 @@ class StarterKitsController extends Controller
             'account_id' => 'required|numeric',
         ]);
 
-        $kit = StarterKitService::find($id);
+        $kit = StarterKitService::findAny($id);
         abort_unless($kit && StarterKitService::canView($kit, (int) $user->profile_id), 404, 'Record not found');
 
         $targetId = (int) $request->input('account_id');
@@ -308,7 +341,7 @@ class StarterKitsController extends Controller
             'account_ids.*' => 'required|numeric',
         ]);
 
-        $kit = StarterKitService::find($id);
+        $kit = StarterKitService::findAny($id);
         abort_unless($kit && StarterKitService::canView($kit, (int) $user->profile_id), 404, 'Record not found');
 
         $members = StarterKitItem::query()

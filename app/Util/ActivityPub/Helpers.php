@@ -31,6 +31,7 @@ use App\Services\Media\FocalPoint;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
 use App\Services\RemoteCollectionService;
+use App\Services\RemoteStarterKitService;
 use App\Services\SanitizeService;
 use App\Services\StarterKitConsentService;
 use App\Services\UserFilterService;
@@ -2488,6 +2489,7 @@ class Helpers
 
         ActorKeyService::syncRemote($profile, $res);
         RemoteCollectionService::linkActor($profile, $res);
+        RemoteStarterKitService::linkActor($profile, $res);
 
         self::handleProfileAvatar($profile);
 

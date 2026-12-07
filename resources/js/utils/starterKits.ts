@@ -1,3 +1,5 @@
+import type { RouteLocationRaw } from 'vue-router'
+import { appConfig } from '@/lib/config'
 import type {
   Account,
   ProfileKitStyle,
@@ -21,6 +23,18 @@ export const KIT_STYLES: { key: ProfileKitStyle; label: string; hint: string }[]
   { key: 'covers', label: 'Photo covers', hint: 'Covers from recent photos' },
   { key: 'rows', label: 'Rows', hint: 'A compact list' },
 ]
+
+export function kitRoute(kit: {
+  id: string | null
+  remote_url?: string | null
+  url?: string | null
+}): RouteLocationRaw | null {
+  if (kit.id) {
+    return { name: 'starterKit', params: { id: kit.id } }
+  }
+  const url = kit.remote_url ?? kit.url
+  return appConfig.remoteKits && url ? { name: 'openStarterKit', query: { url } } : null
+}
 
 export function accountDomain(account: Pick<Account, 'acct'>): string | null {
   const at = account.acct.indexOf('@')

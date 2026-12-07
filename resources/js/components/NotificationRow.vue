@@ -11,6 +11,7 @@ import { cropSrc, cropStyle } from '@/lib/focus'
 import { formatCount, timeAgo } from '@/utils/format'
 import { isVideo } from '@/utils/media'
 import type { NotificationEntry } from '@/utils/notifications'
+import { kitRoute } from '@/utils/starterKits'
 
 const props = withDefaults(
   defineProps<{
@@ -90,7 +91,7 @@ const message = computed(() => {
     case 'collection':
       return `added your ${noun.value} to`
     case 'starter_kit':
-      return 'added you to the starter kit'
+      return props.entry.starterKit?.remote ? 'added you to their starter kit' : 'added you to the starter kit'
     case 'story_share':
       return `shared your ${noun.value} to ${props.entry.total > 1 ? 'their stories' : 'their story'}.`
     default:
@@ -137,7 +138,7 @@ const parts = computed<Part[]>(() => {
   if (kit) {
     out.push({
       text: kit.name?.trim() || 'Untitled',
-      to: { name: 'starterKit', params: { id: kit.id } },
+      to: kitRoute(kit) ?? undefined,
       isolate: true,
     })
     out.push({ text: '. ' })

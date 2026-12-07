@@ -7,6 +7,7 @@ use App\Models\Profile;
 use App\Services\ActorKeyService;
 use App\Services\CollectionService;
 use App\Services\RemoteCollectionService;
+use App\Services\RemoteStarterKitService;
 use App\Services\SanitizeService;
 use App\Services\StarterKitConsentService;
 use App\Util\Lexer\Autolink;
@@ -86,6 +87,7 @@ class HandleUpdateActivity implements ShouldQueue
 
         ActorKeyService::syncRemote($profile, $object);
         RemoteCollectionService::linkActor($profile, $object);
+        RemoteStarterKitService::linkActor($profile, $object);
         RemoteCollectionService::pinsStale($profile);
 
         $iconUrl = $object['icon']['url'] ?? null;

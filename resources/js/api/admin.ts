@@ -553,6 +553,10 @@ export function updateStarterKitSettings(input: StarterKitSettingsInput): Promis
   return putJson<StarterKitSettings>(`${BASE}/starter-kits/settings`, input)
 }
 
+export function unblockStarterKitServer(domain: string): Promise<StarterKitSettings> {
+  return deleteJson<StarterKitSettings>(`${BASE}/starter-kits/blocked-servers/${encodeURIComponent(domain)}`)
+}
+
 export function copyGroupImages(): Promise<GroupImageStats> {
   return postJson<GroupImageStats>(`${BASE}/groups/images/copy`, {})
 }

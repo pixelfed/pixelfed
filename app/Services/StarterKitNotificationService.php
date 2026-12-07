@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\FeatureAuthorization;
 use App\Models\Notification;
 use App\Models\Profile;
 use App\Models\StarterKitItem;
@@ -68,6 +69,45 @@ class StarterKitNotificationService
         }
 
         NotificationService::firstOrCreateNotification($memberId, $curatorId, self::ACTION, (int) $item->id, StarterKitItem::class);
+    }
+
+    public static function notifyRemote(FeatureAuthorization $auth, Profile $curator): void
+    {
+        $memberId = (int) $auth->profile_id;
+        $curatorId = (int) $curator->id;
+
+        if ($curator->domain === null || ! $auth->isApproved() || ! self::enabled($memberId) || ! StarterKitService::enabled()) {
+            return;
+        }
+
+        if (CollectionService::blocksEither($memberId, $curatorId) || in_array($curatorId, array_map('intval', UserFilterService::mutes($memberId)), true)) {
+            return;
+        }
+
+        if (CollectionService::blocksDomain($memberId, $curator->domain)) {
+            return;
+        }
+
+        $pair = self::LIMIT_KEY.'pair:'.$curatorId.':'.$memberId;
+        Cache::add($pair, 0, now()->addHour());
+
+        if ((int) Cache::increment($pair) > self::HOURLY_LIMIT) {
+            return;
+        }
+
+        NotificationService::firstOrCreateNotification($memberId, $curatorId, self::ACTION, (int) $auth->id, FeatureAuthorization::class);
+    }
+
+    public static function forgetFeature(FeatureAuthorization $auth): void
+    {
+        Notification::query()
+            ->where('item_type', FeatureAuthorization::class)
+            ->where('item_id', $auth->id)
+            ->get()
+            ->each(function (Notification $notification) {
+                NotificationService::del($notification->profile_id, $notification->id);
+                $notification->delete();
+            });
     }
 
     /**

@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
+import { removeFeaturedCollection } from '@/api/settings'
 import {
   addStarterKitAccount,
   createStarterKit,
@@ -31,11 +32,22 @@ export interface SaveKitResult {
   failed: string[]
 }
 
+const SYNC_POLL_MS = 2500
+const SYNC_POLLS = 40
+const LIST_POLL_MS = 3000
+const LIST_POLLS = 10
+
 export function useStarterKit(id: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.starterKit(toValue(id))),
     queryFn: () => fetchStarterKit(toValue(id)),
     staleTime: 30_000,
+    refetchInterval: (query) => {
+      const state = query.state.data?.sync?.state
+      return (state === 'filling' || state === 'checking') && query.state.dataUpdateCount < SYNC_POLLS
+        ? SYNC_POLL_MS
+        : false
+    },
   })
 }
 
@@ -48,6 +60,8 @@ export function useAccountStarterKits(
     queryFn: () => fetchAccountStarterKits(toValue(accountId) ?? ''),
     enabled: computed(() => !!toValue(accountId) && toValue(enabled)),
     staleTime: 30_000,
+    refetchInterval: (query) =>
+      query.state.data?.meta.syncing && query.state.dataUpdateCount < LIST_POLLS ? LIST_POLL_MS : false,
   })
 }
 
@@ -179,9 +193,22 @@ export function useLeaveStarterKit() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ kitId, itemId }: { kitId: string; itemId: string }) => leaveStarterKit(kitId, itemId),
-    onSuccess: (_result, { kitId }) => {
-      queryClient.invalidateQueries({ queryKey: keys.starterKit(kitId) })
+    mutationFn: ({
+      kitId,
+      itemId,
+      featureId,
+    }: {
+      kitId: string | null
+      itemId?: string | null
+      featureId?: string | null
+    }) => (featureId ? removeFeaturedCollection(featureId) : leaveStarterKit(kitId ?? '', itemId ?? '')),
+    onSuccess: (_result, { kitId, featureId }) => {
+      if (kitId) {
+        queryClient.invalidateQueries({ queryKey: keys.starterKit(kitId) })
+      }
+      if (featureId) {
+        queryClient.invalidateQueries({ queryKey: keys.settingsList('privacy', 'featured') })
+      }
       queryClient.invalidateQueries({ queryKey: keys.notifications() })
     },
   })

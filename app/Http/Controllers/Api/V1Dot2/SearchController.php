@@ -11,14 +11,16 @@ use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupSearchService;
 use App\Services\GroupService;
+use App\Services\RemoteStarterKitService;
 use App\Services\SearchApiV2Service;
+use App\Services\StarterKitService;
 use App\Services\UserRoleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
 {
-    public const array TYPES = ['accounts', 'hashtags', 'statuses', 'collections', 'groups'];
+    public const array TYPES = ['accounts', 'hashtags', 'statuses', 'collections', 'groups', 'starter_kits'];
 
     public const int GROUP_LIMIT = 20;
 
@@ -52,6 +54,7 @@ class SearchController extends Controller
         $pid = (int) $user->profile_id;
         $withCollections = $type === null || $type === 'collections';
         $withGroups = ($type === null || $type === 'groups') && GroupService::enabled();
+        $withKits = ($type === null || $type === 'starter_kits') && StarterKitService::enabled();
         $isLink = (bool) preg_match('#^https?://#i', $query);
         $isHandle = ! $isLink && (bool) preg_match(GroupRemoteService::HANDLE, $query);
 
@@ -60,6 +63,14 @@ class SearchController extends Controller
 
             if ($linked) {
                 $res['collections'] = $withCollections ? [$linked] : [];
+
+                return $this->respond($res);
+            }
+
+            $kit = $withKits ? RemoteStarterKitService::searchResult($query, $user, false) : null;
+
+            if ($kit) {
+                $res['starter_kits'] = [$kit];
 
                 return $this->respond($res);
             }
@@ -77,7 +88,7 @@ class SearchController extends Controller
             }
         }
 
-        if ($type !== 'collections' && $type !== 'groups') {
+        if ($type !== 'collections' && $type !== 'groups' && $type !== 'starter_kits') {
             $base = SearchApiV2Service::query($request, false);
 
             foreach (['accounts', 'hashtags', 'statuses'] as $key) {
@@ -116,6 +127,11 @@ class SearchController extends Controller
                 (int) $request->input('limit', 20),
                 (int) $request->input('offset', 0)
             );
+        }
+
+        if ($withKits && $isLink && $res['collections'] === [] && $res['accounts'] === [] && $res['statuses'] === [] && $request->boolean('resolve')) {
+            $kit = RemoteStarterKitService::searchResult($query, $user, true);
+            $res['starter_kits'] = $kit ? [$kit] : [];
         }
 
         return $this->respond($res);

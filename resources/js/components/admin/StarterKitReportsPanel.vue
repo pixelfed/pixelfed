@@ -20,6 +20,7 @@ const emit = defineEmits<{
   close: []
   act: [action: StarterKitAction]
   remove: []
+  block: []
 }>()
 
 const { can } = useAdminSession()
@@ -77,7 +78,8 @@ const danger =
               :key="reason.type"
               class="inline-flex h-[30px] items-center gap-1.5 rounded-full px-3 text-[13px] ring-1 ring-line ring-inset"
             >
-              {{ reason.label }} <b>{{ formatCount(reason.count) }}</b>
+              {{ reason.label }}
+              <b>{{ formatCount(reason.count) }}</b>
             </span>
           </div>
 
@@ -99,7 +101,7 @@ const danger =
                     {{ report.reporter.acct }}
                   </RouterLink>
                   <b v-else class="font-semibold">{{ report.reporter?.acct ?? 'Someone' }}</b>
-                  <span class="text-mute"> · {{ report.label }} · {{ timeAgo(report.created_at, 'short') }}</span>
+                  <span class="text-mute">· {{ report.label }} · {{ timeAgo(report.created_at, 'short') }}</span>
                 </span>
                 <span v-if="report.note" class="text-[14px] break-words whitespace-pre-line">{{ report.note }}</span>
               </span>
@@ -115,7 +117,7 @@ const danger =
 
       <footer class="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-6 py-3.5">
         <button v-if="!kit.hidden" type="button" :class="primaryButton" :disabled="busy" @click="emit('act', 'hide')">
-          Hide it
+          {{ kit.remote ? 'Hide it here' : 'Hide it' }}
         </button>
         <button
           v-if="!kit.sensitive_by_staff"
@@ -124,9 +126,20 @@ const danger =
           :disabled="busy"
           @click="emit('act', 'sensitive')"
         >
-          Mark sensitive
+          {{ kit.remote ? 'Mark sensitive here' : 'Mark sensitive' }}
         </button>
-        <button type="button" :class="danger" :disabled="busy" @click="emit('remove')">Remove kit</button>
+        <button
+          v-if="kit.remote && !kit.server_blocked"
+          type="button"
+          :class="danger"
+          :disabled="busy"
+          @click="emit('block')"
+        >
+          Block {{ kit.domain }}
+        </button>
+        <button v-else-if="!kit.remote" type="button" :class="danger" :disabled="busy" @click="emit('remove')">
+          Remove kit
+        </button>
         <button
           v-if="open"
           type="button"

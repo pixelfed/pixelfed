@@ -78,6 +78,16 @@ function onCreated(kit: StarterKit) {
 
   <p v-else-if="query.isError.value" class="py-10 text-center text-mute">Starter kits did not load.</p>
 
+  <p
+    v-else-if="kits.length === 0 && !isSelf && query.data.value?.meta.syncing"
+    class="flex items-center justify-center gap-2 py-10 text-mute"
+    role="status"
+    data-kits-syncing
+  >
+    <AppIcon name="refresh-outline" :size="17" class="animate-spin motion-reduce:animate-none" />
+    Getting starter kits
+  </p>
+
   <p v-else-if="kits.length === 0 && !isSelf" class="py-10 text-center text-mute">No starter kits yet.</p>
 
   <div v-else class="flex flex-col gap-4 pt-1" :data-kit-style="style">

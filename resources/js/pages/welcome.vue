@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { onMounted, watch } from 'vue'
+import { watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { fetchWelcomeKits, markWelcomeSeen } from '@/api/starterKits'
 import WelcomeKitCard from '@/components/WelcomeKitCard.vue'
@@ -13,23 +13,27 @@ const { user } = useSession()
 const query = useQuery({
   queryKey: ['welcome-kits'],
   queryFn: fetchWelcomeKits,
-  staleTime: Infinity,
+  staleTime: 0,
+  gcTime: 0,
   retry: false,
 })
+
+let marked = false
 
 function finish() {
   router.replace({ name: 'home' })
 }
 
-onMounted(() => {
-  markWelcomeSeen().catch(() => {})
-})
-
 watch(
   () => [query.data.value, query.isError.value] as const,
   ([data, error]) => {
-    if (error || (data && data.data.length === 0)) {
+    if (error || (data && (!data.show || data.data.length === 0))) {
       finish()
+      return
+    }
+    if (data && !marked) {
+      marked = true
+      markWelcomeSeen().catch(() => {})
     }
   },
   { immediate: true },
@@ -41,7 +45,8 @@ watch(
     <div class="flex w-full max-w-[560px] flex-col gap-6">
       <header class="flex flex-col gap-2 sm:items-center sm:text-center">
         <span class="text-small font-semibold text-mute">
-          Welcome to {{ appConfig.domain }}<template v-if="user">, {{ user.username }}</template>
+          Welcome to {{ appConfig.domain }}
+          <template v-if="user">, {{ user.username }}</template>
         </span>
         <h1 class="font-display text-[30px] leading-[1.06] font-bold tracking-[-0.035em] sm:text-[38px]">
           Find people to follow
@@ -56,7 +61,7 @@ watch(
         </div>
       </div>
 
-      <div v-else-if="query.data.value" class="flex flex-col gap-3">
+      <div v-else-if="query.data.value?.show" class="flex flex-col gap-3">
         <WelcomeKitCard v-for="kit in query.data.value.data" :key="kit.id" :kit="kit" />
       </div>
     </div>

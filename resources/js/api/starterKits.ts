@@ -8,6 +8,7 @@ import type {
   StarterKitDetail,
   StarterKitItemRef,
   StarterKitLayout,
+  StarterKitLinkResult,
   StarterKitSummary,
 } from '@/types/pixelfed'
 
@@ -32,6 +33,7 @@ export interface AccountStarterKits {
     can_create?: boolean
     create_note?: string | null
     max_items?: number
+    syncing?: boolean
   }
 }
 
@@ -108,6 +110,10 @@ export function fetchWelcomeKits(): Promise<{ data: WelcomeKit[]; show: boolean 
 
 export function markWelcomeSeen(): Promise<{ seen: boolean }> {
   return postJson<{ seen: boolean }>(`${V12}/welcome/seen`, {})
+}
+
+export function resolveStarterKit(url: string): Promise<StarterKitLinkResult> {
+  return getJson<StarterKitLinkResult>(`${V12}/resolve?url=${encodeURIComponent(url)}`)
 }
 
 export function noteKitFollow(id: string, accountId: string): Promise<{ counted: boolean }> {

@@ -9,8 +9,8 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",
-    "format": "prettier --write \"resources/**/*.{js,ts,vue,blade.php,css}\"",
-    "format:check": "prettier --check \"resources/**/*.{js,ts,vue,blade.php,css}\""
+    "format": "prettier --write \"resources/**/*.{js,ts,vue,css}\"",
+    "format:check": "prettier --check \"resources/**/*.{js,ts,vue,css}\""
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

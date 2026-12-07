@@ -46,6 +46,12 @@ const dock = computed(() => active.value === 'dock')
 const layout = computed(() => data.value?.layout ?? 'cards')
 const owner = computed(() => data.value?.account)
 const isOwner = computed(() => !!data.value?.is_owner)
+const remote = computed(() => !!data.value?.remote)
+const domain = computed(() => data.value?.domain ?? '')
+const sync = computed(() => data.value?.sync ?? null)
+const filling = computed(() => remote.value && sync.value?.state === 'filling')
+const waiting = computed(() => (filling.value ? Math.max(0, (sync.value?.total ?? 0) - accepted.value.length) : 0))
+const chipCount = computed(() => accepted.value.length + waiting.value)
 const me = computed(() => user.value?.id ?? null)
 const members = computed(() => data.value?.members ?? [])
 const accepted = computed(() => members.value.filter((member) => member.state === 'accepted'))
@@ -244,7 +250,7 @@ function onLeave() {
     return
   }
   leave.mutate(
-    { kitId: value.id, itemId: item.item_id },
+    remote.value ? { kitId: value.id, featureId: value.feature_id ?? null } : { kitId: value.id, itemId: item.item_id },
     {
       onSuccess: () => {
         confirmLeave.value = false
@@ -305,7 +311,7 @@ const shareRound =
       </button>
       <span class="text-small font-semibold text-mute">Starter kit</span>
       <span class="flex-1" />
-      <DropdownMenu v-if="isOwner || mine || me" label="Starter kit options">
+      <DropdownMenu v-if="isOwner || mine || me || remote" label="Starter kit options">
         <template #trigger="{ toggle, expanded }">
           <button
             type="button"
@@ -324,10 +330,18 @@ const shareRound =
           <DropdownItem icon="trash-outline" tone="danger" @select="askDelete">Delete</DropdownItem>
         </template>
         <template v-else>
-          <DropdownItem v-if="mine" icon="remove-circle-outline" tone="danger" @select="askLeave">
+          <DropdownItem v-if="remote && data?.remote_url" icon="open-outline" :href="data.remote_url" external>
+            Open on {{ domain }}
+          </DropdownItem>
+          <DropdownItem
+            v-if="mine && (!remote || data?.feature_id)"
+            icon="remove-circle-outline"
+            tone="danger"
+            @select="askLeave"
+          >
             Remove me from it
           </DropdownItem>
-          <DropdownItem icon="flag-outline" @select="reporting = true">Report</DropdownItem>
+          <DropdownItem v-if="me" icon="flag-outline" @select="reporting = true">Report</DropdownItem>
         </template>
       </DropdownMenu>
     </div>
@@ -348,7 +362,9 @@ const shareRound =
         {{
           isOwner
             ? 'Only you can see this kit. It is off your profile and other servers no longer get it.'
-            : 'Only its owner and staff can see it.'
+            : remote
+              ? 'Only staff here can see it.'
+              : 'Only its owner and staff can see it.'
         }}
       </span>
       <span v-else>
@@ -394,7 +410,7 @@ const shareRound =
       >
         {{ data.description }}
       </p>
-      <KitChips :kit="data" :count="accepted.length" :owner="isOwner" center on-tile />
+      <KitChips :kit="data" :count="chipCount" :owner="isOwner" center on-tile />
       <div class="flex gap-2" :class="dock ? 'w-full' : 'pt-1'">
         <KitFollowAllButton v-if="others.length" v-bind="followProps" :grow="dock" on-tile @follow="followAll" />
         <button v-if="dock" type="button" aria-label="Share" :class="[shareRound, 'bg-surface']" @click="share">
@@ -443,7 +459,7 @@ const shareRound =
       >
         {{ data.description }}
       </p>
-      <KitChips :kit="data" :count="accepted.length" :owner="isOwner" />
+      <KitChips :kit="data" :count="chipCount" :owner="isOwner" />
       <div v-if="dock" class="flex gap-2">
         <KitFollowAllButton v-if="others.length" v-bind="followProps" grow @follow="followAll" />
         <button type="button" aria-label="Share" :class="shareRound" @click="share">
@@ -469,7 +485,7 @@ const shareRound =
       >
         {{ data.description }}
       </p>
-      <KitChips :kit="data" :count="accepted.length" :owner="isOwner" />
+      <KitChips :kit="data" :count="chipCount" :owner="isOwner" />
       <div class="flex gap-2.5 pt-1">
         <KitFollowAllButton v-if="others.length" v-bind="followProps" :grow="dock" @follow="followAll" />
         <button v-if="dock" type="button" aria-label="Share" :class="shareRound" @click="share">
@@ -505,7 +521,42 @@ const shareRound =
       </button>
     </div>
 
-    <p v-if="members.length === 0" class="py-10 text-center text-mute">
+    <p
+      v-if="filling && waiting > 0"
+      class="flex items-center gap-2.5 rounded-2xl bg-tile px-4 py-3 text-[14px] leading-[1.45]"
+      role="status"
+      data-kit-filling
+    >
+      <AppIcon name="refresh-outline" :size="17" class="shrink-0 animate-spin motion-reduce:animate-none" />
+      <span>
+        Getting {{ pluralize(waiting, 'person', 'people') }} from {{ domain }}. This takes a moment the first time.
+      </span>
+    </p>
+
+    <ul
+      v-if="filling && waiting > 0 && members.length === 0"
+      class="grid gap-2.5"
+      :class="dock ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))]'"
+      aria-hidden="true"
+      data-kit-skeletons
+    >
+      <li
+        v-for="n in Math.min(waiting, dock ? 3 : 6)"
+        :key="n"
+        class="flex flex-col gap-3 rounded-[18px] border border-line p-3"
+      >
+        <span class="flex items-center gap-2.5">
+          <span class="size-10 rounded-full bg-tile" />
+          <span class="flex flex-col gap-1.5">
+            <span class="h-2.5 w-16 rounded-full bg-tile" />
+            <span class="h-2.5 w-24 rounded-full bg-tile" />
+          </span>
+        </span>
+        <span class="aspect-[3/1] rounded-xl bg-tile" />
+      </li>
+    </ul>
+
+    <p v-else-if="members.length === 0" class="py-10 text-center text-mute">
       {{ isOwner ? 'No one is in this starter kit yet.' : 'This starter kit is empty.' }}
     </p>
 
@@ -555,7 +606,7 @@ const shareRound =
     :kit-id="data.id"
     :name="data.name"
     :owner="data.account.acct"
-    :count="accepted.length"
+    :count="chipCount"
     :faces="faces"
     @close="reporting = false"
   />
