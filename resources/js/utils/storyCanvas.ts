@@ -269,6 +269,9 @@ function drawCard(ctx: CanvasRenderingContext2D, card: StoryPostCard, selected: 
   const cover = Math.max(box.width / card.photoWidth, box.photoHeight / card.photoHeight)
   const drawWidth = card.photoWidth * cover
   const drawHeight = card.photoHeight * cover
+  ctx.beginPath()
+  ctx.rect(box.left, photoTop, box.width, box.photoHeight)
+  ctx.clip()
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(
