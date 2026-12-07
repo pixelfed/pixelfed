@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
 import AvatarPair from '@/components/AvatarPair.vue'
 import CollectionNotificationActions from '@/components/CollectionNotificationActions.vue'
 import FollowButton from '@/components/FollowButton.vue'
@@ -36,6 +37,25 @@ const noun = computed(() => {
   return isVideo(media.value) ? 'video' : 'photo'
 })
 const excerpt = computed(() => (props.entry.status?.content_text ?? '').trim())
+const staff = computed(() => (props.entry.type === 'starter_kit_staff' ? props.entry.starterKitStaff : undefined))
+const staffText = computed(() => {
+  const value = staff.value
+  if (!value) {
+    return ''
+  }
+  const team = `the ${value.server} team`
+  if (value.action === 'hidden') {
+    return value.current
+      ? `was hidden by ${team}. Only you can see it now.`
+      : `was hidden by ${team}. It can be seen again now.`
+  }
+  if (value.action === 'sensitive') {
+    return value.current
+      ? `was marked sensitive by ${team}.`
+      : `was marked sensitive by ${team}. The mark has since been removed.`
+  }
+  return `was removed by ${team}.`
+})
 
 const message = computed(() => {
   switch (props.entry.type) {
@@ -135,11 +155,39 @@ const parts = computed<Part[]>(() => {
       class="absolute top-1/2 size-2 -translate-y-1/2 rounded-full bg-accent"
       :class="variant === 'dock' ? '-left-[11px]' : '-left-3.5'"
     />
-    <RouterLink :to="profile(first.acct)" :aria-label="first.acct">
+    <span
+      v-if="staff"
+      aria-hidden="true"
+      class="flex shrink-0 items-center justify-center rounded-full bg-tile text-ink-soft"
+      :class="variant === 'dock' ? 'size-[52px]' : 'size-11'"
+    >
+      <AppIcon name="shield-checkmark-outline" :size="variant === 'dock' ? 24 : 22" />
+    </span>
+    <RouterLink v-else :to="profile(first.acct)" :aria-label="first.acct">
       <AvatarPair :accounts="entry.accounts" :size="variant === 'dock' ? 52 : 44" />
     </RouterLink>
 
-    <p class="line-clamp-3 min-w-0 flex-1 text-pretty wrap-anywhere" :class="variant === 'dock' ? 'text-[15px]' : ''">
+    <p
+      v-if="staff"
+      class="line-clamp-3 min-w-0 flex-1 text-pretty wrap-anywhere"
+      :class="variant === 'dock' ? 'text-[15px]' : ''"
+      data-kit-staff-notification
+    >
+      <span v-if="unread" class="sr-only">New:</span>
+      Your starter kit
+      <RouterLink v-if="staff.id" :to="{ name: 'starterKit', params: { id: staff.id } }" class="font-semibold">
+        <bdi>{{ staff.name }}</bdi>
+      </RouterLink>
+      <bdi v-else class="font-semibold">{{ staff.name }}</bdi>
+      {{ staffText }}
+      <span class="whitespace-nowrap text-mute">{{ timeAgo(entry.createdAt, 'short') }}</span>
+    </p>
+
+    <p
+      v-else
+      class="line-clamp-3 min-w-0 flex-1 text-pretty wrap-anywhere"
+      :class="variant === 'dock' ? 'text-[15px]' : ''"
+    >
       <span v-if="unread" class="sr-only">New:</span>
       <template v-for="(part, index) in parts" :key="index">
         <RouterLink v-if="part.to" :to="part.to" class="font-semibold">

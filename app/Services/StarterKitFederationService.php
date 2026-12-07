@@ -175,7 +175,11 @@ class StarterKitFederationService
             return null;
         }
 
-        $query = StarterKit::query()->where('profile_id', $profile->id)->where('discoverable', true);
+        $query = StarterKit::query()
+            ->where('profile_id', $profile->id)
+            ->where('discoverable', true)
+            ->whereNull('hidden_at')
+            ->when(! StarterKitService::enabled(), fn ($q) => $q->whereRaw('1 = 0'));
         $total = (clone $query)->count();
         $base = self::collectionsUrl($profile);
 
@@ -248,7 +252,7 @@ class StarterKitFederationService
     {
         $owner = self::owner($kit);
 
-        if (! $owner || ! self::enabled()) {
+        if (! $owner || ! self::enabled() || $kit->hidden_at) {
             return;
         }
 
@@ -290,7 +294,7 @@ class StarterKitFederationService
         $owner = $kit ? self::owner($kit) : null;
         $object = self::itemObject($item);
 
-        if (! $owner || ! $object || ! self::enabled()) {
+        if (! $owner || ! $object || ! self::enabled() || $kit->hidden_at) {
             return;
         }
 
@@ -309,7 +313,7 @@ class StarterKitFederationService
     {
         $owner = self::owner($kit);
 
-        if (! $owner || ! self::enabled()) {
+        if (! $owner || ! self::enabled() || $kit->hidden_at) {
             return;
         }
 
@@ -354,12 +358,13 @@ class StarterKitFederationService
         $member = $item->profile;
         $inbox = $member ? ($member->inbox_url ?: $member->sharedInbox) : null;
 
-        if (! $activity || ! $inbox || ! self::enabled()) {
+        $kit = $item->kit;
+
+        if (! $activity || ! $inbox || ! self::enabled() || ! $kit || $kit->hidden_at) {
             return;
         }
 
-        $kit = $item->kit;
-        $owner = $kit ? self::owner($kit) : null;
+        $owner = self::owner($kit);
 
         if ($owner) {
             self::send($owner, $activity, [$inbox]);

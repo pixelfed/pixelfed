@@ -13,7 +13,15 @@ const props = withDefaults(
   },
 )
 
+const emit = defineEmits<{
+  followed: []
+}>()
+
 const { stateOf, labelOf, toggle } = useFollow()
+
+function click() {
+  toggle(props.account, () => emit('followed'))
+}
 
 const active = computed(() => stateOf(props.account.id) !== 'none')
 </script>
@@ -25,7 +33,7 @@ const active = computed(() => stateOf(props.account.id) !== 'none')
     class="inline-flex h-touch items-center justify-center rounded-full px-[18px] text-[15px] font-semibold"
     :class="active ? 'border-[1.5px] border-ink' : 'bg-ink text-bg'"
     :aria-pressed="active"
-    @click="toggle(account)"
+    @click="click"
   >
     {{ labelOf(account.id) }}
   </button>
@@ -35,7 +43,7 @@ const active = computed(() => stateOf(props.account.id) !== 'none')
     class="relative inline-flex h-[34px] shrink-0 items-center justify-center rounded-full px-4 text-small font-semibold before:absolute before:inset-x-0 before:-inset-y-[5px] before:content-['']"
     :class="active ? 'border-[1.5px] border-line' : 'bg-ink text-bg'"
     :aria-pressed="active"
-    @click="toggle(account)"
+    @click="click"
   >
     {{ labelOf(account.id) }}
   </button>
@@ -45,7 +53,7 @@ const active = computed(() => stateOf(props.account.id) !== 'none')
     class="min-h-touch text-small font-semibold"
     :class="active ? 'text-mute' : 'text-accent'"
     :aria-pressed="active"
-    @click="toggle(account)"
+    @click="click"
   >
     {{ labelOf(account.id) }}
   </button>

@@ -29,6 +29,7 @@ import type {
   AdminSession,
   AdminSettings,
   AdminSitePage,
+  AdminStarterKit,
   AdminStory,
   AdminUserDetail,
   AdminUserNote,
@@ -133,6 +134,11 @@ import type {
   StaffRole,
   StaffRoleInput,
   StaffRoles,
+  StarterKitAction,
+  StarterKitFilter,
+  StarterKitSettings,
+  StarterKitSettingsInput,
+  StarterKitsPage,
   StoriesPage,
   StoryFilter,
   StorySettings,
@@ -516,6 +522,21 @@ export function actOnGroup(id: string, action: GroupAction): Promise<AdminGroup>
 
 export function updateGroupSettings(input: GroupSettingsInput): Promise<GroupSettings> {
   return putJson<GroupSettings>(`${BASE}/groups/settings`, input)
+}
+
+export function fetchStarterKits(filter: StarterKitFilter, q: string, page: number): Promise<StarterKitsPage> {
+  return getJson<StarterKitsPage>(`${BASE}/starter-kits`, { params: { filter, page, ...(q ? { q } : {}) } })
+}
+
+export function actOnStarterKit(
+  id: string,
+  action: StarterKitAction,
+): Promise<AdminStarterKit | { id: string; removed: true }> {
+  return postJson<AdminStarterKit | { id: string; removed: true }>(`${BASE}/starter-kits/${id}/action`, { action })
+}
+
+export function updateStarterKitSettings(input: StarterKitSettingsInput): Promise<StarterKitSettings> {
+  return putJson<StarterKitSettings>(`${BASE}/starter-kits/settings`, input)
 }
 
 export function copyGroupImages(): Promise<GroupImageStats> {

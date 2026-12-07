@@ -107,6 +107,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
       { key: 'posts', label: 'Posts', icon: 'image-outline', area: 'posts', route: 'adminPosts' },
       { key: 'stories', label: 'Stories', icon: 'aperture-outline', area: 'stories', route: 'adminStories' },
       { key: 'groups', label: 'Groups', icon: 'people-circle-outline', area: 'groups', route: 'adminGroups' },
+      { key: 'kits', label: 'Starter kits', icon: 'albums-outline', area: 'kits', route: 'adminKits' },
       {
         key: 'hashtags',
         label: 'Hashtags',
@@ -205,6 +206,7 @@ export const STAFF_AREA_GROUPS: { label: string; areas: AreaOption[] }[] = [
       { key: 'posts', label: 'Posts', hint: 'Remove posts, add warnings' },
       { key: 'stories', label: 'Stories', hint: 'Remove stories, story settings' },
       { key: 'groups', label: 'Groups', hint: 'Hide or suspend groups, group settings' },
+      { key: 'kits', label: 'Starter kits', hint: 'Hide, mark or remove kits, kit settings' },
       { key: 'hashtags', label: 'Hashtags', hint: 'Trending, search and warnings' },
       { key: 'discover', label: 'Discover', hint: 'Categories, settings and removals' },
       { key: 'emoji', label: 'Custom emoji', hint: 'Upload, edit and import' },

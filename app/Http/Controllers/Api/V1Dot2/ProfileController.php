@@ -15,6 +15,7 @@ use App\Services\ProfileDisplayService;
 use App\Services\PublicContentService;
 use App\Services\RelationshipService;
 use App\Services\RemoteCollectionService;
+use App\Services\StarterKitService;
 use App\Services\StatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -120,13 +121,13 @@ class ProfileController extends Controller
 
     private function starterKitsCount(int $pid, ?int $viewerId, bool $isOwner): int
     {
-        if ($viewerId !== null && ! $isOwner && CollectionService::blocks($pid, $viewerId)) {
+        if (! StarterKitService::enabled() || ($viewerId !== null && ! $isOwner && CollectionService::blocks($pid, $viewerId))) {
             return 0;
         }
 
         return StarterKit::query()
             ->where('profile_id', $pid)
-            ->when(! $isOwner, fn ($query) => $query->where('discoverable', true))
+            ->when(! $isOwner, fn ($query) => $query->where('discoverable', true)->whereNull('hidden_at'))
             ->count();
     }
 

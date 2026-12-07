@@ -8,6 +8,8 @@ use App\Models\Profile;
 use App\Models\StarterKit;
 use App\Models\StarterKitItem;
 use App\Models\Status;
+use App\Models\User;
+use App\Services\Admin\StaffService;
 use App\Services\Media\FocalPoint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as SupportCollection;
@@ -22,23 +24,85 @@ class StarterKitService
 
     public const int ITEMS_CEILING = 150;
 
+    public const int ESTABLISHED_DAYS = 7;
+
+    public const array CREATE_MODES = ['everyone', 'established', 'staff', 'nobody'];
+
     public const array UPDATABLE = ['name', 'description', 'language', 'sensitive', 'discoverable', 'topic'];
 
     private const string PREVIEW_KEY = 'pf:services:starter-kits:previews:';
 
     public static function maxItems(): int
     {
-        return max(1, min(self::ITEMS_CEILING, (int) config('pixelfed.starter_kits.max_items', 25)));
+        return max(1, min(self::ITEMS_CEILING, (int) (config_cache('pixelfed.starter_kits.max_items') ?: 25)));
     }
 
     public static function maxPerAccount(): int
     {
-        return max(1, (int) config('pixelfed.starter_kits.max_per_account', 10));
+        return max(1, (int) (config_cache('pixelfed.starter_kits.max_per_account') ?: 10));
+    }
+
+    public static function enabled(): bool
+    {
+        $value = config_cache('pixelfed.starter_kits.enabled');
+
+        return $value === null || filter_var($value, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public static function createMode(): string
+    {
+        $mode = (string) config_cache('pixelfed.starter_kits.create_mode');
+
+        return in_array($mode, self::CREATE_MODES, true) ? $mode : 'everyone';
+    }
+
+    public static function createBlock(?User $user): ?string
+    {
+        if (! self::enabled()) {
+            return 'Starter kits are turned off on this server.';
+        }
+
+        if (! $user) {
+            return 'You cannot make starter kits.';
+        }
+
+        $staff = (bool) $user->is_admin || StaffService::isStaff($user);
+
+        return match (self::createMode()) {
+            'nobody' => 'Starter kits cannot be made on this server right now.',
+            'staff' => $staff ? null : 'Only staff can make starter kits on this server.',
+            'established' => $staff || ($user->created_at && $user->created_at->lte(now()->subDays(self::ESTABLISHED_DAYS)))
+                ? null
+                : 'You can make starter kits once your account is '.self::ESTABLISHED_DAYS.' days old.',
+            default => null,
+        };
+    }
+
+    public static function staffViewer(?int $profileId): bool
+    {
+        if (! $profileId) {
+            return false;
+        }
+
+        $user = User::query()->where('profile_id', $profileId)->first();
+
+        return $user instanceof User && ! $user->status && StaffService::can($user, 'kits');
+    }
+
+    /**
+     * @return array{hidden_by_staff: bool, sensitive_by_staff: bool}
+     */
+    public static function staffState(StarterKit $kit): array
+    {
+        return [
+            'hidden_by_staff' => $kit->hidden_at !== null,
+            'sensitive_by_staff' => (bool) $kit->staff_sensitive,
+        ];
     }
 
     public static function find(mixed $id): ?StarterKit
     {
-        if (! is_numeric($id)) {
+        if (! is_numeric($id) || ! self::enabled()) {
             return null;
         }
 
@@ -55,7 +119,15 @@ class StarterKitService
             return false;
         }
 
-        if (! $viewerId || $viewerId === (int) $owner->id) {
+        if ($viewerId === (int) $owner->id) {
+            return true;
+        }
+
+        if ($kit->hidden_at) {
+            return self::staffViewer($viewerId);
+        }
+
+        if (! $viewerId) {
             return true;
         }
 
@@ -136,6 +208,12 @@ class StarterKitService
      */
     public static function create(Profile $owner, array $input, array $accountIds = []): StarterKit
     {
+        $blocked = self::createBlock($owner->user);
+
+        if ($blocked !== null) {
+            throw new StarterKitException($blocked, 403);
+        }
+
         if (StarterKit::query()->where('profile_id', $owner->id)->count() >= self::maxPerAccount()) {
             throw new StarterKitException('You can have up to '.self::maxPerAccount().' starter kits.', 422);
         }
@@ -186,6 +264,11 @@ class StarterKitService
     public static function update(StarterKit $kit, array $input): StarterKit
     {
         $kit->fill(self::attributes($input, false));
+
+        if ($kit->staff_sensitive) {
+            $kit->sensitive = true;
+        }
+
         $changed = array_intersect(array_keys($kit->getDirty()), self::UPDATABLE) !== [];
         $renamed = $kit->isDirty('name');
         $kit->save();
@@ -214,6 +297,7 @@ class StarterKitService
         DB::transaction(function () use ($kit) {
             FeatureAuthorization::query()->where('collection_url', StarterKitFederationService::id($kit))->delete();
             StarterKitItem::query()->where('starter_kit_id', $kit->id)->delete();
+            DB::table('starter_kit_follows')->where('starter_kit_id', $kit->id)->delete();
             $kit->delete();
         });
     }
@@ -403,6 +487,7 @@ class StarterKitService
             StarterKitNotificationService::forget($items);
             FeatureAuthorization::query()->where('collection_url', StarterKitFederationService::id($kit))->delete();
             StarterKitItem::query()->where('starter_kit_id', $kit->id)->delete();
+            DB::table('starter_kit_follows')->where('starter_kit_id', $kit->id)->delete();
             $kit->delete();
         });
     }

@@ -13,6 +13,7 @@ export type StaffArea =
   | 'posts'
   | 'stories'
   | 'groups'
+  | 'kits'
   | 'hashtags'
   | 'discover'
   | 'emoji'
@@ -1021,6 +1022,60 @@ export interface GroupsPage {
     remote_people: number
   }
   settings: GroupSettings
+}
+
+export type StarterKitFilter = 'all' | 'sensitive' | 'hidden'
+
+export type StarterKitAction = 'hide' | 'show' | 'sensitive' | 'unsensitive' | 'remove'
+
+export type StarterKitCreateMode = 'everyone' | 'established' | 'staff' | 'nobody'
+
+export interface AdminStarterKit {
+  id: string
+  name: string
+  url: string
+  owner: { id: string; acct: string | null; avatar: string | null; user_id: string | null } | null
+  language: string | null
+  topic: string | null
+  people: number
+  declined: number
+  follows: number
+  sensitive: boolean
+  sensitive_by_staff: boolean
+  hidden: boolean
+  hidden_at: string | null
+  discoverable: boolean
+  created_at: string | null
+}
+
+export interface StarterKitSettings {
+  enabled: boolean
+  create_mode: StarterKitCreateMode
+  established_days: number
+  max_per_account: number
+  max_items: number
+  items_ceiling: number
+}
+
+export type StarterKitSettingsInput = Pick<
+  StarterKitSettings,
+  'enabled' | 'create_mode' | 'max_per_account' | 'max_items'
+>
+
+export interface StarterKitsPage {
+  data: AdminStarterKit[]
+  meta: AdminPageMeta
+  stats: {
+    total: number
+    week: number
+    people: number
+    declined: number
+    follows: number
+    follows_week: number
+    hidden: number
+    sensitive: number
+  }
+  settings: StarterKitSettings
 }
 
 export type ServerFilter = 'all' | 'healthy' | 'paused' | 'limited' | 'blocked'

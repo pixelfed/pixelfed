@@ -25,6 +25,10 @@ const props = withDefaults(
   },
 )
 
+const emit = defineEmits<{
+  followed: []
+}>()
+
 const to = computed(() => ({ name: 'profile', params: { username: props.member.account.acct } }))
 const name = computed(() => displayName(props.member.account))
 const pending = computed(() => props.member.state === 'pending')
@@ -64,6 +68,6 @@ const waiting = computed(() => {
       <AppIcon name="hourglass-outline" :size="13" />
       Waiting
     </span>
-    <FollowButton v-else :account="member.account" variant="small" />
+    <FollowButton v-else :account="member.account" variant="small" @followed="emit('followed')" />
   </div>
 </template>

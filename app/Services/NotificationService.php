@@ -48,6 +48,7 @@ class NotificationService
         'newsroom',
         'collection',
         'starter_kit',
+        'starter_kit_staff',
         'story_share',
     ];
 
@@ -157,6 +158,7 @@ class NotificationService
             'story:comment',
             'collection',
             'starter_kit',
+            'starter_kit_staff',
             'story_share',
         ]);
 
@@ -187,6 +189,10 @@ class NotificationService
             }
 
             if ($type === 'story_share' && (! isset($n['status']['id']) || empty($n['story_share']))) {
+                return null;
+            }
+
+            if ($type === 'starter_kit_staff' && empty($n['starter_kit_staff'])) {
                 return null;
             }
 
@@ -399,7 +405,7 @@ class NotificationService
 
         $known = in_array($n['type'], self::MASTODON_TYPES) || ($extended && in_array($n['type'], self::EXTENDED_TYPES));
 
-        if (! $known || ($n['type'] === 'newsroom' && empty($n['newsroom'])) || ($n['type'] === 'collection' && (empty($n['collection']) || empty($n['status']))) || ($n['type'] === 'starter_kit' && empty($n['starter_kit'])) || ($n['type'] === 'story_share' && (empty($n['story_share']) || empty($n['status'])))) {
+        if (! $known || ($n['type'] === 'newsroom' && empty($n['newsroom'])) || ($n['type'] === 'collection' && (empty($n['collection']) || empty($n['status']))) || ($n['type'] === 'starter_kit' && empty($n['starter_kit'])) || ($n['type'] === 'story_share' && (empty($n['story_share']) || empty($n['status']))) || ($n['type'] === 'starter_kit_staff' && empty($n['starter_kit_staff']))) {
             return null;
         }
 

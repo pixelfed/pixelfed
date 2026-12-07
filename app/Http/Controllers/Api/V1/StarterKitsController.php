@@ -37,7 +37,7 @@ class StarterKitsController extends Controller
 
         $viewerId = $viewer ? (int) $viewer->profile_id : null;
 
-        if ($owner->domain !== null || ($viewerId && $viewerId !== (int) $owner->id && CollectionService::blocks((int) $owner->id, $viewerId))) {
+        if (! StarterKitService::enabled() || $owner->domain !== null || ($viewerId && $viewerId !== (int) $owner->id && CollectionService::blocks((int) $owner->id, $viewerId))) {
             return $this->json(['collections' => []]);
         }
 
@@ -47,7 +47,7 @@ class StarterKitsController extends Controller
         $query = StarterKit::query()->with('profile')->where('profile_id', $owner->id);
 
         if ($viewerId !== (int) $owner->id) {
-            $query->where('discoverable', true);
+            $query->where('discoverable', true)->whereNull('hidden_at');
         }
 
         $total = (clone $query)->count();
@@ -77,6 +77,7 @@ class StarterKitsController extends Controller
 
         $query = StarterKit::query()
             ->with('profile')
+            ->when(! StarterKitService::enabled(), fn ($q) => $q->whereRaw('1 = 0'))
             ->whereIn('id', StarterKitItem::query()
                 ->where('profile_id', $user->profile_id)
                 ->where('state', StarterKitItem::STATE_ACCEPTED)

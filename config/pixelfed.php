@@ -255,6 +255,8 @@ return [
     'max_collection_length' => (int) env('PF_MAX_COLLECTION_LENGTH', 1000),
 
     'starter_kits' => [
+        'enabled' => (bool) env('PF_STARTER_KITS_ENABLED', true),
+        'create_mode' => env('PF_STARTER_KITS_CREATE_MODE', 'everyone'),
         'max_items' => (int) env('PF_STARTER_KIT_MAX_ITEMS', 25),
         'max_per_account' => (int) env('PF_STARTER_KIT_MAX_PER_ACCOUNT', 10),
     ],

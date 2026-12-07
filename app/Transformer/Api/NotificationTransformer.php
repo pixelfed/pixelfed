@@ -16,6 +16,7 @@ use App\Models\StoryShare;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\RelationshipService;
+use App\Services\StarterKitModerationService;
 use App\Services\StatusService;
 use App\Services\StoryShareService;
 use League\Fractal;
@@ -120,6 +121,14 @@ class NotificationTransformer extends Fractal\TransformerAbstract
             }
         }
 
+        if ($n->item_id && $n->item_type === StarterKit::class && in_array($n->action, StarterKitModerationService::ACTIONS, true)) {
+            $staff = StarterKitModerationService::present($n);
+
+            if ($staff) {
+                $res['starter_kit_staff'] = $staff;
+            }
+        }
+
         if ($n->item_id && $n->item_type === StoryShare::class) {
             $share = StoryShareService::present($n);
 
@@ -162,6 +171,9 @@ class NotificationTransformer extends Fractal\TransformerAbstract
             'story:react' => 'story:react',
             'story:comment' => 'story:comment',
             'story:share' => 'story_share',
+            'starter_kit:hidden' => 'starter_kit_staff',
+            'starter_kit:sensitive' => 'starter_kit_staff',
+            'starter_kit:removed' => 'starter_kit_staff',
         ];
 
         if (! isset($verbs[$verb])) {

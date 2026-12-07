@@ -17,7 +17,7 @@ class StarterKitController extends Controller
         $kit = StarterKitService::find($id);
 
         if ($request->wantsJson() && StarterKitFederationService::enabled()) {
-            abort_unless($kit !== null, 404);
+            abort_unless($kit !== null && ! $kit->hidden_at, 404);
 
             return StarterKitFederationService::response(StarterKitFederationService::document($kit));
         }
@@ -36,7 +36,7 @@ class StarterKitController extends Controller
         abort_unless(StarterKitFederationService::enabled(), 404);
 
         $kit = StarterKitService::find($id);
-        abort_unless($kit !== null && is_numeric($itemId), 404);
+        abort_unless($kit !== null && ! $kit->hidden_at && is_numeric($itemId), 404);
 
         $item = StarterKitItem::query()
             ->with('profile')

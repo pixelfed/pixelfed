@@ -10,6 +10,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import {
   actOnGroup,
   actOnPost,
+  actOnStarterKit,
   browseRemoteEmoji,
   clearGroupImages,
   copyGroupImages,
@@ -20,6 +21,7 @@ import {
   fetchHashtags,
   fetchPost,
   fetchPosts,
+  fetchStarterKits,
   fetchStories,
   importRemoteEmoji,
   removeStory,
@@ -28,6 +30,7 @@ import {
   updateEmojiSettings,
   updateGroupSettings,
   updateHashtag,
+  updateStarterKitSettings,
   updateStorySettings,
   uploadEmoji,
 } from '@/api/admin'
@@ -50,6 +53,9 @@ import type {
   PostFilter,
   PostsPage,
   RemoteGroupFilter,
+  StarterKitAction,
+  StarterKitFilter,
+  StarterKitsPage,
   StoriesPage,
   StoryFilter,
 } from '@/types/admin'
@@ -324,6 +330,52 @@ export function useGroupImages() {
     copy: useMutation({ mutationFn: copyGroupImages, onSuccess }),
     clear: useMutation({ mutationFn: clearGroupImages, onSuccess }),
   }
+}
+
+export function useStarterKits(
+  filter: MaybeRefOrGetter<StarterKitFilter>,
+  q: MaybeRefOrGetter<string>,
+  page: MaybeRefOrGetter<number>,
+) {
+  return useQuery({
+    queryKey: computed(() => keys.adminStarterKitList(toValue(filter), toValue(q), toValue(page))),
+    queryFn: () => fetchStarterKits(toValue(filter), toValue(q), toValue(page)),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useStarterKitAction() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: StarterKitAction }) => actOnStarterKit(id, action),
+    onSuccess: (result) => {
+      queryClient.setQueriesData<StarterKitsPage>({ queryKey: [...keys.adminStarterKits(), 'list'] }, (data) => {
+        if (!data) {
+          return data
+        }
+        if ('removed' in result) {
+          return { ...data, data: data.data.filter((item) => item.id !== result.id) }
+        }
+        return { ...data, data: data.data.map((item) => (item.id === result.id ? result : item)) }
+      })
+      void queryClient.invalidateQueries({ queryKey: keys.adminStarterKits() })
+    },
+  })
+}
+
+export function useStarterKitSettings() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: updateStarterKitSettings,
+    onSuccess: (settings) => {
+      queryClient.setQueriesData<StarterKitsPage>({ queryKey: [...keys.adminStarterKits(), 'list'] }, (data) =>
+        data ? { ...data, settings } : data,
+      )
+    },
+  })
 }
 
 export function useGroupSettings() {

@@ -21,6 +21,7 @@ class StaffService
         'posts',
         'stories',
         'groups',
+        'kits',
         'hashtags',
         'discover',
         'emoji',

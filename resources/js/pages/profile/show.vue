@@ -18,6 +18,7 @@ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useProfileView } from '@/composables/useProfileView'
 import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useTextPosts } from '@/composables/useTextPosts'
 import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
@@ -32,6 +33,7 @@ const props = defineProps<{
 const { active, isNarrow, isCompact } = useLayout()
 const wideHeader = computed(() => active.value === 'rail' && !isNarrow.value)
 const { user } = useSession()
+const { config } = useSiteConfig()
 
 const route = useRoute()
 const router = useRouter()
@@ -93,7 +95,12 @@ const postsView = computed(() => (display.value.switch ? chosenView.value : 'lay
 const origin = computed(() => remoteOrigin(account.value?.url))
 const accountId = computed(() => account.value?.id)
 const isSelf = computed(() => !!user.value && user.value.id === accountId.value)
-const showKits = computed(() => !origin.value && (isSelf.value || (profile.data.value?.starter_kits_count ?? 0) > 0))
+const showKits = computed(
+  () =>
+    !origin.value &&
+    config.value?.features?.starter_kits !== false &&
+    (isSelf.value || (profile.data.value?.starter_kits_count ?? 0) > 0),
+)
 const textPosts = useTextPosts()
 const showText = computed(() => textPosts.showFor(accountId.value))
 const listTab = computed(() => tab.value === 'collections' || tab.value === 'kits')

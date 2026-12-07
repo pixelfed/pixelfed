@@ -29,6 +29,7 @@ export interface AccountStarterKits {
   meta: {
     kit_style: ProfileKitStyle
     can_create?: boolean
+    create_note?: string | null
     max_items?: number
   }
 }
@@ -76,6 +77,10 @@ export async function fetchKitSuggestions(kitId: string | null): Promise<Starter
 
 export function followAllInKit(id: string): Promise<FollowAllResult> {
   return postJson<FollowAllResult>(`${V12}/${id}/follow-all`, {})
+}
+
+export function noteKitFollow(id: string, accountId: string): Promise<{ counted: boolean }> {
+  return postJson<{ counted: boolean }>(`${V12}/${id}/followed`, { account_id: accountId })
 }
 
 export function unfollowInKit(id: string, accountIds: string[]): Promise<UnfollowResult> {

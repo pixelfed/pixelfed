@@ -616,6 +616,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Groups', adminArea: 'groups' },
       },
       {
+        path: 'starter-kits',
+        name: 'adminKits',
+        component: () => import('@/pages/admin/kits.vue'),
+        meta: { title: 'Starter kits', adminArea: 'kits' },
+      },
+      {
         path: 'servers',
         name: 'adminServers',
         component: () => import('@/pages/admin/servers.vue'),

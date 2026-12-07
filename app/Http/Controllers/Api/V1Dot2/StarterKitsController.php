@@ -62,6 +62,7 @@ class StarterKitsController extends Controller
 
         return response()->json([
             ...StarterKitService::toMastodon($kit, $viewerId, $items),
+            ...StarterKitService::staffState($kit),
             'account' => AccountService::get($kit->profile_id, true),
             'is_owner' => $viewerId === (int) $kit->profile_id,
             'members' => $members->all(),
@@ -76,14 +77,14 @@ class StarterKitsController extends Controller
         $viewerId = $viewer ? (int) $viewer->profile_id : null;
         $owner = Profile::query()->whereNull('status')->whereNull('domain')->find((int) $id);
 
-        if (! $owner || ($viewerId && $viewerId !== (int) $owner->id && CollectionService::blocks((int) $owner->id, $viewerId))) {
-            return response()->json(['data' => [], 'meta' => ['kit_style' => ProfileDisplayService::DEFAULTS['kit_style'], 'can_create' => false, 'max_items' => StarterKitService::maxItems()]]);
+        if (! StarterKitService::enabled() || ! $owner || ($viewerId && $viewerId !== (int) $owner->id && CollectionService::blocks((int) $owner->id, $viewerId))) {
+            return response()->json(['data' => [], 'meta' => ['kit_style' => ProfileDisplayService::DEFAULTS['kit_style'], 'can_create' => false, 'create_note' => null, 'max_items' => StarterKitService::maxItems()]]);
         }
 
         $query = StarterKit::query()->with('profile')->where('profile_id', $owner->id);
 
         if ($viewerId !== (int) $owner->id) {
-            $query->where('discoverable', true);
+            $query->where('discoverable', true)->whereNull('hidden_at');
         }
 
         $kits = $query->orderByDesc('id')->limit(max(StarterKitService::maxPerAccount(), 40))->get();
@@ -111,16 +112,21 @@ class StarterKitsController extends Controller
 
             return [
                 ...StarterKitService::toMastodon($kit, $viewerId, $items),
+                ...StarterKitService::staffState($kit),
                 'faces' => $faces,
                 'covers' => $covers,
             ];
         })->values()->all();
 
+        $self = $viewerId === (int) $owner->id;
+        $note = $self ? StarterKitService::createBlock($viewer) : null;
+
         return response()->json([
             'data' => $data,
             'meta' => [
                 'kit_style' => ProfileDisplayService::get($owner->id, $owner->user_id)['kit_style'],
-                'can_create' => $viewerId === (int) $owner->id && count($data) < StarterKitService::maxPerAccount(),
+                'can_create' => $self && $note === null && count($data) < StarterKitService::maxPerAccount(),
+                'create_note' => $note,
                 'max_items' => StarterKitService::maxItems(),
             ],
         ]);
@@ -225,12 +231,39 @@ class StarterKitsController extends Controller
             }
         }
 
+        StarterKitFollowService::record($kit, (int) $user->profile_id, [...$followed, ...$requested]);
+
         return response()->json([
             'followed' => $followed,
             'requested' => $requested,
             'limit_reached' => $limitReached,
             'relationships' => $this->relationships((int) $user->profile_id, [...$followed, ...$requested]),
         ]);
+    }
+
+    public function followed(Request $request, $id): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'follow');
+        $this->validate($request, [
+            'account_id' => 'required|numeric',
+        ]);
+
+        $kit = StarterKitService::find($id);
+        abort_unless($kit && StarterKitService::canView($kit, (int) $user->profile_id), 404, 'Record not found');
+
+        $targetId = (int) $request->input('account_id');
+        $member = StarterKitItem::query()
+            ->where('starter_kit_id', $kit->id)
+            ->where('profile_id', $targetId)
+            ->where('state', StarterKitItem::STATE_ACCEPTED)
+            ->exists();
+
+        $counted = $member
+            && $targetId !== (int) $user->profile_id
+            && StarterKitFollowService::followsFrom((int) $user->profile_id, $targetId)
+            && StarterKitFollowService::record($kit, (int) $user->profile_id, [$targetId]) > 0;
+
+        return response()->json(['counted' => $counted]);
     }
 
     public function unfollow(Request $request, $id): JsonResponse

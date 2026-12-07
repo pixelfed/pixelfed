@@ -103,7 +103,7 @@ const form = reactive({
   topic: props.kit?.tag?.name ?? '',
   language: props.kit?.language ?? '',
   discoverable: props.kit?.discoverable ?? true,
-  sensitive: props.kit?.sensitive ?? false,
+  sensitive: !!(props.kit?.sensitive || props.kit?.sensitive_by_staff),
   layout: (props.kit?.layout ?? 'cards') as StarterKitLayout,
 })
 
@@ -581,7 +581,12 @@ const sectionLabel = 'flex items-center justify-between gap-3 pt-2 text-caption 
             <SwitchRow
               v-model="form.sensitive"
               label="Sensitive"
-              hint="Photos on the kit's page stay hidden until someone chooses to see them."
+              :disabled="!!kit?.sensitive_by_staff"
+              :hint="
+                kit?.sensitive_by_staff
+                  ? 'Marked sensitive by staff, so it stays on.'
+                  : 'Photos on the kit\'s page stay hidden until someone chooses to see them.'
+              "
             />
           </div>
 

@@ -1,0 +1,427 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
+import DropdownItem from '@/components/DropdownItem.vue'
+import DropdownMenu from '@/components/DropdownMenu.vue'
+import IconButton from '@/components/IconButton.vue'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import StarterKitSettingsPanel from '@/components/admin/StarterKitSettingsPanel.vue'
+import { useAdminSession } from '@/composables/useAdmin'
+import { useStarterKitAction, useStarterKits } from '@/composables/useAdminContent'
+import { appConfig } from '@/lib/config'
+import { getErrorMessage } from '@/lib/http'
+import type { AdminStarterKit, StarterKitAction, StarterKitFilter } from '@/types/admin'
+import { compactNumber } from '@/utils/admin'
+import { secondaryButton, textButton } from '@/utils/form'
+import { formatCount, pluralize } from '@/utils/format'
+
+const FILTERS: { key: StarterKitFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'sensitive', label: 'Sensitive' },
+  { key: 'hidden', label: 'Hidden' },
+]
+
+const TONES = [
+  'bg-[#e8c9a0]',
+  'bg-[#b8c4bb]',
+  'bg-[#9fb4c7]',
+  'bg-[#c9d3cf]',
+  'bg-[#d6dde3]',
+  'bg-[#f0e6d8]',
+  'bg-[#d2d2d7]',
+]
+
+const route = useRoute()
+const router = useRouter()
+const { can } = useAdminSession()
+
+const filter = computed<StarterKitFilter>(() => {
+  const value = route.query.filter
+  return typeof value === 'string' && FILTERS.some((f) => f.key === value) ? (value as StarterKitFilter) : 'all'
+})
+const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
+const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+
+const list = useStarterKits(filter, q, page)
+const act = useStarterKitAction()
+
+const search = ref(q.value)
+const notice = ref('')
+const removing = ref<AdminStarterKit | null>(null)
+const removeError = ref('')
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+
+const rows = computed(() => list.data.value?.data ?? [])
+const stats = computed(() => list.data.value?.stats ?? null)
+const settings = computed(() => list.data.value?.settings ?? null)
+const meta = computed(() => list.data.value?.meta ?? null)
+
+const languages = (() => {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' })
+  } catch {
+    return null
+  }
+})()
+
+const tiles = computed(() => {
+  const s = stats.value
+  if (!s) {
+    return []
+  }
+  return [
+    { label: 'Starter kits', value: compactNumber(s.total), hint: `+${formatCount(s.week)} this week`, dark: true },
+    {
+      label: 'People in kits',
+      value: compactNumber(s.people),
+      hint: s.declined ? `${formatCount(s.declined)} said no to being added` : 'Nobody has said no yet',
+    },
+    {
+      label: 'Follows from kits',
+      value: compactNumber(s.follows),
+      hint: `${formatCount(s.follows_week)} this week`,
+    },
+  ]
+})
+
+function setQuery(patch: Record<string, string | null>) {
+  const query: Record<string, string> = {}
+  for (const [key, value] of Object.entries({ ...route.query, ...patch })) {
+    if (typeof value === 'string' && value !== '') {
+      query[key] = value
+    }
+  }
+  router.replace({ query })
+}
+
+function showNotice(message: string) {
+  notice.value = message
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => (notice.value = ''), 6000)
+}
+
+function tone(name: string): string {
+  let hash = 0
+  for (const char of name) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  }
+  return TONES[hash % TONES.length]
+}
+
+function language(code: string | null): string | null {
+  if (!code) {
+    return null
+  }
+  try {
+    return languages?.of(code) ?? code
+  } catch {
+    return code
+  }
+}
+
+function details(kit: AdminStarterKit): string[] {
+  return [
+    language(kit.language),
+    kit.topic ? `#${kit.topic}` : null,
+    kit.declined ? `${formatCount(kit.declined)} said no` : null,
+  ].filter((part): part is string => !!part)
+}
+
+function status(kit: AdminStarterKit): { label: string; dot: string } {
+  if (kit.hidden) {
+    return { label: 'Hidden', dot: 'bg-ink' }
+  }
+  if (kit.sensitive) {
+    return { label: kit.sensitive_by_staff ? 'Marked sensitive' : 'Sensitive', dot: 'bg-mute' }
+  }
+  if (!kit.discoverable) {
+    return { label: 'Off their profile', dot: 'bg-faint' }
+  }
+  return { label: 'Active', dot: 'bg-faint' }
+}
+
+function run(kit: AdminStarterKit, action: StarterKitAction) {
+  if (act.isPending.value) {
+    return
+  }
+  removeError.value = ''
+  const copy = {
+    hide: `${kit.name} is hidden. Only its owner can see it now, and they were told.`,
+    show: `${kit.name} can be seen again.`,
+    sensitive: `${kit.name} is marked sensitive, and its owner was told.`,
+    unsensitive: `${kit.name} is no longer marked sensitive.`,
+    remove: `${kit.name} was removed, and its owner was told.`,
+  }[action]
+  act.mutate(
+    { id: kit.id, action },
+    {
+      onSuccess: () => {
+        removing.value = null
+        showNotice(copy)
+      },
+      onError: (error) => {
+        const message = getErrorMessage(error, 'That change could not be saved.')
+        if (action === 'remove') {
+          removeError.value = message
+        } else {
+          showNotice(message)
+        }
+      },
+    },
+  )
+}
+
+watch(search, (value) => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => setQuery({ q: value.trim() || null, page: null }), 300)
+})
+
+watch(q, (value) => {
+  if (value !== search.value.trim()) {
+    search.value = value
+  }
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
+  clearTimeout(noticeTimer)
+})
+</script>
+
+<template>
+  <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6" data-admin-kits>
+    <div class="flex flex-col gap-2">
+      <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+        Starter kits
+      </h1>
+      <p class="text-body-lg text-ink-soft">
+        Lists of people to follow that people on {{ appConfig.domain }} put together
+      </p>
+    </div>
+
+    <p v-if="settings && !settings.enabled" class="rounded-[28px] bg-tile px-[22px] py-5" role="status">
+      <span class="block font-semibold">Starter kits are turned off</span>
+      <span class="text-body text-ink-soft">
+        Nobody can see, follow or make kits. Kits people made are kept for when they are on again.
+      </span>
+    </p>
+
+    <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!stats">
+      <template v-if="stats">
+        <section
+          v-for="tile in tiles"
+          :key="tile.label"
+          :aria-label="tile.label"
+          class="flex flex-col gap-1.5 rounded-[28px] p-[22px] sm:p-[26px]"
+          :class="tile.dark ? 'bg-ink text-bg' : 'bg-tile'"
+        >
+          <span class="text-small font-semibold" :class="tile.dark ? 'opacity-75' : 'text-mute'">{{ tile.label }}</span>
+          <span
+            class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
+          >
+            {{ tile.value }}
+          </span>
+          <span class="text-small" :class="tile.dark ? 'opacity-75' : 'text-ink-soft'">{{ tile.hint }}</span>
+        </section>
+        <section aria-label="Hidden kits" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
+          <span class="text-small font-semibold text-mute">Hidden kits</span>
+          <span
+            class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
+          >
+            {{ compactNumber(stats.hidden) }}
+          </span>
+          <button
+            v-if="stats.hidden && filter !== 'hidden'"
+            type="button"
+            :class="textButton"
+            class="mt-auto self-start"
+            @click="setQuery({ filter: 'hidden', q: null, page: null })"
+          >
+            Show them
+          </button>
+          <span v-else class="text-small text-ink-soft">Only their owners can see them</span>
+        </section>
+      </template>
+      <template v-else>
+        <div v-for="n in 4" :key="n" class="h-[130px] rounded-[28px] bg-tile" />
+      </template>
+    </div>
+
+    <p
+      v-if="notice"
+      role="status"
+      class="inline-flex min-h-10 items-center self-start rounded-full bg-tile px-4 py-2 text-body font-semibold"
+    >
+      {{ notice }}
+    </p>
+
+    <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div class="flex min-w-0 flex-col gap-3.5">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label
+            class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[260px]"
+          >
+            <AppIcon name="search-outline" :size="18" />
+            <span class="sr-only">Search kits or people</span>
+            <input
+              v-model="search"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Find a kit or person"
+              class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
+            />
+          </label>
+          <div role="group" aria-label="Filter kits" class="flex flex-1 flex-wrap gap-1.5">
+            <button
+              v-for="f in FILTERS"
+              :key="f.key"
+              type="button"
+              :aria-pressed="filter === f.key"
+              class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
+              :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+              @click="setQuery({ filter: f.key === 'all' ? null : f.key, page: null })"
+            >
+              {{ f.label }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
+          <p class="text-body-lg font-semibold">Starter kits could not be loaded.</p>
+          <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
+          <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+        </div>
+
+        <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
+          <table class="w-full min-w-[640px] border-collapse text-[14px]" data-admin-kits-table>
+            <thead>
+              <tr class="text-left text-caption font-semibold text-mute">
+                <th class="border-b border-line px-2 py-3">Kit</th>
+                <th class="border-b border-line px-2 py-3 text-right">People</th>
+                <th class="border-b border-line px-2 py-3 text-right">Follows</th>
+                <th class="border-b border-line px-2 py-3">Status</th>
+                <th class="w-10 border-b border-line px-1 py-3"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody v-if="!list.isPending.value">
+              <tr v-for="kit in rows" :key="kit.id" :data-admin-kit="kit.id">
+                <td class="border-b border-line px-2 py-2.5">
+                  <span class="flex items-center gap-3">
+                    <span class="relative shrink-0">
+                      <span class="block size-10 rounded-[12px]" :class="tone(kit.name)" aria-hidden="true" />
+                      <Avatar
+                        v-if="kit.owner"
+                        :src="kit.owner.avatar"
+                        :name="kit.owner.acct ?? ''"
+                        :size="20"
+                        class="absolute -right-1.5 -bottom-1.5 ring-2 ring-bg"
+                      />
+                    </span>
+                    <span class="flex min-w-0 flex-col leading-tight">
+                      <RouterLink :to="{ name: 'starterKit', params: { id: kit.id } }" class="truncate font-semibold">
+                        {{ kit.name }}
+                      </RouterLink>
+                      <span class="truncate text-caption text-mute">
+                        by
+                        <RouterLink
+                          v-if="kit.owner?.user_id && can('users.view')"
+                          :to="{ name: 'adminUser', params: { id: kit.owner.user_id } }"
+                          class="font-semibold text-ink-soft"
+                        >
+                          @{{ kit.owner.acct }}
+                        </RouterLink>
+                        <span v-else>@{{ kit.owner?.acct ?? 'unknown' }}</span>
+                        <template v-for="part in details(kit)" :key="part">· {{ part }}</template>
+                      </span>
+                    </span>
+                  </span>
+                </td>
+                <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ formatCount(kit.people) }}</td>
+                <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ formatCount(kit.follows) }}</td>
+                <td class="border-b border-line px-2 py-2.5">
+                  <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap" data-admin-kit-status>
+                    <span class="size-2 rounded-full" :class="status(kit).dot" aria-hidden="true" />
+                    {{ status(kit).label }}
+                  </span>
+                </td>
+                <td class="border-b border-line px-1 py-1 text-right">
+                  <DropdownMenu label="Kit actions" :width="250" :title="kit.name">
+                    <template #trigger="{ toggle, expanded }">
+                      <IconButton
+                        icon="ellipsis-horizontal"
+                        :label="`Manage ${kit.name}`"
+                        :size="20"
+                        aria-haspopup="menu"
+                        :aria-expanded="expanded"
+                        @click="toggle"
+                      />
+                    </template>
+                    <DropdownItem :to="{ name: 'starterKit', params: { id: kit.id } }">Open kit</DropdownItem>
+                    <DropdownItem v-if="kit.hidden" @select="run(kit, 'show')">Show it again</DropdownItem>
+                    <DropdownItem v-else @select="run(kit, 'hide')">Hide it</DropdownItem>
+                    <DropdownItem v-if="kit.sensitive_by_staff" @select="run(kit, 'unsensitive')">
+                      Remove sensitive mark
+                    </DropdownItem>
+                    <DropdownItem v-else @select="run(kit, 'sensitive')">Mark sensitive</DropdownItem>
+                    <DropdownItem tone="danger" divided @select="((removeError = ''), (removing = kit))">
+                      Remove kit
+                    </DropdownItem>
+                  </DropdownMenu>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="list.isPending.value" class="flex flex-col gap-1 pt-2" aria-busy="true">
+            <div v-for="n in 6" :key="n" class="h-[60px] rounded-[16px] bg-tile" />
+          </div>
+          <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
+            <span class="font-display text-title">No starter kits</span>
+            <span class="text-body text-mute">
+              {{ q || filter !== 'all' ? 'Nothing matches this search or filter.' : 'Kits people make show up here.' }}
+            </span>
+          </div>
+        </div>
+
+        <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
+          <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+          <button
+            type="button"
+            :class="secondaryButton"
+            :disabled="page <= 1"
+            @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            :class="secondaryButton"
+            :disabled="!meta?.has_more"
+            @click="setQuery({ page: String(page + 1) })"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+
+      <StarterKitSettingsPanel v-if="settings" :settings="settings" />
+      <div v-else class="h-[340px] rounded-[28px] bg-tile" aria-busy="true" />
+    </div>
+
+    <ConfirmModal
+      v-if="removing"
+      :title="`Remove ${removing.name}`"
+      :body="`The kit is deleted for everyone, including other servers that have it. Its owner is told, and the ${pluralize(removing.people, 'person', 'people')} in it stay where they are.`"
+      confirm-label="Remove"
+      pending-label="Removing"
+      tone="danger"
+      :pending="act.isPending.value"
+      :error="removeError"
+      @confirm="run(removing, 'remove')"
+      @close="removing = null"
+    />
+  </div>
+</template>

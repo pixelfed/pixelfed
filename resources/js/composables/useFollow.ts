@@ -48,9 +48,19 @@ export function useFollow() {
     return states.get(id) ?? 'none'
   }
 
-  function toggle(account: Account) {
+  function toggle(account: Account, onFollowed?: () => void) {
     if (requireSignIn()) {
-      mutation.mutate({ account, previous: stateOf(account.id) })
+      const previous = stateOf(account.id)
+      mutation.mutate(
+        { account, previous },
+        {
+          onSuccess: (relationship) => {
+            if (previous === 'none' && stateFrom(relationship) !== 'none') {
+              onFollowed?.()
+            }
+          },
+        },
+      )
     }
   }
 

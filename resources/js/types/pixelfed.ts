@@ -336,6 +336,7 @@ export type NotificationType =
   | 'newsroom'
   | 'collection'
   | 'starter_kit'
+  | 'starter_kit_staff'
   | 'story_share'
   | (string & {})
 
@@ -360,7 +361,17 @@ export interface Notification {
   newsroom?: { id: string; title: string; url: string }
   collection?: NotificationCollection
   starter_kit?: NotificationStarterKit
+  starter_kit_staff?: NotificationStarterKitStaff
   story_share?: NotificationStoryShare
+}
+
+export interface NotificationStarterKitStaff {
+  action: 'hidden' | 'sensitive' | 'removed'
+  id: string | null
+  name: string
+  url: string | null
+  current: boolean
+  server: string
 }
 
 export interface NotificationStoryShare {
@@ -406,6 +417,7 @@ export interface SiteConfig {
   features: {
     stories: boolean
     video: boolean
+    starter_kits?: boolean
     mobile_apis?: boolean
     import?: {
       instagram?: boolean
@@ -475,6 +487,8 @@ export interface StarterKit {
   tag: { name: string; url: string } | null
   items: StarterKitItemRef[]
   layout: StarterKitLayout
+  hidden_by_staff?: boolean
+  sensitive_by_staff?: boolean
 }
 
 export interface StarterKitFace {

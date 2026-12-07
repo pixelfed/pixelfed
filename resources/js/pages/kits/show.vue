@@ -20,8 +20,9 @@ import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
 import { useDeleteStarterKit, useFollowAllInKit, useLeaveStarterKit, useStarterKit } from '@/composables/useStarterKits'
 import { useToast } from '@/composables/useToast'
-import type { FollowAllResult } from '@/api/starterKits'
+import { noteKitFollow, type FollowAllResult } from '@/api/starterKits'
 import { requireSignIn } from '@/lib/auth'
+import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { StarterKitMember, StarterKitPreview } from '@/types/pixelfed'
 import { pluralize } from '@/utils/format'
@@ -128,6 +129,10 @@ watch(
     editing.value = false
   },
 )
+
+function noteFollow(member: StarterKitMember) {
+  noteKitFollow(props.id, member.account.id).catch(() => {})
+}
 
 function isSelf(member: StarterKitMember): boolean {
   return member.account.id === me.value
@@ -322,6 +327,31 @@ const shareRound =
       </DropdownMenu>
     </div>
 
+    <p
+      v-if="data.hidden_by_staff || (isOwner && data.sensitive_by_staff)"
+      class="flex items-start gap-3 rounded-2xl bg-tile px-4 py-3.5 text-[14px] leading-[1.45] text-ink-soft"
+      role="status"
+      data-kit-staff-note
+    >
+      <AppIcon
+        :name="data.hidden_by_staff ? 'eye-off-outline' : 'alert-circle-outline'"
+        :size="18"
+        class="mt-px shrink-0"
+      />
+      <span v-if="data.hidden_by_staff">
+        <strong class="font-semibold text-ink">Hidden by the {{ appConfig.domain }} team.</strong>
+        {{
+          isOwner
+            ? 'Only you can see this kit. It is off your profile and other servers no longer get it.'
+            : 'Only its owner and staff can see it.'
+        }}
+      </span>
+      <span v-else>
+        <strong class="font-semibold text-ink">Marked sensitive by the {{ appConfig.domain }} team.</strong>
+        People see a warning before its photos, and the mark stays on when you edit the kit.
+      </span>
+    </p>
+
     <header
       v-if="layout === 'faces'"
       class="flex flex-col items-center text-center"
@@ -481,7 +511,13 @@ const shareRound =
       aria-label="People in this starter kit"
     >
       <li v-for="member in members" :key="member.item_id" class="flex">
-        <KitMemberCard :member="member" :self="isSelf(member)" :hide-photos="photosHidden" class="flex-1" />
+        <KitMemberCard
+          :member="member"
+          :self="isSelf(member)"
+          :hide-photos="photosHidden"
+          class="flex-1"
+          @followed="noteFollow(member)"
+        />
       </li>
     </ul>
 
@@ -502,6 +538,7 @@ const shareRound =
             :size="layout === 'list' ? (dock ? 44 : 48) : dock ? 42 : 44"
             :thumbs="layout === 'faces' ? (dock ? 2 : 3) : 0"
             :bio="layout === 'list' || !dock"
+            @followed="noteFollow(member)"
           />
         </li>
       </ul>

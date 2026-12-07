@@ -154,6 +154,9 @@ export const keys = {
   adminStories: () => [...keys.admin(), 'stories'] as const,
   adminStoryList: (filter: string, page: number) => [...keys.adminStories(), 'list', filter, page] as const,
   adminGroups: () => [...keys.admin(), 'groups'] as const,
+  adminStarterKits: () => [...keys.admin(), 'starter-kits'] as const,
+  adminStarterKitList: (filter: string, q: string, page: number) =>
+    [...keys.adminStarterKits(), 'list', filter, q, page] as const,
   adminGroupList: (scope: string, filter: string, q: string, page: number) =>
     [...keys.adminGroups(), 'list', scope, filter, q, page] as const,
   adminEmojiList: (filter: string, category: string, q: string, page: number) =>

@@ -3,6 +3,7 @@ import type {
   Notification,
   NotificationCollection,
   NotificationStarterKit,
+  NotificationStarterKitStaff,
   NotificationStoryShare,
   Status,
 } from '@/types/pixelfed'
@@ -19,6 +20,7 @@ export interface NotificationEntry {
   newsroom?: { title: string; url: string }
   collection?: NotificationCollection
   starterKit?: NotificationStarterKit
+  starterKitStaff?: NotificationStarterKitStaff
   storyShare?: NotificationStoryShare
 }
 
@@ -80,6 +82,7 @@ export function groupNotifications(items: Notification[], now: number = Date.now
       newsroom: item.newsroom ? { title: item.newsroom.title, url: item.newsroom.url } : undefined,
       collection: item.collection,
       starterKit: item.starter_kit,
+      starterKitStaff: item.starter_kit_staff,
       storyShare: item.story_share,
     })
   }

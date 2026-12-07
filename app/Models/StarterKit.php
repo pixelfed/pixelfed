@@ -17,6 +17,9 @@ use Illuminate\Support\Carbon;
  * @property bool $sensitive
  * @property bool $discoverable
  * @property string $layout
+ * @property Carbon|null $hidden_at
+ * @property bool $staff_sensitive
+ * @property int $follows_count
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Profile|null $profile
@@ -40,6 +43,9 @@ class StarterKit extends Model
         return [
             'sensitive' => 'boolean',
             'discoverable' => 'boolean',
+            'hidden_at' => 'datetime',
+            'staff_sensitive' => 'boolean',
+            'follows_count' => 'integer',
         ];
     }
 

@@ -32,6 +32,7 @@ const kits = computed(() => query.data.value?.data ?? [])
 const style = computed(() => query.data.value?.meta.kit_style ?? 'covers')
 const canCreate = computed(() => props.isSelf && query.data.value?.meta.can_create !== false)
 const maxItems = computed(() => query.data.value?.meta.max_items ?? KIT_DEFAULT_MAX_ITEMS)
+const createNote = computed(() => query.data.value?.meta.create_note ?? null)
 const dock = computed(() => props.variant === 'dock')
 
 watch(
@@ -52,7 +53,8 @@ function to(kit: StarterKit) {
 
 function sub(kit: StarterKitSummary, withTopic: boolean): string {
   const count = pluralize(kit.item_count, 'account', 'accounts')
-  return withTopic && kit.tag ? `${count} · #${kit.tag.name}` : count
+  const base = withTopic && kit.tag ? `${count} · #${kit.tag.name}` : count
+  return kit.hidden_by_staff ? `${base} · Hidden by staff` : base
 }
 
 function hideCovers(kit: StarterKitSummary): boolean {
@@ -209,7 +211,9 @@ function onCreated(kit: StarterKit) {
       </li>
     </ul>
 
-    <p v-if="isSelf && !canCreate" class="text-caption text-mute">You've made as many starter kits as you can.</p>
+    <p v-if="isSelf && !canCreate" class="text-caption text-mute">
+      {{ createNote ?? "You've made as many starter kits as you can." }}
+    </p>
   </div>
 
   <StarterKitEditor v-if="creating" :max-items="maxItems" @close="creating = false" @saved="onCreated" />

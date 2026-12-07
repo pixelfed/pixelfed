@@ -8,13 +8,47 @@ use App\Jobs\FollowPipeline\UnfollowPipeline;
 use App\Models\Follower;
 use App\Models\FollowRequest;
 use App\Models\Profile;
+use App\Models\StarterKit;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class StarterKitFollowService
 {
     public const string FOLLOWED = 'followed';
 
     public const string REQUESTED = 'requested';
+
+    /**
+     * @param  list<int|string>  $targetIds
+     */
+    public static function record(StarterKit $kit, int $followerId, array $targetIds): int
+    {
+        $now = now();
+        $rows = array_map(fn ($id) => [
+            'starter_kit_id' => (int) $kit->id,
+            'profile_id' => $followerId,
+            'target_id' => (int) $id,
+            'created_at' => $now,
+        ], array_values(array_unique(array_map('intval', $targetIds))));
+
+        if ($rows === []) {
+            return 0;
+        }
+
+        $added = DB::table('starter_kit_follows')->insertOrIgnore($rows);
+
+        if ($added > 0) {
+            StarterKit::query()->whereKey($kit->id)->increment('follows_count', $added);
+        }
+
+        return $added;
+    }
+
+    public static function followsFrom(int $followerId, int $targetId): bool
+    {
+        return Follower::query()->where('profile_id', $followerId)->where('following_id', $targetId)->exists()
+            || FollowRequest::query()->where('follower_id', $followerId)->where('following_id', $targetId)->exists();
+    }
 
     public static function follow(Profile $actor, Profile $target): ?string
     {
