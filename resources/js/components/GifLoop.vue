@@ -124,7 +124,10 @@ onBeforeUnmount(() => {
       class="absolute flex h-[22px] items-center gap-1 rounded-md px-1.5 text-[11px] font-bold tracking-[0.04em]"
       :class="[chipClass, playing && wanted ? 'bg-white text-black' : 'bg-black/65 text-white']"
     >
-      <span v-if="loading" class="size-[9px] animate-spin rounded-full border-2 border-white/35 border-t-white" />
+      <span
+        v-if="loading"
+        class="size-[9px] rounded-full border-2 border-white/35 border-t-white motion-safe:animate-spin"
+      />
       GIF
     </span>
     <span v-if="shown && wanted" class="absolute inset-x-0 bottom-0 h-[3px] bg-white/25">

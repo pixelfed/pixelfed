@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import ConversationList from '@/components/ConversationList.vue'
+import ConversationOpening from '@/components/ConversationOpening.vue'
 import MessageThread from '@/components/MessageThread.vue'
 import NewMessageModal from '@/components/NewMessageModal.vue'
+import { useStartConversation } from '@/composables/useDirect'
 import { useLayout } from '@/composables/useLayout'
+import { getErrorMessage } from '@/lib/http'
 
 const props = withDefaults(
   defineProps<{
@@ -16,14 +19,40 @@ const props = withDefaults(
   },
 )
 
+const route = useRoute()
 const router = useRouter()
 const { active, isCompact } = useLayout()
+const start = useStartConversation()
 
 const composing = ref(false)
 
+const target = computed(() => {
+  const to = route.query.to
+  return !props.id && typeof to === 'string' && /^\d+$/.test(to) ? to : ''
+})
+const opening = computed(() => !!target.value)
+const openError = computed(() => (start.isError.value ? getErrorMessage(start.error.value) : ''))
 const isDock = computed(() => active.value === 'dock')
-const showList = computed(() => !isCompact.value || !props.id)
-const showThread = computed(() => !isCompact.value || !!props.id)
+const showList = computed(() => !isCompact.value || (!props.id && !opening.value))
+const showThread = computed(() => !isCompact.value || !!props.id || opening.value)
+
+watch(
+  target,
+  (to) => {
+    if (!to) {
+      return
+    }
+    start.reset()
+    start.mutate([to], {
+      onSuccess: (conversation) => {
+        if (target.value === to) {
+          router.replace({ name: 'messages', params: { id: conversation.id } })
+        }
+      },
+    })
+  },
+  { immediate: true },
+)
 
 function onStarted(id: string) {
   composing.value = false
@@ -48,8 +77,17 @@ function onStarted(id: string) {
     />
 
     <template v-if="showThread">
+      <ConversationOpening
+        v-if="opening"
+        :key="target"
+        :account-id="target"
+        :error="openError"
+        :variant="isDock && !isCompact ? 'dock' : 'rail'"
+        @compose="composing = true"
+      />
+
       <MessageThread
-        v-if="id"
+        v-else-if="id"
         :key="id"
         :conversation-id="id"
         :variant="isDock && !isCompact ? 'dock' : 'rail'"

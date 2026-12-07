@@ -269,7 +269,7 @@ defineExpose({ pause })
         <span
           v-if="loading"
           aria-hidden="true"
-          class="size-[9px] animate-spin rounded-full border-2 border-white/35 border-t-white"
+          class="size-[9px] rounded-full border-2 border-white/35 border-t-white motion-safe:animate-spin"
         />
         GIF
       </button>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useQueryClient } from '@tanstack/vue-query'
+import { keys } from '@/api/keys'
 import FollowButton from '@/components/FollowButton.vue'
 import ProfileMenu from '@/components/profile/ProfileMenu.vue'
 import { usePortfolioLink } from '@/composables/usePortfolio'
@@ -25,6 +27,11 @@ const props = withDefaults(
 
 const guest = appConfig.guest
 const portfolio = usePortfolioLink(() => props.account)
+const queryClient = useQueryClient()
+
+function remember() {
+  queryClient.setQueryData(keys.account(props.account.id), props.account)
+}
 
 const secondary =
   'inline-flex h-touch items-center justify-center rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold'
@@ -37,7 +44,13 @@ const secondary =
     </RouterLink>
     <template v-else>
       <FollowButton :account="account" variant="pill" :class="grow ? 'flex-1' : ''" />
-      <RouterLink v-if="!guest && message" to="/messages" :class="[secondary, grow ? 'flex-1' : '']">
+      <RouterLink
+        v-if="!guest && message"
+        :to="{ name: 'messages', query: { to: account.id } }"
+        data-profile-message
+        :class="[secondary, grow ? 'flex-1' : '']"
+        @click="remember"
+      >
         Message
       </RouterLink>
     </template>

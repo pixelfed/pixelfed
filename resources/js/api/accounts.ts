@@ -10,6 +10,10 @@ export async function fetchSuggestedAccounts(): Promise<Account[]> {
   return page.data
 }
 
+export function fetchAccount(id: string): Promise<Account> {
+  return getJson<Account>(`/api/v1/accounts/${encodeURIComponent(id)}`)
+}
+
 export function lookupAccount(acct: string): Promise<Account> {
   return getJson<Account>(`/api/v1/accounts/lookup?acct=${encodeURIComponent(acct)}&_pe=1`, {
     skipAuthRedirect: true,
