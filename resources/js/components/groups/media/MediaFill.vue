@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
+import GifLoop from '@/components/GifLoop.vue'
+import { useGifPlayback } from '@/composables/useGifPlayback'
 import type { MediaAttachment } from '@/types/pixelfed'
-import { markLoaded } from '@/utils/media'
+import { isGif, markLoaded } from '@/utils/media'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     item: MediaAttachment
     large?: boolean
@@ -13,6 +17,19 @@ withDefaults(
     fit: 'cover',
   },
 )
+
+const playback = useGifPlayback()
+const hovered = ref(false)
+
+const gif = computed(() => isGif(props.item))
+const src = computed(() =>
+  gif.value
+    ? props.item.preview_url || props.item.url
+    : props.large
+      ? props.item.url || props.item.preview_url
+      : props.item.preview_url || props.item.url,
+)
+const badge = computed(() => gif.value && !playback.autoplay.value && !(hovered.value && playback.hover.value))
 </script>
 
 <template>
@@ -25,7 +42,7 @@ withDefaults(
       class="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-2xl"
     />
     <img
-      :src="large ? item.url || item.preview_url : item.preview_url || item.url"
+      :src="src"
       :alt="item.description ?? ''"
       :data-hero="`media:${item.id}`"
       loading="lazy"
@@ -36,7 +53,7 @@ withDefaults(
   </template>
   <img
     v-else
-    :src="large ? item.url || item.preview_url : item.preview_url || item.url"
+    :src="src"
     :alt="item.description ?? ''"
     :data-hero="`media:${item.id}`"
     loading="lazy"
@@ -44,4 +61,38 @@ withDefaults(
     class="absolute inset-0 size-full object-cover"
     @load="markLoaded"
   />
+  <span
+    v-if="gif"
+    data-group-gif
+    class="@container absolute inset-0"
+    @pointerenter="hovered = $event.pointerType === 'mouse'"
+    @pointerleave="hovered = false"
+  >
+    <GifLoop
+      :src="item.url"
+      :hovered="hovered"
+      :fit="fit"
+      :chip="playback.autoplay.value"
+      chip-class="bottom-2.5 left-2.5"
+    />
+    <template v-if="badge">
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 @min-[150px]:flex"
+      >
+        <span class="flex size-[52px] items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
+          <AppIcon name="play" :size="22" />
+        </span>
+        <span class="text-[11px] font-extrabold tracking-[0.08em] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
+          GIF
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute bottom-1.5 left-1.5 flex h-[18px] items-center rounded-[5px] bg-black/65 px-1 text-[10px] font-bold tracking-[0.04em] text-white @min-[150px]:hidden"
+      >
+        GIF
+      </span>
+    </template>
+  </span>
 </template>

@@ -4,13 +4,15 @@ import { useSiteConfig } from '@/composables/useSiteConfig'
 import type { EditableMedia, MediaListEditor, RemovedMedia } from '@/composables/usePostEditor'
 import { readCameraExif } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
-import { canFit, fitPhoto, fittedNotice } from '@/lib/photoFit'
+import { canFit, fitPhoto, fittedNotice, tooLargeMessage } from '@/lib/photoFit'
 import type { GroupPost } from '@/types/groups'
+import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT } from '@/utils/groups'
+import { isVideo } from '@/utils/media'
 import { decodeEntities } from '@/utils/statuses'
 
 export const GROUP_MAX_MEDIA = 4
 export const GROUP_TITLE_MAX = 200
-const ACCEPT = ['image/jpeg', 'image/png']
+const ACCEPT = GROUP_PHOTO_TYPES
 
 export function useGroupPostEditor(post: GroupPost) {
   const { config } = useSiteConfig()
@@ -24,7 +26,7 @@ export function useGroupPostEditor(post: GroupPost) {
       const description = decodeEntities(item.description)
       return {
         id: item.id,
-        kind: 'image',
+        kind: isVideo(item) ? 'video' : 'image',
         url: item.url,
         previewUrl: item.preview_url || item.url,
         description,
@@ -141,12 +143,12 @@ export function useGroupPostEditor(post: GroupPost) {
         break
       }
       if (!ACCEPT.includes(file.type)) {
-        addError.value = 'Photos must be JPEG or PNG.'
+        addError.value = `Photos must be ${GROUP_PHOTO_TYPES_TEXT}.`
         continue
       }
       const oversized = file.size > maxBytes.value
       if (oversized && !canFit(file, ACCEPT)) {
-        addError.value = 'One of those photos is too large.'
+        addError.value = tooLargeMessage(file, maxBytes.value)
         continue
       }
       const id = `new-${nextKey++}`

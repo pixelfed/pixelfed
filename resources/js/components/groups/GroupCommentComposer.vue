@@ -9,9 +9,10 @@ import { useCreateGroupComment, useGroupsConfig } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupComment } from '@/types/groups'
+import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT } from '@/utils/groups'
 import { takePastedImages } from '@/utils/paste'
 
-const IMAGE_TYPES = ['image/jpeg', 'image/png']
+const IMAGE_TYPES = GROUP_PHOTO_TYPES
 
 const props = withDefaults(
   defineProps<{
@@ -156,7 +157,7 @@ function usePhoto(picked: File | null) {
     return
   }
   if (!IMAGE_TYPES.includes(picked.type)) {
-    failure.value = 'Add a JPEG or PNG photo.'
+    failure.value = `Add a ${GROUP_PHOTO_TYPES_TEXT} photo.`
     return
   }
   if (picked.size > maxPhotoKb.value * 1024) {

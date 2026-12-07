@@ -29,6 +29,7 @@ class GroupContentService
             if (Storage::exists($item->media_path)) {
                 Storage::delete($item->media_path);
             }
+            GroupGifService::purge($item);
             ImageS3DeletePipeline::dispatch($item)->onQueue('groups');
         }
 
@@ -125,6 +126,7 @@ class GroupContentService
             if (Storage::exists($item->media_path)) {
                 Storage::delete($item->media_path);
             }
+            GroupGifService::purge($item);
             ImageS3DeletePipeline::dispatch($item)->onQueue('groups');
             $item->delete();
         }
@@ -142,6 +144,7 @@ class GroupContentService
             Storage::delete($item->media_path);
         }
 
+        GroupGifService::purge($item);
         ImageS3DeletePipeline::dispatch($item)->onQueue('groups');
         $item->delete();
     }

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import GifLoop from '@/components/GifLoop.vue'
 import { useGroupMedia } from '@/composables/useGroups'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { groupPostRoute } from '@/utils/groups'
+import { isGif } from '@/utils/media'
 
 const props = defineProps<{
   groupId: string
@@ -11,6 +13,7 @@ const props = defineProps<{
 
 const media = useGroupMedia(() => props.groupId)
 const sentinel = ref<HTMLElement | null>(null)
+const hovered = ref<string | null>(null)
 
 const posts = computed(() =>
   (media.data.value?.pages.flatMap((page) => page.data) ?? []).filter((post) => post.media_attachments.length > 0),
@@ -40,12 +43,21 @@ useInfiniteScroll(sentinel, () => {
         :to="groupPostRoute(post.group_id, post.id)"
         :aria-label="`Post by ${post.account.acct}`"
         class="relative block aspect-square overflow-hidden rounded-md bg-tile"
+        @pointerenter="hovered = $event.pointerType === 'mouse' ? post.id : null"
+        @pointerleave="hovered = null"
       >
         <img
           :src="post.media_attachments[0].preview_url || post.media_attachments[0].url"
           :alt="post.media_attachments[0].description || ''"
           loading="lazy"
           class="size-full object-cover"
+        />
+        <GifLoop
+          v-if="isGif(post.media_attachments[0])"
+          :src="post.media_attachments[0].url"
+          :hovered="hovered === post.id"
+          :chip="post.media_attachments.length === 1"
+          chip-class="top-2 right-2"
         />
         <span
           v-if="post.media_attachments.length > 1"

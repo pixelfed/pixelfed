@@ -13,6 +13,10 @@ import type { IconName } from '@/utils/ionicons'
 
 export type GroupTab = 'discussion' | 'media' | 'topics' | 'members' | 'about'
 
+export const GROUP_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+
+export const GROUP_PHOTO_TYPES_TEXT = 'JPEG, PNG, GIF or WebP'
+
 export const GROUP_TABS: { key: GroupTab; label: string }[] = [
   { key: 'discussion', label: 'Discussion' },
   { key: 'media', label: 'Media' },

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import AppIcon from '@/components/AppIcon.vue'
 import { measureMedia } from '@/composables/useMediaAspect'
 import { useMediaViewer, type ViewerPost } from '@/composables/useMediaViewer'
 import type { MediaAttachment } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { commentPhotoAspect } from '@/utils/commentPhoto'
-import { isVideo, markLoaded } from '@/utils/media'
+import { isGif, isVideo, markLoaded } from '@/utils/media'
 
 const props = defineProps<{
   status: ViewerPost
@@ -33,7 +34,7 @@ function onLoad(event: Event) {
 <template>
   <button
     type="button"
-    :aria-label="isVideo(item) ? 'Play video' : 'View photo'"
+    :aria-label="isGif(item) ? 'View GIF' : isVideo(item) ? 'Play video' : 'View photo'"
     :data-hero="`media:${item.id}`"
     data-comment-photo
     class="relative block w-full overflow-hidden bg-screen has-[img[data-loaded]]:bg-transparent"
@@ -55,6 +56,18 @@ function onLoad(event: Event) {
       class="absolute inset-0 size-full object-cover"
       @load="onLoad"
     />
+    <span
+      v-if="isGif(item)"
+      aria-hidden="true"
+      class="pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
+    >
+      <span class="flex size-11 items-center justify-center rounded-full bg-black/55 text-white">
+        <AppIcon name="play" :size="20" />
+      </span>
+      <span class="text-[10px] font-extrabold tracking-[0.08em] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]">
+        GIF
+      </span>
+    </span>
     <span
       v-if="item.description"
       aria-hidden="true"

@@ -8,15 +8,15 @@ import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { readCameraExif } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
-import { canFit, fitPhoto, fittedNotice } from '@/lib/photoFit'
+import { canFit, fitPhoto, fittedNotice, tooLargeMessage } from '@/lib/photoFit'
 import type { Group } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
-import { groupTakesTitles } from '@/utils/groups'
+import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
 import { takePastedImages } from '@/utils/paste'
 
 const MAX_MEDIA = 4
 const TITLE_MAX = 200
-const ACCEPT = ['image/jpeg', 'image/png']
+const ACCEPT = GROUP_PHOTO_TYPES
 
 const props = defineProps<{
   group: Group
@@ -132,12 +132,12 @@ function addFiles(files: File[]) {
       break
     }
     if (!ACCEPT.includes(file.type)) {
-      failure.value = 'Photos must be JPEG or PNG.'
+      failure.value = `Photos must be ${GROUP_PHOTO_TYPES_TEXT}.`
       continue
     }
     const oversized = file.size > maxBytes.value
     if (oversized && !canFit(file, ACCEPT)) {
-      failure.value = 'One of those photos is too large.'
+      failure.value = tooLargeMessage(file, maxBytes.value)
       continue
     }
     const key = nextKey++

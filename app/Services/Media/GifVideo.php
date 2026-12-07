@@ -75,6 +75,65 @@ class GifVideo
     }
 
     /**
+     * @return list<string>
+     */
+    public static function webpArguments(string $source, string $target): array
+    {
+        $size = self::MAX_SIZE;
+
+        return [
+            self::binary(),
+            '-hide_banner',
+            '-loglevel', 'error',
+            '-nostdin',
+            '-y',
+            '-i', $source,
+            '-vf', "scale=w='min({$size},iw)':h='min({$size},ih)':force_original_aspect_ratio=decrease",
+            '-an',
+            '-sn',
+            '-map_metadata', '-1',
+            '-c:v', 'libwebp_anim',
+            '-lossless', '0',
+            '-quality', '75',
+            '-loop', '0',
+            '-pix_fmt', 'yuva420p',
+            '-f', 'webp',
+            $target,
+        ];
+    }
+
+    public static function webp(string $source): ?string
+    {
+        $target = tempnam(sys_get_temp_dir(), 'pf_gifw_');
+
+        if ($target === false) {
+            return null;
+        }
+
+        try {
+            $result = Process::timeout(self::TIMEOUT)->run(self::webpArguments($source, $target));
+
+            if (! $result->successful()) {
+                Log::warning('GifVideo: ffmpeg could not make an animated WebP: '.trim($result->errorOutput()));
+
+                return null;
+            }
+
+            $bytes = file_get_contents($target);
+
+            return is_string($bytes) && str_starts_with($bytes, 'RIFF') ? $bytes : null;
+        } catch (Throwable $e) {
+            Log::warning('GifVideo: ffmpeg could not make an animated WebP ['.$e::class.']: '.$e->getMessage());
+
+            return null;
+        } finally {
+            if (is_file($target)) {
+                unlink($target);
+            }
+        }
+    }
+
+    /**
      * @return array{video: string, poster: string|null}|null
      */
     public static function convert(string $source): ?array

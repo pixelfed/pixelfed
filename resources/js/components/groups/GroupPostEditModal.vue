@@ -14,7 +14,7 @@ import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupPost } from '@/types/groups'
 import { primaryButton, secondaryButton, textareaClass } from '@/utils/form'
-import { groupTakesTitles } from '@/utils/groups'
+import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
 import { takePastedImages } from '@/utils/paste'
 import { MAX_EDITS } from '@/utils/statuses'
 
@@ -254,7 +254,9 @@ function submit() {
               <AppIcon name="image-outline" :size="22" />
               <span class="flex flex-col">
                 Add photos
-                <span class="text-caption font-normal text-mute">Up to {{ GROUP_MAX_MEDIA }}, JPEG or PNG</span>
+                <span class="text-caption font-normal text-mute">
+                  Up to {{ GROUP_MAX_MEDIA }}, {{ GROUP_PHOTO_TYPES_TEXT }}
+                </span>
               </span>
             </button>
           </div>
@@ -262,7 +264,7 @@ function submit() {
           <input
             ref="picker"
             type="file"
-            accept="image/jpeg,image/png"
+            :accept="GROUP_PHOTO_TYPES.join(',')"
             multiple
             class="sr-only"
             tabindex="-1"

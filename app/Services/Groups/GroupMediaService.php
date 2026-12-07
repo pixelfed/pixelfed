@@ -2,10 +2,12 @@
 
 namespace App\Services\Groups;
 
+use App\Jobs\GroupsPipeline\ImageResizePipeline;
 use App\Models\GroupMedia;
 use App\Services\HashidService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 
 class GroupMediaService
 {
@@ -25,6 +27,26 @@ class GroupMediaService
             "public/g1/{$groupHashid}/{$pid}/{$monthHash}";
 
         return $path;
+    }
+
+    public static function prepare(GroupMedia $media): void
+    {
+        if ($media->mime === 'image/gif') {
+            GroupGifService::process($media);
+
+            return;
+        }
+
+        ImageResizePipeline::dispatchSync($media);
+
+        $local = Storage::path($media->media_path);
+        $size = is_file($local) ? @getimagesize($local) : false;
+
+        if ($size) {
+            $media->width = $size[0];
+            $media->height = $size[1];
+            $media->save();
+        }
     }
 
     public static function get($statusId)
@@ -64,11 +86,13 @@ class GroupMediaService
      */
     public static function entity(GroupMedia $media): array
     {
+        $gifv = GroupGifService::isGifv($media);
+
         return [
             'id' => (string) $media->id,
-            'type' => 'Document',
+            'type' => $gifv ? 'gifv' : 'Document',
             'url' => $media->url(),
-            'preview_url' => $media->url(),
+            'preview_url' => $gifv && $media->thumbnail_url ? $media->thumbnail_url : $media->url(),
             'remote_url' => $media->url,
             'description' => $media->cw_summary,
             'blurhash' => $media->blurhash ?? 'U4Rfzst8?bt7ogayj[j[~pfQ9Goe%Mj[WBay',

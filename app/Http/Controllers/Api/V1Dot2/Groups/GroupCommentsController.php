@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Groups;
 
-use App\Jobs\GroupsPipeline\ImageResizePipeline;
 use App\Jobs\GroupsPipeline\ImageS3UploadPipeline;
 use App\Models\Group;
 use App\Models\GroupComment;
@@ -81,7 +80,7 @@ class GroupCommentsController extends GroupsApiController
             'in_reply_to_id' => 'sometimes|nullable|integer|min:1',
             'sensitive' => 'sometimes|boolean',
             'spoiler_text' => 'sometimes|nullable|string|max:'.self::MAX_SPOILER,
-            'media' => 'sometimes|image|mimes:jpeg,png|max:'.(int) config_cache('pixelfed.max_photo_size'),
+            'media' => 'sometimes|image|mimes:'.GroupPostsController::MIMES.'|max:'.(int) config_cache('pixelfed.max_photo_size'),
             'alt' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
         ]);
 
@@ -404,17 +403,7 @@ class GroupCommentsController extends GroupsApiController
         $media->cw_summary = $alt !== '' ? $alt : null;
         $media->save();
 
-        ImageResizePipeline::dispatchSync($media);
-
-        $local = storage_path('app/'.$media->media_path);
-        $size = is_file($local) ? @getimagesize($local) : false;
-
-        if ($size) {
-            $media->width = $size[0];
-            $media->height = $size[1];
-            $media->save();
-        }
-
+        GroupMediaService::prepare($media);
         ImageS3UploadPipeline::dispatchSync($media);
         GroupMediaService::delComment((int) $comment->id);
 

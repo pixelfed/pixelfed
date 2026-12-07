@@ -11,6 +11,7 @@ use App\Models\GroupPost;
 use App\Models\Profile;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupDialectService;
+use App\Services\Groups\GroupGifService;
 use App\Services\Groups\GroupRichTextService;
 use Illuminate\Support\Str;
 
@@ -616,7 +617,8 @@ class GroupActivityBuilder
         $out = [];
 
         foreach ($media as $item) {
-            $url = (string) $item->url();
+            $gif = GroupGifService::details($item);
+            $url = $gif !== null ? (string) $gif['shared_url'] : (string) $item->url();
 
             if ($url === '') {
                 continue;
@@ -625,7 +627,7 @@ class GroupActivityBuilder
             $image = [
                 'type' => 'Image',
                 'url' => str_starts_with($url, 'http') ? $url : url($url),
-                'mediaType' => $item->mime ?: 'image/jpeg',
+                'mediaType' => $gif !== null ? $gif['shared_mime'] : ($item->mime ?: 'image/jpeg'),
             ];
 
             if ($item->cw_summary) {

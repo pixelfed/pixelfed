@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Groups;
 
-use App\Jobs\GroupsPipeline\ImageResizePipeline;
 use App\Jobs\GroupsPipeline\ImageS3UploadPipeline;
 use App\Jobs\GroupsPipeline\NewPostPipeline;
 use App\Jobs\GroupsPipeline\RemoteRepliesPipeline;
@@ -32,6 +31,8 @@ use Illuminate\Http\UploadedFile;
 class GroupPostsController extends GroupsApiController
 {
     const MAX_MEDIA = 4;
+
+    const MIMES = 'jpeg,png,gif,webp';
 
     const TITLE_LENGTH = 200;
 
@@ -199,7 +200,7 @@ class GroupPostsController extends GroupsApiController
             'content' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_caption_length'),
             'title' => 'sometimes|nullable|string|max:'.self::TITLE_LENGTH,
             'media' => 'sometimes|array|max:'.self::MAX_MEDIA,
-            'media.*' => 'required|image|mimes:jpeg,png|max:'.(int) config_cache('pixelfed.max_photo_size'),
+            'media.*' => 'required|image|mimes:'.self::MIMES.'|max:'.(int) config_cache('pixelfed.max_photo_size'),
             'alt' => 'sometimes|array|max:'.self::MAX_MEDIA,
             'alt.*' => 'nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
         ]);
@@ -267,7 +268,7 @@ class GroupPostsController extends GroupsApiController
             'title' => 'sometimes|nullable|string|max:'.self::TITLE_LENGTH,
             'media_order' => 'present|nullable|string|max:400',
             'media' => 'sometimes|array|max:'.self::MAX_MEDIA,
-            'media.*' => 'required|image|mimes:jpeg,png|max:'.(int) config_cache('pixelfed.max_photo_size'),
+            'media.*' => 'required|image|mimes:'.self::MIMES.'|max:'.(int) config_cache('pixelfed.max_photo_size'),
             'alt' => 'sometimes|array|max:'.self::MAX_MEDIA,
             'alt.*' => 'nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
         ]);
@@ -494,17 +495,7 @@ class GroupPostsController extends GroupsApiController
         $media->cw_summary = $alt !== null && trim($alt) !== '' ? trim(strip_tags($alt)) : null;
         $media->save();
 
-        ImageResizePipeline::dispatchSync($media);
-
-        $local = storage_path('app/'.$media->media_path);
-        $size = is_file($local) ? @getimagesize($local) : false;
-
-        if ($size) {
-            $media->width = $size[0];
-            $media->height = $size[1];
-            $media->save();
-        }
-
+        GroupMediaService::prepare($media);
         ImageS3UploadPipeline::dispatchSync($media);
     }
 }
