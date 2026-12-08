@@ -189,6 +189,7 @@ watch(
             v-else-if="row.message"
             :message="row.message"
             :surface="surface"
+            :participants="participants"
             :class="row.spaced ? 'mt-2' : ''"
           />
         </template>

@@ -3,6 +3,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import type { UnreadCounts } from '@/api/counts'
 import {
   createConversation,
+  deleteMessage,
   fetchConversation,
   fetchConversationChat,
   fetchConversations,
@@ -13,6 +14,7 @@ import {
 } from '@/api/direct'
 import { keys } from '@/api/keys'
 import { refreshCounts } from '@/composables/useUnreadCounts'
+import { getErrorStatus } from '@/lib/http'
 import type { Conversation, ConversationPage, DirectMessage, MessagePage } from '@/types/direct'
 
 type ConversationData = InfiniteData<ConversationPage, string | null>
@@ -106,6 +108,40 @@ export function useSendMessage(id: MaybeRefOrGetter<string | undefined>) {
         last_message: message,
         updated_at: message.created_at,
       }))
+    },
+  })
+}
+
+export function useDeleteMessage() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (message: DirectMessage) => {
+      try {
+        await deleteMessage(message.conversation_id, message.id)
+      } catch (error) {
+        if (getErrorStatus(error) !== 404) {
+          throw error
+        }
+      }
+      return message
+    },
+    onSuccess: async (message) => {
+      const key = message.conversation_id
+      await queryClient.cancelQueries({ queryKey: keys.messages(key) })
+      const data = queryClient.setQueryData<MessageData>(keys.messages(key), (old) =>
+        old
+          ? {
+              ...old,
+              pages: old.pages.map((page) => ({ ...page, data: page.data.filter((item) => item.id !== message.id) })),
+            }
+          : old,
+      )
+      const newest = data?.pages.flatMap((page) => page.data)[0] ?? null
+      patchConversation(queryClient, key, (conversation) =>
+        conversation.last_message?.id === message.id ? { ...conversation, last_message: newest } : conversation,
+      )
+      queryClient.invalidateQueries({ queryKey: keys.conversations() })
     },
   })
 }

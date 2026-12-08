@@ -1,128 +1,219 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import GifPlayer from '@/components/GifPlayer.vue'
+import MessageMenu from '@/components/MessageMenu.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DirectMessage } from '@/types/direct'
-import { storyContext } from '@/utils/direct'
+import type { Account } from '@/types/pixelfed'
+import { messageText, storyContext } from '@/utils/direct'
 import { feedAspect, isGif, isVideo } from '@/utils/media'
+
+const PRESS_MS = 450
+const PRESS_SLOP = 10
+const RELEASE_MS = 400
 
 const props = withDefaults(
   defineProps<{
     message: DirectMessage
     surface?: 'tile' | 'bg'
+    participants?: Account[]
   }>(),
   {
     surface: 'tile',
+    participants: () => [],
   },
 )
 
 const story = computed(() => storyContext(props.message))
 const storyGone = ref(false)
 const storyLive = computed(() => !!story.value && !story.value.expired && !storyGone.value)
-const text = computed(() => (story.value?.kind === 'reaction' ? '' : (props.message.text?.trim() ?? '')))
+const text = computed(() => messageText(props.message))
+const hasActions = computed(() => props.message.is_author || text.value !== '')
+
+const menu = ref<InstanceType<typeof MessageMenu> | null>(null)
+
+let pressTimer: ReturnType<typeof setTimeout> | null = null
+let releaseTimer: ReturnType<typeof setTimeout> | null = null
+let pressStart: { x: number; y: number } | null = null
+let pressed = false
+
+function blockClick(event: Event) {
+  event.preventDefault()
+  event.stopPropagation()
+  unblock()
+}
+
+function unblock() {
+  window.removeEventListener('click', blockClick, true)
+  if (releaseTimer) {
+    clearTimeout(releaseTimer)
+    releaseTimer = null
+  }
+}
+
+function pressDown(event: PointerEvent) {
+  pressed = false
+  if (event.pointerType !== 'touch' || !hasActions.value) {
+    return
+  }
+  pressStart = { x: event.clientX, y: event.clientY }
+  pressTimer = setTimeout(() => {
+    pressTimer = null
+    pressed = true
+    window.addEventListener('click', blockClick, true)
+    menu.value?.open()
+  }, PRESS_MS)
+}
+
+function pressCancel() {
+  if (pressTimer) {
+    clearTimeout(pressTimer)
+    pressTimer = null
+  }
+}
+
+function pressUp() {
+  pressCancel()
+  if (pressed) {
+    pressed = false
+    releaseTimer = setTimeout(unblock, RELEASE_MS)
+  }
+}
+
+function pressMove(event: PointerEvent) {
+  if (pressTimer && pressStart && Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y) > PRESS_SLOP) {
+    pressCancel()
+  }
+}
+
+function onContextMenu(event: Event) {
+  if (pressTimer || pressed) {
+    event.preventDefault()
+  }
+}
+
+onBeforeUnmount(() => {
+  pressCancel()
+  unblock()
+})
 </script>
 
 <template>
   <div
-    class="flex max-w-[min(440px,78%)] flex-col gap-1"
-    :class="message.is_author ? 'items-end self-end' : 'items-start self-start'"
+    class="group/message flex w-full items-center gap-1.5"
+    :class="message.is_author ? 'flex-row-reverse' : ''"
+    :data-message="message.id"
   >
-    <template v-if="story">
-      <span class="mt-1.5 text-caption text-mute" data-story-label>{{ story.label }}</span>
-      <span class="relative" :class="story.reaction ? 'mb-2' : ''">
-        <RouterLink
-          v-if="storyLive && story.profileId"
-          :to="{ name: 'remoteStories', params: { id: story.profileId } }"
-          :aria-label="message.is_author ? 'Open their story' : 'Open your story'"
-          class="block"
-        >
-          <video
-            v-if="story.video"
-            :src="`${story.mediaUrl}#t=0.1`"
-            muted
-            playsinline
-            preload="metadata"
-            class="block h-[185px] w-[104px] rounded-[14px] bg-tile object-cover"
-            @error="storyGone = true"
-          />
-          <img
-            v-else
-            :src="story.mediaUrl ?? ''"
-            alt=""
-            class="block h-[185px] w-[104px] rounded-[14px] bg-tile object-cover"
-            @error="storyGone = true"
-          />
-        </RouterLink>
-        <span
-          v-else-if="storyLive"
-          class="block h-[185px] w-[104px] overflow-hidden rounded-[14px] bg-tile"
-          aria-hidden="true"
-        >
-          <video
-            v-if="story.video"
-            :src="`${story.mediaUrl}#t=0.1`"
-            muted
-            playsinline
-            preload="metadata"
-            class="size-full object-cover"
-            @error="storyGone = true"
-          />
-          <img v-else :src="story.mediaUrl ?? ''" alt="" class="size-full object-cover" @error="storyGone = true" />
-        </span>
-        <span
-          v-else
-          class="flex h-[185px] w-[104px] flex-col items-center justify-center gap-1.5 rounded-[14px] bg-tile p-2.5 text-center text-mute"
-          data-story-gone
-        >
-          <AppIcon name="eye-off-outline" :size="20" />
-          <span class="text-caption leading-tight">Story no longer available</span>
-        </span>
-        <span
-          v-if="story.reaction"
-          class="absolute -bottom-2.5 text-[30px] leading-none"
-          :class="message.is_author ? '-right-2' : '-left-2'"
-          :aria-label="`Reacted ${story.reaction}`"
-          role="img"
-        >
-          {{ story.reaction }}
-        </span>
-      </span>
-    </template>
-    <template v-for="item in message.media" :key="item.id">
-      <div
-        v-if="isGif(item)"
-        class="relative w-60 max-w-full overflow-hidden rounded-[20px] bg-tile"
-        :style="{ aspectRatio: String(feedAspect(item)) }"
-      >
-        <GifPlayer :media="item" fit="cover" />
-      </div>
-      <video
-        v-else-if="isVideo(item)"
-        :src="item.url"
-        :poster="item.preview_url"
-        controls
-        playsinline
-        class="block w-60 max-w-full rounded-[20px] bg-black"
-        :style="{ aspectRatio: String(feedAspect(item)) }"
-      />
-      <a v-else :href="item.url" target="_blank" rel="noopener" aria-label="Open photo">
-        <img
-          :src="cropSrc(item)"
-          :alt="item.description ?? ''"
-          class="block w-60 max-w-full rounded-[20px] bg-tile object-cover"
-          :style="{ aspectRatio: String(feedAspect(item)), ...cropStyle(item) }"
-        />
-      </a>
-    </template>
-
-    <p
-      v-if="text"
-      class="rounded-[20px] px-3.5 py-2.5 text-[15px] leading-[1.4] text-pretty wrap-anywhere whitespace-pre-line"
-      :class="message.is_author ? 'bg-ink text-bg' : surface === 'bg' ? 'bg-bg' : 'bg-tile'"
+    <div
+      class="flex max-w-[min(440px,78%)] min-w-0 flex-col gap-1"
+      :class="[
+        message.is_author ? 'items-end' : 'items-start',
+        hasActions ? '[-webkit-touch-callout:none] [@media(hover:none)]:select-none' : '',
+      ]"
+      @pointerdown="pressDown"
+      @pointermove="pressMove"
+      @pointerup="pressUp"
+      @pointercancel="pressUp"
+      @contextmenu="onContextMenu"
     >
-      <EmojiText :text="text" :emojis="message.emojis" />
-    </p>
+      <template v-if="story">
+        <span class="mt-1.5 text-caption text-mute" data-story-label>{{ story.label }}</span>
+        <span class="relative" :class="story.reaction ? 'mb-2' : ''">
+          <RouterLink
+            v-if="storyLive && story.profileId"
+            :to="{ name: 'remoteStories', params: { id: story.profileId } }"
+            :aria-label="message.is_author ? 'Open their story' : 'Open your story'"
+            class="block"
+          >
+            <video
+              v-if="story.video"
+              :src="`${story.mediaUrl}#t=0.1`"
+              muted
+              playsinline
+              preload="metadata"
+              class="block h-[185px] w-[104px] rounded-[14px] bg-tile object-cover"
+              @error="storyGone = true"
+            />
+            <img
+              v-else
+              :src="story.mediaUrl ?? ''"
+              alt=""
+              class="block h-[185px] w-[104px] rounded-[14px] bg-tile object-cover"
+              @error="storyGone = true"
+            />
+          </RouterLink>
+          <span
+            v-else-if="storyLive"
+            class="block h-[185px] w-[104px] overflow-hidden rounded-[14px] bg-tile"
+            aria-hidden="true"
+          >
+            <video
+              v-if="story.video"
+              :src="`${story.mediaUrl}#t=0.1`"
+              muted
+              playsinline
+              preload="metadata"
+              class="size-full object-cover"
+              @error="storyGone = true"
+            />
+            <img v-else :src="story.mediaUrl ?? ''" alt="" class="size-full object-cover" @error="storyGone = true" />
+          </span>
+          <span
+            v-else
+            class="flex h-[185px] w-[104px] flex-col items-center justify-center gap-1.5 rounded-[14px] bg-tile p-2.5 text-center text-mute"
+            data-story-gone
+          >
+            <AppIcon name="eye-off-outline" :size="20" />
+            <span class="text-caption leading-tight">Story no longer available</span>
+          </span>
+          <span
+            v-if="story.reaction"
+            class="absolute -bottom-2.5 text-[30px] leading-none"
+            :class="message.is_author ? '-right-2' : '-left-2'"
+            :aria-label="`Reacted ${story.reaction}`"
+            role="img"
+          >
+            {{ story.reaction }}
+          </span>
+        </span>
+      </template>
+      <template v-for="item in message.media" :key="item.id">
+        <div
+          v-if="isGif(item)"
+          class="relative w-60 max-w-full overflow-hidden rounded-[20px] bg-tile"
+          :style="{ aspectRatio: String(feedAspect(item)) }"
+        >
+          <GifPlayer :media="item" fit="cover" />
+        </div>
+        <video
+          v-else-if="isVideo(item)"
+          :src="item.url"
+          :poster="item.preview_url"
+          controls
+          playsinline
+          class="block w-60 max-w-full rounded-[20px] bg-black"
+          :style="{ aspectRatio: String(feedAspect(item)) }"
+        />
+        <a v-else :href="item.url" target="_blank" rel="noopener" aria-label="Open photo">
+          <img
+            :src="cropSrc(item)"
+            :alt="item.description ?? ''"
+            class="block w-60 max-w-full rounded-[20px] bg-tile object-cover"
+            :style="{ aspectRatio: String(feedAspect(item)), ...cropStyle(item) }"
+          />
+        </a>
+      </template>
+
+      <p
+        v-if="text"
+        class="rounded-[20px] px-3.5 py-2.5 text-[15px] leading-[1.4] text-pretty wrap-anywhere whitespace-pre-line"
+        :class="message.is_author ? 'bg-ink text-bg' : surface === 'bg' ? 'bg-bg' : 'bg-tile'"
+      >
+        <EmojiText :text="text" :emojis="message.emojis" />
+      </p>
+    </div>
+    <MessageMenu v-if="hasActions" ref="menu" :message="message" :participants="participants" />
   </div>
 </template>

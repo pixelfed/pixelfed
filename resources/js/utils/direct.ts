@@ -1,4 +1,5 @@
 import type { Conversation, DirectMessage, StoryContext } from '@/types/direct'
+import type { Account } from '@/types/pixelfed'
 
 export function conversationTitle(conversation: Conversation): string {
   if (conversation.name) {
@@ -33,6 +34,65 @@ export function storyContext(message: DirectMessage, now: number = Date.now()): 
     profileId: metaString(meta, 'story_profile_id'),
     reaction: reaction ? (metaString(meta, 'reaction') ?? message.text?.trim() ?? null) : null,
     expired: !mediaUrl || !Number.isFinite(ends) || ends <= now,
+  }
+}
+
+export function messageText(message: DirectMessage): string {
+  return storyContext(message)?.kind === 'reaction' ? '' : (message.text?.trim() ?? '')
+}
+
+export interface DeleteCopy {
+  icon: 'trash-outline' | 'remove-circle-outline'
+  item: string
+  sub: string
+  title: string
+  body: string
+  confirm: string
+  pending: string
+  failed: string
+}
+
+function hostOf(account: Account): string | null {
+  const host = account.acct.split('@')[1]
+  return host ? host : null
+}
+
+export function deleteCopy(message: DirectMessage, participants: Account[]): DeleteCopy {
+  const kind = storyContext(message)?.kind ?? null
+  const one = participants.length === 1 ? participants[0] : null
+  const audience = one ? `you and ${one.username}` : 'everyone in this conversation'
+  const oneHost = one ? hostOf(one) : null
+  const elsewhere = participants.some((account) => hostOf(account) !== null)
+  const servers =
+    one && oneHost
+      ? ` ${one.username} is on ${oneHost}, so their server is asked to remove it too.`
+      : elsewhere
+        ? ' Other servers in this conversation are asked to remove it too.'
+        : ''
+  const body = `It will be removed for ${audience}.${servers}`
+
+  if (kind === 'reaction') {
+    return {
+      icon: 'remove-circle-outline',
+      item: 'Remove reaction',
+      sub: '',
+      title: 'Remove this reaction?',
+      body,
+      confirm: 'Remove',
+      pending: 'Removing',
+      failed: 'Could not remove it. Try again.',
+    }
+  }
+
+  return {
+    icon: 'trash-outline',
+    item: kind === 'reply' ? 'Delete reply' : 'Delete',
+    sub: kind === 'reply' && one ? `Also removes it from ${one.username}’s messages` : '',
+    title: kind === 'reply' ? 'Delete this reply?' : 'Delete this message?',
+    body,
+    confirm: 'Delete',
+    pending: 'Deleting',
+    failed: 'Could not delete it. Try again.',
   }
 }
 

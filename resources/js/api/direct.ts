@@ -1,4 +1,4 @@
-import { getJson, postJson } from '@/lib/http'
+import { deleteJson, getJson, postJson } from '@/lib/http'
 import type { Conversation, ConversationPage, DirectMessage, MessagePage } from '@/types/direct'
 
 const BASE = '/api/v1.1/direct/conversations'
@@ -42,4 +42,8 @@ export function sendMessage(id: string, input: MessageInput): Promise<DirectMess
 
 export function markConversationRead(id: string): Promise<unknown> {
   return postJson(`${BASE}/${id}/read`)
+}
+
+export function deleteMessage(id: string, messageId: string): Promise<unknown> {
+  return deleteJson(`${BASE}/${id}/messages/${messageId}`)
 }

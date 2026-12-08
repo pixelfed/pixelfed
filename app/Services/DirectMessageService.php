@@ -6,12 +6,14 @@ use App\Exceptions\DirectMessageException;
 use App\Federation\ActivityBuilders\DirectMessageActivityBuilder;
 use App\Jobs\Federation\DeliverDirectMessageActivity;
 use App\Jobs\PushNotificationPipeline\MentionPushNotifyPipeline;
+use App\Jobs\StatusPipeline\StatusDelete;
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
 use App\Models\Media;
 use App\Models\Notification;
 use App\Models\Profile;
+use App\Models\Status;
 use App\Models\User;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Database\Eloquent\Builder;
@@ -649,7 +651,6 @@ class DirectMessageService
         $conversation = DmConversation::find($message->conversation_id);
         $sender = Profile::find($message->profile_id);
 
-        // Story reactions and replies are federated by the story pipeline
         $isStory = in_array($message->type, [DmMessage::TYPE_STORY_REACT, DmMessage::TYPE_STORY_COMMENT], true);
 
         if ($federate && ! $isStory && $conversation && $sender && $sender->domain === null) {
@@ -679,6 +680,26 @@ class DirectMessageService
 
         if ($conversation) {
             $this->refreshAfterDelete($conversation, $message);
+        }
+
+        if ($federate && $isStory && $sender && $sender->domain === null) {
+            $this->retractStoryStatus($message, $sender);
+        }
+    }
+
+    protected function retractStoryStatus(DmMessage $message, Profile $sender): void
+    {
+        if (! $message->status_id) {
+            return;
+        }
+
+        $status = Status::query()
+            ->where('profile_id', $sender->id)
+            ->whereIn('type', ['story:reply', 'story:reaction'])
+            ->find($message->status_id);
+
+        if ($status) {
+            StatusDelete::dispatch($status)->onQueue('high');
         }
     }
 
