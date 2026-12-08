@@ -13,7 +13,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
-import type { Status } from '@/types/pixelfed'
+import type { Account, Status } from '@/types/pixelfed'
 import { textareaClass } from '@/utils/form'
 import type { IconName } from '@/utils/ionicons'
 import { plainText } from '@/utils/statuses'
@@ -25,11 +25,13 @@ const props = withDefaults(
     name?: string
     noun?: string
     preview?: Status | null
+    excerpt?: { account: Account; text: string } | null
   }>(),
   {
     name: '',
     noun: '',
     preview: null,
+    excerpt: null,
   },
 )
 
@@ -59,6 +61,9 @@ const report = useMutation({
 })
 
 const noun = computed(() => props.noun || NOUNS[props.objectType])
+const quote = computed(() =>
+  props.preview ? { account: props.preview.account, text: plainText(props.preview) } : props.excerpt,
+)
 const heading = computed(() => {
   if (props.objectType === 'user') {
     return props.name ? `Report ${props.name}` : 'Report account'
@@ -158,11 +163,11 @@ const primary =
 
       <form v-else class="flex min-h-0 flex-col" @submit.prevent="submit">
         <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
-          <div v-if="preview" class="flex items-start gap-2.5 rounded-[14px] bg-tile p-3">
-            <Avatar :src="preview.account.avatar" :name="preview.account.username" :size="24" />
+          <div v-if="quote" class="flex items-start gap-2.5 rounded-[14px] bg-tile p-3" data-report-preview>
+            <Avatar :src="quote.account.avatar" :name="quote.account.username" :size="24" />
             <p class="line-clamp-2 min-w-0 flex-1 text-pretty">
-              <span class="font-semibold">{{ preview.account.acct }}</span>
-              {{ plainText(preview) }}
+              <span class="font-semibold">{{ quote.account.acct }}</span>
+              {{ quote.text }}
             </p>
           </div>
 

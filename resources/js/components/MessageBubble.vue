@@ -30,7 +30,6 @@ const story = computed(() => storyContext(props.message))
 const storyGone = ref(false)
 const storyLive = computed(() => !!story.value && !story.value.expired && !storyGone.value)
 const text = computed(() => messageText(props.message))
-const hasActions = computed(() => props.message.is_author || text.value !== '')
 
 const menu = ref<InstanceType<typeof MessageMenu> | null>(null)
 
@@ -55,7 +54,7 @@ function unblock() {
 
 function pressDown(event: PointerEvent) {
   pressed = false
-  if (event.pointerType !== 'touch' || !hasActions.value) {
+  if (event.pointerType !== 'touch') {
     return
   }
   pressStart = { x: event.clientX, y: event.clientY }
@@ -107,11 +106,8 @@ onBeforeUnmount(() => {
     :data-message="message.id"
   >
     <div
-      class="flex max-w-[min(440px,78%)] min-w-0 flex-col gap-1"
-      :class="[
-        message.is_author ? 'items-end' : 'items-start',
-        hasActions ? '[-webkit-touch-callout:none] [@media(hover:none)]:select-none' : '',
-      ]"
+      class="flex max-w-[min(440px,78%)] min-w-0 flex-col gap-1 [-webkit-touch-callout:none] [@media(hover:none)]:select-none"
+      :class="message.is_author ? 'items-end' : 'items-start'"
       @pointerdown="pressDown"
       @pointermove="pressMove"
       @pointerup="pressUp"
@@ -214,6 +210,6 @@ onBeforeUnmount(() => {
         <EmojiText :text="text" :emojis="message.emojis" />
       </p>
     </div>
-    <MessageMenu v-if="hasActions" ref="menu" :message="message" :participants="participants" />
+    <MessageMenu ref="menu" :message="message" :participants="participants" />
   </div>
 </template>
