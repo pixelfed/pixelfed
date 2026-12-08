@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CustomEmoji;
 use App\Models\Profile;
 use App\Models\User;
 use App\Models\UserDomainBlock;
@@ -352,7 +353,7 @@ class AccountService
         $following = self::formatNumber($account['following_count']).' Following, ';
         $followers = self::formatNumber($account['followers_count']).' Followers';
         $note = $account['note'] && strlen($account['note']) ?
-            ' · '.\Purify::clean(strip_tags(str_replace("\n", '', str_replace("\r", '', $account['note'])))) :
+            ' · '.CustomEmoji::strip(\Purify::clean(strip_tags(str_replace("\n", '', str_replace("\r", '', $account['note'])))), $account['emojis'] ?? []) :
             '';
 
         return $posts.$following.$followers.$note;

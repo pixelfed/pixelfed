@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
 use App\Models\AccountInterstitial;
+use App\Models\CustomEmoji;
 use App\Models\DmMessage;
 use App\Models\Profile;
 use App\Models\RemoteReport;
@@ -397,13 +398,14 @@ class ReportsController extends AdminApiController
         $status = $isStatus ? AdminPresenter::status((int) $report->object_id) : null;
         $kind = $this->kind($report, $status);
         $profileId = $this->profileId($report, $status);
-        $preview = ['text' => null, 'image' => null, 'sensitive' => false];
+        $preview = ['text' => null, 'emojis' => [], 'image' => null, 'sensitive' => false];
         $gone = false;
 
         if ($isStatus) {
             $gone = $status === null;
             $preview = [
                 'text' => AdminPresenter::text($status['text'] ?? null),
+                'emojis' => $status['emojis'] ?? [],
                 'image' => $status['media'][0]['preview_url'] ?? null,
                 'sensitive' => (bool) ($status['sensitive'] ?? false),
             ];
@@ -415,6 +417,7 @@ class ReportsController extends AdminApiController
             $message = DmMessage::withTrashed()->find($report->object_id);
             $gone = $message === null;
             $preview['text'] = AdminPresenter::text($message?->body);
+            $preview['emojis'] = $message ? CustomEmoji::scan($message->body, false, CustomEmoji::domainFor($message->profile_id)) : [];
         }
 
         $account = AdminPresenter::account($profileId);
@@ -422,6 +425,7 @@ class ReportsController extends AdminApiController
         if ($kind === 'account') {
             $gone = $account === null;
             $preview['text'] = $account['note'] ?? null;
+            $preview['emojis'] = $account['emojis'] ?? [];
         }
 
         return [
@@ -465,6 +469,7 @@ class ReportsController extends AdminApiController
             'instance' => $this->instance($report),
             'preview' => [
                 'text' => $status ? AdminPresenter::text($status['text']) : ($account['note'] ?? null),
+                'emojis' => $status ? $status['emojis'] : ($account['emojis'] ?? []),
                 'image' => $status['media'][0]['preview_url'] ?? null,
                 'sensitive' => (bool) ($status['sensitive'] ?? false),
             ],

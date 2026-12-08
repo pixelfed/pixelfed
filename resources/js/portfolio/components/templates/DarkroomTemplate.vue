@@ -4,6 +4,7 @@ import { displayTagline, displayTitle, portfolioLinks, activeGallery, type Portf
 import { usePortfolioNav } from '../../nav'
 import GalleryNav from '../GalleryNav.vue'
 import PfIcon, { type PfIconName } from '../PfIcon.vue'
+import PfText from '../PfText.vue'
 import PortfolioFooter from '../PortfolioFooter.vue'
 import PostFeed from '../PostFeed.vue'
 
@@ -35,7 +36,7 @@ const pill = 'inline-flex h-10 items-center justify-center rounded-full bg-(--pf
   <div class="flex min-h-dvh flex-col">
     <header class="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-2.5">
       <a :href="nav.href(home)" class="pf-display py-2 text-[20px] leading-none" @click="nav.go(home, $event)">
-        {{ displayTitle(model) }}
+        <PfText :text="displayTitle(model)" :emojis="model.account.emojis" />
       </a>
       <GalleryNav :model="model" variant="inline" all-label="All" class="min-w-0 flex-1" />
       <div class="ml-auto flex items-center gap-2">
@@ -62,7 +63,9 @@ const pill = 'inline-flex h-10 items-center justify-center rounded-full bg-(--pf
       </div>
     </header>
 
-    <p v-if="intro" class="max-w-[640px] px-5 pt-3 pb-7 text-[15px] text-pretty text-(--pf-mute)">{{ intro }}</p>
+    <p v-if="intro" class="max-w-[640px] px-5 pt-3 pb-7 text-[15px] text-pretty text-(--pf-mute)">
+      <PfText :text="intro" :emojis="model.account.emojis" />
+    </p>
     <div v-else class="h-4" />
 
     <main class="flex-1 px-1 pb-10">

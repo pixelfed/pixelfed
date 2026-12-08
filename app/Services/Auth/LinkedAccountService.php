@@ -149,6 +149,7 @@ final class LinkedAccountService
                 'username' => $account['username'] ?? $user->username,
                 'acct' => $account['acct'] ?? $user->username,
                 'display_name' => $account['display_name'] ?? $user->name,
+                'emojis' => $account['emojis'] ?? [],
                 'avatar' => $account['avatar'] ?? null,
                 'is_active' => $active,
                 'needs_login' => $expired,

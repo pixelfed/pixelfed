@@ -63,6 +63,7 @@ class SearchController extends AdminApiController
                 'user_id' => $profile->user_id ? (string) $profile->user_id : null,
                 'acct' => $account['acct'],
                 'display_name' => $account['display_name'] ?? '',
+                'emojis' => $account['emojis'] ?? [],
                 'avatar' => $account['avatar'] ?? null,
                 'local' => (bool) ($account['local'] ?? false),
                 'url' => $account['url'] ?? null,
@@ -96,6 +97,7 @@ class SearchController extends AdminApiController
             'id' => (string) $status['id'],
             'acct' => $status['account']['acct'] ?? '',
             'text' => mb_substr(trim(strip_tags((string) ($status['content_text'] ?? $status['content'] ?? ''))), 0, 120),
+            'emojis' => $status['emojis'] ?? [],
             'preview' => $status['media_attachments'][0]['preview_url'] ?? null,
             'url' => $status['url'] ?? null,
         ]];

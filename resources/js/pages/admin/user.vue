@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -18,6 +19,7 @@ import type { UserAction } from '@/types/admin'
 import { compactNumber, reasonLabel, USER_STATUS, userActionCopy } from '@/utils/admin'
 import { primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
 import { formatCount, formatDate, pluralize, timeAgo } from '@/utils/format'
+import { stripEmoji } from '@/utils/richText'
 
 const route = useRoute()
 const id = computed(() => String(route.params.id ?? ''))
@@ -49,7 +51,7 @@ watch(id, () => {
 
 watch(data, (value) => {
   if (value) {
-    document.title = `${value.display_name || value.username} · Users`
+    document.title = `${stripEmoji(value.display_name ?? '', value.emojis) || value.username} · Users`
   }
 })
 
@@ -346,7 +348,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <h1
             class="font-display text-[40px] leading-none font-extrabold tracking-[-0.05em] break-words sm:text-[56px]"
           >
-            {{ data.display_name || data.username }}
+            <EmojiText v-if="data.display_name" :text="data.display_name" :emojis="data.emojis" />
+            <template v-else>{{ data.username }}</template>
           </h1>
           <p class="text-body-lg text-ink-soft">
             @{{ data.username }} · {{ memberLabel }} · joined {{ timeAgo(data.created_at) }}
@@ -524,7 +527,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 class="absolute inset-0 size-full object-cover"
                 :class="post.sensitive ? 'blur-md' : ''"
               />
-              <span v-else class="line-clamp-4 text-caption text-ink-soft">{{ post.text }}</span>
+              <span v-else class="line-clamp-4 text-caption text-ink-soft">
+                <EmojiText :text="post.text" :emojis="post.emojis" />
+              </span>
               <span
                 v-if="post.held"
                 class="relative inline-flex h-6 items-center rounded-full bg-surface px-2.5 text-caption font-semibold text-ink"

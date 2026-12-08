@@ -97,11 +97,18 @@ class CustomEmoji extends Model
 
     public static function forStatus(Status $status): array
     {
-        if (! $status->caption) {
+        $text = self::statusText($status);
+
+        if ($text === '') {
             return [];
         }
 
-        return self::scan($status->caption, false, $status->local ? null : self::domainFor($status->profile_id));
+        return self::scan($text, false, $status->local ? null : self::domainFor($status->profile_id));
+    }
+
+    public static function statusText(Status $status): string
+    {
+        return trim((string) $status->caption."\n".(string) $status->cw_summary);
     }
 
     public static function forProfile(Profile $profile): array
@@ -109,6 +116,30 @@ class CustomEmoji extends Model
         $text = trim($profile->name."\n".strip_tags((string) $profile->bio));
 
         return $text === '' ? [] : self::scan($text, false, $profile->domain);
+    }
+
+    /**
+     * @param  array<int, mixed>  $emojis
+     */
+    public static function strip(?string $text, array $emojis): string
+    {
+        $text = (string) $text;
+        $codes = collect($emojis)
+            ->map(fn ($emoji) => is_array($emoji) ? ($emoji['shortcode'] ?? null) : null)
+            ->filter(fn ($code) => is_string($code) && $code !== '')
+            ->flip();
+
+        if ($codes->isEmpty() || ! str_contains($text, ':')) {
+            return $text;
+        }
+
+        $out = preg_replace_callback(
+            '/(^|[^\p{L}\p{N}:]):([a-zA-Z0-9_]{2,}):(?=[^\p{L}\p{N}:]|$)/u',
+            fn (array $match) => $codes->has($match[2]) ? $match[1] : $match[0],
+            $text
+        ) ?? $text;
+
+        return trim((string) preg_replace('/[ \t]{2,}/u', ' ', $out));
     }
 
     public static function scan($text, $activitypub = false, ?string $domain = null)

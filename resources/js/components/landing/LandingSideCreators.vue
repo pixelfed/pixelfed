@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmojiText from '@/components/EmojiText.vue'
 import type { LandingPerson } from '@/composables/useLandingContent'
 
 defineProps<{ title: string; creators: LandingPerson[] }>()
@@ -15,7 +16,9 @@ defineProps<{ title: string; creators: LandingPerson[] }>()
         >
           <img :src="creator.avatar" alt="" loading="lazy" class="size-11 shrink-0 rounded-full bg-bg object-cover" />
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-[15px] font-semibold">{{ creator.name }}</span>
+            <span class="truncate text-[15px] font-semibold">
+              <EmojiText :text="creator.name" :emojis="creator.emojis" />
+            </span>
             <span class="truncate text-small text-mute">@{{ creator.acct }}</span>
           </span>
           <span aria-hidden="true" class="text-[15px] font-semibold text-accent group-hover:underline">View</span>

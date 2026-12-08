@@ -11,9 +11,10 @@ import {
 } from '@/api/reports'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
-import type { Account, Status } from '@/types/pixelfed'
+import type { Account, CustomEmoji, Status } from '@/types/pixelfed'
 import { textareaClass } from '@/utils/form'
 import type { IconName } from '@/utils/ionicons'
 import { plainText } from '@/utils/statuses'
@@ -25,7 +26,7 @@ const props = withDefaults(
     name?: string
     noun?: string
     preview?: Status | null
-    excerpt?: { account: Account; text: string } | null
+    excerpt?: { account: Account; text: string; emojis?: CustomEmoji[] } | null
   }>(),
   {
     name: '',
@@ -62,7 +63,9 @@ const report = useMutation({
 
 const noun = computed(() => props.noun || NOUNS[props.objectType])
 const quote = computed(() =>
-  props.preview ? { account: props.preview.account, text: plainText(props.preview) } : props.excerpt,
+  props.preview
+    ? { account: props.preview.account, text: plainText(props.preview), emojis: props.preview.emojis }
+    : props.excerpt,
 )
 const heading = computed(() => {
   if (props.objectType === 'user') {
@@ -167,7 +170,7 @@ const primary =
             <Avatar :src="quote.account.avatar" :name="quote.account.username" :size="24" />
             <p class="line-clamp-2 min-w-0 flex-1 text-pretty">
               <span class="font-semibold">{{ quote.account.acct }}</span>
-              {{ quote.text }}
+              <EmojiText :text="quote.text" :emojis="quote.emojis" />
             </p>
           </div>
 

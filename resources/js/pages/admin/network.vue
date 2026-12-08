@@ -5,6 +5,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { keys } from '@/api/keys'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SelectInput from '@/components/Settings/SelectInput.vue'
 import AdminSwitch from '@/components/admin/AdminSwitch.vue'
@@ -365,7 +366,10 @@ watch(asn, () => {
                 >
                   <Avatar :src="row.avatar" :name="row.username" :size="36" />
                   <span class="flex min-w-0 flex-1 flex-col leading-tight">
-                    <span class="truncate font-semibold">{{ row.display_name || row.username }}</span>
+                    <span class="truncate font-semibold">
+                      <EmojiText v-if="row.display_name" :text="row.display_name" :emojis="row.emojis" />
+                      <template v-else>{{ row.username }}</template>
+                    </span>
                     <span class="truncate text-small text-mute">
                       @{{ row.username }}
                       <template v-if="row.created_at">· joined {{ timeAgo(row.created_at) }}</template>

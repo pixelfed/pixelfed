@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import IconButton from '@/components/IconButton.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -549,7 +550,10 @@ onBeforeUnmount(() => {
                 <RouterLink :to="{ name: 'adminUser', params: { id: row.id } }" class="flex items-center gap-3">
                   <Avatar :src="row.avatar" :name="row.username" :size="36" />
                   <span class="flex min-w-0 flex-col leading-tight">
-                    <span class="max-w-[220px] truncate font-semibold">{{ row.display_name || row.username }}</span>
+                    <span class="max-w-[220px] truncate font-semibold">
+                      <EmojiText v-if="row.display_name" :text="row.display_name" :emojis="row.emojis" />
+                      <template v-else>{{ row.username }}</template>
+                    </span>
                     <span class="text-small text-mute">@{{ row.username }}</span>
                   </span>
                 </RouterLink>

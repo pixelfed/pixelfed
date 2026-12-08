@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { usePortfolioNav } from '../../nav'
 import type { PortfolioPost } from '../../types'
 import PfIcon from '../PfIcon.vue'
+import PfText from '../PfText.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -132,7 +133,10 @@ const arrow =
         @click="revealed = { ...revealed, [current.id]: true }"
       >
         <PfIcon name="eye-off" :size="26" />
-        <span class="text-[15px] font-semibold">{{ current.spoiler_text || 'Sensitive content' }}</span>
+        <span class="text-[15px] font-semibold">
+          <PfText v-if="current.spoiler_text" :text="current.spoiler_text" :emojis="current.emojis" />
+          <template v-else>Sensitive content</template>
+        </span>
         <span class="text-[13px] underline underline-offset-4">Show</span>
       </button>
     </div>
@@ -146,7 +150,7 @@ const arrow =
         of {{ total }}
         <template v-if="current.caption">
           <span aria-hidden="true">&#183;</span>
-          {{ current.caption }}
+          <PfText :text="` ${current.caption}`" :emojis="current.emojis" />
         </template>
       </p>
       <button type="button" aria-label="Next photo" :class="arrow" :disabled="index >= posts.length - 1" @click="go(1)">

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ReportDetailPanel from '@/components/admin/ReportDetailPanel.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import {
   useAdminReport,
@@ -291,7 +292,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 </span>
                 <span class="truncate text-small font-semibold text-ink-soft">{{ rowSecondLine(row) }}</span>
                 <span class="truncate text-small text-mute">
-                  {{ row.gone ? 'Gone' : row.preview.text || row.message || 'No text' }}
+                  <template v-if="row.gone">Gone</template>
+                  <EmojiText v-else-if="row.preview.text" :text="row.preview.text" :emojis="row.preview.emojis" />
+                  <template v-else>{{ row.message || 'No text' }}</template>
                 </span>
               </span>
               <span

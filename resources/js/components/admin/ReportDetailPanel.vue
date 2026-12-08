@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useCloseReporter, useReportAction } from '@/composables/useAdminModeration'
 import { getErrorMessage } from '@/lib/http'
@@ -262,11 +263,12 @@ function closeFromReporter(reportId: string, reporter: string) {
               v-if="status.spoiler_text"
               class="self-start rounded-full bg-tile px-2.5 py-0.5 text-caption font-semibold text-ink-soft"
             >
-              Warning: {{ status.spoiler_text }}
+              Warning:
+              <EmojiText :text="status.spoiler_text" :emojis="status.emojis" />
             </span>
             <p class="text-body-lg break-words whitespace-pre-line">
               <strong class="font-semibold">@{{ acct }}</strong>
-              {{ status.text || 'No caption' }}
+              <EmojiText :text="` ${status.text || 'No caption'}`" :emojis="status.emojis" />
             </p>
             <a
               v-if="status.url"
@@ -287,7 +289,7 @@ function closeFromReporter(reportId: string, reporter: string) {
           <span class="text-caption font-semibold text-mute">Direct message</span>
           <p class="text-body-lg break-words whitespace-pre-line">
             <strong class="font-semibold">@{{ acct }}</strong>
-            {{ detail.direct_message.text || 'No text' }}
+            <EmojiText :text="` ${detail.direct_message.text || 'No text'}`" :emojis="detail.direct_message.emojis" />
           </p>
         </div>
 
@@ -297,9 +299,18 @@ function closeFromReporter(reportId: string, reporter: string) {
         >
           <Avatar :src="detail.account.avatar" :name="detail.account.acct" :size="48" />
           <div class="flex min-w-0 flex-col gap-0.5">
-            <span class="truncate font-semibold">{{ detail.account.display_name || detail.account.acct }}</span>
+            <span class="truncate font-semibold">
+              <EmojiText
+                v-if="detail.account.display_name"
+                :text="detail.account.display_name"
+                :emojis="detail.account.emojis"
+              />
+              <template v-else>{{ detail.account.acct }}</template>
+            </span>
             <span class="truncate text-small text-mute">@{{ detail.account.acct }}</span>
-            <p v-if="detail.account.note" class="mt-1 text-body break-words">{{ detail.account.note }}</p>
+            <p v-if="detail.account.note" class="mt-1 text-body break-words">
+              <EmojiText :text="detail.account.note" :emojis="detail.account.emojis" />
+            </p>
           </div>
         </div>
       </div>

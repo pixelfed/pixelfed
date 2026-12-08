@@ -530,6 +530,7 @@ class DirectoryController extends AdminApiController
                 'profile_id' => (string) ($testimonial['profile_id'] ?? ''),
                 'username' => is_array($account) ? ($account['username'] ?? $testimonial['username'] ?? '') : ($testimonial['username'] ?? ''),
                 'name' => is_array($account) ? ($account['display_name'] ?? null) : null,
+                'emojis' => is_array($account) ? ($account['emojis'] ?? []) : [],
                 'avatar' => is_array($account) ? ($account['avatar'] ?? null) : null,
                 'body' => (string) ($testimonial['body'] ?? ''),
             ];

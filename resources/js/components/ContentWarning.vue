@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import type { Status } from '@/types/pixelfed'
 import { contentWarning } from '@/utils/statuses'
 
@@ -22,7 +23,9 @@ const warning = computed(() => contentWarning(props.status))
     </span>
     <span class="flex min-w-0 flex-1 flex-col">
       <span class="text-caption text-mute">Content warning</span>
-      <span class="leading-[1.35] font-semibold break-words">{{ warning }}</span>
+      <span class="leading-[1.35] font-semibold break-words">
+        <EmojiText :text="warning" :emojis="status.emojis" />
+      </span>
     </span>
     <button
       type="button"
@@ -37,7 +40,7 @@ const warning = computed(() => contentWarning(props.status))
   <template v-else>
     <span class="flex items-center gap-1.5 text-caption text-mute">
       <AppIcon name="warning-outline" :size="13" />
-      <span class="min-w-0 break-words">{{ warning }}</span>
+      <span class="min-w-0 break-words"><EmojiText :text="warning" :emojis="status.emojis" /></span>
       <button type="button" :aria-expanded="true" class="shrink-0 font-semibold text-ink-soft" @click="shown = false">
         Hide
       </button>

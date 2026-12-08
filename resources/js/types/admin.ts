@@ -1,5 +1,5 @@
 import type { LandingLayoutKey, LandingLayouts } from '@/lib/landingLayouts'
-import type { Account, Status } from '@/types/pixelfed'
+import type { Account, CustomEmoji, Status } from '@/types/pixelfed'
 
 export type StaffArea =
   | 'reports'
@@ -138,6 +138,7 @@ export interface AdminSearchResults {
     user_id?: string | null
     acct: string
     display_name: string
+    emojis?: CustomEmoji[]
     avatar: string | null
     local: boolean
     url: string | null
@@ -146,6 +147,7 @@ export interface AdminSearchResults {
     id: string
     acct: string
     text: string
+    emojis?: CustomEmoji[]
     preview: string | null
     url: string | null
   }[]
@@ -173,6 +175,7 @@ export interface AdminAccount {
   acct: string
   username: string
   display_name: string
+  emojis?: CustomEmoji[]
   avatar: string | null
   url: string | null
   local: boolean
@@ -202,6 +205,7 @@ export interface AdminStatus {
   url: string | null
   text: string | null
   spoiler_text: string
+  emojis?: CustomEmoji[]
   sensitive: boolean
   visibility: string
   in_reply_to_id: string | null
@@ -247,7 +251,7 @@ export interface ReportRow {
   last_at: string | null
   account: AdminAccount | null
   instance: string | null
-  preview: { text: string | null; image: string | null; sensitive: boolean }
+  preview: { text: string | null; emojis?: CustomEmoji[]; image: string | null; sensitive: boolean }
   gone: boolean
   posts?: number
 }
@@ -271,7 +275,12 @@ export interface ReportHistory {
 export interface ReportDetail extends ReportRow {
   status?: AdminStatus | null
   story?: { id: number; media_src: string | null; type: string | null; mime: string | null } | null
-  direct_message?: { id: string; text: string | null; media: { url?: string; preview_url?: string }[] } | null
+  direct_message?: {
+    id: string
+    text: string | null
+    emojis?: CustomEmoji[]
+    media: { url?: string; preview_url?: string }[]
+  } | null
   reports_list?: ReportEntry[]
   statuses?: AdminStatus[]
   uri?: string | null
@@ -453,6 +462,7 @@ export interface AdminUserRow {
   profile_id: string | null
   username: string
   display_name: string
+  emojis?: CustomEmoji[]
   avatar: string | null
   url: string | null
   posts: number
@@ -591,6 +601,7 @@ export interface AdminUserDetail extends AdminUserRow {
     url: string | null
     image: string | null
     text: string | null
+    emojis?: CustomEmoji[]
     sensitive: boolean
     held: boolean
   }[]
@@ -801,6 +812,7 @@ export interface AdminPostDetail {
   url: string | null
   text: string | null
   spoiler_text: string
+  emojis?: CustomEmoji[]
   sensitive: boolean
   visibility: string
   created_at: string | null
@@ -1290,6 +1302,7 @@ export interface ModeratedProfile {
   domain: string | null
   acct: string | null
   name: string | null
+  emojis?: CustomEmoji[]
   avatar: string | null
   profile_id: string | null
   removed: boolean
@@ -1374,6 +1387,7 @@ export interface DirectoryTestimonial {
   profile_id: string
   username: string
   name: string | null
+  emojis?: CustomEmoji[]
   avatar: string | null
   body: string
 }
@@ -1526,6 +1540,7 @@ export interface LandingCreatorRow {
   id: string
   username: string
   display_name: string
+  emojis?: CustomEmoji[]
   avatar: string | null
   posts: number
   problem: string | null
@@ -1929,6 +1944,7 @@ export interface RemoteAccountRow {
   id: string
   acct: string
   display_name: string
+  emojis?: CustomEmoji[]
   avatar: string | null
   domain: string
   url: string | null

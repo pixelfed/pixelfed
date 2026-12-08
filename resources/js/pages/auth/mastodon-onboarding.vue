@@ -18,11 +18,13 @@ import {
 import AppIcon from '@/components/AppIcon.vue'
 import AuthCard from '@/components/auth/AuthCard.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import FormField from '@/components/FormField.vue'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage, getValidationErrors } from '@/lib/http'
 import type { MastodonFollowing, MastodonProfile } from '@/types/auth'
 import { inputClass, primaryBlockButton, textareaClass } from '@/utils/form'
+import { stripEmoji } from '@/utils/richText'
 
 type Phase = 'checking' | 'existing' | 'max-uses' | 'error' | 'form' | 'submitting'
 type Step = 'welcome' | 'username' | 'profile' | 'following' | 'account' | 'review'
@@ -130,8 +132,8 @@ async function start() {
     const data = await fetchMastodonProfile()
     profile.value = data
     form.username = data.username ?? ''
-    form.name = (data.display_name || data.username || '').slice(0, NAME_MAX)
-    form.bio = stripHtml(data.note ?? '').slice(0, BIO_MAX)
+    form.name = (stripEmoji(data.display_name ?? '', data.emojis) || data.username || '').slice(0, NAME_MAX)
+    form.bio = stripEmoji(stripHtml(data.note ?? ''), data.emojis).slice(0, BIO_MAX)
     phase.value = 'form'
     setLeaveGuard(true)
   } catch {
@@ -462,7 +464,10 @@ const stepTitles: Record<Step, string> = {
         <div class="flex items-center gap-3 rounded-2xl bg-tile px-4 py-3">
           <Avatar :src="profile.avatar" :name="profile.username" :size="44" />
           <div class="min-w-0">
-            <p class="truncate text-[15px] font-semibold">{{ profile.display_name || profile.username }}</p>
+            <p class="truncate text-[15px] font-semibold">
+              <EmojiText v-if="profile.display_name" :text="profile.display_name" :emojis="profile.emojis" />
+              <template v-else>{{ profile.username }}</template>
+            </p>
             <p class="truncate text-small text-mute">{{ profile._webfinger }}</p>
           </div>
         </div>
@@ -572,7 +577,8 @@ const stepTitles: Record<Step, string> = {
                 <Avatar :src="account.avatar" :name="account.username" :size="36" />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[15px] font-semibold">
-                    {{ account.display_name || account.username }}
+                    <EmojiText v-if="account.display_name" :text="account.display_name" :emojis="account.emojis" />
+                    <template v-else>{{ account.username }}</template>
                   </span>
                   <span class="block truncate text-caption text-mute">
                     @{{ account.username }}@{{ hostOf(account.url) }}

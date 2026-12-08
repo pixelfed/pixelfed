@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import AvatarPair from '@/components/AvatarPair.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import {
   useMuteGroupPost,
@@ -131,7 +132,9 @@ function groupOff() {
             <template v-else>{{ part.text }}</template>
           </template>
         </span>
-        <span v-if="excerpt" class="line-clamp-2 text-small text-ink-soft">{{ excerpt }}</span>
+        <span v-if="excerpt" class="line-clamp-2 text-small text-ink-soft">
+          <EmojiText :text="excerpt" :emojis="item.emojis" />
+        </span>
         <time :datetime="item.created_at" class="text-caption text-mute">{{ timeAgo(item.created_at) }}</time>
       </span>
       <span v-if="!item.read" class="mt-2 size-2.5 shrink-0 rounded-full bg-accent">

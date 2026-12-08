@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import GroupPostCard from '@/components/groups/GroupPostCard.vue'
 import { useGroupPinned } from '@/composables/useGroups'
 import type { Group, GroupPost } from '@/types/groups'
@@ -78,9 +79,11 @@ function thumb(post: GroupPost): string | null {
               <Avatar :src="post.account.avatar" :name="post.account.username" :size="18" />
               <span class="truncate">{{ post.account.username }}</span>
             </span>
-            <span class="line-clamp-2 text-[14px] leading-[1.3] font-semibold">{{ headline(post) }}</span>
+            <span class="line-clamp-2 text-[14px] leading-[1.3] font-semibold">
+              <EmojiText :text="headline(post)" :emojis="post.emojis" />
+            </span>
             <span v-if="excerpt(post)" class="line-clamp-2 text-small leading-[1.35] text-mute">
-              {{ excerpt(post) }}
+              <EmojiText :text="excerpt(post)" :emojis="post.emojis" />
             </span>
           </span>
           <img
@@ -102,7 +105,9 @@ function thumb(post: GroupPost): string | null {
           data-pinned-item
         >
           <AppIcon name="pin" :size="16" class="shrink-0 text-ink-soft" />
-          <span class="min-w-0 flex-1 truncate text-[14px] font-semibold">{{ headline(post) }}</span>
+          <span class="min-w-0 flex-1 truncate text-[14px] font-semibold">
+            <EmojiText :text="headline(post)" :emojis="post.emojis" />
+          </span>
           <span class="max-w-[30%] shrink-0 truncate text-small text-mute">{{ post.account.username }}</span>
           <AppIcon name="chevron-forward" :size="16" class="shrink-0 text-mute" />
         </RouterLink>

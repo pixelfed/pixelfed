@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import { useRemoteAccounts } from '@/composables/useAdminTools'
 import { getErrorMessage } from '@/lib/http'
 import type { RemoteAccountFilter, RemoteAccountRow } from '@/types/admin'
@@ -173,7 +174,10 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
               <RouterLink :to="{ name: 'adminRemoteAccount', params: { id: row.id } }" class="flex items-center gap-3">
                 <Avatar :src="row.avatar" :name="row.acct" :size="36" />
                 <span class="flex min-w-0 flex-col leading-tight">
-                  <span class="max-w-[260px] truncate font-semibold">{{ row.display_name || row.acct }}</span>
+                  <span class="max-w-[260px] truncate font-semibold">
+                    <EmojiText v-if="row.display_name" :text="row.display_name" :emojis="row.emojis" />
+                    <template v-else>{{ row.acct }}</template>
+                  </span>
                   <span class="max-w-[260px] truncate text-small text-mute">@{{ row.acct }}</span>
                 </span>
               </RouterLink>

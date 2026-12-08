@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AdminMediaPreview from '@/components/admin/AdminMediaPreview.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import { useAppealAction, useAppeals } from '@/composables/useAdminModeration'
 import { getErrorMessage } from '@/lib/http'
@@ -198,7 +199,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               v-else
               class="flex aspect-square w-full items-center justify-center overflow-hidden rounded-[20px] bg-surface p-4"
             >
-              <p class="m-0 line-clamp-6 text-body break-words text-ink-soft">{{ appeal.text || 'No text' }}</p>
+              <p class="m-0 line-clamp-6 text-body break-words text-ink-soft">
+                <EmojiText v-if="appeal.text" :text="appeal.text" :emojis="appeal.status?.emojis" />
+                <template v-else>No text</template>
+              </p>
             </div>
           </div>
 
@@ -228,7 +232,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               </figcaption>
             </figure>
             <p v-if="appeal.status?.media.length && appeal.text" class="m-0 line-clamp-2 text-body text-ink-soft">
-              {{ appeal.text }}
+              <EmojiText :text="appeal.text" :emojis="appeal.status?.emojis" />
             </p>
             <span class="text-body text-ink-soft">{{ contextLine(appeal) }}</span>
             <a

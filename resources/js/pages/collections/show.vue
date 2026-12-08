@@ -18,7 +18,7 @@ import {
   usePinCollection,
   useRemoveCollectionItems,
 } from '@/composables/useCollections'
-import { useDocumentTitle } from '@/composables/useDocumentTitle'
+import { accountName, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useRemoteSync } from '@/composables/useRemoteSync'
@@ -116,7 +116,7 @@ useDocumentTitle(() => {
   if (!value) {
     return null
   }
-  const by = value.account.display_name?.trim() || `@${value.account.username}`
+  const by = accountName(value.account) || `@${value.account.username}`
   return `${value.title?.trim() || 'Collection'} by ${by}`
 })
 const profile = computed(() => ({

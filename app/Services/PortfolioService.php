@@ -580,6 +580,7 @@ class PortfolioService
             'id' => (string) $account['id'],
             'username' => (string) $account['username'],
             'display_name' => self::plain($account['display_name'] ?? '') ?: (string) $account['username'],
+            'emojis' => self::emojis($account['emojis'] ?? []),
             'avatar' => $settings['show_avatar'] ? ($account['avatar'] ?? null) : null,
             'bio' => $settings['show_bio'] && $bio !== '' ? $bio : null,
             'website' => $settings['show_website'] && ! empty($account['website']) ? (string) $account['website'] : null,
@@ -642,6 +643,7 @@ class PortfolioService
             'caption' => $settings['show_captions'] && $caption !== '' ? $caption : null,
             'sensitive' => $sensitive,
             'spoiler_text' => $sensitive ? (self::plain($status['spoiler_text'] ?? '') ?: null) : null,
+            'emojis' => self::emojis($status['emojis'] ?? []),
             'place' => $settings['show_location'] && $place && ! empty($place['name']) ? [
                 'name' => (string) $place['name'],
                 'country' => $place['country'] ?? null,
@@ -825,6 +827,18 @@ class PortfolioService
         $value = trim(preg_replace('/\s+/u', ' ', strip_tags($value)) ?? '');
 
         return $value === '' ? null : mb_substr($value, 0, $limit);
+    }
+
+    /**
+     * @return array<int, array{shortcode: string, url: string}>
+     */
+    protected static function emojis($value): array
+    {
+        return collect(is_array($value) ? $value : [])
+            ->filter(fn ($emoji) => is_array($emoji) && is_string($emoji['shortcode'] ?? null) && is_string($emoji['url'] ?? null))
+            ->map(fn (array $emoji) => ['shortcode' => $emoji['shortcode'], 'url' => $emoji['url']])
+            ->values()
+            ->all();
     }
 
     protected static function plain($value): string

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Landing } from '@/api/instance'
+import EmojiText from '@/components/EmojiText.vue'
 import GuestHeader from '@/components/GuestHeader.vue'
 import LandingActions from '@/components/landing/LandingActions.vue'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
@@ -160,7 +161,7 @@ async function onTabKey(event: KeyboardEvent) {
               <RouterLink :to="{ name: 'profile', params: { username: post.acct } }" class="font-semibold">
                 {{ post.username }}
               </RouterLink>
-              {{ post.caption }}
+              <EmojiText :text="` ${post.caption}`" :emojis="post.captionEmojis" />
             </p>
           </article>
 

@@ -7,6 +7,7 @@ import CommentList from '@/components/CommentList.vue'
 import CommentMedia from '@/components/CommentMedia.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import IconButton from '@/components/IconButton.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMenu from '@/components/PostMenu.vue'
@@ -123,7 +124,9 @@ async function copyLink() {
         </span>
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="truncate font-semibold">{{ original.account.acct }}</span>
-          <span v-if="originalText" class="truncate text-mute">{{ originalText }}</span>
+          <span v-if="originalText" class="truncate text-mute">
+            <EmojiText :text="originalText" :emojis="original.emojis" />
+          </span>
         </span>
         <span class="text-mute"><AppIcon name="chevron-forward" :size="16" /></span>
       </PostLink>

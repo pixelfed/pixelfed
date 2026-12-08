@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import RichText from '@/components/RichText.vue'
@@ -80,10 +81,18 @@ function heading(index: number): string {
 
           <p v-if="version.sensitive" class="flex items-center gap-1.5 text-small text-mute">
             <AppIcon name="eye-off-outline" :size="16" />
-            <span class="min-w-0">{{ version.spoiler_text || 'Marked sensitive' }}</span>
+            <span class="min-w-0">
+              <EmojiText v-if="version.spoiler_text" :text="version.spoiler_text" :emojis="version.emojis" />
+              <template v-else>Marked sensitive</template>
+            </span>
           </p>
 
-          <RichText v-if="version.content" :html="version.content" class="leading-[1.45] break-words" />
+          <RichText
+            v-if="version.content"
+            :html="version.content"
+            :emojis="version.emojis"
+            class="leading-[1.45] break-words"
+          />
           <p v-else class="text-mute">No caption</p>
         </li>
       </ol>

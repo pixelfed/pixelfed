@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import { useLandingCreatorSearch } from '@/composables/useAdminServer'
@@ -130,7 +131,9 @@ function onDrop(index: number) {
           <li v-for="row in results" :key="row.id" class="flex items-center gap-3 rounded-[10px] px-2.5 py-2">
             <Avatar :src="row.avatar" :name="row.username" :size="32" />
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate text-[14px] font-semibold">{{ row.display_name }}</span>
+              <span class="truncate text-[14px] font-semibold">
+                <EmojiText :text="row.display_name" :emojis="row.emojis" />
+              </span>
               <span class="truncate text-caption text-mute">@{{ row.username }}</span>
             </span>
             <button
@@ -177,7 +180,9 @@ function onDrop(index: number) {
             </button>
             <Avatar :src="row.avatar" :name="row.username" :size="40" />
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate font-semibold">{{ row.display_name }}</span>
+              <span class="truncate font-semibold">
+                <EmojiText :text="row.display_name" :emojis="row.emojis" />
+              </span>
               <span class="truncate text-small text-mute">
                 @{{ row.username }} · {{ formatCount(row.posts) }} posts
               </span>

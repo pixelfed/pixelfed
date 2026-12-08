@@ -15,7 +15,7 @@ import KitPhotoStrip from '@/components/KitPhotoStrip.vue'
 import KitReportModal from '@/components/KitReportModal.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import StarterKitEditor from '@/components/StarterKitEditor.vue'
-import { useDocumentTitle } from '@/composables/useDocumentTitle'
+import { accountName, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { seedFollowState, useFollow } from '@/composables/useFollow'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
@@ -28,7 +28,7 @@ import { getErrorMessage } from '@/lib/http'
 import type { StarterKitMember, StarterKitPreview } from '@/types/pixelfed'
 import { pluralize } from '@/utils/format'
 import { shareLink } from '@/utils/share'
-import { displayName, KIT_DEFAULT_MAX_ITEMS } from '@/utils/starterKits'
+import { KIT_DEFAULT_MAX_ITEMS } from '@/utils/starterKits'
 
 const props = defineProps<{
   id: string
@@ -78,7 +78,7 @@ const profile = computed(() => ({
   params: { username: owner.value?.acct ?? '' },
   query: { tab: 'kits' },
 }))
-const ownerName = computed(() => (owner.value ? displayName(owner.value) : ''))
+const ownerName = computed(() => (owner.value ? accountName(owner.value) || owner.value.username : ''))
 const faces = computed(() =>
   accepted.value.map((member) => ({ id: member.account.id, avatar: member.account.avatar, acct: member.account.acct })),
 )

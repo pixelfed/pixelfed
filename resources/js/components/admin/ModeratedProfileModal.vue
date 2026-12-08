@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -123,7 +124,10 @@ function removeRules() {
         <div v-if="profile" class="flex items-center gap-3">
           <Avatar :src="profile.avatar" :name="profile.acct ?? ''" :size="44" />
           <span class="flex min-w-0 flex-col leading-tight">
-            <span class="truncate font-semibold">{{ profile.name || profile.acct || profile.url }}</span>
+            <span class="truncate font-semibold">
+              <EmojiText v-if="profile.name" :text="profile.name" :emojis="profile.emojis" />
+              <template v-else>{{ profile.acct || profile.url }}</template>
+            </span>
             <span class="truncate text-small text-mute">
               @{{ profile.acct ?? profile.domain }}
               <template v-if="profile.removed">· removed from this server</template>

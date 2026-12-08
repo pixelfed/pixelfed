@@ -11,6 +11,7 @@ import {
 import { usePortfolioNav } from '../../nav'
 import { GAPS } from '../../theme'
 import GalleryNav from '../GalleryNav.vue'
+import PfText from '../PfText.vue'
 import PortfolioFooter from '../PortfolioFooter.vue'
 import PortfolioLinks from '../PortfolioLinks.vue'
 import PostFeed from '../PostFeed.vue'
@@ -43,7 +44,7 @@ const home = { name: 'home' as const }
   <div class="flex min-h-dvh flex-col">
     <header class="mx-auto flex min-h-[72px] w-full max-w-[1280px] flex-wrap items-center justify-between gap-x-4 px-6">
       <a :href="nav.href(home)" class="pf-display py-3 text-[24px] leading-none" @click="nav.go(home, $event)">
-        {{ displayTitle(model) }}
+        <PfText :text="displayTitle(model)" :emojis="model.account.emojis" />
       </a>
       <GalleryNav :model="model" variant="inline" all-label="Work" />
     </header>
@@ -61,10 +62,13 @@ const home = { name: 'home' as const }
       class="mx-auto flex w-full max-w-[1280px] flex-wrap items-end gap-x-16 gap-y-6 px-6 pt-12 pb-14 @3xl:pt-16 @3xl:pb-18"
     >
       <h1 class="pf-display flex-[1_1_420px] text-[clamp(52px,9cqw,104px)] leading-[0.95] wrap-anywhere">
-        {{ gallery ? gallery.title : displayTitle(model) }}
+        <template v-if="gallery">{{ gallery.title }}</template>
+        <PfText v-else :text="displayTitle(model)" :emojis="model.account.emojis" />
       </h1>
       <div class="flex flex-[1_1_360px] flex-col gap-3">
-        <p v-if="intro" class="pf-display text-[22px] leading-[1.3] text-pretty @3xl:text-[26px]">{{ intro }}</p>
+        <p v-if="intro" class="pf-display text-[22px] leading-[1.3] text-pretty @3xl:text-[26px]">
+          <PfText :text="intro" :emojis="model.account.emojis" />
+        </p>
         <a
           v-if="gallery"
           :href="nav.href(home)"

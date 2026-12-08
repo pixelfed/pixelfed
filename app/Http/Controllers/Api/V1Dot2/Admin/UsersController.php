@@ -622,6 +622,7 @@ class UsersController extends AdminApiController
             'profile_id' => $user->profile_id ? (string) $user->profile_id : null,
             'username' => $user->username,
             'display_name' => $account['display_name'] ?? ($user->name ?? ''),
+            'emojis' => $account['emojis'] ?? [],
             'avatar' => $account['avatar'] ?? null,
             'url' => $account['url'] ?? null,
             'posts' => (int) ($profile->status_count ?? 0),
@@ -784,6 +785,7 @@ class UsersController extends AdminApiController
                     'url' => $status['url'],
                     'image' => $status['media'][0]['preview_url'] ?? null,
                     'text' => AdminPresenter::text($status['text'], 80),
+                    'emojis' => $status['emojis'],
                     'sensitive' => $status['sensitive'],
                     'held' => in_array((int) $id, $heldIds, true),
                 ];

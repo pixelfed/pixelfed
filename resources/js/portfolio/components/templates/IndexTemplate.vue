@@ -11,6 +11,7 @@ import {
 } from '../../model'
 import { usePortfolioNav } from '../../nav'
 import GalleryNav from '../GalleryNav.vue'
+import PfText from '../PfText.vue'
 import PortfolioLinks from '../PortfolioLinks.vue'
 import PostFeed from '../PostFeed.vue'
 
@@ -43,11 +44,15 @@ const label = 'pf-mono pb-1.5 text-[11px] tracking-[0.06em] text-(--pf-mute) upp
           class="mb-1 size-12 rounded-full bg-(--pf-tile) object-cover"
         />
         <a :href="nav.href(home)" class="self-start" @click="nav.go(home, $event)">
-          <h1 class="pf-display text-[28px] leading-[1.1] wrap-anywhere">{{ displayTitle(model) }}</h1>
+          <h1 class="pf-display text-[28px] leading-[1.1] wrap-anywhere">
+            <PfText :text="displayTitle(model)" :emojis="model.account.emojis" />
+          </h1>
         </a>
-        <p v-if="displayTagline(model)" class="text-[15px] leading-[1.5] text-pretty">{{ displayTagline(model) }}</p>
+        <p v-if="displayTagline(model)" class="text-[15px] leading-[1.5] text-pretty">
+          <PfText :text="displayTagline(model)" :emojis="model.account.emojis" />
+        </p>
         <p v-if="displayBio(model)" class="text-[14px] leading-[1.5] text-pretty text-(--pf-mute)">
-          {{ displayBio(model) }}
+          <PfText :text="displayBio(model)" :emojis="model.account.emojis" />
         </p>
       </div>
 

@@ -7,6 +7,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
@@ -403,7 +404,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             v-else
             class="m-0 min-h-[120px] rounded-[18px] bg-surface px-[18px] py-4 text-[18px] leading-[1.35] break-words"
           >
-            {{ item.text || 'No text' }}
+            <EmojiText v-if="item.text" :text="item.text" :emojis="item.status?.emojis" />
+            <template v-else>No text</template>
           </p>
           <div class="flex items-center gap-2.5 px-1">
             <Avatar :src="item.account?.avatar ?? null" :name="item.account?.acct ?? 'Deleted account'" :size="28" />
@@ -422,7 +424,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             </span>
           </div>
           <p v-if="item.status?.media.length && item.text" class="m-0 line-clamp-3 px-1 text-body text-ink-soft">
-            {{ item.text }}
+            <EmojiText :text="item.text" :emojis="item.status?.emojis" />
           </p>
           <p v-if="item.gone" class="m-0 px-1 text-small text-mute">The post was deleted after it was held.</p>
           <ul v-if="item.signals.length" aria-label="Why it was held" class="m-0 flex list-none flex-wrap gap-1 px-1">

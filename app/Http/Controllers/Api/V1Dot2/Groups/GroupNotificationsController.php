@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Groups;
 
+use App\Models\CustomEmoji;
 use App\Models\GroupMember;
 use App\Models\GroupNotificationMute;
 use App\Models\GroupPost;
@@ -149,6 +150,7 @@ class GroupNotificationsController extends GroupsApiController
                     'post_id' => (string) $post->id,
                     'group' => GroupApiService::groupSummary($group),
                     'excerpt' => $plain ? Str::limit(preg_replace('/\s+/', ' ', $plain), 120) : null,
+                    'emojis' => $plain ? CustomEmoji::scan($plain, false, CustomEmoji::domainFor($post->profile_id)) : [],
                     'created_at' => $mute->created_at?->toAtomString(),
                 ];
             })

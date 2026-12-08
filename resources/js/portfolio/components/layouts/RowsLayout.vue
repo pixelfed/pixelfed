@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { mediaAspect } from '../../theme'
 import type { PortfolioPost } from '../../types'
 import { useElementWidth } from '../../useElementWidth'
+import PfText from '../PfText.vue'
 import PhotoTile from '../PhotoTile.vue'
 
 const props = withDefaults(
@@ -69,7 +70,7 @@ const rows = computed(() => {
           <PhotoTile :post="item.post" :gallery="gallery" :rounded="rounded" />
         </div>
         <figcaption v-if="captions && item.post.caption" class="line-clamp-2 text-[13px] text-(--pf-mute)">
-          {{ item.post.caption }}
+          <PfText :text="item.post.caption" :emojis="item.post.emojis" />
         </figcaption>
       </figure>
     </div>

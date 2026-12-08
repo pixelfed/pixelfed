@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
 import {
   useAdminMessage,
@@ -212,7 +213,9 @@ function toggleResolved() {
               </span>
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span class="flex items-baseline gap-2">
-                  <span class="min-w-0 flex-1 truncate font-semibold">{{ senderName(message) }}</span>
+                  <span class="min-w-0 flex-1 truncate font-semibold">
+                    <EmojiText :text="senderName(message)" :emojis="message.account?.emojis" />
+                  </span>
                   <span class="shrink-0 text-caption text-mute">{{ timeAgo(message.created_at, 'short') }}</span>
                 </span>
                 <span class="truncate text-body font-semibold">{{ subject(message) }}</span>
@@ -269,7 +272,9 @@ function toggleResolved() {
               :size="44"
             />
             <span class="flex min-w-0 flex-1 flex-col leading-[1.3]">
-              <span class="truncate font-semibold">{{ senderName(selected) }}</span>
+              <span class="truncate font-semibold">
+                <EmojiText :text="senderName(selected)" :emojis="selected.account?.emojis" />
+              </span>
               <span class="truncate text-body text-mute">
                 {{ [selected.account ? `@${selected.account.acct}` : '', selected.email].filter(Boolean).join(' · ') }}
               </span>

@@ -3,7 +3,8 @@ import { computed, ref, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import PfRoot from '../components/PfRoot.vue'
 import PortfolioPostView from '../components/PortfolioPostView.vue'
-import { displayTitle, type PortfolioViewModel } from '../model'
+import { plainText } from '../emoji'
+import { plainTitle, type PortfolioViewModel } from '../model'
 import { cachedDetail, feedState, loadDetail, loadMore, store } from '../store'
 import MissingPage from './MissingPage.vue'
 
@@ -47,8 +48,9 @@ watch(
 )
 
 watchEffect(() => {
-  const caption = detail.value?.post.caption?.split('\n')[0]
-  const name = displayTitle(model.value)
+  const post = detail.value?.post
+  const caption = post?.caption ? plainText(post.caption, post.emojis).split('\n')[0] : ''
+  const name = plainTitle(model.value)
   document.title = `${caption ? caption.slice(0, 70) : 'Photo'} | ${name}`
 })
 </script>

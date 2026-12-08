@@ -29,7 +29,9 @@ const copy = computed(() => deleteCopy(props.message, props.participants))
 const kind = computed(() => storyContext(props.message)?.kind ?? null)
 const sender = computed(() => props.participants.find((account) => account.id === props.message.sender_id) ?? null)
 const noun = computed(() => (kind.value === 'reply' ? 'reply' : kind.value === 'reaction' ? 'reaction' : 'message'))
-const excerpt = computed(() => (sender.value ? { account: sender.value, text: messagePreview(props.message) } : null))
+const excerpt = computed(() =>
+  sender.value ? { account: sender.value, text: messagePreview(props.message), emojis: props.message.emojis } : null,
+)
 const title = computed(() => {
   if (!props.message.is_author) {
     return sender.value ? `Message from ${sender.value.username}` : 'Message'

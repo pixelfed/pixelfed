@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupEditedLabel from '@/components/groups/GroupEditedLabel.vue'
 import GroupFeedComments from '@/components/groups/GroupFeedComments.vue'
@@ -162,8 +163,10 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
       :class="detail ? 'text-[24px]' : 'text-[20px]'"
       data-group-post-title
     >
-      <RouterLink v-if="!detail" :to="postRoute" class="hover:underline">{{ post.title }}</RouterLink>
-      <template v-else>{{ post.title }}</template>
+      <RouterLink v-if="!detail" :to="postRoute" class="hover:underline">
+        <EmojiText :text="post.title" :emojis="post.emojis" />
+      </RouterLink>
+      <EmojiText v-else :text="post.title" :emojis="post.emojis" />
     </component>
 
     <RichText
@@ -186,7 +189,8 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
       <AppIcon name="eye-off-outline" :size="26" class="text-ink-soft" />
       <span class="font-semibold">Sensitive content</span>
       <span class="max-w-[300px] text-small text-pretty text-mute">
-        {{ post.spoiler_text || 'The group moderators marked this post as sensitive.' }}
+        <EmojiText v-if="post.spoiler_text" :text="post.spoiler_text" :emojis="post.emojis" />
+        <template v-else>The group moderators marked this post as sensitive.</template>
       </span>
       <button
         type="button"

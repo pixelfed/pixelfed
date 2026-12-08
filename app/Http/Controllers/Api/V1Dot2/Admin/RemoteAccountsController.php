@@ -264,6 +264,7 @@ class RemoteAccountsController extends AdminApiController
             'id' => (string) $profile->id,
             'acct' => ltrim((string) $profile->username, '@'),
             'display_name' => (string) ($profile->name ?? ''),
+            'emojis' => $account['emojis'] ?? [],
             'avatar' => $account['avatar'] ?? null,
             'domain' => (string) $profile->domain,
             'url' => $profile->remote_url ?: ($account['url'] ?? null),
@@ -368,6 +369,7 @@ class RemoteAccountsController extends AdminApiController
                     'url' => $status['url'],
                     'image' => $status['media'][0]['preview_url'] ?? null,
                     'text' => AdminPresenter::text($status['text'], 80),
+                    'emojis' => $status['emojis'],
                     'sensitive' => $status['sensitive'],
                     'held' => false,
                 ];

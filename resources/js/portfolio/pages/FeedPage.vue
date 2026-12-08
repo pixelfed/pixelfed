@@ -2,7 +2,7 @@
 import { computed, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PortfolioView from '../components/PortfolioView.vue'
-import { activeGallery, displayTitle, type PortfolioViewModel } from '../model'
+import { activeGallery, plainTitle, type PortfolioViewModel } from '../model'
 import { feedState, loadMore, store } from '../store'
 import MissingPage from './MissingPage.vue'
 
@@ -42,7 +42,7 @@ watch(
 
 watchEffect(() => {
   const gallery = activeGallery(model.value)
-  const name = displayTitle(model.value)
+  const name = plainTitle(model.value)
   document.title = gallery ? `${gallery.title} | ${name}` : name
 })
 

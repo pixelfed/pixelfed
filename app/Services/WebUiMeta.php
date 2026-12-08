@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CustomEmoji;
 use App\Models\Group;
 use App\Models\Hashtag;
 use App\Models\Newsroom;
@@ -110,7 +111,7 @@ class WebUiMeta
     public static function profileTitle(array $account): string
     {
         $handle = '@'.($account['username'] ?? '');
-        $name = self::text($account['display_name'] ?? null);
+        $name = CustomEmoji::strip(self::text($account['display_name'] ?? null), $account['emojis'] ?? []);
 
         return $name !== '' ? $name.' ('.$handle.')' : $handle;
     }
@@ -169,8 +170,8 @@ class WebUiMeta
     public static function postTitle(array $status): string
     {
         $account = is_array($status['account'] ?? null) ? $status['account'] : [];
-        $name = self::text($account['display_name'] ?? null) ?: '@'.($account['username'] ?? '');
-        $caption = self::text($status['content_text'] ?? null);
+        $name = CustomEmoji::strip(self::text($account['display_name'] ?? null), $account['emojis'] ?? []) ?: '@'.($account['username'] ?? '');
+        $caption = CustomEmoji::strip(self::text($status['content_text'] ?? null), $status['emojis'] ?? []);
 
         return $caption !== '' ? $name.': "'.Str::limit($caption, 40, '…').'"' : 'Post by '.$name;
     }
@@ -183,7 +184,7 @@ class WebUiMeta
         $account = $status['account'];
         $media = is_array($status['media_attachments'] ?? null) ? $status['media_attachments'] : [];
         $first = $media[0] ?? null;
-        $caption = self::text($status['content_text'] ?? null);
+        $caption = CustomEmoji::strip(self::text($status['content_text'] ?? null), $status['emojis'] ?? []);
         $sensitive = (bool) ($status['sensitive'] ?? false);
         $type = (string) ($status['pf_type'] ?? '');
         $image = null;
@@ -274,7 +275,7 @@ class WebUiMeta
     {
         $title = self::text($collection['title'] ?? null) ?: 'Collection';
         $owner = is_array($collection['account'] ?? null) ? $collection['account'] : null;
-        $by = $owner ? ' by '.(self::text($owner['display_name'] ?? null) ?: '@'.($owner['username'] ?? '')) : '';
+        $by = $owner ? ' by '.(CustomEmoji::strip(self::text($owner['display_name'] ?? null), $owner['emojis'] ?? []) ?: '@'.($owner['username'] ?? '')) : '';
         $sensitive = (bool) ($collection['sensitive'] ?? false);
         $thumbnail = is_array($collection['thumbnail'] ?? null) ? $collection['thumbnail'] : [];
         $image = ($thumbnail['type'] ?? null) === 'image' ? ($thumbnail['url'] ?? null) : ($thumbnail['preview_url'] ?? null);
@@ -307,7 +308,7 @@ class WebUiMeta
     public static function starterKit(StarterKit $kit): PageMeta
     {
         $owner = $kit->profile;
-        $by = $owner ? ' by '.(self::text($owner->name) ?: ($owner->domain ? '@'.ltrim((string) $owner->username, '@') : '@'.$owner->username)) : '';
+        $by = $owner ? ' by '.(CustomEmoji::strip(self::text($owner->name), CustomEmoji::forProfile($owner)) ?: ($owner->domain ? '@'.ltrim((string) $owner->username, '@') : '@'.$owner->username)) : '';
         $title = self::text($kit->name) ?: 'Starter kit';
         $federates = StarterKitFederationService::enabled();
         $remote = $kit->isRemote();

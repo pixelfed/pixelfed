@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { PortfolioPost } from '../types'
+import PfText from './PfText.vue'
 import PhotoTile from './PhotoTile.vue'
 
 const props = withDefaults(
@@ -27,9 +28,11 @@ const label = computed(() => String(props.number).padStart(2, '0'))
   <figure v-else class="m-0 flex min-w-0 flex-col gap-2.5">
     <PhotoTile :post="post" :gallery="gallery" :aspect="aspect" :rounded="rounded" />
     <figcaption v-if="caption === 'index'" class="pf-mono flex justify-between gap-3 text-[12px] text-(--pf-mute)">
-      <span class="min-w-0 truncate text-(--pf-ink)">{{ text }}</span>
+      <span class="min-w-0 truncate text-(--pf-ink)"><PfText :text="text" :emojis="post.emojis" /></span>
       <span class="shrink-0">{{ label }}</span>
     </figcaption>
-    <figcaption v-else-if="text" class="line-clamp-2 text-[13px] text-(--pf-mute)">{{ text }}</figcaption>
+    <figcaption v-else-if="text" class="line-clamp-2 text-[13px] text-(--pf-mute)">
+      <PfText :text="text" :emojis="post.emojis" />
+    </figcaption>
   </figure>
 </template>

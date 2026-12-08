@@ -166,6 +166,7 @@ class DirectMessagePayloadService
             'isAuthor' => $isAuthor,
             'type' => $message->type,
             'text' => $message->body,
+            'emojis' => CustomEmoji::scan($message->body, false, CustomEmoji::domainFor($message->profile_id)),
             'media' => $media[0]['url'] ?? null,
             'carousel' => $media,
             'created_at' => $message->created_at->format('c'),

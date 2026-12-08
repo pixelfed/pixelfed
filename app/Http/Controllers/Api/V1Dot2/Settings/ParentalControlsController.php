@@ -240,6 +240,7 @@ class ParentalControlsController extends BaseSettingsController
                     'username' => $data['username'],
                     'acct' => $data['acct'],
                     'display_name' => $data['display_name'] ?? '',
+                    'emojis' => $data['emojis'] ?? [],
                     'avatar' => $data['avatar'] ?? null,
                     'url' => $data['url'] ?? null,
                 ];

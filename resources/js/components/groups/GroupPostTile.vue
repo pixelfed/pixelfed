@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import type { GroupPost } from '@/types/groups'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
@@ -63,14 +64,14 @@ const label = computed(() =>
           :class="textOnly ? 'line-clamp-4 text-[20px]' : 'line-clamp-3 text-[17px]'"
           data-group-feed-headline
         >
-          {{ preview.headline }}
+          <EmojiText :text="preview.headline" :emojis="post.emojis" />
         </span>
         <span
           v-if="preview.excerpt"
           class="text-[14px] leading-[1.45] break-words"
           :class="textOnly ? 'line-clamp-6 text-[15px] text-ink' : 'line-clamp-2 text-ink-soft'"
         >
-          {{ preview.excerpt }}
+          <EmojiText :text="preview.excerpt" :emojis="post.emojis" />
         </span>
         <span class="flex items-center gap-4 text-small font-semibold text-ink-soft" aria-hidden="true">
           <span class="inline-flex items-center gap-1" :class="post.favourited ? 'text-like' : ''">

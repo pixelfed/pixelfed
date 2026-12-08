@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import GifLoop from '@/components/GifLoop.vue'
 import PostLink from '@/components/PostLink.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
@@ -45,6 +46,7 @@ const rows = computed(() =>
         media,
         aspect,
         text,
+        emojis: status.emojis,
         warning: contentWarning(status),
         hidden: !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
         cover: media && status.sensitive ? blurhashUrl(media.blurhash, aspect) : null,
@@ -101,7 +103,10 @@ const rows = computed(() =>
             :class="row.cover ? 'bg-black/25 text-white' : 'text-mute'"
           >
             <AppIcon name="eye-off-outline" :size="26" />
-            <span class="text-small font-semibold">{{ row.warning || 'Sensitive content' }}</span>
+            <span class="text-small font-semibold">
+              <EmojiText v-if="row.warning" :text="row.warning" :emojis="row.emojis" />
+              <template v-else>Sensitive content</template>
+            </span>
           </span>
         </template>
         <span v-if="row.album || row.video" class="absolute top-3 right-3 text-white drop-shadow">
@@ -114,10 +119,12 @@ const rows = computed(() =>
         :siblings="statuses"
         class="block rounded-2xl bg-tile px-5 py-4 text-body-lg text-pretty"
       >
-        <span class="line-clamp-6 whitespace-pre-line">{{ row.warning || row.text }}</span>
+        <span class="line-clamp-6 whitespace-pre-line">
+          <EmojiText :text="row.warning || row.text" :emojis="row.emojis" />
+        </span>
       </PostLink>
       <p v-if="row.media && row.text && !row.hidden" class="line-clamp-3 text-pretty whitespace-pre-line">
-        {{ row.text }}
+        <EmojiText :text="row.text" :emojis="row.emojis" />
       </p>
       <p class="flex gap-2 text-caption tracking-[0.02em] text-mute uppercase">
         <span>{{ row.date }}</span>

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Landing } from '@/api/instance'
 import AppIcon from '@/components/AppIcon.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import GuestHeader from '@/components/GuestHeader.vue'
 import LandingActions from '@/components/landing/LandingActions.vue'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
@@ -73,8 +74,12 @@ const cards = computed(() =>
                 <AppIcon name="sparkles-outline" :size="13" />
                 Featured Creator
               </span>
-              <span class="truncate text-[16px] font-semibold">{{ star.name }}</span>
-              <span v-if="star.bio" class="truncate text-[13px] text-white/85 max-sm:hidden">{{ star.bio }}</span>
+              <span class="truncate text-[16px] font-semibold">
+                <EmojiText :text="star.name" :emojis="star.emojis" />
+              </span>
+              <span v-if="star.bio" class="truncate text-[13px] text-white/85 max-sm:hidden">
+                <EmojiText :text="star.bio" :emojis="star.emojis" />
+              </span>
             </span>
           </span>
           <span
@@ -131,12 +136,14 @@ const cards = computed(() =>
                   class="size-10 shrink-0 rounded-full bg-bg object-cover"
                 />
                 <span class="flex min-w-0 flex-col">
-                  <span class="truncate text-[15px] font-semibold">{{ creator.name }}</span>
+                  <span class="truncate text-[15px] font-semibold">
+                    <EmojiText :text="creator.name" :emojis="creator.emojis" />
+                  </span>
                   <span class="truncate text-small text-mute">@{{ creator.acct }}</span>
                 </span>
               </span>
               <span v-if="creator.bio" class="line-clamp-2 text-[14px] leading-[1.4] text-ink-soft">
-                {{ creator.bio }}
+                <EmojiText :text="creator.bio" :emojis="creator.emojis" />
               </span>
               <span class="mt-auto grid grid-cols-3 gap-1.5">
                 <img

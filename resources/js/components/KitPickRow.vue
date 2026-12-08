@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import type { Account } from '@/types/pixelfed'
 import { displayName } from '@/utils/starterKits'
 
@@ -38,7 +39,7 @@ const name = computed(() => displayName(props.account))
     <Avatar :src="account.avatar" :name="account.acct" :size="40" />
     <span class="flex min-w-0 flex-1 flex-col">
       <span class="truncate font-semibold">
-        <bdi>{{ name }}</bdi>
+        <bdi><EmojiText :text="name" :emojis="account.emojis" /></bdi>
       </span>
       <span class="truncate text-caption text-mute">{{ sub || `@${account.acct}` }}</span>
     </span>

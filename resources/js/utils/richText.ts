@@ -572,6 +572,17 @@ export function emojiMap(emojis: RichEmojiRef[] | null | undefined): Map<string,
   return map
 }
 
+export function stripEmoji(text: string, emojis: RichEmojiRef[] | null | undefined): string {
+  const map = emojiMap(emojis)
+  if (map.size === 0 || !text.includes(':')) {
+    return text
+  }
+  return text
+    .replace(EMOJI_PATTERN, (match: string, lead: string, code: string) => (map.has(code) ? lead : match))
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+}
+
 export function splitEmoji(text: string, map: Map<string, string>): (RichText | RichEmoji)[] {
   const out: (RichText | RichEmoji)[] = []
   let cursor = 0

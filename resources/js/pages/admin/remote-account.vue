@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import FormField from '@/components/FormField.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
@@ -182,6 +183,7 @@ function ruleRecord(): ModeratedProfile | null {
     domain: d.domain,
     acct: d.acct,
     name: d.display_name,
+    emojis: d.emojis,
     avatar: d.avatar,
     profile_id: d.id,
     removed: false,
@@ -290,7 +292,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <h1
             class="font-display text-[40px] leading-none font-extrabold tracking-[-0.05em] break-words sm:text-[56px]"
           >
-            {{ data.display_name || data.acct }}
+            <EmojiText v-if="data.display_name" :text="data.display_name" :emojis="data.emojis" />
+            <template v-else>{{ data.acct }}</template>
           </h1>
           <p class="text-body-lg break-all text-ink-soft">@{{ data.acct }}</p>
           <div v-if="chips.length" class="flex flex-wrap gap-1.5">
@@ -358,7 +361,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-6 md:col-span-2 xl:row-span-2"
         >
           <h2 id="ra-about" class="mb-2 text-title">About</h2>
-          <p v-if="data.bio" class="m-0 mb-2 text-body break-words whitespace-pre-line">{{ data.bio }}</p>
+          <p v-if="data.bio" class="m-0 mb-2 text-body break-words whitespace-pre-line">
+            <EmojiText :text="data.bio" :emojis="data.emojis" />
+          </p>
           <dl class="m-0">
             <div
               v-for="fact in facts"
@@ -411,7 +416,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 class="absolute inset-0 size-full object-cover"
                 :class="post.sensitive ? 'blur-md' : ''"
               />
-              <span v-else class="line-clamp-4 text-caption text-ink-soft">{{ post.text }}</span>
+              <span v-else class="line-clamp-4 text-caption text-ink-soft">
+                <EmojiText :text="post.text" :emojis="post.emojis" />
+              </span>
             </a>
           </div>
           <p v-else class="text-body text-mute">None of their posts are stored here.</p>

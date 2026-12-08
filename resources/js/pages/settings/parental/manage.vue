@@ -6,6 +6,7 @@ import { keys } from '@/api/keys'
 import { cancelChildInvite, stopManagingChild, updateChildPermissions } from '@/api/settings'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import ChildPermissionsEditor from '@/components/Settings/ChildPermissionsEditor.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SettingsLinkRow from '@/components/Settings/SettingsLinkRow.vue'
@@ -137,7 +138,12 @@ function passwordError(error: unknown): string {
         </span>
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="truncate font-display text-title-sm">
-            {{ child.account?.display_name || childTitle(child) }}
+            <EmojiText
+              v-if="child.account?.display_name"
+              :text="child.account.display_name"
+              :emojis="child.account.emojis"
+            />
+            <template v-else>{{ childTitle(child) }}</template>
           </span>
           <span v-if="child.account" class="truncate text-small text-mute">@{{ child.account.acct }}</span>
           <span class="text-caption font-semibold">{{ childStatus(child) }}</span>

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import RichText from '@/components/RichText.vue'
@@ -94,16 +95,21 @@ function described(version: GroupRevision): number {
 
           <p v-if="warning(version)" class="flex items-center gap-1.5 text-small text-mute">
             <AppIcon name="warning-outline" :size="16" />
-            <span class="min-w-0">{{ warning(version) }}</span>
+            <span class="min-w-0"><EmojiText :text="warning(version)" :emojis="version.emojis" /></span>
           </p>
 
           <p
             v-if="version.title"
             class="font-display text-[17px] leading-[1.25] font-bold tracking-[-0.02em] break-words"
           >
-            {{ version.title }}
+            <EmojiText :text="version.title" :emojis="version.emojis" />
           </p>
-          <RichText v-if="version.content_text" :text="version.content_text" class="leading-[1.45] break-words" />
+          <RichText
+            v-if="version.content_text"
+            :text="version.content_text"
+            :emojis="version.emojis"
+            class="leading-[1.45] break-words"
+          />
           <p v-else-if="!version.title" class="text-mute">No text</p>
 
           <p v-if="version.media.length" class="flex items-center gap-1.5 text-small text-mute">

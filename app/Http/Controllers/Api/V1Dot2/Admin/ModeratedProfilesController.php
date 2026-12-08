@@ -342,6 +342,7 @@ class ModeratedProfilesController extends AdminApiController
             'domain' => $domain ?: null,
             'acct' => $acct,
             'name' => $profile?->name ?: null,
+            'emojis' => is_array($account) ? ($account['emojis'] ?? []) : [],
             'avatar' => is_array($account) ? ($account['avatar'] ?? null) : null,
             'profile_id' => $profile && $profile->status !== 'delete' ? (string) $profile->id : null,
             'removed' => ! $profile || $profile->status === 'delete' || $profile->trashed(),

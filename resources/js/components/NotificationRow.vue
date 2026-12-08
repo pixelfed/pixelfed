@@ -4,10 +4,12 @@ import type { RouteLocationRaw } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import AvatarPair from '@/components/AvatarPair.vue'
 import CollectionNotificationActions from '@/components/CollectionNotificationActions.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import PostLink from '@/components/PostLink.vue'
 import StarterKitNotificationActions from '@/components/StarterKitNotificationActions.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
+import type { CustomEmoji } from '@/types/pixelfed'
 import { formatCount, timeAgo } from '@/utils/format'
 import { isVideo } from '@/utils/media'
 import type { NotificationEntry } from '@/utils/notifications'
@@ -115,6 +117,7 @@ interface Part {
   text: string
   to?: RouteLocationRaw
   isolate?: boolean
+  emojis?: CustomEmoji[]
 }
 
 const parts = computed<Part[]>(() => {
@@ -129,7 +132,7 @@ const parts = computed<Part[]>(() => {
     out.push({ text: ` and ${formatCount(others.value)} ${others.value === 1 ? 'other' : 'others'}` })
   }
 
-  out.push({ text: ` ${message.value} ` })
+  out.push({ text: ` ${message.value} `, emojis: props.entry.status?.emojis })
 
   const collection = props.entry.type === 'collection' ? props.entry.collection : undefined
 
@@ -211,7 +214,7 @@ const parts = computed<Part[]>(() => {
           <bdi v-if="part.isolate">{{ part.text }}</bdi>
           <template v-else>{{ part.text }}</template>
         </RouterLink>
-        <template v-else>{{ part.text }}</template>
+        <EmojiText v-else :text="part.text" :emojis="part.emojis" />
       </template>
       <span class="whitespace-nowrap text-mute">{{ timeAgo(entry.createdAt, 'short') }}</span>
     </p>

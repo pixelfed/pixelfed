@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import KitPhotoStrip from '@/components/KitPhotoStrip.vue'
 import type { StarterKitMember } from '@/types/pixelfed'
@@ -41,7 +42,7 @@ const waiting = computed(() => {
       </RouterLink>
       <span class="flex min-w-0 flex-1 flex-col">
         <RouterLink :to="to" class="truncate font-semibold">
-          <bdi>{{ name }}</bdi>
+          <bdi><EmojiText :text="name" :emojis="member.account.emojis" /></bdi>
         </RouterLink>
         <span class="truncate text-caption text-mute">@{{ member.account.acct }}</span>
       </span>
@@ -65,6 +66,8 @@ const waiting = computed(() => {
       />
     </RouterLink>
     <p v-if="pending" class="text-small text-pretty text-mute">{{ waiting }}</p>
-    <p v-else-if="note" class="line-clamp-2 text-small text-pretty wrap-anywhere text-ink-soft">{{ note }}</p>
+    <p v-else-if="note" class="line-clamp-2 text-small text-pretty wrap-anywhere text-ink-soft">
+      <EmojiText :text="note" :emojis="member.account.emojis" />
+    </p>
   </div>
 </template>

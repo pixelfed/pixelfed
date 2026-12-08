@@ -1,3 +1,5 @@
+import type { CustomEmoji } from '@/types/pixelfed'
+
 export interface MastodonAuthConfig {
   default_only: boolean
   custom_only: boolean
@@ -14,6 +16,7 @@ export interface MastodonProfile {
   username: string
   acct: string
   display_name: string
+  emojis?: CustomEmoji[]
   note: string
   avatar: string
   url: string
@@ -26,6 +29,7 @@ export interface MastodonFollowing {
   username: string
   acct: string
   display_name?: string
+  emojis?: CustomEmoji[]
   avatar?: string
   url: string
 }

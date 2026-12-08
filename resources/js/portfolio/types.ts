@@ -46,10 +46,16 @@ export interface PortfolioSettings extends PortfolioDisplaySettings {
   galleries: string[]
 }
 
+export interface PortfolioEmoji {
+  shortcode: string
+  url: string
+}
+
 export interface PortfolioAccount {
   id: string
   username: string
   display_name: string
+  emojis?: PortfolioEmoji[]
   avatar: string | null
   bio: string | null
   website: string | null
@@ -75,6 +81,7 @@ export interface PortfolioPost {
   caption: string | null
   sensitive: boolean
   spoiler_text: string | null
+  emojis?: PortfolioEmoji[]
   place: { name: string; country: string | null } | null
   license: { title: string; url: string | null } | null
   media: PortfolioMedia[]

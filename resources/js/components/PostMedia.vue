@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import GifPlayer from '@/components/GifPlayer.vue'
 import { useCameraView } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
@@ -356,7 +357,10 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
       <span v-if="cover" aria-hidden="true" class="absolute inset-0 bg-black/35" />
       <AppIcon name="eye-off-outline" :size="28" class="relative" />
       <span class="relative text-label" :class="cover ? 'text-white' : 'text-ink'">Sensitive content</span>
-      <span class="relative max-w-[80%] text-small text-pretty">{{ status.spoiler_text || 'Select to show' }}</span>
+      <span class="relative max-w-[80%] text-small text-pretty">
+        <EmojiText v-if="status.spoiler_text" :text="status.spoiler_text" :emojis="status.emojis" />
+        <template v-else>Select to show</template>
+      </span>
     </button>
 
     <template v-if="count > 1 && !hidden">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import { addAccountUrl, useLinkedAccounts } from '@/composables/useLinkedAccounts'
 import { formatCount } from '@/utils/format'
 
@@ -30,7 +31,10 @@ const { accounts, canAdd, error, switching, switchTo } = useLinkedAccounts()
     >
       <Avatar :src="account.avatar" :name="account.username" :size="36" />
       <span class="flex min-w-0 flex-1 flex-col leading-tight">
-        <span class="truncate text-[14px] font-semibold">{{ account.display_name || account.username }}</span>
+        <span class="truncate text-[14px] font-semibold">
+          <EmojiText v-if="account.display_name" :text="account.display_name" :emojis="account.emojis" />
+          <template v-else>{{ account.username }}</template>
+        </span>
         <span class="truncate text-caption text-mute">@{{ account.username }}</span>
       </span>
       <AppIcon v-if="account.is_active" name="checkmark-outline" :size="20" />

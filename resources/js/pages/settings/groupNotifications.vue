@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import EmojiText from '@/components/EmojiText.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupNotifyMenu from '@/components/groups/GroupNotifyMenu.vue'
 import RadioList from '@/components/Settings/RadioList.vue'
@@ -110,7 +111,10 @@ function setLikeMode(mode: GroupLikeMode | null) {
             :to="groupPostRoute(mute.group.id, mute.post_id)"
             class="flex min-w-0 flex-1 flex-col gap-0.5 hover:underline"
           >
-            <span class="truncate text-[15px]">{{ mute.excerpt ?? 'Post' }}</span>
+            <span class="truncate text-[15px]">
+              <EmojiText v-if="mute.excerpt" :text="mute.excerpt" :emojis="mute.emojis" />
+              <template v-else>Post</template>
+            </span>
             <span class="truncate text-caption text-mute">{{ mute.group.name }}</span>
           </RouterLink>
           <button

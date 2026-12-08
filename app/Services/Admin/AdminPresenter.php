@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin;
 
+use App\Models\CustomEmoji;
 use App\Models\Profile;
 use App\Models\RegistrationBlock;
 use App\Models\User;
@@ -32,6 +33,7 @@ class AdminPresenter
             'acct' => $account['acct'],
             'username' => $account['username'] ?? $account['acct'],
             'display_name' => $account['display_name'] ?? '',
+            'emojis' => $account['emojis'] ?? [],
             'avatar' => $account['avatar'] ?? null,
             'url' => $account['url'] ?? null,
             'local' => (bool) ($account['local'] ?? false),
@@ -64,6 +66,7 @@ class AdminPresenter
             'followers_count' => (int) $profile->followers_count,
             'statuses_count' => (int) $profile->status_count,
             'note_text' => $profile->bio ? strip_tags($profile->bio) : null,
+            'emojis' => CustomEmoji::forProfile($profile),
         ];
     }
 
@@ -130,6 +133,7 @@ class AdminPresenter
             'url' => $status['url'] ?? null,
             'text' => self::text($status['content_text'] ?? strip_tags((string) ($status['content'] ?? '')), 2000),
             'spoiler_text' => $status['spoiler_text'] ?? '',
+            'emojis' => $status['emojis'] ?? [],
             'sensitive' => (bool) ($status['sensitive'] ?? false),
             'visibility' => $status['visibility'] ?? 'public',
             'in_reply_to_id' => $status['in_reply_to_id'] ?? null,

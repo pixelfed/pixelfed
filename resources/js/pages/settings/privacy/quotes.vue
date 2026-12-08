@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/vue-query'
 import { ref } from 'vue'
 import { keys } from '@/api/keys'
 import { fetchQuoteApprovals, revokeQuoteApproval } from '@/api/settings'
+import EmojiText from '@/components/EmojiText.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SettingsList from '@/components/Settings/SettingsList.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
@@ -73,7 +74,9 @@ function confirmPending() {
         />
         <span v-else class="size-14 shrink-0 rounded-lg bg-tile" aria-hidden="true" />
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="truncate text-[15px] font-semibold">{{ caption(item) }}</span>
+          <span class="truncate text-[15px] font-semibold">
+            <EmojiText :text="caption(item)" :emojis="item.status?.emojis" />
+          </span>
           <span class="truncate text-caption text-mute">
             Quoted
             <template v-if="item.account">by {{ item.account.acct }}</template>

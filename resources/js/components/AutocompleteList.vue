@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import type { Autocomplete } from '@/composables/useAutocomplete'
 
 withDefaults(
@@ -43,7 +44,9 @@ withDefaults(
       </span>
       <span class="flex min-w-0 flex-col">
         <span class="truncate font-semibold">{{ item.label }}</span>
-        <span v-if="item.sub" class="truncate text-caption text-mute">{{ item.sub }}</span>
+        <span v-if="item.sub" class="truncate text-caption text-mute">
+          <EmojiText :text="item.sub" :emojis="item.emojis" />
+        </span>
       </span>
     </li>
   </ul>

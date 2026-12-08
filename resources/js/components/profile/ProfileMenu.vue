@@ -10,6 +10,7 @@ import IconButton from '@/components/IconButton.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { accountName } from '@/composables/useDocumentTitle'
 import { useRelationship } from '@/composables/useFollow'
 import { useSession } from '@/composables/useSession'
 import { useTextPosts } from '@/composables/useTextPosts'
@@ -98,7 +99,7 @@ async function copyLink() {
 
 async function share() {
   try {
-    await navigator.share({ title: props.account.display_name || props.account.acct, url: props.account.url })
+    await navigator.share({ title: accountName(props.account) || props.account.acct, url: props.account.url })
   } catch {}
 }
 

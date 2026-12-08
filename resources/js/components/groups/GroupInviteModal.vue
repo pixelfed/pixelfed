@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import { useInviteCandidates, useSendGroupInvites } from '@/composables/useGroupAdmin'
@@ -140,7 +141,7 @@ function submit() {
                 <span class="flex min-w-0 flex-1 flex-col leading-[1.3]">
                   <span class="truncate font-semibold">{{ candidate.account.acct }}</span>
                   <span v-if="candidate.account.display_name" class="truncate text-small text-mute">
-                    {{ candidate.account.display_name }}
+                    <EmojiText :text="candidate.account.display_name" :emojis="candidate.account.emojis" />
                   </span>
                 </span>
                 <span v-if="candidate.status !== 'available'" class="shrink-0 text-small text-mute">

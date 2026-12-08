@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Landing } from '@/api/instance'
 import markUrl from '@/assets/pixelfed-mark.png'
+import EmojiText from '@/components/EmojiText.vue'
 import GuestHeader from '@/components/GuestHeader.vue'
 import LandingActions from '@/components/landing/LandingActions.vue'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
@@ -170,8 +171,12 @@ const backdrop = computed(() => {
               />
             </span>
             <span class="flex min-w-0 flex-col gap-0.5 pt-[22px]">
-              <span class="truncate text-[16px] font-semibold">{{ creator.name }}</span>
-              <span class="truncate text-body text-mute">{{ creator.line }}</span>
+              <span class="truncate text-[16px] font-semibold">
+                <EmojiText :text="creator.name" :emojis="creator.emojis" />
+              </span>
+              <span class="truncate text-body text-mute">
+                <EmojiText :text="creator.line" :emojis="creator.emojis" />
+              </span>
             </span>
           </RouterLink>
         </div>

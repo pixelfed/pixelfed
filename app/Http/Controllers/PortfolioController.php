@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CustomEmoji;
 use App\Services\AccountService;
 use App\Services\PortfolioService;
 use Illuminate\Http\JsonResponse;
@@ -64,14 +65,14 @@ class PortfolioController extends Controller
         abort_unless($settings['rss_enabled'], 404);
 
         $account = PortfolioService::account($resolved['account'], $settings);
-        $name = $settings['title'] ?: $account['display_name'];
+        $name = $settings['title'] ?: (CustomEmoji::strip($account['display_name'], $account['emojis']) ?: $account['username']);
         $portfolioUrl = PortfolioService::url($account['username']);
         $posts = PortfolioService::posts($resolved['portfolio'], array_merge($settings, ['sensitive' => 'hide']), null, null, 20)['data'];
 
         $items = collect($posts)->map(fn (array $post) => [
-            'title' => $post['caption'] ? Str::limit(Str::before($post['caption'], "\n"), 80) : 'Photo by '.$name,
+            'title' => $post['caption'] ? Str::limit(Str::before(CustomEmoji::strip($post['caption'], $post['emojis']), "\n"), 80) : 'Photo by '.$name,
             'link' => $portfolioUrl.'/'.$post['id'],
-            'description' => $post['caption'],
+            'description' => $post['caption'] ? CustomEmoji::strip($post['caption'], $post['emojis']) : null,
             'date' => $post['created_at'] ? Carbon::parse($post['created_at'])->toRssString() : null,
             'media' => $post['media'],
         ])->all();
@@ -171,8 +172,10 @@ class PortfolioController extends Controller
     {
         $settings = $payload['settings'];
         $account = $payload['account'];
-        $name = $settings['title'] ?: $account['display_name'];
+        $name = $settings['title'] ?: (CustomEmoji::strip($account['display_name'], $account['emojis'] ?? []) ?: $account['username']);
         $post = $payload['post']['post'] ?? null;
+        $caption = $post && $post['caption'] ? CustomEmoji::strip($post['caption'], $post['emojis'] ?? []) : null;
+        $bio = $account['bio'] ? CustomEmoji::strip($account['bio'], $account['emojis'] ?? []) : null;
         $galleryId = $payload['feed']['gallery'] ?? $payload['post']['gallery'] ?? null;
         $gallery = $galleryId ? collect($payload['galleries'])->firstWhere('id', $galleryId) : null;
 
@@ -182,7 +185,7 @@ class PortfolioController extends Controller
             && ! $resolved['profile']->unlisted;
 
         if ($post) {
-            $title = ($post['caption'] ? Str::limit(Str::before($post['caption'], "\n"), 70) : 'Photo').' | '.$name;
+            $title = ($caption ? Str::limit(Str::before($caption, "\n"), 70) : 'Photo').' | '.$name;
         } elseif ($gallery) {
             $title = $gallery['title'].' | '.$name;
         } else {
@@ -203,7 +206,7 @@ class PortfolioController extends Controller
             }
         }
 
-        $description = $post['caption'] ?? $gallery['description'] ?? $settings['tagline'] ?? $account['bio'] ?? null;
+        $description = $caption ?? $gallery['description'] ?? $settings['tagline'] ?? $bio;
         $dark = $this->isDark($settings['colors']['background']);
 
         return [

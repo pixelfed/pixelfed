@@ -142,6 +142,7 @@ export interface StatusRevision {
   created_at: string
   account: Account
   media_attachments: MediaAttachment[]
+  emojis?: CustomEmoji[]
 }
 
 export interface Place {

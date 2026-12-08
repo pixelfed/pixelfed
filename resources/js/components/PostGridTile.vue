@@ -41,6 +41,7 @@ const hovered = ref(false)
       :account="tile.account"
       :pinned="tile.pinned"
       :limited="visibility ? visibilityMeta(tile.item.reblog ?? tile.item) : null"
+      :emojis="(tile.item.reblog ?? tile.item).emojis"
     />
     <template v-else-if="!tile.hidden">
       <img

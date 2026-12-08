@@ -56,7 +56,7 @@ class CreateNote extends Fractal\TransformerAbstract
             ];
         })->toArray();
 
-        $emojis = CustomEmoji::scan($status->caption, true) ?? [];
+        $emojis = CustomEmoji::scan(CustomEmoji::statusText($status), true) ?? [];
         $emoji = array_merge($emojis, $mentions);
         $tags = array_merge($emoji, $hashtags);
         $content = $status->caption ? nl2br(Autolink::create()->autolink($status->caption)) : '';

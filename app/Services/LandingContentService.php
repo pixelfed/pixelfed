@@ -244,7 +244,7 @@ class LandingContentService
     }
 
     /**
-     * @return array{id: string, username: string, display_name: string, avatar: string|null, posts: int, problem: string|null}
+     * @return array{id: string, username: string, display_name: string, emojis: array<int, mixed>, avatar: string|null, posts: int, problem: string|null}
      */
     public static function adminRow(Profile $profile): array
     {
@@ -254,6 +254,7 @@ class LandingContentService
             'id' => (string) $profile->id,
             'username' => (string) $profile->username,
             'display_name' => (string) ($profile->name ?: $profile->username),
+            'emojis' => is_array($account) ? ($account['emojis'] ?? []) : [],
             'avatar' => is_array($account) ? ($account['avatar'] ?? null) : null,
             'posts' => (int) $profile->status_count,
             'problem' => self::eligibility($profile),

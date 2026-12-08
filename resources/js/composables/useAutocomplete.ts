@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, type Ref } from 'vue'
 import { suggestAccounts, suggestHashtags } from '@/api/compose'
-import type { Account } from '@/types/pixelfed'
+import type { Account, CustomEmoji } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
 
 export interface Suggestion {
@@ -8,6 +8,7 @@ export interface Suggestion {
   value: string
   label: string
   sub: string
+  emojis?: CustomEmoji[]
   avatar: string | null
   username: string
 }
@@ -70,6 +71,7 @@ export function useAutocomplete(
               value: account.acct,
               label: account.acct,
               sub: account.display_name || '',
+              emojis: account.emojis,
               avatar: account.avatar,
               username: account.username,
             }))

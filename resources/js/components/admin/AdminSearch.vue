@@ -3,8 +3,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import { useAdminSearch, useAdminSession } from '@/composables/useAdmin'
 import { useModalStack } from '@/composables/useModalStack'
+import type { CustomEmoji } from '@/types/pixelfed'
 import { resolveNav, softwareLabel } from '@/utils/admin'
 import type { IconName } from '@/utils/ionicons'
 
@@ -12,6 +14,7 @@ interface Result {
   id: string
   group: string
   label: string
+  emojis?: CustomEmoji[]
   sub?: string
   icon?: IconName
   avatar?: string | null
@@ -74,6 +77,7 @@ const remote = computed<Result[]>(() => {
       id: `account-${account.id}`,
       group: 'People',
       label: account.display_name || account.acct,
+      emojis: account.emojis,
       sub: `@${account.acct}`,
       avatar: account.avatar,
       to: account.user_id
@@ -86,6 +90,7 @@ const remote = computed<Result[]>(() => {
       id: `post-${post.id}`,
       group: 'Posts',
       label: post.text || 'Post without a caption',
+      emojis: post.emojis,
       sub: `@${post.acct}`,
       thumb: post.preview,
       to: { name: 'adminPosts', query: { id: post.id } },
@@ -245,7 +250,9 @@ onBeforeUnmount(() => {
                 <AppIcon :name="result.icon ?? 'document-text-outline'" :size="18" />
               </span>
               <span class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate text-[15px] font-semibold">{{ result.label }}</span>
+                <span class="truncate text-[15px] font-semibold">
+                  <EmojiText :text="result.label" :emojis="result.emojis" />
+                </span>
                 <span v-if="result.sub" class="truncate text-caption text-mute">{{ result.sub }}</span>
               </span>
             </div>

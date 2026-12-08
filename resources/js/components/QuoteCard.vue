@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import PostLink from '@/components/PostLink.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Quote, Status } from '@/types/pixelfed'
@@ -160,7 +161,8 @@ const label = computed(() => (post.value ? `Quoted post by ${post.value.account.
         <span class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center text-white">
           <span class="flex items-center gap-1.5 text-[14px] font-semibold">
             <AppIcon name="eye-off-outline" :size="18" />
-            Content warning: {{ warning }}
+            Content warning:
+            <EmojiText :text="warning" :emojis="post?.emojis" />
           </span>
           <button
             type="button"
@@ -211,7 +213,8 @@ const label = computed(() => (post.value ? `Quoted post by ${post.value.account.
       </span>
       <span v-else-if="hidden" class="flex items-center gap-2 text-[14px] text-mute">
         <AppIcon name="eye-off-outline" :size="16" />
-        Content warning: {{ warning }}
+        Content warning:
+        <EmojiText :text="warning" :emojis="post?.emojis" />
       </span>
       <span v-else-if="!big" class="flex min-w-0 items-center gap-3">
         <img
@@ -222,14 +225,16 @@ const label = computed(() => (post.value ? `Quoted post by ${post.value.account.
           :style="cropStyle(media)"
           loading="lazy"
         />
-        <span v-if="text" class="line-clamp-2 min-w-0 text-[14px] leading-[1.45]">{{ text }}</span>
+        <span v-if="text" class="line-clamp-2 min-w-0 text-[14px] leading-[1.45]">
+          <EmojiText :text="text" :emojis="post?.emojis" />
+        </span>
       </span>
       <span
         v-else-if="!pending && text"
         class="text-[15px] leading-[1.45]"
         :class="media ? 'line-clamp-2' : 'line-clamp-6'"
       >
-        {{ text }}
+        <EmojiText :text="text" :emojis="post?.emojis" />
       </span>
     </component>
 

@@ -1,11 +1,12 @@
 import { getJson, postJson } from '@/lib/http'
-import type { Account } from '@/types/pixelfed'
+import type { Account, CustomEmoji } from '@/types/pixelfed'
 
 export interface LinkedAccount {
   id: string
   username: string
   acct: string
   display_name: string
+  emojis?: CustomEmoji[]
   avatar: string | null
   is_active: boolean
   needs_login: boolean

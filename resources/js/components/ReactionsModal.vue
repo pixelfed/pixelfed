@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import AccountRow from '@/components/AccountRow.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -162,7 +163,9 @@ onBeforeUnmount(() => clearTimeout(timer))
                 <Avatar :src="item.account.avatar" :name="item.account.username" :size="36" />
                 <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span class="truncate font-semibold">{{ item.account.acct }}</span>
-                  <span class="line-clamp-2 text-[14px] leading-[1.4] text-ink-soft">{{ plainText(item) }}</span>
+                  <span class="line-clamp-2 text-[14px] leading-[1.4] text-ink-soft">
+                    <EmojiText :text="plainText(item)" :emojis="item.emojis" />
+                  </span>
                 </span>
                 <img
                   v-if="item.media_attachments?.[0]"

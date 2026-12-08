@@ -1,3 +1,4 @@
+import { plainText } from './emoji'
 import { focusPosition } from './focus'
 import type {
   PortfolioAccount,
@@ -29,6 +30,10 @@ export interface PortfolioLink {
 
 export function displayTitle(model: Pick<PortfolioViewModel, 'account' | 'settings'>): string {
   return model.settings.title || model.account.display_name || model.account.username
+}
+
+export function plainTitle(model: Pick<PortfolioViewModel, 'account' | 'settings'>): string {
+  return plainText(displayTitle(model), model.account.emojis) || model.account.username
 }
 
 export function displayTagline(model: Pick<PortfolioViewModel, 'account' | 'settings'>): string | null {

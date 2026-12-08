@@ -242,6 +242,7 @@ export interface GroupRevision {
   media: { description: string | null }[]
   created_at: string
   account: Account
+  emojis?: CustomEmoji[]
 }
 
 export type GroupNotificationType =
@@ -279,6 +280,7 @@ export interface GroupNotification {
   post_id: string | null
   comment_id: string | null
   excerpt: string | null
+  emojis?: CustomEmoji[]
   role: GroupRole | null
   summary?: { likes: number; posts: number; groups: number } | null
   busy?: { own: boolean; comments: number; likes: number; minutes: number } | null
@@ -346,6 +348,7 @@ export interface GroupNotificationMute {
   post_id: string
   group: GroupSummary
   excerpt: string | null
+  emojis?: CustomEmoji[]
   created_at: string
 }
 

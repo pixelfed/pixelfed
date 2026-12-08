@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -56,7 +57,9 @@ function submit() {
           <Avatar :src="account.avatar" :name="account.username" :size="44" />
           <span class="flex min-w-0 flex-col">
             <span class="truncate font-semibold">{{ account.acct }}</span>
-            <span v-if="account.display_name" class="truncate text-small text-mute">{{ account.display_name }}</span>
+            <span v-if="account.display_name" class="truncate text-small text-mute">
+              <EmojiText :text="account.display_name" :emojis="account.emojis" />
+            </span>
           </span>
         </div>
         <p class="text-body text-pretty text-ink-soft">

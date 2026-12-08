@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { plainText } from '../emoji'
 import { cropSrc, focusPosition } from '../focus'
 import { usePortfolioNav } from '../nav'
 import type { PortfolioPost } from '../types'
@@ -33,7 +34,8 @@ const src = computed(() => {
 const position = computed(() => focusPosition(media.value))
 const target = computed(() => ({ name: 'post' as const, id: props.post.id, gallery: props.gallery }))
 const label = computed(() => {
-  const base = media.value?.description || props.post.caption || (media.value?.type === 'video' ? 'Video' : 'Photo')
+  const caption = props.post.caption ? plainText(props.post.caption, props.post.emojis) : ''
+  const base = media.value?.description || caption || (media.value?.type === 'video' ? 'Video' : 'Photo')
   return props.post.sensitive ? `${base}, sensitive` : base
 })
 const badge = computed(() => {

@@ -6,6 +6,7 @@ import { usePortfolioNav } from '../nav'
 import type { PortfolioPostDetail, PortfolioTarget } from '../types'
 import PfIcon from './PfIcon.vue'
 import PfRoot from './PfRoot.vue'
+import PfText from './PfText.vue'
 import PhotoTile from './PhotoTile.vue'
 import PortfolioFooter from './PortfolioFooter.vue'
 
@@ -117,7 +118,7 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
           @click="nav.go(back, $event)"
         >
           <PfIcon name="chevron-back" :size="18" />
-          <span class="truncate">{{ title }}</span>
+          <span class="truncate"><PfText :text="title" :emojis="model.account.emojis" /></span>
         </a>
         <span v-if="gallery" class="hidden truncate text-[13px] text-(--pf-mute) @xl:block">{{ gallery.title }}</span>
         <div class="flex shrink-0 gap-1">
@@ -172,7 +173,10 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
               class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/35 p-6 text-center text-white"
             >
               <PfIcon name="eye-off" :size="28" />
-              <p class="text-[17px] font-semibold">{{ post.spoiler_text || 'Sensitive content' }}</p>
+              <p class="text-[17px] font-semibold">
+                <PfText v-if="post.spoiler_text" :text="post.spoiler_text" :emojis="post.emojis" />
+                <template v-else>Sensitive content</template>
+              </p>
               <button
                 type="button"
                 class="inline-flex h-11 items-center rounded-full bg-white px-6 text-[15px] font-semibold text-black"
@@ -234,7 +238,7 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
 
         <aside class="flex flex-[1_1_300px] flex-col gap-6 pt-1 @3xl:max-w-[360px]">
           <p v-if="post.caption" class="text-[17px] leading-[1.5] wrap-anywhere whitespace-pre-line">
-            {{ post.caption }}
+            <PfText :text="post.caption" :emojis="post.emojis" />
           </p>
           <dl v-if="details.length" class="m-0 flex flex-col border-t border-(--pf-line)">
             <div
@@ -272,7 +276,11 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
       </main>
 
       <section v-if="more.length" class="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-6 pb-16">
-        <h2 class="pf-display text-[20px] leading-tight">More from {{ gallery?.title ?? title }}</h2>
+        <h2 class="pf-display text-[20px] leading-tight">
+          More from
+          <template v-if="gallery">{{ gallery.title }}</template>
+          <PfText v-else :text="title" :emojis="model.account.emojis" />
+        </h2>
         <div class="grid grid-cols-3 gap-2 @3xl:grid-cols-5">
           <PhotoTile
             v-for="item in more"

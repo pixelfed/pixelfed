@@ -5,6 +5,7 @@ import { keys } from '@/api/keys'
 import { fetchAccountSettings } from '@/api/settings'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import SettingsCard from '@/components/Settings/SettingsCard.vue'
 import SettingsLinkRow from '@/components/Settings/SettingsLinkRow.vue'
 import SettingsSearch from '@/components/Settings/SettingsSearch.vue'
@@ -49,7 +50,10 @@ const lists = [SETTINGS_GROUPS.slice(0, 4), SETTINGS_GROUPS.slice(4)]
       >
         <Avatar :src="user?.avatar" :name="user?.username" :size="52" />
         <span class="flex min-w-0 flex-1 flex-col">
-          <span class="truncate text-[16px] font-semibold">{{ user?.display_name || user?.username }}</span>
+          <span class="truncate text-[16px] font-semibold">
+            <EmojiText v-if="user?.display_name" :text="user.display_name" :emojis="user.emojis" />
+            <template v-else>{{ user?.username }}</template>
+          </span>
           <span class="truncate text-caption text-mute">Edit profile, photo, bio</span>
         </span>
         <AppIcon name="chevron-forward" :size="18" class="shrink-0 text-mute" />

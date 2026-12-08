@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import GroupCommentComposer from '@/components/groups/GroupCommentComposer.vue'
 import GroupCommentEditor from '@/components/groups/GroupCommentEditor.vue'
 import GroupCommentPhoto from '@/components/groups/GroupCommentPhoto.vue'
@@ -192,7 +193,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
                 </RouterLink>
                 <p v-if="hidden" class="flex flex-wrap items-center gap-x-1.5 py-0.5 text-[14px]">
                   <AppIcon name="warning-outline" :size="14" class="text-mute" />
-                  <span class="font-semibold">{{ warning }}</span>
+                  <span class="font-semibold"><EmojiText :text="warning" :emojis="comment.emojis" /></span>
                   <button
                     type="button"
                     class="font-semibold text-accent"
@@ -205,7 +206,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
                 <template v-else>
                   <p v-if="warning" class="flex items-center gap-1 text-caption text-mute">
                     <AppIcon name="warning-outline" :size="12" />
-                    {{ warning }}
+                    <EmojiText :text="warning" :emojis="comment.emojis" />
                     <button type="button" class="font-semibold" :aria-expanded="true" @click="revealed = false">
                       Hide
                     </button>

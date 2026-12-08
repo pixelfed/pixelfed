@@ -263,6 +263,7 @@ class PostsController extends AdminApiController
             'url' => $post['url'] ?? $status->url(),
             'text' => $post['text'] ?? AdminPresenter::text($status->caption, 2000),
             'spoiler_text' => $post['spoiler_text'] ?? '',
+            'emojis' => $post['emojis'] ?? [],
             'sensitive' => (bool) $status->is_nsfw,
             'visibility' => $post['visibility'] ?? $status->visibility ?? $status->scope,
             'created_at' => $status->created_at?->toJSON(),

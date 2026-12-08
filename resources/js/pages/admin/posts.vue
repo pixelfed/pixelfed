@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminMediaPreview from '@/components/admin/AdminMediaPreview.vue'
 import BlockedMediaModal from '@/components/admin/BlockedMediaModal.vue'
@@ -452,9 +453,12 @@ onBeforeUnmount(() => {
             </span>
           </div>
           <p v-if="post.spoiler_text" class="m-0 rounded-[14px] bg-surface px-3.5 py-2.5 text-small font-semibold">
-            Content warning: {{ post.spoiler_text }}
+            Content warning:
+            <EmojiText :text="post.spoiler_text" :emojis="post.emojis" />
           </p>
-          <p v-if="post.text" class="m-0 text-[15px] break-words whitespace-pre-line">{{ post.text }}</p>
+          <p v-if="post.text" class="m-0 text-[15px] break-words whitespace-pre-line">
+            <EmojiText :text="post.text" :emojis="post.emojis" />
+          </p>
           <p v-else class="m-0 text-[15px] text-mute">No caption</p>
           <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[14px]">
             <template v-for="fact in facts" :key="fact.label">

@@ -56,7 +56,7 @@ class UpdateNote extends Fractal\TransformerAbstract
             ];
         })->toArray();
 
-        $emojis = CustomEmoji::scan($status->caption, true) ?? [];
+        $emojis = CustomEmoji::scan(CustomEmoji::statusText($status), true) ?? [];
         $emoji = array_merge($emojis, $mentions);
         $tags = array_merge($emoji, $hashtags);
 

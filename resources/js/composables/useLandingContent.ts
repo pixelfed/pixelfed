@@ -4,7 +4,7 @@ import { useInstance } from '@/composables/useInstance'
 import { appConfig } from '@/lib/config'
 import { cropSrc, focusPosition, hasFocus } from '@/lib/focus'
 import { copyText } from '@/lib/landingLayouts'
-import type { Account, Status } from '@/types/pixelfed'
+import type { Account, CustomEmoji, Status } from '@/types/pixelfed'
 import { plainText } from '@/utils/statuses'
 
 export interface LandingPhoto {
@@ -13,6 +13,7 @@ export interface LandingPhoto {
   acct: string
   username: string
   name: string
+  emojis: CustomEmoji[]
   avatar: string
   src: string
   full: string
@@ -21,6 +22,7 @@ export interface LandingPhoto {
   likes: number
   aspect: number | null
   caption: string
+  captionEmojis: CustomEmoji[]
   createdAt: string
 }
 
@@ -29,6 +31,7 @@ export interface LandingPerson {
   id: string
   acct: string
   name: string
+  emojis: CustomEmoji[]
   avatar: string
   line: string
   bio: string
@@ -48,6 +51,7 @@ export function landingPhoto(status: Status): LandingPhoto | null {
     acct: status.account.acct,
     username: status.account.username,
     name: status.account.display_name || status.account.username,
+    emojis: status.account.emojis ?? [],
     avatar: status.account.avatar,
     src: cropSrc(media),
     full: media.url,
@@ -56,6 +60,7 @@ export function landingPhoto(status: Status): LandingPhoto | null {
     likes: status.favourites_count ?? 0,
     aspect: typeof aspect === 'number' && aspect > 0 ? aspect : null,
     caption: plainText(status),
+    captionEmojis: status.emojis ?? [],
     createdAt: status.created_at,
   }
 }
@@ -77,6 +82,7 @@ function person(account: Account, cover: Status, more: Status[] = []): LandingPe
     id: account.id,
     acct: account.acct,
     name: account.display_name || account.username,
+    emojis: account.emojis ?? [],
     avatar: account.avatar,
     line: account.note_text?.trim() || `@${account.acct}`,
     bio: account.note_text?.trim() ?? '',

@@ -6,6 +6,7 @@ use App\Jobs\GroupsPipeline\GroupBusyNotifyPipeline;
 use App\Jobs\GroupsPipeline\GroupPinNotifyPipeline;
 use App\Jobs\GroupsPipeline\GroupPostNotifyPipeline;
 use App\Jobs\GroupsPipeline\GroupThreadNotifyPipeline;
+use App\Models\CustomEmoji;
 use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupInvitation;
@@ -901,6 +902,7 @@ class GroupNotificationService
                 $postId = null;
                 $commentId = null;
                 $excerpt = null;
+                $author = null;
 
                 if ($n->item_type === Group::class) {
                     $groupId = $n->item_id;
@@ -912,6 +914,7 @@ class GroupNotificationService
                     $groupId = $post->group_id;
                     $postId = $post->id;
                     $excerpt = self::excerpt($post->title ?: $post->caption);
+                    $author = (int) $post->profile_id;
                 } elseif ($n->item_type === GroupComment::class) {
                     $comment = $comments->get($n->item_id);
                     if (! $comment) {
@@ -921,6 +924,7 @@ class GroupNotificationService
                     $postId = $comment->status_id;
                     $commentId = $comment->id;
                     $excerpt = self::excerpt($comment->caption);
+                    $author = (int) $comment->profile_id;
                 }
 
                 $group = $groupId ? GroupApiService::group($groupId) : null;
@@ -931,6 +935,7 @@ class GroupNotificationService
 
                 [$actors, $count] = $account ? self::bundled($n, $account) : [[], self::bundleCount($n)];
                 $detail = self::detail($n);
+                $emojiText = trim(($excerpt ?? '')."\n".(string) ($detail['excerpt'] ?? ''));
 
                 return [
                     'id' => (string) $n->id,
@@ -945,6 +950,7 @@ class GroupNotificationService
                     'post_id' => $postId ? (string) $postId : null,
                     'comment_id' => $commentId ? (string) $commentId : null,
                     'excerpt' => $excerpt,
+                    'emojis' => $emojiText === '' ? [] : CustomEmoji::scan($emojiText, false, CustomEmoji::domainFor($author)),
                     'role' => $n->action === 'group:role' ? $n->getAttribute('message') : null,
                     'summary' => $n->action === 'group:like:summary' ? self::digestCounts($n) : null,
                     'busy' => $n->action === 'group:busy' ? $detail : null,

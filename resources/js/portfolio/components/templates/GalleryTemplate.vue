@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { activeGallery, displayAvatar, displayTagline, displayTitle, type PortfolioViewModel } from '../../model'
 import GalleryNav from '../GalleryNav.vue'
+import PfText from '../PfText.vue'
 import PortfolioFooter from '../PortfolioFooter.vue'
 import PortfolioLinks from '../PortfolioLinks.vue'
 import PostFeed from '../PostFeed.vue'
@@ -31,10 +32,10 @@ const gallery = computed(() => activeGallery(props.model))
         class="size-20 rounded-full bg-(--pf-tile) object-cover"
       />
       <h1 class="pf-display mt-1.5 text-[34px] leading-[1.05] wrap-anywhere @3xl:text-[44px]">
-        {{ displayTitle(model) }}
+        <PfText :text="displayTitle(model)" :emojis="model.account.emojis" />
       </h1>
       <p v-if="displayTagline(model)" class="max-w-[520px] text-[17px] leading-[1.45] text-pretty text-(--pf-mute)">
-        {{ displayTagline(model) }}
+        <PfText :text="displayTagline(model)" :emojis="model.account.emojis" />
       </p>
       <PortfolioLinks :model="model" variant="pills" class="mt-1.5" />
     </header>

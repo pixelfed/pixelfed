@@ -1,4 +1,4 @@
-import type { Account, ProfileDisplay, ProfileLayout, Status } from '@/types/pixelfed'
+import type { Account, CustomEmoji, ProfileDisplay, ProfileLayout, Status } from '@/types/pixelfed'
 
 export type SettingsPageKey =
   | 'Settings'
@@ -321,6 +321,7 @@ export interface ChildAccountSummary {
   username: string
   acct: string
   display_name: string
+  emojis?: CustomEmoji[]
   avatar: string | null
   url: string | null
 }

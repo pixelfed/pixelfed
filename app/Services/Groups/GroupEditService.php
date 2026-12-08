@@ -2,6 +2,7 @@
 
 namespace App\Services\Groups;
 
+use App\Models\CustomEmoji;
 use App\Models\GroupComment;
 use App\Models\GroupEdit;
 use App\Models\GroupMedia;
@@ -89,6 +90,11 @@ class GroupEditService
                         ->all(),
                     'created_at' => $edit->created_at?->toAtomString(),
                     'account' => $account,
+                    'emojis' => CustomEmoji::scan(
+                        trim($edit->title."\n".$edit->caption."\n".$edit->spoiler_text),
+                        false,
+                        CustomEmoji::domainFor($edit->profile_id)
+                    ),
                 ];
             })
             ->filter()

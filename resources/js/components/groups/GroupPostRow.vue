@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import EmojiText from '@/components/EmojiText.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import type { GroupPost } from '@/types/groups'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
@@ -41,9 +42,11 @@ const label = computed(() =>
         <template v-if="post.origin">· {{ post.origin.domain }}</template>
       </span>
       <span class="truncate text-[16px] leading-[1.3] font-semibold" data-group-feed-headline>
-        {{ preview.headline }}
+        <EmojiText :text="preview.headline" :emojis="post.emojis" />
       </span>
-      <span v-if="preview.excerpt" class="truncate text-[14px] text-ink-soft">{{ preview.excerpt }}</span>
+      <span v-if="preview.excerpt" class="truncate text-[14px] text-ink-soft">
+        <EmojiText :text="preview.excerpt" :emojis="post.emojis" />
+      </span>
       <span class="mt-0.5 flex items-center gap-3.5 text-small font-semibold text-ink-soft" aria-hidden="true">
         <span class="inline-flex items-center gap-1" :class="post.favourited ? 'text-like' : ''">
           <AppIcon :name="post.favourited ? 'heart' : 'heart-outline'" :size="16" />
