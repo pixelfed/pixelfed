@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue'
-import { VISIBILITIES } from '@/api/compose'
+import { QUOTE_POLICIES, VISIBILITIES } from '@/api/compose'
 import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import CameraFields from '@/components/camera/CameraFields.vue'
 import FormField from '@/components/FormField.vue'
+import QuoteCard from '@/components/QuoteCard.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCameraView } from '@/composables/useCameraView'
@@ -13,12 +14,25 @@ import { useSelfCollections } from '@/composables/useCollections'
 import { useCompose } from '@/composables/useCompose'
 import { usePlaces } from '@/composables/usePlaces'
 import { useSession } from '@/composables/useSession'
+import type { Quote } from '@/types/pixelfed'
 import { inputClass, textareaClass } from '@/utils/form'
 import { SPOILER_LIMIT } from '@/utils/statuses'
 
-defineProps<{
-  captionLimit: number
-  altLimit: number
+withDefaults(
+  defineProps<{
+    captionLimit: number
+    altLimit: number
+    accept?: string[]
+    quoteBlocked?: string
+  }>(),
+  {
+    accept: () => [],
+    quoteBlocked: '',
+  },
+)
+
+const emit = defineEmits<{
+  files: [files: File[]]
 }>()
 
 const { user } = useSession()
@@ -74,6 +88,42 @@ function choosePlace(place: (typeof draft)['place']) {
   placeQuery.value = ''
 }
 
+const quotePreview = computed<Quote | null>(() => {
+  const target = draft.quote
+  if (!target) {
+    return null
+  }
+  const inner = target.quote
+  const account = inner?.quoted_status?.account
+  const shallow: Quote | null = inner
+    ? {
+        state: inner.state,
+        quoted_status_id: inner.quoted_status_id,
+        quoted_account: account ? { id: account.id, acct: account.acct, username: account.username } : null,
+      }
+    : null
+  return {
+    state: 'accepted',
+    quoted_status: { ...target, quote: shallow },
+    quoted_status_id: target.id,
+    quoted_account: null,
+    quoted_url: String(target.url ?? target.uri ?? ''),
+  }
+})
+const remoteHost = computed(() => {
+  const acct = draft.quote?.account.acct ?? ''
+  return acct.includes('@') ? (acct.split('@').pop() ?? null) : null
+})
+
+function pickFiles(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  if (files.length) {
+    emit('files', files)
+  }
+}
+
 const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
 </script>
 
@@ -97,7 +147,7 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
           :aria-expanded="suggest.open.value"
           :aria-controls="`${suggest.uid}-list`"
           :aria-activedescendant="suggest.activeId.value"
-          placeholder="Write a caption"
+          :placeholder="draft.quote ? 'Say something about this' : 'Write a caption'"
           class="block w-full resize-none bg-transparent text-[16px] leading-[1.45] outline-none placeholder:text-mute"
           @input="suggest.detect"
           @click="suggest.detect"
@@ -110,6 +160,32 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
       <span class="self-end text-caption" :class="draft.caption.length > captionLimit ? 'text-like' : 'text-mute'">
         {{ draft.caption.length }} / {{ captionLimit }}
       </span>
+    </div>
+
+    <div v-if="quotePreview" class="flex flex-col gap-2.5 pb-4" data-compose-quote>
+      <span class="text-small font-semibold text-mute">Quoting</span>
+      <QuoteCard :quote="quotePreview" :variant="items.length ? 'compact' : 'big'" :link="false" />
+      <p v-if="quoteBlocked" class="flex items-center gap-2 text-small font-semibold text-like" role="alert">
+        <AppIcon name="ban-outline" :size="16" />
+        {{ quoteBlocked }}
+      </p>
+      <div v-if="!items.length" class="flex items-center gap-2.5">
+        <label
+          class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-tile px-3.5 text-[14px] font-semibold focus-within:ring-2 focus-within:ring-accent hover:bg-hover"
+        >
+          <AppIcon name="images-outline" :size="18" />
+          Add photos
+          <input type="file" multiple :accept="accept.join(',')" class="sr-only" @change="pickFiles" />
+        </label>
+        <span class="text-small text-mute">Optional</span>
+      </div>
+      <p v-if="remoteHost && !quoteBlocked" class="flex items-start gap-2 text-small leading-[1.45] text-mute">
+        <span class="mt-px shrink-0"><AppIcon name="information-circle-outline" :size="16" /></span>
+        <span>
+          {{ remoteHost }} will be asked to approve this quote. Your words post right away, and the quoted post shows up
+          once they say yes, usually within seconds.
+        </span>
+      </p>
     </div>
 
     <div v-if="selected" class="flex flex-col gap-1.5 border-t border-line py-4">
@@ -127,7 +203,7 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
     </div>
 
     <div class="flex flex-col border-t border-line">
-      <button type="button" :class="row" :aria-expanded="placeOpen" @click="placeOpen = !placeOpen">
+      <button v-if="items.length" type="button" :class="row" :aria-expanded="placeOpen" @click="placeOpen = !placeOpen">
         <AppIcon name="location-outline" :size="22" />
         <span class="min-w-0 flex-1 truncate">{{ placeLabel }}</span>
         <span class="text-mute">
@@ -135,7 +211,7 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         </span>
       </button>
 
-      <div v-if="placeOpen" class="flex flex-col gap-1 pb-3">
+      <div v-if="placeOpen && items.length" class="flex flex-col gap-1 pb-3">
         <input
           v-model="placeQuery"
           type="search"
@@ -185,7 +261,26 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         </span>
       </label>
 
-      <template v-if="ownCollections.length > 0">
+      <label v-if="draft.visibility !== 'private'" :class="row">
+        <AppIcon name="quote" :size="22" />
+        <span class="flex-1">Who can quote</span>
+        <span class="relative flex items-center text-mute">
+          <select
+            v-model="draft.quotePolicy"
+            aria-label="Who can quote this post"
+            class="h-touch cursor-pointer appearance-none bg-transparent pr-6 text-right outline-none focus-visible:text-ink"
+          >
+            <option v-for="option in QUOTE_POLICIES" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+          <span class="pointer-events-none absolute right-0">
+            <AppIcon name="chevron-down" :size="16" />
+          </span>
+        </span>
+      </label>
+
+      <template v-if="ownCollections.length > 0 && items.length">
         <button type="button" :class="row" :aria-expanded="collectionsOpen" @click="collectionsOpen = !collectionsOpen">
           <AppIcon name="albums-outline" :size="22" />
           <span class="flex-1">Add to collection</span>

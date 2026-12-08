@@ -1,7 +1,7 @@
 import type { Visibility } from '@/api/compose'
 import { appConfig } from '@/lib/config'
 import { deleteJson, getJson, postJson, putJson } from '@/lib/http'
-import type { Account, Status, StatusRevision } from '@/types/pixelfed'
+import type { Account, QuoteApproval, Status, StatusRevision } from '@/types/pixelfed'
 
 export interface StatusLocation {
   id: string | number
@@ -29,7 +29,7 @@ export const bookmark = (id: string) => action(id, 'bookmark')
 export const unbookmark = (id: string) => action(id, 'unbookmark')
 
 function statusBase(id: string): string {
-  return appConfig.guest ? `/api/v1.2/public/statuses/${id}` : `/api/v1/statuses/${id}`
+  return appConfig.guest ? `/api/v1.2/public/statuses/${id}` : `/api/v1.2/statuses/${id}`
 }
 
 export function fetchStatus(id: string): Promise<Status> {
@@ -73,6 +73,23 @@ export function fetchReactions(
     params.set('cursor', cursor)
   }
   return getJson<PeoplePage>(`/api/v1.2/statuses/${id}/${kind}?${params.toString()}`, { skipAuthRedirect: true })
+}
+
+export interface StatusPage {
+  data: Status[]
+  meta: { next_cursor: string | null }
+}
+
+export function fetchQuotes(id: string, cursor: string | null, limit = 20): Promise<StatusPage> {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (cursor) {
+    params.set('cursor', cursor)
+  }
+  return getJson<StatusPage>(`/api/v1.2/statuses/${id}/quotes?${params.toString()}`, { skipAuthRedirect: true })
+}
+
+export function fetchQuoteApproval(id: string): Promise<QuoteApproval> {
+  return getJson<QuoteApproval>(`/api/v1.2/statuses/${id}/quote_approval`, { skipAuthRedirect: true })
 }
 
 export interface ReplyInput {

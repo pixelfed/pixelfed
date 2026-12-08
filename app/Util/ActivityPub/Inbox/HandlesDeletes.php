@@ -30,6 +30,10 @@ trait HandlesDeletes
             return;
         }
 
+        if ($this->handleQuoteStampDelete()) {
+            return;
+        }
+
         if (is_string($obj) && $actor == $obj && Helpers::validateUrl($obj)) {
             $this->handleDeleteActorSelf($obj);
 

@@ -29,6 +29,7 @@ use App\Services\CollectionService;
 use App\Services\DirectMessageService;
 use App\Services\FractalService;
 use App\Services\NotificationService;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Services\Status\ReplyCleanupService;
 use App\Services\Status\StatusAudienceService;
@@ -174,6 +175,7 @@ class StatusDelete implements ShouldQueue
         }
 
         Bookmark::whereStatusId($status->id)->delete();
+        QuotePostService::statusDeleted($status);
 
         // FEP-044f: revoke through the QuoteService contract so a
         // Delete{QuoteAuthorization} reaches the remote quoter, who may not be

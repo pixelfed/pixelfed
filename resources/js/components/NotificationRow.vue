@@ -29,7 +29,11 @@ const removed = ref(false)
 const first = computed(() => props.entry.accounts[0])
 const second = computed(() => props.entry.accounts[1])
 const others = computed(() => props.entry.total - Math.min(2, props.entry.accounts.length))
-const media = computed(() => props.entry.status?.media_attachments?.[0])
+const media = computed(() =>
+  props.entry.type === 'quote'
+    ? props.entry.status?.quote?.quoted_status?.media_attachments?.[0]
+    : props.entry.status?.media_attachments?.[0],
+)
 const thumb = computed(() => (media.value ? cropSrc(media.value) || null : null))
 const noun = computed(() => {
   if (!media.value) {
@@ -94,6 +98,10 @@ const message = computed(() => {
       return props.entry.starterKit?.remote ? 'added you to their starter kit' : 'added you to the starter kit'
     case 'story_share':
       return `shared your ${noun.value} to ${props.entry.total > 1 ? 'their stories' : 'their story'}.`
+    case 'quote':
+      return props.entry.total === 1 && excerpt.value
+        ? `quoted your ${noun.value}: ${excerpt.value}`
+        : `quoted your ${noun.value}.`
     default:
       return 'sent you a notification.'
   }

@@ -70,6 +70,7 @@ use App\Services\NotificationService;
 use App\Services\OauthAppService;
 use App\Services\PlaceService;
 use App\Services\PublicTimelineService;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Services\ReblogService;
 use App\Services\RelationshipService;
@@ -128,6 +129,11 @@ class ApiV1Controller extends Controller
     public function json($res, $code = 200, $headers = []): JsonResponse
     {
         return response()->json($res, $code, $headers, JSON_UNESCAPED_SLASHES);
+    }
+
+    protected function quotesApi(Request $request): bool
+    {
+        return (bool) $request->attributes->get('pf_quotes', false);
     }
 
     /**
@@ -828,6 +834,8 @@ class ApiV1Controller extends Controller
      */
     public function accountStatusesById(Request $request, $id)
     {
+        $quotes = $this->quotesApi($request);
+
         $user = $request->user();
 
         abort_if(! $user || ! $user->token(), 403);
@@ -1056,6 +1064,10 @@ class ApiV1Controller extends Controller
                 $allowedScopes,
                 true
             )) {
+                continue;
+            }
+
+            if (! $quotes && QuotePostService::hiddenFromV1($status)) {
                 continue;
             }
 
@@ -2780,8 +2792,8 @@ class ApiV1Controller extends Controller
         AccountService::setLastActive($request->user()->id);
 
         $page = $max
-            ? NotificationService::getMaxMastodonPage($pid, $max, $limit, $types, $request->has(self::PF_API_ENTITY_KEY))
-            : NotificationService::getMinMastodonPage($pid, $min ?? $since, $limit, $types, $request->has(self::PF_API_ENTITY_KEY));
+            ? NotificationService::getMaxMastodonPage($pid, $max, $limit, $types, $request->has(self::PF_API_ENTITY_KEY), $this->quotesApi($request))
+            : NotificationService::getMinMastodonPage($pid, $min ?? $since, $limit, $types, $request->has(self::PF_API_ENTITY_KEY), $this->quotesApi($request));
 
         if (empty($page['data']) && ! Cache::has('pf:services:notifications:hasSynced:'.$pid)) {
             Cache::put('pf:services:notifications:hasSynced:'.$pid, 1, 1209600);
@@ -2996,8 +3008,11 @@ class ApiV1Controller extends Controller
         $drops = ['unrenderable' => 0, 'reblog' => 0, 'viewer' => 0, 'hide' => 0];
         $pruned = 0;
 
+        $quotes = $this->quotesApi($request);
+
         $hydrate = function (array $ids) use (
             $napi,
+            $quotes,
             $pid,
             $mutedAndBlocked,
             $domainBlocks,
@@ -3082,6 +3097,15 @@ class ApiV1Controller extends Controller
                     }
 
                     return true;
+                })
+                ->filter(function ($status) use ($quotes, &$drops) {
+                    if ($quotes || ! QuotePostService::hiddenFromV1($status)) {
+                        return true;
+                    }
+
+                    $drops['viewer']++;
+
+                    return false;
                 })
                 ->filter(function ($status) use ($includeReblogs, $photosReblogsOnly, $postTypes, &$drops) {
                     if (empty($status['reblog'])) {
@@ -3272,6 +3296,8 @@ class ApiV1Controller extends Controller
      */
     public function timelinePublic(Request $request)
     {
+        $quotes = $this->quotesApi($request);
+
         $this->validate($request, [
             'min_id' => 'nullable|integer|min:0|max:'.PHP_INT_MAX,
             'max_id' => 'nullable|integer|min:0|max:'.PHP_INT_MAX,
@@ -3429,6 +3455,7 @@ class ApiV1Controller extends Controller
             ->filter(function ($s) use ($filtered) {
                 return $s && isset($s['account']) && in_array($s['account']['id'], $filtered) === false;
             })
+            ->filter(fn ($s) => $quotes || ! QuotePostService::hiddenFromV1($s))
             ->filter(function ($s) use ($domainBlocks) {
                 if (! $domainBlocks || ! count($domainBlocks)) {
                     return $s;
@@ -4171,9 +4198,14 @@ class ApiV1Controller extends Controller
             }
         }
 
-        if (! $request->filled('media_ids') && ! $request->filled('in_reply_to_id')) {
+        $quoted = $request->attributes->get('pf_quote_target');
+        $quoted = $quoted instanceof Status ? $quoted : null;
+
+        if (! $request->filled('media_ids') && ! $request->filled('in_reply_to_id') && ! $quoted) {
             abort(403, 'Empty statuses are not allowed');
         }
+
+        abort_if($quoted && ! $request->filled('media_ids') && trim(strip_tags((string) $request->input('status'))) === '', 422, 'Add some words or photos to your quote.');
 
         $ids = $request->input('media_ids');
         $in_reply_to_id = $request->input('in_reply_to_id');
@@ -4316,9 +4348,26 @@ class ApiV1Controller extends Controller
             $status->save();
         }
 
+        if (! $status && $quoted) {
+            $status = new Status;
+            $status->caption = $content;
+            $status->rendered = $defaultCaption;
+            $status->profile_id = $user->profile_id;
+            $status->is_nsfw = $cw;
+            $status->cw_summary = $spoilerText;
+            $status->scope = $visibility;
+            $status->visibility = $visibility;
+            $status->type = 'text';
+            $status->quote_policy = $quotePolicy;
+            $status->comments_disabled = $request->boolean('comments_disabled');
+            $status->save();
+        }
+
         if (! $status) {
             abort(500, 'An error occured.');
         }
+
+        $quote = $quoted && ! $status->in_reply_to_id ? QuotePostService::createLocal($status, $quoted) : null;
 
         if ($idempotencyKey) {
             Cache::put($idempotencyKey, $status->id, 3600);
@@ -4335,6 +4384,10 @@ class ApiV1Controller extends Controller
         NewStatusPipeline::dispatch($status);
         if ($status->in_reply_to_id) {
             CommentPipeline::dispatch($parent, $status);
+        }
+
+        if ($quote && $quote->isPending()) {
+            QuotePostService::sendRequest($quote);
         }
 
         if ($request->filled('collection_ids') && $ids) {
@@ -4508,6 +4561,8 @@ class ApiV1Controller extends Controller
      */
     public function timelineHashtag(Request $request, $hashtag)
     {
+        $quotes = $this->quotesApi($request);
+
         abort_if(! $request->user() || ! $request->user()->token(), 403);
         abort_unless($request->user()->tokenCan('read'), 403);
 
@@ -4621,6 +4676,10 @@ class ApiV1Controller extends Controller
                 continue;
             }
 
+            if (! $quotes && QuotePostService::hiddenFromV1($status)) {
+                continue;
+            }
+
             $authorId = (int) $status['account']['id'];
 
             if ($status['visibility'] === 'unlisted' && $authorId !== $pid) {
@@ -4704,6 +4763,8 @@ class ApiV1Controller extends Controller
      */
     public function bookmarks(Request $request)
     {
+        $quotes = $this->quotesApi($request);
+
         abort_if(! $request->user() || ! $request->user()->token(), 403);
         abort_unless($request->user()->tokenCan('read'), 403);
 
@@ -4754,7 +4815,7 @@ class ApiV1Controller extends Controller
                 ? StatusService::get($statusId, false, false, $pid)
                 : StatusService::getMastodon($statusId, false, $pid);
 
-            if (! $status) {
+            if (! $status || (! $quotes && QuotePostService::hiddenFromV1($status))) {
                 continue;
             }
 

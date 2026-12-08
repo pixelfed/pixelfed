@@ -14,7 +14,7 @@ export function fetchNotifications(
   filter: NotificationFilter,
   pageUrl: string | null,
 ): Promise<Paginated<Notification>> {
-  return getPaginated<Notification>(pageUrl ?? `/api/v1/notifications?_pe=1&limit=20${TYPE_PARAMS[filter]}`)
+  return getPaginated<Notification>(pageUrl ?? `/api/v1.2/notifications?_pe=1&limit=20${TYPE_PARAMS[filter]}`)
 }
 
 export function fetchFollowRequests(): Promise<Account[]> {

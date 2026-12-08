@@ -13,6 +13,7 @@ use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
 use App\Services\Media\RemoteVideoPoster;
 use App\Services\MediaService;
+use App\Services\QuotePostService;
 use App\Services\SanitizeService;
 use App\Services\SecureMediaFetchService;
 use App\Services\StatusService;
@@ -242,9 +243,19 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $status->cw_summary = null;
         }
 
+        $profile = $status->profile;
+
+        if ($profile) {
+            $status->quote_policy = QuotePostService::remotePolicyFlags($activity, $profile);
+        }
+
         $status->edited_at = now();
         $status->save();
         StatusService::del($status->id);
+
+        if ($status->in_reply_to_id === null) {
+            QuotePostService::fromRemote($status, $activity);
+        }
     }
 
     protected function createEdit($status, $activity)

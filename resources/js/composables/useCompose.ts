@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref } from 'vue'
-import { createStatus, type Visibility } from '@/api/compose'
+import { createStatus, type QuotePolicy, type Visibility } from '@/api/compose'
 import { keys } from '@/api/keys'
 import { readMediaCamera, updateMedia, uploadMedia } from '@/api/media'
 import { createCameraEditor } from '@/composables/useCameraEditor'
@@ -27,7 +27,7 @@ import {
   type VideoEdits,
   type VideoInfo,
 } from '@/lib/videoTools'
-import type { MediaFocus, Place } from '@/types/pixelfed'
+import type { MediaFocus, Place, Status } from '@/types/pixelfed'
 
 export interface ComposeVideo {
   info: VideoInfo | null
@@ -80,6 +80,8 @@ const draft = reactive({
   place: null as Place | null,
   collectionIds: [] as string[],
   camera: true,
+  quote: null as Status | null,
+  quotePolicy: 'default' as QuotePolicy,
 })
 const camera = createCameraEditor()
 
@@ -529,6 +531,8 @@ function reset() {
   draft.place = null
   draft.collectionIds = []
   draft.camera = true
+  draft.quote = null
+  draft.quotePolicy = 'default'
   camera.clear()
 }
 
@@ -545,6 +549,10 @@ export function useComposeModal() {
   return {
     isOpen,
     open: () => {
+      isOpen.value = true
+    },
+    openQuote: (status: Status) => {
+      draft.quote = status.reblog ?? status
       isOpen.value = true
     },
     close: () => {
@@ -577,7 +585,11 @@ export function useCompose() {
       }
     },
     onSuccess: () => {
+      const quoted = draft.quote?.id ?? null
       reset()
+      if (quoted) {
+        queryClient.invalidateQueries({ queryKey: keys.quotes(quoted) })
+      }
       queryClient.invalidateQueries({ queryKey: keys.timelines() })
       queryClient.invalidateQueries({ queryKey: keys.accounts() })
       queryClient.invalidateQueries({ queryKey: keys.collections() })
@@ -622,6 +634,8 @@ export function useCompose() {
       comments_disabled: !draft.comments,
       ...(draft.place ? { place_id: draft.place.id } : {}),
       ...(draft.collectionIds.length > 0 ? { collection_ids: [...draft.collectionIds] } : {}),
+      ...(draft.quote ? { quoted_status_id: draft.quote.id } : {}),
+      ...(draft.quotePolicy !== 'default' ? { quote_approval_policy: draft.quotePolicy } : {}),
     })
   }
 

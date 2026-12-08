@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, ref } from 'vue'
+import { keys } from '@/api/keys'
+import { fetchQuoteApproval } from '@/api/statuses'
 import AppIcon from '@/components/AppIcon.vue'
+import DropdownItem from '@/components/DropdownItem.vue'
+import DropdownMenu from '@/components/DropdownMenu.vue'
 import IconButton from '@/components/IconButton.vue'
 import PostMenu from '@/components/PostMenu.vue'
+import { useComposeModal } from '@/composables/useCompose'
 import { useReactionsModal } from '@/composables/useReactions'
 import { useBookmark, useFavourite, useShareToggle } from '@/composables/useStatusActions'
+import { requireSignIn } from '@/lib/auth'
 import type { Status } from '@/types/pixelfed'
 import { formatCount, pluralize } from '@/utils/format'
+import { quoteHint } from '@/utils/quotes'
 
 const props = withDefaults(
   defineProps<{
@@ -28,6 +36,25 @@ const like = useFavourite()
 const toggleShare = useShareToggle()
 const save = useBookmark()
 const reactions = useReactionsModal()
+const composer = useComposeModal()
+const shareOpen = ref(false)
+
+const approval = useQuery({
+  queryKey: computed(() => keys.quoteApproval(props.status.id)),
+  queryFn: () => fetchQuoteApproval(props.status.id),
+  enabled: shareOpen,
+  staleTime: 60_000,
+})
+
+const quoteDenied = computed(() => approval.data.value?.current_user === 'denied')
+const quoteText = computed(() => quoteHint(approval.data.value, props.status.account.acct))
+
+function quote() {
+  if (!requireSignIn()) {
+    return
+  }
+  composer.openQuote(props.status)
+}
 
 const rail = computed(() => props.variant === 'rail')
 const size = computed(() =>
@@ -38,6 +65,8 @@ const size = computed(() =>
 const likes = computed(() => (props.counts ? Math.max(0, props.status.favourites_count ?? 0) : 0))
 const comments = computed(() => Math.max(0, props.status.reply_count ?? 0))
 const shares = computed(() => (props.counts ? Math.max(0, props.status.reblogs_count ?? 0) : 0))
+const quotes = computed(() => (props.counts ? Math.max(0, props.status.quotes_count ?? 0) : 0))
+const shareTotal = computed(() => shares.value + quotes.value)
 const shareable = computed(() => (props.status.visibility ?? 'public') === 'public')
 const showComments = computed(() => props.counts && (comments.value > 0 || !rail.value))
 
@@ -93,27 +122,52 @@ const solo = `flex h-[34px] items-center rounded-full group-hover/part:bg-hover 
 
     <span v-if="shareable" class="group flex h-touch items-center">
       <span :class="pill">
-        <button
-          type="button"
-          :aria-label="status.reblogged ? 'Undo share' : 'Share'"
-          :aria-pressed="status.reblogged"
-          class="group/part"
-          :class="[part, status.reblogged ? 'text-accent' : '']"
-          @click="toggleShare(status)"
+        <DropdownMenu
+          label="Share options"
+          align="start"
+          :width="280"
+          :title="`Post by ${status.account.acct}`"
+          @open="shareOpen = true"
+          @close="shareOpen = false"
         >
-          <span :class="shares > 0 ? [half, 'rounded-l-full pr-1 pl-2'] : [solo, 'px-2']">
-            <AppIcon name="sync" :size="size.share" />
-          </span>
-        </button>
+          <template #trigger="{ toggle, expanded }">
+            <button
+              type="button"
+              :aria-label="status.reblogged ? 'Shared, share options' : 'Share'"
+              aria-haspopup="menu"
+              :aria-expanded="expanded"
+              data-share-menu
+              class="group/part"
+              :class="[part, status.reblogged ? 'text-accent' : '']"
+              @click="toggle"
+            >
+              <span :class="shareTotal > 0 ? [half, 'rounded-l-full pr-1 pl-2'] : [solo, 'px-2']">
+                <AppIcon name="sync" :size="size.share" />
+              </span>
+            </button>
+          </template>
+          <DropdownItem
+            icon="sync"
+            :sub="status.reblogged ? 'Take it off your followers’ feeds' : 'Show it to your followers'"
+            @select="toggleShare(status)"
+          >
+            {{ status.reblogged ? 'Undo share' : 'Share' }}
+          </DropdownItem>
+          <DropdownItem icon="quote" :disabled="quoteDenied" :sub="quoteText" @select="quote">Quote</DropdownItem>
+        </DropdownMenu>
         <button
-          v-if="shares > 0"
+          v-if="shareTotal > 0"
           type="button"
-          :aria-label="`See who shared this, ${pluralize(shares, 'share', 'shares')}`"
+          :aria-label="
+            quotes > 0
+              ? `See who shared or quoted this, ${pluralize(shares, 'share', 'shares')}, ${pluralize(quotes, 'quote', 'quotes')}`
+              : `See who shared this, ${pluralize(shares, 'share', 'shares')}`
+          "
           class="group/part"
           :class="part"
           @click="reactions.open(status, 'shares')"
         >
-          <span :class="half" class="min-w-7 rounded-r-full pr-2.5 pl-1 text-label">{{ formatCount(shares) }}</span>
+          <span :class="half" class="min-w-7 rounded-r-full pr-2.5 pl-1 text-label">{{ formatCount(shareTotal) }}</span>
         </button>
       </span>
     </span>

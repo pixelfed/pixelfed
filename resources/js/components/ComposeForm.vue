@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { VISIBILITIES } from '@/api/compose'
+import { keys } from '@/api/keys'
+import { fetchQuoteApproval } from '@/api/statuses'
 import ComposeDetails from '@/components/ComposeDetails.vue'
 import ComposeDropzone from '@/components/ComposeDropzone.vue'
 import ComposeMedia from '@/components/ComposeMedia.vue'
@@ -14,6 +17,7 @@ import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import { uploadableTypes } from '@/lib/videoTools'
 import type { Status } from '@/types/pixelfed'
+import { quoteHint } from '@/utils/quotes'
 import { SPOILER_LIMIT } from '@/utils/statuses'
 
 const props = withDefaults(
@@ -37,13 +41,32 @@ const { limits } = useSiteConfig()
 const { items, draft, notice, isEmpty, isUploading, isOptimizing, hasFailed, addFiles, reset, publish } = useCompose()
 
 const isModal = computed(() => props.variant === 'modal')
+const quoting = computed(() => !!draft.quote)
+const hasWords = computed(() => draft.caption.trim().length > 0)
+const quoteApproval = useQuery({
+  queryKey: computed(() => keys.quoteApproval(draft.quote?.id ?? '')),
+  queryFn: () => fetchQuoteApproval(draft.quote?.id ?? ''),
+  enabled: quoting,
+  staleTime: 60_000,
+})
+const quoteBlocked = computed(() =>
+  quoting.value && quoteApproval.data.value?.current_user === 'denied'
+    ? quoteHint(quoteApproval.data.value, draft.quote?.account.acct ?? '')
+    : '',
+)
 const accept = computed(() => uploadableTypes(limits.value.mimeTypes))
 const audience = computed(() => VISIBILITIES.find((option) => option.value === draft.visibility)?.label ?? '')
 const tooLong = computed(
   () => draft.caption.length > limits.value.captionLength || (draft.sensitive && draft.spoiler.length > SPOILER_LIMIT),
 )
 const canShare = computed(
-  () => !isEmpty.value && !isUploading.value && !hasFailed.value && !tooLong.value && !publish.isPending.value,
+  () =>
+    (!isEmpty.value || (quoting.value && hasWords.value)) &&
+    !isUploading.value &&
+    !hasFailed.value &&
+    !tooLong.value &&
+    !quoteBlocked.value &&
+    !publish.isPending.value,
 )
 const failure = computed(() => (publish.isError.value ? getErrorMessage(publish.error.value) : ''))
 const status = computed(() => {
@@ -111,23 +134,30 @@ const secondary =
 <template>
   <div v-if="isModal" class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
     <header class="flex h-16 shrink-0 items-center justify-between border-b border-line pr-3 pl-7">
-      <h2 class="font-display text-title-sm">New post</h2>
+      <h2 class="font-display text-title-sm">{{ quoting ? 'Quote post' : 'New post' }}</h2>
       <IconButton icon="close" label="Close" @click="emit('close')" />
     </header>
 
-    <div v-if="isEmpty" class="flex flex-col gap-3 p-5">
+    <div v-if="isEmpty && !quoting" class="flex flex-col gap-3 p-5">
       <ComposeDropzone :limit="limits.albumLimit" :accept="accept" @files="onFiles" />
       <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
     </div>
 
     <template v-else>
       <div class="flex min-h-0 flex-wrap overflow-y-auto">
-        <div class="flex min-w-0 flex-[1_1_480px] flex-col gap-3 p-5">
+        <div v-if="!isEmpty" class="flex min-w-0 flex-[1_1_480px] flex-col gap-3 p-5">
           <ComposeMedia :limit="limits.albumLimit" :accept="accept" variant="rail" @files="onFiles" />
           <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
         </div>
-        <div class="min-w-0 flex-[1_1_360px] border-line px-7 pt-5 lg:border-l">
-          <ComposeDetails :caption-limit="limits.captionLength" :alt-limit="limits.altTextLength" />
+        <div class="min-w-0 flex-[1_1_360px] border-line px-7 pt-5" :class="isEmpty ? '' : 'lg:border-l'">
+          <ComposeDetails
+            :caption-limit="limits.captionLength"
+            :alt-limit="limits.altTextLength"
+            :accept="accept"
+            :quote-blocked="quoteBlocked"
+            @files="onFiles"
+          />
+          <p v-if="isEmpty && notice" class="pb-3 text-small text-mute" role="status">{{ notice }}</p>
         </div>
       </div>
 
@@ -149,19 +179,30 @@ const secondary =
     </template>
   </div>
 
-  <div v-else-if="isEmpty" class="mx-auto flex w-full max-w-[600px] flex-col gap-3">
+  <div v-else-if="isEmpty && !quoting" class="mx-auto flex w-full max-w-[600px] flex-col gap-3">
     <ComposeDropzone :limit="limits.albumLimit" :accept="accept" @files="onFiles" />
     <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
   </div>
 
-  <div v-else class="flex w-full flex-wrap items-start gap-x-12 gap-y-8">
-    <div class="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
+  <div
+    v-else
+    class="flex w-full flex-wrap items-start gap-x-12 gap-y-8"
+    :class="isEmpty ? 'mx-auto max-w-[600px]' : ''"
+  >
+    <div v-if="!isEmpty" class="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
       <ComposeMedia :limit="limits.albumLimit" :accept="accept" variant="dock" @files="onFiles" />
       <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
     </div>
 
     <div class="flex min-w-0 flex-[1_1_360px] flex-col">
-      <ComposeDetails :caption-limit="limits.captionLength" :alt-limit="limits.altTextLength" />
+      <ComposeDetails
+        :caption-limit="limits.captionLength"
+        :alt-limit="limits.altTextLength"
+        :accept="accept"
+        :quote-blocked="quoteBlocked"
+        @files="onFiles"
+      />
+      <p v-if="isEmpty && notice" class="pb-3 text-small text-mute" role="status">{{ notice }}</p>
       <p
         class="border-t border-line pt-4 text-caption"
         :class="failure || hasFailed ? 'text-like' : 'text-mute'"

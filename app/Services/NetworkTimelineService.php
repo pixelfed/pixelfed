@@ -115,7 +115,7 @@ class NetworkTimelineService
                 })
                 ->whereNull('in_reply_to_id')
                 ->whereNull('reblog_of_id')
-                ->whereIn('type', ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'])
+                ->where(fn ($query) => QuotePostService::typeOrQuote($query, QuotePostService::FEED_TYPES))
                 ->where('created_at', '>', now()->subHours(config('instance.timeline.network.max_hours_old')))
                 ->orderByDesc('id')
                 ->limit($limit)

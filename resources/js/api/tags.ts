@@ -20,7 +20,7 @@ export function unfollowTag(name: string): Promise<unknown> {
 export function fetchTagTimeline(name: string, pageUrl: string | null, media = true): Promise<Paginated<Status>> {
   const first = appConfig.guest
     ? `/api/v1.2/public/tags/${encodeURIComponent(name)}/statuses?_pe=1&limit=24${media ? '' : '&only_media=0'}`
-    : `/api/v1/timelines/tag/${encodeURIComponent(name)}?_pe=1&only_media=${media ? 1 : 0}&limit=24`
+    : `/api/v1.2/timelines/tag/${encodeURIComponent(name)}?_pe=1&only_media=${media ? 1 : 0}&limit=24`
   return getPaginated<Status>(pageUrl ?? first, { skipAuthRedirect: true })
 }
 

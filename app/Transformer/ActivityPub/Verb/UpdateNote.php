@@ -8,6 +8,7 @@ use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
 use App\Services\MediaService;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
@@ -60,6 +61,7 @@ class UpdateNote extends Fractal\TransformerAbstract
         $tags = array_merge($emoji, $hashtags);
 
         $content = $status->caption ? nl2br(Autolink::create()->autolink($status->caption)) : '';
+        $content = QuotePostService::fallback($status, $content);
         $latestEdit = $status->edits()->latest()->first();
 
         return [
@@ -94,6 +96,7 @@ class UpdateNote extends Fractal\TransformerAbstract
                     'toot' => 'http://joinmastodon.org/ns#',
                     'Emoji' => 'toot:Emoji',
                     ...QuoteService::NOTE_CONTEXT_TERMS,
+                    ...QuotePostService::NOTE_CONTEXT_TERMS,
                     ...License::NOTE_CONTEXT_TERMS,
                     ...ContentCredentialService::NOTE_CONTEXT_TERMS,
                     ...ExifData::NOTE_CONTEXT_TERMS,
@@ -123,6 +126,7 @@ class UpdateNote extends Fractal\TransformerAbstract
                 'tag' => $tags,
                 'commentsEnabled' => (bool) ! $status->comments_disabled,
                 'interactionPolicy' => QuoteService::interactionPolicy($status),
+                ...QuotePostService::noteFields($status),
                 'updated' => $latestEdit->created_at->toAtomString(),
                 'capabilities' => [
                     'announce' => 'https://www.w3.org/ns/activitystreams#Public',

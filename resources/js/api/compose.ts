@@ -3,6 +3,15 @@ import type { Account, Hashtag, Place, Status } from '@/types/pixelfed'
 
 export type Visibility = 'public' | 'unlisted' | 'private'
 
+export type QuotePolicy = 'default' | 'public' | 'followers' | 'nobody'
+
+export const QUOTE_POLICIES: { value: QuotePolicy; label: string }[] = [
+  { value: 'default', label: 'Your default' },
+  { value: 'public', label: 'Anyone' },
+  { value: 'followers', label: 'Followers' },
+  { value: 'nobody', label: 'Just me' },
+]
+
 export const VISIBILITIES: { value: Visibility; label: string }[] = [
   { value: 'public', label: 'Public' },
   { value: 'unlisted', label: 'Unlisted' },
@@ -18,10 +27,12 @@ export interface StatusInput {
   comments_disabled: boolean
   place_id?: string | number
   collection_ids?: string[]
+  quoted_status_id?: string
+  quote_approval_policy?: Exclude<QuotePolicy, 'default'>
 }
 
 export function createStatus(input: StatusInput): Promise<Status> {
-  return postJson<Status>('/api/v1/statuses?_pe=1', input)
+  return postJson<Status>(input.quoted_status_id ? '/api/v1.2/statuses?_pe=1' : '/api/v1/statuses?_pe=1', input)
 }
 
 export function searchPlaces(query: string): Promise<Place[]> {

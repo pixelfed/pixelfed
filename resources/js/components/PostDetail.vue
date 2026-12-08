@@ -11,6 +11,7 @@ import FollowButton from '@/components/FollowButton.vue'
 import LikesLine from '@/components/LikesLine.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
+import QuoteCard from '@/components/QuoteCard.vue'
 import RichText from '@/components/RichText.vue'
 import StoryAvatar from '@/components/StoryAvatar.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
@@ -105,7 +106,7 @@ defineExpose({ focusComposer })
         class="flex min-h-0 flex-1 flex-col gap-5 py-4"
         :class="variant === 'split' ? 'overflow-x-hidden overflow-y-auto px-4' : ''"
       >
-        <div v-if="status.content || status.content_text" class="flex items-start gap-3">
+        <div v-if="status.content || status.content_text || status.quote" class="flex items-start gap-3">
           <RouterLink :to="profile" tabindex="-1" aria-hidden="true" class="shrink-0 rounded-full" data-account-avatar>
             <Avatar :src="status.account.avatar" :name="status.account.username" :size="32" />
           </RouterLink>
@@ -122,6 +123,7 @@ defineExpose({ focusComposer })
                 <RouterLink :to="profile" class="font-semibold">{{ status.account.acct }}</RouterLink>
               </template>
             </RichText>
+            <QuoteCard v-if="status.quote" :quote="status.quote" variant="compact" class="my-1.5" />
             <time :datetime="status.created_at" class="text-caption text-mute">
               {{ timeAgo(status.created_at, 'short') }}
             </time>

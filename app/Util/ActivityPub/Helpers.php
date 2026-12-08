@@ -33,6 +33,7 @@ use App\Services\Media\FocalPoint;
 use App\Services\Media\RemoteVideoPoster;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
+use App\Services\QuotePostService;
 use App\Services\RemoteCollectionService;
 use App\Services\RemoteStarterKitService;
 use App\Services\SanitizeService;
@@ -43,6 +44,7 @@ use App\Util\Media\License;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use League\Uri\Uri;
@@ -1761,6 +1763,14 @@ class Helpers
         $isNew = $status->wasRecentlyCreated;
 
         if ($replyTo === null) {
+            try {
+                QuotePostService::fromRemote($status, $object);
+            } catch (\Throwable $e) {
+                Log::info('storeStatus: quote not stored', ['status_id' => $status->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        if ($replyTo === null) {
             self::importNoteAttachment($object, $status);
         } else {
             if (
@@ -1881,6 +1891,7 @@ class Helpers
             'visibility' => $scope,
             'cw_summary' => $cwSummary ? strip_tags($cwSummary) : null,
             'comments_disabled' => $commentsDisabled,
+            'quote_policy' => QuotePostService::remotePolicyFlags($activity, $profile),
         ];
 
         try {
@@ -1931,7 +1942,7 @@ class Helpers
 
         if (
             $status->in_reply_to_id === null &&
-            in_array($status->type, ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'])
+            QuotePostService::isFeedable($status)
         ) {
             FeedInsertRemotePipeline::dispatch($status->id, $profileId)
                 ->onQueue('feed');
@@ -1946,7 +1957,7 @@ class Helpers
         return $status->in_reply_to_id === null &&
             $status->reblog_of_id === null &&
             $status->scope === 'public' &&
-            in_array($status->type, ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album']) &&
+            QuotePostService::isFeedable($status) &&
             $status->created_at->gt(now()->subHours(config('instance.timeline.network.max_hours_old'))) &&
             (config('instance.hide_nsfw_on_public_feeds') ? ! $status->is_nsfw : true);
     }

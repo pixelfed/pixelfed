@@ -8,6 +8,7 @@ import LikesLine from '@/components/LikesLine.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
+import QuoteCard from '@/components/QuoteCard.vue'
 import RichText from '@/components/RichText.vue'
 import SharedBy from '@/components/SharedBy.vue'
 import StoryAvatar from '@/components/StoryAvatar.vue'
@@ -86,6 +87,7 @@ const { photo, camera } = useInlineCamera(post)
           less-label="less"
           class="text-body-lg"
         />
+        <QuoteCard v-if="post.quote" :quote="post.quote" :variant="compact ? 'compact' : 'big'" class="mt-3" />
       </ContentWarning>
     </div>
     <PostMedia
@@ -115,6 +117,8 @@ const { photo, camera } = useInlineCamera(post)
         <RouterLink :to="profile" class="font-semibold">{{ post.account.acct }}</RouterLink>
       </template>
     </RichText>
+
+    <QuoteCard v-if="!textOnly && post.quote" :quote="post.quote" variant="compact" class="mt-2.5" />
 
     <PostLink v-if="replies > 0 && !compact" :status="status" :siblings="siblings" class="mt-1 text-mute">
       {{ replies === 1 ? 'View 1 comment' : `View all ${pluralize(replies, 'comment', 'comments')}` }}

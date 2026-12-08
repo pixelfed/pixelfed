@@ -355,7 +355,7 @@ function walk(parent: Node, source: RichSource, out: Draft[]) {
       return
     }
 
-    if (!(child instanceof Element) || SKIPPED.has(child.tagName)) {
+    if (!(child instanceof Element) || SKIPPED.has(child.tagName) || child.classList.contains('quote-inline')) {
       return
     }
 

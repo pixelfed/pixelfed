@@ -10,16 +10,18 @@ import EditedLabel from '@/components/EditedLabel.vue'
 import IconButton from '@/components/IconButton.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMenu from '@/components/PostMenu.vue'
+import QuoteCard from '@/components/QuoteCard.vue'
 import RichText from '@/components/RichText.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { provideCommentThreads } from '@/composables/useCommentThreads'
+import { useComposeModal } from '@/composables/useCompose'
 import { useReactionsModal } from '@/composables/useReactions'
 import { useReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
 import { useStatus } from '@/composables/useStatus'
 import { useFavourite, useShareToggle } from '@/composables/useStatusActions'
 import { useToast } from '@/composables/useToast'
-import { loginHereUrl } from '@/lib/auth'
+import { loginHereUrl, requireSignIn } from '@/lib/auth'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
@@ -39,10 +41,20 @@ const { user } = useSession()
 const toast = useToast()
 const like = useFavourite()
 const toggleShare = useShareToggle()
+const composer = useComposeModal()
 const reactions = useReactionsModal()
 const threads = provideCommentThreads()
 const commentsOff = computed(() => !!props.status.comments_disabled)
 const shareable = computed(() => (props.status.visibility ?? 'public') === 'public')
+const quotable = computed(
+  () => !props.status.in_reply_to_id && ['public', 'unlisted'].includes(props.status.visibility ?? 'public'),
+)
+
+function quote() {
+  if (requireSignIn()) {
+    composer.openQuote(props.status)
+  }
+}
 const noun = computed(() => (props.status.in_reply_to_id ? 'comment' : 'post'))
 const reply = useReplyForm(
   () => props.status.id,
@@ -151,6 +163,7 @@ async function copyLink() {
           class="text-body-lg"
         />
         <CommentMedia :status="status" :height="300" />
+        <QuoteCard v-if="status.quote" :quote="status.quote" variant="big" class="mt-1.5" />
       </ContentWarning>
     </div>
 
@@ -193,6 +206,7 @@ async function copyLink() {
           data-conversation-share
           @click="toggleShare(status)"
         />
+        <IconButton v-if="quotable" icon="quote" label="Quote" :size="22" data-conversation-quote @click="quote" />
         <IconButton icon="link-outline" label="Copy link" :size="24" @click="copyLink" />
       </div>
     </div>

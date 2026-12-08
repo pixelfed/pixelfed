@@ -68,10 +68,12 @@ const hovered = ref(false)
       <span class="sr-only">Pinned</span>
     </span>
     <span
-      v-if="tile.kind === 'media' && (tile.album || tile.video)"
-      class="absolute top-2.5 right-2.5 text-white drop-shadow"
+      v-if="tile.kind === 'media' && (tile.album || tile.video || tile.quote)"
+      class="absolute top-2.5 right-2.5 flex items-center gap-1.5 text-white drop-shadow"
     >
-      <AppIcon :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
+      <AppIcon v-if="tile.quote" name="quote" :size="18" />
+      <span v-if="tile.quote" class="sr-only">Quote</span>
+      <AppIcon v-if="tile.album || tile.video" :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
     </span>
   </PostLink>
 </template>

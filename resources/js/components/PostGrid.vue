@@ -101,6 +101,7 @@ const tiles = computed<Tile[]>(() =>
         aspect,
         album: (status.media_attachments?.length ?? 0) > 1,
         video: isVideo(media) && !isGif(media),
+        quote: !!status.quote,
         gif: isGif(media) ? media.url : null,
         hidden:
           !props.revealed && !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
@@ -216,10 +217,12 @@ const stacks = computed(() => {
         <span class="sr-only">Pinned</span>
       </span>
       <span
-        v-if="tile.kind === 'media' && (tile.album || tile.video)"
-        class="absolute top-2.5 right-2.5 text-white drop-shadow"
+        v-if="tile.kind === 'media' && (tile.album || tile.video || tile.quote)"
+        class="absolute top-2.5 right-2.5 flex items-center gap-1.5 text-white drop-shadow"
       >
-        <AppIcon :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
+        <AppIcon v-if="tile.quote" name="quote" :size="18" />
+        <span v-if="tile.quote" class="sr-only">Quote</span>
+        <AppIcon v-if="tile.album || tile.video" :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
       </span>
     </PostLink>
   </div>

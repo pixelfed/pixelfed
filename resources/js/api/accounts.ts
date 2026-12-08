@@ -34,7 +34,7 @@ export function fetchAccountStatuses(id: string, feed: AccountFeed, maxId: strin
   const filter =
     feed === 'shares' ? 'only_reposts=1' : feed === 'all' ? 'exclude_replies=1' : 'only_media=1&exclude_replies=1'
   const cursor = maxId ? `&max_id=${encodeURIComponent(maxId)}` : ''
-  const base = appConfig.guest ? `/api/v1.2/public/accounts/${id}/statuses` : `/api/v1/accounts/${id}/statuses`
+  const base = appConfig.guest ? `/api/v1.2/public/accounts/${id}/statuses` : `/api/v1.2/accounts/${id}/statuses`
   return getPaginated<Status>(`${base}?_pe=1&${filter}&limit=21${cursor}`, {
     skipAuthRedirect: true,
   })

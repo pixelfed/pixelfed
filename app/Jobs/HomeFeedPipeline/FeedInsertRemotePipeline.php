@@ -7,6 +7,7 @@ use App\Models\UserDomainBlock;
 use App\Models\UserFilter;
 use App\Services\FollowerService;
 use App\Services\HomeTimelineService;
+use App\Services\QuotePostService;
 use App\Services\StatusService;
 use DateTimeInterface;
 use Illuminate\Bus\Queueable;
@@ -113,13 +114,7 @@ class FeedInsertRemotePipeline implements ShouldBeUniqueUntilProcessing, ShouldQ
 
         $type = $status['pf_type'] ?? null;
 
-        if (! in_array($type, [
-            'photo',
-            'photo:album',
-            'video',
-            'video:album',
-            'photo:video:album',
-        ], true)) {
+        if (! QuotePostService::isFeedableType($type, $sid)) {
             return;
         }
 

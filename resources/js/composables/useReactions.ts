@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/vue-query'
 import { computed, ref, shallowRef, toValue, type MaybeRefOrGetter } from 'vue'
 import { fetchRelationships } from '@/api/follows'
 import { keys } from '@/api/keys'
-import { fetchReactions, type ReactionKind } from '@/api/statuses'
+import { fetchQuotes, fetchReactions, type ReactionKind } from '@/api/statuses'
 import { seedFollowState } from '@/composables/useFollow'
 import { useSession } from '@/composables/useSession'
 import type { Status } from '@/types/pixelfed'
@@ -25,6 +25,17 @@ export function useReactionsModal() {
       target.value = null
     },
   }
+}
+
+export function useQuotes(statusId: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean>) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.quotes(toValue(statusId))),
+    queryFn: ({ pageParam }) => fetchQuotes(toValue(statusId), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.meta.next_cursor ?? undefined,
+    enabled: computed(() => toValue(enabled) && !!toValue(statusId)),
+    staleTime: 0,
+  })
 }
 
 export function useReactions(

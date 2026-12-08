@@ -12,6 +12,7 @@ use App\Models\StatusHashtag;
 use App\Services\Account\AccountStatService;
 use App\Services\AdminShadowFilterService;
 use App\Services\PublicTimelineService;
+use App\Services\QuotePostService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
 use App\Util\Lexer\Autolink;
@@ -219,7 +220,7 @@ class StatusEntityLexer implements ShouldQueue
         $hideNsfw = config('instance.hide_nsfw_on_public_feeds');
         if ($status->uri == null &&
             $status->scope == 'public' &&
-            in_array($status->type, $types) &&
+            (in_array($status->type, $types) || QuotePostService::isQuote($status->id)) &&
             $status->in_reply_to_id === null &&
             $status->reblog_of_id === null &&
             ($hideNsfw ? $status->is_nsfw == false : true)

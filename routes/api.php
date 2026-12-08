@@ -86,6 +86,7 @@ use App\Http\Controllers\Api\V1Dot2\StarterKitsController as StarterKitsV1Dot2Co
 use App\Http\Controllers\Api\V1Dot2\StatusCommentsController;
 use App\Http\Controllers\Api\V1Dot2\StatusesController;
 use App\Http\Controllers\Api\V1Dot2\StatusLikesController;
+use App\Http\Controllers\Api\V1Dot2\StatusQuotesController;
 use App\Http\Controllers\Api\V1Dot2\StatusSharesController;
 use App\Http\Controllers\Api\V1Dot2\TrendingController as TrendingV1Dot2Controller;
 use App\Http\Controllers\ApiController;
@@ -119,6 +120,7 @@ use App\Http\Controllers\StatusEditController;
 use App\Http\Controllers\Stories\StoryApiV1Controller;
 use App\Http\Controllers\StoryController;
 use App\Http\Controllers\UserAppSettingsController;
+use App\Http\Middleware\QuotesApi;
 
 $middleware = ['auth:sanctum,api'];
 
@@ -530,12 +532,25 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('hide', [DiscoverV1Dot2Controller::class, 'hide'])->middleware($middleware);
             Route::post('unhide', [DiscoverV1Dot2Controller::class, 'unhide'])->middleware($middleware);
         });
-        Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+');
+        Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+')->middleware(QuotesApi::class);
         Route::get('direct/conversations/{id}/chat', [DirectChatV1Dot2Controller::class, 'show'])->middleware($middleware)->whereNumber('id');
         Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
         Route::get('statuses/{id}/comments', [StatusCommentsController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/likes', [StatusLikesController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/shares', [StatusSharesController::class, 'index'])->whereNumber('id');
+        Route::get('statuses/{id}/quotes', [StatusQuotesController::class, 'index'])->whereNumber('id');
+        Route::get('statuses/{id}/quote_approval', [StatusQuotesController::class, 'approval'])->whereNumber('id');
+
+        Route::middleware([...$middleware, QuotesApi::class])->group(function () {
+            Route::get('timelines/home', [ApiV1Controller::class, 'timelineHome']);
+            Route::get('timelines/public', [ApiV1Controller::class, 'timelinePublic']);
+            Route::get('timelines/tag/{hashtag}', [ApiV1Controller::class, 'timelineHashtag']);
+            Route::get('accounts/{id}/statuses', [ApiV1Controller::class, 'accountStatusesById']);
+            Route::get('bookmarks', [ApiV1Controller::class, 'bookmarks']);
+            Route::get('notifications', [ApiV1Controller::class, 'accountNotifications']);
+            Route::get('statuses/{id}', [ApiV1Controller::class, 'statusById'])->whereNumber('id');
+            Route::post('statuses', [StatusQuotesController::class, 'store']);
+        });
 
         Route::prefix('admin')->middleware(array_merge($middleware, ['staff']))->group(function () {
             Route::get('session', [AdminSessionV1Dot2Controller::class, 'show']);
@@ -819,11 +834,11 @@ Route::prefix('api')->group(function () use ($middleware) {
 
         Route::prefix('public')->group(function () {
             Route::get('landing', [PublicContentController::class, 'landing']);
-            Route::get('accounts/{id}/statuses', [PublicContentController::class, 'accountStatuses'])->whereNumber('id');
-            Route::get('statuses/{id}', [PublicContentController::class, 'status'])->whereNumber('id');
+            Route::get('accounts/{id}/statuses', [PublicContentController::class, 'accountStatuses'])->whereNumber('id')->middleware(QuotesApi::class);
+            Route::get('statuses/{id}', [PublicContentController::class, 'status'])->whereNumber('id')->middleware(QuotesApi::class);
             Route::get('statuses/{id}/context', [PublicContentController::class, 'context'])->whereNumber('id');
             Route::get('tags/{name}', [PublicContentController::class, 'tag']);
-            Route::get('tags/{name}/statuses', [PublicContentController::class, 'tagStatuses']);
+            Route::get('tags/{name}/statuses', [PublicContentController::class, 'tagStatuses'])->middleware(QuotesApi::class);
         });
 
         Route::prefix('settings')->middleware($middleware)->group(function () {

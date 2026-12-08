@@ -222,7 +222,7 @@ class HomeTimelineService
             })
                 ->whereIn('profile_id', $following)
                 ->whereNull($nullable)
-                ->whereIn('type', $types)
+                ->where(fn ($query) => QuotePostService::typeOrQuote($query, $types))
                 ->whereIn('visibility', ['public', 'unlisted', 'private']);
         };
 

@@ -6,6 +6,7 @@ import ContentWarning from '@/components/ContentWarning.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
+import QuoteCard from '@/components/QuoteCard.vue'
 import RichText from '@/components/RichText.vue'
 import SharedBy from '@/components/SharedBy.vue'
 import StoryAvatar from '@/components/StoryAvatar.vue'
@@ -82,6 +83,7 @@ const { photo, camera } = useInlineCamera(post)
           less-label="less"
           class="text-body-lg"
         />
+        <QuoteCard v-if="post.quote" :quote="post.quote" :variant="compact ? 'compact' : 'big'" class="mt-1" />
       </ContentWarning>
     </div>
     <RichText
@@ -95,6 +97,7 @@ const { photo, camera } = useInlineCamera(post)
       less-label="less"
       :class="compact ? 'text-ink-soft' : 'text-body-lg text-ink-soft'"
     />
+    <QuoteCard v-if="!textOnly && post.quote" :quote="post.quote" variant="compact" />
     <CameraInline v-if="camera && !compact" :camera="camera" />
   </article>
 </template>

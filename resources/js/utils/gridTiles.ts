@@ -21,6 +21,7 @@ export interface MediaTile {
   aspect: number
   album: boolean
   video: boolean
+  quote: boolean
   gif: string | null
   hidden: boolean
   cover: string | null

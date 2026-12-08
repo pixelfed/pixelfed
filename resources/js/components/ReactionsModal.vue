@@ -3,11 +3,17 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AccountRow from '@/components/AccountRow.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
-import { useReactions, useReactionsModal } from '@/composables/useReactions'
+import PostLink from '@/components/PostLink.vue'
+import SegmentedTabs from '@/components/SegmentedTabs.vue'
+import { useQuotes, useReactions, useReactionsModal } from '@/composables/useReactions'
 import { useSession } from '@/composables/useSession'
+import { cropSrc, cropStyle } from '@/lib/focus'
+import { formatCount } from '@/utils/format'
+import { plainText } from '@/utils/statuses'
 
 const route = useRoute()
 const { user } = useSession()
@@ -20,6 +26,24 @@ let timer: ReturnType<typeof setTimeout> | undefined
 
 const statusId = computed(() => status.value?.id ?? '')
 const list = useReactions(statusId, kind, query)
+const tab = ref<'shares' | 'quotes'>('shares')
+const quoteCount = computed(() => status.value?.quotes_count ?? 0)
+const tabbed = computed(() => kind.value === 'shares' && noun.value === 'post' && quoteCount.value > 0)
+const showQuotes = computed(() => tabbed.value && tab.value === 'quotes')
+const quotes = useQuotes(statusId, showQuotes)
+const quoteItems = computed(() => quotes.data.value?.pages.flatMap((page) => page.data) ?? [])
+const tabs = computed(() => [
+  { key: 'shares' as const, label: `Shares ${formatCount(status.value?.reblogs_count ?? 0)}` },
+  { key: 'quotes' as const, label: `Quotes ${formatCount(quoteCount.value)}` },
+])
+
+watch(
+  () => [statusId.value, kind.value],
+  () => {
+    tab.value = (status.value?.reblogs_count ?? 0) === 0 && quoteCount.value > 0 ? 'quotes' : 'shares'
+  },
+  { immediate: true },
+)
 
 const accounts = computed(() => list.data.value?.pages.flatMap((page) => page.data) ?? [])
 const title = computed(() => (kind.value === 'shares' ? 'Shares' : 'Likes'))
@@ -32,6 +56,12 @@ const empty = computed(() => {
 })
 
 function loadMore() {
+  if (showQuotes.value) {
+    if (quotes.hasNextPage.value && !quotes.isFetchingNextPage.value) {
+      quotes.fetchNextPage()
+    }
+    return
+  }
   if (list.hasNextPage.value && !list.isFetchingNextPage.value) {
     list.fetchNextPage()
   }
@@ -77,7 +107,12 @@ onBeforeUnmount(() => clearTimeout(timer))
         </span>
       </header>
 
-      <div v-if="user" class="shrink-0 px-4 pt-3 pb-1">
+      <div v-if="tabbed" class="flex shrink-0 px-4 pt-3">
+        <SegmentedTabs v-model="tab" :options="tabs" label="Shares and quotes" variant="pill" />
+      </div>
+
+      <div v-if="showQuotes" class="shrink-0 pt-1"></div>
+      <div v-else-if="user" class="shrink-0 px-4 pt-3 pb-1">
         <label class="flex h-10 items-center gap-2 rounded-full bg-tile px-3.5 text-mute">
           <AppIcon name="search-outline" :size="16" />
           <input
@@ -101,8 +136,59 @@ onBeforeUnmount(() => clearTimeout(timer))
       <div v-else class="shrink-0 px-4 pt-3 pb-1"></div>
 
       <div ref="scroller" class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-2" @scroll.passive="onScroll">
+        <template v-if="showQuotes">
+          <div
+            v-if="quotes.isPending.value"
+            class="flex animate-pulse flex-col gap-4 py-3 motion-reduce:animate-none"
+            aria-hidden="true"
+          >
+            <div v-for="n in 4" :key="n" class="flex items-center gap-3">
+              <span class="size-9 rounded-full bg-tile" />
+              <span class="h-3.5 flex-1 rounded-full bg-tile" />
+            </div>
+          </div>
+          <div v-else-if="quotes.isError.value" class="flex flex-col items-center gap-2 py-8 text-center text-mute">
+            <p>Quotes did not load.</p>
+            <button type="button" class="min-h-touch font-semibold text-accent" @click="quotes.refetch()">
+              Try again
+            </button>
+          </div>
+          <p v-else-if="quoteItems.length === 0" class="py-8 text-center text-pretty text-mute">
+            No quotes you can see yet.
+          </p>
+          <ul v-else class="flex flex-col" data-quote-list>
+            <li v-for="item in quoteItems" :key="item.id" class="border-t border-line first:border-t-0">
+              <PostLink :status="item" class="flex items-start gap-3 py-3">
+                <Avatar :src="item.account.avatar" :name="item.account.username" :size="36" />
+                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span class="truncate font-semibold">{{ item.account.acct }}</span>
+                  <span class="line-clamp-2 text-[14px] leading-[1.4] text-ink-soft">{{ plainText(item) }}</span>
+                </span>
+                <img
+                  v-if="item.media_attachments?.[0]"
+                  :src="cropSrc(item.media_attachments[0])"
+                  alt=""
+                  loading="lazy"
+                  class="size-13 shrink-0 rounded-md object-cover"
+                  :style="cropStyle(item.media_attachments[0])"
+                />
+              </PostLink>
+            </li>
+          </ul>
+          <div
+            v-if="quotes.isFetchingNextPage.value"
+            role="status"
+            aria-label="Loading more"
+            class="flex justify-center py-3"
+          >
+            <span
+              aria-hidden="true"
+              class="size-[18px] animate-spin rounded-full border-2 border-line border-t-mute motion-reduce:animate-none"
+            />
+          </div>
+        </template>
         <div
-          v-if="list.isPending.value"
+          v-else-if="list.isPending.value"
           class="flex animate-pulse flex-col gap-4 py-3 motion-reduce:animate-none"
           aria-hidden="true"
         >

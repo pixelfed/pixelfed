@@ -448,6 +448,8 @@ class QuoteService
         $auth->revoked_at = now();
         $auth->save();
 
+        QuotePostService::authorizationRevoked($auth);
+
         if ($notify) {
             self::sendDelete($auth);
         }
@@ -638,7 +640,7 @@ class QuoteService
 
     public static function sendDelete(QuoteAuthorization $auth): void
     {
-        if (! $auth->profile || ! $auth->actor || ! $auth->status) {
+        if (! $auth->profile || ! $auth->actor || ! $auth->status || $auth->actor->domain === null) {
             return;
         }
 

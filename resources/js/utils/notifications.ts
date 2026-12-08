@@ -33,6 +33,13 @@ export interface NotificationSection {
 const DAY = 86_400_000
 const GROUPED_TYPES = ['favourite', 'share', 'reblog']
 
+function groupId(type: string, status: Status | undefined): string | null {
+  if (type === 'quote') {
+    return status?.quote?.quoted_status_id ?? null
+  }
+  return GROUPED_TYPES.includes(type) ? (status?.id ?? null) : null
+}
+
 function sectionOf(createdAt: string, now: number): NotificationSection['key'] {
   const age = now - new Date(createdAt).getTime()
   if (age < DAY) {
@@ -56,13 +63,9 @@ export function groupNotifications(items: Notification[], now: number = Date.now
     const section = sections.find((candidate) => candidate.key === sectionOf(item.created_at, now))!
     const last = section.entries.at(-1)
 
-    if (
-      last &&
-      GROUPED_TYPES.includes(item.type) &&
-      last.type === item.type &&
-      last.status &&
-      last.status.id === item.status?.id
-    ) {
+    const group = groupId(item.type, item.status)
+
+    if (last && group && last.type === item.type && groupId(last.type, last.status) === group) {
       if (!last.accounts.some((account) => account.id === item.account!.id)) {
         last.accounts.push(item.account)
         last.total += 1

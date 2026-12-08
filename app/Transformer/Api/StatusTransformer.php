@@ -11,6 +11,7 @@ use App\Services\MediaService;
 use App\Services\MediaTagService;
 use App\Services\PollService;
 use App\Services\ProfileService;
+use App\Services\QuotePostService;
 use App\Services\StatusHashtagService;
 use App\Services\StatusMentionService;
 use App\Services\StatusService;
@@ -28,6 +29,7 @@ class StatusTransformer extends Fractal\TransformerAbstract
         $content = $status->local || ! $status->rendered
             ? ($status->caption ? nl2br(Autolink::create()->autolink($status->caption)) : '')
             : $status->rendered;
+        $content = QuotePostService::fallback($status, (string) $content);
 
         return [
             '_v' => 1,

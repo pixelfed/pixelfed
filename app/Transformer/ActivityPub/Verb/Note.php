@@ -8,6 +8,7 @@ use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
 use App\Services\MediaService;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
@@ -60,6 +61,7 @@ class Note extends Fractal\TransformerAbstract
         $emoji = array_merge($emojis, $mentions);
         $tags = array_merge($emoji, $hashtags);
         $content = $status->caption ? nl2br(Autolink::create()->autolink($status->caption)) : '';
+        $content = QuotePostService::fallback($status, $content);
 
         return [
             '@context' => [
@@ -94,6 +96,7 @@ class Note extends Fractal\TransformerAbstract
                     'Emoji' => 'toot:Emoji',
                     'blurhash' => 'toot:blurhash',
                     ...QuoteService::NOTE_CONTEXT_TERMS,
+                    ...QuotePostService::NOTE_CONTEXT_TERMS,
                     ...License::NOTE_CONTEXT_TERMS,
                     ...ContentCredentialService::NOTE_CONTEXT_TERMS,
                     ...ExifData::NOTE_CONTEXT_TERMS,
@@ -116,6 +119,7 @@ class Note extends Fractal\TransformerAbstract
             'tag' => $tags,
             'commentsEnabled' => (bool) ! $status->comments_disabled,
             'interactionPolicy' => QuoteService::interactionPolicy($status),
+            ...QuotePostService::noteFields($status),
             'capabilities' => [
                 'announce' => 'https://www.w3.org/ns/activitystreams#Public',
                 'like' => 'https://www.w3.org/ns/activitystreams#Public',

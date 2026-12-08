@@ -73,6 +73,7 @@ return [
                 'hashtag',
                 'ellipsis',
                 'invisible',
+                'quote-inline',
             ],
 
             'Attr.AllowedRel' => [

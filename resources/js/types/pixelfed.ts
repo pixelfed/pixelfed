@@ -93,7 +93,46 @@ export interface Status {
   mentions?: Account[]
   tags?: Hashtag[]
   edited_at?: string | null
+  quote?: Quote | null
+  quotes_count?: number
   [key: string]: any
+}
+
+export type QuoteState =
+  | 'pending'
+  | 'accepted'
+  | 'rejected'
+  | 'revoked'
+  | 'deleted'
+  | 'unauthorized'
+  | 'loading'
+  | 'blocked_account'
+  | 'blocked_domain'
+  | 'muted_account'
+
+export interface QuoteAccountRef {
+  id: string
+  acct: string
+  username: string
+}
+
+export interface Quote {
+  state: QuoteState
+  quoted_status?: Status | null
+  quoted_status_id: string | null
+  quoted_account?: QuoteAccountRef | null
+  quoted_url?: string
+}
+
+export type QuoteDecision = 'automatic' | 'manual' | 'denied'
+
+export type QuoteDenial = 'off' | 'followers' | 'following' | 'unsupported' | 'blocked' | 'audience' | 'signed_out'
+
+export interface QuoteApproval {
+  current_user: QuoteDecision
+  reason: QuoteDenial | null
+  automatic: string[]
+  manual: string[]
 }
 
 export interface StatusRevision {
@@ -355,6 +394,7 @@ export type NotificationType =
   | 'starter_kit'
   | 'starter_kit_staff'
   | 'story_share'
+  | 'quote'
   | (string & {})
 
 export interface Announcement {
