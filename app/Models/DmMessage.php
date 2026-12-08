@@ -69,7 +69,7 @@ class DmMessage extends Model
 
     protected static function booted(): void
     {
-        static::saving(function (DmMessage $message) {
+        static::saving(function (DmMessage $message): void {
             if ($message->isDirty('ap_object_uri')) {
                 $message->ap_object_hash = $message->ap_object_uri
                     ? self::hashUri($message->ap_object_uri)

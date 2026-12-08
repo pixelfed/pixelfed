@@ -45,7 +45,7 @@ class ProfileMigrationStoreRequest extends FormRequest
     public function after(): array
     {
         return [
-            function (Validator $validator) {
+            function (Validator $validator): void {
                 $err = $this->validateNewAccount();
                 if ($err !== 'noerr') {
                     $validator->errors()->add(

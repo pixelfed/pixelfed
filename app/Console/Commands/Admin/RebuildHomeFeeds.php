@@ -96,14 +96,14 @@ class RebuildHomeFeeds extends Command
 
         if ($active) {
             $cutoff = now()->subDays($activeDays);
-            $query->whereHas('user', function ($q) use ($cutoff) {
+            $query->whereHas('user', function ($q) use ($cutoff): void {
                 $q->whereNotNull('last_active_at')
                     ->where('last_active_at', '>=', $cutoff);
             });
         }
 
         $count = 0;
-        $query->lazyById(500)->each(function ($profile) use (&$count, $sync, $dryRun) {
+        $query->lazyById(500)->each(function ($profile) use (&$count, $sync, $dryRun): void {
             $this->rebuildOne($profile->id, $sync, $dryRun);
             $count++;
         });

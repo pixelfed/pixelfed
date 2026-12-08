@@ -84,7 +84,7 @@ class UserObserver
         $existing = Profile::whereUserId($user->id)->first();
 
         if ($existing) {
-            DB::transaction(function () use ($user, $existing) {
+            DB::transaction(function () use ($user, $existing): void {
                 $fresh = User::findOrFail($user->id);
                 $fresh->profile_id = $existing->id;
                 $fresh->save();
@@ -151,7 +151,7 @@ class UserObserver
     protected function createSettingsIfMissing($user): void
     {
         if (empty($user->settings)) {
-            DB::transaction(function () use ($user) {
+            DB::transaction(function () use ($user): void {
                 UserSetting::firstOrCreate([
                     'user_id' => $user->id,
                 ]);

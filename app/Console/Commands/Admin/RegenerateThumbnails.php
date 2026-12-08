@@ -41,9 +41,9 @@ class RegenerateThumbnails extends Command
      */
     public function handle()
     {
-        DB::transaction(function () {
+        DB::transaction(function (): void {
             Media::whereIn('mime', ['image/jpeg', 'image/png', 'image/jpg'])
-                ->chunk(50, function ($medias) {
+                ->chunk(50, function ($medias): void {
                     foreach ($medias as $media) {
                         ProcessImage::dispatch($media, ImageProcessor::MODE_THUMBNAIL);
                     }

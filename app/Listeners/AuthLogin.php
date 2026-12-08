@@ -46,7 +46,7 @@ class AuthLogin
                     return;
                 }
             }
-            DB::transaction(function () use ($user) {
+            DB::transaction(function () use ($user): void {
                 $profile = Profile::firstOrCreate(['user_id' => $user->id]);
                 if ($profile->wasRecentlyCreated == true) {
                     $profile->username = $user->username;
@@ -67,7 +67,7 @@ class AuthLogin
     protected function userSettings($user)
     {
         if (empty($user->settings)) {
-            DB::transaction(function () use ($user) {
+            DB::transaction(function () use ($user): void {
                 UserSetting::firstOrCreate([
                     'user_id' => $user->id,
                 ]);
@@ -120,7 +120,7 @@ class AuthLogin
     protected function userProfileId($user)
     {
         if ($user->profile_id == null) {
-            DB::transaction(function () use ($user) {
+            DB::transaction(function () use ($user): void {
                 $profile = $user->profile;
                 if ($profile) {
                     $user->profile_id = $profile->id;

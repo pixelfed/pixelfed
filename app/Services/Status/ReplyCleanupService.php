@@ -27,7 +27,7 @@ class ReplyCleanupService
         // runs this again, so nested remote replies follow on their own.
         Status::whereInReplyToId($parent->id)
             ->whereNotNull('uri')
-            ->chunkById(200, function ($replies) {
+            ->chunkById(200, function ($replies): void {
                 foreach ($replies as $reply) {
                     RemoteStatusDelete::dispatch($reply)->onQueue('delete');
                 }

@@ -107,7 +107,7 @@ class StatusReplyPipeline implements ShouldQueue
         }
 
         if ($target->user_id && $target->domain === null) {
-            DB::transaction(function () use ($target, $actor, $status) {
+            DB::transaction(function () use ($target, $actor, $status): void {
                 NotificationService::createNotification($target->id, $actor->id, 'comment', $status->id, Status::class);
             });
         }

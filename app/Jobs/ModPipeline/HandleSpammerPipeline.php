@@ -35,7 +35,7 @@ class HandleSpammerPipeline implements ShouldQueue
         $profile->save();
 
         Status::whereProfileId($profile->id)
-            ->chunk(50, function ($statuses) {
+            ->chunk(50, function ($statuses): void {
                 foreach ($statuses as $status) {
                     $status->is_nsfw = true;
                     $status->scope = $status->scope === 'public' ? 'unlisted' : $status->scope;

@@ -44,7 +44,7 @@ class MediaSyncLicensePipeline implements ShouldQueue
         }
 
         Media::whereUserId($this->userId)
-            ->chunk(100, function ($medias) use ($licenseId) {
+            ->chunk(100, function ($medias) use ($licenseId): void {
                 foreach ($medias as $media) {
                     $media->license = $licenseId;
                     $media->save();

@@ -1272,7 +1272,7 @@ class Helpers
         }
 
         return Status::whereNotIn('scope', ['draft', 'archived'])
-            ->where(function ($query) use ($url) {
+            ->where(function ($query) use ($url): void {
                 $query->whereUri($url)
                     ->orWhere('object_url', $url);
             })
@@ -1873,7 +1873,7 @@ class Helpers
             // instead of failing the whole job. A soft deleted row means the
             // status was removed and must not come back.
             $existing = Status::withTrashed()
-                ->where(function ($query) use ($url, $id) {
+                ->where(function ($query) use ($url, $id): void {
                     $query->where('uri', $url)
                         ->orWhere('object_url', $id);
                 })

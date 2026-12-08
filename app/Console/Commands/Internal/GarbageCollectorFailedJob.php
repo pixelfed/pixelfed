@@ -38,7 +38,7 @@ class GarbageCollectorFailedJob extends Command
      */
     public function handle()
     {
-        FailedJob::chunk(50, function ($jobs) {
+        FailedJob::chunk(50, function ($jobs): void {
             foreach ($jobs as $job) {
                 if ($job->failed_at->lt(now()->subHours(48))) {
                     $job->delete();

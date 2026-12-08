@@ -839,7 +839,7 @@ class ActivityPubDeliveryService
                 $payload,
                 $timeout,
                 $connectTimeout
-            ) {
+            ): void {
                 foreach ($deliveries as $delivery) {
                     $pool
                         ->as((string) $delivery['index'])

@@ -8,7 +8,7 @@ trait HasSnowflakePrimary
 {
     public static function bootHasSnowflakePrimary()
     {
-        static::saving(function ($model) {
+        static::saving(function ($model): void {
             if (is_null($model->getKey())) {
                 $keyName = $model->getKeyName();
                 $id = SnowflakeService::next();

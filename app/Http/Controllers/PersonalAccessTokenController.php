@@ -34,7 +34,7 @@ class PersonalAccessTokenController extends Controller
             ->tokens()
             ->with('client')
             ->where('revoked', false)
-            ->where(function ($query) {
+            ->where(function ($query): void {
                 $query->whereNull('expires_at')
                     ->orWhere('expires_at', '>', now());
             })

@@ -133,7 +133,7 @@ class DeleteAccountPipeline implements ShouldQueue
         // chunkById, not chunk: StatusDelete soft-deletes the rows it is
         // handed, so OFFSET paging would skip half the set as the live rows
         // shift under it. Keyset paging on the monotonic id is stable.
-        Status::whereProfileId($id)->chunkById(50, function ($statuses) {
+        Status::whereProfileId($id)->chunkById(50, function ($statuses): void {
             foreach ($statuses as $status) {
                 StatusDelete::dispatch($status);
             }
@@ -187,7 +187,7 @@ class DeleteAccountPipeline implements ShouldQueue
             ->forceDelete();
         Follower::whereProfileId($id)
             ->orWhere('following_id', $id)
-            ->each(function ($follow) {
+            ->each(function ($follow): void {
                 FollowerService::remove($follow->profile_id, $follow->following_id);
                 $follow->delete();
             });
@@ -196,7 +196,7 @@ class DeleteAccountPipeline implements ShouldQueue
         Mention::whereProfileId($id)->forceDelete();
 
         StoryView::whereProfileId($id)->delete();
-        Story::whereProfileId($id)->cursor()->each(function ($story) {
+        Story::whereProfileId($id)->cursor()->each(function ($story): void {
             $path = storage_path('app/'.$story->path);
             if (is_file($path)) {
                 unlink($path);
@@ -215,7 +215,7 @@ class DeleteAccountPipeline implements ShouldQueue
             ->orWhere('actor_id', $id)
             ->forceDelete();
 
-        Collection::whereProfileId($id)->cursor()->each(function ($collection) {
+        Collection::whereProfileId($id)->cursor()->each(function ($collection): void {
             $collection->items()->delete();
             $collection->removals()->delete();
             $collection->delete();
@@ -244,7 +244,7 @@ class DeleteAccountPipeline implements ShouldQueue
 
     protected function deleteUserColumns($user)
     {
-        DB::transaction(function () use ($user) {
+        DB::transaction(function () use ($user): void {
             $user->status = 'deleted';
             $user->name = 'deleted';
             $user->email = $user->id;

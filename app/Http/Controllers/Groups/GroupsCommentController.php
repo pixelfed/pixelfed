@@ -52,9 +52,9 @@ class GroupsCommentController extends Controller
 
         $replies = GroupComment::whereGroupId($group->id)
             ->whereStatusId($status->id)
-            ->when($cid, function ($query, $cid) {
+            ->when($cid, function ($query, $cid): void {
                 $query->where('in_reply_to_id', $cid);
-            }, function ($query) {
+            }, function ($query): void {
                 $query->whereNull('in_reply_to_id');
             })
             ->orderByDesc('id')

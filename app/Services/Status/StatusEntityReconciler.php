@@ -60,7 +60,7 @@ class StatusEntityReconciler
                 continue;
             }
 
-            DB::transaction(function () use ($status, $profileId, $row) {
+            DB::transaction(function () use ($status, $profileId, $row): void {
                 if ($row) {
                     $row->restore();
                     $m = $row;

@@ -51,7 +51,7 @@ class RemoteStatusPurgeService
         DB::table('reports')
             ->whereIn('object_type', self::STATUS_MORPHS)
             ->select('id', 'object_id')
-            ->chunkById(5000, function ($rows) use (&$ids) {
+            ->chunkById(5000, function ($rows) use (&$ids): void {
                 foreach ($rows as $row) {
                     $ids[(int) $row->object_id] = true;
                 }
@@ -61,7 +61,7 @@ class RemoteStatusPurgeService
             ->whereIn('item_type', self::STATUS_MORPHS)
             ->whereNotNull('item_id')
             ->select('id', 'item_id')
-            ->chunkById(5000, function ($rows) use (&$ids) {
+            ->chunkById(5000, function ($rows) use (&$ids): void {
                 foreach ($rows as $row) {
                     $ids[(int) $row->item_id] = true;
                 }
@@ -71,7 +71,7 @@ class RemoteStatusPurgeService
             DB::table('remote_reports')
                 ->whereNotNull('status_ids')
                 ->select('id', 'status_ids')
-                ->chunkById(1000, function ($rows) use (&$ids) {
+                ->chunkById(1000, function ($rows) use (&$ids): void {
                     foreach ($rows as $row) {
                         $decoded = json_decode((string) $row->status_ids, true);
                         if (! is_array($decoded)) {
@@ -327,9 +327,9 @@ class RemoteStatusPurgeService
         $shareIds = DB::table('statuses')
             ->join('profiles', 'profiles.id', '=', 'statuses.profile_id')
             ->whereIn('statuses.reblog_of_id', $ids)
-            ->where(function ($q) {
+            ->where(function ($q): void {
                 $q->whereNotNull('statuses.deleted_at')
-                    ->orWhere(function ($q) {
+                    ->orWhere(function ($q): void {
                         $q->whereNotNull('profiles.domain')->whereNull('profiles.user_id');
                     });
             })
@@ -383,7 +383,7 @@ class RemoteStatusPurgeService
 
         $pollIds = DB::table('polls')->whereIn('status_id', $allIds)->pluck('id')->all();
 
-        DB::transaction(function () use ($allIds, $plainMediaIds, $storedMediaIds, $pollIds, $replyDecrements, $reblogDecrements, $hashtagDecrements) {
+        DB::transaction(function () use ($allIds, $plainMediaIds, $storedMediaIds, $pollIds, $replyDecrements, $reblogDecrements, $hashtagDecrements): void {
             foreach (['likes', 'mentions', 'bookmarks', 'status_hashtags', 'status_views', 'status_edits', 'media_tags', 'status_archiveds'] as $table) {
                 DB::table($table)->whereIn('status_id', $allIds)->delete();
             }
@@ -413,7 +413,7 @@ class RemoteStatusPurgeService
         });
 
         if ($storedMediaIds !== []) {
-            Media::whereIn('id', $storedMediaIds)->get()->each(function ($m) {
+            Media::whereIn('id', $storedMediaIds)->get()->each(function ($m): void {
                 MediaDeletePipeline::dispatch($m)->onQueue('mmo');
             });
         }

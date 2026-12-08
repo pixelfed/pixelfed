@@ -135,7 +135,7 @@ class CollectionController extends Controller
                 ->filter(function ($col) {
                     return StatusService::get($col->object_id, false) == null;
                 })
-                ->each(function ($col) use ($collectionId) {
+                ->each(function ($col) use ($collectionId): void {
                     CollectionService::removeItem($collectionId, $col->object_id);
                     $col->delete();
                 });
@@ -307,7 +307,7 @@ class CollectionController extends Controller
         CollectionItem::whereCollectionId($collection->id)
             ->orderBy('order')
             ->get()
-            ->each(function ($item, $index) {
+            ->each(function ($item, $index): void {
                 $item->order = $index;
                 $item->save();
             });

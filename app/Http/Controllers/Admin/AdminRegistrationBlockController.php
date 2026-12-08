@@ -52,8 +52,8 @@ class AdminRegistrationBlockController extends Controller
             ->when($status === 'active', fn ($query) => $query->enforced())
             ->when($status === 'disabled', fn ($query) => $query->where('is_active', false))
             ->when($status === 'expired', fn ($query) => $query->where('is_active', true)->whereNotNull('expires_at')->where('expires_at', '<=', now()))
-            ->when($q, function ($query, $q) {
-                $query->where(function ($w) use ($q) {
+            ->when($q, function ($query, $q): void {
+                $query->where(function ($w) use ($q): void {
                     $w->where('pattern', 'like', '%'.$q.'%')->orWhere('note', 'like', '%'.$q.'%');
                 });
             })

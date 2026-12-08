@@ -169,7 +169,7 @@ trait PrivacySettings
         ]);
         $fid = $request->input('profile_id');
         $pid = $request->user()->profile->id;
-        DB::transaction(function () use ($fid, $pid) {
+        DB::transaction(function () use ($fid, $pid): void {
             $filter = UserFilter::whereUserId($pid)
                 ->whereFilterableId($fid)
                 ->whereIn('filterable_type', ['App\Profile', Profile::class])
@@ -252,7 +252,7 @@ trait PrivacySettings
         ]);
         $fid = $request->input('profile_id');
         $pid = $request->user()->profile->id;
-        DB::transaction(function () use ($fid, $pid) {
+        DB::transaction(function () use ($fid, $pid): void {
             $filter = UserFilter::whereUserId($pid)
                 ->whereFilterableId($fid)
                 ->whereIn('filterable_type', ['App\Profile', Profile::class])
@@ -336,7 +336,7 @@ trait PrivacySettings
             // A removed follower must lose access, not keep it for the 7-day
             // cache-marker window.
             if ($query) {
-                $query->chunkById(100, function ($followers) {
+                $query->chunkById(100, function ($followers): void {
                     foreach ($followers as $follower) {
                         FollowerService::remove($follower->profile_id, $follower->following_id);
                         FeedUnfollowPipeline::dispatch($follower->profile_id, $follower->following_id)->onQueue('feed');

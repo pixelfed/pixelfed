@@ -63,7 +63,7 @@ class GroupsSearchController extends Controller
         $profiles
             ->filter(fn ($u): bool => in_array($u->id, $followedIds))
             ->filter(fn ($u): bool => ! in_array($u->id, $alreadyInvitedIds))
-            ->each(function ($u) use ($gid, $pid) {
+            ->each(function ($u) use ($gid, $pid): void {
                 $gi = new GroupInvitation;
                 $gi->group_id = $gid;
                 $gi->from_profile_id = $pid;

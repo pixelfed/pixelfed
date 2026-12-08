@@ -99,7 +99,7 @@ class CustomFilterController extends Controller
                 'min:1',
                 'max:'.CustomFilter::getMaxKeywordLength(),
                 'regex:/^[\p{L}\p{N}\p{Zs}\p{P}\p{M}]+$/u',
-                function ($attribute, $value, $fail) {
+                function ($attribute, $value, $fail): void {
                     if (preg_match('/(.)\1{20,}/', $value)) {
                         $fail('The keyword contains excessive character repetition.');
                     }
@@ -271,7 +271,7 @@ class CustomFilterController extends Controller
                 'required',
                 'array',
                 'min:1',
-                function ($attribute, $value, $fail) {
+                function ($attribute, $value, $fail): void {
                     $activeKeywords = collect($value)->filter(function ($keyword) {
                         return ! isset($keyword['_destroy']) || $keyword['_destroy'] !== true;
                     })->count();
@@ -288,7 +288,7 @@ class CustomFilterController extends Controller
                 'min:1',
                 'max:'.CustomFilter::getMaxKeywordLength(),
                 'regex:/^[\p{L}\p{N}\p{Zs}\p{P}\p{M}]+$/u',
-                function ($attribute, $value, $fail) {
+                function ($attribute, $value, $fail): void {
                     if (preg_match('/(.)\1{20,}/', $value)) {
                         $fail('The keyword contains excessive character repetition.');
                     }

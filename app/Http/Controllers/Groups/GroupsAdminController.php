@@ -103,7 +103,7 @@ class GroupsAdminController extends Controller
         $blocks['_version'] = '1.0.0';
         ksort($blocks);
 
-        return response()->streamDownload(function () use ($blocks) {
+        return response()->streamDownload(function () use ($blocks): void {
             echo json_encode($blocks, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         });
     }

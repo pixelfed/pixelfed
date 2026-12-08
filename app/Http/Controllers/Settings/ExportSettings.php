@@ -38,7 +38,7 @@ trait ExportSettings
 
         $data = $fractal->createData($resource)->toArray();
 
-        return response()->streamDownload(function () use ($data) {
+        return response()->streamDownload(function () use ($data): void {
             echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         }, 'account.json', [
             'Content-Type' => 'application/json',
@@ -62,7 +62,7 @@ trait ExportSettings
             Storage::put($tempPath, '[');
 
             $profile->following()
-                ->chunk(1000, function ($following) use ($tempPath) {
+                ->chunk(1000, function ($following) use ($tempPath): void {
                     $urls = $following->map(function ($follow) {
                         return $follow->url();
                     });
@@ -84,7 +84,7 @@ trait ExportSettings
             Storage::append($tempPath, ']');
 
             return response()->stream(
-                function () use ($tempPath) {
+                function () use ($tempPath): void {
                     $handle = fopen(Storage::path($tempPath), 'rb');
                     while (! feof($handle)) {
                         echo fread($handle, 8192);
@@ -126,7 +126,7 @@ trait ExportSettings
             Storage::put($tempPath, '[');
 
             $profile->followers()
-                ->chunk(1000, function ($followers) use ($tempPath) {
+                ->chunk(1000, function ($followers) use ($tempPath): void {
                     $urls = $followers->map(function ($follower) {
                         return $follower->url();
                     });
@@ -148,7 +148,7 @@ trait ExportSettings
             Storage::append($tempPath, ']');
 
             return response()->stream(
-                function () use ($tempPath) {
+                function () use ($tempPath): void {
                     $handle = fopen(Storage::path($tempPath), 'rb');
                     while (! feof($handle)) {
                         echo fread($handle, 8192);
@@ -189,7 +189,7 @@ trait ExportSettings
             ], JSON_PRETTY_PRINT);
         });
 
-        return response()->streamDownload(function () use ($data) {
+        return response()->streamDownload(function () use ($data): void {
             echo $data;
         }, 'muted-and-blocked-accounts.json', [
             'Content-Type' => 'application/json',
@@ -214,7 +214,7 @@ trait ExportSettings
 
         try {
             Status::whereProfileId($profile->id)
-                ->chunk(self::CHUNK_SIZE, function ($statuses) use ($fractal, $tempPath) {
+                ->chunk(self::CHUNK_SIZE, function ($statuses) use ($fractal, $tempPath): void {
                     $resource = new Fractal\Resource\Collection($statuses, new StatusApiTransformer);
                     $data = $fractal->createData($resource)->toArray();
 
@@ -235,7 +235,7 @@ trait ExportSettings
             Storage::append($tempPath, ']');
 
             return response()->stream(
-                function () use ($tempPath) {
+                function () use ($tempPath): void {
                     $handle = fopen(Storage::path($tempPath), 'rb');
                     while (! feof($handle)) {
                         echo fread($handle, 8192);

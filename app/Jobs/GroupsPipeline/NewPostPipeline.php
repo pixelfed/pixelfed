@@ -104,7 +104,7 @@ class NewPostPipeline implements ShouldQueue
             if (mb_strlen($tag) > 124) {
                 continue;
             }
-            DB::transaction(function () use ($status, $tag) {
+            DB::transaction(function () use ($status, $tag): void {
                 $hashtag = GroupHashtag::firstOrCreate([
                     'name' => $tag,
                 ]);

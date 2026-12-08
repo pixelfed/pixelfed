@@ -63,7 +63,7 @@ class RecalculateAllUserStoragePipeline implements ShouldBeUniqueUntilProcessing
     public function handle(): void
     {
         User::whereNull('status')
-            ->chunkById(500, function ($users) {
+            ->chunkById(500, function ($users): void {
                 foreach ($users as $user) {
                     UserStorageService::recalculateUpdateStorageUsed($user->id);
                 }

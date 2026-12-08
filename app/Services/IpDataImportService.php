@@ -601,7 +601,7 @@ class IpDataImportService
             ->distinct()
             ->count($dataset->type === IpDataset::TYPE_ASN ? 'asn' : 'country_code');
 
-        DB::transaction(function () use ($dataset, $entities) {
+        DB::transaction(function () use ($dataset, $entities): void {
             IpDataset::query()
                 ->where('type', $dataset->type)
                 ->where('status', IpDataset::STATUS_ACTIVE)

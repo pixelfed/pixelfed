@@ -320,7 +320,7 @@ class MediaMoveStorageLocalToCloud extends Command
         return Media::query()
             ->whereRemoteMedia(false)
             ->whereNotNull('media_path')
-            ->where(function ($query) {
+            ->where(function ($query): void {
                 $query
                     ->whereNull('cdn_url')
                     ->orWhereNull('replicated_at')

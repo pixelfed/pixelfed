@@ -145,7 +145,7 @@ class LiveStreamController extends Controller
 
         LiveStream::whereProfileId($request->user()->profile_id)
             ->get()
-            ->each(function ($stream) {
+            ->each(function ($stream): void {
                 Storage::deleteDirectory("public/live-hls/{$stream->stream_id}");
                 LiveStreamService::clearChat($stream->profile_id);
                 StreamEnd::dispatch($stream->profile_id);

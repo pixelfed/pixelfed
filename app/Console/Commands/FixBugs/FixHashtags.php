@@ -105,7 +105,7 @@ class FixHashtags extends Command
 
         StatusHashtag::with('status')
             ->whereNull('status_visibility')
-            ->chunk(50, function ($tags) use ($bar) {
+            ->chunk(50, function ($tags) use ($bar): void {
                 foreach ($tags as $tag) {
                     if (! $tag->status || ! $tag->status->scope) {
                         continue;

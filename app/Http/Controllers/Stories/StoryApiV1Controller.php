@@ -494,7 +494,7 @@ class StoryApiV1Controller extends Controller
 
                                 $doesFollow = DB::table('followers as f')
                                     ->where('f.following_id', $pid)
-                                    ->whereExists(function ($q) use ($username) {
+                                    ->whereExists(function ($q) use ($username): void {
                                         $q->select(DB::raw(1))
                                             ->from('profiles as p')
                                             ->whereColumn('p.id', 'f.profile_id')
@@ -602,7 +602,7 @@ class StoryApiV1Controller extends Controller
         $rows = DB::table('profiles as p')
             ->select('p.id', 'p.username')
             ->where('p.username', 'like', $q.'%')
-            ->whereExists(function ($sub) use ($pid) {
+            ->whereExists(function ($sub) use ($pid): void {
                 $sub->select(DB::raw(1))
                     ->from('followers as f')
                     ->whereColumn('f.profile_id', 'p.id')

@@ -91,7 +91,7 @@ class SendUpdateActor extends Command
             $bar->advance($startCache);
 
             return $query->where('id', '>', $startCache);
-        })->chunk(50, function ($users) use ($bar, $url, $domain) {
+        })->chunk(50, function ($users) use ($bar, $url, $domain): void {
             foreach ($users as $user) {
                 $this->updateStorageCache($domain, $user->id);
                 $profile = Profile::find($user->profile_id);

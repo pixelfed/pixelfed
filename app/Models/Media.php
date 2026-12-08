@@ -130,7 +130,7 @@ class Media extends Model
      */
     public function scopeNotInDirectMessage($query)
     {
-        return $query->whereNotExists(function ($sub) {
+        return $query->whereNotExists(function ($sub): void {
             $sub->selectRaw('1')
                 ->from('dm_message_media')
                 ->whereColumn('dm_message_media.media_id', 'media.id');

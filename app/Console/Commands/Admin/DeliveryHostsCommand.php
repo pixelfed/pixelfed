@@ -186,7 +186,7 @@ class DeliveryHostsCommand extends Command
 
     protected function tracked(): Builder
     {
-        return Instance::query()->where(function (Builder $query) {
+        return Instance::query()->where(function (Builder $query): void {
             $query->where('delivery_failures', '>', 0)
                 ->orWhereNotNull('delivery_failed_at');
         });
@@ -202,7 +202,7 @@ class DeliveryHostsCommand extends Command
     protected function failing(Builder $query): Builder
     {
         return $query->whereNull('delivery_failed_at')
-            ->where(function (Builder $query) {
+            ->where(function (Builder $query): void {
                 $query->where('delivery_timeout', false)
                     ->orWhereNull('delivery_next_after');
             });

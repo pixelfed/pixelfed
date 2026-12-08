@@ -23,7 +23,7 @@ class UpdatePersonValidator
                 'required',
                 'url',
                 'same:actor',
-                function (string $attribute, mixed $value, Closure $fail) use ($payload) {
+                function (string $attribute, mixed $value, Closure $fail) use ($payload): void {
                     self::sameHost($attribute, $value, $fail, $payload['actor']);
                 },
             ],
@@ -35,7 +35,7 @@ class UpdatePersonValidator
             'object.publicKey.id' => [
                 'required',
                 'url',
-                function (string $attribute, mixed $value, Closure $fail) use ($payload) {
+                function (string $attribute, mixed $value, Closure $fail) use ($payload): void {
                     self::sameHost($attribute, $value, $fail, $payload['actor']);
                 },
             ],
@@ -43,7 +43,7 @@ class UpdatePersonValidator
                 'required',
                 'url',
                 'same:actor',
-                function (string $attribute, mixed $value, Closure $fail) use ($payload) {
+                function (string $attribute, mixed $value, Closure $fail) use ($payload): void {
                     self::sameHost($attribute, $value, $fail, $payload['actor']);
                 },
             ],
@@ -51,7 +51,7 @@ class UpdatePersonValidator
             'object.url' => [
                 'required',
                 'url',
-                function (string $attribute, mixed $value, Closure $fail) use ($payload) {
+                function (string $attribute, mixed $value, Closure $fail) use ($payload): void {
                     self::sameHost($attribute, $value, $fail, $payload['actor']);
                 },
             ],
@@ -61,28 +61,28 @@ class UpdatePersonValidator
             'object.inbox' => [
                 'required',
                 'url',
-                function (string $attribute, mixed $value, Closure $fail) use ($payload) {
+                function (string $attribute, mixed $value, Closure $fail) use ($payload): void {
                     self::sameHost($attribute, $value, $fail, $payload['actor']);
                 },
             ],
             'object.outbox' => [
                 'required',
                 'url',
-                function (string $attribute, mixed $value, Closure $fail) use ($payload) {
+                function (string $attribute, mixed $value, Closure $fail) use ($payload): void {
                     self::sameHost($attribute, $value, $fail, $payload['actor']);
                 },
             ],
             'object.following' => [
                 'required',
                 'url',
-                function (string $attribute, mixed $value, Closure $fail) use ($payload) {
+                function (string $attribute, mixed $value, Closure $fail) use ($payload): void {
                     self::sameHost($attribute, $value, $fail, $payload['actor']);
                 },
             ],
             'object.followers' => [
                 'required',
                 'url',
-                function (string $attribute, mixed $value, Closure $fail) use ($payload) {
+                function (string $attribute, mixed $value, Closure $fail) use ($payload): void {
                     self::sameHost($attribute, $value, $fail, $payload['actor']);
                 },
             ],
@@ -95,7 +95,7 @@ class UpdatePersonValidator
             'object.endpoints.sharedInbox' => [
                 'sometimes',
                 'url',
-                function (string $attribute, mixed $value, Closure $fail) use ($payload) {
+                function (string $attribute, mixed $value, Closure $fail) use ($payload): void {
                     self::sameHost($attribute, $value, $fail, $payload['actor']);
                 },
             ],

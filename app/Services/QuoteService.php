@@ -462,7 +462,7 @@ class QuoteService
         QuoteAuthorization::whereProfileId($profileId)
             ->whereActorId($actorId)
             ->approved()
-            ->chunkById(100, function ($auths) {
+            ->chunkById(100, function ($auths): void {
                 $auths->each(fn (QuoteAuthorization $auth) => self::revoke($auth));
             });
     }
@@ -478,7 +478,7 @@ class QuoteService
         QuoteAuthorization::whereProfileId($profileId)
             ->approved()
             ->whereIn('actor_id', Profile::where('domain', $domain)->select('id'))
-            ->chunkById(100, function ($auths) {
+            ->chunkById(100, function ($auths): void {
                 $auths->each(fn (QuoteAuthorization $auth) => self::revoke($auth));
             });
     }

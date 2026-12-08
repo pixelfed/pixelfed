@@ -97,7 +97,7 @@ class UnfollowPipeline implements ShouldQueue
                 ->whereItemId($target)
                 ->whereItemType(Profile::class)
                 ->get()
-                ->each(function ($n) {
+                ->each(function ($n): void {
                     NotificationService::del($n->profile_id, $n->id);
                     $n->forceDelete();
                 });

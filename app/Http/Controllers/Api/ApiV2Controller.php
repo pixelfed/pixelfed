@@ -412,7 +412,7 @@ class ApiV2Controller extends Controller
             // Use existing statuses_in_reply_to_id_index for efficient lookup
             $parent = DB::table('statuses')
                 ->select(['id', 'in_reply_to_id', 'profile_id'])
-                ->where('id', function ($query) use ($currentId) {
+                ->where('id', function ($query) use ($currentId): void {
                     $query->select('in_reply_to_id')
                         ->from('statuses')
                         ->where('id', $currentId)

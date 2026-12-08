@@ -116,7 +116,7 @@ class SigningKeysCommand extends Command
             $bar = $this->output->createProgressBar((clone $query)->count());
             $bar->start();
 
-            $query->chunkById(max(1, (int) $this->option('chunk')), function ($profiles) use ($algorithm, $rotate, &$created, &$failed, $bar) {
+            $query->chunkById(max(1, (int) $this->option('chunk')), function ($profiles) use ($algorithm, $rotate, &$created, &$failed, $bar): void {
                 foreach ($profiles as $profile) {
                     $this->generateFor($profile, $algorithm, $rotate, $created, $failed, true);
                     $bar->advance();
@@ -167,7 +167,7 @@ class SigningKeysCommand extends Command
         }
 
         if ($this->option('all')) {
-            $this->localProfiles()->chunkById(max(1, (int) $this->option('chunk')), function ($profiles) use ($algorithm, &$count) {
+            $this->localProfiles()->chunkById(max(1, (int) $this->option('chunk')), function ($profiles) use ($algorithm, &$count): void {
                 foreach ($profiles as $profile) {
                     $count += ActorKeyService::revoke($profile, $algorithm);
                 }

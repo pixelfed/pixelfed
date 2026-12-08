@@ -48,7 +48,7 @@ class HashtagService
         if (! $synced) {
             $tags = HashtagFollow::whereProfileId($pid)
                 ->get()
-                ->each(function ($tag) use ($pid) {
+                ->each(function ($tag) use ($pid): void {
                     self::follow($pid, $tag->hashtag_id);
                 });
             Cache::set(self::FOLLOW_KEY.'acct:'.$pid.':synced', true, 1209600);
@@ -79,7 +79,7 @@ class HashtagService
         if (! $synced) {
             $tags = HashtagFollow::whereHashtagId($hid)
                 ->get()
-                ->each(function ($tag) use ($hid) {
+                ->each(function ($tag) use ($hid): void {
                     self::follow($tag->profile_id, $hid);
                 });
             Cache::set(self::FOLLOW_KEY.'acct-following:'.$hid.':synced', true, 1209600);

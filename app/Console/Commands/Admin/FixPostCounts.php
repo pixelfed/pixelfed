@@ -138,7 +138,7 @@ class FixPostCounts extends Command
             // excluded here.
             $cutoff = now()->subDays($activeDays);
             $query->whereLocal(true)
-                ->whereHas('profile.user', function ($q) use ($cutoff) {
+                ->whereHas('profile.user', function ($q) use ($cutoff): void {
                     $q->whereNotNull('last_active_at')
                         ->where('last_active_at', '>=', $cutoff);
                 });
@@ -151,7 +151,7 @@ class FixPostCounts extends Command
 
         $fixed = 0;
         $scanned = 0;
-        $query->lazyById(500)->each(function ($status) use (&$fixed, &$scanned) {
+        $query->lazyById(500)->each(function ($status) use (&$fixed, &$scanned): void {
             $scanned++;
             if ($this->resyncOne($status)) {
                 $fixed++;

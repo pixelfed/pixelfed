@@ -53,7 +53,7 @@ class StoreStatusEditRequest extends FormRequest
                 'required_without:status',
                 'array',
                 'max:'.(int) config_cache('pixelfed.max_album_length'),
-                function (string $attribute, mixed $value, Closure $fail) {
+                function (string $attribute, mixed $value, Closure $fail): void {
                     Media::whereProfileId($this->user()->profile_id)
                         ->notInDirectMessage()
                         ->where(function ($query) {

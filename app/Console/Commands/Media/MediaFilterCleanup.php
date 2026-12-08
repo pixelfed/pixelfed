@@ -122,7 +122,7 @@ class MediaFilterCleanup extends Command
         $query = Media::whereNotNull('status_id')
             ->when($server === 'remote', fn ($q) => $q->where('remote_media', true))
             ->when($server === 'local', fn ($q) => $q->where('remote_media', false))
-            ->whereNotExists(function ($q) {
+            ->whereNotExists(function ($q): void {
                 $q->select(DB::raw(1))
                     ->from('statuses')
                     ->whereColumn('statuses.id', 'media.status_id')
@@ -258,7 +258,7 @@ class MediaFilterCleanup extends Command
             return;
         }
 
-        $matchRow = function ($q) use ($table, $mediaColumn) {
+        $matchRow = function ($q) use ($table, $mediaColumn): void {
             $q->select(DB::raw(1))
                 ->from($table)
                 ->whereColumn($table.'.id', $mediaColumn);
@@ -271,7 +271,7 @@ class MediaFilterCleanup extends Command
         }
 
         // live or soft: a row must exist, with the appropriate deleted_at state.
-        $query->whereExists(function ($q) use ($matchRow, $table, $state) {
+        $query->whereExists(function ($q) use ($matchRow, $table, $state): void {
             $matchRow($q);
             $state === 'soft'
                 ? $q->whereNotNull($table.'.deleted_at')

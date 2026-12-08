@@ -58,7 +58,7 @@ class FixLikes extends Command
 
         Like::selectRaw('count(id) as count, status_id')
             ->groupBy(['status_id', 'id'])
-            ->chunk($chunk, function ($likes) use ($bar) {
+            ->chunk($chunk, function ($likes) use ($bar): void {
                 foreach ($likes as $like) {
                     $s = Status::find($like['status_id']);
                     if ($s && $s->likes_count == 0) {

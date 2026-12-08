@@ -252,7 +252,7 @@ class AccountController extends Controller
                 Notification::whereProfileId($pid)
                     ->whereActorId($profile->id)
                     ->get()
-                    ->map(function ($n) use ($pid) {
+                    ->map(function ($n) use ($pid): void {
                         NotificationService::del($pid, $n['id']);
                         $n->forceDelete();
                     });

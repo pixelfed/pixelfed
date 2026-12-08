@@ -230,7 +230,7 @@ class ActivityPubFetchService
                 CURLOPT_FORBID_REUSE => true,
             ],
 
-            'on_headers' => function (ResponseInterface $response) {
+            'on_headers' => function (ResponseInterface $response): void {
                 $length = $response->getHeaderLine('Content-Length');
 
                 if (

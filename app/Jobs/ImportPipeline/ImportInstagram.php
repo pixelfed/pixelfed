@@ -116,7 +116,7 @@ class ImportInstagram implements ShouldQueue
             DB::transaction(function () use (
                 $fs, $profile, $caption, $taken_at, $filename,
                 $monthHash, $userHash, $importData
-            ) {
+            ): void {
                 $status = new Status;
                 $status->profile_id = $profile->id;
                 $status->caption = strip_tags($caption);

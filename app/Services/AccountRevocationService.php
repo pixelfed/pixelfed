@@ -15,9 +15,9 @@ class AccountRevocationService
      */
     public static function revokeAll(User $user): void
     {
-        DB::transaction(function () use ($user) {
+        DB::transaction(function () use ($user): void {
             DB::table('oauth_refresh_tokens')
-                ->whereIn('access_token_id', function ($q) use ($user) {
+                ->whereIn('access_token_id', function ($q) use ($user): void {
                     $q->select('id')
                         ->from('oauth_access_tokens')
                         ->where('user_id', $user->id);

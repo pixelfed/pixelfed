@@ -307,7 +307,7 @@ class FollowersSyncService
 
                 self::remoteFollowersQuery($profile->id)
                     ->select('id', 'remote_url')
-                    ->chunkById(5000, function ($rows) use (&$acc) {
+                    ->chunkById(5000, function ($rows) use (&$acc): void {
                         foreach ($rows as $row) {
                             $authority = self::authority($row->remote_url);
 
@@ -392,7 +392,7 @@ class FollowersSyncService
             ->whereNotNull('domain')
             ->whereNotNull('remote_url')
             ->whereNull('deleted_at')
-            ->whereIn('id', function ($query) use ($profileId) {
+            ->whereIn('id', function ($query) use ($profileId): void {
                 $query->select('profile_id')
                     ->from('followers')
                     ->where('following_id', $profileId);
@@ -516,7 +516,7 @@ class FollowersSyncService
     public static function localFollowerProfiles(Profile $remote): Collection
     {
         return Profile::whereNull('domain')
-            ->whereIn('id', function ($query) use ($remote) {
+            ->whereIn('id', function ($query) use ($remote): void {
                 $query->select('profile_id')
                     ->from('followers')
                     ->where('following_id', $remote->id);
@@ -684,7 +684,7 @@ class FollowersSyncService
             if ($stale->isNotEmpty()) {
                 $removable = Follower::whereFollowingId($sender->id)
                     ->whereIn('profile_id', $stale->all())
-                    ->where(function ($query) {
+                    ->where(function ($query): void {
                         $query->whereNull('created_at')
                             ->orWhere('created_at', '<', now()->subMinutes(self::REMOVAL_GRACE_MINUTES));
                     })

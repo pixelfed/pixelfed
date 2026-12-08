@@ -80,7 +80,7 @@ class LikePipeline implements ShouldQueue
         }
 
         if ($status->uri === null && $status->object_url === null && $status->url === null) {
-            DB::transaction(function () use ($status, $actor) {
+            DB::transaction(function () use ($status, $actor): void {
                 $notification = NotificationService::firstOrCreateNotification(
                     $status->profile_id, $actor->id, 'like', $status->id, Status::class
                 );

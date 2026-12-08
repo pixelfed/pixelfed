@@ -457,7 +457,7 @@ class DeliveryHostService
                 self::CACHE_TTL,
                 function () {
                     return Instance::query()
-                        ->where(function ($query) {
+                        ->where(function ($query): void {
                             $query->where('delivery_failures', '>', 0)
                                 ->orWhereNotNull('delivery_failed_at');
                         })

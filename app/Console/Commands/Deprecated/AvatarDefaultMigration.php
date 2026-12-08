@@ -52,7 +52,7 @@ class AvatarDefaultMigration extends Command
         $bar = $this->output->createProgressBar($count);
         $this->info("Found {$count} avatars that may need to be migrated");
 
-        Avatar::whereChangeCount(0)->chunk(50, function ($avatars) use ($bar) {
+        Avatar::whereChangeCount(0)->chunk(50, function ($avatars) use ($bar): void {
             foreach ($avatars as $avatar) {
                 if ($avatar->media_path == 'public/avatars/default.png' ||
                     $avatar->thumb_path == 'public/avatars/default.png' ||
@@ -67,7 +67,7 @@ class AvatarDefaultMigration extends Command
                     continue;
                 }
 
-                DB::transaction(function () use ($avatar, $bar) {
+                DB::transaction(function () use ($avatar, $bar): void {
 
                     if (is_file(storage_path('app/'.$avatar->media_path))) {
                         @unlink(storage_path('app/'.$avatar->media_path));

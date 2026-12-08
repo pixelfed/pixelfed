@@ -232,7 +232,7 @@ class ImportPostController extends Controller
                 'file',
                 $mimes,
                 'max:'.config_cache('pixelfed.max_photo_size'),
-                function ($attribute, $value, $fail) {
+                function ($attribute, $value, $fail): void {
                     if (! $value instanceof UploadedFile) {
                         $fail('The '.$attribute.' must be a file.');
 

@@ -182,7 +182,7 @@ class AccountDeleteFederationService
             ->where('nodeinfo_timeout', false)
             ->where('banned', false)
             ->whereNull('delivery_failed_at')
-            ->where(function (Builder $query) use ($now) {
+            ->where(function (Builder $query) use ($now): void {
                 $query->where('delivery_timeout', false)
                     ->orWhereNull('delivery_next_after')
                     ->orWhere('delivery_next_after', '<=', $now);
@@ -486,7 +486,7 @@ class AccountDeleteFederationService
     private function pool(array $requests, string $payload, int $concurrency): array
     {
         return Http::pool(
-            function (Pool $pool) use ($requests, $payload) {
+            function (Pool $pool) use ($requests, $payload): void {
                 foreach ($requests as $inbox => $request) {
                     $pool->as($inbox)
                         ->timeout(self::TIMEOUT)

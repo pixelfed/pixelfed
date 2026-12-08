@@ -56,7 +56,7 @@ class BackfillConversations extends Command
         DB::table('direct_messages')
             ->where('id', '>', $start)
             ->orderBy('id')
-            ->chunkById($chunk, function (Collection $rows) use ($bar) {
+            ->chunkById($chunk, function (Collection $rows) use ($bar): void {
                 $this->convert($rows);
                 $bar->advance($rows->count());
             });
@@ -205,7 +205,7 @@ class BackfillConversations extends Command
         DB::table('dm_conversation_participants')
             ->where('conversation_id', $id)
             ->where('state', DmConversationParticipant::STATE_REQUEST)
-            ->where(function ($query) use ($row) {
+            ->where(function ($query) use ($row): void {
                 $query->where('profile_id', $row->from_id);
 
                 if (! $row->is_hidden) {
@@ -237,7 +237,7 @@ class BackfillConversations extends Command
 
         DB::table('dm_conversations')
             ->where('id', $conversationId)
-            ->where(function ($query) use ($last) {
+            ->where(function ($query) use ($last): void {
                 $query->whereNull('last_message_id')->orWhere('last_message_id', '<', $last->id);
             })
             ->update(['last_message_id' => $last->id, 'last_message_at' => $last->created_at]);
@@ -277,7 +277,7 @@ class BackfillConversations extends Command
         DB::table('user_filters')
             ->where('filter_type', 'dm.mute')
             ->orderBy('id')
-            ->chunkById(500, function (Collection $filters) {
+            ->chunkById(500, function (Collection $filters): void {
                 foreach ($filters as $filter) {
                     $id = DB::table('dm_conversations')
                         ->where('participants_hash', DmConversation::dmHash((int) $filter->user_id, (int) $filter->filterable_id))

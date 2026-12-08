@@ -92,7 +92,7 @@ trait HandlesDeletes
         }
 
         Notification::whereActorId($profile->id)
-            ->chunkById(100, function ($notifications) {
+            ->chunkById(100, function ($notifications): void {
                 foreach ($notifications as $notification) {
                     $notification->forceDelete();
                 }

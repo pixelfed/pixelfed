@@ -52,13 +52,13 @@ class StatusDedupe extends Command
             ->groupBy('uri')
             ->havingRaw('count(uri) > 1')
             ->orderBy('uri')
-            ->chunk(50, function ($statuses) {
+            ->chunk(50, function ($statuses): void {
                 foreach ($statuses as $status) {
                     $this->info("Found duplicate: $status->uri");
                     Status::whereUri($status->uri)
                         ->where('id', '!=', $status->id)
                         ->get()
-                        ->map(function ($status) {
+                        ->map(function ($status): void {
                             $this->info("Deleting Duplicate ID: $status->id");
                             StatusDelete::dispatch($status);
                         });
