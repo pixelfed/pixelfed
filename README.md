@@ -110,4 +110,4 @@ We would like to extend our thanks to the following sponsors for funding Pixelfe
 
 [![Deploy on Pethost](https://pethost.dev/button.svg)](https://pethost.dev/templates/pixelfed/)
 
-[![Deploy on Weeny.Cloud](https://weeny.cloud/deploy-on-weeny-cloud.svg)](https://weeny.cloud/deploy/pixelfed)
+[![Deploy on Weeny.Cloud](.github/assets/deploy-on-weeny-cloud.svg)](https://weeny.cloud/deploy/pixelfed)
