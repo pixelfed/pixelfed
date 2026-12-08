@@ -662,7 +662,7 @@ class DirectMessageService
         Notification::where('item_type', DmMessage::class)
             ->where('item_id', $message->id)
             ->get()
-            ->each(function (Notification $notification) {
+            ->each(function (Notification $notification): void {
                 NotificationService::del($notification->profile_id, $notification->id);
                 $notification->forceDelete();
             });
@@ -687,7 +687,7 @@ class DirectMessageService
         DmConversationParticipant::where('conversation_id', $conversation->id)
             ->where('profile_id', '!=', $deleted->profile_id)
             ->where('unread_count', '>', 0)
-            ->where(function ($query) use ($deleted) {
+            ->where(function ($query) use ($deleted): void {
                 $query->whereNull('last_read_message_id')
                     ->orWhere('last_read_message_id', '<', $deleted->id);
             })
@@ -711,7 +711,7 @@ class DirectMessageService
     public function purgeProfile(int $profileId): void
     {
         DmMessage::where('profile_id', $profileId)
-            ->chunkById(200, function ($messages) {
+            ->chunkById(200, function ($messages): void {
                 foreach ($messages as $message) {
                     $this->deleteMessage($message, false);
                 }
@@ -726,7 +726,7 @@ class DirectMessageService
 
             if ($direct->isNotEmpty()) {
                 DmMessage::whereIn('conversation_id', $direct)
-                    ->chunkById(200, function ($messages) {
+                    ->chunkById(200, function ($messages): void {
                         foreach ($messages as $message) {
                             $this->deleteMessage($message, false);
                         }

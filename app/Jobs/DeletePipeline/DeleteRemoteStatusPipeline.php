@@ -91,7 +91,7 @@ class DeleteRemoteStatusPipeline implements ShouldQueue
             // by the time the MediaDeletePipeline guard checks it, so the
             // delete is not skipped.
             Media::whereStatusId($status->id)->update(['status_id' => null]);
-            $media->each(function ($m) {
+            $media->each(function ($m): void {
                 $m->status_id = null;
                 MediaDeletePipeline::dispatch($m)->onQueue('mmo');
             });

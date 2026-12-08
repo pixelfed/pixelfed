@@ -39,7 +39,7 @@ class GarbageCollectorPasswordReset extends Command
     public function handle()
     {
         EmailVerification::where('created_at', '<', now()->subMinutes(1441))
-            ->chunk(50, function ($emails) {
+            ->chunk(50, function ($emails): void {
                 foreach ($emails as $em) {
                     $em->delete();
                 }

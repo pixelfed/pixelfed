@@ -161,7 +161,7 @@ class TransformImports extends Command
             }
 
             try {
-                $runImport = function () use ($ip, $profile, $id, $pid, $caption, $mediaRecords) {
+                $runImport = function () use ($ip, $profile, $id, $pid, $caption, $mediaRecords): void {
                     $uniqueIdData = ImportService::getUniqueCreationId(
                         $id,
                         $ip->creation_year,

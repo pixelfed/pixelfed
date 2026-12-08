@@ -64,7 +64,7 @@ class RegistrationBlock extends Model
     protected function scopeEnforced(Builder $query): void
     {
         $query->where('is_active', true)
-            ->where(function (Builder $q) {
+            ->where(function (Builder $q): void {
                 $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
             });
     }

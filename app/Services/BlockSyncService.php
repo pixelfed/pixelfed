@@ -280,7 +280,7 @@ class BlockSyncService
 
         self::disclosureQuery()
             ->select('uf.id', 'blocker.id as blocker_id', 'blocker.username as blocker_username', 'blocked.remote_url as blocked_url')
-            ->chunkById(5000, function ($rows) use (&$acc) {
+            ->chunkById(5000, function ($rows) use (&$acc): void {
                 foreach ($rows as $row) {
                     $authority = FollowersSyncService::authority($row->blocked_url);
 
@@ -314,7 +314,7 @@ class BlockSyncService
     protected static function toggleOutboundDigest(string $authority, string $actor, string $object): void
     {
         try {
-            Cache::lock(self::DIGESTS_LOCK_KEY, 10)->block(5, function () use ($authority, $actor, $object) {
+            Cache::lock(self::DIGESTS_LOCK_KEY, 10)->block(5, function () use ($authority, $actor, $object): void {
                 $cached = Cache::get(self::DIGESTS_CACHE_KEY);
 
                 if (! is_array($cached) || ! isset($cached['digests']) || ! is_array($cached['digests'])) {
@@ -611,7 +611,7 @@ class BlockSyncService
 
         DB::table('instances')
             ->where('domain', strtolower($host))
-            ->where(function ($query) use ($url) {
+            ->where(function ($query) use ($url): void {
                 $query->whereNull('block_sync_url')
                     ->orWhere('block_sync_url', '!=', $url);
             })
@@ -775,7 +775,7 @@ class BlockSyncService
             Profile::whereNotNull('domain')
                 ->whereIn('remote_url', $chunk)
                 ->get(['id', 'username', 'domain', 'remote_url', 'status'])
-                ->each(function (Profile $profile) use (&$resolved) {
+                ->each(function (Profile $profile) use (&$resolved): void {
                     $resolved[(string) $profile->remote_url] = $profile;
                 });
         }
@@ -948,9 +948,9 @@ class BlockSyncService
             return false;
         }
 
-        $follows = Follower::where(function ($query) use ($blocker, $blocked) {
+        $follows = Follower::where(function ($query) use ($blocker, $blocked): void {
             $query->where('profile_id', $blocked->id)->where('following_id', $blocker->id);
-        })->orWhere(function ($query) use ($blocker, $blocked) {
+        })->orWhere(function ($query) use ($blocker, $blocked): void {
             $query->where('profile_id', $blocker->id)->where('following_id', $blocked->id);
         })->get();
 
@@ -963,9 +963,9 @@ class BlockSyncService
             UnfollowPipeline::dispatch($profileId, $followingId)->onQueue('high');
         }
 
-        FollowRequest::where(function ($query) use ($blocker, $blocked) {
+        FollowRequest::where(function ($query) use ($blocker, $blocked): void {
             $query->where('follower_id', $blocked->id)->where('following_id', $blocker->id);
-        })->orWhere(function ($query) use ($blocker, $blocked) {
+        })->orWhere(function ($query) use ($blocker, $blocked): void {
             $query->where('follower_id', $blocker->id)->where('following_id', $blocked->id);
         })->delete();
 

@@ -88,7 +88,7 @@ class ProfileMigrationDeliverMoveActivityPipeline implements ShouldBeUniqueUntil
 
         $activity = FractalService::item($migration, new Move);
 
-        ActivityPubDeliveryService::pool($profile, $audience, $activity, function ($reason, $index) {
+        ActivityPubDeliveryService::pool($profile, $audience, $activity, function ($reason, $index): void {
             Log::error($reason);
         });
     }

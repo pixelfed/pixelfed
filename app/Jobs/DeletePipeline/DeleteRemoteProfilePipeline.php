@@ -78,7 +78,7 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
         // soft-deletes the rows it is handed, so OFFSET paging would skip rows
         // as the live set shrinks. Keyset paging on the monotonic id is stable.
         Status::whereProfileId($pid)
-            ->chunkById(50, function ($statuses) {
+            ->chunkById(50, function ($statuses): void {
                 foreach ($statuses as $status) {
                     RemoteStatusDelete::dispatch($status)->onQueue('delete');
                 }
@@ -120,7 +120,7 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
 
         // Delete Story Views + Stories
         StoryView::whereProfileId($pid)->delete();
-        Story::whereProfileId($pid)->cursor()->each(function ($story) {
+        Story::whereProfileId($pid)->cursor()->each(function ($story): void {
             $path = storage_path('app/'.$story->path);
             if (is_file($path)) {
                 unlink($path);
@@ -135,7 +135,7 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
         // 90-day cache TTL. chunkById is safe while deleting.
         UserFilter::whereIn('filterable_type', ['App\Profile', Profile::class])
             ->whereFilterableId($pid)
-            ->chunkById(100, function ($filters) {
+            ->chunkById(100, function ($filters): void {
                 foreach ($filters as $filter) {
                     $filter->delete();
                 }
@@ -151,11 +151,11 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
         // rows, so OFFSET paging would skip half of them. The profile/actor
         // match is grouped so chunkById's appended id constraint ANDs against
         // the whole predicate instead of only the actor_id branch.
-        Notification::where(function ($query) use ($pid) {
+        Notification::where(function ($query) use ($pid): void {
             $query->where('profile_id', $pid)
                 ->orWhere('actor_id', $pid);
         })
-            ->chunkById(50, function ($notifications) {
+            ->chunkById(50, function ($notifications): void {
                 foreach ($notifications as $n) {
                     $n->forceDelete();
                 }

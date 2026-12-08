@@ -159,7 +159,7 @@ class StatusDelete implements ShouldQueue
         // detaching here ensures the row is genuinely orphaned by the time the
         // MediaDeletePipeline guard checks it, so the delete is not skipped.
         Media::whereStatusId($status->id)->update(['status_id' => null]);
-        $media->each(function ($m) {
+        $media->each(function ($m): void {
             $m->status_id = null;
             MediaDeletePipeline::dispatch($m);
         });
@@ -183,7 +183,7 @@ class StatusDelete implements ShouldQueue
         QuoteAuthorization::whereStatusId($status->id)
             ->approved()
             ->get()
-            ->each(function (QuoteAuthorization $auth) {
+            ->each(function (QuoteAuthorization $auth): void {
                 $auth->state = QuoteAuthorization::STATE_REVOKED;
                 $auth->revoked_at = now();
                 $auth->save();
@@ -195,7 +195,7 @@ class StatusDelete implements ShouldQueue
         CollectionItem::whereIn('object_type', ['App\Status', Status::class])
             ->whereObjectId($status->id)
             ->get()
-            ->each(function ($col) {
+            ->each(function ($col): void {
                 CollectionService::removeItem($col->collection_id, $col->object_id);
                 $col->delete();
             });
@@ -206,7 +206,7 @@ class StatusDelete implements ShouldQueue
             Notification::whereIn('item_type', ['App\DirectMessage', DirectMessage::class])
                 ->whereIn('item_id', $dmIds)
                 ->cursor()
-                ->each(function ($not) {
+                ->each(function ($not): void {
                     NotificationService::del($not->profile_id, $not->id);
                     $not->forceDeleteQuietly();
                 });
@@ -220,7 +220,7 @@ class StatusDelete implements ShouldQueue
             Notification::whereIn('item_type', ['App\MediaTag', MediaTag::class])
                 ->whereIn('item_id', $mediaTagIds)
                 ->cursor()
-                ->each(function ($not) {
+                ->each(function ($not): void {
                     NotificationService::del($not->profile_id, $not->id);
                     $not->forceDeleteQuietly();
                 });
@@ -235,7 +235,7 @@ class StatusDelete implements ShouldQueue
         Notification::whereIn('item_type', ['App\Status', Status::class])
             ->where('item_id', $status->id)
             ->cursor()
-            ->each(function ($not) {
+            ->each(function ($not): void {
                 NotificationService::del($not->profile_id, $not->id);
                 $not->forceDeleteQuietly();
             });

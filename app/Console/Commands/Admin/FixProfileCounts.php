@@ -143,7 +143,7 @@ class FixProfileCounts extends Command
             // Remote profiles have no user row, so they are excluded here.
             $cutoff = now()->subDays($activeDays);
             $query->whereNotNull('user_id')
-                ->whereHas('user', function ($q) use ($cutoff) {
+                ->whereHas('user', function ($q) use ($cutoff): void {
                     $q->whereNotNull('last_active_at')
                         ->where('last_active_at', '>=', $cutoff);
                 });
@@ -158,7 +158,7 @@ class FixProfileCounts extends Command
 
         $fixed = 0;
         $scanned = 0;
-        $query->lazyById(500)->each(function ($profile) use (&$fixed, &$scanned) {
+        $query->lazyById(500)->each(function ($profile) use (&$fixed, &$scanned): void {
             $scanned++;
             if ($this->resyncOne($profile)) {
                 $fixed++;

@@ -234,7 +234,7 @@ trait AdminReportController
 
         Cache::put('admin-dash:reports:spam-sync-active', 1, 900);
 
-        AccountInterstitial::chunk(500, function ($reports) {
+        AccountInterstitial::chunk(500, function ($reports): void {
             foreach ($reports as $report) {
                 if (! in_array($report->item_type, ['App\Status', Status::class])) {
                     continue;
@@ -349,7 +349,7 @@ trait AdminReportController
                 ->whereNull('appeal_handled_at')
                 ->whereUserId($appeal->user_id)
                 ->get()
-                ->each(function ($report) {
+                ->each(function ($report): void {
                     $report->is_spam = false;
                     $report->appeal_handled_at = now();
                     $report->save();
@@ -844,24 +844,24 @@ trait AdminReportController
     protected function reportsInvalidQuery(): Builder
     {
         $accountGone = function (string $column) {
-            return function ($q) use ($column) {
-                $q->whereNotExists(function ($p) use ($column) {
+            return function ($q) use ($column): void {
+                $q->whereNotExists(function ($p) use ($column): void {
                     $p->selectRaw('1')
                         ->from('profiles')
                         ->whereColumn('profiles.id', $column)
                         ->whereNull('profiles.deleted_at')
-                        ->where(function ($s) {
+                        ->where(function ($s): void {
                             $s->whereNull('profiles.status')
                                 ->orWhereNotIn('profiles.status', ['delete', 'deleted', 'suspended']);
                         });
                 })
-                    ->orWhereExists(function ($m) use ($column) {
+                    ->orWhereExists(function ($m) use ($column): void {
                         $m->selectRaw('1')
                             ->from('moderated_profiles')
                             ->whereColumn('moderated_profiles.profile_id', $column)
                             ->where('moderated_profiles.is_banned', true);
                     })
-                    ->orWhereExists(function ($i) use ($column) {
+                    ->orWhereExists(function ($i) use ($column): void {
                         $i->selectRaw('1')
                             ->from('profiles')
                             ->join('instances', 'instances.domain', '=', 'profiles.domain')
@@ -872,8 +872,8 @@ trait AdminReportController
         };
 
         $objectGone = function (string $table, bool $softDeletes) {
-            return function ($q) use ($table, $softDeletes) {
-                $q->whereNotExists(function ($o) use ($table, $softDeletes) {
+            return function ($q) use ($table, $softDeletes): void {
+                $q->whereNotExists(function ($o) use ($table, $softDeletes): void {
                     $o->selectRaw('1')
                         ->from($table)
                         ->whereColumn("{$table}.id", 'reports.object_id')
@@ -884,20 +884,20 @@ trait AdminReportController
 
         return Report::query()
             ->whereNull('admin_seen')
-            ->where(function ($q) use ($accountGone, $objectGone) {
-                $q->where(function ($w) use ($accountGone) {
+            ->where(function ($q) use ($accountGone, $objectGone): void {
+                $q->where(function ($w) use ($accountGone): void {
                     $w->whereNotNull('reported_profile_id')->where($accountGone('reports.reported_profile_id'));
                 })
-                    ->orWhere(function ($w) use ($accountGone) {
+                    ->orWhere(function ($w) use ($accountGone): void {
                         $w->whereIn('object_type', [Profile::class, 'App\Profile'])->where($accountGone('reports.object_id'));
                     })
-                    ->orWhere(function ($w) use ($objectGone) {
+                    ->orWhere(function ($w) use ($objectGone): void {
                         $w->whereIn('object_type', [Status::class, 'App\Status'])->where($objectGone('statuses', true));
                     })
-                    ->orWhere(function ($w) use ($objectGone) {
+                    ->orWhere(function ($w) use ($objectGone): void {
                         $w->whereIn('object_type', [Story::class, 'App\Story'])->where($objectGone('stories', false));
                     })
-                    ->orWhere(function ($w) use ($objectGone) {
+                    ->orWhere(function ($w) use ($objectGone): void {
                         $w->where('object_type', DmMessage::class)->where($objectGone('dm_messages', false));
                     });
             });
@@ -971,7 +971,7 @@ trait AdminReportController
                     ->update([
                         'admin_seen' => now(),
                     ]);
-                $stories->each(function ($story) {
+                $stories->each(function ($story): void {
                     StoryDelete::dispatch($story)->onQueue('story');
                 });
 
@@ -1520,7 +1520,7 @@ trait AdminReportController
             Notification::whereAction('autospam.warning')
                 ->whereProfileId($appeal->user->profile_id)
                 ->get()
-                ->each(function ($n) use ($appeal) {
+                ->each(function ($n) use ($appeal): void {
                     NotificationService::del($appeal->user->profile_id, $n->id);
                     $n->forceDelete();
                 });
@@ -1549,7 +1549,7 @@ trait AdminReportController
                 ->whereNull('appeal_handled_at')
                 ->whereUserId($appeal->user_id)
                 ->get()
-                ->each(function ($report) {
+                ->each(function ($report): void {
                     $report->is_spam = false;
                     $report->appeal_handled_at = now();
                     $report->save();
@@ -1567,7 +1567,7 @@ trait AdminReportController
                     Notification::whereAction('autospam.warning')
                         ->whereProfileId($report->user->profile_id)
                         ->get()
-                        ->each(function ($n) use ($report) {
+                        ->each(function ($n) use ($report): void {
                             NotificationService::del($report->user->profile_id, $n->id);
                             $n->forceDelete();
                         });
@@ -1828,9 +1828,9 @@ trait AdminReportController
             ]);
 
         $closedLocal = Report::whereNull('admin_seen')
-            ->where(function ($q) use ($profile) {
+            ->where(function ($q) use ($profile): void {
                 $q->where('reported_profile_id', $profile->id)
-                    ->orWhere(function ($w) use ($profile) {
+                    ->orWhere(function ($w) use ($profile): void {
                         $w->whereIn('object_type', [Profile::class, 'App\Profile'])
                             ->where('object_id', $profile->id);
                     });
@@ -1937,7 +1937,7 @@ trait AdminReportController
 
     public function exportModeratedProfiles(Request $request)
     {
-        return response()->streamDownload(function () {
+        return response()->streamDownload(function (): void {
             $profiles = ModeratedProfile::get();
             $res = AdminModeratedProfileResource::collection($profiles);
             echo json_encode([

@@ -866,11 +866,11 @@ class AppFederation extends Command
         $active = Profile::whereNull('domain')->whereNull('status');
         $total = (clone $active)->count();
 
-        $missingPrivate = (clone $active)->where(function ($query) {
+        $missingPrivate = (clone $active)->where(function ($query): void {
             $query->whereNull('private_key')->orWhere('private_key', '');
         })->count();
 
-        $missingPublic = (clone $active)->where(function ($query) {
+        $missingPublic = (clone $active)->where(function ($query): void {
             $query->whereNull('public_key')->orWhere('public_key', '');
         })->count();
 

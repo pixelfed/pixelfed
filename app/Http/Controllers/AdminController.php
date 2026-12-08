@@ -238,7 +238,7 @@ class AdminController extends Controller
         ]);
         $sort = $request->input('sort', 'open');
 
-        $messages = Contact::when($sort, function ($query, $sort) {
+        $messages = Contact::when($sort, function ($query, $sort): void {
             if ($sort === 'open') {
                 $query->whereNull('read_at');
             }

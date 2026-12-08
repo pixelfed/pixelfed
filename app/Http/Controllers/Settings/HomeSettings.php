@@ -167,7 +167,7 @@ trait HomeSettings
         Mail::to($request->user())->send(new PasswordChange($user));
 
         if ($revokeSessions) {
-            $user->tokens->each(function ($token) {
+            $user->tokens->each(function ($token): void {
                 $token->revoke();
                 $token->refreshToken?->revoke();
             });

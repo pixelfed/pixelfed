@@ -269,7 +269,7 @@ class CuratedRegisterController extends Controller
             return redirect()->back()->withErrors(['email' => 'You can only re-send the confirmation email once per 12 hours. Try again later.']);
         }
 
-        DB::transaction(function () use ($cur) {
+        DB::transaction(function () use ($cur): void {
             $cur->verify_code = Str::random(40);
             $cur->created_at = now();
             $cur->save();

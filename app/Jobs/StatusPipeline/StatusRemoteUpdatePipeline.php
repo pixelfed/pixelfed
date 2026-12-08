@@ -118,7 +118,7 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
         // served-MIME) and collect the survivors. Do NOT touch the existing
         // media yet, so a transient fetch/validation failure can't destroy it.
         $validated = [];
-        $nm->each(function ($n, $key) use (&$validated) {
+        $nm->each(function ($n, $key) use (&$validated): void {
             // Validate the attacker-controlled attachment URL before issuing any
             // server-side request. This rejects http://, IP-literal, and
             // (with DNS checks) private-resolving hosts, closing the SSRF sink.
@@ -206,7 +206,7 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
                 // genuine NSFW-add re-locks — not remove_cw/private/unlist.
                 $exists = ModLog::whereAction('admin.status.moderate')
                     ->whereIn('object_type', ['App\Status::class', 'App\Models\Status::class'])
-                    ->where(function ($q) use ($status) {
+                    ->where(function ($q) use ($status): void {
                         $q->where('object_id', $status->id)
                             ->orWhere('object_id', $status->profile_id);
                     })

@@ -23,7 +23,7 @@ class HashtagRelatedService
         $res = StatusHashtag::query()
             // @phpstan-ignore-next-line
             ->select('h2.name', DB::raw('COUNT(*) as related_count'))
-            ->join('status_hashtags as hs2', function ($join) {
+            ->join('status_hashtags as hs2', function ($join): void {
                 $join->on('status_hashtags.status_id', '=', 'hs2.status_id')
                     ->whereRaw('status_hashtags.hashtag_id != hs2.hashtag_id');
             })

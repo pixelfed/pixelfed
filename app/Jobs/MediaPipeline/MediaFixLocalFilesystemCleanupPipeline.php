@@ -31,7 +31,7 @@ class MediaFixLocalFilesystemCleanupPipeline implements ShouldQueue
         $cloud = Storage::disk(config('filesystems.cloud'));
 
         Media::whereNotNull(['status_id', 'cdn_url', 'replicated_at'])
-            ->chunk(20, function ($medias) use ($disk, $cloud) {
+            ->chunk(20, function ($medias) use ($disk, $cloud): void {
                 foreach ($medias as $media) {
                     if (! str_starts_with($media->media_path, 'public')) {
                         continue;

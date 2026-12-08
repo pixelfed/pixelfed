@@ -66,7 +66,7 @@ trait AdminUserController
                 return $q->offset($offset * $limit);
             })
             ->when($trashed, function ($q) {
-                return $q->where(function ($w) {
+                return $q->where(function ($w): void {
                     $w->where('status', 'deleted')->orWhereNotNull('delete_after');
                 });
             }, function ($q) {
@@ -135,7 +135,7 @@ trait AdminUserController
 
         $operator = DatabaseDriver::isPgsql() ? 'ILIKE' : 'LIKE';
 
-        return $query->whereExists(function ($sub) use ($field, $operator, $pattern) {
+        return $query->whereExists(function ($sub) use ($field, $operator, $pattern): void {
             $sub->selectRaw('1')
                 ->from('profiles')
                 ->whereColumn('profiles.id', 'users.profile_id')

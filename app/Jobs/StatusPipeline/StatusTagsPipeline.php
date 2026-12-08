@@ -72,7 +72,7 @@ class StatusTagsPipeline implements ShouldQueue
         $tags->filter(function ($tag) {
             return $tag && isset($tag['id'], $tag['icon'], $tag['name'], $tag['type']) && $tag['type'] == 'Emoji';
         })
-            ->map(function ($tag) {
+            ->map(function ($tag): void {
                 CustomEmojiService::import($tag['id'], $this->status->id);
             });
 
@@ -80,7 +80,7 @@ class StatusTagsPipeline implements ShouldQueue
         $tags->filter(function ($tag) {
             return $tag && $tag['type'] == 'Hashtag' && isset($tag['href'], $tag['name']);
         })
-            ->map(function ($tag) use ($status) {
+            ->map(function ($tag) use ($status): void {
                 $name = str_starts_with($tag['name'], '#') ?
                     substr($tag['name'], 1) : $tag['name'];
 
@@ -125,7 +125,7 @@ class StatusTagsPipeline implements ShouldQueue
                 isset($tag['href']) &&
                 str_starts_with($tag['href'], 'https://');
         })
-            ->map(function ($tag) use ($status) {
+            ->map(function ($tag) use ($status): void {
                 if (Helpers::validateLocalUrl($tag['href'])) {
                     $parts = explode('/', $tag['href']);
                     if (! $parts) {

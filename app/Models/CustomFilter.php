@@ -184,7 +184,7 @@ class CustomFilter extends Model
 
     public function scopeUnexpired($query)
     {
-        return $query->where(function ($q) {
+        return $query->where(function ($q): void {
             $q->whereNull('expires_at')
                 ->orWhere('expires_at', '>', now());
         });
@@ -199,25 +199,25 @@ class CustomFilter extends Model
     {
         parent::boot();
 
-        static::saving(function ($model) {
+        static::saving(function ($model): void {
             $model->prepareContextForStorage();
             $model->shouldInvalidateCache = true;
         });
 
-        static::updating(function ($model) {
+        static::updating(function ($model): void {
             $model->prepareContextForStorage();
             $model->shouldInvalidateCache = true;
         });
 
-        static::deleting(function ($model) {
+        static::deleting(function ($model): void {
             $model->shouldInvalidateCache = true;
         });
 
-        static::saved(function ($model) {
+        static::saved(function ($model): void {
             $model->invalidateCache();
         });
 
-        static::deleted(function ($model) {
+        static::deleted(function ($model): void {
             $model->invalidateCache();
         });
     }
@@ -313,12 +313,12 @@ class CustomFilter extends Model
         $activeFilters = Cache::remember("filters:v3:{$profileId}", 3600, function () use ($profileId) {
             $filtersHash = [];
 
-            $keywordFilters = CustomFilterKeyword::with(['customFilter' => function ($query) use ($profileId) {
+            $keywordFilters = CustomFilterKeyword::with(['customFilter' => function ($query) use ($profileId): void {
                 /** @var Builder<CustomFilter> $query */
                 $query->unexpired()->where('profile_id', $profileId);
             }])->get();
 
-            $keywordFilters->groupBy('custom_filter_id')->each(function ($keywords, $filterId) use (&$filtersHash) {
+            $keywordFilters->groupBy('custom_filter_id')->each(function ($keywords, $filterId) use (&$filtersHash): void {
                 $filter = $keywords->first()->customFilter;
 
                 if (! $filter) {

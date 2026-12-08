@@ -44,7 +44,7 @@ class AutospamPretrainNonSpamPipeline implements ShouldQueue
                 ->inRandomOrder()
                 ->take(400)
                 ->pluck('caption')
-                ->each(function ($c) use ($classifier) {
+                ->each(function ($c) use ($classifier): void {
                     $classifier->learn($c, 'ham');
                 });
         }

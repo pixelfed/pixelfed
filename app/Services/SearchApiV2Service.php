@@ -102,7 +102,7 @@ class SearchApiV2Service
         $operator = db_is_pgsql() ? 'ilike' : 'like';
         $results = Profile::select('username', 'id', 'followers_count', 'domain')
             ->whereNull('status')
-            ->where(function ($q) use ($operator, $query, $webfingerQuery) {
+            ->where(function ($q) use ($operator, $query, $webfingerQuery): void {
                 $q->where('username', $operator, $query)
                     ->orWhere('webfinger', $operator, $webfingerQuery);
             })
@@ -139,7 +139,7 @@ class SearchApiV2Service
             $baseQuery = Hashtag::query()
                 ->where('name', 'ilike', $query)
                 ->where('is_banned', false)
-                ->where(function ($q) {
+                ->where(function ($q): void {
                     $q->where('can_search', true)
                         ->orWhereNull('can_search');
                 })
@@ -167,7 +167,7 @@ class SearchApiV2Service
 
         return Hashtag::where('name', 'like', $query)
             ->where('is_banned', false)
-            ->where(function ($q) {
+            ->where(function ($q): void {
                 $q->where('can_search', true)
                     ->orWhereNull('can_search');
             })

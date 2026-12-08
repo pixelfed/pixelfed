@@ -54,7 +54,7 @@ class FixUsernames extends Command
 
         $restricted = RestrictedNames::get();
 
-        $users = User::chunk(100, function ($users) use ($affected, $restricted) {
+        $users = User::chunk(100, function ($users) use ($affected, $restricted): void {
             foreach ($users as $user) {
                 if ($user->is_admin || $user->status == 'deleted') {
                     continue;
@@ -114,7 +114,7 @@ class FixUsernames extends Command
                 }
 
                 if ($new) {
-                    DB::transaction(function () use ($u, $new) {
+                    DB::transaction(function () use ($u, $new): void {
                         $profile = $u->profile;
                         $profile->username = $new;
                         $u->username = $new;

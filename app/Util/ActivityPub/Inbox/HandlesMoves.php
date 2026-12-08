@@ -33,7 +33,7 @@ trait HandlesMoves
             new UnfollowLegacyAccountMovePipeline($target, $activity),
             new CleanupLegacyAccountMovePipeline($target, $activity),
         ])
-            ->catch(function (Throwable $e) {
+            ->catch(function (Throwable $e): void {
                 Log::error($e);
             })
             ->onQueue('move')

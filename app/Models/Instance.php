@@ -111,7 +111,7 @@ class Instance extends Model
     // To get all moderated instances, we need to search where (banned OR unlisted)
     public function scopeModerated($query): void
     {
-        $query->where(function ($query) {
+        $query->where(function ($query): void {
             $query->where('banned', true)->orWhere('unlisted', true);
         });
     }

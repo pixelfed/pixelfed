@@ -232,7 +232,7 @@ class SecureMediaFetchService
                 CURLOPT_FRESH_CONNECT => true,
                 CURLOPT_FORBID_REUSE => true,
             ],
-            'on_headers' => function (ResponseInterface $response) use ($maxBytes) {
+            'on_headers' => function (ResponseInterface $response) use ($maxBytes): void {
                 $length = $response->getHeaderLine('Content-Length');
                 if ($length !== '' && ctype_digit($length) && (int) $length > $maxBytes) {
                     throw new \RuntimeException('Remote media exceeds maximum size');

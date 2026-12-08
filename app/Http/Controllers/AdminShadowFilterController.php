@@ -19,8 +19,8 @@ class AdminShadowFilterController extends Controller
     {
         $filter = $request->input('filter');
         $searchQuery = $request->input('q');
-        $filters = AdminShadowFilter::whereHas('profile', function ($q) {
-            $q->where(function ($q) {
+        $filters = AdminShadowFilter::whereHas('profile', function ($q): void {
+            $q->where(function ($q): void {
                 $q->whereNull('status')->orWhere('status', '!=', 'delete');
             });
         })

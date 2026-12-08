@@ -95,7 +95,7 @@ trait InboxHelpers
             $query->where($column, $value);
         }
 
-        $query->get()->each(function ($notification) {
+        $query->get()->each(function ($notification): void {
             $notification->forceDelete();
         });
     }

@@ -116,7 +116,7 @@ class PixelfedDirectoryController extends Controller
         $validator = Validator::make($res['feature_config'], [
             'media_types' => [
                 'required',
-                function ($attribute, $value, $fail) {
+                function ($attribute, $value, $fail): void {
                     $types = is_array($value) ? $value : collect($value)->toArray();
                     if (! in_array('image/jpeg', $types) || ! in_array('image/png', $types)) {
                         $fail('You must enable image/jpeg and image/png support.');

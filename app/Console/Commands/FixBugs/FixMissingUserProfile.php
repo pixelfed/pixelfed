@@ -84,7 +84,7 @@ class FixMissingUserProfile extends Command
                 return $profile;
             });
 
-            DB::transaction(function () use ($user, $profile) {
+            DB::transaction(function () use ($user, $profile): void {
                 $user = User::findOrFail($user->id);
                 $user->profile_id = $profile->id;
                 $user->save();
@@ -116,7 +116,7 @@ class FixMissingUserProfile extends Command
         }
 
         if (empty($user->settings)) {
-            DB::transaction(function () use ($user) {
+            DB::transaction(function () use ($user): void {
                 UserSetting::firstOrCreate([
                     'user_id' => $user->id,
                 ]);

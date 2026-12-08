@@ -48,11 +48,11 @@ class AvatarStorage extends Command
         $segments = [
             [
                 'Local',
-                Avatar::where(function ($q) {
+                Avatar::where(function ($q): void {
                     $q->where('is_remote', false)->orWhereNull('is_remote');
                 })->whereHas('profile', fn ($q) => $q->whereNull('domain'))->count(),
                 PrettyNumber::size(
-                    Avatar::where(function ($q) {
+                    Avatar::where(function ($q): void {
                         $q->where('is_remote', false)->orWhereNull('is_remote');
                     })->whereHas('profile', fn ($q) => $q->whereNull('domain'))->sum('size')
                 ),
@@ -180,9 +180,9 @@ class AvatarStorage extends Command
             $disk->put('cache/avatars/default.jpg', Storage::get('public/avatars/default.jpg'));
         }
 
-        Avatar::where(function ($q) {
+        Avatar::where(function ($q): void {
             $q->where('is_remote', false)->orWhereNull('is_remote');
-        })->whereHas('profile', fn ($q) => $q->whereNull('domain'))->chunk(5, function ($avatars) use ($disk) {
+        })->whereHas('profile', fn ($q) => $q->whereNull('domain'))->chunk(5, function ($avatars) use ($disk): void {
             foreach ($avatars as $avatar) {
                 if ($avatar->media_path === 'public/avatars/default.jpg') {
                     $avatar->cdn_url = $disk->url('cache/avatars/default.jpg');
@@ -233,7 +233,7 @@ class AvatarStorage extends Command
         Profile::has('avatar')
             ->with('avatar')
             ->whereNull('user_id')
-            ->chunk(50, function ($profiles) use ($bar) {
+            ->chunk(50, function ($profiles) use ($bar): void {
                 foreach ($profiles as $profile) {
                     $avatar = $profile->avatar;
                     $avatar->last_fetched_at = null;
@@ -277,7 +277,7 @@ class AvatarStorage extends Command
 
         Profile::where('created_at', '<', now()->subDays(1))
             ->doesntHave('avatar')
-            ->chunk(50, function ($profiles) {
+            ->chunk(50, function ($profiles): void {
                 foreach ($profiles as $profile) {
                     Avatar::updateOrCreate([
                         'profile_id' => $profile->id,

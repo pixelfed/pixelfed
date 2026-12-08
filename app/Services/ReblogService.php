@@ -125,7 +125,7 @@ class ReblogService
             return Cache::remember(self::COLDBOOT_KEY.$id, 86400, function () use ($id) {
                 return Status::whereReblogOfId($id)
                     ->pluck('id')
-                    ->each(function ($reblog) use ($id) {
+                    ->each(function ($reblog) use ($id): void {
                         self::addPostReblog($id, $reblog);
                     })
                     ->map(function ($reblog) {

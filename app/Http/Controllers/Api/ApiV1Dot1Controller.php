@@ -566,11 +566,11 @@ class ApiV1Dot1Controller extends Controller
 
         if ($filter === 'active') {
             $query->where('revoked', false)
-                ->where(function ($q) {
+                ->where(function ($q): void {
                     $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
                 });
         } elseif ($filter === 'revoked') {
-            $query->where(function ($q) {
+            $query->where(function ($q): void {
                 $q->where('revoked', true)->orWhere('expires_at', '<=', now());
             });
         }
@@ -666,7 +666,7 @@ class ApiV1Dot1Controller extends Controller
             abort_if(BouncerService::checkIp($request->ip()), 404);
         }
 
-        $rl = RateLimiter::attempt('pf:apiv1.1:iar:'.$request->ip(), (int) config_cache('pixelfed.app_registration_rate_limit_attempts'), function () {}, (int) config_cache('pixelfed.app_registration_rate_limit_decay'));
+        $rl = RateLimiter::attempt('pf:apiv1.1:iar:'.$request->ip(), (int) config_cache('pixelfed.app_registration_rate_limit_attempts'), function (): void {}, (int) config_cache('pixelfed.app_registration_rate_limit_decay'));
         abort_if(! $rl, 400, 'Too many requests');
 
         $this->validate($request, [
@@ -984,7 +984,7 @@ class ApiV1Dot1Controller extends Controller
 
             Status::whereProfileId($status->profile_id)
                 ->get()
-                ->each(function ($s) {
+                ->each(function ($s): void {
                     if (in_array($s->scope, ['public', 'unlisted'])) {
                         $s->scope = 'private';
                         $s->visibility = 'private';
@@ -1350,7 +1350,7 @@ class ApiV1Dot1Controller extends Controller
                 'file',
                 'mimetypes:'.config_cache('pixelfed.media_types'),
                 'max:'.config_cache('pixelfed.max_photo_size'),
-                function ($attribute, $value, $fail) {
+                function ($attribute, $value, $fail): void {
                     if (is_array($value) && count($value) > 1) {
                         $fail('Only one file can be uploaded at a time.');
                     }

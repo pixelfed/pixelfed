@@ -200,7 +200,7 @@ class StoryIndexService
             $createdIso,
             $type,
             $path
-        ) {
+        ): void {
             $keyStory = $this->storyKey($sid);
             $keyAuth = $this->authorKey($author);
 
@@ -229,7 +229,7 @@ class StoryIndexService
         $sid = (string) $storyId;
         $aid = (string) $authorId;
 
-        Redis::pipeline(function ($pipe) use ($sid, $aid) {
+        Redis::pipeline(function ($pipe) use ($sid, $aid): void {
             $pipe->zrem($this->authorKey($aid), $sid);
             $pipe->del($this->storyKey($sid));
         });
@@ -325,7 +325,7 @@ class StoryIndexService
                 ->where('active', true)
                 ->where('expires_at', '>', now())
                 ->orderBy('id')
-                ->chunkById(500, function ($stories) use (&$stats) {
+                ->chunkById(500, function ($stories) use (&$stats): void {
                     foreach ($stories as $story) {
                         try {
                             $storyObj = (object) [
@@ -371,7 +371,7 @@ class StoryIndexService
                     'story_views.created_at as view_created_at'
                 )
                 ->orderBy('story_views.id')
-                ->chunkById(1000, function ($views) use (&$stats) {
+                ->chunkById(1000, function ($views) use (&$stats): void {
                     foreach ($views as $view) {
                         try {
                             $this->markSeen(
@@ -488,7 +488,7 @@ class StoryIndexService
         if ($followingCount > 1500) {
             $active = $this->redisArray(fn () => Redis::smembers('story:active_authors'));
             if ($active) {
-                $results = Redis::pipeline(function ($pipe) use ($active, $pid) {
+                $results = Redis::pipeline(function ($pipe) use ($active, $pid): void {
                     foreach ($active as $aid) {
                         $pipe->sismember("following:{$pid}", $aid);
                     }
@@ -517,7 +517,7 @@ class StoryIndexService
             return [];
         }
 
-        $responses = $this->redisArray(fn () => Redis::pipeline(function ($pipe) use ($authorIds, $opt) {
+        $responses = $this->redisArray(fn () => Redis::pipeline(function ($pipe) use ($authorIds, $opt): void {
             foreach ($authorIds as $aid) {
                 $pipe->zrevrange("story:by_author:{$aid}", 0, -1, $opt);
             }
@@ -728,7 +728,7 @@ class StoryIndexService
         DB::table('followers')
             ->where('profile_id', $viewerId)
             ->orderBy('id')
-            ->chunk(1000, function ($followers) use ($followingKey, &$hasResults) {
+            ->chunk(1000, function ($followers) use ($followingKey, &$hasResults): void {
                 $hasResults = true;
                 $ids = $followers->map(fn ($f): string => (string) $f->following_id)->all();
                 if (! empty($ids)) {
@@ -737,7 +737,7 @@ class StoryIndexService
             });
 
         if (! $hasResults) {
-            Redis::pipeline(function ($pipe) use ($followingKey) {
+            Redis::pipeline(function ($pipe) use ($followingKey): void {
                 $pipe->sadd($followingKey, '__empty__');
                 $pipe->expire($followingKey, 3600);
             });

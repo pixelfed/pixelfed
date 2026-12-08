@@ -196,11 +196,11 @@ class MediaUpdateS3CDNUrl extends Command
         $affectedStatusIds = [];
 
         Media::whereNull('remote_url')
-            ->where(function ($q) {
+            ->where(function ($q): void {
                 $q->whereNull('remote_media')->orWhere('remote_media', false);
             })
             ->lazyById(1000, 'id')
-            ->each(function ($m) use (&$fixed, &$scanned, &$affectedStatusIds) {
+            ->each(function ($m) use (&$fixed, &$scanned, &$affectedStatusIds): void {
                 $scanned++;
                 if ($this->migrateOne($m)) {
                     $fixed++;

@@ -57,7 +57,7 @@ class UpdateStatusService
             MediaStorageService::delete($media, true);
         }
 
-        $nids->each(function ($nid, $idx) {
+        $nids->each(function ($nid, $idx): void {
             $media = Media::find($nid);
             if (! $media) {
                 return;
@@ -84,7 +84,7 @@ class UpdateStatusService
                 // on metadata.action = 'cw' so only a genuine NSFW-add re-locks.
                 $exists = ModLog::whereAction('admin.status.moderate')
                     ->whereIn('object_type', ['App\Status::class', 'App\Models\Status::class'])
-                    ->where(function ($q) use ($status) {
+                    ->where(function ($q) use ($status): void {
                         $q->where('object_id', $status->id)
                             ->orWhere('object_id', $status->profile_id);
                     })

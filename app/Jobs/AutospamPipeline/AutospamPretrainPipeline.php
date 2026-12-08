@@ -47,7 +47,7 @@ class AutospamPretrainPipeline implements ShouldQueue
             ->inRandomOrder()
             ->take(config('autospam.nlp.spam_sample_limit'))
             ->pluck('item_id')
-            ->each(function ($ai) use ($classifier) {
+            ->each(function ($ai) use ($classifier): void {
                 $status = Status::whereNotNull('caption')->find($ai);
                 if (! $status) {
                     return;

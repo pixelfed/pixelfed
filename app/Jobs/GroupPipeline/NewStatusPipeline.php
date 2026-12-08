@@ -75,7 +75,7 @@ class NewStatusPipeline implements ShouldQueue
                 continue;
             }
 
-            DB::transaction(function () use ($status, $tag, $gp) {
+            DB::transaction(function () use ($status, $tag, $gp): void {
                 $slug = Str::slug($tag, '-', false);
                 $hashtag = Hashtag::firstOrCreate(
                     ['name' => $tag, 'slug' => $slug]
@@ -107,7 +107,7 @@ class NewStatusPipeline implements ShouldQueue
                 continue;
             }
 
-            DB::transaction(function () use ($status, $mentioned) {
+            DB::transaction(function () use ($status, $mentioned): void {
                 $m = new Mention;
                 $m->status_id = $status->id;
                 $m->profile_id = $mentioned->id;

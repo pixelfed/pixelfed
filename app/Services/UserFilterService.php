@@ -44,7 +44,7 @@ class UserFilterService
 
         Cache::forget($key.':cached-v0');
 
-        $ids = UserFilter::where(function ($q) {
+        $ids = UserFilter::where(function ($q): void {
             $q->where('filterable_type', Profile::class)
                 ->orWhere('filterable_type', 'App\Profile');
         })

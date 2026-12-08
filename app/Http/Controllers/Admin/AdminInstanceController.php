@@ -25,7 +25,7 @@ trait AdminInstanceController
             ->latest()
             ->groupBy(['domain', 'id'])
             ->where('created_at', '>', now()->subMonths(2))
-            ->chunk(100, function ($domains) {
+            ->chunk(100, function ($domains): void {
                 foreach ($domains as $domain) {
                     Instance::firstOrCreate([
                         'domain' => $domain->domain,
@@ -296,7 +296,7 @@ trait AdminInstanceController
 
     public function downloadBackup(Request $request)
     {
-        return response()->streamDownload(function () {
+        return response()->streamDownload(function (): void {
             $json = [
                 'version' => 1,
                 'auto_cw' => Instance::whereAutoCw(true)->pluck('domain')->toArray(),

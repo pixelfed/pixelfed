@@ -70,7 +70,7 @@ class UnlikePipeline implements ShouldQueue
             $this->remoteLikeDeliver();
         }
 
-        DB::transaction(function () use ($status, $actor, $like) {
+        DB::transaction(function () use ($status, $actor, $like): void {
             if ($status->likes_count > 0) {
                 $status->decrement('likes_count');
             }
@@ -80,7 +80,7 @@ class UnlikePipeline implements ShouldQueue
                 ->whereAction('like')
                 ->whereItemId($status->id)
                 ->whereItemType(Status::class)
-                ->chunkById(100, function ($notifications) {
+                ->chunkById(100, function ($notifications): void {
                     foreach ($notifications as $notification) {
                         $notification->forceDelete();
                     }

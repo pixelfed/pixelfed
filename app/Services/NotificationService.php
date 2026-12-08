@@ -453,7 +453,7 @@ class NotificationService
             return;
         }
 
-        Redis::pipeline(function ($pipe) use ($key, $ids) {
+        Redis::pipeline(function ($pipe) use ($key, $ids): void {
             foreach ($ids as $nid) {
                 $pipe->zadd($key, $nid, $nid);
             }

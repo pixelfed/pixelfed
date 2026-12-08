@@ -196,16 +196,16 @@ class PublicApiController extends Controller
      */
     protected function scopeRepliesForViewer($query, Status $parent, int $pid): void
     {
-        $query->where(function ($q) use ($parent, $pid) {
+        $query->where(function ($q) use ($parent, $pid): void {
             $q->whereIn('scope', ['public', 'unlisted'])
-                ->orWhere(function ($q) use ($parent, $pid) {
+                ->orWhere(function ($q) use ($parent, $pid): void {
                     $q->where('scope', 'private');
 
                     if ((int) $parent->profile_id === $pid) {
                         return;
                     }
 
-                    $q->where(function ($q) use ($parent, $pid) {
+                    $q->where(function ($q) use ($parent, $pid): void {
                         $q->where('profile_id', $pid)
                             ->when($parent->scope === 'private', fn ($q) => $q->orWhere('local', true))
                             ->orWhereIn('profile_id', Follower::select('following_id')->where('profile_id', $pid));

@@ -653,7 +653,7 @@ class StoryFetch implements ShouldQueue
      */
     private function createStoryRecord(array $payload, $profile, array $mediaResult): void
     {
-        DB::transaction(function () use ($payload, $profile, $mediaResult) {
+        DB::transaction(function () use ($payload, $profile, $mediaResult): void {
             // Check for duplicate by object_id
             if (Story::where('object_id', $payload['id'])->exists()) {
                 if (config('app.dev_log')) {

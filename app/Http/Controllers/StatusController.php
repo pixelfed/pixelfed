@@ -289,7 +289,7 @@ class StatusController extends Controller
 
         $licenseId = $request->input('license');
 
-        $status->media->each(function ($media) use ($licenseId) {
+        $status->media->each(function ($media) use ($licenseId): void {
             $media->license = $licenseId;
             $media->save();
         });

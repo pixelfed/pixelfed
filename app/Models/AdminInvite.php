@@ -55,7 +55,7 @@ class AdminInvite extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (AdminInvite $invite) {
+        static::creating(function (AdminInvite $invite): void {
             $invite->invite_code = (string) Str::uuid().Str::random(random_int(1, 6));
         });
     }

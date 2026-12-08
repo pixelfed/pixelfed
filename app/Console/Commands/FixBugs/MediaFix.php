@@ -47,7 +47,7 @@ class MediaFix extends Command
         $classes = Filter::classes();
 
         Media::whereNotNull('filter_class')
-            ->chunk(50, function ($filters) use ($classes) {
+            ->chunk(50, function ($filters) use ($classes): void {
                 foreach ($filters as $filter) {
                     $match = $filter->filter_class ? in_array($filter->filter_class, $classes) : true;
                     if (! $match) {

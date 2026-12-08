@@ -931,7 +931,7 @@ class ApiV1Controller extends Controller
                     'poll',
                 ];
 
-                $query->where(function ($q) use ($types) {
+                $query->where(function ($q) use ($types): void {
                     $q->whereIn('type', $types)
                         ->orWhereNull('type');
                 });
@@ -1541,7 +1541,7 @@ class ApiV1Controller extends Controller
         Notification::whereProfileId($pid)
             ->whereActorId($profile->id)
             ->get()
-            ->map(function ($n) use ($pid) {
+            ->map(function ($n) use ($pid): void {
                 NotificationService::del($pid, $n['id']);
                 $n->forceDelete();
             });
@@ -1772,7 +1772,7 @@ class ApiV1Controller extends Controller
             if ($like->wasRecentlyCreated) {
                 $statusModel->increment('likes_count');
 
-                DB::afterCommit(function () use ($like) {
+                DB::afterCommit(function () use ($like): void {
                     LikePipeline::dispatch($like)->onQueue('feed');
                 });
             }
@@ -1846,7 +1846,7 @@ class ApiV1Controller extends Controller
                 return false;
             }
 
-            DB::afterCommit(function () use ($like) {
+            DB::afterCommit(function () use ($like): void {
                 UnlikePipeline::dispatch($like)->onQueue('feed');
             });
 
@@ -2309,7 +2309,7 @@ class ApiV1Controller extends Controller
         $executed = RateLimiter::attempt(
             'media:update:'.$user->id,
             10,
-            function () use ($media, $request) {
+            function () use ($media, $request): void {
                 $caption = app(SanitizeService::class)->html($request->input('description'));
 
                 if ($caption != $media->caption) {

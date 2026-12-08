@@ -107,7 +107,7 @@ class StatusProfile extends Command
 
             $p = Profile::withTrashed()
                 ->where('domain', $domain)
-                ->where(function ($q) use ($uname, $needle) {
+                ->where(function ($q) use ($uname, $needle): void {
                     $q->where('username', $uname)
                         ->orWhere('username', $needle)
                         ->orWhere('username', '@'.$needle)

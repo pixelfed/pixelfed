@@ -75,7 +75,7 @@ class AvatarStorageLargePurge implements ShouldBeUniqueUntilProcessing, ShouldQu
 
         $files = $files->filter(function ($f) use ($curFile) {
             return ! $curFile || ! str_ends_with($f, $curFile);
-        })->each(function ($name) use ($disk) {
+        })->each(function ($name) use ($disk): void {
             $disk->delete($name);
         });
 

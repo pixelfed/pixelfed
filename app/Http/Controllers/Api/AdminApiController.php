@@ -206,7 +206,7 @@ class AdminApiController extends Controller
             Notification::whereAction('autospam.warning')
                 ->whereProfileId($appeal->user->profile_id)
                 ->get()
-                ->each(function ($n) use ($appeal) {
+                ->each(function ($n) use ($appeal): void {
                     NotificationService::del($appeal->user->profile_id, $n->id);
                     $n->forceDelete();
                 });
@@ -224,7 +224,7 @@ class AdminApiController extends Controller
                 ->whereNull('appeal_handled_at')
                 ->whereUserId($appeal->user_id)
                 ->get()
-                ->each(function ($report) {
+                ->each(function ($report): void {
                     $report->is_spam = false;
                     $report->appeal_handled_at = now();
                     $report->save();
@@ -243,7 +243,7 @@ class AdminApiController extends Controller
                     Notification::whereAction('autospam.warning')
                         ->whereProfileId($report->user->profile_id)
                         ->get()
-                        ->each(function ($n) use ($report) {
+                        ->each(function ($n) use ($report): void {
                             NotificationService::del($report->user->profile_id, $n->id);
                             $n->forceDelete();
                         });
@@ -1108,7 +1108,7 @@ class AdminApiController extends Controller
                 ->orderByDesc('id')
                 ->limit(500)
                 ->pluck('id')
-                ->each(function ($id) {
+                ->each(function ($id): void {
                     PublicTimelineService::del($id);
                     NetworkTimelineService::del($id);
                 });

@@ -40,11 +40,11 @@ class GarbageCollectorDatabaseSession extends Command
             return Command::SUCCESS;
         }
 
-        DB::transaction(function () {
+        DB::transaction(function (): void {
             DB::table('sessions')->whereNull('user_id')->delete();
         });
 
-        DB::transaction(function () {
+        DB::transaction(function (): void {
             $ts = now()->subMonths(3)->timestamp;
             DB::table('sessions')->where('last_activity', '<', $ts)->delete();
         });

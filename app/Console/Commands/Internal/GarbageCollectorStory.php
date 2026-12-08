@@ -65,7 +65,7 @@ class GarbageCollectorStory extends Command
         }
 
         collect($queue)
-            ->each(function ($id) {
+            ->each(function ($id): void {
                 $story = StoryService::getById($id);
                 if (! $story) {
                     StoryService::removeRotateQueue($id);

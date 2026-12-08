@@ -450,7 +450,7 @@ class CollectionsController extends Controller
         Collection::whereIn('id', CollectionItem::whereObjectId($status->id)->select('collection_id'))
             ->where('profile_id', '!=', $status->profile_id)
             ->lazyById(200)
-            ->each(function (Collection $collection) use ($status, &$removed) {
+            ->each(function (Collection $collection) use ($status, &$removed): void {
                 if (CollectionService::removeByAuthor($collection, $status)) {
                     $removed++;
                 }

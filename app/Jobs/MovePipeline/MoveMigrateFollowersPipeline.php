@@ -135,7 +135,7 @@ class MoveMigrateFollowersPipeline implements ShouldQueue
             ->whereNotNull('profiles.user_id')
             ->whereNull('profiles.deleted_at')
             ->select('profiles.id', 'profiles.user_id', 'profiles.username', 'profiles.private_key', 'profiles.status', 'followers.local_profile')
-            ->chunkById(100, function ($followers) use ($targetInbox, $targetPid, $targetAccount) {
+            ->chunkById(100, function ($followers) use ($targetInbox, $targetPid, $targetAccount): void {
                 foreach ($followers as $follower) {
                     if (! $follower->private_key || ! $follower->username || ! $follower->user_id || $follower->status === 'delete') {
                         continue;

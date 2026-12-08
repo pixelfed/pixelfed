@@ -461,7 +461,7 @@ class StatusService
             ->whereNotNull('pinned_order')
             ->where('pinned_order', '>', $removedOrder)
             ->orderBy('pinned_order', 'asc')
-            ->chunk(10, function ($statuses) {
+            ->chunk(10, function ($statuses): void {
                 foreach ($statuses as $s) {
                     $s->pinned_order = $s->pinned_order - 1;
                     $s->save();

@@ -127,7 +127,7 @@ class StatusEntityLexer implements ShouldQueue
             if (mb_strlen($tag) > 124) {
                 continue;
             }
-            DB::transaction(function () use ($status, $tag) {
+            DB::transaction(function () use ($status, $tag): void {
                 $slug = Str::slug($tag, '-', false);
 
                 if ($slug === '') {
@@ -176,7 +176,7 @@ class StatusEntityLexer implements ShouldQueue
                 continue;
             }
 
-            DB::transaction(function () use ($status, $mentioned) {
+            DB::transaction(function () use ($status, $mentioned): void {
                 $m = new Mention;
                 $m->status_id = $status->id;
                 $m->profile_id = $mentioned->id;

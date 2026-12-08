@@ -103,7 +103,7 @@ trait AdminDirectoryController
         $validator = Validator::make($res['feature_config'], [
             'media_types' => [
                 'required',
-                function ($attribute, $value, $fail) {
+                function ($attribute, $value, $fail): void {
                     $types = is_array($value) ? $value : collect($value)->toArray();
                     if (! in_array('image/jpeg', $types) || ! in_array('image/png', $types)) {
                         $fail('You must enable image/jpeg and image/png support.');
@@ -223,7 +223,7 @@ trait AdminDirectoryController
 
                     return ! in_array($name, $protected);
                 })
-                ->each(function ($name) {
+                ->each(function ($name): void {
                     Storage::delete($name);
                 });
             $path = $request->file('banner_image')->storePublicly('public/headers');
@@ -272,7 +272,7 @@ trait AdminDirectoryController
             'oauth_enabled' => 'required|accepted',
             'media_types' => [
                 'required',
-                function ($attribute, $value, $fail) {
+                function ($attribute, $value, $fail): void {
                     $types = is_array($value) ? $value : collect($value)->toArray();
                     if (! in_array('image/jpeg', $types) || ! in_array('image/png', $types)) {
                         $fail('You must enable image/jpeg and image/png support.');

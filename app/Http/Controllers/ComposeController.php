@@ -284,12 +284,12 @@ class ComposeController extends Controller
             'profiles.followers_count',
         ])
             ->selectRaw('MAX(CASE WHEN followers.following_id IS NOT NULL THEN 1 ELSE 0 END) as is_followed')
-            ->leftJoin('followers', function ($join) use ($currentUserId) {
+            ->leftJoin('followers', function ($join) use ($currentUserId): void {
                 $join->on('followers.following_id', '=', 'profiles.id')
                     ->where('followers.profile_id', '=', $currentUserId);
             })
             ->whereNotIn('profiles.id', $blocked)
-            ->where(function ($query) use ($cleanQuery, $operator) {
+            ->where(function ($query) use ($cleanQuery, $operator): void {
                 $query->where('profiles.username', $operator, $cleanQuery.'%')
                     ->orWhere('profiles.username', $operator, '%'.$cleanQuery.'%');
             })
@@ -476,12 +476,12 @@ class ComposeController extends Controller
             'profiles.followers_count',
         ])
             ->selectRaw('MAX(CASE WHEN followers.following_id IS NOT NULL THEN 1 ELSE 0 END) as is_followed')
-            ->leftJoin('followers', function ($join) use ($currentUserId) {
+            ->leftJoin('followers', function ($join) use ($currentUserId): void {
                 $join->on('followers.following_id', '=', 'profiles.id')
                     ->where('followers.profile_id', '=', $currentUserId);
             })
             ->whereNotIn('profiles.id', $blocked)
-            ->where(function ($query) use ($cleanQuery, $operator) {
+            ->where(function ($query) use ($cleanQuery, $operator): void {
                 $query->where('profiles.username', $operator, $cleanQuery.'%')
                     ->orWhere('profiles.username', $operator, '%'.$cleanQuery.'%');
             })

@@ -52,7 +52,7 @@ class RecalculateUserStorage extends Command
         $stale = $this->option('stale');
         if ($stale !== null && $stale !== '') {
             $cutoff = now()->subHours((int) $stale);
-            $query->where(function ($q) use ($cutoff) {
+            $query->where(function ($q) use ($cutoff): void {
                 $q->whereNull('storage_used_updated_at')
                     ->orWhere('storage_used_updated_at', '<', $cutoff);
             });
@@ -71,7 +71,7 @@ class RecalculateUserStorage extends Command
 
         $chunk = max(1, (int) $this->option('chunk'));
 
-        $query->chunkById($chunk, function ($users) use ($bar) {
+        $query->chunkById($chunk, function ($users) use ($bar): void {
             foreach ($users as $user) {
                 UserStorageService::recalculateUpdateStorageUsed($user->id);
                 $bar->advance();

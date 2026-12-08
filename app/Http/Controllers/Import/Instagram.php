@@ -107,7 +107,7 @@ trait Instagram
             }
             $storagePath = "import/{$job->uuid}";
             $path = $v->storePublicly($storagePath);
-            DB::transaction(function () use ($profile, $job, $path, $original) {
+            DB::transaction(function () use ($profile, $job, $path, $original): void {
                 $data = new ImportData;
                 $data->profile_id = $profile->id;
                 $data->job_id = $job->id;
@@ -118,7 +118,7 @@ trait Instagram
                 $data->save();
             });
         }
-        DB::transaction(function () use ($job) {
+        DB::transaction(function () use ($job): void {
             $job->stage = 2;
             $job->save();
         });

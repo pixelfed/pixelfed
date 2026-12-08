@@ -107,7 +107,7 @@ class CommentPipeline implements ShouldQueue
         }
 
         if ($target->user_id && $target->domain === null) {
-            DB::transaction(function () use ($target, $actor, $comment) {
+            DB::transaction(function () use ($target, $actor, $comment): void {
                 NotificationService::createNotification($target->id, $actor->id, 'comment', $comment->id, Status::class);
                 StatusService::del($comment->id);
             });

@@ -79,7 +79,7 @@ class CuratedOnboardingCommand extends Command
         $id = search(
             label: 'Search for a username or email',
             options: fn (string $value) => $value !== ''
-                ? CuratedRegister::where(function ($query) use ($value) {
+                ? CuratedRegister::where(function ($query) use ($value): void {
                     $query->whereLike('username', "%{$value}%")
                         ->orWhereLike('email', "%{$value}%");
                 })->get()
@@ -139,7 +139,7 @@ class CuratedOnboardingCommand extends Command
                 exit;
             }
 
-            DB::transaction(function () use ($register) {
+            DB::transaction(function () use ($register): void {
                 $register->verify_code = Str::random(40);
                 $register->created_at = now();
                 $register->save();
@@ -154,7 +154,7 @@ class CuratedOnboardingCommand extends Command
                 exit;
             }
 
-            DB::transaction(function () use ($register) {
+            DB::transaction(function () use ($register): void {
                 CuratedRegisterActivity::whereRegisterId($register->id)->delete();
                 $register->delete();
                 $this->info('Successfully deleted!');

@@ -30,7 +30,7 @@ class InstanceCrawlPipeline implements ShouldQueue
      */
     public function handle()
     {
-        Instance::whereNull('last_crawled_at')->whereNull('software')->chunk(50, function ($instances) {
+        Instance::whereNull('last_crawled_at')->whereNull('software')->chunk(50, function ($instances): void {
             foreach ($instances as $instance) {
                 FetchNodeinfoPipeline::dispatch($instance)->onQueue('low');
             }

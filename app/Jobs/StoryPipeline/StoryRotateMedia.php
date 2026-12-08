@@ -118,7 +118,7 @@ class StoryRotateMedia implements ShouldQueue
      */
     protected function rotateMedia(Story $story)
     {
-        DB::transaction(function () use ($story) {
+        DB::transaction(function () use ($story): void {
             if (! Storage::copy($this->oldPath, $this->newPath)) {
                 throw new Exception("Failed to copy file from {$this->oldPath} to {$this->newPath}");
             }

@@ -473,7 +473,7 @@ class CollectionService
     {
         $id = $collection->id;
 
-        DB::transaction(function () use ($collection) {
+        DB::transaction(function () use ($collection): void {
             $collection->items()->delete();
             $collection->removals()->delete();
             $collection->delete();
