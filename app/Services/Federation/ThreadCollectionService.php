@@ -25,6 +25,19 @@ class ThreadCollectionService
 
     private const CONTEXT_TTL = 300;
 
+    private const QUOTA_KEY = 'pf:ap:thread-collections:';
+
+    public static function throttle(?string $domain, ?string $ip): ?int
+    {
+        $who = $domain ? 'domain:'.strtolower($domain) : 'ip:'.($ip ?? 'unknown');
+
+        return FetchQuota::take(
+            self::QUOTA_KEY.$who,
+            (int) config('federation.activitypub.backfill.server_hourly'),
+            (int) config('federation.activitypub.backfill.server_daily'),
+        );
+    }
+
     public static function repliesUrl(Status $status): string
     {
         return $status->permalink('/replies');

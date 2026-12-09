@@ -84,6 +84,10 @@ return [
             'initial_wait' => env('AP_BACKFILL_REPLIES_INITIAL_WAIT', 300),
             'max_items' => env('AP_BACKFILL_REPLIES_MAX_ITEMS', 300),
             'max_pages' => env('AP_BACKFILL_REPLIES_MAX_PAGES', 30),
+            'user_hourly' => env('AP_BACKFILL_REPLIES_USER_HOURLY', 60),
+            'user_daily' => env('AP_BACKFILL_REPLIES_USER_DAILY', 300),
+            'server_hourly' => env('AP_BACKFILL_REPLIES_SERVER_HOURLY', 600),
+            'server_daily' => env('AP_BACKFILL_REPLIES_SERVER_DAILY', 3000),
         ],
     ],
 

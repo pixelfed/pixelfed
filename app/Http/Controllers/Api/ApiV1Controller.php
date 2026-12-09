@@ -3804,7 +3804,7 @@ class ApiV1Controller extends Controller
             $model = ReplyBackfillService::enabled() ? Status::query()->find($id) : null;
 
             if ($model) {
-                ReplyBackfillService::queue($model);
+                ReplyBackfillService::queue($model, (int) $pid);
             }
         }
 
@@ -4301,7 +4301,7 @@ class ApiV1Controller extends Controller
             Cache::forget('status:replies:all:'.$parent->id);
 
             if (! $parent->local || $parent->in_reply_to_id) {
-                ReplyBackfillService::queue($parent);
+                ReplyBackfillService::queue($parent, (int) $user->profile_id);
             }
         }
 

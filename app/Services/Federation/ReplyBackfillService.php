@@ -18,6 +18,8 @@ class ReplyBackfillService
 
     private const STATE_KEY = 'pf:backfill:replies:v1:';
 
+    private const QUOTA_KEY = 'pf:backfill:replies:person:';
+
     private const CHECKING_TTL = 600;
 
     private const DONE_TTL = 86400;
@@ -78,7 +80,7 @@ class ReplyBackfillService
     /**
      * @return array{state: string, host: string, checked_at: string|null, found: int}|null
      */
-    public static function queue(Status $status): ?array
+    public static function queue(Status $status, ?int $profileId = null): ?array
     {
         if (! self::enabled()) {
             return null;
@@ -94,6 +96,10 @@ class ReplyBackfillService
 
         if ($state !== null && ! self::due($state)) {
             return self::present($root, $state);
+        }
+
+        if ($profileId !== null && ! self::allowed($profileId)) {
+            return null;
         }
 
         $state = ['state' => self::CHECKING, 'checked_at' => $state['checked_at'] ?? null, 'found' => 0];
@@ -117,6 +123,15 @@ class ReplyBackfillService
         $state = self::eligible($root) ? self::state($root) : null;
 
         return $state === null ? null : self::present($root, $state);
+    }
+
+    public static function allowed(int $profileId): bool
+    {
+        return FetchQuota::take(
+            self::QUOTA_KEY.$profileId,
+            (int) config('federation.activitypub.backfill.user_hourly'),
+            (int) config('federation.activitypub.backfill.user_daily'),
+        ) === null;
     }
 
     public static function finish(int $rootId, int $found): void

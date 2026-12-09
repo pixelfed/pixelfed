@@ -241,6 +241,12 @@ class StatusController extends Controller
 
         abort_if((bool) config_cache('federation.activitypub.authorized_fetch') && ! $signer, 401);
 
+        $retry = ThreadCollectionService::throttle($signer?->domain, $request->ip());
+
+        if ($retry !== null) {
+            abort(429, 'Too many requests', ['Retry-After' => (string) $retry]);
+        }
+
         $status = $this->findForActivityPub($request, $username, $id);
 
         abort_unless(

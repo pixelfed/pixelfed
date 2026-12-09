@@ -59,7 +59,7 @@ class StatusCommentsController extends Controller
             'data' => $data,
             'meta' => [
                 'next_cursor' => $next !== null ? CursorToken::encode($next, $ctx, 0, self::CURSOR_TTL) : null,
-                'backfill' => $boundary === null ? $this->backfill($parent, $pid !== null) : null,
+                'backfill' => $boundary === null ? $this->backfill($parent, $pid) : null,
             ],
         ], 200, [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
@@ -74,14 +74,14 @@ class StatusCommentsController extends Controller
 
         abort_if($parent === null, 404, 'Record not found');
 
-        return response()->json(['backfill' => $this->backfill($parent, false)], 200, [], JSON_UNESCAPED_SLASHES);
+        return response()->json(['backfill' => $this->backfill($parent, null)], 200, [], JSON_UNESCAPED_SLASHES);
     }
 
     /**
      * @param  array<string, mixed>  $parent
      * @return array{state: string, host: string, checked_at: string|null, found: int}|null
      */
-    private function backfill(array $parent, bool $trigger): ?array
+    private function backfill(array $parent, ?int $viewerId): ?array
     {
         if (($parent['local'] ?? false) && empty($parent['in_reply_to_id'])) {
             return null;
@@ -97,7 +97,7 @@ class StatusCommentsController extends Controller
             return null;
         }
 
-        return $trigger ? ReplyBackfillService::queue($status) : ReplyBackfillService::meta($status);
+        return $viewerId !== null ? ReplyBackfillService::queue($status, $viewerId) : ReplyBackfillService::meta($status);
     }
 
     /**
