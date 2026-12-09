@@ -11,6 +11,7 @@ use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\Account\AccountStatService;
 use App\Services\AdminShadowFilterService;
+use App\Services\Groups\GroupMentionService;
 use App\Services\PublicTimelineService;
 use App\Services\QuotePostService;
 use App\Services\StatusService;
@@ -99,6 +100,10 @@ class StatusEntityLexer implements ShouldQueue
 
     public function parseEntities()
     {
+        if (in_array($this->status->scope, ['public', 'unlisted', 'private'], true)) {
+            GroupMentionService::resolveText($this->status->caption);
+        }
+
         $this->extractEntities();
     }
 

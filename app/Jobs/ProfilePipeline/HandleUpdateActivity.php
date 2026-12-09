@@ -117,7 +117,7 @@ class HandleUpdateActivity implements ShouldQueue
 
         if (mb_strlen($text) > 500) {
             $text = mb_substr($text, 0, (int) config('pixelfed.max_bio_length'));
-            $summary = Autolink::create()->autolink($text);
+            $summary = Autolink::create()->remoteText()->autolink($text);
         }
 
         $clean = app(SanitizeService::class)->html($summary);

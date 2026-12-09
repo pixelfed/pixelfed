@@ -10,6 +10,7 @@
 namespace App\Util\Lexer;
 
 use App\Services\AutolinkService;
+use App\Services\Groups\GroupMentionService;
 use Illuminate\Support\Str;
 
 /**
@@ -147,6 +148,16 @@ class Autolink extends Regex
     protected $autolinkActiveUsersOnly = false;
 
     /**
+     * @var bool
+     */
+    protected $federated = false;
+
+    /**
+     * @var bool
+     */
+    protected $remoteText = false;
+
+    /**
      * Provides fluent method chaining.
      *
      * @param  string  $tweet  The tweet to be converted.
@@ -205,6 +216,20 @@ class Autolink extends Regex
         $this->url_base_hash = config('app.url').$path;
         $this->target = null;
         $this->external = null;
+
+        return $this;
+    }
+
+    public function federated(bool $federated = true): static
+    {
+        $this->federated = $federated;
+
+        return $this;
+    }
+
+    public function remoteText(bool $remote = true): static
+    {
+        $this->remoteText = $remote;
 
         return $this;
     }
@@ -455,6 +480,8 @@ class Autolink extends Regex
                 $text .= $this->linkToMentionAndList($entity);
             } elseif (isset($entity['cashtag'])) {
                 $text .= $this->linkToCashtag($entity, $tweet);
+            } elseif (isset($entity['group'])) {
+                $text .= $this->linkToGroup($entity);
             }
             $beginIndex = $entity['indices'][1];
         }
@@ -528,8 +555,31 @@ class Autolink extends Regex
             $tweet = $this->tweet;
         }
         $entities = $this->extractor->extractURLWithoutProtocol(false)->extractEntitiesWithIndices($tweet);
+        $groups = $this->groupEntities((string) $tweet);
+
+        if ($groups !== []) {
+            $entities = $this->extractor->removeOverlappingEntities(array_merge($entities, $groups));
+        }
 
         return $this->autoLinkEntities($tweet, $entities);
+    }
+
+    /**
+     * @return list<array{group: string, group_name: string, group_host: string|null, indices: array{int, int}}>
+     */
+    protected function groupEntities(string $tweet): array
+    {
+        $mentions = array_filter(
+            GroupMentionService::extract($tweet),
+            fn (array $mention) => ! $this->remoteText || str_contains($mention['text'], '@')
+        );
+
+        return array_values(array_map(fn (array $mention) => [
+            'group' => $mention['text'],
+            'group_name' => $mention['name'],
+            'group_host' => $mention['host'],
+            'indices' => [$mention['start'], $mention['end']],
+        ], $mentions));
     }
 
     /**
@@ -755,6 +805,23 @@ class Autolink extends Regex
         $attributes['href'] = $url;
 
         return $this->linkToText($entity, $linkText, $attributes);
+    }
+
+    /**
+     * @param  array{group: string, group_name: string, group_host: string|null, indices: array{int, int}}  $entity
+     */
+    public function linkToGroup(array $entity): string
+    {
+        $group = GroupMentionService::find($entity['group_name'], $entity['group_host']);
+
+        if (! $group) {
+            return $entity['group'];
+        }
+
+        return $this->linkToText($entity, GroupMentionService::label($entity['group'], $group, $this->federated), [
+            'class' => 'u-url mention group',
+            'href' => GroupMentionService::href($group, $this->federated),
+        ]);
     }
 
     /**

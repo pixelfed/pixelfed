@@ -9,11 +9,13 @@ use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupFeedLayoutService;
 use App\Services\Groups\GroupHandleService;
+use App\Services\Groups\GroupMentionService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupPrivacyService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupSearchService;
 use App\Services\GroupService;
+use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -290,6 +292,39 @@ class GroupsController extends GroupsApiController
             'remote' => $remote,
             'groups' => $groups,
         ]);
+    }
+
+    public function lookup(Request $request): JsonResponse
+    {
+        $user = $this->optionalViewer($request);
+
+        $this->validate($request, [
+            'acct' => 'required|string|max:320',
+            'resolve' => 'sometimes|boolean',
+        ]);
+
+        $acct = ltrim(trim((string) $request->input('acct')), '!@');
+        [$name, $host] = array_pad(explode('@', $acct, 2), 2, null);
+        $host = $host !== null && ! Helpers::isLocalDomain(strtolower($host)) ? strtolower($host) : null;
+
+        $valid = $host === null
+            ? (bool) preg_match(GroupMentionService::LOCAL, strtolower((string) $name))
+            : (bool) preg_match(GroupRemoteService::HANDLE, '!'.$name.'@'.$host);
+
+        abort_unless($valid, 404, 'Record not found');
+
+        $group = $user && $request->boolean('resolve')
+            ? GroupMentionService::resolve((string) $name, $host)
+            : GroupMentionService::find((string) $name, $host);
+
+        abort_unless($group, 404, 'Record not found');
+
+        $group = $this->visibleTo($group->id, $user);
+        $res = GroupApiService::group($group->id, $user ? (int) $user->profile_id : null);
+
+        abort_unless($res, 404, 'Record not found');
+
+        return response()->json($res);
     }
 
     public function show(Request $request, $id): JsonResponse

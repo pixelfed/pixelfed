@@ -4,12 +4,13 @@ namespace App\Services\Status;
 
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\Groups\GroupMentionService;
 
 class StatusAudienceService
 {
     /**
-     * Followers' inboxes, plus mentioned remote accounts and the remote
-     * author being replied to.
+     * Followers' inboxes, plus mentioned remote accounts and groups and the
+     * remote author being replied to.
      *
      * @return array<int, string>
      */
@@ -43,7 +44,7 @@ class StatusAudienceService
             ->values()
             ->toArray();
 
-        return self::clean(array_merge($audience, $mentions, $parentInbox));
+        return self::clean(array_merge($audience, $mentions, $parentInbox, GroupMentionService::inboxes($status)));
     }
 
     /**

@@ -1,10 +1,12 @@
 import { computed, nextTick, onBeforeUnmount, ref, type Ref } from 'vue'
 import { suggestAccounts, suggestHashtags } from '@/api/compose'
+import { searchGroups } from '@/api/groups'
 import { loadCatalog, useCustomEmojis } from '@/composables/useEmojiCatalog'
 import { useEmojiPreferences } from '@/composables/useEmojiPreferences'
 import { searchEmoji, withTone, type PickerEmoji } from '@/lib/emoji/data'
+import type { Group } from '@/types/groups'
 import type { Account, CustomEmoji } from '@/types/pixelfed'
-import { formatCount } from '@/utils/format'
+import { formatCount, pluralize } from '@/utils/format'
 
 export interface Suggestion {
   key: string
@@ -20,7 +22,7 @@ export interface Suggestion {
 }
 
 export interface AutocompleteToken {
-  sigil: '@' | '#' | ':'
+  sigil: '@' | '#' | ':' | '!'
   term: string
   start: number
   end: number
@@ -28,7 +30,11 @@ export interface AutocompleteToken {
 
 export interface AutocompleteSources {
   accounts?: (term: string) => Promise<Account[]>
+  groups?: (term: string) => Promise<{ remote: Group | null; groups: Group[] }>
 }
+
+const GROUP_TERM = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*(?:@[\p{L}\p{N}.-]*)?$/u
+const REMOTE_TERM = /^[\p{L}\p{N}_.-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.[\p{L}]{2,}$/u
 
 export function useAutocomplete(
   text: Ref<string>,
@@ -62,16 +68,17 @@ export function useAutocomplete(
       return
     }
     const caret = el.selectionStart ?? 0
-    const match = text.value.slice(0, caret).match(/(^|[\s(])([@#:])([\p{L}\p{N}_.@+-]{1,60})$/u)
+    const match = text.value.slice(0, caret).match(/(^|[\s(])([@#:!])([\p{L}\p{N}_.@+-]{1,60})$/u)
     if (
       !match ||
       (match[2] === '#' && match[3]?.includes('@')) ||
-      (match[2] === ':' && !/^[\p{L}\p{N}_+-]{2,40}$/u.test(match[3] ?? ''))
+      (match[2] === ':' && !/^[\p{L}\p{N}_+-]{2,40}$/u.test(match[3] ?? '')) ||
+      (match[2] === '!' && !GROUP_TERM.test(match[3] ?? ''))
     ) {
       close()
       return
     }
-    const sigil = match[2] as '@' | '#' | ':'
+    const sigil = match[2] as AutocompleteToken['sigil']
     const term = match[3] ?? ''
     token.value = { sigil, term, start: caret - term.length - 1, end: caret }
     clearTimeout(timer)
@@ -84,31 +91,55 @@ export function useAutocomplete(
         const found =
           sigil === ':'
             ? await emojiSuggestions(term)
-            : sigil === '@'
-              ? (await (sources.accounts ?? suggestAccounts)(term).catch(() => [])).map<Suggestion>((account) => ({
-                  key: account.id,
-                  value: account.acct,
-                  label: account.acct,
-                  sub: account.display_name || '',
-                  emojis: account.emojis,
-                  avatar: account.avatar,
-                  username: account.username,
-                }))
-              : (await suggestHashtags(term).catch(() => [])).map<Suggestion>((tag) => ({
-                  key: tag.name,
-                  value: tag.name,
-                  label: `#${tag.name}`,
-                  sub: typeof tag.count === 'number' ? `${formatCount(tag.count)} posts` : '',
-                  avatar: null,
-                  username: tag.name,
-                }))
+            : sigil === '!'
+              ? await groupSuggestions(term)
+              : sigil === '@'
+                ? (await (sources.accounts ?? suggestAccounts)(term).catch(() => [])).map<Suggestion>((account) => ({
+                    key: account.id,
+                    value: account.acct,
+                    label: account.acct,
+                    sub: account.display_name || '',
+                    emojis: account.emojis,
+                    avatar: account.avatar,
+                    username: account.username,
+                  }))
+                : (await suggestHashtags(term).catch(() => [])).map<Suggestion>((tag) => ({
+                    key: tag.name,
+                    value: tag.name,
+                    label: `#${tag.name}`,
+                    sub: typeof tag.count === 'number' ? `${formatCount(tag.count)} posts` : '',
+                    avatar: null,
+                    username: tag.name,
+                  }))
         if (id === sequence && token.value) {
           items.value = found
           highlighted.value = 0
         }
       },
-      sigil === ':' ? 40 : 180,
+      sigil === ':' ? 40 : sigil === '!' && term.includes('@') ? 500 : 180,
     )
+  }
+
+  async function groupSuggestions(term: string): Promise<Suggestion[]> {
+    if (term.length < 2 || (term.includes('@') && !REMOTE_TERM.test(term))) {
+      return []
+    }
+    const result = await (sources.groups ?? searchGroups)(term).catch(() => ({ remote: null, groups: [] }))
+    const seen = new Set<string>()
+    return [result.remote, ...result.groups]
+      .filter((group): group is Group => !!group && !seen.has(group.id) && !!seen.add(group.id))
+      .map((group) => ({ group, value: group.remote ? group.acct : group.handle }))
+      .filter((entry): entry is { group: Group; value: string } => !!entry.value)
+      .sort((a, b) => Number(!!b.group.self?.is_member) - Number(!!a.group.self?.is_member))
+      .slice(0, 8)
+      .map(({ group, value }) => ({
+        key: group.id,
+        value,
+        label: `!${value}`,
+        sub: `${group.name} · ${pluralize(group.member_count, 'member', 'members')}`,
+        avatar: group.avatar,
+        username: group.name,
+      }))
   }
 
   async function emojiSuggestions(term: string): Promise<Suggestion[]> {

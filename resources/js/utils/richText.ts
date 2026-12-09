@@ -3,7 +3,7 @@ import { appConfig } from '@/lib/config'
 
 export type RichMark = 'strong' | 'em' | 'u' | 's' | 'code'
 export type RichBlockKind = 'quote' | 'heading' | 'pre'
-export type RichLinkKind = 'mention' | 'hashtag' | 'internal' | 'external'
+export type RichLinkKind = 'mention' | 'hashtag' | 'internal' | 'external' | 'group'
 
 export interface RichText {
   type: 'text'
@@ -20,12 +20,18 @@ export interface RichMarked {
   children: RichNode[]
 }
 
+export interface RichGroupRef {
+  acct: string
+  id: string | null
+}
+
 export interface RichLink {
   type: 'link'
   kind: RichLinkKind
   text: string
   to?: RouteLocationRaw
   href?: string
+  group?: RichGroupRef
 }
 
 export interface RichBlock {
@@ -150,6 +156,9 @@ const BLOCKS: Record<string, RichBlockKind> = {
 const TEXT_PATTERN =
   /(https?:\/\/[^\s<>"']+)|(?<![\w@/.])@([\w.-]+(?:@[\w-]+(?:\.[\w-]+)+)?)|(?<![\p{L}\p{N}_&/])#([\p{L}\p{N}_]+)/gu
 
+const GROUP_TEXT = /^!([\w.-]{1,64})(?:@([\w-]+(?:\.[\w-]+)+))?$/u
+const GROUP_PATH = /^\/(?:c|m|g|groups|community|communities)\/([^/]+)\/?$/i
+
 function profileRoute(acct: string): RouteLocationRaw {
   return { name: 'profile', params: { username: acct } }
 }
@@ -245,6 +254,43 @@ function localRoute(url: URL): RouteLocationRaw | null {
   return null
 }
 
+function localGroupId(url: URL): string | null {
+  if (!isLocal(url.host)) {
+    return null
+  }
+  const base = appConfig.base.replace(/\/+$/, '')
+  const path = base && url.pathname.startsWith(`${base}/`) ? url.pathname.slice(base.length) : url.pathname
+  return path.match(/^\/groups\/(\d+)\/?$/)?.[1] ?? null
+}
+
+function groupLink(text: string, url: URL, classes: DOMTokenList): RichLink | null {
+  const match = text.match(GROUP_TEXT)
+  const name = match?.[1]?.toLowerCase()
+  if (!match || !name) {
+    return null
+  }
+  const id = localGroupId(url)
+  const named = match[2]?.toLowerCase()
+  const trusted =
+    !!id ||
+    classes.contains('group') ||
+    classes.contains('mention') ||
+    (!!named && named === url.host.toLowerCase()) ||
+    GROUP_PATH.test(url.pathname)
+  if (!trusted) {
+    return null
+  }
+  const host = named ?? (isLocal(url.host) ? null : url.host.toLowerCase())
+  const acct = host && !isLocal(host) ? `${name}@${host}` : name
+  return {
+    type: 'link',
+    kind: 'group',
+    text: named && isLocal(named) ? `!${match[1]}` : text,
+    to: id ? { name: 'group', params: { id } } : { name: 'groupLookup', query: { acct } },
+    group: { acct, id },
+  }
+}
+
 function displayUrl(text: string): string {
   if (!/^https?:\/\//i.test(text)) {
     return text
@@ -293,6 +339,11 @@ function linkFromAnchor(anchor: Element, source: RichSource): Draft[] {
   const tags = source.tags ?? []
   const classes = anchor.classList
   const rel = (anchor.getAttribute('rel') ?? '').split(/\s+/)
+
+  const group = groupLink(text, url, classes)
+  if (group) {
+    return [group]
+  }
 
   const isTag =
     classes.contains('hashtag') ||

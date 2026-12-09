@@ -5,6 +5,7 @@ namespace App\Transformer\ActivityPub\Verb;
 use App\Models\CustomEmoji;
 use App\Models\Status;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Groups\GroupMentionService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
 use App\Services\MediaService;
@@ -59,8 +60,8 @@ class Note extends Fractal\TransformerAbstract
 
         $emojis = CustomEmoji::scan(CustomEmoji::statusText($status), true) ?? [];
         $emoji = array_merge($emojis, $mentions);
-        $tags = array_merge($emoji, $hashtags);
-        $content = $status->caption ? nl2br(Autolink::create()->autolink($status->caption)) : '';
+        $tags = array_merge($emoji, $hashtags, GroupMentionService::tags($status));
+        $content = $status->caption ? nl2br(Autolink::create()->federated()->autolink($status->caption)) : '';
         $content = QuotePostService::fallback($status, $content);
 
         return [

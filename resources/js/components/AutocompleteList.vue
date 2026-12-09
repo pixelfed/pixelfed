@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
+import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import type { Autocomplete } from '@/composables/useAutocomplete'
 
 withDefaults(
@@ -13,7 +14,12 @@ withDefaults(
   },
 )
 
-const LABELS = { '@': 'Suggested people', '#': 'Suggested hashtags', ':': 'Suggested emoji' } as const
+const LABELS = {
+  '@': 'Suggested people',
+  '#': 'Suggested hashtags',
+  ':': 'Suggested emoji',
+  '!': 'Suggested groups',
+} as const
 </script>
 
 <template>
@@ -37,6 +43,12 @@ const LABELS = { '@': 'Suggested people', '#': 'Suggested hashtags', ':': 'Sugge
       @mouseenter="autocomplete.highlighted.value = position"
     >
       <Avatar v-if="autocomplete.token.value?.sigil === '@'" :src="item.avatar" :name="item.username" :size="32" />
+      <GroupAvatar
+        v-else-if="autocomplete.token.value?.sigil === '!'"
+        :src="item.avatar"
+        :name="item.username"
+        :size="32"
+      />
       <img v-else-if="item.image" :src="item.image" alt="" class="size-8 shrink-0 object-contain" draggable="false" />
       <span
         v-else-if="item.glyph"

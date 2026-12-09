@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, h, ref, type FunctionalComponent, type VNodeChild } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import GroupMention from '@/components/groups/GroupMention.vue'
 import { useReadMore } from '@/composables/useReadMore'
 import { useRichText } from '@/composables/useRichText'
 import {
@@ -120,6 +121,16 @@ function render(list: RichNode[], linkClass: string): VNodeChild[] {
         { key: index, class: node.mark === 'code' ? 'rounded-sm bg-tile px-1 font-mono text-[0.92em]' : undefined },
         render(node.children, linkClass),
       )
+    }
+    if (node.kind === 'group' && node.group && node.to) {
+      return h(GroupMention, {
+        key: index,
+        text: node.text,
+        to: node.to,
+        acct: node.group.acct,
+        groupId: node.group.id,
+        linkClass,
+      })
     }
     if (node.to) {
       return h(RouterLink, { key: index, to: node.to, class: linkClass }, () => node.text)

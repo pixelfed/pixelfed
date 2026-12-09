@@ -3,6 +3,7 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Status;
+use App\Services\Groups\GroupMentionService;
 use App\Services\QuoteService;
 use App\Util\Lexer\Autolink;
 use Illuminate\Support\Str;
@@ -32,8 +33,8 @@ class Question extends Fractal\TransformerAbstract
                 'name' => "#{$hashtag->name}",
             ];
         })->toArray();
-        $tags = array_merge($mentions, $hashtags);
-        $content = $status->caption ? Autolink::create()->autolink($status->caption) : null;
+        $tags = array_merge($mentions, $hashtags, GroupMentionService::tags($status));
+        $content = $status->caption ? Autolink::create()->federated()->autolink($status->caption) : null;
 
         return [
             '@context' => [

@@ -122,6 +122,10 @@ export function fetchGroup(id: string): Promise<Group> {
   return getJson<Group>(`${BASE}/${id}`, { skipAuthRedirect: true })
 }
 
+export function lookupGroup(acct: string, resolve = false): Promise<Group> {
+  return getJson<Group>(`${BASE}/lookup${query({ acct, resolve: resolve ? '1' : null })}`, { skipAuthRedirect: true })
+}
+
 export function joinGroup(id: string): Promise<Group> {
   return postJson<Group>(`${BASE}/${id}/join`)
 }

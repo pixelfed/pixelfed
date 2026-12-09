@@ -5,6 +5,7 @@ namespace App\Models;
 use App\HasSnowflakePrimary;
 use App\Http\Controllers\StatusController;
 use App\Services\AccountService;
+use App\Services\Groups\GroupMentionService;
 use App\Services\StatusService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -482,16 +483,18 @@ class Status extends Model
             }
         }
 
+        $groups = GroupMentionService::audience($this);
+
         switch ($scope) {
             case 'public':
                 $res['to'] = [
                     'https://www.w3.org/ns/activitystreams#Public',
                 ];
-                $res['cc'] = array_merge([$this->profile->permalink('/followers')], $mentions);
+                $res['cc'] = array_merge([$this->profile->permalink('/followers')], $mentions, $groups);
                 break;
 
             case 'unlisted':
-                $res['to'] = array_merge([$this->profile->permalink('/followers')], $mentions);
+                $res['to'] = array_merge([$this->profile->permalink('/followers')], $mentions, $groups);
                 $res['cc'] = [
                     'https://www.w3.org/ns/activitystreams#Public',
                 ];

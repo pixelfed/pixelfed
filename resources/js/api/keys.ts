@@ -78,6 +78,7 @@ export const keys = {
   groupsFeedFor: (group: string | null) => [...keys.groupsFeed(), group ?? 'all'] as const,
   groupsFeedLayout: () => [...keys.groups(), 'feed-layout'] as const,
   group: (id: string) => [...keys.groups(), 'view', id] as const,
+  groupLookup: (acct: string) => [...keys.groups(), 'lookup', acct] as const,
   groupPosts: (id: string) => [...keys.group(id), 'posts'] as const,
   groupPinned: (id: string) => [...keys.group(id), 'pinned'] as const,
   groupMedia: (id: string) => [...keys.group(id), 'media'] as const,

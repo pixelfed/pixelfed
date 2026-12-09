@@ -112,6 +112,12 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, wide: true, title: '' },
       },
       {
+        path: 'groups/lookup',
+        name: 'groupLookup',
+        component: () => import('@/pages/groups/lookup.vue'),
+        meta: { title: '' },
+      },
+      {
         path: 'groups/:id(\\d+)',
         name: 'group',
         component: () => import('@/pages/groups/show.vue'),

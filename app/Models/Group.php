@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\HasSnowflakePrimary;
+use App\Services\Groups\GroupMentionService;
 use App\Services\GroupService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -103,6 +104,16 @@ class Group extends Model
             'last_active_at' => 'datetime',
             'remote_fetched_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (Group $group) {
+            if ($group->wasRecentlyCreated || $group->wasChanged(['slug', 'acct', 'status', 'local'])) {
+                GroupMentionService::forget($group);
+                GroupMentionService::forget((new Group)->forceFill($group->getOriginal()));
+            }
+        });
     }
 
     public function url()

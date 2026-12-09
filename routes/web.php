@@ -434,6 +434,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('joins', [GroupController::class, 'index']);
         Route::get('notifications', [GroupController::class, 'index']);
         Route::get('invites', [GroupController::class, 'index']);
+        Route::get('lookup', [GroupController::class, 'index']);
         Route::get('{id}', [GroupController::class, 'show']);
     });
     Route::get('g/{hid}', [GroupController::class, 'groupShortLinkRedirect']);
