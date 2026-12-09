@@ -25,13 +25,24 @@ trait HandlesDeletes
         $actor = $this->payload['actor'];
         $obj = $this->payload['object'];
 
-        if (is_string($obj) && $actor == $obj && Helpers::validateUrl($obj)) {
-            $this->handleDeleteActorSelf($obj);
+        if (is_string($actor) && is_string($obj) && Helpers::validateUrl($obj)) {
+            if ($actor === $obj) {
+                $this->handleDeleteActorSelf($obj);
+
+                return;
+            }
+
+            if (Helpers::validateUrl($actor) && $this->hostsMatch($obj, $actor)) {
+                $this->handleDeleteTombstone($actor, $obj);
+                $this->handleDeleteStory($actor, $obj);
+            }
 
             return;
         }
 
-        $this->handleDeleteObject($actor, $obj);
+        if (is_string($actor)) {
+            $this->handleDeleteObject($actor, $obj);
+        }
     }
 
     /**

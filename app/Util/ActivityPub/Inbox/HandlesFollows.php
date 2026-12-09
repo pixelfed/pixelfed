@@ -145,8 +145,21 @@ trait HandlesFollows
 
     protected function handleAcceptFollowReference(mixed $followId): void
     {
-        if (! is_string($followId) || ! Helpers::validateLocalUrl($followId)) {
+        $resolved = $this->resolveFollowReference($followId);
+
+        if (! $resolved) {
             return;
+        }
+
+        [$actor, $target] = $resolved;
+
+        $this->acceptFollowRequest($actor, $target);
+    }
+
+    protected function resolveFollowReference(mixed $followId): ?array
+    {
+        if (! is_string($followId) || ! Helpers::validateLocalUrl($followId)) {
+            return null;
         }
 
         $path = parse_url($followId, PHP_URL_PATH);
@@ -158,7 +171,7 @@ trait HandlesFollows
             || ! preg_match('#/users/([^/]+)$#', $path, $username)
             || ! preg_match('#^follows/(\d+)$#', $fragment, $targetId)
         ) {
-            return;
+            return null;
         }
 
         $actor = Profile::whereNull('domain')
@@ -169,16 +182,16 @@ trait HandlesFollows
         $target = Profile::whereNotNull('domain')->find($targetId[1]);
 
         if (! $actor || ! $target || ! is_string($this->payload['actor'] ?? null)) {
-            return;
+            return null;
         }
 
-        $acceptor = $this->validateAndFetchActor($this->payload['actor']);
+        $sender = $this->validateAndFetchActor($this->payload['actor']);
 
-        if (! $acceptor || (string) $acceptor->id !== (string) $target->id) {
-            return;
+        if (! $sender || (string) $sender->id !== (string) $target->id) {
+            return null;
         }
 
-        $this->acceptFollowRequest($actor, $target);
+        return [$actor, $target];
     }
 
     protected function acceptFollowRequest(Profile $actor, Profile $target): void
@@ -211,9 +224,34 @@ trait HandlesFollows
 
     public function handleRejectActivity(): void
     {
-        $actorUrl = $this->payload['actor'];
-        $obj = $this->payload['object'];
-        $profileUrl = $obj['actor'];
+        $object = $this->payload['object'] ?? null;
+
+        if (is_array($object) && (isset($object['actor']) || isset($object['object']))) {
+            $this->handleRejectEmbeddedFollow($object);
+
+            return;
+        }
+
+        $resolved = $this->resolveFollowReference(is_array($object) ? ($object['id'] ?? null) : $object);
+
+        if (! $resolved) {
+            return;
+        }
+
+        [$profile, $actor] = $resolved;
+
+        FollowRequest::whereFollowerId($profile->id)->whereFollowingId($actor->id)->forceDelete();
+        RelationshipService::refresh($actor->id, $profile->id);
+    }
+
+    protected function handleRejectEmbeddedFollow(array $object): void
+    {
+        $actorUrl = $this->payload['actor'] ?? null;
+        $profileUrl = $object['actor'] ?? null;
+
+        if (! is_string($actorUrl) || ! is_string($profileUrl)) {
+            return;
+        }
 
         if (! Helpers::validateUrl($actorUrl) || ! Helpers::validateLocalUrl($profileUrl)) {
             return;
@@ -221,6 +259,10 @@ trait HandlesFollows
 
         $actor = Helpers::profileFetch($actorUrl);
         $profile = Helpers::profileFetch($profileUrl);
+
+        if (! $actor || ! $profile) {
+            return;
+        }
 
         FollowRequest::whereFollowerId($profile->id)->whereFollowingId($actor->id)->forceDelete();
         RelationshipService::refresh($actor->id, $profile->id);
