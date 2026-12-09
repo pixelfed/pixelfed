@@ -7,6 +7,7 @@ import {
   type QueryClient,
   type QueryKey,
 } from '@tanstack/vue-query'
+import { isAxiosError } from 'axios'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import {
   cancelGroupRequest,
@@ -18,6 +19,7 @@ import {
   fetchDiscoverGroups,
   fetchElsewhereGroups,
   fetchGroup,
+  fetchGroupComment,
   fetchGroupCommentLikes,
   fetchGroupComments,
   fetchGroupHistory,
@@ -49,6 +51,7 @@ import {
   type GroupSort,
 } from '@/api/groups'
 import { keys } from '@/api/keys'
+import type { CommentFocusTarget } from '@/composables/useCommentFocus'
 import type {
   Group,
   GroupComment,
@@ -470,6 +473,83 @@ export function useGroupComments(
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled)),
+    retry: false,
+  })
+}
+
+const LINKED_REPLY_PAGES = 5
+
+async function findGroupComment(id: string, commentId: string): Promise<GroupComment | null> {
+  try {
+    return await fetchGroupComment(id, commentId)
+  } catch (error) {
+    const status = isAxiosError(error) ? error.response?.status : null
+    if (status === 403 || status === 404) {
+      return null
+    }
+    throw error
+  }
+}
+
+async function loadLinkedThread(
+  queryClient: QueryClient,
+  id: string,
+  postId: string,
+  focus: CommentFocusTarget,
+): Promise<Pages<GroupComment>> {
+  const empty = { pages: [{ data: [] as GroupComment[], meta: { next_cursor: null } }], pageParams: [null] }
+  const [target, hinted] = await Promise.all([
+    findGroupComment(id, focus.comment),
+    focus.thread !== focus.comment ? findGroupComment(id, focus.thread) : Promise.resolve(null),
+  ])
+  if (!target || target.post_id !== postId) {
+    return empty
+  }
+  const rootId = target.in_reply_to_id
+  const root = !rootId ? target : hinted?.id === rootId ? hinted : await findGroupComment(id, rootId)
+  if (!root) {
+    return empty
+  }
+  if (rootId) {
+    const pages: CursorPage<GroupComment>[] = []
+    const pageParams: (string | null)[] = []
+    let cursor: string | null = null
+    for (let index = 0; index < LINKED_REPLY_PAGES; index++) {
+      const page: CursorPage<GroupComment> = await fetchGroupComments(id, postId, rootId, cursor)
+      pages.push(page)
+      pageParams.push(cursor)
+      cursor = page.meta.next_cursor
+      if (!cursor || page.data.some((item) => item.id === target.id)) {
+        break
+      }
+    }
+    queryClient.setQueryData<Pages<GroupComment>>(keys.groupComments(id, postId, rootId), { pages, pageParams })
+  }
+  return { pages: [{ data: [root], meta: { next_cursor: null } }], pageParams: [null] }
+}
+
+export function useLinkedGroupThread(
+  id: MaybeRefOrGetter<string>,
+  postId: MaybeRefOrGetter<string>,
+  focus: MaybeRefOrGetter<CommentFocusTarget | null>,
+  enabled: MaybeRefOrGetter<boolean>,
+) {
+  const queryClient = useQueryClient()
+
+  return useQuery({
+    queryKey: computed(() => [
+      ...keys.groupComments(toValue(id), toValue(postId), 'linked'),
+      toValue(focus)?.thread ?? '',
+      toValue(focus)?.comment ?? '',
+    ]),
+    queryFn: () => {
+      const target = toValue(focus)
+      return target
+        ? loadLinkedThread(queryClient, toValue(id), toValue(postId), target)
+        : Promise.resolve<Pages<GroupComment>>({ pages: [], pageParams: [] })
+    },
+    enabled: computed(() => !!toValue(focus) && toValue(enabled)),
+    refetchOnWindowFocus: false,
     retry: false,
   })
 }

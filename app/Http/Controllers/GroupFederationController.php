@@ -282,7 +282,10 @@ class GroupFederationController extends Controller
         $comment = GroupComment::query()->where('group_id', $group->id)->findOrFail($cid);
 
         if (! $this->wantsActivityPub($request)) {
-            return redirect(url('/groups/'.$group->id.'/p/'.$comment->status_id));
+            return redirect(url('/groups/'.$group->id.'/p/'.$comment->status_id).'?'.http_build_query([
+                'thread' => (string) ($comment->in_reply_to_id ?: $comment->id),
+                'comment' => (string) $comment->id,
+            ]));
         }
 
         abort_unless((GroupFederationService::federates($group) || GroupRemoteService::isRemote($group)) && $this->canServe($request, $group), 404);

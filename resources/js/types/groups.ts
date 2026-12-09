@@ -279,6 +279,7 @@ export interface GroupNotification {
   group: GroupSummary
   post_id: string | null
   comment_id: string | null
+  thread_id?: string | null
   excerpt: string | null
   emojis?: CustomEmoji[]
   role: GroupRole | null

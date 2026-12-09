@@ -279,6 +279,7 @@ const parts = computed<Part[]>(() => {
     <PostLink
       v-else-if="entry.status"
       :status="entry.status"
+      thread
       class="shrink-0"
       :class="thumb ? '' : 'flex min-h-touch items-center pl-2 text-small font-semibold text-accent'"
       :aria-label="thumb ? 'Open post' : undefined"

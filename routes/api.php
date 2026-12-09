@@ -765,6 +765,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'show'])->whereNumber(['id', 'postId']);
             Route::get('{id}/posts/{postId}/comments', [GroupCommentsV1Dot2Controller::class, 'index'])->whereNumber(['id', 'postId']);
             Route::get('{id}/posts/{postId}/history', [GroupPostsV1Dot2Controller::class, 'history'])->whereNumber(['id', 'postId']);
+            Route::get('{id}/comments/{commentId}', [GroupCommentsV1Dot2Controller::class, 'show'])->whereNumber(['id', 'commentId']);
             Route::get('{id}/comments/{commentId}/history', [GroupCommentsV1Dot2Controller::class, 'history'])->whereNumber(['id', 'commentId']);
         });
 

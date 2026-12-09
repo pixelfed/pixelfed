@@ -9,6 +9,7 @@ import ContentWarning from '@/components/ContentWarning.vue'
 import PostLink from '@/components/PostLink.vue'
 import RichText from '@/components/RichText.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
+import { useCommentFocus } from '@/composables/useCommentFocus'
 import { useCommentThreads } from '@/composables/useCommentThreads'
 import { motionReduced } from '@/composables/useMotion'
 import { usePostModal } from '@/composables/usePostModal'
@@ -42,9 +43,12 @@ const { open: openPost } = usePostModal()
 const like = useFavourite()
 const reactions = useReactionsModal()
 const threads = useCommentThreads()
+const { dimmed, focused, earlier: foldedBefore, showEarlier } = useCommentFocus(() => props.comment.id)
 
 const open = computed(() => threads.isOpen(props.comment.id))
 const replies = useComments(() => props.comment.id, 'oldest', open)
+const earlier = computed(() => foldedBefore(replies.items.value))
+const shownReplies = computed(() => replies.items.value.slice(earlier.value))
 
 const total = computed(() => props.comment.reply_count ?? 0)
 const loaded = computed(() => replies.items.value.length)
@@ -111,8 +115,13 @@ function jumpToParent(event: MouseEvent) {
   <div class="flex flex-col" :class="nested ? 'gap-3.5' : ''">
     <div
       :data-comment-id="comment.id"
-      class="-mx-2 -my-1.5 flex items-start rounded-xl px-2 py-1.5 transition-colors duration-300"
-      :class="[nested ? 'gap-2.5' : 'gap-3', flashing ? 'bg-tile ring-2 ring-accent ring-inset' : '']"
+      :data-comment-focus="focused ? '' : undefined"
+      class="-mx-2 -my-1.5 flex items-start rounded-xl px-2 py-1.5 transition-[background-color,box-shadow,opacity] duration-500"
+      :class="[
+        nested ? 'gap-2.5' : 'gap-3',
+        flashing ? 'bg-tile ring-2 ring-accent ring-inset' : '',
+        dimmed ? 'opacity-45' : '',
+      ]"
     >
       <RouterLink :to="profile" :aria-label="comment.account.acct" class="shrink-0">
         <Avatar :src="comment.account.avatar" :name="comment.account.username" :size="nested ? 24 : 32" />
@@ -208,8 +217,18 @@ function jumpToParent(event: MouseEvent) {
       class="flex flex-col gap-3.5"
       :class="nested ? '' : 'mt-3.5 ml-[15px] border-l-2 border-line pl-[27px]'"
     >
+      <button
+        v-if="earlier"
+        type="button"
+        class="-my-2 flex min-h-touch items-center gap-2.5 self-start text-caption font-semibold text-mute hover:text-ink"
+        :class="nested ? 'ml-[34px]' : ''"
+        @click="showEarlier"
+      >
+        <span class="h-px w-6 bg-edge" />
+        Show {{ pluralize(earlier, 'earlier reply', 'earlier replies') }}
+      </button>
       <CommentItem
-        v-for="reply in replies.items.value"
+        v-for="reply in shownReplies"
         :key="reply.id"
         :comment="reply"
         :depth="depth + 1"

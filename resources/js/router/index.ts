@@ -753,8 +753,14 @@ const routes: RouteRecordRaw[] = [
 export const router = createRouter({
   history: createWebHistory(appConfig.base),
   routes,
-  scrollBehavior(_to, _from, savedPosition) {
-    return savedPosition ?? { top: 0 }
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) {
+      return savedPosition
+    }
+    if (to.path === from.path && (to.query.comment || from.query.comment)) {
+      return false
+    }
+    return { top: 0 }
   },
 })
 

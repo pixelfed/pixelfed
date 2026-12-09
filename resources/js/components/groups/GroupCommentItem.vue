@@ -13,6 +13,7 @@ import GroupLikesModal from '@/components/groups/GroupLikesModal.vue'
 import GroupReportModal from '@/components/groups/GroupReportModal.vue'
 import RichText from '@/components/RichText.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { useCommentFocus } from '@/composables/useCommentFocus'
 import { useDeleteGroupComment, useGroupCommentLike, useGroupComments } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useToast } from '@/composables/useToast'
@@ -31,6 +32,7 @@ const props = withDefaults(
     canModerate?: boolean
     replyTarget?: GroupComment | null
     thread?: boolean
+    expand?: boolean
   }>(),
   {
     postAuthorId: null,
@@ -38,6 +40,7 @@ const props = withDefaults(
     canModerate: false,
     replyTarget: null,
     thread: true,
+    expand: false,
   },
 )
 
@@ -51,7 +54,8 @@ const toast = useToast()
 const like = useGroupCommentLike(() => props.groupId)
 const remove = useDeleteGroupComment(() => props.groupId)
 
-const expanded = ref(false)
+const expanded = ref(props.expand)
+const { dimmed, focused, earlier: foldedBefore, showEarlier } = useCommentFocus(() => props.comment.id)
 const confirming = ref(false)
 const reporting = ref(false)
 const revealed = ref(false)
@@ -66,6 +70,7 @@ const replies = useGroupComments(
   () => props.thread && expanded.value && isRoot.value,
 )
 const replyList = computed(() => replies.data.value?.pages.flatMap((page) => page.data) ?? [])
+const earlier = computed(() => foldedBefore(replyList.value))
 const profileRoute = computed(() => ({ name: 'profile', params: { username: props.comment.account.acct } }))
 const isOwn = computed(() => user.value?.id === props.comment.account.id)
 const canDelete = computed(() => isOwn.value || props.canModerate || !!user.value?.is_admin)
@@ -101,12 +106,15 @@ const replying = computed(() => {
 })
 const showReplyToggle = computed(() => props.thread && isRoot.value && props.comment.reply_count > 0 && !expanded.value)
 const rows = computed(() => {
-  const out: ({ kind: 'reply'; item: GroupComment } | { kind: 'toggle' | 'more' | 'composer' })[] = []
+  const out: ({ kind: 'reply'; item: GroupComment } | { kind: 'toggle' | 'earlier' | 'more' | 'composer' })[] = []
   if (!isRoot.value || !props.thread) {
     return out
   }
   if (expanded.value) {
-    for (const item of replyList.value) {
+    if (earlier.value) {
+      out.push({ kind: 'earlier' })
+    }
+    for (const item of replyList.value.slice(earlier.value)) {
       out.push({ kind: 'reply', item })
     }
     if (replies.hasNextPage.value) {
@@ -143,7 +151,7 @@ function onDelete() {
 async function copyLink() {
   try {
     await navigator.clipboard.writeText(
-      `${groupPostUrl(props.groupId, props.comment.post_id)}?comment=${props.comment.id}`,
+      `${groupPostUrl(props.groupId, props.comment.post_id)}?thread=${props.comment.in_reply_to_id ?? props.comment.id}&comment=${props.comment.id}`,
     )
     toast.show({ message: 'Link copied', icon: 'link-outline' })
   } catch {
@@ -157,7 +165,11 @@ const metaButton = 'min-h-7 font-bold hover:underline'
 
 <template>
   <div class="flex flex-col" :data-comment="comment.id">
-    <div class="relative flex items-start gap-2">
+    <div
+      class="relative flex items-start gap-2 motion-safe:transition-opacity motion-safe:duration-500"
+      :class="dimmed ? 'opacity-45' : ''"
+      :data-comment-focus="focused ? '' : undefined"
+    >
       <span
         v-if="rows.length"
         aria-hidden="true"
@@ -332,6 +344,15 @@ const metaButton = 'min-h-7 font-bold hover:underline'
       >
         <AppIcon name="return-down-forward-outline" :size="16" />
         View {{ pluralize(comment.reply_count, 'reply', 'replies') }}
+      </button>
+      <button
+        v-else-if="row.kind === 'earlier'"
+        type="button"
+        class="flex min-h-8 items-center gap-2 text-[14px] font-semibold text-mute hover:text-ink"
+        @click="showEarlier"
+      >
+        <AppIcon name="return-down-forward-outline" :size="16" />
+        Show {{ pluralize(earlier, 'earlier reply', 'earlier replies') }}
       </button>
       <button
         v-else-if="row.kind === 'more'"

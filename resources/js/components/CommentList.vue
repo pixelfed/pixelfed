@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { CommentSort } from '@/api/statuses'
 import AppIcon from '@/components/AppIcon.vue'
 import CommentItem from '@/components/CommentItem.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import { focusFromQuery, provideCommentFocus, withoutFocus } from '@/composables/useCommentFocus'
+import { useLinkedComment } from '@/composables/useCommentLink'
 import { provideCommentPostOwner } from '@/composables/useCommentPostOwner'
+import { useCommentThreads } from '@/composables/useCommentThreads'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
+import { motionReduced } from '@/composables/useMotion'
 import { useComments } from '@/composables/useStatus'
 import type { Status } from '@/types/pixelfed'
 import { pluralize } from '@/utils/format'
@@ -50,8 +55,28 @@ const WORDS = {
   replies: { one: 'reply', many: 'replies', label: 'Replies', error: "Replies didn't load.", empty: 'No replies yet.' },
 }
 
+const route = useRoute()
+const router = useRouter()
+const threads = useCommentThreads()
+const focus = provideCommentFocus()
+const linked = computed(() =>
+  route.name === 'post' && route.params.id === props.status.id ? focusFromQuery(route.query) : null,
+)
+const thread = useLinkedComment(() => props.status.id, linked)
+const threadRoot = computed(() => thread.data.value?.pages[0]?.data[0] ?? null)
+const threadMode = computed(
+  () => !!linked.value && !thread.isError.value && (thread.isPending.value || !!threadRoot.value),
+)
+const threadGone = computed(() => !!linked.value && thread.isSuccess.value && !threadRoot.value)
+const section = ref<HTMLElement | null>(null)
+const opening = ref(false)
+
 const sort = ref<CommentSort>('oldest')
-const comments = useComments(() => props.status.id, sort)
+const comments = useComments(
+  () => props.status.id,
+  sort,
+  () => !threadMode.value,
+)
 const sentinel = ref<HTMLElement | null>(null)
 
 const words = computed(() => WORDS[props.noun])
@@ -77,90 +102,186 @@ watch(
     sort.value = 'oldest'
   },
 )
+
+watch(
+  () => [threadRoot.value?.id, linked.value?.comment] as const,
+  async ([rootId, commentId]) => {
+    const path = thread.data.value?.path ?? []
+    if (!rootId || !commentId || !path.length) {
+      focus.stop()
+      return
+    }
+    focus.setPath(path)
+    path.slice(0, -1).forEach((id) => threads.open(id))
+    await nextTick()
+    const row = section.value?.querySelector(`[data-comment-id="${commentId}"]`)
+    if (!row) {
+      return
+    }
+    focus.start(commentId)
+    row.scrollIntoView({ block: 'center', behavior: motionReduced() ? 'auto' : 'smooth' })
+  },
+  { flush: 'post' },
+)
+
+watch(
+  () => threads.rootReplies.value,
+  () => {
+    if (threadMode.value) {
+      viewAll()
+    }
+  },
+)
+
+async function viewAll() {
+  opening.value = true
+  await comments.query.refetch().catch(() => null)
+  opening.value = false
+  focus.stop()
+  await router.replace({ query: withoutFocus(route.query) })
+  await nextTick()
+  section.value?.scrollIntoView({ block: 'start', behavior: motionReduced() ? 'auto' : 'smooth' })
+}
 </script>
 
 <template>
-  <section :aria-label="words.label" data-comment-thread class="flex flex-col gap-[18px]">
-    <div v-if="total > 0" class="flex items-center justify-between">
-      <h2 class="text-label">{{ pluralize(total, words.one, words.many) }}</h2>
-      <DropdownMenu v-if="sortable" :label="`Sort ${words.many}`" mode="menu" :width="200">
-        <template #trigger="{ toggle, expanded }">
-          <button
-            type="button"
-            class="-my-3 flex min-h-touch items-center gap-1 text-small font-semibold text-mute hover:text-ink"
-            aria-haspopup="menu"
-            :aria-expanded="expanded"
-            @click="toggle"
-          >
-            {{ sortLabel }}
-            <AppIcon name="chevron-down" :size="14" />
-          </button>
-        </template>
-        <DropdownItem
-          v-for="option in SORTS"
-          :key="option.value"
-          :icon="sort === option.value ? 'checkmark' : null"
-          @select="sort = option.value"
-        >
-          {{ option.label }}
-        </DropdownItem>
-      </DropdownMenu>
-    </div>
-
-    <div
-      v-if="comments.query.isPending.value"
-      role="status"
-      :aria-label="`Loading ${words.many}`"
-      class="flex flex-col gap-[18px]"
-    >
-      <div v-for="row in 3" :key="row" aria-hidden="true" class="flex items-start gap-3">
-        <span class="size-8 shrink-0 rounded-full bg-tile" />
-        <span class="flex flex-1 flex-col gap-2 pt-1">
-          <span class="h-2.5 w-4/5 rounded-full bg-tile" />
-          <span class="h-2.5 w-2/5 rounded-full bg-tile" />
-        </span>
-      </div>
-    </div>
-
-    <div v-else-if="comments.query.isError.value" class="flex flex-col items-center gap-1.5 py-6 text-center">
-      <span class="text-mute"><AppIcon name="alert-circle-outline" :size="28" /></span>
-      <p class="font-semibold">{{ words.error }}</p>
-      <button
-        type="button"
-        class="min-h-touch px-2 text-small font-semibold text-accent"
-        @click="comments.query.refetch()"
+  <section
+    ref="section"
+    :aria-label="threadMode ? 'Comment thread' : words.label"
+    data-comment-thread
+    :data-comment-linked="threadMode ? '' : undefined"
+    class="flex scroll-mt-20 flex-col gap-[18px]"
+  >
+    <template v-if="threadMode">
+      <div
+        v-if="thread.isPending.value"
+        role="status"
+        aria-label="Loading the comment"
+        class="flex flex-col gap-[18px]"
       >
-        Try again
-      </button>
-    </div>
-
-    <div v-else-if="!comments.items.value.length" class="flex flex-col items-center gap-1.5 py-6 text-center">
-      <span class="text-mute"><AppIcon name="chatbubble-outline" :size="28" /></span>
-      <p class="font-semibold">{{ words.empty }}</p>
-      <p v-if="canInteract && !commentsOff" class="text-small text-mute">Start the conversation.</p>
-    </div>
-
-    <template v-else>
+        <div v-for="row in 2" :key="row" aria-hidden="true" class="flex items-start gap-3">
+          <span class="size-8 shrink-0 rounded-full bg-tile" />
+          <span class="flex flex-1 flex-col gap-2 pt-1">
+            <span class="h-2.5 w-4/5 rounded-full bg-tile" />
+            <span class="h-2.5 w-2/5 rounded-full bg-tile" />
+          </span>
+        </div>
+      </div>
       <CommentItem
-        v-for="comment in comments.items.value"
-        :key="comment.id"
-        :comment="comment"
+        v-else-if="threadRoot"
+        :key="`${threadRoot.id}:${linked?.comment}`"
+        :comment="threadRoot"
         :can-interact="canInteract"
         @reply="emit('reply', $event)"
       />
-      <div
-        v-if="comments.query.isFetchingNextPage.value"
-        role="status"
-        :aria-label="`Loading more ${words.many}`"
-        class="flex items-start gap-3"
+      <button
+        type="button"
+        class="flex min-h-11 items-center justify-center rounded-full bg-tile px-4 text-[14.5px] font-semibold hover:bg-hover"
+        data-comment-view-all
+        :disabled="opening"
+        @click="viewAll"
       >
-        <span aria-hidden="true" class="size-8 shrink-0 rounded-full bg-tile" />
-        <span aria-hidden="true" class="flex flex-1 flex-col gap-2 pt-1">
-          <span class="h-2.5 w-4/5 rounded-full bg-tile" />
-          <span class="h-2.5 w-2/5 rounded-full bg-tile" />
-        </span>
+        {{
+          opening
+            ? 'Loading'
+            : total > 0
+              ? `View all ${pluralize(total, words.one, words.many)}`
+              : `View all ${words.many}`
+        }}
+      </button>
+    </template>
+
+    <template v-else>
+      <p
+        v-if="threadGone"
+        class="flex items-center gap-2.5 rounded-2xl bg-tile px-4 py-3.5 text-[14px] text-ink-soft"
+        data-comment-gone
+      >
+        <AppIcon name="trash-outline" :size="18" class="shrink-0 text-mute" />
+        That comment was deleted, or you can't see it anymore. Here are the rest.
+      </p>
+
+      <div v-if="total > 0" class="flex items-center justify-between">
+        <h2 class="text-label">{{ pluralize(total, words.one, words.many) }}</h2>
+        <DropdownMenu v-if="sortable" :label="`Sort ${words.many}`" mode="menu" :width="200">
+          <template #trigger="{ toggle, expanded }">
+            <button
+              type="button"
+              class="-my-3 flex min-h-touch items-center gap-1 text-small font-semibold text-mute hover:text-ink"
+              aria-haspopup="menu"
+              :aria-expanded="expanded"
+              @click="toggle"
+            >
+              {{ sortLabel }}
+              <AppIcon name="chevron-down" :size="14" />
+            </button>
+          </template>
+          <DropdownItem
+            v-for="option in SORTS"
+            :key="option.value"
+            :icon="sort === option.value ? 'checkmark' : null"
+            @select="sort = option.value"
+          >
+            {{ option.label }}
+          </DropdownItem>
+        </DropdownMenu>
       </div>
-      <div v-if="comments.query.hasNextPage.value" :key="pageCount" ref="sentinel" class="h-px" />
+
+      <div
+        v-if="comments.query.isPending.value"
+        role="status"
+        :aria-label="`Loading ${words.many}`"
+        class="flex flex-col gap-[18px]"
+      >
+        <div v-for="row in 3" :key="row" aria-hidden="true" class="flex items-start gap-3">
+          <span class="size-8 shrink-0 rounded-full bg-tile" />
+          <span class="flex flex-1 flex-col gap-2 pt-1">
+            <span class="h-2.5 w-4/5 rounded-full bg-tile" />
+            <span class="h-2.5 w-2/5 rounded-full bg-tile" />
+          </span>
+        </div>
+      </div>
+
+      <div v-else-if="comments.query.isError.value" class="flex flex-col items-center gap-1.5 py-6 text-center">
+        <span class="text-mute"><AppIcon name="alert-circle-outline" :size="28" /></span>
+        <p class="font-semibold">{{ words.error }}</p>
+        <button
+          type="button"
+          class="min-h-touch px-2 text-small font-semibold text-accent"
+          @click="comments.query.refetch()"
+        >
+          Try again
+        </button>
+      </div>
+
+      <div v-else-if="!comments.items.value.length" class="flex flex-col items-center gap-1.5 py-6 text-center">
+        <span class="text-mute"><AppIcon name="chatbubble-outline" :size="28" /></span>
+        <p class="font-semibold">{{ words.empty }}</p>
+        <p v-if="canInteract && !commentsOff" class="text-small text-mute">Start the conversation.</p>
+      </div>
+
+      <template v-else>
+        <CommentItem
+          v-for="comment in comments.items.value"
+          :key="comment.id"
+          :comment="comment"
+          :can-interact="canInteract"
+          @reply="emit('reply', $event)"
+        />
+        <div
+          v-if="comments.query.isFetchingNextPage.value"
+          role="status"
+          :aria-label="`Loading more ${words.many}`"
+          class="flex items-start gap-3"
+        >
+          <span aria-hidden="true" class="size-8 shrink-0 rounded-full bg-tile" />
+          <span aria-hidden="true" class="flex flex-1 flex-col gap-2 pt-1">
+            <span class="h-2.5 w-4/5 rounded-full bg-tile" />
+            <span class="h-2.5 w-2/5 rounded-full bg-tile" />
+          </span>
+        </div>
+        <div v-if="comments.query.hasNextPage.value" :key="pageCount" ref="sentinel" class="h-px" />
+      </template>
     </template>
   </section>
 </template>

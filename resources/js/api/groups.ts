@@ -240,6 +240,10 @@ export function likeGroupPost(id: string, postId: string, liked: boolean): Promi
   return liked ? postJson<GroupLikeState>(url) : deleteJson<GroupLikeState>(url)
 }
 
+export function fetchGroupComment(id: string, commentId: string): Promise<GroupComment> {
+  return getJson<GroupComment>(`${BASE}/${id}/comments/${commentId}`, { skipAuthRedirect: true })
+}
+
 export function fetchGroupComments(
   id: string,
   postId: string,

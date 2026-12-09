@@ -269,6 +269,22 @@ class GroupCommentsController extends GroupsApiController
         return $this->present($comment, $pid);
     }
 
+    public function show(Request $request, $id, $commentId): JsonResponse
+    {
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
+        $comment = $this->findComment($group, $commentId);
+        $this->findPost($group, $comment->status_id);
+
+        abort_if(in_array((int) $comment->profile_id, array_map('intval', $this->filtered($user)), true), 404, 'Record not found');
+
+        $item = GroupApiService::comments([$comment], $user ? (int) $user->profile_id : null)[0] ?? null;
+
+        abort_unless($item, 404, 'Record not found');
+
+        return response()->json($item);
+    }
+
     public function history(Request $request, $id, $commentId): JsonResponse
     {
         $user = $this->optionalViewer($request);

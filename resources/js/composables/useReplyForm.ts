@@ -161,6 +161,8 @@ export function useReplyForm(
     if (result) {
       if (parentId !== root) {
         threads.open(parentId)
+      } else {
+        threads.rootReplies.value++
       }
       reset()
     }

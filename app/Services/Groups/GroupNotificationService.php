@@ -901,6 +901,7 @@ class GroupNotificationService
                 $groupId = null;
                 $postId = null;
                 $commentId = null;
+                $threadId = null;
                 $excerpt = null;
                 $author = null;
 
@@ -923,6 +924,7 @@ class GroupNotificationService
                     $groupId = $comment->group_id;
                     $postId = $comment->status_id;
                     $commentId = $comment->id;
+                    $threadId = $comment->in_reply_to_id ?: $comment->id;
                     $excerpt = self::excerpt($comment->caption);
                     $author = (int) $comment->profile_id;
                 }
@@ -949,6 +951,7 @@ class GroupNotificationService
                     'group' => GroupApiService::groupSummary($group),
                     'post_id' => $postId ? (string) $postId : null,
                     'comment_id' => $commentId ? (string) $commentId : null,
+                    'thread_id' => $threadId ? (string) $threadId : null,
                     'excerpt' => $excerpt,
                     'emojis' => $emojiText === '' ? [] : CustomEmoji::scan($emojiText, false, CustomEmoji::domainFor($author)),
                     'role' => $n->action === 'group:role' ? $n->getAttribute('message') : null,

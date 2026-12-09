@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { useLayout } from '@/composables/useLayout'
 import { setRouteTransition } from '@/lib/viewTransition'
 import type { Status } from '@/types/pixelfed'
@@ -37,14 +37,14 @@ export function usePostModal() {
     return { name: 'post', params: { username: target.username, id: target.id } }
   }
 
-  function open(status: Status, siblings: Status[] = []) {
+  function open(status: Status, siblings: Status[] = [], query: LocationQueryRaw = {}) {
     const target = toRef(status)
     if (isCompact.value) {
-      router.push(location(target))
+      router.push({ ...location(target), query })
       return
     }
     list.value = siblings.map(toRef)
-    router.push({ ...location(target), state: { backgroundView: backgroundPath.value ?? route.fullPath } })
+    router.push({ ...location(target), query, state: { backgroundView: backgroundPath.value ?? route.fullPath } })
   }
 
   function go(target: PostRef | null) {

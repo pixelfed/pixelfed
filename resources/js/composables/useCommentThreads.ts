@@ -7,6 +7,7 @@ export interface CommentThreads {
   clear: () => void
   flashing: Ref<string | null>
   flash: (id: string) => void
+  rootReplies: Ref<number>
 }
 
 const threadsKey: InjectionKey<CommentThreads> = Symbol('comment-threads')
@@ -14,6 +15,7 @@ const threadsKey: InjectionKey<CommentThreads> = Symbol('comment-threads')
 function createThreads(): CommentThreads {
   const openIds = reactive(new Set<string>())
   const flashing = ref<string | null>(null)
+  const rootReplies = ref(0)
   let timer: ReturnType<typeof setTimeout> | undefined
 
   return {
@@ -35,6 +37,7 @@ function createThreads(): CommentThreads {
         flashing.value = null
       }, 1600)
     },
+    rootReplies,
   }
 }
 

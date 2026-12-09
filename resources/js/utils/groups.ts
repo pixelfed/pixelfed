@@ -93,6 +93,19 @@ export function groupPostRoute(groupId: string, postId: string): RouteLocationRa
   return { name: 'groupPost', params: { id: groupId, postId } }
 }
 
+export function groupCommentRoute(
+  groupId: string,
+  postId: string,
+  commentId: string,
+  threadId?: string | null,
+): RouteLocationRaw {
+  return {
+    name: 'groupPost',
+    params: { id: groupId, postId },
+    query: { thread: threadId || commentId, comment: commentId },
+  }
+}
+
 export function groupTopicRoute(groupId: string, tag: string): RouteLocationRaw {
   return { name: 'groupTopic', params: { id: groupId, tag } }
 }
@@ -154,6 +167,14 @@ export function notificationRoute(notification: GroupNotification): RouteLocatio
   }
   if (notification.type === 'group:invite') {
     return { name: 'groupsInvites' }
+  }
+  if (notification.post_id && notification.comment_id) {
+    return groupCommentRoute(
+      notification.group.id,
+      notification.post_id,
+      notification.comment_id,
+      notification.thread_id,
+    )
   }
   if (notification.post_id) {
     return groupPostRoute(notification.group.id, notification.post_id)

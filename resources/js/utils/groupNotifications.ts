@@ -245,7 +245,7 @@ export function groupNotificationRoute(notification: GroupNotification): RouteLo
     case 'group:invite:accepted':
       return groupRoute(notification.group.id)
     default:
-      return notification.post_id
+      return notification.post_id && !notification.comment_id
         ? groupPostRoute(notification.group.id, notification.post_id)
         : notificationRoute(notification)
   }
