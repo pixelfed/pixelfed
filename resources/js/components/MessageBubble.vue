@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
-import EmojiText from '@/components/EmojiText.vue'
 import GifPlayer from '@/components/GifPlayer.vue'
+import LinkCard from '@/components/linkcards/LinkCard.vue'
+import LinkCardRow from '@/components/linkcards/LinkCardRow.vue'
 import MessageMenu from '@/components/MessageMenu.vue'
+import MessageText from '@/components/MessageText.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DirectMessage } from '@/types/direct'
 import type { Account } from '@/types/pixelfed'
 import { messageText, storyContext } from '@/utils/direct'
+import { withoutUrls } from '@/utils/linkCards'
 import { feedAspect, isGif, isVideo } from '@/utils/media'
 
 const PRESS_MS = 450
@@ -30,6 +33,14 @@ const story = computed(() => storyContext(props.message))
 const storyGone = ref(false)
 const storyLive = computed(() => !!story.value && !story.value.expired && !storyGone.value)
 const text = computed(() => messageText(props.message))
+const cards = computed(() => (story.value ? [] : (props.message.cards ?? [])))
+const alone = computed(
+  () =>
+    cards.value.length === 1 &&
+    !!cards.value[0]?.data &&
+    props.message.media.length === 0 &&
+    withoutUrls(text.value) === '',
+)
 
 const menu = ref<InstanceType<typeof MessageMenu> | null>(null)
 
@@ -202,13 +213,17 @@ onBeforeUnmount(() => {
         </a>
       </template>
 
-      <p
-        v-if="text"
-        class="rounded-[20px] px-3.5 py-2.5 text-[15px] leading-[1.4] text-pretty wrap-anywhere whitespace-pre-line"
-        :class="message.is_author ? 'bg-ink text-bg' : surface === 'bg' ? 'bg-bg' : 'bg-tile'"
-      >
-        <EmojiText :text="text" :emojis="message.emojis" />
-      </p>
+      <LinkCard v-if="alone && cards[0]" :card="cards[0]" />
+      <template v-else>
+        <p
+          v-if="text"
+          class="rounded-[20px] px-3.5 py-2.5 text-[15px] leading-[1.4] text-pretty wrap-anywhere whitespace-pre-line"
+          :class="message.is_author ? 'bg-ink text-bg' : surface === 'bg' ? 'bg-bg' : 'bg-tile'"
+        >
+          <MessageText :text="text" :emojis="message.emojis" />
+        </p>
+        <LinkCardRow v-for="card in cards" :key="card.url" :card="card" :surface="surface" />
+      </template>
     </div>
     <MessageMenu ref="menu" :message="message" :participants="participants" />
   </div>

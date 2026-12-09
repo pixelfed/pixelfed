@@ -315,6 +315,15 @@ export function useGroup(id: MaybeRefOrGetter<string>) {
   })
 }
 
+export function useGroupSnapshot(group: MaybeRefOrGetter<Group>) {
+  return useQuery({
+    queryKey: computed(() => keys.group(toValue(group).id)),
+    queryFn: () => fetchGroup(toValue(group).id),
+    initialData: () => toValue(group),
+    enabled: false,
+  })
+}
+
 export function useGroupPosts(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
   return useInfiniteQuery({
     queryKey: computed(() => keys.groupPosts(toValue(id))),

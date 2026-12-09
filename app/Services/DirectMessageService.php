@@ -10,11 +10,13 @@ use App\Jobs\StatusPipeline\StatusDelete;
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
+use App\Models\LinkPreviewUsage;
 use App\Models\Media;
 use App\Models\Notification;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\LinkPreviews\LinkPreviewService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -351,6 +353,7 @@ class DirectMessageService
             'media' => $media,
             'in_reply_to_id' => $data['in_reply_to_id'] ?? null,
             'is_sensitive' => (bool) ($data['is_sensitive'] ?? false),
+            'meta' => $data['meta'] ?? null,
         ]);
 
         $this->federateCreate($message, $conversation, $sender, $others);
@@ -444,6 +447,8 @@ class DirectMessageService
             'notify' => $data['notify'] ?? true,
             'action' => $data['notification_action'] ?? 'dm',
         ]);
+
+        app(DirectMessageLinkService::class)->queue($message);
 
         return $message;
     }
@@ -675,6 +680,8 @@ class DirectMessageService
                 NotificationService::del($notification->profile_id, $notification->id);
                 $notification->forceDelete();
             });
+
+        app(LinkPreviewService::class)->forget(LinkPreviewUsage::DM_MESSAGE, (int) $message->id);
 
         $message->delete();
 

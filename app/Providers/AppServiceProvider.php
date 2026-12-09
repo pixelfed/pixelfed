@@ -37,6 +37,8 @@ use App\Observers\UserObserver;
 use App\Policies\CustomFilterPolicy;
 use App\Services\AccountService;
 use App\Services\ConfigCacheService;
+use App\Services\LinkPreviews\LinkPreviewFetcher;
+use App\Services\LinkPreviews\LocalLinkPreviewFetcher;
 use App\Services\OauthAppService;
 use App\Services\QueueMetricsService;
 use App\Services\RemoteActorRefresher;
@@ -271,6 +273,8 @@ class AppServiceProvider extends ServiceProvider
         Pulse::ignoreRoutes();
 
         $this->app->scoped(RemoteActorRefresher::class);
+
+        $this->app->bind(LinkPreviewFetcher::class, LocalLinkPreviewFetcher::class);
 
         $this->app->bind(UserOidcService::class, function () {
             return UserOidcService::build();

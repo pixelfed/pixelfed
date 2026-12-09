@@ -209,6 +209,16 @@ class DirectConversationController extends Controller
      */
     public function send(Request $request, $id): JsonResponse
     {
+        $message = $this->deliver($request, $id);
+
+        return response()->json($this->payloads->message($message, $request->user()->profile_id), 201);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $meta
+     */
+    protected function deliver(Request $request, $id, ?array $meta = null): DmMessage
+    {
         $this->authorizeRequest($request, 'write', true);
 
         $this->validate($request, [
@@ -230,9 +240,10 @@ class DirectConversationController extends Controller
             'media' => $this->service->attachableMedia($user, $request->input('media_ids', []) ?? []),
             'in_reply_to_id' => $request->input('in_reply_to_id'),
             'is_sensitive' => $request->boolean('sensitive'),
+            'meta' => $meta,
         ]);
 
-        return response()->json($this->payloads->message($message->load('media'), $user->profile_id), 201);
+        return $message->load('media');
     }
 
     /**

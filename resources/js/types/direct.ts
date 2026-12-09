@@ -1,4 +1,35 @@
-import type { Account, CustomEmoji, MediaAttachment } from '@/types/pixelfed'
+import type { Group, GroupPost } from '@/types/groups'
+import type {
+  Account,
+  CollectionWithPreviews,
+  CustomEmoji,
+  MediaAttachment,
+  StarterKitLinkResult,
+  Status,
+} from '@/types/pixelfed'
+
+export interface LinkAccount extends Account {
+  relationship: { following: boolean; requested: boolean } | null
+}
+
+export interface LinkPreviewData {
+  title: string | null
+  description: string | null
+  site_name: string | null
+  host: string
+  image: { url: string; width: number | null; height: number | null; blurhash: string | null } | null
+}
+
+export type LinkCard =
+  | { url: string; type: 'link'; data: LinkPreviewData }
+  | { url: string; type: 'status'; data: Status | null }
+  | { url: string; type: 'group'; data: Group | null }
+  | { url: string; type: 'group_post'; data: { group: Group; post: GroupPost } | null }
+  | { url: string; type: 'collection'; data: CollectionWithPreviews | null }
+  | { url: string; type: 'starter_kit'; data: StarterKitLinkResult | null }
+  | { url: string; type: 'account'; data: LinkAccount | null }
+
+export type LinkCardType = LinkCard['type']
 
 export interface DirectMessage {
   id: string
@@ -14,6 +45,7 @@ export interface DirectMessage {
   in_reply_to_id: string | null
   edited_at: string | null
   created_at: string
+  cards?: LinkCard[]
 }
 
 export interface StoryContext {

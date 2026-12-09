@@ -1,13 +1,19 @@
 <script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { fetchLinkPreview } from '@/api/direct'
+import { keys } from '@/api/keys'
 import { uploadMedia } from '@/api/media'
 import AppIcon from '@/components/AppIcon.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
+import LinkCardRow from '@/components/linkcards/LinkCardRow.vue'
+import { useDebounced } from '@/composables/useDebounced'
 import { useSendMessage } from '@/composables/useDirect'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { readCameraExif } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
 import { fitPhoto, fittedNotice, needsFit } from '@/lib/photoFit'
+import { findUrls, linkHost } from '@/utils/linkCards'
 import { takePastedImages } from '@/utils/paste'
 
 const props = withDefaults(
@@ -34,6 +40,30 @@ const send = useSendMessage(() => props.conversationId)
 const { limits } = useSiteConfig()
 
 const busy = computed(() => uploading.value || optimizing.value || send.isPending.value)
+const firstUrl = computed(() => findUrls(text.value, 1)[0] ?? '')
+const previewUrl = useDebounced(firstUrl, 450)
+const dismissed = ref('')
+const linkPreview = useQuery({
+  queryKey: computed(() => keys.linkPreview(previewUrl.value)),
+  queryFn: () => fetchLinkPreview(previewUrl.value),
+  enabled: computed(
+    () => !!previewUrl.value && previewUrl.value === firstUrl.value && previewUrl.value !== dismissed.value,
+  ),
+  staleTime: 5 * 60_000,
+  retry: false,
+  refetchInterval: (query) => (query.state.data?.pending && query.state.dataUpdateCount < 8 ? 1500 : false),
+})
+const previewShown = computed(() => previewUrl.value === firstUrl.value && firstUrl.value !== dismissed.value)
+const previewCard = computed(() => {
+  const card = linkPreview.data.value?.card
+  return card?.data && card.url && previewShown.value ? card : null
+})
+const previewPending = computed(() => previewShown.value && !previewCard.value && !!linkPreview.data.value?.pending)
+
+function linkOptions(message: string): { link_preview?: boolean } {
+  return dismissed.value && message.includes(dismissed.value) ? { link_preview: false } : {}
+}
+
 const canSend = computed(() => (text.value.trim().length > 0 || !!pending.value) && !busy.value)
 
 function clearPending() {
@@ -100,8 +130,11 @@ async function sendPending(message: string) {
   uploading.value = true
   try {
     const media = await uploadMedia(photo.file)
-    await send.mutateAsync(message ? { message, media_ids: [media.id] } : { media_ids: [media.id] })
+    await send.mutateAsync(
+      message ? { message, media_ids: [media.id], ...linkOptions(message) } : { media_ids: [media.id] },
+    )
     text.value = ''
+    dismissed.value = ''
     clearPending()
   } catch (error) {
     failure.value = getErrorMessage(error, 'The photo did not send.')
@@ -124,10 +157,11 @@ function submit() {
   }
   notice.value = ''
   send.mutate(
-    { message },
+    { message, ...linkOptions(message) },
     {
       onSuccess: () => {
         text.value = ''
+        dismissed.value = ''
       },
       onError: (error) => {
         failure.value = getErrorMessage(error, 'The message did not send.')
@@ -192,6 +226,37 @@ async function onFile(event: Event) {
         @click="clearPending"
       >
         <AppIcon name="close" :size="18" />
+      </button>
+    </div>
+    <LinkCardRow
+      v-if="previewCard"
+      :card="previewCard"
+      removable
+      wide
+      :surface="surface === 'bg' ? 'bg' : 'tile'"
+      data-message-link-preview
+      @remove="dismissed = previewUrl"
+    />
+    <div
+      v-else-if="previewPending"
+      class="flex items-center gap-2.5 rounded-2xl p-2 text-left"
+      :class="surface === 'bg' ? 'bg-bg' : 'bg-tile'"
+      data-message-link-pending
+    >
+      <span class="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-surface text-mute">
+        <AppIcon name="hourglass-outline" :size="18" />
+      </span>
+      <span class="flex min-w-0 flex-1 flex-col leading-[1.3]" role="status">
+        <b class="truncate text-[13.5px] font-semibold">{{ linkHost(previewUrl) }}</b>
+        <span class="text-caption text-mute">Getting a preview</span>
+      </span>
+      <button
+        type="button"
+        aria-label="Remove preview"
+        class="flex size-8 shrink-0 items-center justify-center rounded-full text-mute hover:bg-hover hover:text-ink"
+        @click="dismissed = previewUrl"
+      >
+        <AppIcon name="close" :size="16" />
       </button>
     </div>
     <form

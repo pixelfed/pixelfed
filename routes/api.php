@@ -51,6 +51,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\UsersController as AdminUsersV1Dot2Con
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
 use App\Http\Controllers\Api\V1Dot2\CountsController;
 use App\Http\Controllers\Api\V1Dot2\DirectChatController as DirectChatV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\DirectMessagesController as DirectMessagesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\DiscoverController as DiscoverV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\EmojiPreferencesController;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupAdminController as GroupAdminV1Dot2Controller;
@@ -537,6 +538,9 @@ Route::prefix('api')->group(function () use ($middleware) {
         });
         Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+')->middleware(QuotesApi::class);
         Route::get('direct/conversations/{id}/chat', [DirectChatV1Dot2Controller::class, 'show'])->middleware($middleware)->whereNumber('id');
+        Route::get('direct/conversations/{id}/messages', [DirectMessagesV1Dot2Controller::class, 'feed'])->middleware($middleware)->whereNumber('id');
+        Route::post('direct/conversations/{id}/messages', [DirectMessagesV1Dot2Controller::class, 'compose'])->middleware($middleware)->whereNumber('id');
+        Route::get('direct/link-preview', [DirectMessagesV1Dot2Controller::class, 'preview'])->middleware($middleware)->middleware('throttle:30,1');
         Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
         Route::get('statuses/{id}/comments', [StatusCommentsController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/likes', [StatusLikesController::class, 'index'])->whereNumber('id');

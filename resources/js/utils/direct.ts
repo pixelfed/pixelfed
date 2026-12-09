@@ -1,5 +1,6 @@
 import type { Conversation, DirectMessage, StoryContext } from '@/types/direct'
 import type { Account } from '@/types/pixelfed'
+import { CARD_NOUN, findUrls, linkHost, linkOnlyKind } from '@/utils/linkCards'
 
 export function conversationTitle(conversation: Conversation): string {
   if (conversation.name) {
@@ -111,6 +112,18 @@ export function messagePreview(message: DirectMessage | null): string {
   const body = message.text?.trim()
   const text = body || (message.media.length > 0 ? 'Sent a photo' : 'Sent a message')
   return message.is_author ? `You: ${text}` : text
+}
+
+export function inboxPreview(message: DirectMessage | null): string {
+  const kind = message ? linkOnlyKind(message) : null
+  if (!message || !kind) {
+    return messagePreview(message)
+  }
+  const sent = message.is_author ? 'You sent' : 'Sent'
+  if (kind === 'link') {
+    return `${sent} a link: ${linkHost(findUrls(message.text ?? '', 1)[0] ?? '')}`
+  }
+  return `${sent} a ${CARD_NOUN[kind]}`
 }
 
 export function dayLabel(input: string, now: Date = new Date()): string {

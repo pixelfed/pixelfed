@@ -1,11 +1,12 @@
 import { deleteJson, getJson, postJson } from '@/lib/http'
-import type { Conversation, ConversationPage, DirectMessage, MessagePage } from '@/types/direct'
+import type { Conversation, ConversationPage, DirectMessage, LinkCard, MessagePage } from '@/types/direct'
 
 const BASE = '/api/v1.1/direct/conversations'
 
 export interface MessageInput {
   message?: string
   media_ids?: string[]
+  link_preview?: boolean
 }
 
 export function fetchConversations(cursor: string | null): Promise<ConversationPage> {
@@ -23,7 +24,7 @@ export function createConversation(recipientIds: string[]): Promise<Conversation
 
 export function fetchMessages(id: string, maxId: string | null): Promise<MessagePage> {
   const page = maxId ? `&max_id=${encodeURIComponent(maxId)}` : ''
-  return getJson<MessagePage>(`${BASE}/${id}/messages?limit=30${page}`)
+  return getJson<MessagePage>(`/api/v1.2/direct/conversations/${id}/messages?limit=30${page}`)
 }
 
 export interface ConversationChat {
@@ -37,7 +38,13 @@ export function fetchConversationChat(id: string): Promise<ConversationChat> {
 }
 
 export function sendMessage(id: string, input: MessageInput): Promise<DirectMessage> {
-  return postJson<DirectMessage>(`${BASE}/${id}/messages`, input)
+  return postJson<DirectMessage>(`/api/v1.2/direct/conversations/${id}/messages`, input)
+}
+
+export function fetchLinkPreview(url: string): Promise<{ card: LinkCard | null; pending?: boolean }> {
+  return getJson<{ card: LinkCard | null; pending?: boolean }>(
+    `/api/v1.2/direct/link-preview?url=${encodeURIComponent(url)}`,
+  )
 }
 
 export function markConversationRead(id: string): Promise<unknown> {
