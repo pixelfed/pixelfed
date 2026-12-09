@@ -947,6 +947,11 @@ onBeforeUnmount(() => {
             hint="Other servers must sign requests to read posts. Stops some scrapers, and a few older servers can't follow people here."
           />
           <AdminSwitchRow
+            v-model="form.federation.backfill_replies"
+            label="Fetch missing replies"
+            hint="When someone opens a post from another server, check that server for replies we haven't seen yet"
+          />
+          <AdminSwitchRow
             v-model="form.federation.migration"
             label="Account moves"
             hint="Let people move their account here from another server, and away from here"

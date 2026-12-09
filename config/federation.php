@@ -77,6 +77,14 @@ return [
             'max_pages' => env('AP_BLOCK_SYNC_MAX_PAGES', 10),
             'reconcile_limit' => env('AP_BLOCK_SYNC_RECONCILE_LIMIT', 1000),
         ],
+
+        'backfill' => [
+            'enabled' => env('AP_BACKFILL_REPLIES', true),
+            'cooldown' => env('AP_BACKFILL_REPLIES_COOLDOWN', 900),
+            'initial_wait' => env('AP_BACKFILL_REPLIES_INITIAL_WAIT', 300),
+            'max_items' => env('AP_BACKFILL_REPLIES_MAX_ITEMS', 300),
+            'max_pages' => env('AP_BACKFILL_REPLIES_MAX_PAGES', 30),
+        ],
     ],
 
     'atom' => [

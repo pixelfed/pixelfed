@@ -53,6 +53,7 @@ use App\Services\CustomEmojiService;
 use App\Services\DirectMessagePayloadService;
 use App\Services\DirectMessageService;
 use App\Services\DiscoverService;
+use App\Services\Federation\ReplyBackfillService;
 use App\Services\FollowerService;
 use App\Services\HomeTimelineService;
 use App\Services\InstanceService;
@@ -3799,6 +3800,14 @@ class ApiV1Controller extends Controller
             );
         }
 
+        if (str_contains((string) ($status['account']['acct'] ?? ''), '@') || $status['in_reply_to_id']) {
+            $model = ReplyBackfillService::enabled() ? Status::query()->find($id) : null;
+
+            if ($model) {
+                ReplyBackfillService::queue($model);
+            }
+        }
+
         $filters = UserFilterService::filters($pid);
 
         $ancestors = [];
@@ -4290,6 +4299,10 @@ class ApiV1Controller extends Controller
             $status->save();
             StatusService::del($parent->id);
             Cache::forget('status:replies:all:'.$parent->id);
+
+            if (! $parent->local || $parent->in_reply_to_id) {
+                ReplyBackfillService::queue($parent);
+            }
         }
 
         if ($ids) {

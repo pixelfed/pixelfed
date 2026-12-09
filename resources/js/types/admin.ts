@@ -1484,6 +1484,7 @@ export interface SettingsMedia {
 export interface SettingsFederation {
   activitypub: boolean
   authorized_fetch: boolean
+  backfill_replies: boolean
   migration: boolean
 }
 

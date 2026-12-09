@@ -110,6 +110,7 @@ class SettingsController extends AdminApiController
             'federation' => 'sometimes|array',
             'federation.activitypub' => 'sometimes|boolean',
             'federation.authorized_fetch' => 'sometimes|boolean',
+            'federation.backfill_replies' => 'sometimes|boolean',
             'federation.migration' => 'sometimes|boolean',
 
             'moderation' => 'sometimes|array',
@@ -165,6 +166,7 @@ class SettingsController extends AdminApiController
             $puts += $this->map($data['federation'], [
                 'activitypub' => ['federation.activitypub.enabled', 'bool'],
                 'authorized_fetch' => ['federation.activitypub.authorized_fetch', 'bool'],
+                'backfill_replies' => ['federation.activitypub.backfill.enabled', 'bool'],
                 'migration' => ['federation.migration', 'bool'],
             ]);
         }
@@ -608,6 +610,7 @@ class SettingsController extends AdminApiController
             'federation' => [
                 'activitypub' => (bool) config_cache('federation.activitypub.enabled'),
                 'authorized_fetch' => (bool) config_cache('federation.activitypub.authorized_fetch'),
+                'backfill_replies' => (bool) config_cache('federation.activitypub.backfill.enabled'),
                 'migration' => (bool) config_cache('federation.migration'),
             ],
             'moderation' => [

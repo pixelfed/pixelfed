@@ -3,6 +3,7 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Status;
+use App\Services\Federation\ThreadCollectionService;
 use App\Services\Groups\GroupMentionService;
 use App\Services\QuoteService;
 use App\Util\Lexer\Autolink;
@@ -85,6 +86,7 @@ class Question extends Fractal\TransformerAbstract
             'tag' => $tags,
             'commentsEnabled' => (bool) ! $status->comments_disabled,
             'interactionPolicy' => QuoteService::interactionPolicy($status),
+            ...ThreadCollectionService::noteFields($status),
             'capabilities' => [
                 'announce' => 'https://www.w3.org/ns/activitystreams#Public',
                 'like' => 'https://www.w3.org/ns/activitystreams#Public',

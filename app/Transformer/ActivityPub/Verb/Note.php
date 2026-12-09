@@ -5,6 +5,7 @@ namespace App\Transformer\ActivityPub\Verb;
 use App\Models\CustomEmoji;
 use App\Models\Status;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Federation\ThreadCollectionService;
 use App\Services\Groups\GroupMentionService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
@@ -121,6 +122,7 @@ class Note extends Fractal\TransformerAbstract
             'commentsEnabled' => (bool) ! $status->comments_disabled,
             'interactionPolicy' => QuoteService::interactionPolicy($status),
             ...QuotePostService::noteFields($status),
+            ...ThreadCollectionService::noteFields($status),
             'capabilities' => [
                 'announce' => 'https://www.w3.org/ns/activitystreams#Public',
                 'like' => 'https://www.w3.org/ns/activitystreams#Public',

@@ -458,6 +458,8 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::get('p/{username}/{id}/c', [CommentController::class, 'showAll']);
     Route::get('p/{username}/{id}/embed', [StatusController::class, 'showEmbed']);
     Route::get('p/{username}/{id}/edit', [StatusController::class, 'edit']);
+    Route::get('p/{username}/{id}/replies', [StatusController::class, 'replies'])->whereNumber('id');
+    Route::get('p/{username}/{id}/context', [StatusController::class, 'context'])->whereNumber('id');
     Route::get('p/{username}/{id}.json', [StatusController::class, 'showObject']);
     Route::get('p/{username}/{id}', [StatusController::class, 'show']);
     Route::get('{username}/embed', [ProfileController::class, 'embed']);

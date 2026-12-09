@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { useQueryClient } from '@tanstack/vue-query'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { keys } from '@/api/keys'
 import type { CommentSort } from '@/api/statuses'
 import AppIcon from '@/components/AppIcon.vue'
 import CommentItem from '@/components/CommentItem.vue'
@@ -12,9 +14,10 @@ import { provideCommentPostOwner } from '@/composables/useCommentPostOwner'
 import { useCommentThreads } from '@/composables/useCommentThreads'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { motionReduced } from '@/composables/useMotion'
+import { useReplyBackfill } from '@/composables/useReplyBackfill'
 import { useComments } from '@/composables/useStatus'
 import type { Status } from '@/types/pixelfed'
-import { pluralize } from '@/utils/format'
+import { pluralize, timeAgo } from '@/utils/format'
 
 const props = withDefaults(
   defineProps<{
@@ -57,6 +60,7 @@ const WORDS = {
 
 const route = useRoute()
 const router = useRouter()
+const queryClient = useQueryClient()
 const threads = useCommentThreads()
 const focus = provideCommentFocus()
 const linked = computed(() =>
@@ -84,6 +88,44 @@ const total = computed(() => Math.max(props.status.reply_count ?? 0, comments.it
 const sortLabel = computed(() => SORTS.find((option) => option.value === sort.value)?.label ?? '')
 const pageCount = computed(() => comments.query.data.value?.pages.length ?? 0)
 const commentsOff = computed(() => !!props.status.comments_disabled)
+const fresh = ref(new Set<string>())
+let freshTimer: ReturnType<typeof setTimeout> | undefined
+
+const backfill = useReplyBackfill(
+  () => props.status.id,
+  () => comments.query.data.value?.pages[0]?.meta.backfill ?? null,
+  showFound,
+)
+const checking = computed(() => backfill.state.value?.state === 'checking')
+const backfillLine = computed(() => {
+  const state = backfill.state.value
+  if (!state || !state.host) {
+    return ''
+  }
+  if (state.state === 'checking') {
+    return comments.items.value.length
+      ? `Checking ${state.host} for more ${words.value.many}`
+      : `Checking ${state.host} for ${words.value.many}`
+  }
+  return state.checked_at ? `Up to date with ${state.host} · ${timeAgo(state.checked_at)}` : ''
+})
+
+async function showFound() {
+  const before = new Set(comments.items.value.map((item) => item.id))
+  await comments.query.refetch().catch(() => null)
+  queryClient.invalidateQueries({ queryKey: keys.status(props.status.id) })
+  const added = comments.items.value.filter((item) => !before.has(item.id)).map((item) => item.id)
+  if (!added.length) {
+    return
+  }
+  clearTimeout(freshTimer)
+  fresh.value = new Set(added)
+  freshTimer = setTimeout(() => {
+    fresh.value = new Set()
+  }, 4000)
+}
+
+onBeforeUnmount(() => clearTimeout(freshTimer))
 
 useInfiniteScroll(
   sentinel,
@@ -227,6 +269,22 @@ async function viewAll() {
         </DropdownMenu>
       </div>
 
+      <p
+        v-if="backfillLine && !comments.query.isPending.value && !comments.query.isError.value"
+        role="status"
+        class="-mt-1.5 flex min-w-0 items-center gap-2 text-caption text-mute"
+        data-reply-backfill
+        :data-state="backfill.state.value?.state"
+      >
+        <span
+          v-if="checking"
+          aria-hidden="true"
+          class="size-3 shrink-0 rounded-full border-2 border-line border-t-ink-soft motion-safe:animate-spin"
+        />
+        <AppIcon v-else name="checkmark" :size="13" class="shrink-0" />
+        <span class="min-w-0 truncate">{{ backfillLine }}</span>
+      </p>
+
       <div
         v-if="comments.query.isPending.value"
         role="status"
@@ -254,7 +312,10 @@ async function viewAll() {
         </button>
       </div>
 
-      <div v-else-if="!comments.items.value.length" class="flex flex-col items-center gap-1.5 py-6 text-center">
+      <div
+        v-else-if="!comments.items.value.length && !checking"
+        class="flex flex-col items-center gap-1.5 py-6 text-center"
+      >
         <span class="text-mute"><AppIcon name="chatbubble-outline" :size="28" /></span>
         <p class="font-semibold">{{ words.empty }}</p>
         <p v-if="canInteract && !commentsOff" class="text-small text-mute">Start the conversation.</p>
@@ -266,6 +327,7 @@ async function viewAll() {
           :key="comment.id"
           :comment="comment"
           :can-interact="canInteract"
+          :fresh="fresh.has(comment.id)"
           @reply="emit('reply', $event)"
         />
         <div

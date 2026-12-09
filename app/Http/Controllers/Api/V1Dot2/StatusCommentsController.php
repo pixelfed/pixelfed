@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1Dot2;
 
 use App\Http\Controllers\Api\V1Dot2\Concerns\ViewsStatuses;
 use App\Http\Controllers\Controller;
+use App\Models\Status;
 use App\Services\BookmarkService;
+use App\Services\Federation\ReplyBackfillService;
 use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\PublicContentService;
@@ -57,8 +59,45 @@ class StatusCommentsController extends Controller
             'data' => $data,
             'meta' => [
                 'next_cursor' => $next !== null ? CursorToken::encode($next, $ctx, 0, self::CURSOR_TTL) : null,
+                'backfill' => $boundary === null ? $this->backfill($parent, $pid !== null) : null,
             ],
         ], 200, [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    public function backfillState(Request $request, string $id): JsonResponse
+    {
+        $viewer = $this->optionalViewer($request);
+
+        abort_if(! $viewer && PublicContentService::restricted(), 403, 'This server requires an account');
+
+        $parent = $viewer ? $this->viewableStatus($id, (int) $viewer->profile_id) : PublicContentService::status($id);
+
+        abort_if($parent === null, 404, 'Record not found');
+
+        return response()->json(['backfill' => $this->backfill($parent, false)], 200, [], JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * @param  array<string, mixed>  $parent
+     * @return array{state: string, host: string, checked_at: string|null, found: int}|null
+     */
+    private function backfill(array $parent, bool $trigger): ?array
+    {
+        if (($parent['local'] ?? false) && empty($parent['in_reply_to_id'])) {
+            return null;
+        }
+
+        if (! ReplyBackfillService::enabled()) {
+            return null;
+        }
+
+        $status = Status::query()->find($parent['id']);
+
+        if (! $status) {
+            return null;
+        }
+
+        return $trigger ? ReplyBackfillService::queue($status) : ReplyBackfillService::meta($status);
     }
 
     /**

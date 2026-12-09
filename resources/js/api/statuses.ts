@@ -38,9 +38,16 @@ export function fetchStatus(id: string): Promise<Status> {
 
 export type CommentSort = 'oldest' | 'newest' | 'popular'
 
+export interface ReplyBackfill {
+  state: 'checking' | 'done'
+  host: string
+  checked_at: string | null
+  found: number
+}
+
 export interface CommentPage {
   data: Status[]
-  meta: { next_cursor: string | null }
+  meta: { next_cursor: string | null; backfill?: ReplyBackfill | null }
 }
 
 export function fetchComments(id: string, sort: CommentSort, cursor: string | null, limit = 20): Promise<CommentPage> {
@@ -49,6 +56,12 @@ export function fetchComments(id: string, sort: CommentSort, cursor: string | nu
     params.set('cursor', cursor)
   }
   return getJson<CommentPage>(`/api/v1.2/statuses/${id}/comments?${params.toString()}`, { skipAuthRedirect: true })
+}
+
+export function fetchReplyBackfill(id: string): Promise<{ backfill: ReplyBackfill | null }> {
+  return getJson<{ backfill: ReplyBackfill | null }>(`/api/v1.2/statuses/${id}/comments/backfill`, {
+    skipAuthRedirect: true,
+  })
 }
 
 export type ReactionKind = 'likes' | 'shares'

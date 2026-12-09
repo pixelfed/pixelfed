@@ -119,6 +119,7 @@ class ConfigCacheService
                     'pixelfed.import.instagram.enabled',
                     'pixelfed.bouncer.enabled',
                     'federation.activitypub.authorized_fetch',
+                    'federation.activitypub.backfill.enabled',
                     'federation.activitypub.delivery.failure_threshold',
                     'federation.activitypub.delivery.max_backoff',
                     'federation.activitypub.delivery.fail_after_days',

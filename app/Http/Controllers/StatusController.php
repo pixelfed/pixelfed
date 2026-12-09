@@ -7,6 +7,8 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Models\StatusView;
 use App\Services\AccountService;
+use App\Services\ActivityPubSignedFetchService;
+use App\Services\Federation\ThreadCollectionService;
 use App\Services\HashidService;
 use App\Services\PublicContentService;
 use App\Services\StatusService;
@@ -154,6 +156,114 @@ class StatusController extends Controller
         $this->guardStatusVisibility($request, $user, $status);
 
         return $this->showActivityPub($request, $status);
+    }
+
+    public function replies(Request $request, string $username, string $id): JsonResponse
+    {
+        $status = $this->collectionStatus($request, $username, $id);
+        $base = ThreadCollectionService::repliesUrl($status);
+        $cursor = $request->query('min_id');
+        $minId = is_string($cursor) && ctype_digit($cursor) ? (int) $cursor : null;
+        $result = ThreadCollectionService::repliesPage($status, $minId);
+
+        $page = [
+            'id' => $base.'?page=true'.($minId !== null ? '&min_id='.$minId : ''),
+            'type' => 'CollectionPage',
+            'partOf' => $base,
+            'items' => $result['items'],
+        ];
+
+        if ($result['next'] !== null) {
+            $page['next'] = $base.'?page=true&min_id='.$result['next'];
+        }
+
+        if ($request->has('page') || $minId !== null) {
+            return $this->collectionJson($page);
+        }
+
+        return $this->collectionJson([
+            'id' => $base,
+            'type' => 'Collection',
+            'first' => $page,
+        ]);
+    }
+
+    public function context(Request $request, string $username, string $id): JsonResponse
+    {
+        $status = $this->collectionStatus($request, $username, $id);
+
+        abort_if($status->in_reply_to_id, 404);
+
+        $base = ThreadCollectionService::contextUrl($status);
+        $items = ThreadCollectionService::contextItems($status);
+        $last = max(1, (int) ceil(count($items) / ThreadCollectionService::CONTEXT_PAGE));
+        $number = $request->query('page');
+
+        $page = function (int $n) use ($base, $items, $last): array {
+            $page = [
+                'id' => $base.'?page='.$n,
+                'type' => 'OrderedCollectionPage',
+                'partOf' => $base,
+                'orderedItems' => array_slice($items, ($n - 1) * ThreadCollectionService::CONTEXT_PAGE, ThreadCollectionService::CONTEXT_PAGE),
+            ];
+
+            if ($n > 1) {
+                $page['prev'] = $base.'?page='.($n - 1);
+            }
+
+            if ($n < $last) {
+                $page['next'] = $base.'?page='.($n + 1);
+            }
+
+            return $page;
+        };
+
+        if ($number !== null) {
+            abort_unless(is_string($number) && ctype_digit($number) && (int) $number >= 1 && (int) $number <= $last, 404);
+
+            return $this->collectionJson($page((int) $number));
+        }
+
+        return $this->collectionJson([
+            'id' => $base,
+            'type' => 'OrderedCollection',
+            'attributedTo' => $status->profile->permalink(),
+            'totalItems' => count($items),
+            'first' => $page(1),
+        ]);
+    }
+
+    protected function collectionStatus(Request $request, string $username, string $id): Status
+    {
+        abort_unless((bool) config_cache('federation.activitypub.enabled') && ctype_digit($id), 404);
+
+        $signer = ActivityPubSignedFetchService::verify($request);
+
+        abort_if((bool) config_cache('federation.activitypub.authorized_fetch') && ! $signer, 401);
+
+        $status = $this->findForActivityPub($request, $username, $id);
+
+        abort_unless(
+            in_array($status->scope, ThreadCollectionService::SCOPES, true) && PublicContentService::status($status->id) !== null,
+            404
+        );
+
+        abort_if($signer && $signer->domain && AccountService::blocksDomain($status->profile_id, $signer->domain), 404);
+
+        return $status;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function collectionJson(array $data): JsonResponse
+    {
+        return response()->json(
+            ['@context' => 'https://www.w3.org/ns/activitystreams', ...$data],
+            200,
+            ['Content-Type' => 'application/activity+json'],
+            JSON_UNESCAPED_SLASHES
+        );
     }
 
     public function showActivityPub(Request $request, Status|array $status): JsonResponse

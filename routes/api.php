@@ -552,6 +552,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('direct/link-preview', [DirectMessagesV1Dot2Controller::class, 'preview'])->middleware($middleware)->middleware('throttle:30,1');
         Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
         Route::get('statuses/{id}/comments', [StatusCommentsController::class, 'index'])->whereNumber('id');
+        Route::get('statuses/{id}/comments/backfill', [StatusCommentsController::class, 'backfillState'])->whereNumber('id');
         Route::get('statuses/{id}/likes', [StatusLikesController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/shares', [StatusSharesController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/quotes', [StatusQuotesController::class, 'index'])->whereNumber('id');

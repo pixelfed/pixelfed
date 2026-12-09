@@ -26,11 +26,13 @@ const props = withDefaults(
     depth?: number
     canInteract?: boolean
     parent?: Status | null
+    fresh?: boolean
   }>(),
   {
     depth: 0,
     canInteract: true,
     parent: null,
+    fresh: false,
   },
 )
 
@@ -119,9 +121,14 @@ function jumpToParent(event: MouseEvent) {
       class="-mx-2 -my-1.5 flex items-start rounded-xl px-2 py-1.5 transition-[background-color,box-shadow,opacity] duration-500"
       :class="[
         nested ? 'gap-2.5' : 'gap-3',
-        flashing ? 'bg-tile ring-2 ring-accent ring-inset' : '',
+        flashing
+          ? 'bg-tile ring-2 ring-accent ring-inset'
+          : fresh
+            ? 'bg-accent/8 motion-safe:animate-[pf-vt-drop-in_var(--pf-vt-reveal)_var(--pf-vt-ease)_both]'
+            : '',
         dimmed ? 'opacity-45' : '',
       ]"
+      :data-comment-fresh="fresh ? '' : undefined"
     >
       <RouterLink :to="profile" :aria-label="comment.account.acct" class="shrink-0">
         <Avatar :src="comment.account.avatar" :name="comment.account.username" :size="nested ? 24 : 32" />
