@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { uploadMedia } from '@/api/media'
 import AppIcon from '@/components/AppIcon.vue'
+import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import { useSendMessage } from '@/composables/useDirect'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { readCameraExif } from '@/lib/exif'
@@ -25,6 +26,7 @@ const optimizing = ref(false)
 const failure = ref('')
 const notice = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
+const messageInput = ref<HTMLInputElement | null>(null)
 const pending = ref<{ file: File; preview: string } | null>(null)
 let fitting: AbortController | null = null
 
@@ -218,6 +220,7 @@ async function onFile(event: Event) {
         <AppIcon name="image-outline" :size="24" />
       </button>
       <input
+        ref="messageInput"
         v-model="text"
         type="text"
         :placeholder="
@@ -227,6 +230,7 @@ async function onFile(event: Event) {
         autocomplete="off"
         class="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-mute"
       />
+      <EmojiButton :field="messageInput" quick :size="22" button-class="size-10 rounded-full" :disabled="busy" />
       <button
         type="submit"
         class="min-h-touch shrink-0 px-3.5 text-label text-accent disabled:text-mute"

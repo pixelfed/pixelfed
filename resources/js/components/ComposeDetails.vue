@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import CameraFields from '@/components/camera/CameraFields.vue'
+import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import FormField from '@/components/FormField.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
@@ -157,9 +158,12 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         />
         <AutocompleteList :autocomplete="suggest" placement="below" />
       </div>
-      <span class="self-end text-caption" :class="draft.caption.length > captionLimit ? 'text-like' : 'text-mute'">
-        {{ draft.caption.length }} / {{ captionLimit }}
-      </span>
+      <div class="-ml-2 flex items-center justify-between">
+        <EmojiButton :field="captionInput" />
+        <span class="text-caption" :class="draft.caption.length > captionLimit ? 'text-like' : 'text-mute'">
+          {{ draft.caption.length }} / {{ captionLimit }}
+        </span>
+      </div>
     </div>
 
     <div v-if="quotePreview" class="flex flex-col gap-2.5 pb-4" data-compose-quote>

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import Avatar from '@/components/Avatar.vue'
 import CameraFields from '@/components/camera/CameraFields.vue'
+import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -37,6 +38,7 @@ const history = useStatusHistory(
 )
 
 const confirmDiscard = ref(false)
+const captionInput = ref<HTMLTextAreaElement | null>(null)
 
 onMounted(load)
 
@@ -165,14 +167,18 @@ function submit() {
             <label for="edit-caption" class="sr-only">Caption</label>
             <textarea
               id="edit-caption"
+              ref="captionInput"
               v-model="caption"
               rows="5"
               placeholder="Write a caption"
               class="block w-full resize-none bg-transparent text-[16px] leading-[1.45] outline-none placeholder:text-mute"
             />
-            <span class="self-end text-caption" :class="captionTooLong ? 'text-like' : 'text-mute'">
-              {{ caption.length }} / {{ limits.captionLength }}
-            </span>
+            <div class="-ml-2 flex items-center justify-between">
+              <EmojiButton :field="captionInput" />
+              <span class="text-caption" :class="captionTooLong ? 'text-like' : 'text-mute'">
+                {{ caption.length }} / {{ limits.captionLength }}
+              </span>
+            </div>
           </div>
 
           <div v-if="selected" class="border-t border-line py-4">

@@ -5,6 +5,7 @@ import { keys } from '@/api/keys'
 import { deleteAvatar, fetchAccountSettings, updateAccountSettings } from '@/api/settings'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import FormField from '@/components/FormField.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SelectInput from '@/components/Settings/SelectInput.vue'
@@ -41,6 +42,8 @@ const pronounPick = ref('')
 const avatarFile = ref<File | null>(null)
 const avatarPreview = ref<string | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
+const nameInput = ref<HTMLInputElement | null>(null)
+const bioInput = ref<HTMLTextAreaElement | null>(null)
 const saved = ref(false)
 const saving = ref(false)
 const confirmRemove = ref(false)
@@ -245,7 +248,19 @@ onBeforeUnmount(clearPreview)
         :count="form.display_name.length"
         :max="limits.nameLength"
       >
-        <input id="settings-name" v-model="form.display_name" type="text" autocomplete="name" :class="inputClass" />
+        <div class="relative">
+          <input
+            id="settings-name"
+            ref="nameInput"
+            v-model="form.display_name"
+            type="text"
+            autocomplete="name"
+            :class="[inputClass, 'pr-12']"
+          />
+          <span class="absolute top-1.5 right-1.5 flex">
+            <EmojiButton :field="nameInput" />
+          </span>
+        </div>
       </FormField>
 
       <FormField label="Website" for="settings-website" :error="errors.website?.[0]">
@@ -267,7 +282,12 @@ onBeforeUnmount(clearPreview)
         :count="form.note.length"
         :max="limits.bioLength"
       >
-        <textarea id="settings-bio" v-model="form.note" rows="3" :class="textareaClass" />
+        <div class="relative">
+          <textarea id="settings-bio" ref="bioInput" v-model="form.note" rows="3" :class="[textareaClass, 'pb-11']" />
+          <span class="absolute right-1.5 bottom-1.5 flex">
+            <EmojiButton :field="bioInput" />
+          </span>
+        </div>
       </FormField>
 
       <FormField v-if="settings" label="Pronouns" for="settings-pronouns" :error="errors.pronouns?.[0]">

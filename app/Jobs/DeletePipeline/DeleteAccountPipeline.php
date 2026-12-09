@@ -14,6 +14,7 @@ use App\Models\Conversation;
 use App\Models\CustomFilter;
 use App\Models\DirectMessage;
 use App\Models\EmailVerification;
+use App\Models\EmojiPreference;
 use App\Models\FeatureAuthorization;
 use App\Models\Follower;
 use App\Models\FollowRequest;
@@ -145,6 +146,8 @@ class DeleteAccountPipeline implements ShouldQueue
         DB::table('user_oidc_mappings')->whereUserId($user->id)->delete();
 
         CustomFilter::whereProfileId($id)->delete();
+
+        EmojiPreference::query()->where('profile_id', $id)->delete();
 
         StatusView::whereProfileId($id)->delete();
 

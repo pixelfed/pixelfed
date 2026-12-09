@@ -1,5 +1,8 @@
 import { computed, nextTick, onBeforeUnmount, ref, type Ref } from 'vue'
 import { suggestAccounts, suggestHashtags } from '@/api/compose'
+import { loadCatalog, useCustomEmojis } from '@/composables/useEmojiCatalog'
+import { useEmojiPreferences } from '@/composables/useEmojiPreferences'
+import { searchEmoji, withTone, type PickerEmoji } from '@/lib/emoji/data'
 import type { Account, CustomEmoji } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
 
@@ -11,10 +14,13 @@ export interface Suggestion {
   emojis?: CustomEmoji[]
   avatar: string | null
   username: string
+  glyph?: string
+  image?: string
+  insert?: string
 }
 
 export interface AutocompleteToken {
-  sigil: '@' | '#'
+  sigil: '@' | '#' | ':'
   term: string
   start: number
   end: number
@@ -35,6 +41,9 @@ export function useAutocomplete(
   const token = ref<AutocompleteToken | null>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
   let sequence = 0
+  const emojiWanted = ref(false)
+  const customEmojis = useCustomEmojis(emojiWanted)
+  const preferences = useEmojiPreferences()
 
   const open = computed(() => !!token.value && items.value.length > 0)
   const activeId = computed(() => (open.value ? `${uid}-option-${highlighted.value}` : undefined))
@@ -53,41 +62,81 @@ export function useAutocomplete(
       return
     }
     const caret = el.selectionStart ?? 0
-    const match = text.value.slice(0, caret).match(/(^|[\s(])([@#])([\p{L}\p{N}_.@-]{1,60})$/u)
-    if (!match || (match[2] === '#' && match[3]?.includes('@'))) {
+    const match = text.value.slice(0, caret).match(/(^|[\s(])([@#:])([\p{L}\p{N}_.@+-]{1,60})$/u)
+    if (
+      !match ||
+      (match[2] === '#' && match[3]?.includes('@')) ||
+      (match[2] === ':' && !/^[\p{L}\p{N}_+-]{2,40}$/u.test(match[3] ?? ''))
+    ) {
       close()
       return
     }
-    const sigil = match[2] as '@' | '#'
+    const sigil = match[2] as '@' | '#' | ':'
     const term = match[3] ?? ''
     token.value = { sigil, term, start: caret - term.length - 1, end: caret }
     clearTimeout(timer)
     const id = ++sequence
-    timer = setTimeout(async () => {
-      const found =
-        sigil === '@'
-          ? (await (sources.accounts ?? suggestAccounts)(term).catch(() => [])).map<Suggestion>((account) => ({
-              key: account.id,
-              value: account.acct,
-              label: account.acct,
-              sub: account.display_name || '',
-              emojis: account.emojis,
-              avatar: account.avatar,
-              username: account.username,
-            }))
-          : (await suggestHashtags(term).catch(() => [])).map<Suggestion>((tag) => ({
-              key: tag.name,
-              value: tag.name,
-              label: `#${tag.name}`,
-              sub: typeof tag.count === 'number' ? `${formatCount(tag.count)} posts` : '',
-              avatar: null,
-              username: tag.name,
-            }))
-      if (id === sequence && token.value) {
-        items.value = found
-        highlighted.value = 0
-      }
-    }, 180)
+    if (sigil === ':') {
+      emojiWanted.value = true
+    }
+    timer = setTimeout(
+      async () => {
+        const found =
+          sigil === ':'
+            ? await emojiSuggestions(term)
+            : sigil === '@'
+              ? (await (sources.accounts ?? suggestAccounts)(term).catch(() => [])).map<Suggestion>((account) => ({
+                  key: account.id,
+                  value: account.acct,
+                  label: account.acct,
+                  sub: account.display_name || '',
+                  emojis: account.emojis,
+                  avatar: account.avatar,
+                  username: account.username,
+                }))
+              : (await suggestHashtags(term).catch(() => [])).map<Suggestion>((tag) => ({
+                  key: tag.name,
+                  value: tag.name,
+                  label: `#${tag.name}`,
+                  sub: typeof tag.count === 'number' ? `${formatCount(tag.count)} posts` : '',
+                  avatar: null,
+                  username: tag.name,
+                }))
+        if (id === sequence && token.value) {
+          items.value = found
+          highlighted.value = 0
+        }
+      },
+      sigil === ':' ? 40 : 180,
+    )
+  }
+
+  async function emojiSuggestions(term: string): Promise<Suggestion[]> {
+    const catalog = await loadCatalog()
+    const list: PickerEmoji[] = [...customEmojis.value, ...(catalog?.system ?? [])]
+    return searchEmoji(list, term, 8).map((item) =>
+      item.kind === 'custom'
+        ? {
+            key: item.key,
+            value: item.key,
+            label: item.key,
+            sub: 'Custom',
+            avatar: null,
+            username: item.shortcode,
+            image: item.url,
+            insert: `${item.key} `,
+          }
+        : {
+            key: item.key,
+            value: item.key,
+            label: item.shortcode ? `:${item.shortcode}:` : item.name,
+            sub: item.shortcode ? item.name : '',
+            avatar: null,
+            username: item.name,
+            glyph: withTone(item, preferences.tone.value),
+            insert: withTone(item, preferences.tone.value),
+          },
+    )
   }
 
   async function choose(item: Suggestion) {
@@ -95,7 +144,10 @@ export function useAutocomplete(
     if (!current) {
       return
     }
-    const inserted = `${current.sigil}${item.value} `
+    if (current.sigil === ':') {
+      preferences.record(item.value)
+    }
+    const inserted = item.insert ?? `${current.sigil}${item.value} `
     text.value = text.value.slice(0, current.start) + inserted + text.value.slice(current.end)
     close()
     await nextTick()

@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import type { ReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
@@ -67,11 +68,13 @@ const form = ref<HTMLFormElement | null>(null)
 const picker = ref<HTMLInputElement | null>(null)
 const focused = ref(false)
 const menuOpen = ref(false)
+const emojiOpen = ref(false)
 const editingAlt = ref(false)
 const suggest = useAutocomplete(text, input)
 
 const active = computed(
-  () => focused.value || menuOpen.value || !!text.value || !!attachment.value || spoiler.value !== null,
+  () =>
+    focused.value || menuOpen.value || emojiOpen.value || !!text.value || !!attachment.value || spoiler.value !== null,
 )
 const imageTypes = computed(() => limits.value.mimeTypes.filter((type) => type.startsWith('image/')))
 const altText = computed({
@@ -290,6 +293,7 @@ function setInput(el: unknown) {
       >
         <AppIcon name="warning-outline" :size="20" />
       </button>
+      <EmojiButton :field="input" quick @open="emojiOpen = true" @close="emojiOpen = false" />
 
       <span class="ml-1 flex">
         <DropdownMenu

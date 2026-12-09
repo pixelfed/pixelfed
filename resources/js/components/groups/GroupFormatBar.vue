@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, useId } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import type { IconName } from '@/utils/ionicons'
 import { applyFormat, MARKDOWN_HELP, type MarkdownFormat } from '@/utils/markdown'
 
@@ -54,6 +55,13 @@ const tool =
         <AppIcon v-if="button.icon" :name="button.icon" :size="18" />
         <span v-else aria-hidden="true" :class="button.glyphClass">{{ button.glyph }}</span>
       </button>
+      <EmojiButton
+        :field="textarea"
+        :size="19"
+        button-class="h-[34px] min-w-9 rounded-[10px] px-2 focus-visible:outline-2 focus-visible:outline-ink"
+        active-class="bg-screen text-ink"
+        idle-class="text-ink hover:bg-screen"
+      />
       <button
         type="button"
         :class="[tool, 'ml-auto', help ? 'bg-screen' : '']"

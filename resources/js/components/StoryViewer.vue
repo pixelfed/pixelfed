@@ -4,6 +4,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
@@ -38,6 +39,8 @@ const attempt = ref(0)
 const progress = ref(0)
 const paused = ref(false)
 const typing = ref(false)
+const emojiOpen = ref(false)
+const replyInput = ref<HTMLInputElement | null>(null)
 const text = ref('')
 const sent = ref<string | null>(null)
 const replyError = ref('')
@@ -56,7 +59,8 @@ const ready = computed(() => !!item.value && readyFor.value === item.value.id)
 const failed = computed(() => !!item.value && failedFor.value === item.value.id)
 const loading = computed(() => !failed.value && (!ready.value || buffering.value))
 const halted = computed(
-  () => paused.value || typing.value || reply.isPending.value || sheet.value !== null || postTip.value,
+  () =>
+    paused.value || typing.value || emojiOpen.value || reply.isPending.value || sheet.value !== null || postTip.value,
 )
 const post = computed(() => item.value?.post ?? null)
 const postRoute = computed(() =>
@@ -758,6 +762,7 @@ const arrow =
           </p>
           <form :aria-label="`Reply to ${node.username}`" class="flex items-center gap-1" @submit.prevent="submit">
             <input
+              ref="replyInput"
               v-model="text"
               type="text"
               :placeholder="sent ? 'Reply sent' : `Reply to ${node.username}`"
@@ -768,6 +773,16 @@ const arrow =
               @focus="typing = true"
               @blur="typing = false"
               @input="replyError = ''"
+            />
+            <EmojiButton
+              :field="replyInput"
+              quick
+              :size="24"
+              button-class="size-touch rounded-full"
+              idle-class="text-white hover:bg-white/15"
+              active-class="bg-white/20 text-white"
+              @open="emojiOpen = true"
+              @close="emojiOpen = false"
             />
             <button
               type="submit"

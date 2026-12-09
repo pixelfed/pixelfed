@@ -5,6 +5,7 @@ export interface CustomEmoji {
   url: string
   static_url?: string
   visible_in_picker?: boolean
+  category?: string | null
 }
 
 export interface Account {

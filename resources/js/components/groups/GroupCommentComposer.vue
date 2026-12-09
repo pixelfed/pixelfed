@@ -4,6 +4,7 @@ import { fetchGroupMentions } from '@/api/groups'
 import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
+import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCreateGroupComment, useGroupsConfig } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
@@ -44,6 +45,7 @@ const create = useCreateGroupComment(
 const uid = `group-composer-${Math.random().toString(36).slice(2, 8)}`
 const form = ref<HTMLFormElement | null>(null)
 const field = ref<HTMLTextAreaElement | null>(null)
+const emojiOpen = ref(false)
 const picker = ref<HTMLInputElement | null>(null)
 const text = ref('')
 const spoiler = ref<string | null>(null)
@@ -66,7 +68,7 @@ const maxAlt = computed(() => limits.value?.alt ?? 2000)
 const length = computed(() => [...text.value].length)
 const remaining = computed(() => maxLength.value - length.value)
 const active = computed(
-  () => focused.value || !!text.value || !!file.value || spoiler.value !== null || !!props.replyTo,
+  () => focused.value || emojiOpen.value || !!text.value || !!file.value || spoiler.value !== null || !!props.replyTo,
 )
 const canSend = computed(
   () =>
@@ -343,6 +345,14 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           >
             <AppIcon name="warning-outline" :size="19" />
           </button>
+          <EmojiButton
+            :field="field"
+            quick
+            :size="19"
+            idle-class="text-mute hover:bg-hover hover:text-ink"
+            @open="emojiOpen = true"
+            @close="emojiOpen = false"
+          />
           <span class="flex-1" />
           <span
             class="mr-2 text-caption tabular-nums"

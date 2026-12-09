@@ -52,6 +52,7 @@ use App\Http\Controllers\Api\V1Dot2\CollectionsController;
 use App\Http\Controllers\Api\V1Dot2\CountsController;
 use App\Http\Controllers\Api\V1Dot2\DirectChatController as DirectChatV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\DiscoverController as DiscoverV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\EmojiPreferencesController;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupAdminController as GroupAdminV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupCommentsController as GroupCommentsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupInvitesController as GroupInvitesV1Dot2Controller;
@@ -465,6 +466,8 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('counts', [CountsController::class, 'index'])->middleware($middleware);
         Route::post('notifications/read', [CountsController::class, 'read'])->middleware($middleware);
         Route::get('search', [SearchV1Dot2Controller::class, 'index'])->middleware($middleware);
+        Route::get('emoji/preferences', [EmojiPreferencesController::class, 'show'])->middleware($middleware);
+        Route::patch('emoji/preferences', [EmojiPreferencesController::class, 'update'])->middleware($middleware)->middleware('throttle:60,1');
 
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('accounts/popular', [ApiV1Controller::class, 'discoverAccountsPopularV2'])->middleware($middleware);
