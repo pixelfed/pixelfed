@@ -6,6 +6,7 @@
 @theme {
   --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Inter Tight Variable", "Inter Tight", "Inter Variable", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 
   --color-bg: #ffffff;
   --color-surface: #ffffff;
