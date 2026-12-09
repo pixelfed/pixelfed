@@ -104,6 +104,8 @@ class SettingsController extends AdminApiController
             'media.optimize_video' => 'sometimes|boolean',
             'media.post_embeds' => 'sometimes|boolean',
             'media.profile_embeds' => 'sometimes|boolean',
+            'media.gifs' => 'sometimes|boolean',
+            'media.klipy_key' => 'sometimes|nullable|string|max:200',
 
             'federation' => 'sometimes|array',
             'federation.activitypub' => 'sometimes|boolean',
@@ -380,7 +382,15 @@ class SettingsController extends AdminApiController
             'optimize_video' => ['pixelfed.optimize_video', 'bool'],
             'post_embeds' => ['instance.embed.post', 'bool'],
             'profile_embeds' => ['instance.embed.profile', 'bool'],
+            'gifs' => ['klipy.enabled', 'bool'],
         ]);
+
+        $key = trim((string) ($media['klipy_key'] ?? ''));
+
+        if ($key !== '' && ! str_contains($key, '*')) {
+            abort_unless(preg_match('/^[^\s\/?#]{8,200}$/', $key) === 1, 422, 'That does not look like a KLIPY API key.');
+            $puts['klipy.api_key'] = $key;
+        }
 
         if (isset($media['media_types'])) {
             $types = array_values(array_intersect(self::MEDIA_TYPES, $media['media_types']));
@@ -592,6 +602,8 @@ class SettingsController extends AdminApiController
                 'optimize_video' => (bool) config_cache('pixelfed.optimize_video'),
                 'post_embeds' => (bool) config_cache('instance.embed.post'),
                 'profile_embeds' => (bool) config_cache('instance.embed.profile'),
+                'gifs' => (bool) config_cache('klipy.enabled'),
+                'klipy_key' => $this->mask(config_cache('klipy.api_key')),
             ],
             'federation' => [
                 'activitypub' => (bool) config_cache('federation.activitypub.enabled'),

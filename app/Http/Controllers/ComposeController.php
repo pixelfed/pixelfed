@@ -14,6 +14,7 @@ use App\Models\Status;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
+use App\Services\Klipy\KlipyMedia;
 use App\Services\Media\CameraDetails;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
@@ -570,6 +571,7 @@ class ComposeController extends Controller
             if ($m->profile_id !== $profile->id || $m->status_id || DirectMessageService::isMessageMedia($m->id)) {
                 abort(403, 'Invalid media id');
             }
+            abort_if($m->provider !== null, 422, KlipyMedia::REPLIES_ONLY);
             $m->filter_class = isset($media['filter_class']) && in_array($media['filter_class'], Filter::classes()) ? $media['filter_class'] : null;
             $m->license = $license;
             $m->caption = isset($media['alt']) ? strip_tags($media['alt']) : null;

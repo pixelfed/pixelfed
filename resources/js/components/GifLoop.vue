@@ -10,6 +10,7 @@ const props = withDefaults(
     position?: string
     chip?: boolean
     chipClass?: string
+    fallback?: string | null
   }>(),
   {
     hovered: false,
@@ -17,6 +18,7 @@ const props = withDefaults(
     position: undefined,
     chip: true,
     chipClass: 'top-2.5 right-2.5',
+    fallback: null,
   },
 )
 
@@ -29,6 +31,7 @@ const requested = ref(false)
 const playing = ref(false)
 const shown = ref(false)
 const progress = ref(0)
+const broken = ref(false)
 
 let observer: IntersectionObserver | null = null
 let frame = 0
@@ -60,10 +63,18 @@ function onError() {
   onStopped()
   requested.value = false
   shown.value = false
+  broken.value = !!props.fallback
 }
 
+watch(
+  () => props.src,
+  () => {
+    broken.value = false
+  },
+)
+
 watch(wanted, async (now) => {
-  if (now) {
+  if (now && !broken.value) {
     requested.value = true
     await nextTick()
   }
@@ -100,8 +111,18 @@ onBeforeUnmount(() => {
 
 <template>
   <span ref="root" data-gif-loop aria-hidden="true" class="pointer-events-none absolute inset-0">
+    <img
+      v-if="broken && fallback"
+      :src="fallback"
+      alt=""
+      data-gif-fallback
+      referrerpolicy="no-referrer"
+      class="absolute inset-0 size-full"
+      :class="fit === 'cover' ? 'object-cover' : 'object-contain'"
+      :style="position ? { objectPosition: position } : undefined"
+    />
     <video
-      v-if="requested"
+      v-else-if="requested"
       ref="video"
       :src="src"
       muted

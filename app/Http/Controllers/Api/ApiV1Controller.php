@@ -56,6 +56,7 @@ use App\Services\DiscoverService;
 use App\Services\FollowerService;
 use App\Services\HomeTimelineService;
 use App\Services\InstanceService;
+use App\Services\Klipy\KlipyMedia;
 use App\Services\LikeService;
 use App\Services\MarkerService;
 use App\Services\Media\CameraDetails;
@@ -4209,6 +4210,8 @@ class ApiV1Controller extends Controller
 
         $ids = $request->input('media_ids');
         $in_reply_to_id = $request->input('in_reply_to_id');
+
+        abort_if($ids && ! $in_reply_to_id && Media::query()->whereIn('id', (array) $ids)->whereNotNull('provider')->exists(), 422, KlipyMedia::REPLIES_ONLY);
 
         $user = $request->user();
 

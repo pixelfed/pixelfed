@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Stories;
 
+use App\Exceptions\DirectMessageException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\StoryView as StoryViewResource;
 use App\Jobs\StoryPipeline\StoryDelete;
@@ -10,12 +11,14 @@ use App\Jobs\StoryPipeline\StoryReplyDeliver;
 use App\Jobs\StoryPipeline\StoryViewDeliver;
 use App\Models\DmMessage;
 use App\Models\Follower;
+use App\Models\Media;
 use App\Models\Status;
 use App\Models\Story;
 use App\Models\StoryShare;
 use App\Models\StoryView;
 use App\Services\AccountService;
 use App\Services\DirectMessageService;
+use App\Services\Klipy\KlipyMedia;
 use App\Services\MediaPathService;
 use App\Services\StoryIndexService;
 use App\Services\StoryService;
@@ -25,6 +28,7 @@ use App\Services\UserRoleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -785,13 +789,15 @@ class StoryApiV1Controller extends Controller
     {
         abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
         $this->validate($request, [
-            'text' => 'required|string|max:'.(int) config('dm.max_message_length'),
+            'text' => 'required_without:media_id|nullable|string|max:'.(int) config('dm.max_message_length'),
+            'media_id' => 'sometimes|nullable|integer|min:1',
         ]);
 
-        $text = trim(strip_tags($request->input('text')));
-        abort_if($text === '', 422, 'Write a reply first.');
+        $text = trim(strip_tags((string) $request->input('text', '')));
+        $media = $request->filled('media_id') ? $this->replyMedia($request) : null;
+        abort_if($text === '' && $media === null, 422, 'Write a reply first.');
 
-        $message = $this->sendReply($request, $id, $text);
+        $message = $this->sendReply($request, $id, $text, $media);
 
         return response()->json([
             'id' => (string) $message->id,
@@ -799,7 +805,26 @@ class StoryApiV1Controller extends Controller
         ]);
     }
 
-    protected function sendReply(Request $request, $storyId, string $text): DmMessage
+    /**
+     * @return Collection<int, Media>
+     */
+    protected function replyMedia(Request $request): Collection
+    {
+        try {
+            $media = app(DirectMessageService::class)->attachableMedia($request->user(), [(int) $request->input('media_id')]);
+        } catch (DirectMessageException $e) {
+            abort(422, $e->getMessage());
+        }
+
+        abort_unless($media->every(fn (Media $item) => KlipyMedia::is($item)), 422, 'Only GIFs can be sent as a story reply.');
+
+        return $media;
+    }
+
+    /**
+     * @param  Collection<int, Media>|null  $media
+     */
+    protected function sendReply(Request $request, $storyId, string $text, ?Collection $media = null): DmMessage
     {
         $user = $request->user();
         $pid = $user->profile_id;
@@ -845,7 +870,9 @@ class StoryApiV1Controller extends Controller
                 'story_expires_at' => $story->expires_at?->toAtomString(),
                 'caption' => $text,
             ],
-            $status->id
+            $status->id,
+            null,
+            $media
         );
 
         if (! $story->local) {

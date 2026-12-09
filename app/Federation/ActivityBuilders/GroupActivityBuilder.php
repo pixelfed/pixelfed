@@ -13,6 +13,7 @@ use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupDialectService;
 use App\Services\Groups\GroupGifService;
 use App\Services\Groups\GroupRichTextService;
+use App\Services\Klipy\KlipyMedia;
 use Illuminate\Support\Str;
 
 class GroupActivityBuilder
@@ -618,7 +619,8 @@ class GroupActivityBuilder
 
         foreach ($media as $item) {
             $gif = GroupGifService::details($item);
-            $url = $gif !== null ? (string) $gif['shared_url'] : (string) $item->url();
+            $klipy = KlipyMedia::is($item) ? KlipyMedia::image($item) : null;
+            $url = $klipy !== null ? $klipy['url'] : ($gif !== null ? (string) $gif['shared_url'] : (string) $item->url());
 
             if ($url === '') {
                 continue;
@@ -627,7 +629,7 @@ class GroupActivityBuilder
             $image = [
                 'type' => 'Image',
                 'url' => str_starts_with($url, 'http') ? $url : url($url),
-                'mediaType' => $gif !== null ? $gif['shared_mime'] : ($item->mime ?: 'image/jpeg'),
+                'mediaType' => $klipy !== null ? $klipy['mime'] : ($gif !== null ? $gif['shared_mime'] : ($item->mime ?: 'image/jpeg')),
             ];
 
             if ($item->cw_summary) {

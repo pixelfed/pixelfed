@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
 import GifPlayer from '@/components/GifPlayer.vue'
+import KlipyMark from '@/components/KlipyMark.vue'
 import { useCameraView } from '@/composables/useCameraView'
 import { mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer } from '@/composables/useMediaViewer'
@@ -14,6 +15,7 @@ import { cropSrc, cropStyle } from '@/lib/focus'
 import { transition } from '@/lib/viewTransition'
 import { hasCamera } from '@/utils/camera'
 import { timeAgo } from '@/utils/format'
+import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
 import { isGif, isVideo } from '@/utils/media'
 
 const MAX_SCALE = 4
@@ -488,11 +490,20 @@ const arrow =
             :alt="description"
             :data-hero="`media:${current.id}`"
             draggable="false"
+            :referrerpolicy="isKlipy(current) ? 'no-referrer' : undefined"
             class="shrink-0 object-contain will-change-transform"
             :class="fitted ? 'max-w-none' : 'max-h-full max-w-full'"
             :style="imageStyle"
             @load="onImageLoad"
+            @error="fallBack($event, klipyFallback(current))"
           />
+          <span
+            v-if="current && !currentGif && isKlipy(current)"
+            class="pointer-events-none absolute top-3 left-3 flex"
+            data-viewer-klipy
+          >
+            <KlipyMark :placed="false" />
+          </span>
 
           <template v-if="count > 1 && !zoomed">
             <button

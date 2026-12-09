@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import type { Visibility } from '@/api/compose'
+import { attachKlipy, type KlipyItem } from '@/api/klipy'
 import { updateMediaDescription, uploadMedia } from '@/api/media'
 import type { CommentThreads } from '@/composables/useCommentThreads'
 import { useSession } from '@/composables/useSession'
@@ -12,13 +13,17 @@ import type { MediaAttachment, Status } from '@/types/pixelfed'
 const ORDER: Visibility[] = ['public', 'unlisted', 'private']
 
 export interface ReplyAttachment {
-  file: File
+  key: number
+  file: File | null
+  gif: KlipyItem | null
   preview: string
   media: MediaAttachment | null
   progress: number
   failed: boolean
   alt: string
 }
+
+let attachmentKey = 0
 
 function narrowest(a: Visibility, b: Visibility): Visibility {
   return ORDER.indexOf(a) >= ORDER.indexOf(b) ? a : b
@@ -84,36 +89,62 @@ export function useReplyForm(
   }
 
   function removeAttachment() {
-    if (attachment.value) {
+    if (attachment.value?.file) {
       URL.revokeObjectURL(attachment.value.preview)
     }
     attachment.value = null
     uploadError.value = ''
   }
 
+  function patchAttachment(key: number, patch: Partial<ReplyAttachment>) {
+    if (attachment.value?.key === key) {
+      attachment.value = { ...attachment.value, ...patch }
+    }
+  }
+
   async function attach(file: File) {
     removeAttachment()
-    const current: ReplyAttachment = {
+    const key = ++attachmentKey
+    attachment.value = {
+      key,
       file,
+      gif: null,
       preview: URL.createObjectURL(file),
       media: null,
       progress: 0,
       failed: false,
       alt: '',
     }
-    attachment.value = current
     try {
-      const media = await uploadMedia(file, (fraction) => {
-        if (attachment.value?.file === file) {
-          attachment.value = { ...attachment.value, progress: fraction }
-        }
-      })
-      if (attachment.value?.file === file) {
-        attachment.value = { ...attachment.value, media, progress: 1 }
-      }
+      const media = await uploadMedia(file, (fraction) => patchAttachment(key, { progress: fraction }))
+      patchAttachment(key, { media, progress: 1 })
     } catch (failure) {
-      if (attachment.value?.file === file) {
-        attachment.value = { ...attachment.value, failed: true }
+      if (attachment.value?.key === key) {
+        patchAttachment(key, { failed: true })
+        uploadError.value = getErrorMessage(failure)
+      }
+    }
+  }
+
+  async function attachGif(gif: KlipyItem) {
+    removeAttachment()
+    const key = ++attachmentKey
+    attachment.value = {
+      key,
+      file: null,
+      gif,
+      preview: gif.preview.url,
+      media: null,
+      progress: 0,
+      failed: false,
+      alt: gif.title,
+    }
+    try {
+      const media = await attachKlipy(gif)
+      patchAttachment(key, { media, progress: 1 })
+    } catch (failure) {
+      if (attachment.value?.key === key) {
+        patchAttachment(key, { failed: true })
         uploadError.value = getErrorMessage(failure)
       }
     }
@@ -195,6 +226,7 @@ export function useReplyForm(
     submit,
     toggleWarning,
     attach,
+    attachGif,
     removeAttachment,
     setAlt,
   }

@@ -16,8 +16,11 @@ export function markStorySeen(id: string): Promise<unknown> {
   return postJson('/api/v1.1/stories/seen', { id })
 }
 
-export function replyToStory(id: string, text: string): Promise<StoryReplyResult> {
-  return postJson<StoryReplyResult>(`/api/v1.2/stories/${encodeURIComponent(id)}/reply`, { text })
+export function replyToStory(id: string, text: string, mediaId?: string): Promise<StoryReplyResult> {
+  return postJson<StoryReplyResult>(`/api/v1.2/stories/${encodeURIComponent(id)}/reply`, {
+    text,
+    ...(mediaId ? { media_id: mediaId } : {}),
+  })
 }
 
 export function publishStory(body: FormData): Promise<unknown> {

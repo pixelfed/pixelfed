@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import KlipyMark from '@/components/KlipyMark.vue'
 import { useGifPlayback } from '@/composables/useGifPlayback'
 import type { MediaAttachment } from '@/types/pixelfed'
+import { isKlipy, klipyFallback } from '@/utils/klipy'
 
 const props = withDefaults(
   defineProps<{
@@ -48,6 +50,7 @@ const requested = ref(false)
 const playing = ref(false)
 const shown = ref(false)
 const progress = ref(0)
+const broken = ref(false)
 
 let observer: IntersectionObserver | null = null
 let frame = 0
@@ -61,10 +64,13 @@ const wanted = computed(
     inView.value &&
     (tapped.value || hovering.value || (autoWanted.value && mostly.value)),
 )
-const showPlay = computed(() => !wanted.value && !autoWanted.value)
+const showPlay = computed(() => !broken.value && !wanted.value && !autoWanted.value)
 const loading = computed(() => wanted.value && !playing.value)
 const objectClass = computed(() => (props.fit === 'cover' ? 'object-cover' : 'object-contain'))
 const tabindex = computed(() => (props.focusable ? 0 : -1))
+const klipy = computed(() => isKlipy(props.media))
+const fallback = computed(() => klipyFallback(props.media))
+const referrer = computed(() => (klipy.value ? 'no-referrer' : undefined))
 
 function start() {
   paused.value = false
@@ -137,6 +143,7 @@ function onError() {
   hovering.value = false
   requested.value = false
   shown.value = false
+  broken.value = !!fallback.value
 }
 
 watch(wanted, async (now) => {
@@ -164,6 +171,7 @@ watch(
     paused.value = false
     requested.value = false
     shown.value = false
+    broken.value = false
     progress.value = 0
   },
 )
@@ -203,13 +211,25 @@ defineExpose({ pause })
       :data-hero="hero"
       loading="lazy"
       decoding="async"
+      :referrerpolicy="referrer"
       class="absolute inset-0 size-full"
       :class="objectClass"
       :style="posterStyle"
       @load="emit('loaded')"
     />
+    <img
+      v-if="broken && fallback"
+      :src="fallback"
+      alt=""
+      aria-hidden="true"
+      data-gif-fallback
+      referrerpolicy="no-referrer"
+      class="pointer-events-none absolute inset-0 size-full"
+      :class="objectClass"
+      :style="posterStyle"
+    />
     <video
-      v-if="requested"
+      v-if="requested && !broken"
       ref="video"
       :src="media.url"
       muted
@@ -254,9 +274,10 @@ defineExpose({ pause })
       </span>
     </button>
     <div class="absolute bottom-2.5 left-2.5 flex gap-1.5">
+      <KlipyMark v-if="klipy" :placed="false" class="self-center" />
       <slot name="chips" />
       <button
-        v-if="!showPlay"
+        v-if="!showPlay && !broken"
         ref="chipButton"
         type="button"
         data-gif-chip

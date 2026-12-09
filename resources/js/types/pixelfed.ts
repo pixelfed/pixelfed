@@ -482,6 +482,7 @@ export interface SiteConfig {
     video: boolean
     starter_kits?: boolean
     remote_starter_kits?: boolean
+    gifs?: boolean
     mobile_apis?: boolean
     import?: {
       instagram?: boolean

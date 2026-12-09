@@ -2,6 +2,7 @@
 
 namespace App\Util\Site;
 
+use App\Services\Klipy\KlipyService;
 use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitService;
 use Illuminate\Support\Facades\Cache;
@@ -9,7 +10,7 @@ use Illuminate\Support\Str;
 
 class Config
 {
-    const CACHE_KEY = 'api:site:configuration:_v0.10';
+    const CACHE_KEY = 'api:site:configuration:_v0.11';
 
     public static function get()
     {
@@ -98,6 +99,7 @@ class Config
                     'groups' => (bool) config_cache('groups.enabled'),
                     'starter_kits' => StarterKitService::enabled(),
                     'remote_starter_kits' => RemoteStarterKitService::enabled(),
+                    'gifs' => KlipyService::enabled(),
                 ],
             ];
         });

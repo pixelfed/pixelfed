@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import GifPlayer from '@/components/GifPlayer.vue'
+import KlipyMark from '@/components/KlipyMark.vue'
 import LinkCard from '@/components/linkcards/LinkCard.vue'
 import LinkCardRow from '@/components/linkcards/LinkCardRow.vue'
 import MessageMenu from '@/components/MessageMenu.vue'
@@ -10,6 +11,7 @@ import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DirectMessage } from '@/types/direct'
 import type { Account } from '@/types/pixelfed'
 import { messageText, storyContext } from '@/utils/direct'
+import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
 import { withoutUrls } from '@/utils/linkCards'
 import { feedAspect, isGif, isVideo } from '@/utils/media'
 
@@ -193,6 +195,36 @@ onBeforeUnmount(() => {
           :style="{ aspectRatio: String(feedAspect(item)) }"
         >
           <GifPlayer :media="item" fit="cover" />
+        </div>
+        <div
+          v-else-if="isKlipy(item)"
+          class="relative w-60 max-w-full overflow-hidden rounded-[20px]"
+          :class="isVideo(item) ? 'bg-black' : 'bg-tile'"
+          :style="{ aspectRatio: String(feedAspect(item)) }"
+          data-message-klipy
+        >
+          <video
+            v-if="isVideo(item)"
+            :src="item.url"
+            :poster="item.preview_url"
+            controls
+            playsinline
+            class="block size-full"
+          />
+          <img
+            v-else
+            :src="item.url"
+            :alt="item.description ?? ''"
+            referrerpolicy="no-referrer"
+            class="block size-full object-cover"
+            @error="fallBack($event, klipyFallback(item))"
+          />
+          <span
+            class="pointer-events-none absolute flex"
+            :class="isVideo(item) ? 'top-2.5 left-2.5' : 'bottom-2 left-2.5'"
+          >
+            <KlipyMark :placed="false" />
+          </span>
         </div>
         <video
           v-else-if="isVideo(item)"

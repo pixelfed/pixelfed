@@ -3,6 +3,7 @@
 namespace App\Jobs\MediaPipeline;
 
 use App\Models\Media;
+use App\Services\Klipy\KlipyService;
 use App\Services\Media\RemoteVideoPoster;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -40,7 +41,7 @@ class RemoteVideoPosterPipeline implements ShouldBeUnique, ShouldQueue
     {
         $media = $this->media->fresh();
 
-        if (! $media || ! $media->remote_media || $media->mimeType() !== 'video' || $media->thumbnail_path) {
+        if (! $media || ! $media->remote_media || $media->mimeType() !== 'video' || $media->thumbnail_path || $media->provider !== null || KlipyService::isKlipyUrl($media->remote_url)) {
             return;
         }
 

@@ -894,6 +894,37 @@ onBeforeUnmount(() => {
               label="Profile embeds"
               hint="Let people embed their profile on other websites"
             />
+            <AdminSwitchRow
+              v-model="form.media.gifs"
+              label="GIFs and stickers"
+              hint="Let people add GIFs from KLIPY to comments, group posts, messages and story replies"
+              data-klipy-admin
+            />
+            <div v-if="form.media.gifs" class="flex flex-col gap-2 pb-3">
+              <FormField label="KLIPY API key" for="st-klipy-key">
+                <input
+                  id="st-klipy-key"
+                  v-model="form.media.klipy_key"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Paste your key"
+                  :class="inputClass"
+                />
+              </FormField>
+              <span class="text-small text-mute">
+                <template v-if="!form.media.klipy_key">GIFs stay hidden until a key is added.</template>
+                Get a free key at
+                <a
+                  href="https://partner.klipy.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="font-semibold text-ink underline-offset-2 hover:underline"
+                >
+                  partner.klipy.com
+                </a>
+                . The content rating is set on the key. Ads from KLIPY are never shown.
+              </span>
+            </div>
           </div>
         </section>
 

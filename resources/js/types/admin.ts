@@ -1477,6 +1477,8 @@ export interface SettingsMedia {
   optimize_video: boolean
   post_embeds: boolean
   profile_embeds: boolean
+  gifs: boolean
+  klipy_key: string
 }
 
 export interface SettingsFederation {

@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import type { KlipyItem } from '@/api/klipy'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
+import KlipyMark from '@/components/KlipyMark.vue'
+import KlipyPicker from '@/components/KlipyPicker.vue'
 import { useCreateGroupPost } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -39,6 +42,9 @@ const text = ref('')
 const title = ref('')
 const titleOpen = ref(false)
 const drafts = ref<Draft[]>([])
+const gif = ref<KlipyItem | null>(null)
+const gifAlt = ref('')
+const gifOpen = ref(false)
 const editingAlt = ref<number | null>(null)
 const failure = ref('')
 const notice = ref('')
@@ -53,13 +59,14 @@ const length = computed(() => [...text.value].length)
 const tooLong = computed(() => length.value > limits.value.captionLength)
 const titles = computed(() => groupTakesTitles(props.group))
 const titleText = computed(() => (titles.value && titleOpen.value ? title.value.trim() : ''))
+const gifs = computed(() => !!config.value?.features?.gifs)
 const optimizing = computed(() => drafts.value.some((draft) => draft.optimizing))
 const canPost = computed(
   () =>
     !create.isPending.value &&
     !optimizing.value &&
     !tooLong.value &&
-    (text.value.trim().length > 0 || drafts.value.length > 0 || titleText.value.length > 0),
+    (text.value.trim().length > 0 || drafts.value.length > 0 || !!gif.value || titleText.value.length > 0),
 )
 const editing = computed(() => drafts.value.find((draft) => draft.key === editingAlt.value) ?? null)
 
@@ -90,6 +97,23 @@ function removeTitle() {
 
 function pickPhotos() {
   fileInput.value?.click()
+}
+
+function onGif(item: KlipyItem) {
+  gifOpen.value = false
+  failure.value = ''
+  gif.value = item
+  gifAlt.value = item.title
+  editingAlt.value = null
+  expand()
+}
+
+function removeGif() {
+  gif.value = null
+  gifAlt.value = ''
+  if (editingAlt.value === -1) {
+    editingAlt.value = null
+  }
 }
 
 async function insertTopic() {
@@ -125,6 +149,11 @@ function onPaste(event: ClipboardEvent) {
 function addFiles(files: File[]) {
   failure.value = ''
   notice.value = ''
+
+  if (gif.value && files.length > 0) {
+    failure.value = 'Remove the GIF to add photos.'
+    return
+  }
 
   for (const file of files) {
     if (drafts.value.length >= MAX_MEDIA) {
@@ -196,6 +225,8 @@ function reset() {
   fitting.forEach((controller) => controller.abort())
   drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview))
   drafts.value = []
+  gif.value = null
+  gifAlt.value = ''
   text.value = ''
   title.value = ''
   titleOpen.value = false
@@ -214,8 +245,9 @@ function submit() {
     {
       content: text.value.trim(),
       title: titleText.value,
-      media: drafts.value.map((draft) => draft.file),
-      alt: drafts.value.map((draft) => draft.alt.trim()),
+      media: gif.value ? [] : drafts.value.map((draft) => draft.file),
+      alt: gif.value ? [gifAlt.value.trim()] : drafts.value.map((draft) => draft.alt.trim()),
+      gif: gif.value,
     },
     {
       onSuccess: reset,
@@ -231,7 +263,7 @@ onBeforeUnmount(() => {
   drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview))
 })
 
-const roundShape = 'flex size-touch shrink-0 items-center justify-center rounded-full'
+const roundShape = 'flex size-touch shrink-0 items-center justify-center rounded-full disabled:opacity-40'
 const roundButton = `${roundShape} bg-surface text-ink hover:bg-screen dark:bg-screen`
 const roundPressed = `${roundShape} bg-ink text-bg`
 </script>
@@ -256,6 +288,17 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       </button>
       <button type="button" :class="roundButton" aria-label="Add photos" @click="pickPhotos">
         <AppIcon name="image-outline" :size="20" />
+      </button>
+      <button
+        v-if="gifs"
+        type="button"
+        :class="roundButton"
+        aria-label="Add a GIF"
+        aria-haspopup="dialog"
+        data-gif-button
+        @click="gifOpen = true"
+      >
+        <AppIcon name="gif-outline" :size="22" />
       </button>
       <button v-if="titles" type="button" :class="roundButton" aria-label="Add a title" @click="addTitle">
         <AppIcon name="text-outline" :size="20" />
@@ -348,6 +391,51 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         </li>
       </ul>
 
+      <div v-if="gif" class="flex flex-col gap-2 pl-[50px]">
+        <div
+          class="relative w-[180px] overflow-hidden rounded-xl bg-screen"
+          :style="{ aspectRatio: `${gif.preview.width || 1} / ${gif.preview.height || 1}` }"
+          data-group-gif
+        >
+          <img
+            :src="gif.preview.url"
+            :alt="gifAlt"
+            referrerpolicy="no-referrer"
+            class="size-full"
+            :class="gif.type === 'stickers' ? 'object-contain p-2' : 'object-cover'"
+          />
+          <KlipyMark />
+          <button
+            type="button"
+            class="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white"
+            aria-label="Remove GIF"
+            @click="removeGif"
+          >
+            <AppIcon name="close" :size="16" />
+          </button>
+          <button
+            type="button"
+            class="absolute right-1.5 bottom-1.5 rounded-md px-1.5 py-0.5 text-micro font-bold"
+            :class="gifAlt ? 'bg-white text-black' : 'bg-black/60 text-white'"
+            :aria-pressed="editingAlt === -1"
+            aria-label="Describe the GIF"
+            @click="editingAlt = editingAlt === -1 ? null : -1"
+          >
+            ALT
+          </button>
+        </div>
+        <label v-if="editingAlt === -1" class="flex flex-col gap-1.5">
+          <span class="text-small font-semibold text-mute">Describe this GIF</span>
+          <input
+            v-model="gifAlt"
+            type="text"
+            :maxlength="limits.altTextLength"
+            placeholder="What happens in the GIF?"
+            class="h-11 w-full rounded-xl border border-edge bg-bg px-3.5 text-[15px] outline-none placeholder:text-mute focus-visible:border-ink"
+          />
+        </label>
+      </div>
+
       <label v-if="editing" class="flex flex-col gap-1.5 pl-[50px]">
         <span class="text-small font-semibold text-mute">Describe this photo</span>
         <input
@@ -370,10 +458,22 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           type="button"
           :class="roundButton"
           aria-label="Add photos"
-          :disabled="drafts.length >= MAX_MEDIA"
+          :disabled="drafts.length >= MAX_MEDIA || !!gif"
           @click="pickPhotos"
         >
           <AppIcon name="image-outline" :size="20" />
+        </button>
+        <button
+          v-if="gifs"
+          type="button"
+          :class="gif ? roundPressed : roundButton"
+          aria-label="Add a GIF"
+          aria-haspopup="dialog"
+          :disabled="drafts.length > 0"
+          data-gif-button
+          @click="gifOpen = true"
+        >
+          <AppIcon name="gif-outline" :size="22" />
         </button>
         <button
           v-if="titles"
@@ -400,5 +500,6 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         </button>
       </div>
     </form>
+    <KlipyPicker v-if="gifOpen" @pick="onGif" @close="gifOpen = false" />
   </div>
 </template>

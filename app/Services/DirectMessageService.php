@@ -587,7 +587,10 @@ class DirectMessageService
      * viewer and the story author. Their federation is handled by the story
      * pipeline, which uses $statusId as the ActivityPub object.
      */
-    public function storeStoryMessage(Profile $sender, Profile $storyAuthor, string $type, ?string $text, array $meta, ?int $statusId = null, ?string $objectUri = null): DmMessage
+    /**
+     * @param  Collection<int, Media>|null  $media
+     */
+    public function storeStoryMessage(Profile $sender, Profile $storyAuthor, string $type, ?string $text, array $meta, ?int $statusId = null, ?string $objectUri = null, ?Collection $media = null): DmMessage
     {
         $conversation = $this->findOrCreateDm($sender, $storyAuthor);
 
@@ -603,6 +606,7 @@ class DirectMessageService
             'meta' => $meta,
             'status_id' => $statusId,
             'ap_object_uri' => $objectUri,
+            'media' => $media ?? collect(),
             'notify' => $storyAuthor->domain === null,
             'notification_action' => $type,
         ]);

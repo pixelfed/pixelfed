@@ -16,7 +16,7 @@ class MediaTransformer extends Fractal\TransformerAbstract
             'id' => (string) $media->id,
             'type' => strtolower($media->mediaType()),
             'url' => $media->url(),
-            'remote_url' => null,
+            'remote_url' => $media->provider ? $media->remote_url : null,
             'preview_url' => $media->thumbnailUrl(),
             'optimized_url' => $media->optimized_url,
             'text_url' => null,

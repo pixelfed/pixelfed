@@ -7,6 +7,7 @@ use App\Jobs\MediaPipeline\MediaDeletePipeline;
 use App\Jobs\StatusPipeline\NewStatusPipeline;
 use App\Models\Media;
 use App\Models\Status;
+use App\Services\Klipy\KlipyService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\File;
 use Illuminate\Support\Facades\Cache;
@@ -146,7 +147,7 @@ class MediaStorageService
     {
         $url = $media->remote_url;
 
-        if (! Helpers::validateUrl($url)) {
+        if ($media->provider !== null || KlipyService::isKlipyUrl($url) || ! Helpers::validateUrl($url)) {
             return;
         }
 

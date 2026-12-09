@@ -228,6 +228,10 @@ export function createGroupPost(id: string, input: GroupPostInput): Promise<Grou
     body.append('media[]', file)
     body.append('alt[]', input.alt[index] ?? '')
   })
+  if (input.gif) {
+    body.set('klipy', JSON.stringify(input.gif))
+    body.append('alt[]', input.alt[0] ?? '')
+  }
   return postJson<GroupPost>(`${BASE}/${id}/posts`, body)
 }
 
@@ -303,8 +307,12 @@ export function createGroupComment(id: string, postId: string, input: GroupComme
   if (input.spoilerText) {
     body.set('spoiler_text', input.spoilerText)
   }
-  if (input.media) {
-    body.set('media', input.media)
+  if (input.media || input.gif) {
+    if (input.media) {
+      body.set('media', input.media)
+    } else if (input.gif) {
+      body.set('klipy', JSON.stringify(input.gif))
+    }
     if (input.alt) {
       body.set('alt', input.alt)
     }

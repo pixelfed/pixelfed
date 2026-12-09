@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import GifPlayer from '@/components/GifPlayer.vue'
+import KlipyMark from '@/components/KlipyMark.vue'
 import { useCameraView } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { hasAspect, measureMedia, mediaAspect } from '@/composables/useMediaAspect'
@@ -14,6 +15,7 @@ import { cropStyle } from '@/lib/focus'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { cameraLine, cameraSubtitle, cameraTitle, hasCamera } from '@/utils/camera'
+import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
 import { frameAspect, isGif, isVideo } from '@/utils/media'
 
 const props = withDefaults(
@@ -254,7 +256,10 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
           preload="metadata"
           class="absolute inset-0 size-full object-contain"
         />
-        <template v-else>
+        <span v-if="isVideo(item) && !isGif(item) && isKlipy(item)" class="absolute top-2.5 left-2.5 flex">
+          <KlipyMark :placed="false" />
+        </span>
+        <template v-else-if="!isVideo(item)">
           <img
             v-if="placeholder(item) && !loaded[item.id]"
             :src="placeholder(item) ?? undefined"
@@ -270,10 +275,12 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             :data-hero="heroKey(item, position)"
             loading="lazy"
             decoding="async"
+            :referrerpolicy="isKlipy(item) ? 'no-referrer' : undefined"
             class="absolute inset-0 size-full"
             :class="objectClass"
             :style="mode === 'crop' ? cropStyle(item) : undefined"
             @load="markLoaded(item)"
+            @error="fallBack($event, klipyFallback(item))"
           />
           <button
             type="button"
@@ -305,7 +312,11 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
           >
             <CameraDetailsCard :camera="item.camera ?? {}" />
           </div>
-          <div v-if="altText(item) || cameraOf(item)" class="absolute bottom-2.5 left-2.5 flex gap-1.5">
+          <div
+            v-if="altText(item) || cameraOf(item) || isKlipy(item)"
+            class="absolute bottom-2.5 left-2.5 flex gap-1.5"
+          >
+            <KlipyMark v-if="isKlipy(item)" :placed="false" class="self-center" />
             <button
               v-if="altText(item)"
               type="button"

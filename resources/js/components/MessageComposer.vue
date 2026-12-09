@@ -3,9 +3,11 @@ import { useQuery } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { fetchLinkPreview } from '@/api/direct'
 import { keys } from '@/api/keys'
+import { attachKlipy, type KlipyItem } from '@/api/klipy'
 import { uploadMedia } from '@/api/media'
 import AppIcon from '@/components/AppIcon.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
+import KlipyPicker from '@/components/KlipyPicker.vue'
 import LinkCardRow from '@/components/linkcards/LinkCardRow.vue'
 import { useDebounced } from '@/composables/useDebounced'
 import { useSendMessage } from '@/composables/useDirect'
@@ -34,10 +36,13 @@ const notice = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
 const messageInput = ref<HTMLInputElement | null>(null)
 const pending = ref<{ file: File; preview: string } | null>(null)
+const gifOpen = ref(false)
+const sendingGif = ref(false)
 let fitting: AbortController | null = null
 
 const send = useSendMessage(() => props.conversationId)
-const { limits } = useSiteConfig()
+const { config, limits } = useSiteConfig()
+const gifs = computed(() => !!config.value?.features?.gifs)
 
 const busy = computed(() => uploading.value || optimizing.value || send.isPending.value)
 const firstUrl = computed(() => findUrls(text.value, 1)[0] ?? '')
@@ -170,6 +175,27 @@ function submit() {
   )
 }
 
+async function onGif(item: KlipyItem) {
+  gifOpen.value = false
+  if (busy.value) {
+    return
+  }
+  failure.value = ''
+  notice.value = ''
+  uploading.value = true
+  sendingGif.value = true
+  try {
+    const media = await attachKlipy(item)
+    await send.mutateAsync({ media_ids: [media.id] })
+  } catch (error) {
+    failure.value = getErrorMessage(error, 'The GIF did not send.')
+  } finally {
+    uploading.value = false
+    sendingGif.value = false
+    messageInput.value?.focus()
+  }
+}
+
 async function onFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -284,12 +310,32 @@ async function onFile(event: Event) {
       >
         <AppIcon name="image-outline" :size="24" />
       </button>
+      <button
+        v-if="gifs"
+        type="button"
+        aria-label="Send a GIF"
+        aria-haspopup="dialog"
+        data-gif-button
+        class="-ml-1 flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-tile disabled:opacity-40"
+        :disabled="busy"
+        @click="gifOpen = true"
+      >
+        <AppIcon name="gif-outline" :size="26" />
+      </button>
       <input
         ref="messageInput"
         v-model="text"
         type="text"
         :placeholder="
-          optimizing ? 'Optimizing photo' : uploading ? 'Sending photo' : pending ? 'Add a message' : 'Message'
+          optimizing
+            ? 'Optimizing photo'
+            : sendingGif
+              ? 'Sending GIF'
+              : uploading
+                ? 'Sending photo'
+                : pending
+                  ? 'Add a message'
+                  : 'Message'
         "
         aria-label="Message"
         autocomplete="off"
@@ -304,5 +350,6 @@ async function onFile(event: Event) {
         Send
       </button>
     </form>
+    <KlipyPicker v-if="gifOpen" title="Send a GIF" @pick="onGif" @close="gifOpen = false" />
   </div>
 </template>

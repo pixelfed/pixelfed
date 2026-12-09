@@ -63,6 +63,7 @@ use App\Http\Controllers\Api\V1Dot2\Groups\GroupNotificationsController as Group
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupPostsController as GroupPostsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupReportsController as GroupReportsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupsController as GroupsV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\KlipyController;
 use App\Http\Controllers\Api\V1Dot2\LinkedAccountsController;
 use App\Http\Controllers\Api\V1Dot2\MediaCameraController;
 use App\Http\Controllers\Api\V1Dot2\NewsroomController as NewsroomPublicController;
@@ -124,6 +125,7 @@ use App\Http\Controllers\Stories\StoryApiV1Controller;
 use App\Http\Controllers\StoryController;
 use App\Http\Controllers\UserAppSettingsController;
 use App\Http\Middleware\QuotesApi;
+use App\Services\Klipy\KlipyService;
 
 $middleware = ['auth:sanctum,api'];
 
@@ -474,6 +476,12 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('accounts/popular', [ApiV1Controller::class, 'discoverAccountsPopularV2'])->middleware($middleware);
             Route::get('posts/trending/text', [TrendingV1Dot2Controller::class, 'text'])->middleware($middleware);
+        });
+
+        Route::prefix('klipy')->middleware($middleware)->group(function () {
+            Route::get('{type}/trending', [KlipyController::class, 'trending'])->whereIn('type', KlipyService::TYPES)->middleware('throttle:klipy');
+            Route::get('{type}/search', [KlipyController::class, 'search'])->whereIn('type', KlipyService::TYPES)->middleware('throttle:klipy');
+            Route::post('media', [KlipyController::class, 'store'])->middleware('throttle:60,1');
         });
 
         Route::prefix('media')->middleware($middleware)->group(function () {

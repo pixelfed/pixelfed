@@ -5,6 +5,7 @@ namespace App\Services\Groups;
 use App\Jobs\GroupsPipeline\ImageResizePipeline;
 use App\Models\GroupMedia;
 use App\Services\HashidService;
+use App\Services\Klipy\KlipyMedia;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -86,13 +87,15 @@ class GroupMediaService
      */
     public static function entity(GroupMedia $media): array
     {
-        $gifv = GroupGifService::isGifv($media);
+        $klipy = KlipyMedia::is($media);
+        $gifv = GroupGifService::isGifv($media) || KlipyMedia::isGifv($media);
+        $video = $klipy && ! $gifv && str_starts_with((string) $media->mime, 'video/');
 
         return [
             'id' => (string) $media->id,
-            'type' => $gifv ? 'gifv' : 'Document',
+            'type' => $gifv ? 'gifv' : ($video ? 'video' : 'Document'),
             'url' => $media->url(),
-            'preview_url' => $gifv && $media->thumbnail_url ? $media->thumbnail_url : $media->url(),
+            'preview_url' => ($gifv || $klipy) && $media->thumbnail_url ? $media->thumbnail_url : $media->url(),
             'remote_url' => $media->url,
             'description' => $media->cw_summary,
             'blurhash' => $media->blurhash ?? 'U4Rfzst8?bt7ogayj[j[~pfQ9Goe%Mj[WBay',

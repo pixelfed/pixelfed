@@ -24,6 +24,8 @@ use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\Groups\GroupsLikeService;
 use App\Services\GroupService;
+use App\Services\Klipy\KlipyMedia;
+use App\Services\Klipy\KlipyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -130,6 +132,11 @@ class GroupPostsController extends GroupsApiController
         $page = GroupPost::whereGroupId($group->id)
             ->whereType('photo')
             ->when($filtered, fn ($q) => $q->whereNotIn('profile_id', $filtered))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')
+                ->from('group_media')
+                ->whereColumn('group_media.status_id', 'group_posts.id')
+                ->where('group_media.is_comment', 0)
+                ->whereNotNull('group_media.provider'))
             ->orderByDesc('id')
             ->cursorPaginate($this->limit($request, 24));
 
@@ -203,13 +210,16 @@ class GroupPostsController extends GroupsApiController
             'media.*' => 'required|image|mimes:'.self::MIMES.'|max:'.(int) config_cache('pixelfed.max_photo_size'),
             'alt' => 'sometimes|array|max:'.self::MAX_MEDIA,
             'alt.*' => 'nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
+            'klipy' => 'sometimes|nullable',
         ]);
 
         $content = trim((string) $request->input('content', ''));
         $title = $this->title($request->input('title'));
         $files = array_values(array_filter((array) $request->file('media', []), fn ($file) => $file instanceof UploadedFile));
+        $gif = KlipyService::requested($request);
 
-        abort_if($content === '' && $title === null && ! $files, 422, 'Write something or add a photo.');
+        abort_if($content === '' && $title === null && ! $files && ! $gif, 422, 'Write something or add a photo.');
+        abort_if($files && $gif, 422, 'Add photos or a GIF, not both.');
 
         $post = new GroupPost;
         $post->group_id = $group->id;
@@ -217,7 +227,7 @@ class GroupPostsController extends GroupsApiController
         $post->title = $title;
         $post->caption = e($content);
         $post->rendered = GroupRichTextService::rendered($group, $content);
-        $post->type = $files ? 'photo' : 'text';
+        $post->type = $files || $gif ? 'photo' : 'text';
         $post->visibility = 'public';
         $post->save();
 
@@ -225,6 +235,11 @@ class GroupPostsController extends GroupsApiController
 
         foreach ($files as $index => $file) {
             $this->storeMedia($group, $post, $file, $index, $alt[$index] ?? null);
+        }
+
+        if ($gif) {
+            KlipyMedia::createForGroup($group, $post, $gif, is_string($alt[0] ?? null) ? $alt[0] : null);
+            GroupMediaService::del($post->id);
         }
 
         NewPostPipeline::dispatchSync($post);

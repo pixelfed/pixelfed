@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import GifLoop from '@/components/GifLoop.vue'
+import KlipyMark from '@/components/KlipyMark.vue'
 import { measureMedia } from '@/composables/useMediaAspect'
 import { useMediaViewer, type ViewerPost } from '@/composables/useMediaViewer'
 import type { MediaAttachment } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { commentPhotoAspect } from '@/utils/commentPhoto'
+import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
 import { isGif, isVideo, markLoaded } from '@/utils/media'
 
 const props = defineProps<{
@@ -24,6 +27,8 @@ watch(
 const aspect = computed(() => commentPhotoAspect(props.item))
 const cover = computed(() => blurhashUrl(props.item.blurhash, aspect.value))
 const loaded = ref(false)
+const hovered = ref(false)
+const klipy = computed(() => isKlipy(props.item))
 
 function onLoad(event: Event) {
   markLoaded(event)
@@ -40,6 +45,8 @@ function onLoad(event: Event) {
     class="relative block w-full overflow-hidden bg-screen has-[img[data-loaded]]:bg-transparent"
     :style="{ aspectRatio: String(aspect) }"
     @click="viewer.open(status, 0)"
+    @pointerenter="hovered = true"
+    @pointerleave="hovered = false"
   >
     <img
       v-if="cover && !loaded"
@@ -53,11 +60,24 @@ function onLoad(event: Event) {
       :alt="item.description ?? ''"
       loading="lazy"
       decoding="async"
+      :referrerpolicy="klipy ? 'no-referrer' : undefined"
       class="absolute inset-0 size-full object-cover"
       @load="onLoad"
+      @error="fallBack($event, isVideo(item) ? null : klipyFallback(item))"
     />
+    <template v-if="klipy">
+      <GifLoop v-if="isGif(item)" :src="item.url" :hovered="hovered" :chip="false" :fallback="klipyFallback(item)" />
+      <span
+        v-else-if="isVideo(item)"
+        aria-hidden="true"
+        class="pointer-events-none absolute top-1/2 left-1/2 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white"
+      >
+        <AppIcon name="play" :size="20" />
+      </span>
+      <KlipyMark />
+    </template>
     <span
-      v-if="isGif(item)"
+      v-else-if="isGif(item)"
       aria-hidden="true"
       class="pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
     >
@@ -69,7 +89,7 @@ function onLoad(event: Event) {
       </span>
     </span>
     <span
-      v-if="item.description"
+      v-if="item.description && !klipy"
       aria-hidden="true"
       class="absolute bottom-2 left-2 flex h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
     >

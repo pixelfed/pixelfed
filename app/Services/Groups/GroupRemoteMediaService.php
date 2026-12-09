@@ -6,6 +6,7 @@ use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupMedia;
 use App\Models\GroupPost;
+use App\Services\Klipy\KlipyService;
 
 class GroupRemoteMediaService
 {
@@ -38,7 +39,9 @@ class GroupRemoteMediaService
 
             $ids[] = (int) $media->id;
 
-            GroupImageCopyService::queue('photo', (int) $group->id, (int) $media->id);
+            if (! KlipyService::isKlipyUrl($image['url'])) {
+                GroupImageCopyService::queue('photo', (int) $group->id, (int) $media->id);
+            }
         }
 
         $comment ? GroupMediaService::delComment((int) $item->id) : GroupMediaService::del($item->id);

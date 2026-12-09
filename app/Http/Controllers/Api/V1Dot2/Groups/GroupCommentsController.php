@@ -17,6 +17,8 @@ use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\GroupService;
+use App\Services\Klipy\KlipyMedia;
+use App\Services\Klipy\KlipyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -82,14 +84,17 @@ class GroupCommentsController extends GroupsApiController
             'spoiler_text' => 'sometimes|nullable|string|max:'.self::MAX_SPOILER,
             'media' => 'sometimes|image|mimes:'.GroupPostsController::MIMES.'|max:'.(int) config_cache('pixelfed.max_photo_size'),
             'alt' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
+            'klipy' => 'sometimes|nullable',
         ]);
 
         $content = trim((string) $request->input('content', ''));
         $file = $request->file('media');
         $file = $file instanceof UploadedFile ? $file : null;
+        $gif = KlipyService::requested($request);
         $spoiler = trim(strip_tags((string) $request->input('spoiler_text', '')));
 
-        abort_if($content === '' && ! $file, 422, 'Write a comment or add a photo.');
+        abort_if($content === '' && ! $file && ! $gif, 422, 'Write a comment or add a photo.');
+        abort_if($file && $gif, 422, 'Add a photo or a GIF, not both.');
 
         $parent = null;
 
@@ -113,14 +118,15 @@ class GroupCommentsController extends GroupsApiController
         $comment->caption = e($content);
         $comment->rendered = GroupRichTextService::rendered($group, $content);
         $comment->visibility = 'public';
-        $comment->type = $file ? 'photo' : 'text';
+        $comment->type = $file || $gif ? 'photo' : 'text';
         $comment->is_nsfw = (int) ($request->boolean('sensitive') || $spoiler !== '');
         $comment->cw_summary = $spoiler !== '' ? $spoiler : null;
         $comment->local = true;
         $comment->save();
 
-        if ($file) {
-            $media = $this->storeMedia($group, $comment, $file, $request->input('alt'));
+        if ($file || $gif) {
+            $media = $file ? $this->storeMedia($group, $comment, $file, $request->input('alt')) : KlipyMedia::createForGroup($group, $comment, $gif, $request->input('alt'));
+            GroupMediaService::delComment((int) $comment->id);
             $comment->media_ids = (string) json_encode([(string) $media->id]);
             $comment->saveQuietly();
         }

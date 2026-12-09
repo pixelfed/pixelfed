@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import GifLoop from '@/components/GifLoop.vue'
+import KlipyMark from '@/components/KlipyMark.vue'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer, type ViewerPost } from '@/composables/useMediaViewer'
@@ -8,6 +10,7 @@ import { motionReduced } from '@/composables/useMotion'
 import { cropStyle } from '@/lib/focus'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
+import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
 import { isGif, isVideo, markLoaded } from '@/utils/media'
 
 const MIN_ASPECT = 0.5
@@ -33,6 +36,7 @@ const revealed = ref(false)
 const atStart = ref(true)
 const atEnd = ref(true)
 const loaded = ref<Record<string, true>>({})
+const hovered = ref<string | null>(null)
 
 function onLoad(event: Event, item: MediaAttachment) {
   markLoaded(event)
@@ -121,6 +125,8 @@ const arrow =
         class="relative shrink-0 snap-start overflow-hidden rounded-xl bg-tile shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)] last:snap-end has-[img[data-loaded]]:bg-transparent"
         :style="{ width: `${widthOf(item)}px`, height: `${height}px` }"
         @click="blurred ? (revealed = true) : viewer.open(status, position)"
+        @pointerenter="hovered = item.id"
+        @pointerleave="hovered = null"
       >
         <img
           v-if="blurhashUrl(item.blurhash, mediaAspect(item)) && !loaded[item.id]"
@@ -135,10 +141,12 @@ const arrow =
           :alt="item.description ?? ''"
           loading="lazy"
           decoding="async"
+          :referrerpolicy="isKlipy(item) ? 'no-referrer' : undefined"
           class="absolute inset-0 size-full object-cover"
           :class="blurred ? 'scale-110 blur-xl' : ''"
           :style="cropStyle(item)"
           @load="onLoad($event, item)"
+          @error="fallBack($event, isVideo(item) ? null : klipyFallback(item))"
         />
         <template v-if="blurred">
           <span class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/30 text-white">
@@ -150,6 +158,23 @@ const arrow =
               Show
             </span>
           </span>
+        </template>
+        <template v-else-if="isKlipy(item)">
+          <GifLoop
+            v-if="isGif(item)"
+            :src="item.url"
+            :hovered="hovered === item.id"
+            :chip="false"
+            :fallback="klipyFallback(item)"
+          />
+          <span
+            v-else-if="isVideo(item)"
+            aria-hidden="true"
+            class="absolute top-1/2 left-1/2 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white"
+          >
+            <AppIcon name="play" :size="20" />
+          </span>
+          <KlipyMark />
         </template>
         <span
           v-else-if="isGif(item)"

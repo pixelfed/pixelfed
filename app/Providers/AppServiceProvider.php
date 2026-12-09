@@ -160,6 +160,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(512)->by($request->user()?->id ?: $request->ip());
         });
 
+        RateLimiter::for('klipy', function (Request $request) {
+            return Limit::perMinute(max(1, (int) config('klipy.searches_per_minute', 30)))->by('klipy:'.($request->user()?->id ?: $request->ip()));
+        });
+
         RateLimiter::for('app-signup', function (Request $request) {
             return Limit::perDay(100)->by($request->ip());
         });

@@ -1,3 +1,4 @@
+import type { KlipyItem } from '@/api/klipy'
 import type { Account, CustomEmoji, MediaAttachment } from '@/types/pixelfed'
 
 export type GroupMembership = 'public' | 'local' | 'private'
@@ -132,6 +133,7 @@ export interface GroupCommentInput {
   sensitive?: boolean
   spoilerText?: string
   media?: File | null
+  gif?: KlipyItem | null
   alt?: string
 }
 
@@ -229,6 +231,7 @@ export interface GroupPostInput {
   title: string
   media: File[]
   alt: string[]
+  gif?: KlipyItem | null
 }
 
 export interface GroupPostEditInput {

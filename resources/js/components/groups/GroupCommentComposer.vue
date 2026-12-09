@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { fetchGroupMentions } from '@/api/groups'
+import type { KlipyItem } from '@/api/klipy'
 import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
+import KlipyMark from '@/components/KlipyMark.vue'
+import KlipyPicker from '@/components/KlipyPicker.vue'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCreateGroupComment, useGroupsConfig } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupComment } from '@/types/groups'
 import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT } from '@/utils/groups'
@@ -37,6 +41,7 @@ const emit = defineEmits<{
 
 const { user } = useSession()
 const config = useGroupsConfig()
+const site = useSiteConfig()
 const create = useCreateGroupComment(
   () => props.groupId,
   () => props.postId,
@@ -50,6 +55,8 @@ const picker = ref<HTMLInputElement | null>(null)
 const text = ref('')
 const spoiler = ref<string | null>(null)
 const file = ref<File | null>(null)
+const gif = ref<KlipyItem | null>(null)
+const gifOpen = ref(false)
 const preview = ref<string | null>(null)
 const alt = ref('')
 const editingAlt = ref(false)
@@ -67,12 +74,22 @@ const maxPhotoKb = computed(() => limits.value?.photo ?? 15000)
 const maxAlt = computed(() => limits.value?.alt ?? 2000)
 const length = computed(() => [...text.value].length)
 const remaining = computed(() => maxLength.value - length.value)
+const gifs = computed(() => !!site.config.value?.features?.gifs)
+const shown = computed(() => gif.value?.preview.url ?? preview.value)
 const active = computed(
-  () => focused.value || emojiOpen.value || !!text.value || !!file.value || spoiler.value !== null || !!props.replyTo,
+  () =>
+    focused.value ||
+    emojiOpen.value ||
+    gifOpen.value ||
+    !!text.value ||
+    !!file.value ||
+    !!gif.value ||
+    spoiler.value !== null ||
+    !!props.replyTo,
 )
 const canSend = computed(
   () =>
-    (text.value.trim().length > 0 || !!file.value) &&
+    (text.value.trim().length > 0 || !!file.value || !!gif.value) &&
     remaining.value >= 0 &&
     [...(spoiler.value ?? '')].length <= maxWarning.value &&
     !create.isPending.value,
@@ -134,9 +151,19 @@ function clearPhoto() {
     URL.revokeObjectURL(preview.value)
   }
   file.value = null
+  gif.value = null
   preview.value = null
   alt.value = ''
   editingAlt.value = false
+}
+
+function onGif(item: KlipyItem) {
+  gifOpen.value = false
+  failure.value = ''
+  clearPhoto()
+  gif.value = item
+  alt.value = item.title
+  field.value?.focus()
 }
 
 function onFile(event: Event) {
@@ -200,7 +227,8 @@ function submit() {
       inReplyTo: props.replyTo?.id ?? null,
       sensitive: spoiler.value !== null,
       spoilerText: spoiler.value?.trim() || undefined,
-      media: file.value,
+      media: gif.value ? null : file.value,
+      gif: gif.value,
       alt: alt.value.trim() || undefined,
     },
     {
@@ -292,15 +320,35 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           >
             <AppIcon name="image-outline" :size="19" />
           </button>
+          <button
+            v-if="!active && gifs"
+            type="button"
+            data-photo-shortcut
+            data-gif-button
+            aria-label="Add a GIF"
+            aria-haspopup="dialog"
+            class="mr-1 mb-0.5 -ml-1 shrink-0 text-mute hover:text-ink"
+            :class="tool"
+            @click="gifOpen = true"
+          >
+            <AppIcon name="gif-outline" :size="21" />
+          </button>
         </div>
         <span :id="`${uid}-keys`" class="sr-only">Enter adds a new line. Control or Command and Enter posts.</span>
 
-        <div v-if="preview" class="flex flex-col gap-2 px-3.5 pb-2">
+        <div v-if="shown" class="flex flex-col gap-2 px-3.5 pb-2">
           <div class="relative size-[88px] overflow-hidden rounded-[12px] bg-screen">
-            <img :src="preview" :alt="alt" class="size-full object-cover" />
+            <img
+              :src="shown"
+              :alt="alt"
+              referrerpolicy="no-referrer"
+              class="size-full"
+              :class="gif?.type === 'stickers' ? 'object-contain p-1' : 'object-cover'"
+            />
+            <KlipyMark v-if="gif" small />
             <button
               type="button"
-              aria-label="Remove photo"
+              :aria-label="gif ? 'Remove GIF' : 'Remove photo'"
               class="absolute top-1 right-1 flex size-[22px] items-center justify-center rounded-full bg-black/60 text-white"
               @click="clearPhoto"
             >
@@ -309,7 +357,8 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             <button
               type="button"
               :aria-expanded="editingAlt"
-              class="absolute bottom-1 left-1 flex h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
+              class="absolute bottom-1 flex h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
+              :class="gif ? 'right-1' : 'left-1'"
               @click="editingAlt = !editingAlt"
             >
               {{ alt ? 'ALT' : '+ ALT' }}
@@ -320,7 +369,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             v-model="alt"
             type="text"
             :maxlength="maxAlt"
-            placeholder="Describe this photo for people who can't see it"
+            :placeholder="`Describe this ${gif ? 'GIF' : 'photo'} for people who can't see it`"
             aria-label="Alt text"
             class="h-9 rounded-[10px] border border-edge bg-surface px-3 text-[14px] outline-none focus:border-ink"
             @keydown.enter.prevent="editingAlt = false"
@@ -335,6 +384,17 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             @click="picker?.click()"
           >
             <AppIcon name="image-outline" :size="19" />
+          </button>
+          <button
+            v-if="gifs"
+            type="button"
+            aria-label="Add a GIF"
+            aria-haspopup="dialog"
+            data-gif-button
+            :class="[tool, gif ? 'bg-hover text-ink' : 'text-mute hover:text-ink']"
+            @click="gifOpen = true"
+          >
+            <AppIcon name="gif-outline" :size="21" />
           </button>
           <button
             type="button"
@@ -388,5 +448,6 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
       aria-hidden="true"
       @change="onFile"
     />
+    <KlipyPicker v-if="gifOpen" @pick="onGif" @close="gifOpen = false" />
   </form>
 </template>

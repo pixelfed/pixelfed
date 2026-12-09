@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { Visibility } from '@/api/compose'
+import type { KlipyItem } from '@/api/klipy'
 import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
+import KlipyMark from '@/components/KlipyMark.vue'
+import KlipyPicker from '@/components/KlipyPicker.vue'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import type { ReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
@@ -26,7 +29,7 @@ const props = withDefaults(
 )
 
 const { user } = useSession()
-const { limits } = useSiteConfig()
+const { config, limits } = useSiteConfig()
 const {
   text,
   target,
@@ -43,6 +46,7 @@ const {
   submit,
   toggleWarning,
   attach,
+  attachGif,
   removeAttachment,
   setAlt,
 } = props.form
@@ -70,11 +74,22 @@ const focused = ref(false)
 const menuOpen = ref(false)
 const emojiOpen = ref(false)
 const editingAlt = ref(false)
+const gifOpen = ref(false)
 const suggest = useAutocomplete(text, input)
 
+const gifs = computed(() => !!config.value?.features?.gifs)
+const altPlaceholder = computed(
+  () => `Describe this ${attachment.value?.gif ? 'GIF' : 'photo'} for people who can't see it`,
+)
 const active = computed(
   () =>
-    focused.value || menuOpen.value || emojiOpen.value || !!text.value || !!attachment.value || spoiler.value !== null,
+    focused.value ||
+    menuOpen.value ||
+    emojiOpen.value ||
+    gifOpen.value ||
+    !!text.value ||
+    !!attachment.value ||
+    spoiler.value !== null,
 )
 const imageTypes = computed(() => limits.value.mimeTypes.filter((type) => type.startsWith('image/')))
 const altText = computed({
@@ -138,6 +153,13 @@ function onPaste(event: ClipboardEvent) {
 function onRemove() {
   removeAttachment()
   editingAlt.value = false
+}
+
+function onGif(item: KlipyItem) {
+  gifOpen.value = false
+  editingAlt.value = false
+  attachGif(item)
+  input.value?.focus()
 }
 
 function setVisibility(option: Visibility, close: () => void) {
@@ -219,7 +241,14 @@ function setInput(el: unknown) {
 
     <div v-if="attachment" class="mt-2 ml-9 flex flex-col gap-2">
       <div class="relative size-[76px] overflow-hidden rounded-[10px] bg-tile">
-        <img :src="attachment.preview" :alt="attachment.alt" class="size-full object-cover" />
+        <img
+          :src="attachment.preview"
+          :alt="attachment.alt"
+          referrerpolicy="no-referrer"
+          class="size-full"
+          :class="attachment.gif?.type === 'stickers' ? 'object-contain p-1' : 'object-cover'"
+        />
+        <KlipyMark v-if="attachment.gif" small />
         <span
           v-if="uploading"
           role="status"
@@ -236,7 +265,7 @@ function setInput(el: unknown) {
         </span>
         <button
           type="button"
-          aria-label="Remove photo"
+          :aria-label="attachment.gif ? 'Remove GIF' : 'Remove photo'"
           class="absolute top-1 right-1 flex size-[22px] items-center justify-center rounded-full bg-black/60 text-white"
           @click="onRemove"
         >
@@ -246,7 +275,8 @@ function setInput(el: unknown) {
           v-if="!attachment.failed"
           type="button"
           :aria-expanded="editingAlt"
-          class="absolute bottom-1 left-1 flex h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
+          class="absolute bottom-1 flex h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
+          :class="attachment.gif ? 'right-1' : 'left-1'"
           @click="editingAlt = !editingAlt"
         >
           {{ attachment.alt ? 'ALT' : '+ ALT' }}
@@ -257,7 +287,7 @@ function setInput(el: unknown) {
         v-model="altText"
         type="text"
         :maxlength="limits.altTextLength"
-        placeholder="Describe this photo for people who can't see it"
+        :placeholder="altPlaceholder"
         aria-label="Alt text"
         class="h-9 rounded-[10px] border border-edge bg-transparent px-3 text-[14px] outline-none focus:border-ink"
         @keydown.enter.prevent="editingAlt = false"
@@ -278,10 +308,22 @@ function setInput(el: unknown) {
         type="button"
         aria-label="Add a photo"
         class="flex size-9 items-center justify-center rounded-full hover:bg-hover"
-        :class="attachment ? 'bg-hover text-ink' : 'text-mute hover:text-ink'"
+        :class="attachment && !attachment.gif ? 'bg-hover text-ink' : 'text-mute hover:text-ink'"
         @click="pick"
       >
         <AppIcon name="image-outline" :size="20" />
+      </button>
+      <button
+        v-if="gifs"
+        type="button"
+        aria-label="Add a GIF"
+        aria-haspopup="dialog"
+        data-gif-button
+        class="flex size-9 items-center justify-center rounded-full hover:bg-hover"
+        :class="attachment?.gif ? 'bg-hover text-ink' : 'text-mute hover:text-ink'"
+        @click="gifOpen = true"
+      >
+        <AppIcon name="gif-outline" :size="22" />
       </button>
       <button
         type="button"
@@ -353,5 +395,6 @@ function setInput(el: unknown) {
         {{ pending ? 'Posting' : 'Post' }}
       </button>
     </div>
+    <KlipyPicker v-if="gifOpen" @pick="onGif" @close="gifOpen = false" />
   </form>
 </template>

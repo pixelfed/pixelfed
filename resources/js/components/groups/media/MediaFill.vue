@@ -2,8 +2,10 @@
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import GifLoop from '@/components/GifLoop.vue'
+import KlipyMark from '@/components/KlipyMark.vue'
 import { useGifPlayback } from '@/composables/useGifPlayback'
 import type { MediaAttachment } from '@/types/pixelfed'
+import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
 import { isGif, markLoaded } from '@/utils/media'
 
 const props = withDefaults(
@@ -22,6 +24,9 @@ const playback = useGifPlayback()
 const hovered = ref(false)
 
 const gif = computed(() => isGif(props.item))
+const klipy = computed(() => isKlipy(props.item))
+const fallback = computed(() => klipyFallback(props.item))
+const referrer = computed(() => (klipy.value ? 'no-referrer' : undefined))
 const src = computed(() =>
   gif.value
     ? props.item.preview_url || props.item.url
@@ -47,8 +52,10 @@ const badge = computed(() => gif.value && !playback.autoplay.value && !(hovered.
       :data-hero="`media:${item.id}`"
       loading="lazy"
       decoding="async"
+      :referrerpolicy="referrer"
       class="absolute inset-0 size-full object-contain"
       @load="markLoaded"
+      @error="fallBack($event, gif ? null : fallback)"
     />
   </template>
   <img
@@ -58,8 +65,10 @@ const badge = computed(() => gif.value && !playback.autoplay.value && !(hovered.
     :data-hero="`media:${item.id}`"
     loading="lazy"
     decoding="async"
+    :referrerpolicy="referrer"
     class="absolute inset-0 size-full object-cover"
     @load="markLoaded"
+    @error="fallBack($event, gif ? null : fallback)"
   />
   <span
     v-if="gif"
@@ -72,7 +81,8 @@ const badge = computed(() => gif.value && !playback.autoplay.value && !(hovered.
       :src="item.url"
       :hovered="hovered"
       :fit="fit"
-      :chip="playback.autoplay.value"
+      :chip="playback.autoplay.value && !klipy"
+      :fallback="fallback"
       chip-class="bottom-2.5 left-2.5"
     />
     <template v-if="badge">
@@ -95,4 +105,5 @@ const badge = computed(() => gif.value && !playback.autoplay.value && !(hovered.
       </span>
     </template>
   </span>
+  <KlipyMark v-if="klipy" />
 </template>

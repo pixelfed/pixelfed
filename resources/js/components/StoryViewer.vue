@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
+import { attachKlipy, type KlipyItem } from '@/api/klipy'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import EmojiText from '@/components/EmojiText.vue'
+import KlipyPicker from '@/components/KlipyPicker.vue'
+import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
 import { getErrorMessage } from '@/lib/http'
@@ -27,6 +30,7 @@ interface StoryLink {
 const { node, item, itemIndex, previousNode, nextNode, close, dismiss, next, previous, jump, markSeen, reply, remove } =
   useStoryViewer()
 const composer = useStoryComposerState()
+const { config } = useSiteConfig()
 
 const root = ref<HTMLElement | null>(null)
 const video = ref<HTMLVideoElement | null>(null)
@@ -40,6 +44,9 @@ const progress = ref(0)
 const paused = ref(false)
 const typing = ref(false)
 const emojiOpen = ref(false)
+const gifOpen = ref(false)
+const gifSending = ref(false)
+const failedGif = ref<KlipyItem | null>(null)
 const replyInput = ref<HTMLInputElement | null>(null)
 const text = ref('')
 const sent = ref<string | null>(null)
@@ -60,7 +67,14 @@ const failed = computed(() => !!item.value && failedFor.value === item.value.id)
 const loading = computed(() => !failed.value && (!ready.value || buffering.value))
 const halted = computed(
   () =>
-    paused.value || typing.value || emojiOpen.value || reply.isPending.value || sheet.value !== null || postTip.value,
+    paused.value ||
+    typing.value ||
+    emojiOpen.value ||
+    gifOpen.value ||
+    gifSending.value ||
+    reply.isPending.value ||
+    sheet.value !== null ||
+    postTip.value,
 )
 const post = computed(() => item.value?.post ?? null)
 const postRoute = computed(() =>
@@ -234,13 +248,46 @@ function barWidth(index: number): string {
 }
 
 const canReply = computed(() => !!node.value && !node.value.is_author && item.value?.can_reply !== false)
+const gifs = computed(() => !!config.value?.features?.gifs)
+const replyBusy = computed(() => reply.isPending.value || gifSending.value)
 
-function submit() {
-  const body = text.value.trim()
-  if (!body || !item.value || reply.isPending.value) {
+async function sendGif(gif: KlipyItem) {
+  gifOpen.value = false
+  const story = item.value
+  if (!story || replyBusy.value) {
     return
   }
   replyError.value = ''
+  failedGif.value = null
+  gifSending.value = true
+  try {
+    const media = await attachKlipy(gif)
+    const result = await reply.mutateAsync({ id: story.id, text: text.value.trim(), mediaId: media.id })
+    text.value = ''
+    sent.value = result.conversation_id
+  } catch (error) {
+    failedGif.value = gif
+    replyError.value = getErrorMessage(error, 'Your GIF could not be sent.')
+  } finally {
+    gifSending.value = false
+  }
+}
+
+function retryReply() {
+  if (failedGif.value) {
+    void sendGif(failedGif.value)
+  } else {
+    submit()
+  }
+}
+
+function submit() {
+  const body = text.value.trim()
+  if (!body || !item.value || replyBusy.value) {
+    return
+  }
+  replyError.value = ''
+  failedGif.value = null
   reply.mutate(
     { id: item.value.id, text: body },
     {
@@ -284,6 +331,9 @@ function confirmDelete() {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (gifOpen.value) {
+    return
+  }
   if (event.key === 'Escape') {
     if (sheet.value) {
       closeSheet()
@@ -314,6 +364,7 @@ watch(
     progress.value = 0
     sent.value = null
     replyError.value = ''
+    failedGif.value = null
     postTip.value = false
     sheet.value = null
     buffering.value = false
@@ -746,7 +797,11 @@ const arrow =
           <p v-if="replyError" role="alert" class="flex items-center gap-1.5 px-1.5 text-[13px] text-[#ffb3b3]">
             <AppIcon name="alert-circle-outline" :size="15" />
             <span>{{ replyError }}</span>
-            <button type="button" class="font-semibold text-white underline-offset-2 hover:underline" @click="submit">
+            <button
+              type="button"
+              class="font-semibold text-white underline-offset-2 hover:underline"
+              @click="retryReply"
+            >
               Try again
             </button>
           </p>
@@ -765,7 +820,7 @@ const arrow =
               ref="replyInput"
               v-model="text"
               type="text"
-              :placeholder="sent ? 'Reply sent' : `Reply to ${node.username}`"
+              :placeholder="gifSending ? 'Sending GIF' : sent ? 'Reply sent' : `Reply to ${node.username}`"
               :aria-label="`Reply to ${node.username}`"
               :aria-invalid="!!replyError"
               autocomplete="off"
@@ -774,6 +829,18 @@ const arrow =
               @blur="typing = false"
               @input="replyError = ''"
             />
+            <button
+              v-if="gifs"
+              type="button"
+              aria-label="Reply with a GIF"
+              aria-haspopup="dialog"
+              data-gif-button
+              :class="[control, 'disabled:opacity-40']"
+              :disabled="replyBusy"
+              @click="gifOpen = true"
+            >
+              <AppIcon name="gif-outline" :size="27" />
+            </button>
             <EmojiButton
               :field="replyInput"
               quick
@@ -788,11 +855,12 @@ const arrow =
               type="submit"
               aria-label="Send reply"
               :class="[control, 'disabled:opacity-40']"
-              :disabled="!text.trim() || reply.isPending.value"
+              :disabled="!text.trim() || replyBusy"
             >
               <AppIcon name="paper-plane-outline" :size="26" />
             </button>
           </form>
+          <KlipyPicker v-if="gifOpen" title="Reply with a GIF" @pick="sendGif" @close="gifOpen = false" />
         </div>
         <p
           v-else-if="!node.is_author"
