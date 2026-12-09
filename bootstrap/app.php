@@ -122,6 +122,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->preventRequestForgery(except: [
             'oauth/token',
+            'share-target',
         ]);
 
         $middleware->alias([

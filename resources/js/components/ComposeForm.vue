@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { VISIBILITIES } from '@/api/compose'
 import { keys } from '@/api/keys'
@@ -15,6 +15,7 @@ import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
+import type { SharedPayload } from '@/lib/shareTarget'
 import { uploadableTypes } from '@/lib/videoTools'
 import type { Status } from '@/types/pixelfed'
 import { quoteHint } from '@/utils/quotes'
@@ -23,9 +24,11 @@ import { SPOILER_LIMIT } from '@/utils/statuses'
 const props = withDefaults(
   defineProps<{
     variant?: 'modal' | 'page'
+    incoming?: SharedPayload | null
   }>(),
   {
     variant: 'modal',
+    incoming: null,
   },
 )
 
@@ -37,7 +40,7 @@ const emit = defineEmits<{
 const router = useRouter()
 const toast = useToast()
 const { user } = useSession()
-const { limits } = useSiteConfig()
+const { limits, isLoading: configLoading } = useSiteConfig()
 const { items, draft, notice, isEmpty, isUploading, isOptimizing, hasFailed, addFiles, reset, publish } = useCompose()
 
 const isModal = computed(() => props.variant === 'modal')
@@ -98,6 +101,25 @@ const status = computed(() => {
 function onFiles(files: File[]) {
   addFiles(files, limits.value.albumLimit, limits.value.mimeTypes, limits.value.maxUploadBytes)
 }
+
+const applied = shallowRef<SharedPayload | null>(null)
+
+watch(
+  () => [props.incoming, configLoading.value] as const,
+  ([incoming, loading]) => {
+    if (!incoming || loading || applied.value === incoming) {
+      return
+    }
+    applied.value = incoming
+    if (incoming.files.length) {
+      onFiles(incoming.files)
+    }
+    if (incoming.text && !draft.caption.trim()) {
+      draft.caption = incoming.text.slice(0, limits.value.captionLength)
+    }
+  },
+  { immediate: true },
+)
 
 usePasteAnywhere(onFiles)
 

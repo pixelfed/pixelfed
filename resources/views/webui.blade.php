@@ -41,9 +41,7 @@
 @endforeach
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
-    <link rel="icon" type="image/png" href="/img/favicon.png?v=2">
-    <link rel="apple-touch-icon" type="image/png" href="/img/favicon.png?v=2">
-    <link rel="manifest" href="/manifest.json">
+    <x-app-icons :manifest="true" />
     <script>
         (function () {
             var root = document.documentElement;
@@ -56,6 +54,12 @@
             var dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
             root.dataset.theme = dark ? 'dark' : 'light';
             root.dataset.layout = layout === 'dock' ? 'dock' : 'rail';
+            if (theme === 'light' || theme === 'dark') {
+                document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+                    meta.setAttribute('content', dark ? '#0b0b0c' : '#ffffff');
+                    meta.removeAttribute('media');
+                });
+            }
         })();
     </script>
     @vite(['resources/css/app.css', 'resources/js/main.ts'])

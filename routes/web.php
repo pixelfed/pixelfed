@@ -31,6 +31,7 @@ use App\Http\Controllers\PersonalAccessTokenController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\PortfolioController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PwaController;
 use App\Http\Controllers\RemoteAuthController;
 use App\Http\Controllers\RemoteOidcController;
 use App\Http\Controllers\ReportController;
@@ -54,6 +55,9 @@ use Spatie\Honeypot\ProtectAgainstSpam;
 Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->group(function () {
     Route::get('/', [SiteController::class, 'home'])->name('timeline.personal');
     Route::redirect('/home', '/')->name('home');
+    Route::get('manifest.json', [PwaController::class, 'manifest']);
+    Route::get('offline', [PwaController::class, 'offline']);
+    Route::post('share-target', [PwaController::class, 'share']);
     Route::get('tags/{name}', [WebUiController::class, 'tag']);
     Route::middleware('auth')->group(function () {
         Route::get('search', [WebUiController::class, 'show']);

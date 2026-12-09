@@ -98,6 +98,8 @@ class RestrictedNames
         'manifest.json',
         'mix-manifest.json',
         'robots.txt',
+        'sw.js',
+        'apple-touch-icon.png',
 
         // Horizon
         'horizon',
@@ -290,6 +292,7 @@ class RestrictedNames
         'o',
         'oauth',
         'official',
+        'offline',
         'p',
         'page',
         'pages',

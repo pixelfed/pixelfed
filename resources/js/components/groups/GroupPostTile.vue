@@ -78,7 +78,7 @@ const label = computed(() =>
             <AppIcon :name="post.favourited ? 'heart' : 'heart-outline'" :size="17" />
             {{ formatCount(post.favourites_count) }}
           </span>
-          <span class="inline-flex items-center gap-1">
+          <span class="inline-flex items-center gap-1" :class="post.comments_disabled ? 'text-off' : ''">
             <AppIcon name="chatbubble-outline" :size="16" />
             {{ formatCount(post.reply_count) }}
           </span>

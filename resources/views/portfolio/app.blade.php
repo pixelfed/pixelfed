@@ -24,7 +24,7 @@
     <link rel="alternate" type="application/rss+xml" title="{{ $meta['name'] }}" href="{{ $meta['rss'] }}">
     @endif
     <meta name="theme-color" content="{{ $meta['background'] }}">
-    <link rel="icon" type="image/png" href="/img/favicon.png?v=2">
+    <x-app-icons />
     <style>html{background:{{ $meta['background'] }};color:{{ $meta['text'] }};color-scheme:{{ $meta['scheme'] }}}</style>
     @vite('resources/js/portfolio/main.ts')
 </head>

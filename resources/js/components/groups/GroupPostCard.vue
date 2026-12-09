@@ -74,7 +74,9 @@ async function share() {
   }
 }
 
-const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-semibold text-ink-soft'
+const actionBase = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-semibold'
+const action = `${actionBase} text-ink-soft`
+const commentAction = computed(() => [actionBase, props.post.comments_disabled ? 'text-off' : 'text-ink-soft'])
 </script>
 
 <template>
@@ -255,11 +257,18 @@ const action = 'inline-flex min-h-touch items-center gap-1.5 text-[14px] font-se
           {{ formatCount(post.favourites_count) }}
         </button>
       </span>
-      <RouterLink v-if="!detail" :to="postRoute" :class="action" aria-label="Comments">
+      <RouterLink
+        v-if="!detail"
+        :to="postRoute"
+        :class="commentAction"
+        :aria-label="post.comments_disabled ? 'Comments, turned off' : 'Comments'"
+        :title="post.comments_disabled ? 'Comments are turned off' : undefined"
+        :data-comments-off="post.comments_disabled ? '' : undefined"
+      >
         <AppIcon name="chatbubble-outline" :size="22" />
         <span v-if="post.reply_count">{{ formatCount(post.reply_count) }}</span>
       </RouterLink>
-      <span v-else :class="action">
+      <span v-else :class="commentAction" :data-comments-off="post.comments_disabled ? '' : undefined">
         <AppIcon name="chatbubble-outline" :size="22" />
         {{ pluralize(post.reply_count, 'comment', 'comments') }}
       </span>

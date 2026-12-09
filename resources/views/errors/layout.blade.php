@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex">
     <title>@yield('title') · {{ $siteName }}</title>
-    <link rel="icon" type="image/png" href="/img/favicon.png?v=2">
+    <x-app-icons />
     <style>
         :root {
             color-scheme: light dark;

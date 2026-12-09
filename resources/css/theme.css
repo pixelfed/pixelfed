@@ -19,6 +19,7 @@
   --color-mute: #6e6e73;
   --color-dim: #86868b;
   --color-faint: #d2d2d7;
+  --color-off: #c7c7cc;
   --color-line: #e5e5ea;
   --color-edge: #d2d2d7;
   --color-accent: #0066cc;
@@ -77,6 +78,7 @@
   --color-mute: #a1a1a6;
   --color-dim: #86868b;
   --color-faint: #3a3a3c;
+  --color-off: #4f4f53;
   --color-line: #2c2c2e;
   --color-edge: #48484a;
   --color-accent: #4da3ff;

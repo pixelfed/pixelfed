@@ -11,8 +11,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex">
     <title>{{ View::hasSection('title') ? trim(View::yieldContent('title')).' · ' : '' }}{{ $siteName }}</title>
-    <link rel="icon" type="image/png" href="/img/favicon.png?v=2">
-    <link rel="apple-touch-icon" type="image/png" href="/img/favicon.png?v=2">
+    <x-app-icons :manifest="true" />
     <script>
         (function () {
             var theme = null;

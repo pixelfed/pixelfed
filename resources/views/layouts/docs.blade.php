@@ -25,8 +25,7 @@
 @hasSection('robots')
     <meta name="robots" content="@yield('robots')">
 @endif
-    <link rel="icon" type="image/png" href="/img/favicon.png?v=2">
-    <link rel="apple-touch-icon" type="image/png" href="/img/favicon.png?v=2">
+    <x-app-icons />
     <script>
         (function () {
             var theme = null;

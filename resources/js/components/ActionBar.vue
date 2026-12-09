@@ -21,10 +21,12 @@ const props = withDefaults(
     status: Status
     variant?: 'rail' | 'dock'
     counts?: boolean
+    detail?: boolean
   }>(),
   {
     variant: 'rail',
     counts: true,
+    detail: false,
   },
 )
 
@@ -69,12 +71,25 @@ const quotes = computed(() => (props.counts ? Math.max(0, props.status.quotes_co
 const shareTotal = computed(() => shares.value + quotes.value)
 const shareable = computed(() => (props.status.visibility ?? 'public') === 'public')
 const showComments = computed(() => props.counts && (comments.value > 0 || !rail.value))
+const commentsOff = computed(() => !!props.status.comments_disabled)
+const commentInert = computed(() => commentsOff.value && props.detail)
+const commentLabel = computed(() => {
+  const count = showComments.value ? `, ${pluralize(comments.value, 'comment', 'comments')}` : ''
+  return commentsOff.value ? `Comments are turned off${count}` : `Comment${count}`
+})
+
+function comment() {
+  if (!commentInert.value) {
+    emit('comment')
+  }
+}
 
 const pill = 'flex h-[34px] items-center rounded-full group-has-[:focus-visible]:bg-hover group-hover:bg-hover'
 const part = 'flex h-touch shrink-0 items-center focus-visible:outline-none'
 const focus = 'group-focus-visible/part:ring-2 group-focus-visible/part:ring-accent'
 const half = `flex h-[34px] items-center group-hover/part:bg-hover-strong group-focus-visible/part:bg-hover-strong ${focus}`
 const solo = `flex h-[34px] items-center rounded-full group-hover/part:bg-hover group-focus-visible/part:bg-hover ${focus}`
+const still = `flex h-[34px] items-center rounded-full ${focus}`
 </script>
 
 <template>
@@ -109,12 +124,15 @@ const solo = `flex h-[34px] items-center rounded-full group-hover/part:bg-hover 
 
     <button
       type="button"
-      :aria-label="showComments ? `Comment, ${pluralize(comments, 'comment', 'comments')}` : 'Comment'"
+      :aria-label="commentLabel"
+      :aria-disabled="commentInert || undefined"
+      :title="commentsOff ? 'Comments are turned off' : undefined"
       class="group/part"
-      :class="part"
-      @click="emit('comment')"
+      :class="[part, commentsOff ? 'text-off' : '', commentInert ? 'cursor-default' : '']"
+      :data-comments-off="commentsOff ? '' : undefined"
+      @click="comment"
     >
-      <span :class="[solo, showComments ? 'gap-1.5 pr-2.5 pl-2 text-label' : 'px-2']">
+      <span :class="[commentInert ? still : solo, showComments ? 'gap-1.5 pr-2.5 pl-2 text-label' : 'px-2']">
         <AppIcon name="chatbubble-outline" :size="size.comment" />
         <template v-if="showComments">{{ formatCount(comments) }}</template>
       </span>

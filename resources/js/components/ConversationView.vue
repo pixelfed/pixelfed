@@ -198,7 +198,16 @@ async function copyLink() {
           :size="25"
           @click="like.mutate(status)"
         />
-        <IconButton v-if="!commentsOff" icon="chatbubble-outline" label="Reply" :size="23" @click="focus()" />
+        <IconButton
+          icon="chatbubble-outline"
+          :label="commentsOff ? 'Replies are turned off' : 'Reply'"
+          :size="23"
+          :tone="commentsOff ? 'off' : 'default'"
+          :inert="commentsOff"
+          :title="commentsOff ? 'Replies are turned off' : undefined"
+          :data-comments-off="commentsOff ? '' : undefined"
+          @click="!commentsOff && focus()"
+        />
         <IconButton
           v-if="shareable"
           icon="sync"

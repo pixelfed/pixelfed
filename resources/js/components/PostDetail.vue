@@ -139,7 +139,7 @@ defineExpose({ focusComposer })
       </div>
 
       <div class="flex shrink-0 flex-col border-t border-line pt-1 pb-3" :class="variant === 'split' ? 'px-4' : ''">
-        <ActionBar :status="status" variant="rail" @comment="focusComposer()" />
+        <ActionBar :status="status" variant="rail" detail @comment="focusComposer()" />
         <LikesLine :status="status" />
         <p class="mt-1 flex flex-wrap items-center gap-1.5 text-micro text-mute uppercase">
           <time :datetime="status.created_at">{{ timeAgo(status.created_at, 'long') }}</time>

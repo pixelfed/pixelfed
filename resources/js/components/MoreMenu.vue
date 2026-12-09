@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import { useAppearance } from '@/composables/useAppearance'
 import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
 import { useLogout, useSession } from '@/composables/useSession'
+import { usePwaInstall } from '@/lib/pwa'
 
 withDefaults(
   defineProps<{
@@ -26,6 +27,7 @@ const appearance = useAppearance()
 const logout = useLogout()
 const { user } = useSession()
 const linked = useLinkedAccounts()
+const install = usePwaInstall()
 
 const PLACEMENTS = {
   'right-end': 'bottom-0 left-full ml-2',
@@ -45,6 +47,11 @@ function onDocumentClick(event: MouseEvent) {
 function openAppearance() {
   emit('close')
   appearance.open()
+}
+
+function installApp() {
+  emit('close')
+  install.install()
 }
 
 onMounted(() => document.addEventListener('click', onDocumentClick))
@@ -80,6 +87,17 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
       <AppIcon name="bookmark-outline" :size="22" />
       Bookmarks
     </RouterLink>
+    <button
+      v-if="install.available.value"
+      type="button"
+      role="menuitem"
+      :class="item"
+      data-install-app
+      @click="installApp"
+    >
+      <AppIcon name="download-outline" :size="22" />
+      Install app
+    </button>
     <RouterLink
       v-if="user?.is_admin || user?.is_staff"
       to="/i/admin/dashboard"

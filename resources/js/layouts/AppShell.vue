@@ -6,6 +6,7 @@ import AppToast from '@/components/AppToast.vue'
 import ComposeModal from '@/components/ComposeModal.vue'
 import DockHeader from '@/components/DockHeader.vue'
 import FeedCustomizeModal from '@/components/FeedCustomizeModal.vue'
+import InstallAppModal from '@/components/InstallAppModal.vue'
 import MediaViewer from '@/components/MediaViewer.vue'
 import NavDock from '@/components/NavDock.vue'
 import NavPill from '@/components/NavPill.vue'
@@ -27,6 +28,7 @@ import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
 import { useToast } from '@/composables/useToast'
 import { useUnreadBadges } from '@/composables/useUnreadCounts'
+import { usePwaInstall } from '@/lib/pwa'
 import LandingPage from '@/pages/LandingPage.vue'
 import DockLayout from './DockLayout.vue'
 import GuestLayout from './GuestLayout.vue'
@@ -46,6 +48,7 @@ const composer = useComposeModal()
 const stories = useStoryViewerState()
 const storyComposer = useStoryComposerState()
 const toast = useToast()
+const install = usePwaInstall()
 
 onMounted(() => {
   const switched = takeSwitchedNotice()
@@ -135,5 +138,6 @@ const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.val
   <StoryComposer v-if="storyComposer.isOpen.value && user" />
   <ReactionsModal v-if="reactions.status.value" />
   <MediaViewer v-if="viewer.status.value" />
+  <InstallAppModal v-if="install.guideOpen.value" />
   <AppToast />
 </template>
