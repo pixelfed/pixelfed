@@ -6,6 +6,7 @@ use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupPost;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupDiscoverService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupFeedLayoutService;
 use App\Services\Groups\GroupHandleService;
@@ -86,17 +87,22 @@ class GroupsController extends GroupsApiController
         $user = $this->optionalViewer($request);
         $this->validatePage($request, [
             'category' => 'sometimes|nullable|integer|min:1',
-            'sort' => 'sometimes|in:popular,new',
+            'sort' => 'sometimes|in:popular,new,active',
             'scope' => 'sometimes|in:here,elsewhere',
+            'recent' => 'sometimes|boolean',
+            'exclude_joined' => 'sometimes|boolean',
         ]);
 
+        $pid = $user ? (int) $user->profile_id : null;
         $limit = $this->limit($request, 18);
         $page = max(1, (int) $request->input('cursor', 1));
+        $skip = GroupDiscoverService::excluded($pid, $request->boolean('exclude_joined'));
 
         if ($request->input('scope') === 'elsewhere') {
             $ids = Group::query()->whereNull('status')
                 ->where('local', false)
                 ->whereDiscoverable(true)
+                ->when($skip, fn ($q) => $q->whereNotIn('id', $skip))
                 ->whereHas('members', fn ($q) => $q->whereJoinRequest(false)->whereLocalProfile(true))
                 ->withCount(['members as joined_count' => fn ($q) => $q->whereJoinRequest(false)->whereLocalProfile(true)])
                 ->orderByDesc('joined_count')
@@ -105,7 +111,7 @@ class GroupsController extends GroupsApiController
                 ->pluck('id');
 
             return $this->respond(
-                GroupApiService::groups($ids->take($limit), $user ? (int) $user->profile_id : null),
+                GroupApiService::groups($ids->take($limit), $pid),
                 $ids->count() > $limit ? (string) ($page + 1) : null
             );
         }
@@ -113,11 +119,19 @@ class GroupsController extends GroupsApiController
         $query = Group::whereNull('status')
             ->where('local', true)
             ->whereDiscoverable(true)
-            ->when($request->filled('category'), fn ($q) => $q->whereCategoryId($request->input('category')));
+            ->when($skip, fn ($q) => $q->whereNotIn('id', $skip))
+            ->when($request->filled('category'), fn ($q) => $q->whereCategoryId($request->input('category')))
+            ->when($request->boolean('recent'), fn ($q) => $q->where('created_at', '>=', now()->subDays(GroupDiscoverService::RECENT_DAYS)));
 
-        if ($request->input('sort', 'popular') === 'new') {
+        $sort = $request->input('sort', 'popular');
+
+        if ($sort === 'new') {
             $query->orderByDesc('id');
         } else {
+            if ($sort === 'active') {
+                $query->orderByDesc(GroupDiscoverService::recentPosts());
+            }
+
             $query->withCount(['members as joined_count' => fn ($q) => $q->whereJoinRequest(false)])
                 ->orderByDesc('joined_count')
                 ->orderByDesc('id');
@@ -126,7 +140,7 @@ class GroupsController extends GroupsApiController
         $ids = $query->forPage($page, $limit + 1)->pluck('id');
 
         return $this->respond(
-            GroupApiService::groups($ids->take($limit), $user ? (int) $user->profile_id : null),
+            GroupApiService::groups($ids->take($limit), $pid),
             $ids->count() > $limit ? (string) ($page + 1) : null
         );
     }

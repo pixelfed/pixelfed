@@ -10,6 +10,19 @@ export interface GroupCategory {
   slug: string
 }
 
+export interface GroupDiscoverTopic extends GroupCategory {
+  count: number
+}
+
+export interface GroupStats {
+  posts: number
+  members: number
+}
+
+export type GroupScope = 'here' | 'elsewhere'
+
+export type GroupRanking = 'posts' | 'members'
+
 export interface GroupSelf {
   is_member: boolean
   role: GroupRole | null
@@ -57,6 +70,7 @@ export interface Group {
     accounts: Account[]
     followed_count: number
   } | null
+  stats?: GroupStats
 }
 
 export type GroupRemotePosting = 'members' | 'anyone'

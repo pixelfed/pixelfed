@@ -17,6 +17,10 @@ withDefaults(
 
 const model = defineModel<string>({ required: true })
 
+const emit = defineEmits<{
+  join: []
+}>()
+
 const debounced = useDebounced(model, 350)
 const search = useGroupSearch(debounced)
 
@@ -54,6 +58,17 @@ const empty = computed(() => !loading.value && !remote.value && groups.value.len
         @click="model = ''"
       >
         <AppIcon name="close" :size="16" />
+      </button>
+      <button
+        v-else-if="federation"
+        type="button"
+        class="-mr-2 flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-small font-semibold text-ink-soft hover:bg-screen hover:text-ink"
+        aria-label="Join a group on another server"
+        data-group-remote-join-open
+        @click="emit('join')"
+      >
+        <AppIcon name="globe-outline" :size="16" />
+        <span class="dock:hidden" aria-hidden="true">Join from another server</span>
       </button>
     </label>
 

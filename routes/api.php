@@ -56,6 +56,7 @@ use App\Http\Controllers\Api\V1Dot2\DiscoverController as DiscoverV1Dot2Controll
 use App\Http\Controllers\Api\V1Dot2\EmojiPreferencesController;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupAdminController as GroupAdminV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupCommentsController as GroupCommentsV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Groups\GroupDiscoverController as GroupDiscoverV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupInvitesController as GroupInvitesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupMembersController as GroupMembersV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupNotificationsController as GroupNotificationsV1Dot2Controller;
@@ -752,6 +753,8 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::prefix('groups')->group(function () {
             Route::get('config', [GroupsV1Dot2Controller::class, 'config']);
             Route::get('discover', [GroupsV1Dot2Controller::class, 'discover']);
+            Route::get('discover/topics', [GroupDiscoverV1Dot2Controller::class, 'topics']);
+            Route::get('discover/growing', [GroupDiscoverV1Dot2Controller::class, 'growing']);
             Route::get('search', [GroupsV1Dot2Controller::class, 'search'])->middleware('throttle:30,1');
             Route::get('lookup', [GroupsV1Dot2Controller::class, 'lookup'])->middleware('throttle:60,1');
             Route::get('{id}', [GroupsV1Dot2Controller::class, 'show'])->whereNumber('id');
@@ -782,6 +785,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::put('notifications/settings', [GroupNotificationsV1Dot2Controller::class, 'updateSettings']);
             Route::get('notifications/mutes', [GroupNotificationsV1Dot2Controller::class, 'mutes']);
             Route::get('invites', [GroupInvitesV1Dot2Controller::class, 'index']);
+            Route::post('{id}/not-interested', [GroupDiscoverV1Dot2Controller::class, 'hide'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::delete('{id}/not-interested', [GroupDiscoverV1Dot2Controller::class, 'unhide'])->whereNumber('id')->middleware('throttle:60,1');
             Route::post('invites/{inviteId}/accept', [GroupInvitesV1Dot2Controller::class, 'accept'])->whereNumber('inviteId');
             Route::post('invites/{inviteId}/decline', [GroupInvitesV1Dot2Controller::class, 'decline'])->whereNumber('inviteId');
             Route::post('/', [GroupsV1Dot2Controller::class, 'store']);

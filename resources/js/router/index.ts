@@ -112,6 +112,27 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, wide: true, title: '' },
       },
       {
+        path: 'groups/topics/:slug([a-z0-9-]+)',
+        name: 'groupsTopic',
+        component: () => import('@/pages/groups/browse.vue'),
+        props: (route) => ({ mode: 'topic', slug: route.params.slug }),
+        meta: { guestStandalone: true, title: '' },
+      },
+      {
+        path: 'groups/growing',
+        name: 'groupsGrowing',
+        component: () => import('@/pages/groups/browse.vue'),
+        props: { mode: 'growing' },
+        meta: { guestStandalone: true, title: '' },
+      },
+      {
+        path: 'groups/recent',
+        name: 'groupsRecent',
+        component: () => import('@/pages/groups/browse.vue'),
+        props: { mode: 'recent' },
+        meta: { guestStandalone: true, title: '' },
+      },
+      {
         path: 'groups/lookup',
         name: 'groupLookup',
         component: () => import('@/pages/groups/lookup.vue'),

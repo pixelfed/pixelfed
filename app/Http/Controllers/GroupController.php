@@ -41,7 +41,7 @@ class GroupController extends GroupFederationController
     {
         abort_unless(config_cache('groups.enabled'), 404);
 
-        if (! $request->user() && ! $request->is('groups', 'groups/discover')) {
+        if (! $request->user() && ! $request->is('groups', 'groups/discover', 'groups/topics/*', 'groups/growing', 'groups/recent')) {
             return redirect()->guest('/login');
         }
 

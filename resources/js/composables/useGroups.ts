@@ -17,7 +17,7 @@ import {
   deleteGroupComment,
   deleteGroupPost,
   fetchDiscoverGroups,
-  fetchElsewhereGroups,
+  fetchDiscoverTopics,
   fetchGroup,
   fetchGroupComment,
   fetchGroupCommentLikes,
@@ -36,8 +36,10 @@ import {
   fetchGroupStaff,
   fetchGroupTopicPosts,
   fetchGroupTopics,
+  fetchGrowingGroups,
   fetchMyGroups,
   handleGroupRequest,
+  hideDiscoverGroup,
   joinGroup,
   leaveGroup,
   likeGroupComment,
@@ -45,6 +47,7 @@ import {
   searchGroups,
   setGroupPostLocked,
   setGroupPostPinned,
+  unhideDiscoverGroup,
   updateGroupComment,
   updateGroupPost,
   updateGroupsFeedLayout,
@@ -52,6 +55,7 @@ import {
 } from '@/api/groups'
 import { keys } from '@/api/keys'
 import type { CommentFocusTarget } from '@/composables/useCommentFocus'
+import { useToast } from '@/composables/useToast'
 import type {
   Group,
   GroupComment,
@@ -65,6 +69,8 @@ import type {
   GroupPost,
   GroupPostEditInput,
   GroupPostInput,
+  GroupRanking,
+  GroupScope,
 } from '@/types/groups'
 import type { CursorPage, SearchResults } from '@/types/pixelfed'
 
@@ -204,24 +210,95 @@ export function useMyGroups(enabled: MaybeRefOrGetter<boolean> = true) {
   })
 }
 
-export function useDiscoverGroups(category: MaybeRefOrGetter<string | null>, sort: MaybeRefOrGetter<GroupSort>) {
+export function useDiscoverGroups(
+  category: MaybeRefOrGetter<string | null>,
+  sort: MaybeRefOrGetter<GroupSort>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
   return useInfiniteQuery({
     queryKey: computed(() => keys.discoverGroups(toValue(category) ?? 'all', toValue(sort))),
     queryFn: ({ pageParam }) => fetchDiscoverGroups(toValue(category), toValue(sort), pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
     staleTime: 60_000,
     retry: false,
   })
 }
 
-export function useElsewhereGroups(enabled: MaybeRefOrGetter<boolean> = true) {
+export function useDiscoverTopics(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
-    queryKey: keys.elsewhereGroups(),
-    queryFn: () => fetchElsewhereGroups(),
+    queryKey: keys.discoverTopics(),
+    queryFn: () => fetchDiscoverTopics(),
+    select: (page) => page.data,
     enabled: computed(() => toValue(enabled)),
-    staleTime: 60_000,
+    staleTime: 300_000,
     retry: false,
+  })
+}
+
+export function useGrowingGroups(
+  scope: MaybeRefOrGetter<GroupScope>,
+  by: MaybeRefOrGetter<GroupRanking>,
+  limit: number,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.growingGroups(toValue(scope), toValue(by), limit)),
+    queryFn: ({ pageParam }) => fetchGrowingGroups(toValue(scope), toValue(by), pageParam, limit),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 120_000,
+    retry: false,
+  })
+}
+
+export function useRecentGroups(limit: number, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useInfiniteQuery({
+    queryKey: keys.recentGroups(limit),
+    queryFn: ({ pageParam }) => fetchDiscoverGroups(null, 'new', pageParam, { recent: true, limit }),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 120_000,
+    retry: false,
+  })
+}
+
+function patchDiscover(queryClient: QueryClient, update: (group: Group) => Group | null) {
+  queryClient.setQueriesData<Pages<Group>>({ queryKey: [...keys.groups(), 'discover'] }, (data) =>
+    mapPages(data, update),
+  )
+}
+
+export function useHideDiscoverGroup() {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+
+  const unhide = useMutation({
+    mutationFn: (group: Group) => unhideDiscoverGroup(group.id),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: [...keys.groups(), 'discover'] })
+    },
+  })
+
+  return useMutation({
+    mutationFn: (group: Group) => hideDiscoverGroup(group.id),
+    onMutate: (group) => {
+      patchDiscover(queryClient, (item) => (item.id === group.id ? null : item))
+    },
+    onSuccess: (_result, group) => {
+      toast.show({
+        message: `${group.name} won’t be suggested`,
+        icon: 'eye-off-outline',
+        action: { label: 'Undo', run: () => unhide.mutate(group) },
+      })
+    },
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: [...keys.groups(), 'discover'] })
+      toast.show({ message: 'That group could not be hidden. Try again.' })
+    },
   })
 }
 
@@ -614,14 +691,11 @@ export function useGroupMembership() {
           ? cancelGroupRequest(group.id)
           : leaveGroup(group.id),
     onSuccess: (group) => {
-      queryClient.setQueriesData<Pages<Group>>({ queryKey: [...keys.groups(), 'discover'] }, (data) =>
-        mapPages(data, (item) => (item.id === group.id ? group : item)),
-      )
+      patchDiscover(queryClient, (item) => (item.id === group.id ? { ...item, ...group, stats: item.stats } : item))
       storeGroup(queryClient, group)
       queryClient.invalidateQueries({ queryKey: keys.group(group.id) })
       queryClient.invalidateQueries({ queryKey: keys.myGroups() })
       queryClient.invalidateQueries({ queryKey: keys.groupsFeed() })
-      queryClient.invalidateQueries({ queryKey: keys.elsewhereGroups() })
       queryClient.invalidateQueries({ queryKey: [...keys.groups(), 'search'] })
       queryClient.setQueriesData<SearchResults>({ queryKey: [...keys.all, 'search'] }, (data) =>
         data?.groups ? { ...data, groups: data.groups.map((item) => (item.id === group.id ? group : item)) } : data,

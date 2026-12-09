@@ -8,6 +8,7 @@ import type {
   GroupCommentEditInput,
   GroupCommentInput,
   GroupCommentSort,
+  GroupDiscoverTopic,
   GroupEditKind,
   GroupFeedLayout,
   GroupInput,
@@ -29,10 +30,12 @@ import type {
   GroupPost,
   GroupPostEditInput,
   GroupPostInput,
+  GroupRanking,
   GroupReport,
   GroupReportReason,
   GroupRevision,
   GroupRole,
+  GroupScope,
   GroupSearchResult,
   GroupSettingsInput,
   GroupStaffMember,
@@ -43,7 +46,7 @@ import type { Account, CursorPage } from '@/types/pixelfed'
 
 const BASE = '/api/v1.2/groups'
 
-export type GroupSort = 'popular' | 'new'
+export type GroupSort = 'popular' | 'new' | 'active'
 
 function query(params: Record<string, string | number | null | undefined>): string {
   const search = new URLSearchParams()
@@ -68,14 +71,42 @@ export function fetchDiscoverGroups(
   category: string | null,
   sort: GroupSort,
   cursor: string | null,
+  options: { recent?: boolean; limit?: number } = {},
 ): Promise<CursorPage<Group>> {
-  return getJson<CursorPage<Group>>(`${BASE}/discover${query({ category, sort, cursor })}`, { skipAuthRedirect: true })
+  return getJson<CursorPage<Group>>(
+    `${BASE}/discover${query({
+      category,
+      sort,
+      cursor,
+      recent: options.recent ? '1' : null,
+      limit: options.limit,
+      exclude_joined: '1',
+    })}`,
+    { skipAuthRedirect: true },
+  )
 }
 
-export function fetchElsewhereGroups(): Promise<CursorPage<Group>> {
-  return getJson<CursorPage<Group>>(`${BASE}/discover${query({ scope: 'elsewhere', limit: '6' })}`, {
+export function fetchDiscoverTopics(): Promise<CursorPage<GroupDiscoverTopic>> {
+  return getJson<CursorPage<GroupDiscoverTopic>>(`${BASE}/discover/topics`, { skipAuthRedirect: true })
+}
+
+export function fetchGrowingGroups(
+  scope: GroupScope,
+  by: GroupRanking,
+  cursor: string | null,
+  limit: number,
+): Promise<CursorPage<Group>> {
+  return getJson<CursorPage<Group>>(`${BASE}/discover/growing${query({ scope, by, cursor, limit })}`, {
     skipAuthRedirect: true,
   })
+}
+
+export function hideDiscoverGroup(id: string): Promise<{ id: string; hidden: boolean }> {
+  return postJson<{ id: string; hidden: boolean }>(`${BASE}/${id}/not-interested`)
+}
+
+export function unhideDiscoverGroup(id: string): Promise<{ id: string; hidden: boolean }> {
+  return deleteJson<{ id: string; hidden: boolean }>(`${BASE}/${id}/not-interested`)
 }
 
 export function searchGroups(q: string, remoteOnly = false): Promise<GroupSearchResult> {

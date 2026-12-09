@@ -409,6 +409,9 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
 
     Route::prefix('groups')->group(function () {
         // Route::get('feed', [GroupController::class, 'index']);
+        Route::get('topics/{slug}', [GroupController::class, 'index'])->where('slug', '[a-z0-9-]+');
+        Route::get('growing', [GroupController::class, 'index']);
+        Route::get('recent', [GroupController::class, 'index']);
         Route::get('{id}/invite/claim', [GroupController::class, 'groupInviteClaim']);
         Route::get('{id}/invite', [GroupController::class, 'groupInviteLanding']);
         Route::get('{id}/settings', [GroupController::class, 'groupSettings']);
