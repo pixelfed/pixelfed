@@ -10,6 +10,7 @@ use App\Models\FeatureAuthorization;
 use App\Models\Profile;
 use App\Models\QuoteAuthorization;
 use App\Models\Status;
+use App\Models\Story;
 use App\Services\AccountService;
 use App\Services\ActivityPubSignedFetchService;
 use App\Services\BlockSyncService;
@@ -228,6 +229,15 @@ class FederationController extends Controller
                 return;
             }
 
+            if (
+                is_string($obj['object'] ?? null)
+                && $this->isKnownTombstone($obj['object'])
+            ) {
+                dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('delete');
+
+                return;
+            }
+
             return;
         }
 
@@ -250,7 +260,9 @@ class FederationController extends Controller
         }
 
         return Status::whereObjectUrl($id)->exists()
-            || DmMessage::whereObjectUri($id)->exists();
+            || Status::whereUrl($id)->exists()
+            || DmMessage::whereObjectUri($id)->exists()
+            || Story::whereObjectId($id)->exists();
     }
 
     protected function hasParsableSignature(Request $request): bool
@@ -311,6 +323,15 @@ class FederationController extends Controller
                 && Profile::whereRemoteUrl($obj['object'])->exists()
             ) {
                 dispatch(new DeleteWorker($headers, $payload))->onQueue('inbox');
+
+                return;
+            }
+
+            if (
+                is_string($obj['object'] ?? null)
+                && $this->isKnownTombstone($obj['object'])
+            ) {
+                dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
 
                 return;
             }

@@ -26,6 +26,12 @@ trait HandlesUndos
             return;
         }
 
+        if (is_string($obj) || (is_array($obj) && ! isset($obj['object']) && isset($obj['id']))) {
+            $this->handleUndoFollowReference($profile, is_string($obj) ? $obj : $obj['id']);
+
+            return;
+        }
+
         if (! $obj || ! is_array($obj) || ! isset($obj['type'])) {
             return;
         }
@@ -91,6 +97,29 @@ trait HandlesUndos
         ]);
     }
 
+    protected function handleUndoFollowReference(Profile $profile, mixed $followId): void
+    {
+        if (! is_string($followId) || ! Helpers::validateUrl($followId)) {
+            return;
+        }
+
+        $request = FollowRequest::whereFollowerId($profile->id)
+            ->where('activity->id', $followId)
+            ->first();
+
+        if (! $request) {
+            return;
+        }
+
+        $following = Profile::find($request->following_id);
+
+        if (! $following) {
+            return;
+        }
+
+        $this->undoFollow($profile, $following);
+    }
+
     protected function handleUndoFollow(Profile $profile, array $obj): void
     {
         $target = $this->objectId($obj['object'] ?? null);
@@ -105,6 +134,11 @@ trait HandlesUndos
             return;
         }
 
+        $this->undoFollow($profile, $following);
+    }
+
+    protected function undoFollow(Profile $profile, Profile $following): void
+    {
         if ($this->isDomainBlocked($following->id, $profile->domain)) {
             return;
         }
