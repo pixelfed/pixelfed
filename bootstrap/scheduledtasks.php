@@ -32,6 +32,7 @@ $schedule->command('passport:purge')->everyFourHours(20)->onOneServer();
 $schedule->job(new OauthAppStats, 'low')->dailyAt('02:35')->onOneServer();
 $schedule->call(fn () => DiagnosticsService::heartbeat())->everyMinute()->name('diagnostics:heartbeat')->onOneServer();
 $schedule->command('notifications:prune-old')->everySixHours(33)->onOneServer()->withoutOverlapping(360);
+$schedule->command('app:suspension-maintenance')->everyFiveMinutes()->onOneServer()->withoutOverlapping(30);
 
 if ((bool) config_cache('pixelfed.cloud_storage') && (bool) config_cache('media.delete_local_after_cloud')) {
     // Upload any local stragglers to cloud and GC verified local copies.
