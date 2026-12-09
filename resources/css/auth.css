@@ -14,6 +14,7 @@
 @source "../views/auth/iar-resend.blade.php";
 @source "../views/site/redirect.blade.php";
 @source "../views/account/warning.blade.php";
+@source "../views/account/suspended.blade.php";
 @source "../views/invite";
 @source "../views/settings/parental-controls/invite-register-form.blade.php";
 @source "../js/auth.ts";

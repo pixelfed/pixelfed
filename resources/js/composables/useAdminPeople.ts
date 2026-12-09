@@ -21,6 +21,7 @@ import type {
   MemberRoleSlug,
   NetworkRange,
   StaffRoles,
+  SuspendInput,
   UserAction,
   UserBulkAction,
   UserListParams,
@@ -119,8 +120,17 @@ export function useUserAction() {
   const setUser = useSetUser()
 
   return useMutation({
-    mutationFn: ({ id, action, reason }: { id: string; action: UserAction; reason?: string }) =>
-      actOnUser(id, action, reason),
+    mutationFn: ({
+      id,
+      action,
+      reason,
+      suspend,
+    }: {
+      id: string
+      action: UserAction
+      reason?: string
+      suspend?: SuspendInput
+    }) => actOnUser(id, action, reason, suspend),
     onSuccess: setUser,
   })
 }

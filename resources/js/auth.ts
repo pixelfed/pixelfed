@@ -96,6 +96,9 @@ document.addEventListener('submit', (event) => {
     event.preventDefault()
     return
   }
+  if (form.hasAttribute('data-download')) {
+    return
+  }
   lockForm(form)
 })
 

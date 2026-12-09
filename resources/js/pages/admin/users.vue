@@ -172,7 +172,7 @@ const confirmCopy = computed(() => {
     return target.bulk === 'suspend'
       ? {
           title: `Suspend ${people}`,
-          body: 'They are signed out everywhere and cannot sign in. Their profiles and posts are hidden until you lift the suspension.',
+          body: "They are signed out of apps and can't post. Their profiles and posts are hidden until you lift the suspension. Nothing is deleted, and they can appeal.",
           confirm: 'Suspend',
         }
       : {

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1Dot2\Admin;
 use App\Jobs\ProfilePipeline\FederateActorUpdate;
 use App\Mail\AdminMessage;
 use App\Models\AccountInterstitial;
+use App\Models\AccountSuspension;
+use App\Models\AccountSuspensionAppeal;
 use App\Models\AdminAuditLog;
 use App\Models\CuratedRegister;
 use App\Models\ModLog;
@@ -29,11 +31,13 @@ use App\Util\Lexer\Autolink;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -45,6 +49,7 @@ class UsersController extends AdminApiController
     public const ACTIONS = [
         'suspend',
         'unsuspend',
+        'update_suspension',
         'limit',
         'unlimit',
         'verify_email',
@@ -223,7 +228,10 @@ class UsersController extends AdminApiController
 
         $data = $request->validate([
             'action' => ['required', Rule::in(self::ACTIONS)],
-            'reason' => 'sometimes|nullable|string|max:500',
+            'reason' => 'sometimes|nullable|string|max:'.AccountSuspensionService::REASON_MAX,
+            'note' => 'sometimes|nullable|string|max:'.AccountSuspensionService::REASON_MAX,
+            'ends_at' => 'sometimes|nullable|date|after:now',
+            'appealable' => 'sometimes|boolean',
         ]);
 
         $user = $this->findUser($id);
@@ -245,6 +253,8 @@ class UsersController extends AdminApiController
         $this->audit($actor, 'user.'.$data['action'], 'user', $user->id, array_filter([
             'username' => $user->username,
             'reason' => $data['reason'] ?? null,
+            'note' => $data['note'] ?? null,
+            'ends_at' => $data['ends_at'] ?? null,
             'from' => $before !== $user->status ? ($before ?? 'active') : null,
         ]));
 
@@ -728,6 +738,7 @@ class UsersController extends AdminApiController
             'posts_preview' => $profile ? $this->postsPreview($profile, $heldIds) : [],
             'reports_list' => $profile ? $this->reportsList($profile) : [],
             'history' => $this->history($user),
+            'suspension' => $this->suspension($user),
             'notes' => $this->notes($user, $actor),
             'flags' => [
                 'cw' => (bool) ($profile->cw ?? false),
@@ -848,8 +859,6 @@ class UsersController extends AdminApiController
             ]));
 
         $actions = [
-            'user.suspend' => 'Suspended',
-            'user.unsuspend' => 'Suspension lifted',
             'user.limit' => 'Limited',
             'user.unlimit' => 'Limit lifted',
             'user.verify_email' => 'Email verified by staff',
@@ -862,8 +871,7 @@ class UsersController extends AdminApiController
             'user.relist' => 'Back in public feeds',
             'user.message' => 'Emailed by staff',
             'user.roles' => 'Staff roles changed',
-            'user.bulk.suspend' => 'Suspended',
-            'user.bulk.unsuspend' => 'Suspension lifted',
+            'user.update_suspension' => 'Suspension changed',
             'user.bulk.limit' => 'Limited',
             'user.bulk.unlimit' => 'Limit lifted',
             'user.bulk.verify_email' => 'Email verified by staff',
@@ -893,6 +901,8 @@ class UsersController extends AdminApiController
                 ]);
             });
 
+        $this->suspensionHistory($user, $events);
+
         Report::query()
             ->where('reported_profile_id', $user->profile_id)
             ->orderByDesc('id')
@@ -912,6 +922,64 @@ class UsersController extends AdminApiController
             ->take(12)
             ->values()
             ->all();
+    }
+
+    protected function suspensionHistory(User $user, Collection $events): void
+    {
+        $acct = fn (?int $id) => $id ? (AdminPresenter::account(User::query()->find($id)?->profile_id)['acct'] ?? null) : null;
+
+        AccountSuspension::query()
+            ->where('user_id', $user->id)
+            ->with('appeals')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get()
+            ->each(function (AccountSuspension $suspension) use ($events, $acct) {
+                $events->push([
+                    'type' => 'staff',
+                    'text' => $suspension->ends_at ? 'Suspended until '.$suspension->ends_at->toFormattedDateString() : 'Suspended',
+                    'detail' => $suspension->reason,
+                    'at' => $suspension->created_at?->toJSON(),
+                    'actor' => $acct($suspension->actor_id),
+                ]);
+
+                foreach ($suspension->appeals as $appeal) {
+                    $events->push([
+                        'type' => 'appeal',
+                        'text' => 'Appealed the suspension',
+                        'detail' => Str::limit($appeal->message, 160),
+                        'at' => $appeal->created_at?->toJSON(),
+                        'actor' => null,
+                    ]);
+
+                    if (in_array($appeal->status, [AccountSuspensionAppeal::APPROVED, AccountSuspensionAppeal::DISMISSED], true)) {
+                        $events->push([
+                            'type' => 'staff',
+                            'text' => $appeal->status === AccountSuspensionAppeal::APPROVED ? 'Appeal accepted' : 'Appeal turned down',
+                            'at' => $appeal->handled_at?->toJSON(),
+                            'actor' => $acct($appeal->handled_by),
+                        ]);
+                    }
+                }
+
+                if ($suspension->deletion_requested_at) {
+                    $events->push([
+                        'type' => 'warning',
+                        'text' => 'Asked to delete their account',
+                        'at' => $suspension->deletion_requested_at->toJSON(),
+                        'actor' => null,
+                    ]);
+                }
+
+                if ($suspension->lifted_at && in_array($suspension->lifted_via, [AccountSuspensionService::VIA_STAFF, AccountSuspensionService::VIA_EXPIRED], true)) {
+                    $events->push([
+                        'type' => 'staff',
+                        'text' => $suspension->lifted_via === AccountSuspensionService::VIA_EXPIRED ? 'Suspension ended' : 'Suspension lifted',
+                        'at' => $suspension->lifted_at->toJSON(),
+                        'actor' => $acct($suspension->lifted_by),
+                    ]);
+                }
+            });
     }
 
     protected function notes(User $user, User $actor): array
@@ -1006,13 +1074,65 @@ class UsersController extends AdminApiController
         return null;
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{note: string|null, ends_at: Carbon|null, appealable: bool}
+     */
+    protected function suspensionOptions(array $data): array
+    {
+        return [
+            'note' => $data['note'] ?? null,
+            'ends_at' => ! empty($data['ends_at']) ? Carbon::parse($data['ends_at']) : null,
+            'appealable' => (bool) ($data['appealable'] ?? true),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected function suspension(User $user): ?array
+    {
+        $suspension = AccountSuspension::query()->whereNull('lifted_at')->where('user_id', $user->id)->latest('id')->first();
+
+        if (! $suspension) {
+            return null;
+        }
+
+        $state = AccountSuspensionService::appealState($suspension);
+        $appeal = $state['open'] ?? $state['last'];
+
+        return [
+            'since' => $suspension->created_at?->toJSON(),
+            'ends_at' => $suspension->ends_at?->toJSON(),
+            'reason' => $suspension->reason,
+            'note' => $suspension->staff_note,
+            'appealable' => $suspension->appealable,
+            'by' => $suspension->actor_id ? (AdminPresenter::account(User::query()->find($suspension->actor_id)?->profile_id)['acct'] ?? null) : null,
+            'deletion_requested_at' => $suspension->deletion_requested_at?->toJSON(),
+            'appeal' => $appeal ? [
+                'id' => (string) $appeal->id,
+                'status' => $appeal->status,
+                'message' => $appeal->message,
+                'created_at' => $appeal->created_at?->toJSON(),
+                'handled_at' => $appeal->handled_at?->toJSON(),
+            ] : null,
+            'next_appeal_at' => $state['next_at']?->toJSON(),
+        ];
+    }
+
     protected function apply(User $user, string $action, User $actor, array $data): ?string
     {
         $profile = $user->profile_id ? Profile::find($user->profile_id) : null;
 
         switch ($action) {
             case 'suspend':
-                return AccountSuspensionService::suspend($user, $actor, $data['reason'] ?? null);
+                return AccountSuspensionService::suspend($user, $actor, $data['reason'] ?? null, $this->suspensionOptions($data));
+
+            case 'update_suspension':
+                return AccountSuspensionService::revise($user, $actor, [
+                    'reason' => $data['reason'] ?? null,
+                    ...$this->suspensionOptions($data),
+                ]);
 
             case 'unsuspend':
                 return AccountSuspensionService::unsuspend($user, $actor);

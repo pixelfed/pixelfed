@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import AdminMediaPreview from '@/components/admin/AdminMediaPreview.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -66,7 +66,7 @@ function outcomeText(appeal: Appeal): string {
     return appealCopy(appeal.type).approved
   }
   if (appeal.outcome === 'dismissed') {
-    return 'Decision kept'
+    return appeal.kind === 'account' ? 'Kept suspended' : 'Decision kept'
   }
   return `Decided ${timeAgo(appeal.handled_at)}`
 }
@@ -78,12 +78,16 @@ function decide(appeal: Appeal, action: 'approve' | 'dismiss') {
   pending.value = { id: appeal.id, action }
   error.value = null
   act.mutate(
-    { id: appeal.id, action },
+    { id: appeal.id, action, kind: appeal.kind },
     {
       onSuccess: () => {
         const who = `@${appeal.account?.acct ?? 'this account'}`
         notice.value =
-          action === 'approve' ? `${appealCopy(appeal.type).approved} for ${who}.` : `Kept the decision for ${who}.`
+          action === 'approve'
+            ? `${appealCopy(appeal.type).approved} for ${who}.`
+            : appeal.kind === 'account'
+              ? `${who} stays suspended.`
+              : `Kept the decision for ${who}.`
         clearTimeout(noticeTimer)
         noticeTimer = setTimeout(() => (notice.value = ''), 6000)
       },
@@ -188,8 +192,19 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           :class="highlight === appeal.id ? 'ring-2 ring-accent' : ''"
         >
           <div class="w-full shrink-0 sm:w-[168px]">
+            <div
+              v-if="appeal.kind === 'account'"
+              class="flex aspect-square w-full items-center justify-center rounded-[20px] bg-surface"
+              data-appeal-account
+            >
+              <Avatar
+                :src="appeal.account?.avatar ?? null"
+                :name="appeal.account?.acct ?? 'Deleted account'"
+                :size="88"
+              />
+            </div>
             <AdminMediaPreview
-              v-if="appeal.status?.media.length"
+              v-else-if="appeal.status?.media.length"
               :media="appeal.status.media"
               :sensitive="appeal.status.sensitive"
               aspect="aspect-square"
@@ -220,7 +235,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 :size="36"
               />
               <span class="min-w-0 break-words">
-                @{{ appeal.account?.acct ?? 'deleted account' }} asks you to look again
+                @{{ appeal.account?.acct ?? 'deleted account' }}
+                {{ appeal.kind === 'account' ? 'asks you to lift a suspension' : 'asks you to look again' }}
               </span>
             </h2>
             <figure class="m-0 flex flex-col gap-2 rounded-[20px] bg-surface px-5 py-[18px]">
@@ -234,7 +250,18 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <p v-if="appeal.status?.media.length && appeal.text" class="m-0 line-clamp-2 text-body text-ink-soft">
               <EmojiText :text="appeal.text" :emojis="appeal.status?.emojis" />
             </p>
+            <p v-if="appeal.kind === 'account'" class="m-0 text-body break-words text-ink-soft">
+              <span class="font-semibold text-ink">Reason they saw:</span>
+              {{ appeal.suspension?.reason || 'No reason was shared with them.' }}
+            </p>
             <span class="text-body text-ink-soft">{{ contextLine(appeal) }}</span>
+            <RouterLink
+              v-if="appeal.kind === 'account' && appeal.suspension?.user_id"
+              :to="{ name: 'adminUser', params: { id: appeal.suspension.user_id } }"
+              class="self-start text-small font-semibold text-accent"
+            >
+              Open user
+            </RouterLink>
             <a
               v-if="appeal.url && !appeal.gone"
               :href="appeal.url"
@@ -266,7 +293,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 :disabled="!!pending"
                 @click="decide(appeal, 'dismiss')"
               >
-                {{ pending?.id === appeal.id && pending.action === 'dismiss' ? 'Saving' : 'Keep decision' }}
+                {{
+                  pending?.id === appeal.id && pending.action === 'dismiss'
+                    ? 'Saving'
+                    : (appealCopy(appeal.type).keep ?? 'Keep decision')
+                }}
               </button>
               <p v-if="!appealCopy(appeal.type).approve" class="m-0 text-center text-small text-mute">
                 Removed posts cannot be restored from here.

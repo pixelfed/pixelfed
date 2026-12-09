@@ -753,6 +753,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('autospam/{id}/action', [AdminAutospamV1Dot2Controller::class, 'action'])->whereNumber('id');
             Route::get('appeals', [AdminAppealsV1Dot2Controller::class, 'index']);
             Route::post('appeals/{id}/action', [AdminAppealsV1Dot2Controller::class, 'action'])->whereNumber('id');
+            Route::post('appeals/account/{id}/action', [AdminAppealsV1Dot2Controller::class, 'accountAction'])->whereNumber('id');
             Route::get('messages', [AdminMessagesV1Dot2Controller::class, 'index']);
             Route::get('messages/{id}', [AdminMessagesV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::post('messages/{id}/reply', [AdminMessagesV1Dot2Controller::class, 'reply'])->whereNumber('id')->middleware('throttle:30,1');

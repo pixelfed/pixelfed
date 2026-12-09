@@ -3,6 +3,7 @@
 namespace App\Services\Admin;
 
 use App\Models\AccountInterstitial;
+use App\Models\AccountSuspensionAppeal;
 use App\Models\Contact;
 use App\Models\CuratedRegister;
 use App\Models\FailedJob;
@@ -56,7 +57,8 @@ class AdminOverviewService
         $all = Cache::remember(self::COUNTS_KEY, 30, fn () => [
             'reports' => Report::whereNull('admin_seen')->count(),
             'autospam' => AccountInterstitial::whereType('post.autospam')->whereNull('appeal_handled_at')->count(),
-            'appeals' => AccountInterstitial::whereNotNull('appeal_requested_at')->whereNull('appeal_handled_at')->count(),
+            'appeals' => AccountInterstitial::whereNotNull('appeal_requested_at')->whereNull('appeal_handled_at')->count()
+                + AccountSuspensionAppeal::query()->where('status', AccountSuspensionAppeal::OPEN)->count(),
             'messages' => Contact::whereNull('read_at')->count(),
             'onboarding' => self::onboardingCount(),
             'email' => self::emailCount(),

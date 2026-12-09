@@ -22,6 +22,7 @@ import {
 import { keys } from '@/api/keys'
 import type {
   AdminPageMeta,
+  Appeal,
   AppealsPage,
   AppealStatus,
   AutospamAction,
@@ -229,7 +230,8 @@ export function useAppealAction() {
   const invalidateCounts = useCountsInvalidation()
 
   return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: 'approve' | 'dismiss' }) => actOnAppeal(id, action),
+    mutationFn: ({ id, action, kind }: { id: string; action: 'approve' | 'dismiss'; kind?: Appeal['kind'] }) =>
+      actOnAppeal(id, action, kind),
     onSuccess: (_result, { id }) => {
       queryClient.setQueryData<InfiniteData<AppealsPage>>(keys.adminAppealList('open'), (data) =>
         removeFromPages(data, new Set([id])),

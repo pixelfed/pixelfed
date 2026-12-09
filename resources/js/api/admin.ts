@@ -147,6 +147,7 @@ import type {
   StoriesPage,
   StoryFilter,
   StorySettings,
+  SuspendInput,
   UserAction,
   UserBulkAction,
   UserDetailsInput,
@@ -267,8 +268,10 @@ export function fetchAppeals(status: AppealStatus, page: number): Promise<Appeal
 export function actOnAppeal(
   id: Appeal['id'],
   action: 'approve' | 'dismiss',
+  kind: Appeal['kind'] = 'post',
 ): Promise<{ ok: boolean; outcome: Appeal['outcome'] }> {
-  return postJson<{ ok: boolean; outcome: Appeal['outcome'] }>(`${BASE}/appeals/${id}/action`, { action })
+  const path = kind === 'account' ? `appeals/account/${id.replace(/^a/, '')}/action` : `appeals/${id}/action`
+  return postJson<{ ok: boolean; outcome: Appeal['outcome'] }>(`${BASE}/${path}`, { action })
 }
 
 export function fetchMessages(status: MessageStatus, page: number): Promise<MessagesPage> {
@@ -343,8 +346,17 @@ export function fetchUser(id: string): Promise<AdminUserDetail> {
   return getJson<AdminUserDetail>(`${BASE}/users/${id}`)
 }
 
-export function actOnUser(id: string, action: UserAction, reason?: string): Promise<AdminUserDetail> {
-  return postJson<AdminUserDetail>(`${BASE}/users/${id}/action`, { action, ...(reason ? { reason } : {}) })
+export function actOnUser(
+  id: string,
+  action: UserAction,
+  reason?: string,
+  suspend?: SuspendInput,
+): Promise<AdminUserDetail> {
+  return postJson<AdminUserDetail>(`${BASE}/users/${id}/action`, {
+    action,
+    ...(reason ? { reason } : {}),
+    ...(suspend ?? {}),
+  })
 }
 
 export function messageUser(id: string, message: string): Promise<{ sent: boolean }> {

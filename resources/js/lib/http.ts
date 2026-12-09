@@ -57,6 +57,10 @@ http.interceptors.response.use(
       onSudoRequired?.()
     }
 
+    if (status === 403 && (error.response?.data as { suspended?: boolean } | undefined)?.suspended === true) {
+      window.location.assign('/i/suspended')
+    }
+
     return Promise.reject(error)
   },
 )

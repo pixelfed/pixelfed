@@ -376,10 +376,11 @@ export interface AutospamStats {
 
 export type AppealStatus = 'open' | 'decided'
 
-export type AppealType = 'post.cw' | 'post.unlist' | 'post.autospam' | 'post.removed'
+export type AppealType = 'post.cw' | 'post.unlist' | 'post.autospam' | 'post.removed' | 'account.suspended'
 
 export interface Appeal {
   id: string
+  kind?: 'post' | 'account'
   type: AppealType | string
   decided_at: string | null
   appealed_at: string | null
@@ -394,6 +395,12 @@ export interface Appeal {
   history: { decisions: number; appeals: number }
   outcome: 'approved' | 'dismissed' | null
   can_approve: boolean
+  suspension?: {
+    user_id: string | null
+    reason: string | null
+    by: string | null
+    ends_at: string | null
+  }
 }
 
 export interface AppealsPage {
@@ -440,6 +447,7 @@ export type UserStatus =
 export type UserAction =
   | 'suspend'
   | 'unsuspend'
+  | 'update_suspension'
   | 'limit'
   | 'unlimit'
   | 'verify_email'
@@ -456,6 +464,13 @@ export type UserAction =
   | 'block_delete'
 
 export type UserBulkAction = 'verify_email' | 'limit' | 'unlimit' | 'suspend' | 'unsuspend'
+
+export interface SuspendInput {
+  reason?: string
+  note?: string
+  ends_at?: string | null
+  appealable?: boolean
+}
 
 export interface AdminUserRow {
   id: string
@@ -567,11 +582,30 @@ export interface UsersPage {
 }
 
 export interface AdminUserEvent {
-  type: 'created' | 'verified' | 'warning' | 'staff' | 'report'
+  type: 'created' | 'verified' | 'warning' | 'staff' | 'report' | 'appeal'
   text: string
   reason?: string
+  detail?: string | null
   at: string
   actor: string | null
+}
+
+export interface AdminUserSuspension {
+  since: string | null
+  ends_at: string | null
+  reason: string | null
+  note: string | null
+  appealable: boolean
+  by: string | null
+  deletion_requested_at: string | null
+  appeal: {
+    id: string
+    status: 'open' | 'approved' | 'dismissed' | 'closed'
+    message: string
+    created_at: string | null
+    handled_at: string | null
+  } | null
+  next_appeal_at: string | null
 }
 
 export interface AdminUserNote {
@@ -614,6 +648,7 @@ export interface AdminUserDetail extends AdminUserRow {
     created_at: string | null
   }[]
   history: AdminUserEvent[]
+  suspension: AdminUserSuspension | null
   notes: AdminUserNote[]
   flags: { cw: boolean; no_autolink: boolean; unlisted: boolean; feed_hidden: boolean }
   details: { name: string; bio: string; website: string }

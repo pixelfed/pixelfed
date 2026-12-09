@@ -413,6 +413,7 @@ export interface AppealCopy {
   what: string
   approve: string | null
   approved: string
+  keep?: string
 }
 
 export function appealCopy(type: string): AppealCopy {
@@ -425,6 +426,13 @@ export function appealCopy(type: string): AppealCopy {
       return { what: 'Held by autospam', approve: 'Release post', approved: 'Post released' }
     case 'post.removed':
       return { what: 'Post removed', approve: null, approved: 'Appeal accepted' }
+    case 'account.suspended':
+      return {
+        what: 'Account suspended',
+        approve: 'Lift suspension',
+        approved: 'Suspension lifted',
+        keep: 'Keep suspended',
+      }
     default:
       return { what: 'Moderation decision', approve: null, approved: 'Appeal accepted' }
   }
@@ -490,14 +498,21 @@ export function userActionCopy(action: UserAction, username: string): UserAction
         label: 'Suspend',
         done: `${who} is suspended`,
         confirm: 'Suspend',
-        body: `${who} is signed out everywhere and cannot sign in. Their profile and posts are hidden here, and other servers are told the account is suspended. You can lift this later.`,
+        body: `${who} is signed out of apps and can't post. Their profile and posts are hidden here and on other servers. Nothing is deleted, and you can lift this at any time.`,
+      }
+    case 'update_suspension':
+      return {
+        label: 'Edit suspension',
+        done: `Saved the suspension for ${who}`,
+        confirm: 'Save',
+        body: `Changes show on ${who}'s suspension page right away. They are not emailed about them.`,
       }
     case 'unsuspend':
       return {
         label: 'Lift suspension',
-        done: `${who} can sign in again`,
+        done: `${who} is back`,
         confirm: 'Lift suspension',
-        body: `${who} can sign in again, and their profile and posts come back.`,
+        body: `${who} can use their account again, and their profile and posts come back.`,
       }
     case 'limit':
       return {

@@ -40,6 +40,7 @@ use App\Http\Controllers\SpaController;
 use App\Http\Controllers\StarterKitController;
 use App\Http\Controllers\StatusController;
 use App\Http\Controllers\StoryPageController;
+use App\Http\Controllers\SuspensionController;
 use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\UserEmailForgotController;
 use App\Http\Controllers\WebUiController;
@@ -237,6 +238,11 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
 
         Route::get('warning', [AccountInterstitialController::class, 'get']);
         Route::post('warning', [AccountInterstitialController::class, 'read']);
+
+        Route::get('suspended', [SuspensionController::class, 'show'])->name('account.suspended');
+        Route::post('suspended/appeal', [SuspensionController::class, 'appeal'])->middleware('throttle:5,60');
+        Route::post('suspended/export', [SuspensionController::class, 'export'])->middleware('throttle:20,60');
+        Route::post('suspended/delete', [SuspensionController::class, 'destroy'])->middleware('throttle:5,60');
 
         Route::get('contact-admin-response/{id}', [ContactController::class, 'showAdminResponse']);
 

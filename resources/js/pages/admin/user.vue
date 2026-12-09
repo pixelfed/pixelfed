@@ -15,11 +15,20 @@ import UserEditModal from '@/components/admin/UserEditModal.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { useAdminUser, useMessageUser, useUserAction, useUserNotes, useUserRoles } from '@/composables/useAdminPeople'
 import { getErrorMessage } from '@/lib/http'
-import type { UserAction } from '@/types/admin'
+import type { SuspendInput, UserAction } from '@/types/admin'
 import { compactNumber, reasonLabel, USER_STATUS, userActionCopy } from '@/utils/admin'
-import { primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
+import { inputClass, primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
 import { formatCount, formatDate, pluralize, timeAgo } from '@/utils/format'
 import { stripEmoji } from '@/utils/richText'
+
+type SuspendLength = 'none' | '7' | '30' | 'date'
+
+const SUSPEND_LENGTHS: { key: SuspendLength; label: string }[] = [
+  { key: 'none', label: 'Until lifted' },
+  { key: '7', label: '7 days' },
+  { key: '30', label: '30 days' },
+  { key: 'date', label: 'Pick a date' },
+]
 
 const route = useRoute()
 const id = computed(() => String(route.params.id ?? ''))
@@ -35,6 +44,10 @@ const notice = ref('')
 const confirming = ref<UserAction | null>(null)
 const confirmError = ref('')
 const reason = ref('')
+const suspendNote = ref('')
+const suspendLength = ref<SuspendLength>('none')
+const suspendDate = ref('')
+const suspendAppealable = ref(true)
 const messageOpen = ref(false)
 const messageText = ref('')
 const messageError = ref('')
@@ -42,6 +55,10 @@ const noteText = ref('')
 const noteError = ref('')
 const rolesError = ref('')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
+
+watch([suspendLength, suspendDate], () => {
+  confirmError.value = ''
+})
 
 watch(id, () => {
   notice.value = ''
@@ -188,6 +205,40 @@ function showNotice(text: string) {
   noticeTimer = setTimeout(() => (notice.value = ''), 6000)
 }
 
+function prefillSuspension(action: UserAction) {
+  const current = action === 'update_suspension' ? (data.value?.suspension ?? null) : null
+  reason.value = current?.reason ?? ''
+  suspendNote.value = current?.note ?? ''
+  suspendLength.value = current?.ends_at ? 'date' : 'none'
+  suspendDate.value = current?.ends_at ? localDay(new Date(current.ends_at)) : ''
+  suspendAppealable.value = current ? current.appealable : true
+}
+
+function localDay(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+const tomorrow = computed(() => localDay(new Date(Date.now() + 86_400_000)))
+
+function suspendInput(): SuspendInput | null {
+  let endsAt: string | null = null
+  if (suspendLength.value === '7' || suspendLength.value === '30') {
+    endsAt = new Date(Date.now() + Number(suspendLength.value) * 86_400_000).toISOString()
+  } else if (suspendLength.value === 'date') {
+    if (!suspendDate.value) {
+      return null
+    }
+    endsAt = new Date(`${suspendDate.value}T23:59:00`).toISOString()
+  }
+  return {
+    reason: reason.value.trim(),
+    note: suspendNote.value.trim(),
+    ends_at: endsAt,
+    appealable: suspendAppealable.value,
+  }
+}
+
 function run(action: UserAction) {
   const d = data.value
   if (!d) {
@@ -196,6 +247,9 @@ function run(action: UserAction) {
   if (userActionCopy(action, d.username).confirm) {
     confirmError.value = ''
     reason.value = ''
+    if (action === 'suspend' || action === 'update_suspension') {
+      prefillSuspension(action)
+    }
     act.reset()
     confirming.value = action
     return
@@ -208,11 +262,18 @@ function perform(action: UserAction) {
   if (!d || act.isPending.value) {
     return
   }
+  const suspending = action === 'suspend' || action === 'update_suspension'
+  const suspend = suspending ? suspendInput() : undefined
+  if (suspend === null) {
+    confirmError.value = 'Pick an end date.'
+    return
+  }
   act.mutate(
     {
       id: d.id,
       action,
-      reason: action === 'suspend' || action === 'feed_hide' ? reason.value.trim() || undefined : undefined,
+      reason: action === 'feed_hide' ? reason.value.trim() || undefined : undefined,
+      suspend,
     },
     {
       onSuccess: () => {
@@ -317,6 +378,39 @@ function toggleAdmin(value: boolean) {
     { onError: (error) => (rolesError.value = getErrorMessage(error, 'That change could not be saved.')) },
   )
 }
+
+const suspension = computed(() => data.value?.suspension ?? null)
+
+const suspensionTitle = computed(() => {
+  const s = suspension.value
+  if (!s) {
+    return ''
+  }
+  if (s.deletion_requested_at) {
+    return 'Suspended, asked to be deleted'
+  }
+  return s.ends_at ? `Suspended until ${formatDate(s.ends_at)}` : 'Suspended until lifted'
+})
+
+const suspensionMeta = computed(() => {
+  const s = suspension.value
+  if (!s) {
+    return ''
+  }
+  const parts = [`Since ${formatDate(s.since)}${s.by ? ` by @${s.by}` : ''}`]
+  if (s.deletion_requested_at) {
+    parts.push(`Account deleted ${formatDate(new Date(Date.parse(s.deletion_requested_at) + 30 * 86_400_000))}`)
+  } else if (s.appeal?.status === 'open') {
+    parts.push('Appeal open')
+  } else if (s.next_appeal_at) {
+    parts.push(`Can appeal again ${formatDate(s.next_appeal_at)}`)
+  } else if (!s.appealable) {
+    parts.push('Appeals off')
+  } else {
+    parts.push('Can appeal')
+  }
+  return parts.join(' · ')
+})
 
 function eventText(event: { type: string; text: string; reason?: string }): string {
   return event.type === 'report' ? `Reported for ${reasonLabel(event.reason).toLowerCase()}` : event.text
@@ -428,6 +522,60 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       <p v-if="data.protected" class="rounded-[18px] bg-tile px-[18px] py-3.5 text-body text-ink-soft">
         {{ data.protected }}
       </p>
+
+      <section
+        v-if="suspension"
+        aria-labelledby="user-suspension"
+        class="flex flex-wrap items-start gap-x-6 gap-y-4 rounded-[32px] bg-tile p-6"
+        data-user-suspension
+      >
+        <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-3">
+          <div class="flex flex-col gap-1">
+            <h2 id="user-suspension" class="text-title">{{ suspensionTitle }}</h2>
+            <p class="m-0 text-body text-ink-soft">{{ suspensionMeta }}</p>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="flex flex-col gap-1 rounded-[18px] bg-surface px-4 py-3">
+              <span class="text-small font-semibold text-mute">Reason they see</span>
+              <p class="m-0 text-body break-words whitespace-pre-line">
+                {{ suspension.reason || 'No reason shared with them.' }}
+              </p>
+            </div>
+            <div class="flex flex-col gap-1 rounded-[18px] bg-surface px-4 py-3">
+              <span class="text-small font-semibold text-mute">Staff note</span>
+              <p class="m-0 text-body break-words whitespace-pre-line">{{ suspension.note || 'No note.' }}</p>
+            </div>
+          </div>
+          <figure
+            v-if="suspension.appeal?.status === 'open'"
+            class="m-0 flex flex-col gap-1.5 rounded-[18px] bg-surface px-4 py-3"
+          >
+            <blockquote class="m-0 text-body break-words whitespace-pre-line">
+              {{ suspension.appeal.message }}
+            </blockquote>
+            <figcaption class="text-small text-mute">
+              Appeal from @{{ data.username }}, {{ timeAgo(suspension.appeal.created_at) }}
+            </figcaption>
+          </figure>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <RouterLink
+            v-if="suspension.appeal?.status === 'open' && can('appeals')"
+            :to="{ name: 'adminAppeals', query: { id: `a${suspension.appeal.id}` } }"
+            :class="secondaryButton"
+          >
+            Open appeal
+          </RouterLink>
+          <button
+            v-if="data.can.suspend && data.status === 'suspended'"
+            type="button"
+            :class="secondaryButton"
+            @click="run('update_suspension')"
+          >
+            Edit
+          </button>
+        </div>
+      </section>
 
       <div class="grid grid-flow-dense grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4">
         <section
@@ -637,13 +785,19 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <span
                 class="mt-[7px] size-2 rounded-full"
                 :class="
-                  event.type === 'staff' || event.type === 'warning' || event.type === 'report'
+                  event.type === 'staff' ||
+                  event.type === 'warning' ||
+                  event.type === 'report' ||
+                  event.type === 'appeal'
                     ? 'bg-accent'
                     : 'bg-faint'
                 "
               />
               <span class="flex flex-col">
                 <span class="font-semibold">{{ eventText(event) }}</span>
+                <span v-if="event.detail" class="line-clamp-2 text-small break-words text-ink-soft">
+                  {{ event.detail }}
+                </span>
                 <span class="text-small text-mute">
                   {{ timeAgo(event.at) }}{{ event.actor ? ` · by @${event.actor}` : '' }}
                 </span>
@@ -742,9 +896,52 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       @confirm="confirmRun"
       @close="confirming = null"
     >
-      <FormField v-if="confirming === 'suspend'" label="Reason (only staff see this)" for="suspend-reason">
-        <textarea id="suspend-reason" v-model="reason" rows="3" maxlength="500" :class="textareaClass" />
-      </FormField>
+      <template v-if="confirming === 'suspend' || confirming === 'update_suspension'">
+        <FormField label="Reason they will see" for="suspend-reason">
+          <textarea id="suspend-reason" v-model="reason" rows="3" maxlength="1000" :class="textareaClass" />
+        </FormField>
+        <p class="-mt-2 text-small text-mute">Shown on their suspension page and in the email.</p>
+        <FormField label="Note for staff" for="suspend-note">
+          <textarea
+            id="suspend-note"
+            v-model="suspendNote"
+            rows="2"
+            maxlength="1000"
+            placeholder="Only staff see this"
+            :class="textareaClass"
+          />
+        </FormField>
+        <div class="flex flex-col gap-2">
+          <span class="text-small font-semibold text-mute">How long</span>
+          <div role="radiogroup" aria-label="How long" class="flex flex-wrap gap-2">
+            <button
+              v-for="option in SUSPEND_LENGTHS"
+              :key="option.key"
+              type="button"
+              role="radio"
+              :aria-checked="suspendLength === option.key"
+              class="h-9 rounded-full px-4 text-small font-semibold"
+              :class="suspendLength === option.key ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'"
+              @click="suspendLength = option.key"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+          <input
+            v-if="suspendLength === 'date'"
+            v-model="suspendDate"
+            type="date"
+            :min="tomorrow"
+            aria-label="Suspended until"
+            :class="inputClass"
+          />
+        </div>
+        <SwitchRow
+          v-model="suspendAppealable"
+          label="Let them appeal"
+          hint="They can sign in to read the reason and send an appeal"
+        />
+      </template>
       <FormField v-else-if="confirming === 'feed_hide'" label="Note (only staff see this)" for="feed-note">
         <textarea id="feed-note" v-model="reason" rows="3" maxlength="500" :class="textareaClass" />
       </FormField>

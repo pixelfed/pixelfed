@@ -5,12 +5,15 @@ namespace App\Http\Middleware;
 use App\Services\AccountSuspensionService;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class SuspendedAccount
 {
     public const MESSAGE = 'This account is suspended.';
+
+    public const PAGE = '/i/suspended';
+
+    public const ALLOWED = ['i/suspended', 'i/suspended/*', 'logout', 'i/lang/*'];
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -20,16 +23,14 @@ class SuspendedAccount
             return $next($request);
         }
 
-        if ($request->hasSession()) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+        if (! $request->is('api/*') && $request->is(...self::ALLOWED)) {
+            return $next($request);
         }
 
-        if ($request->expectsJson() || $request->is('api/*')) {
-            return response()->json(['error' => self::MESSAGE], 403);
+        if ($request->is('api/*') || $request->expectsJson()) {
+            return response()->json(['error' => self::MESSAGE, 'suspended' => true], 403);
         }
 
-        return redirect('/login')->with('error', self::MESSAGE);
+        return redirect(self::PAGE);
     }
 }

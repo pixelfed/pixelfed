@@ -526,7 +526,6 @@ class LoginController extends Controller
                 'delete',
                 'deleted',
                 'suspend',
-                'suspended',
             ],
             true
         );

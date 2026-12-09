@@ -34,8 +34,9 @@
 
             <main @class([
                 'w-full sm:rounded-tile sm:border sm:border-line sm:bg-surface sm:p-9',
-                'max-w-[460px]' => View::hasSection('wide'),
-                'max-w-[420px]' => ! View::hasSection('wide'),
+                'max-w-[560px]' => View::hasSection('notice'),
+                'max-w-[460px]' => View::hasSection('wide') && ! View::hasSection('notice'),
+                'max-w-[420px]' => ! View::hasSection('wide') && ! View::hasSection('notice'),
             ])>
                 @yield('content')
             </main>
