@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\DirectMessageException;
 use App\Federation\ActivityBuilders\DirectMessageActivityBuilder;
 use App\Jobs\Federation\DeliverDirectMessageActivity;
+use App\Jobs\GroupsPipeline\GroupMentionLookupPipeline;
 use App\Jobs\PushNotificationPipeline\MentionPushNotifyPipeline;
 use App\Jobs\StatusPipeline\StatusDelete;
 use App\Models\DmConversation;
@@ -358,6 +359,7 @@ class DirectMessageService
         ]);
 
         $this->federateCreate($message, $conversation, $sender, $others);
+        GroupMentionLookupPipeline::queueFor(GroupMentionLookupPipeline::MESSAGE, (int) $message->id, $body);
 
         return $message;
     }

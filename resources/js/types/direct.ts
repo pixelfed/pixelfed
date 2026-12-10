@@ -39,6 +39,7 @@ export interface DirectMessage {
   type: string | null
   text: string | null
   emojis?: CustomEmoji[]
+  groups?: DirectMessageGroup[]
   media: MediaAttachment[]
   meta?: Record<string, unknown> | null
   sensitive: boolean
@@ -47,6 +48,13 @@ export interface DirectMessage {
   edited_at: string | null
   created_at: string
   cards?: LinkCard[]
+}
+
+export interface DirectMessageGroup {
+  text: string
+  id: string
+  acct: string
+  name: string
 }
 
 export interface StoryContext {

@@ -6,6 +6,7 @@ use App\Models\CustomEmoji;
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
+use App\Services\Groups\GroupMentionService;
 use App\Transformer\Api\MediaTransformer;
 use App\Util\Lexer\Autolink;
 use Illuminate\Support\Collection;
@@ -117,6 +118,7 @@ class DirectMessagePayloadService
             'type' => $message->type,
             'text' => $message->body,
             'emojis' => CustomEmoji::scan($message->body, false, CustomEmoji::domainFor($message->profile_id)),
+            'groups' => $this->groups($message->body),
             'media' => $this->media($message),
             'meta' => $message->meta,
             'sensitive' => (bool) $message->is_sensitive,
@@ -124,6 +126,19 @@ class DirectMessagePayloadService
             'edited_at' => $this->timestamp($message->edited_at),
             'created_at' => $this->timestamp($message->created_at),
         ];
+    }
+
+    /**
+     * @return list<array{text: string, id: string, acct: string, name: string}>
+     */
+    public function groups(?string $body): array
+    {
+        return array_map(fn (array $item) => [
+            'text' => $item['text'],
+            'id' => (string) $item['group']->id,
+            'acct' => (string) ($item['group']->local ? $item['group']->slug : $item['group']->acct),
+            'name' => (string) $item['group']->name,
+        ], GroupMentionService::groups($body));
     }
 
     /**
@@ -380,7 +395,7 @@ class DirectMessagePayloadService
      * Bodies are stored as plain text. Escape first, then link, so nothing a
      * person typed can turn into markup here or on a remote server.
      */
-    public static function renderHtml(?string $body): string
+    public static function renderHtml(?string $body, bool $federated = false): string
     {
         if ($body === null || $body === '') {
             return '';
@@ -388,7 +403,7 @@ class DirectMessagePayloadService
 
         $escaped = htmlspecialchars($body, ENT_NOQUOTES, 'UTF-8');
 
-        return '<p>'.nl2br(Autolink::create()->autolink($escaped), false).'</p>';
+        return '<p>'.nl2br(Autolink::create()->federated($federated)->autolink($escaped), false).'</p>';
     }
 
     /**

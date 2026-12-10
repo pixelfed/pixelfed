@@ -61,7 +61,7 @@ class DirectMessageActivityBuilder
     {
         $recipients = $others->filter(fn (Profile $profile) => $profile->status === null)->values();
         $uri = $message->objectUri();
-        $content = DirectMessagePayloadService::renderHtml($message->body);
+        $content = DirectMessagePayloadService::renderHtml($message->body, true);
 
         return [
             'id' => $uri,
@@ -114,7 +114,7 @@ class DirectMessageActivityBuilder
 
         if ($message->body !== null && $message->body !== '') {
             $markdown[] = $message->body;
-            $html[] = DirectMessagePayloadService::renderHtml($message->body);
+            $html[] = DirectMessagePayloadService::renderHtml($message->body, true);
         }
 
         $message->media()->get()->each(function (Media $media) use (&$markdown, &$html) {

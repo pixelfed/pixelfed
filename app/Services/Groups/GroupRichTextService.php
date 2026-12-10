@@ -24,6 +24,8 @@ class GroupRichTextService
 
     const MAX_MENTIONS = 20;
 
+    const MAX_GROUPS = 10;
+
     const PURIFY = [
         'Core.Encoding' => 'utf-8',
         'HTML.Doctype' => 'HTML 4.01 Transitional',
@@ -32,7 +34,7 @@ class GroupRichTextService
         'CSS.AllowedProperties' => '',
         'AutoFormat.AutoParagraph' => false,
         'AutoFormat.RemoveEmpty' => false,
-        'Attr.AllowedClasses' => ['h-card', 'u-url', 'mention', 'hashtag', 'invisible', 'ellipsis'],
+        'Attr.AllowedClasses' => ['h-card', 'u-url', 'mention', 'group', 'hashtag', 'invisible', 'ellipsis'],
         'Attr.AllowedRel' => ['noreferrer', 'noopener', 'nofollow', 'tag'],
         'HTML.TargetBlank' => true,
         'HTML.Nofollow' => true,
@@ -42,7 +44,7 @@ class GroupRichTextService
         'URI.AllowedSchemes' => ['http' => true, 'https' => true],
     ];
 
-    const PATTERN = '/(?<![\w@\/.])@([A-Za-z0-9_][A-Za-z0-9_.-]{0,63})(?:@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+))?|(?<![\p{L}\p{N}_&\/#])#([\p{L}\p{N}_]{1,64})/u';
+    const PATTERN = '/(?<![\w@\/.])@([A-Za-z0-9_][A-Za-z0-9_.-]{0,63})(?:@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+))?|(?<![\p{L}\p{N}_&\/#])#([\p{L}\p{N}_]{1,64})|(?<![\p{L}\p{N}_!@\/.&#])!([A-Za-z0-9_][A-Za-z0-9_.-]{0,63})(?:@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,63}))?/u';
 
     public static function sanitize(?string $html): ?string
     {
@@ -85,14 +87,14 @@ class GroupRichTextService
     }
 
     /**
-     * @return array{html: string, mentions: array<int, Profile>, tags: array<int, string>}
+     * @return array{html: string, mentions: array<int, Profile>, tags: array<int, string>, groups: array<int, Group>}
      */
-    public static function render(Group $group, string $text): array
+    public static function render(Group $group, string $text, bool $federated = false): array
     {
         $text = trim(str_replace("\r\n", "\n", $text));
 
         if ($text === '') {
-            return ['html' => '', 'mentions' => [], 'tags' => []];
+            return ['html' => '', 'mentions' => [], 'tags' => [], 'groups' => []];
         }
 
         try {
@@ -102,12 +104,11 @@ class GroupRichTextService
         }
 
         $doc = self::dom($html);
-        $mentions = [];
-        $tags = [];
+        $links = ['mentions' => [], 'tags' => [], 'groups' => [], 'federated' => $federated];
 
         foreach ((new DOMXPath($doc))->query('//text()[not(ancestor::a) and not(ancestor::code) and not(ancestor::pre)]') ?: [] as $node) {
             if ($node instanceof DOMText) {
-                self::linkText($group, $doc, $node, $mentions, $tags);
+                self::linkText($group, $doc, $node, $links);
             }
         }
 
@@ -122,8 +123,9 @@ class GroupRichTextService
 
         return [
             'html' => self::sanitize($out) ?? '',
-            'mentions' => array_values($mentions),
-            'tags' => array_values(array_unique($tags)),
+            'mentions' => array_values($links['mentions']),
+            'tags' => array_values(array_unique($links['tags'])),
+            'groups' => array_values($links['groups']),
         ];
     }
 
@@ -155,14 +157,13 @@ class GroupRichTextService
     }
 
     /**
-     * @param  array<string, Profile>  $mentions
-     * @param  array<int, string>  $tags
+     * @param  array{mentions: array<string, Profile>, tags: array<int, string>, groups: array<int, Group>, federated: bool}  $links
      */
-    protected static function linkText(Group $group, DOMDocument $doc, DOMText $node, array &$mentions, array &$tags): void
+    protected static function linkText(Group $group, DOMDocument $doc, DOMText $node, array &$links): void
     {
         $text = $node->wholeText;
 
-        if (! str_contains($text, '@') && ! str_contains($text, '#')) {
+        if (! str_contains($text, '@') && ! str_contains($text, '#') && ! str_contains($text, '!')) {
             return;
         }
 
@@ -174,19 +175,21 @@ class GroupRichTextService
         $cursor = 0;
 
         foreach ($matches as $match) {
-            [$whole, $offset] = $match[0];
-            $link = self::link($group, $doc, $match, $mentions, $tags);
+            $offset = $match[0][1];
+            $link = self::link($group, $doc, $match, $links);
 
             if ($link === null) {
                 continue;
             }
 
+            [$element, $length] = $link;
+
             if ($offset > $cursor) {
                 $fragment->appendChild($doc->createTextNode(substr($text, $cursor, $offset - $cursor)));
             }
 
-            $fragment->appendChild($link);
-            $cursor = $offset + strlen($whole);
+            $fragment->appendChild($element);
+            $cursor = $offset + $length;
         }
 
         if ($cursor === 0) {
@@ -202,33 +205,37 @@ class GroupRichTextService
 
     /**
      * @param  array<int, array{0: string, 1: int}>  $match
-     * @param  array<string, Profile>  $mentions
-     * @param  array<int, string>  $tags
+     * @param  array{mentions: array<string, Profile>, tags: array<int, string>, groups: array<int, Group>, federated: bool}  $links
+     * @return array{0: DOMNode, 1: int}|null
      */
-    protected static function link(Group $group, DOMDocument $doc, array $match, array &$mentions, array &$tags): ?DOMNode
+    protected static function link(Group $group, DOMDocument $doc, array $match, array &$links): ?array
     {
+        if (($match[4][1] ?? -1) >= 0) {
+            return self::groupLink($doc, $match, $links);
+        }
+
         $tag = $match[3][0] ?? '';
 
         if ($tag !== '') {
-            $tags[] = Str::lower($tag);
+            $links['tags'][] = Str::lower($tag);
             $a = $doc->createElement('a', '#'.$tag);
             $a->setAttribute('href', GroupActivityBuilder::localUrl($group, '/topics/'.rawurlencode(Str::lower($tag))));
             $a->setAttribute('class', 'hashtag');
             $a->setAttribute('rel', 'tag');
 
-            return $a;
+            return [$a, strlen($match[0][0])];
         }
 
         $name = $match[1][0] ?? '';
         $host = $match[2][0] ?? '';
-        $profile = count($mentions) < self::MAX_MENTIONS ? self::profile($name, $host) : null;
+        $profile = count($links['mentions']) < self::MAX_MENTIONS ? self::profile($name, $host) : null;
 
         if (! $profile) {
             return null;
         }
 
         $url = (string) $profile->permalink();
-        $mentions[$url] = $profile;
+        $links['mentions'][$url] = $profile;
 
         $span = $doc->createElement('span');
         $span->setAttribute('class', 'h-card');
@@ -238,7 +245,34 @@ class GroupRichTextService
         $a->appendChild($doc->createElement('span', $name));
         $span->appendChild($a);
 
-        return $span;
+        return [$span, strlen($match[0][0])];
+    }
+
+    /**
+     * @param  array<int, array{0: string, 1: int}>  $match
+     * @param  array{mentions: array<string, Profile>, tags: array<int, string>, groups: array<int, Group>, federated: bool}  $links
+     * @return array{0: DOMNode, 1: int}|null
+     */
+    protected static function groupLink(DOMDocument $doc, array $match, array &$links): ?array
+    {
+        if (count($links['groups']) >= self::MAX_GROUPS) {
+            return null;
+        }
+
+        $mention = GroupMentionService::normalize($match[4][0], ($match[5][1] ?? -1) >= 0 ? $match[5][0] : null);
+        $found = $mention ? GroupMentionService::find($mention['name'], $mention['host']) : null;
+
+        if (! $mention || ! $found) {
+            return null;
+        }
+
+        $links['groups'][$found->id] = $found;
+        $a = $doc->createElement('a');
+        $a->appendChild($doc->createTextNode(GroupMentionService::label($mention['text'], $found, $links['federated'])));
+        $a->setAttribute('href', GroupMentionService::href($found, $links['federated']));
+        $a->setAttribute('class', 'u-url mention group');
+
+        return [$a, strlen($mention['text'])];
     }
 
     protected static function profile(string $name, string $host): ?Profile

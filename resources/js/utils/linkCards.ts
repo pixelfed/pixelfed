@@ -74,6 +74,42 @@ export function splitLinks(text: string): LinkPart[] {
   return parts
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+export function splitGroups<T extends { text: string }>(
+  text: string,
+  groups: T[],
+): ({ type: 'text'; text: string } | { type: 'group'; text: string; group: T })[] {
+  const known = [...groups].filter((group) => group.text.startsWith('!')).sort((a, b) => b.text.length - a.text.length)
+  if (!known.length || !text.includes('!')) {
+    return [{ type: 'text', text }]
+  }
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}_!@/.&#])(${known.map((group) => escapeRegExp(group.text)).join('|')})(?![\\p{L}\\p{N}_@])`,
+    'gu',
+  )
+  const parts: ({ type: 'text'; text: string } | { type: 'group'; text: string; group: T })[] = []
+  let last = 0
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index ?? 0
+    const group = known.find((item) => item.text === match[1])
+    if (!group) {
+      continue
+    }
+    if (start > last) {
+      parts.push({ type: 'text', text: text.slice(last, start) })
+    }
+    parts.push({ type: 'group', text: match[1], group })
+    last = start + match[1].length
+  }
+  if (last < text.length) {
+    parts.push({ type: 'text', text: text.slice(last) })
+  }
+  return parts
+}
+
 export function withoutUrls(text: string): string {
   return text.replace(URL_RE, '').trim()
 }

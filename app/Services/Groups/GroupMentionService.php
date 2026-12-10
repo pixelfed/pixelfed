@@ -34,26 +34,17 @@ class GroupMentionService
         $found = [];
 
         foreach ($matches as $match) {
-            $host = isset($match[2]) && $match[2][1] >= 0 ? strtolower($match[2][0]) : null;
-            $name = $host ? $match[1][0] : rtrim($match[1][0], '.-');
+            $mention = self::normalize($match[1][0], isset($match[2]) && $match[2][1] >= 0 ? $match[2][0] : null);
 
-            if ($host && Helpers::isLocalDomain($host)) {
-                $host = null;
-            }
-
-            if ($host === null && ! preg_match(self::LOCAL, strtolower($name))) {
+            if ($mention === null) {
                 continue;
             }
 
-            $raw = '!'.$name.(isset($match[2]) && $match[2][1] >= 0 ? '@'.$match[2][0] : '');
             $start = mb_strlen(substr($text, 0, $match[0][1]));
 
-            $found[] = [
-                'text' => $raw,
-                'name' => strtolower($name),
-                'host' => $host,
+            $found[] = $mention + [
                 'start' => $start,
-                'end' => $start + mb_strlen($raw),
+                'end' => $start + mb_strlen($mention['text']),
             ];
 
             if (count($found) === self::MAX) {
@@ -62,6 +53,60 @@ class GroupMentionService
         }
 
         return $found;
+    }
+
+    /**
+     * @return array{text: string, name: string, host: string|null}|null
+     */
+    public static function normalize(string $name, ?string $host = null): ?array
+    {
+        $host = $host === '' ? null : $host;
+        $name = $host !== null ? $name : rtrim($name, '.-');
+        $text = '!'.$name.($host !== null ? '@'.$host : '');
+        $host = $host !== null ? strtolower($host) : null;
+
+        if ($host !== null && Helpers::isLocalDomain($host)) {
+            $host = null;
+        }
+
+        if ($host === null && ! preg_match(self::LOCAL, strtolower($name))) {
+            return null;
+        }
+
+        return ['text' => $text, 'name' => strtolower($name), 'host' => $host];
+    }
+
+    /**
+     * @return list<array{group: Group, text: string}>
+     */
+    public static function groups(?string $text): array
+    {
+        $out = [];
+
+        foreach (self::extract($text) as $mention) {
+            $group = self::find($mention['name'], $mention['host']);
+
+            if ($group && ! isset($out[$mention['text']])) {
+                $out[$mention['text']] = ['group' => $group, 'text' => $mention['text']];
+            }
+        }
+
+        return array_values($out);
+    }
+
+    public static function hasUnknownRemote(?string $text): bool
+    {
+        if (! GroupFederationService::remote()) {
+            return false;
+        }
+
+        foreach (self::extract($text) as $mention) {
+            if ($mention['host'] && ! in_array($mention['host'], InstanceService::getBannedDomains(), true) && ! self::find($mention['name'], $mention['host'])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function find(string $name, ?string $host = null): ?Group

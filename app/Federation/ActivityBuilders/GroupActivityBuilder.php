@@ -559,7 +559,7 @@ class GroupActivityBuilder
      */
     protected static function body(Group $group, string $text): array
     {
-        $render = GroupRichTextService::render($group, $text);
+        $render = GroupRichTextService::render($group, $text, true);
         $tags = [];
         $cc = [];
 

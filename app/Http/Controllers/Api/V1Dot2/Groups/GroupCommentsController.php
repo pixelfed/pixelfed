@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Groups;
 
+use App\Jobs\GroupsPipeline\GroupMentionLookupPipeline;
 use App\Jobs\GroupsPipeline\ImageS3UploadPipeline;
 use App\Models\Group;
 use App\Models\GroupComment;
@@ -138,6 +139,7 @@ class GroupCommentsController extends GroupsApiController
         GroupFederationService::commentCreated($group, $comment);
 
         GroupNotificationService::commented($group, $post, $comment, $parent, GroupRichTextService::render($group, $content)['mentions']);
+        GroupMentionLookupPipeline::queueFor(GroupMentionLookupPipeline::COMMENT, (int) $comment->id, $content);
 
         GroupService::log(
             $group->id,
@@ -274,6 +276,7 @@ class GroupCommentsController extends GroupsApiController
         GroupEditService::record(GroupEditService::COMMENT, $comment, $before, GroupEditService::snapshot($comment));
         GroupService::log($group->id, $pid, 'group:comment:edited', ['status_id' => $comment->id], GroupComment::class, $comment->id);
         GroupFederationService::commentUpdated($group, $comment);
+        GroupMentionLookupPipeline::queueFor(GroupMentionLookupPipeline::COMMENT, (int) $comment->id, $content);
 
         return $this->present($comment, $pid);
     }

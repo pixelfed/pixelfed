@@ -261,7 +261,7 @@ onBeforeUnmount(() => {
           class="rounded-[20px] px-3.5 py-2.5 text-[15px] leading-[1.4] text-pretty wrap-anywhere whitespace-pre-line"
           :class="message.is_author ? 'bg-ink text-bg' : surface === 'bg' ? 'bg-bg' : 'bg-tile'"
         >
-          <MessageText :text="tr.text.value ?? text" :emojis="message.emojis" />
+          <MessageText :text="tr.text.value ?? text" :emojis="message.emojis" :groups="message.groups" />
         </p>
         <TranslateLine v-if="text && !message.is_author" :t="tr" size="sm" class="px-1.5" />
         <LinkCardRow v-for="card in cards" :key="card.url" :card="card" :surface="surface" />

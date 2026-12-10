@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Groups;
 
+use App\Jobs\GroupsPipeline\GroupMentionLookupPipeline;
 use App\Jobs\GroupsPipeline\ImageS3UploadPipeline;
 use App\Jobs\GroupsPipeline\NewPostPipeline;
 use App\Jobs\GroupsPipeline\RemoteRepliesPipeline;
@@ -250,6 +251,7 @@ class GroupPostsController extends GroupsApiController
         GroupApiService::touch($group);
         GroupFederationService::postCreated($group, $post);
         GroupNotificationService::posted($group, $post, GroupRichTextService::render($group, $content)['mentions']);
+        GroupMentionLookupPipeline::queueFor(GroupMentionLookupPipeline::POST, (int) $post->id, $content);
 
         GroupService::log(
             $group->id,
@@ -357,6 +359,7 @@ class GroupPostsController extends GroupsApiController
         NewPostPipeline::dispatchSync($post);
         GroupFederationService::postUpdated($group, $post);
         GroupApiService::forgetPost($group->id, $post->id);
+        GroupMentionLookupPipeline::queueFor(GroupMentionLookupPipeline::POST, (int) $post->id, $content);
         GroupApiService::del($group->id);
 
         GroupEditService::record(GroupEditService::POST, $post, $before, GroupEditService::snapshot($post));
