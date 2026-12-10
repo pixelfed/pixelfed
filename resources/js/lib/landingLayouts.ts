@@ -33,9 +33,12 @@ export type LandingLayouts = Record<LandingLayoutKey, LandingLayoutConfig>
 
 const TAGLINE = 'Share your photography with a community that values creativity, authenticity, and privacy.'
 
+export const LOGO_GRADIENT =
+  'linear-gradient(118deg, #ffb000 0%, #ff7725 14%, #ff5c34 26%, #eb0256 40%, #ff257e 50%, #a63fdb 62%, #0087ff 78%, #00fff0 90%, #03ff6e 100%)'
+
 export const LANDING_GRADIENT = [
   'linear-gradient(180deg, rgb(17 17 19 / 0.32), rgb(17 17 19 / 0) 34%, rgb(17 17 19 / 0) 70%, rgb(17 17 19 / 0.22))',
-  'linear-gradient(118deg, #ffb000 0%, #ff7725 14%, #ff5c34 26%, #eb0256 40%, #ff257e 50%, #a63fdb 62%, #0087ff 78%, #00fff0 90%, #03ff6e 100%)',
+  LOGO_GRADIENT,
 ].join(', ')
 
 export const WHY_CARDS = [

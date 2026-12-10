@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import AnnouncementCard from '@/components/AnnouncementCard.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminSwitchRow from '@/components/admin/AdminSwitchRow.vue'
 import RichTextEditor from '@/components/admin/RichTextEditor.vue'
@@ -9,10 +10,12 @@ import {
   useNewsroom,
   useNewsroomAction,
   useNewsroomPost,
+  useNewsroomStyle,
   useSaveNewsroomPost,
 } from '@/composables/useAdminServer'
 import { getErrorMessage } from '@/lib/http'
 import type { NewsroomAction, NewsroomInput, NewsroomPost, NewsroomState } from '@/types/admin'
+import type { AnnouncementStyle } from '@/types/pixelfed'
 import { inputClass, primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
 import { formatCount, formatDate, formatDateTime, timeAgo } from '@/utils/format'
 
@@ -128,6 +131,31 @@ const notifyHint = computed(() => {
 })
 
 const previewTitle = computed(() => form.title.trim() || 'Your title')
+const styleSave = useNewsroomStyle()
+const picked = ref<AnnouncementStyle | null>(null)
+const bannerStyle = computed<AnnouncementStyle>(() => picked.value ?? data.value?.banner_style ?? 'strip')
+const STYLE_OPTIONS: { key: AnnouncementStyle; label: string }[] = [
+  { key: 'strip', label: 'Strip' },
+  { key: 'card', label: 'Card' },
+  { key: 'raised', label: 'Raised' },
+  { key: 'blue', label: 'Blue' },
+  { key: 'ring', label: 'Ring' },
+]
+
+function pickStyle(style: AnnouncementStyle) {
+  if (style === bannerStyle.value || styleSave.isPending.value) {
+    return
+  }
+  const before = bannerStyle.value
+  picked.value = style
+  styleSave.mutate(style, {
+    onSuccess: () => showNotice('Banner style saved'),
+    onError: (err) => {
+      picked.value = before
+      showNotice(getErrorMessage(err))
+    },
+  })
+}
 const previewSummary = computed(() => form.summary.trim())
 const hasBody = computed(
   () =>
@@ -671,18 +699,41 @@ onBeforeUnmount(() => {
 
       <aside aria-labelledby="nr-preview" class="flex min-w-0 flex-[1_1_320px] flex-col gap-3.5">
         <h2 id="nr-preview" class="text-small font-semibold text-mute">In the app</h2>
+        <div class="flex flex-col gap-2" data-newsroom-style>
+          <span id="nr-style" class="text-body font-semibold">Banner style</span>
+          <div role="radiogroup" aria-labelledby="nr-style" class="flex flex-wrap gap-1.5">
+            <button
+              v-for="option in STYLE_OPTIONS"
+              :key="option.key"
+              type="button"
+              role="radio"
+              :aria-checked="bannerStyle === option.key"
+              class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold whitespace-nowrap"
+              :class="bannerStyle === option.key ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'"
+              :data-banner-style="option.key"
+              @click="pickStyle(option.key)"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+          <p class="m-0 text-small text-mute">
+            How live posts look at the top of Home, for everyone on this server. Saves right away.
+          </p>
+        </div>
         <div class="flex flex-col gap-2.5 rounded-[32px] bg-screen p-4" aria-hidden="true">
           <div class="flex h-10 items-center gap-2 rounded-[14px] bg-surface px-3">
             <span class="size-[22px] rounded-full bg-ink" />
             <span class="text-small font-semibold">Home</span>
           </div>
-          <div v-if="form.show_timeline" class="flex flex-col gap-1 rounded-[20px] bg-ink px-[18px] py-4 text-bg">
-            <span class="text-caption font-semibold opacity-60">From {{ domain }}</span>
-            <span class="font-display text-[20px] leading-tight font-extrabold tracking-[-0.03em] break-words">
-              {{ previewTitle }}
-            </span>
-            <span v-if="previewSummary" class="text-caption break-words opacity-80">{{ previewSummary }}</span>
-            <span v-if="hasBody" class="mt-1 text-caption font-semibold underline">Read more</span>
+          <div v-if="form.show_timeline" inert data-newsroom-preview>
+            <AnnouncementCard
+              :look="bannerStyle"
+              :title="previewTitle"
+              :summary="previewSummary || null"
+              :url="hasBody ? '#' : null"
+              :domain="domain"
+              compact
+            />
           </div>
           <div v-else class="rounded-[20px] bg-surface px-[18px] py-4 text-caption text-mute">
             No banner. The post only appears in the newsroom.

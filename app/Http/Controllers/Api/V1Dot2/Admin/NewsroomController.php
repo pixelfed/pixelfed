@@ -52,7 +52,26 @@ class NewsroomController extends AdminApiController
             ],
             'stats' => $this->stats(),
             'domain' => config('pixelfed.domain.app'),
+            'banner_style' => NewsroomService::bannerStyle(),
         ]);
+    }
+
+    public function style(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'newsroom', true);
+
+        $data = $request->validate([
+            'style' => ['required', 'string', Rule::in(NewsroomService::STYLES)],
+        ]);
+
+        $before = NewsroomService::bannerStyle();
+        NewsroomService::setBannerStyle($data['style']);
+
+        if ($before !== $data['style']) {
+            $this->audit($actor, 'settings.announcement_style', null, null, ['from' => $before, 'to' => $data['style']]);
+        }
+
+        return $this->json(['banner_style' => NewsroomService::bannerStyle()]);
     }
 
     public function show(Request $request, $id): JsonResponse

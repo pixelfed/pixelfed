@@ -493,9 +493,14 @@ export interface SiteConfig {
   activitypub?: {
     enabled: boolean
   }
+  announcements?: {
+    style?: AnnouncementStyle
+  }
   show_legal_notice_link?: boolean
   [key: string]: any
 }
+
+export type AnnouncementStyle = 'strip' | 'card' | 'raised' | 'blue' | 'ring'
 
 export interface NewsroomPost {
   id: string

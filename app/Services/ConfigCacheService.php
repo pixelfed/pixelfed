@@ -92,6 +92,7 @@ class ConfigCacheService
                     'instance.stories.max_video_seconds',
                     'instance.stories.federation',
                     'instance.stories.replies',
+                    'instance.announcements.style',
                     'groups.enabled',
                     'groups.federation',
                     'groups.acl.create_group.admins',

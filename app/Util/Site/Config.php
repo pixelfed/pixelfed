@@ -3,6 +3,7 @@
 namespace App\Util\Site;
 
 use App\Services\Klipy\KlipyService;
+use App\Services\NewsroomService;
 use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitService;
 use Illuminate\Support\Facades\Cache;
@@ -100,6 +101,10 @@ class Config
                     'starter_kits' => StarterKitService::enabled(),
                     'remote_starter_kits' => RemoteStarterKitService::enabled(),
                     'gifs' => KlipyService::enabled(),
+                ],
+
+                'announcements' => [
+                    'style' => NewsroomService::bannerStyle(),
                 ],
             ];
         });

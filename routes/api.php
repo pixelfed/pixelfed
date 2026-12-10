@@ -720,6 +720,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::delete('pages/{key}', [AdminPagesV1Dot2Controller::class, 'destroy'])->where('key', 'terms|privacy|community-guidelines|legal-notice');
             Route::get('newsroom', [AdminNewsroomV1Dot2Controller::class, 'index']);
             Route::post('newsroom', [AdminNewsroomV1Dot2Controller::class, 'store'])->middleware('throttle:30,1');
+            Route::put('newsroom/style', [AdminNewsroomV1Dot2Controller::class, 'style'])->middleware('throttle:30,1');
             Route::get('newsroom/{id}', [AdminNewsroomV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::put('newsroom/{id}', [AdminNewsroomV1Dot2Controller::class, 'update'])->whereNumber('id');
             Route::post('newsroom/{id}/action', [AdminNewsroomV1Dot2Controller::class, 'action'])->whereNumber('id');

@@ -1,5 +1,5 @@
 import type { LandingLayoutKey, LandingLayouts } from '@/lib/landingLayouts'
-import type { Account, CustomEmoji, Status } from '@/types/pixelfed'
+import type { Account, AnnouncementStyle, CustomEmoji, Status } from '@/types/pixelfed'
 
 export type StaffArea =
   | 'reports'
@@ -1672,6 +1672,7 @@ export interface NewsroomPage {
     next_at: string | null
   }
   domain: string
+  banner_style?: AnnouncementStyle
 }
 
 export interface NewsroomInput {

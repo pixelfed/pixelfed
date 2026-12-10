@@ -129,6 +129,10 @@ return [
         'blurhash' => env('INSTANCE_BANNER_BLURHASH', 'UzJR]l{wHZRjM}R%XRkCH?X9xaWEjZj]kAjt'),
     ],
 
+    'announcements' => [
+        'style' => env('INSTANCE_ANNOUNCEMENT_STYLE', 'strip'),
+    ],
+
     'parental_controls' => [
         'enabled' => env('INSTANCE_PARENTAL_CONTROLS', false),
 

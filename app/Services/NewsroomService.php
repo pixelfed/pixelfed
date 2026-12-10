@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Newsroom;
+use App\Util\Site\Config;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -20,6 +21,23 @@ class NewsroomService
     public const MAX_LIVE = 5;
 
     private const LIVE_TTL = 300;
+
+    public const STYLE_KEY = 'instance.announcements.style';
+
+    public const STYLES = ['strip', 'card', 'raised', 'blue', 'ring'];
+
+    public static function bannerStyle(): string
+    {
+        $style = config_cache(self::STYLE_KEY);
+
+        return is_string($style) && in_array($style, self::STYLES, true) ? $style : 'strip';
+    }
+
+    public static function setBannerStyle(string $style): void
+    {
+        ConfigCacheService::put(self::STYLE_KEY, $style);
+        Config::refresh();
+    }
 
     /**
      * @return array<int, array<string, mixed>>

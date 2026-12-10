@@ -18,6 +18,7 @@ import {
   searchLandingCreators,
   sendTestEmail,
   updateNewsroomPost,
+  updateNewsroomStyle,
   updateSettings,
 } from '@/api/admin'
 import { fetchLanding } from '@/api/instance'
@@ -32,8 +33,10 @@ import type {
   AdminSitePage,
   NewsroomAction,
   NewsroomInput,
+  NewsroomPage,
   SitePageKey,
 } from '@/types/admin'
+import type { AnnouncementStyle, SiteConfig } from '@/types/pixelfed'
 
 export function useSettings() {
   return useQuery({
@@ -157,6 +160,22 @@ export function useSaveNewsroomPost() {
     onSuccess: (post) => {
       queryClient.setQueryData(keys.adminNewsroomPost(post.id), post)
       void queryClient.invalidateQueries({ queryKey: [...keys.adminNewsroom(), 'list'] })
+    },
+  })
+}
+
+export function useNewsroomStyle() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (style: AnnouncementStyle) => updateNewsroomStyle(style),
+    onSuccess: ({ banner_style }) => {
+      queryClient.setQueriesData<NewsroomPage>({ queryKey: [...keys.adminNewsroom(), 'list'] }, (page) =>
+        page ? { ...page, banner_style } : page,
+      )
+      queryClient.setQueryData<SiteConfig>(keys.siteConfig(), (config) =>
+        config ? { ...config, announcements: { ...config.announcements, style: banner_style } } : config,
+      )
     },
   })
 }

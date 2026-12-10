@@ -154,6 +154,7 @@ import type {
   UserListParams,
   UsersPage,
 } from '@/types/admin'
+import type { AnnouncementStyle } from '@/types/pixelfed'
 
 const BASE = '/api/v1.2/admin'
 
@@ -806,6 +807,10 @@ export function updateNewsroomPost(id: string, input: NewsroomInput): Promise<Ne
 
 export function actOnNewsroomPost(id: string, action: NewsroomAction): Promise<NewsroomPost> {
   return postJson<NewsroomPost>(`${BASE}/newsroom/${id}/action`, { action })
+}
+
+export function updateNewsroomStyle(style: AnnouncementStyle): Promise<{ banner_style: AnnouncementStyle }> {
+  return putJson<{ banner_style: AnnouncementStyle }>(`${BASE}/newsroom/style`, { style })
 }
 
 export function deleteNewsroomPost(id: string): Promise<{ deleted: boolean }> {

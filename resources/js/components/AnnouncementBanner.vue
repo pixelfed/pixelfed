@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { dismissAnnouncement, fetchAnnouncements } from '@/api/instance'
 import { keys } from '@/api/keys'
-import IconButton from '@/components/IconButton.vue'
+import AnnouncementCard from '@/components/AnnouncementCard.vue'
+import { useSiteConfig } from '@/composables/useSiteConfig'
 import { appConfig } from '@/lib/config'
 import type { Announcement } from '@/types/pixelfed'
 
-withDefaults(defineProps<{ variant?: 'rail' | 'dock' }>(), { variant: 'rail' })
+const props = withDefaults(defineProps<{ variant?: 'rail' | 'dock' }>(), { variant: 'rail' })
 
 const queryClient = useQueryClient()
+const { config } = useSiteConfig()
 
 const announcements = useQuery({
   queryKey: keys.announcements(),
@@ -18,7 +20,26 @@ const announcements = useQuery({
   retry: false,
 })
 
-const current = computed(() => (announcements.data.value ?? []).find((item) => !item.read && item.title) ?? null)
+const unread = computed(() => (announcements.data.value ?? []).filter((item) => !item.read && item.title))
+const index = ref(0)
+const current = computed(() => unread.value[index.value] ?? null)
+const look = computed(() => config.value?.announcements?.style ?? 'strip')
+
+watch(
+  () => unread.value.length,
+  (count) => {
+    if (index.value >= count) {
+      index.value = Math.max(0, count - 1)
+    }
+  },
+)
+
+function step(by: number) {
+  const count = unread.value.length
+  if (count > 1) {
+    index.value = (index.value + by + count) % count
+  }
+}
 
 const dismiss = useMutation({
   mutationFn: (id: string) => dismissAnnouncement(id),
@@ -31,26 +52,19 @@ const dismiss = useMutation({
 </script>
 
 <template>
-  <section
+  <AnnouncementCard
     v-if="current"
-    :aria-label="`Announcement from ${appConfig.domain}`"
-    class="relative flex flex-col gap-1 rounded-[20px] bg-ink py-4 pr-14 pl-[18px] text-bg"
-    :class="variant === 'dock' ? '' : 'mb-4'"
-  >
-    <span class="text-caption font-semibold opacity-60">From {{ appConfig.domain }}</span>
-    <h2 class="font-display text-[20px] leading-tight font-extrabold tracking-[-0.03em] wrap-anywhere">
-      {{ current.title }}
-    </h2>
-    <p v-if="current.summary" class="text-small wrap-anywhere whitespace-pre-line opacity-80">{{ current.summary }}</p>
-    <a v-if="current.url" :href="current.url" class="mt-1 self-start text-small font-semibold underline">Read more</a>
-    <div class="absolute top-1.5 right-1.5">
-      <IconButton
-        icon="close"
-        label="Close announcement"
-        :size="20"
-        class="hover:bg-bg/15"
-        @click="dismiss.mutate(current.id)"
-      />
-    </div>
-  </section>
+    :look="look"
+    :title="current.title ?? ''"
+    :summary="current.summary || null"
+    :url="current.url ?? null"
+    :domain="appConfig.domain"
+    :compact="props.variant === 'dock'"
+    :index="index"
+    :count="unread.length"
+    :class="props.variant === 'dock' ? '' : 'mb-4'"
+    @prev="step(-1)"
+    @next="step(1)"
+    @close="dismiss.mutate(current.id)"
+  />
 </template>
