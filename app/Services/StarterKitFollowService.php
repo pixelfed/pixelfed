@@ -85,6 +85,7 @@ class StarterKitFollowService
         } else {
             $follower = Follower::firstOrCreate(['profile_id' => $actor->id, 'following_id' => $target->id]);
             FollowPipeline::dispatch($follower)->onQueue('high');
+            HomeFeedFollowSync::followed((int) $actor->id, (int) $target->id);
             $result = self::FOLLOWED;
         }
 
@@ -121,6 +122,7 @@ class StarterKitFollowService
 
         app(StoryIndexService::class)->removeFollowing((int) $actor->id, (int) $target->id);
         UnfollowPipeline::dispatch($actor->id, $target->id)->onQueue('high');
+        HomeFeedFollowSync::unfollowed((int) $actor->id, (int) $target->id);
 
         if ($target->domain && config('federation.activitypub.remoteFollow') == true) {
             (new FollowerController)->sendUndoFollow($actor, $target);

@@ -21,6 +21,7 @@ import {
   type StarterKitInput,
 } from '@/api/starterKits'
 import { setFollowState } from '@/composables/useFollow'
+import { refreshHomeFeed } from '@/composables/useTimeline'
 import type {
   Account,
   Relationship,
@@ -209,6 +210,9 @@ export function useFollowAllInKit(id: MaybeRefOrGetter<string>) {
     onSuccess: (result) => {
       applyRelationships(queryClient, [...result.followed, ...result.requested], result.relationships)
       queryClient.invalidateQueries({ queryKey: keys.starterKit(toValue(id)) })
+      if (result.followed.length) {
+        refreshHomeFeed(queryClient)
+      }
     },
   })
 
@@ -217,6 +221,9 @@ export function useFollowAllInKit(id: MaybeRefOrGetter<string>) {
     onSuccess: (result, accountIds) => {
       applyRelationships(queryClient, accountIds, result.relationships)
       queryClient.invalidateQueries({ queryKey: keys.starterKit(toValue(id)) })
+      if (result.unfollowed.length) {
+        refreshHomeFeed(queryClient)
+      }
     },
   })
 

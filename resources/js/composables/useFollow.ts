@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { fetchRelationship, followAccount, unfollowAccount } from '@/api/accounts'
 import { keys } from '@/api/keys'
+import { refreshHomeFeed } from '@/composables/useTimeline'
 import { requireSignIn } from '@/lib/auth'
 import type { Account, Relationship } from '@/types/pixelfed'
 
@@ -35,9 +36,12 @@ export function useFollow() {
     onMutate: ({ account, previous }) => {
       states.set(account.id, previous === 'none' ? (account.locked ? 'requested' : 'following') : 'none')
     },
-    onSuccess: (relationship, { account }) => {
+    onSuccess: (relationship, { account, previous }) => {
       states.set(account.id, stateFrom(relationship))
       queryClient.setQueryData(keys.relationship(account.id), relationship)
+      if (!!relationship.following !== (previous === 'following')) {
+        refreshHomeFeed(queryClient)
+      }
     },
     onError: (_error, { account, previous }) => {
       states.set(account.id, previous)

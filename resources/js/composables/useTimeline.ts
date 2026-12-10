@@ -18,6 +18,19 @@ async function homeReblogs(queryClient: QueryClient): Promise<boolean> {
   }
 }
 
+export function refreshHomeFeed(queryClient: QueryClient) {
+  const queryKey = keys.timeline('home')
+  const query = queryClient.getQueryCache().find({ queryKey, exact: true })
+  if (!query) {
+    return
+  }
+  if (query.getObserversCount() > 0) {
+    queryClient.invalidateQueries({ queryKey, exact: true, refetchType: 'none' })
+  } else {
+    queryClient.removeQueries({ queryKey, exact: true })
+  }
+}
+
 export function timelineKey(feed: FeedType, tag: string | null = null): string {
   return feed === 'tags' ? `feed-tag:${(tag ?? '').toLowerCase()}` : feed
 }

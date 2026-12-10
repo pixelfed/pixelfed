@@ -55,6 +55,7 @@ use App\Services\DirectMessageService;
 use App\Services\DiscoverService;
 use App\Services\Federation\ReplyBackfillService;
 use App\Services\FollowerService;
+use App\Services\HomeFeedFollowSync;
 use App\Services\HomeTimelineService;
 use App\Services\InstanceService;
 use App\Services\Klipy\KlipyMedia;
@@ -1285,6 +1286,7 @@ class ApiV1Controller extends Controller
                 'following_id' => $target->id,
             ]);
             FollowPipeline::dispatch($follower)->onQueue('high');
+            HomeFeedFollowSync::followed((int) $user->profile_id, (int) $target->id);
         }
 
         RelationshipService::refresh($user->profile_id, $target->id);
@@ -1357,6 +1359,7 @@ class ApiV1Controller extends Controller
         app(StoryIndexService::class)->removeFollowing((int) $user->profile_id, (int) $target->id);
 
         UnfollowPipeline::dispatch($user->profile_id, $target->id)->onQueue('high');
+        HomeFeedFollowSync::unfollowed((int) $user->profile_id, (int) $target->id);
 
         if ($remote === true && config('federation.activitypub.remoteFollow') == true) {
             (new FollowerController)->sendUndoFollow($user->profile, $target);
