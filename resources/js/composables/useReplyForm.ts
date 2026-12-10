@@ -2,6 +2,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toValue, watch, t
 import type { Visibility } from '@/api/compose'
 import { attachKlipy, type KlipyItem } from '@/api/klipy'
 import { updateMediaDescription, uploadMedia } from '@/api/media'
+import { useAltRequired } from '@/composables/useAltRequired'
 import type { CommentThreads } from '@/composables/useCommentThreads'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -66,12 +67,17 @@ export function useReplyForm(
   const uploading = computed(() => !!attachment.value && !attachment.value.media && !attachment.value.failed)
   const error = computed(() => uploadError.value || (reply.error.value ? getErrorMessage(reply.error.value) : ''))
   const pending = computed(() => reply.isPending.value)
+  const altRequired = useAltRequired()
+  const needsAlt = computed(
+    () => altRequired.value && !!attachment.value && !attachment.value.gif && !attachment.value.alt.trim(),
+  )
   const canSubmit = computed(
     () =>
       (!!text.value.trim() || !!attachment.value?.media) &&
       remaining.value >= 0 &&
       !uploading.value &&
       !attachment.value?.failed &&
+      !needsAlt.value &&
       !pending.value,
   )
 
@@ -221,6 +227,8 @@ export function useReplyForm(
     attachment,
     uploading,
     remaining,
+    altRequired,
+    needsAlt,
     canSubmit,
     focus,
     submit,

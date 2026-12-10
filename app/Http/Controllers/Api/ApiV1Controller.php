@@ -61,6 +61,7 @@ use App\Services\InstanceService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\LikeService;
 use App\Services\MarkerService;
+use App\Services\Media\AltTextPolicy;
 use App\Services\Media\CameraDetails;
 use App\Services\Media\FocalPoint;
 use App\Services\MediaBlocklistService;
@@ -4230,6 +4231,7 @@ class ApiV1Controller extends Controller
         $in_reply_to_id = $request->input('in_reply_to_id');
 
         abort_if($ids && ! $in_reply_to_id && Media::query()->whereIn('id', (array) $ids)->whereNotNull('provider')->exists(), 422, KlipyMedia::REPLIES_ONLY);
+        abort_if($ids && AltTextPolicy::missingForMedia($request->user(), (array) $ids), 422, AltTextPolicy::MESSAGE);
 
         $user = $request->user();
 

@@ -9,6 +9,7 @@ import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import FormField from '@/components/FormField.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import { useAltRequired } from '@/composables/useAltRequired'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCameraView } from '@/composables/useCameraView'
 import { useSelfCollections } from '@/composables/useCollections'
@@ -42,6 +43,8 @@ const emit = defineEmits<{
 const { user } = useSession()
 const { draft, items, selected, selectedIndex, toggleCollection, maxCollections, camera, readCameras } = useCompose()
 const { settings: mediaSettings } = useCameraView()
+const altRequired = useAltRequired()
+const altNeeded = computed(() => altRequired.value && selected.value?.kind === 'image')
 
 const captionInput = ref<HTMLTextAreaElement | null>(null)
 const suggest = useAutocomplete(toRef(draft, 'caption'), captionInput)
@@ -210,14 +213,17 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
     </div>
 
     <div v-if="selected" class="flex flex-col gap-1.5 border-t border-line py-4">
-      <label for="compose-alt" class="text-small font-semibold text-mute">
+      <label for="compose-alt" class="flex items-center gap-2 text-small font-semibold text-mute">
         Alt text for {{ selected.kind === 'video' ? 'video' : 'photo' }} {{ selectedIndex + 1 }}
+        <span v-if="altNeeded" class="font-normal" data-alt-required>Required</span>
       </label>
       <textarea
         id="compose-alt"
         v-model="selected.alt"
         rows="2"
         :maxlength="altLimit"
+        :required="altNeeded"
+        :aria-required="altNeeded"
         placeholder="Describe this for people who can't see it"
         :class="textareaClass"
       />

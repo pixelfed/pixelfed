@@ -10,6 +10,7 @@ import PlacePicker from '@/components/PlacePicker.vue'
 import PostEditMedia from '@/components/PostEditMedia.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
 import { useCameraView } from '@/composables/useCameraView'
 import { usePostEditor, useStatusHistory } from '@/composables/usePostEditor'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -50,6 +51,14 @@ const captionTooLong = computed(() => caption.value.length > limits.value.captio
 const spoilerTooLong = computed(() => sensitive.value && spoiler.value.length > SPOILER_LIMIT)
 const altTooLong = computed(() => media.value.some((item) => item.description.length > limits.value.altTextLength))
 const needsCaption = computed(() => media.value.length === 0 && !caption.value.trim())
+const altRequired = useAltRequired()
+const photoCount = computed(() => media.value.filter((item) => item.kind === 'image').length)
+const altMissing = computed(() =>
+  missingAlt(
+    altRequired.value,
+    media.value.map((item) => ({ alt: item.description, photo: item.kind === 'image' })),
+  ),
+)
 const canSave = computed(
   () =>
     dirty.value &&
@@ -58,6 +67,7 @@ const canSave = computed(
     !spoilerTooLong.value &&
     !altTooLong.value &&
     !needsCaption.value &&
+    altMissing.value === 0 &&
     !save.isPending.value,
 )
 const failure = computed(() => (save.isError.value ? getErrorMessage(save.error.value) : ''))
@@ -71,6 +81,9 @@ const hint = computed(() => {
   if (altTooLong.value) {
     return 'Shorten the alt text to save.'
   }
+  if (altMissing.value) {
+    return altHint(altMissing.value, photoCount.value, 'save')
+  }
   if (editsLeft.value <= 3) {
     return `${editsLeft.value} ${editsLeft.value === 1 ? 'edit' : 'edits'} left on this post.`
   }
@@ -78,7 +91,7 @@ const hint = computed(() => {
 })
 const altLabel = computed(() =>
   selected.value
-    ? `Alt text for ${selected.value.kind === 'video' ? 'video' : 'photo'} ${selectedIndex.value + 1}`
+    ? `Alt text for ${selected.value.kind === 'video' ? 'video' : 'photo'} ${selectedIndex.value + 1}${altRequired.value && selected.value.kind === 'image' ? ' (required)' : ''}`
     : '',
 )
 
@@ -191,6 +204,7 @@ function submit() {
               <textarea
                 id="edit-alt"
                 v-model="selected.description"
+                :aria-required="altRequired && selected.kind === 'image'"
                 rows="2"
                 placeholder="Describe this for people who can't see it"
                 :class="textareaClass"

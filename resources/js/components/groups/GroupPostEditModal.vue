@@ -8,6 +8,7 @@ import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import PostEditMedia from '@/components/PostEditMedia.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
 import { useGroup, useGroupHistory } from '@/composables/useGroups'
 import { GROUP_MAX_MEDIA, GROUP_TITLE_MAX, useGroupPostEditor } from '@/composables/useGroupPostEditor'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -64,6 +65,14 @@ const editsLeft = computed(() => {
 const captionLength = computed(() => [...caption.value].length)
 const captionTooLong = computed(() => captionLength.value > limits.value.captionLength)
 const altTooLong = computed(() => media.value.some((item) => item.description.length > limits.value.altTextLength))
+const altRequired = useAltRequired()
+const photoCount = computed(() => media.value.filter((item) => item.kind === 'image').length)
+const altMissing = computed(() =>
+  missingAlt(
+    altRequired.value,
+    media.value.map((item) => ({ alt: item.description, photo: item.kind === 'image' })),
+  ),
+)
 const empty = computed(
   () => media.value.length === 0 && !caption.value.trim() && !(titleOpen.value && title.value.trim()),
 )
@@ -73,6 +82,7 @@ const canSave = computed(
     editsLeft.value > 0 &&
     !captionTooLong.value &&
     !altTooLong.value &&
+    altMissing.value === 0 &&
     !empty.value &&
     !optimizing.value &&
     !update.isPending.value,
@@ -87,6 +97,9 @@ const hint = computed(() => {
   }
   if (altTooLong.value) {
     return 'Shorten the alt text to save.'
+  }
+  if (altMissing.value) {
+    return altHint(altMissing.value, photoCount.value, 'save')
   }
   if (optimizing.value) {
     return 'Optimizing photo'
@@ -219,7 +232,7 @@ function submit() {
 
           <div v-if="selected" class="border-t border-line py-4">
             <FormField
-              :label="`Alt text for photo ${selectedIndex + 1}`"
+              :label="`Alt text for photo ${selectedIndex + 1}${altRequired && selected.kind === 'image' ? ' (required)' : ''}`"
               for="group-edit-alt"
               :count="selected.description.length"
               :max="limits.altTextLength"
@@ -227,6 +240,7 @@ function submit() {
               <textarea
                 id="group-edit-alt"
                 v-model="selected.description"
+                :aria-required="altRequired && selected.kind === 'image'"
                 rows="2"
                 placeholder="Describe this for people who can't see it"
                 :class="textareaClass"

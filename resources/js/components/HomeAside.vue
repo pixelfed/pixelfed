@@ -41,10 +41,11 @@ const menuOpen = ref(false)
 
     <Suggestions variant="list" :limit="4" />
 
-    <!-- TODO: replace with FooterLinks -->
     <nav aria-label="Footer" class="mt-2 flex flex-wrap gap-x-3.5 gap-y-1.5 text-caption text-mute">
       <RouterLink :to="{ name: 'about' }">About</RouterLink>
+      <RouterLink :to="{ name: 'communityGuidelines' }">Community Guidelines</RouterLink>
       <a href="/site/help">Help</a>
+      <RouterLink :to="{ name: 'newsroom' }">Newsroom</RouterLink>
       <RouterLink :to="{ name: 'terms' }">Terms</RouterLink>
       <RouterLink :to="{ name: 'privacy' }">Privacy</RouterLink>
       <a href="/site/language">Language</a>

@@ -28,6 +28,7 @@ use App\Services\Groups\GroupsLikeService;
 use App\Services\GroupService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\Klipy\KlipyService;
+use App\Services\Media\AltTextPolicy;
 use App\Services\PostLanguageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -231,6 +232,7 @@ class GroupPostsController extends GroupsApiController
 
         abort_if($content === '' && $title === null && ! $files && ! $gif, 422, 'Write something or add a photo.');
         abort_if($files && $gif, 422, 'Add photos or a GIF, not both.');
+        abort_if(AltTextPolicy::missingAny($user, count($files), (array) $request->input('alt', [])), 422, AltTextPolicy::MESSAGE);
 
         $post = new GroupPost;
         $post->group_id = $group->id;
@@ -334,6 +336,12 @@ class GroupPostsController extends GroupsApiController
         if ($caption === (string) $before['caption'] && $title === $before['title'] && $planned === $before['media']) {
             return response()->json(GroupApiService::posts([$post], $pid)[0] ?? null);
         }
+
+        abort_if(
+            AltTextPolicy::required($user) && collect($planned)->contains(fn (array $item) => ! AltTextPolicy::described($item['description']) && $existing->get($item['id'])?->provider === null),
+            422,
+            AltTextPolicy::MESSAGE
+        );
 
         foreach ($existing as $key => $media) {
             if (! in_array((string) $key, $tokens, true)) {

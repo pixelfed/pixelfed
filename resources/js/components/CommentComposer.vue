@@ -42,6 +42,8 @@ const {
   attachment,
   uploading,
   remaining,
+  altRequired,
+  needsAlt,
   canSubmit,
   submit,
   toggleWarning,
@@ -136,7 +138,7 @@ function onFile(event: Event) {
   const file = el.files?.[0]
   el.value = ''
   if (file) {
-    editingAlt.value = false
+    editingAlt.value = altRequired.value
     attach(file)
   }
 }
@@ -145,7 +147,7 @@ function onPaste(event: ClipboardEvent) {
   const file = event.defaultPrevented ? null : pastedImages(event).find((item) => imageTypes.value.includes(item.type))
   if (file) {
     event.preventDefault()
-    editingAlt.value = false
+    editingAlt.value = altRequired.value
     attach(file)
   }
 }
@@ -275,8 +277,10 @@ function setInput(el: unknown) {
           v-if="!attachment.failed"
           type="button"
           :aria-expanded="editingAlt"
-          class="absolute bottom-1 flex h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
-          :class="attachment.gif ? 'right-1' : 'left-1'"
+          :aria-label="needsAlt ? 'Add alt text, required' : undefined"
+          class="absolute bottom-1 flex h-[18px] items-center rounded-[5px] px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
+          :class="[attachment.gif ? 'right-1' : 'left-1', needsAlt ? 'bg-black/80 ring-2 ring-white' : 'bg-black/60']"
+          data-reply-alt
           @click="editingAlt = !editingAlt"
         >
           {{ attachment.alt ? 'ALT' : '+ ALT' }}
@@ -289,9 +293,11 @@ function setInput(el: unknown) {
         :maxlength="limits.altTextLength"
         :placeholder="altPlaceholder"
         aria-label="Alt text"
+        :aria-required="needsAlt || undefined"
         class="h-9 rounded-[10px] border border-edge bg-transparent px-3 text-[14px] outline-none focus:border-ink"
         @keydown.enter.prevent="editingAlt = false"
       />
+      <p v-if="needsAlt" class="text-caption text-mute" data-reply-alt-hint>Add alt text to post this photo.</p>
     </div>
 
     <div v-if="active" class="mt-2 ml-[30px] flex items-center gap-0.5">

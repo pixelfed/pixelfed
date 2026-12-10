@@ -20,6 +20,7 @@ use App\Services\Groups\GroupRichTextService;
 use App\Services\GroupService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\Klipy\KlipyService;
+use App\Services\Media\AltTextPolicy;
 use App\Services\PostLanguageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -98,6 +99,7 @@ class GroupCommentsController extends GroupsApiController
 
         abort_if($content === '' && ! $file && ! $gif, 422, 'Write a comment or add a photo.');
         abort_if($file && $gif, 422, 'Add a photo or a GIF, not both.');
+        abort_if($file && ! AltTextPolicy::described($request->input('alt')) && AltTextPolicy::required($user), 422, AltTextPolicy::MESSAGE);
 
         $parent = null;
 
@@ -246,6 +248,8 @@ class GroupCommentsController extends GroupsApiController
             : (bool) $comment->is_nsfw;
         $spoiler = $request->has('spoiler_text') ? $spoiler : (string) $comment->cw_summary;
         $alt = $request->has('alt') ? trim(strip_tags((string) $request->input('alt', ''))) : (string) $media?->cw_summary;
+
+        abort_if($media && $media->provider === null && ! AltTextPolicy::described($alt) && AltTextPolicy::required($user), 422, AltTextPolicy::MESSAGE);
 
         $comment->caption = e($content);
         $comment->rendered = GroupRichTextService::rendered($group, $content);

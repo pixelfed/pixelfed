@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import { useAltRequired } from '@/composables/useAltRequired'
 import { useGroupsConfig, useUpdateGroupComment } from '@/composables/useGroups'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupComment } from '@/types/groups'
@@ -41,9 +42,12 @@ const dirty = computed(
     (spoiler.value ?? '').trim() !== (startWarning ?? '').trim() ||
     alt.value.trim() !== startAlt.trim(),
 )
+const altRequired = useAltRequired()
+const needsAlt = computed(() => altRequired.value && photo.value?.type === 'image' && !alt.value.trim())
 const canSave = computed(
   () =>
     dirty.value &&
+    !needsAlt.value &&
     !update.isPending.value &&
     remaining.value >= 0 &&
     [...(spoiler.value ?? '')].length <= maxWarning.value &&
@@ -135,7 +139,9 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           <button
             type="button"
             :aria-expanded="editingAlt"
-            class="absolute bottom-1 left-1 flex h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
+            :aria-label="needsAlt ? 'Add alt text, required' : undefined"
+            class="absolute bottom-1 left-1 flex h-[18px] items-center rounded-[5px] px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
+            :class="needsAlt ? 'bg-black/80 ring-2 ring-white' : 'bg-black/60'"
             @click="editingAlt = !editingAlt"
           >
             {{ alt ? 'ALT' : '+ ALT' }}
@@ -148,9 +154,13 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           :maxlength="maxAlt"
           placeholder="Describe this photo for people who can't see it"
           aria-label="Alt text"
+          :aria-required="needsAlt || undefined"
           class="h-9 rounded-[10px] border border-edge bg-surface px-3 text-[14px] outline-none focus:border-ink"
           @keydown.enter.prevent="editingAlt = false"
         />
+        <p v-if="needsAlt" class="text-caption text-mute" data-group-comment-alt-hint>
+          Add alt text to save this photo.
+        </p>
       </div>
 
       <div class="flex items-center gap-0.5 px-1.5 pb-1.5">

@@ -9,6 +9,7 @@ import ComposeDetails from '@/components/ComposeDetails.vue'
 import ComposeDropzone from '@/components/ComposeDropzone.vue'
 import ComposeMedia from '@/components/ComposeMedia.vue'
 import IconButton from '@/components/IconButton.vue'
+import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
 import { useCompose } from '@/composables/useCompose'
 import { usePasteAnywhere } from '@/composables/usePasteAnywhere'
 import { useSession } from '@/composables/useSession'
@@ -42,6 +43,14 @@ const toast = useToast()
 const { user } = useSession()
 const { limits, isLoading: configLoading } = useSiteConfig()
 const { items, draft, notice, isEmpty, isUploading, isOptimizing, hasFailed, addFiles, reset, publish } = useCompose()
+const altRequired = useAltRequired()
+const photoCount = computed(() => items.value.filter((item) => item.kind === 'image').length)
+const altMissing = computed(() =>
+  missingAlt(
+    altRequired.value,
+    items.value.map((item) => ({ alt: item.alt, photo: item.kind === 'image' })),
+  ),
+)
 
 const isModal = computed(() => props.variant === 'modal')
 const quoting = computed(() => !!draft.quote)
@@ -69,6 +78,7 @@ const canShare = computed(
     !hasFailed.value &&
     !tooLong.value &&
     !quoteBlocked.value &&
+    altMissing.value === 0 &&
     !publish.isPending.value,
 )
 const failure = computed(() => (publish.isError.value ? getErrorMessage(publish.error.value) : ''))
@@ -94,6 +104,9 @@ const status = computed(() => {
       return 'Remove the photo that couldn’t be optimized to share.'
     }
     return 'Remove or retry the failed upload to share.'
+  }
+  if (altMissing.value) {
+    return altHint(altMissing.value, photoCount.value, 'share')
   }
   return `Posting to ${audience.value} as ${user.value?.username ?? ''}`
 })

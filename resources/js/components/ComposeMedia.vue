@@ -5,6 +5,7 @@ import FocusPreviews from '@/components/FocusPreviews.vue'
 import FocusStage from '@/components/FocusStage.vue'
 import PhotoEditor from '@/components/PhotoEditor.vue'
 import VideoEditor from '@/components/VideoEditor.vue'
+import { useAltRequired } from '@/composables/useAltRequired'
 import { useCompose, type ComposeItem } from '@/composables/useCompose'
 import { fromPoint, pointPosition, toPoint, type FocusPoint } from '@/lib/focus'
 import type { PhotoEdits } from '@/lib/photoEdits'
@@ -45,6 +46,12 @@ const {
   photoExif,
   uploadRules,
 } = useCompose()
+
+const altRequired = useAltRequired()
+
+function needsAlt(item: ComposeItem): boolean {
+  return altRequired.value && item.kind === 'image' && item.state !== 'error' && !item.alt.trim()
+}
 
 const focusItem = computed(() =>
   selected.value && selected.value.key === focusing.value && selected.value.photo ? selected.value : null,
@@ -453,7 +460,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         :key="item.key"
         type="button"
         role="listitem"
-        :aria-label="`File ${index + 1}${item.key === selectedKey ? ', selected' : ''}`"
+        :aria-label="`File ${index + 1}${item.key === selectedKey ? ', selected' : ''}${needsAlt(item) ? ', needs alt text' : ''}`"
         :aria-current="item.key === selectedKey ? 'true' : undefined"
         class="relative block p-0.5"
         :class="[
@@ -485,6 +492,14 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         >
           <AppIcon name="videocam-outline" :size="11" />
           {{ formatClock((item.video.edits?.end ?? item.video.info.duration) - (item.video.edits?.start ?? 0)) }}
+        </span>
+        <span
+          v-if="needsAlt(item)"
+          aria-hidden="true"
+          class="pointer-events-none absolute top-2 left-2 flex h-[18px] items-center rounded-[5px] bg-black/70 px-[5px] text-[10px] font-bold text-white"
+          data-alt-missing
+        >
+          +ALT
         </span>
         <span
           v-if="item.photo?.edits && item.state !== 'error'"

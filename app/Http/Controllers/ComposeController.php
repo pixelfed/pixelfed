@@ -15,6 +15,7 @@ use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
 use App\Services\Klipy\KlipyMedia;
+use App\Services\Media\AltTextPolicy;
 use App\Services\Media\CameraDetails;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
@@ -555,6 +556,7 @@ class ComposeController extends Controller
         abort_if(UserRoleService::denies($request->user(), 'can-post-links') && MemberRoleService::hasLinks($request->input('caption')), 422, MemberRoleService::LINKS_MESSAGE);
         $visibility = MemberRoleService::clampVisibility($request->user(), $visibility);
         $medias = $request->input('media');
+        abort_if(AltTextPolicy::missingForItems($request->user(), array_slice((array) $medias, 0, (int) config_cache('pixelfed.max_album_length'))), 422, AltTextPolicy::MESSAGE);
         $attachments = [];
         $status = new Status;
         $mimes = [];

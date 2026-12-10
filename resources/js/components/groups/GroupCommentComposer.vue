@@ -8,6 +8,7 @@ import Avatar from '@/components/Avatar.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
+import { useAltRequired } from '@/composables/useAltRequired'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCreateGroupComment, useGroupsConfig } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
@@ -87,10 +88,13 @@ const active = computed(
     spoiler.value !== null ||
     !!props.replyTo,
 )
+const altRequired = useAltRequired()
+const needsAlt = computed(() => altRequired.value && !!file.value && !gif.value && !alt.value.trim())
 const canSend = computed(
   () =>
     (text.value.trim().length > 0 || !!file.value || !!gif.value) &&
     remaining.value >= 0 &&
+    !needsAlt.value &&
     [...(spoiler.value ?? '')].length <= maxWarning.value &&
     !create.isPending.value,
 )
@@ -196,6 +200,7 @@ function usePhoto(picked: File | null) {
   clearPhoto()
   file.value = picked
   preview.value = URL.createObjectURL(picked)
+  editingAlt.value = altRequired.value
   field.value?.focus()
 }
 
@@ -357,8 +362,10 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             <button
               type="button"
               :aria-expanded="editingAlt"
-              class="absolute bottom-1 flex h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
-              :class="gif ? 'right-1' : 'left-1'"
+              :aria-label="needsAlt ? 'Add alt text, required' : undefined"
+              class="absolute bottom-1 flex h-[18px] items-center rounded-[5px] px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
+              :class="[gif ? 'right-1' : 'left-1', needsAlt ? 'bg-black/80 ring-2 ring-white' : 'bg-black/60']"
+              data-group-comment-alt
               @click="editingAlt = !editingAlt"
             >
               {{ alt ? 'ALT' : '+ ALT' }}
@@ -371,9 +378,13 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             :maxlength="maxAlt"
             :placeholder="`Describe this ${gif ? 'GIF' : 'photo'} for people who can't see it`"
             aria-label="Alt text"
+            :aria-required="needsAlt || undefined"
             class="h-9 rounded-[10px] border border-edge bg-surface px-3 text-[14px] outline-none focus:border-ink"
             @keydown.enter.prevent="editingAlt = false"
           />
+          <p v-if="needsAlt" class="text-caption text-mute" data-group-comment-alt-hint>
+            Add alt text to post this photo.
+          </p>
         </div>
 
         <div v-if="active" class="flex items-center gap-0.5 px-1.5 pb-1.5">

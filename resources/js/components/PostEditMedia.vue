@@ -3,6 +3,7 @@ import { computed, ref, useSlots, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import FocusPreviews from '@/components/FocusPreviews.vue'
 import FocusStage from '@/components/FocusStage.vue'
+import { useAltRequired } from '@/composables/useAltRequired'
 import type { EditableMedia, MediaListEditor } from '@/composables/usePostEditor'
 import { fromPoint, pointPosition, toPoint, type FocusPoint } from '@/lib/focus'
 
@@ -21,6 +22,7 @@ const props = withDefaults(
 const slots = useSlots()
 
 const { media, removed, selected, selectedId, selectedIndex, move, moveTo, remove, restore } = props.editor
+const altRequired = useAltRequired()
 
 const dragFrom = ref<number | null>(null)
 const dragOver = ref<number | null>(null)
@@ -243,6 +245,13 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
             class="absolute bottom-1.5 left-1.5 rounded bg-black/60 px-1 text-[10px] leading-4 font-semibold text-white"
           >
             ALT
+          </span>
+          <span
+            v-else-if="altRequired && item.kind === 'image'"
+            class="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1 text-[10px] leading-4 font-bold text-white"
+            data-alt-missing
+          >
+            +ALT
           </span>
         </button>
       </div>

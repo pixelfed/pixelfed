@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Status\StoreStatusEditRequest;
 use App\Jobs\StatusPipeline\StatusLocalUpdateActivityPubDeliverPipeline;
+use App\Models\Media;
 use App\Models\Status;
 use App\Models\StatusEdit;
 use App\Services\FollowerService;
+use App\Services\Media\AltTextPolicy;
 use App\Services\MemberRoleService;
 use App\Services\QuoteService;
 use App\Services\Status\UpdateStatusService;
@@ -30,6 +32,7 @@ class StatusEditController extends Controller
         $status = Status::findOrFail($id);
         abort_if(StatusEdit::whereStatusId($status->id)->count() >= 10, 400, 'You cannot edit your post more than 10 times.');
         abort_if(UserRoleService::denies($request->user(), 'can-post-links') && MemberRoleService::hasLinks($validated['status'] ?? null), 422, MemberRoleService::LINKS_MESSAGE);
+        abort_if(AltTextPolicy::missingForMedia($request->user(), (array) ($validated['media_ids'] ?? Media::whereStatusId($status->id)->pluck('id')->all())), 422, AltTextPolicy::MESSAGE);
         $res = UpdateStatusService::call($status, $validated);
 
         $status = Status::findOrFail($id);

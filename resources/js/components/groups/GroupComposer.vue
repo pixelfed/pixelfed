@@ -6,6 +6,7 @@ import Avatar from '@/components/Avatar.vue'
 import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
+import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
 import { useCreateGroupPost } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -61,11 +62,19 @@ const titles = computed(() => groupTakesTitles(props.group))
 const titleText = computed(() => (titles.value && titleOpen.value ? title.value.trim() : ''))
 const gifs = computed(() => !!config.value?.features?.gifs)
 const optimizing = computed(() => drafts.value.some((draft) => draft.optimizing))
+const altRequired = useAltRequired()
+const altMissing = computed(() =>
+  missingAlt(
+    altRequired.value,
+    drafts.value.map((draft) => ({ alt: draft.alt, photo: true })),
+  ),
+)
 const canPost = computed(
   () =>
     !create.isPending.value &&
     !optimizing.value &&
     !tooLong.value &&
+    altMissing.value === 0 &&
     (text.value.trim().length > 0 || drafts.value.length > 0 || !!gif.value || titleText.value.length > 0),
 )
 const editing = computed(() => drafts.value.find((draft) => draft.key === editingAlt.value) ?? null)
@@ -391,10 +400,11 @@ const roundPressed = `${roundShape} bg-ink text-bg`
             class="absolute bottom-1.5 left-1.5 rounded-md px-1.5 py-0.5 text-micro font-bold"
             :class="draft.alt ? 'bg-white text-black' : 'bg-black/60 text-white'"
             :aria-pressed="editingAlt === draft.key"
-            :aria-label="`Describe photo ${draft.file.name}`"
+            :aria-label="`Describe photo ${draft.file.name}${altRequired && !draft.alt.trim() ? ', required' : ''}`"
+            :data-alt-missing="altRequired && !draft.alt.trim() ? '' : undefined"
             @click="editingAlt = editingAlt === draft.key ? null : draft.key"
           >
-            ALT
+            {{ altRequired && !draft.alt.trim() ? '+ALT' : 'ALT' }}
           </button>
         </li>
       </ul>
@@ -445,9 +455,13 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       </div>
 
       <label v-if="editing" class="flex flex-col gap-1.5 @md:pl-[50px]">
-        <span class="text-small font-semibold text-mute">Describe this photo</span>
+        <span class="text-small font-semibold text-mute">
+          Describe this photo
+          <span v-if="altRequired" class="font-normal">(required)</span>
+        </span>
         <input
           v-model="editing.alt"
+          :aria-required="altRequired || undefined"
           type="text"
           :maxlength="limits.altTextLength"
           placeholder="What is in the photo?"
@@ -457,6 +471,9 @@ const roundPressed = `${roundShape} bg-ink text-bg`
 
       <p v-if="notice && !failure" class="text-caption text-mute @md:pl-[50px]" role="status">{{ notice }}</p>
       <p v-if="failure" class="text-caption text-like @md:pl-[50px]" role="alert">{{ failure }}</p>
+      <p v-else-if="altMissing" class="text-caption text-mute @md:pl-[50px]" role="status" data-group-alt-hint>
+        {{ altHint(altMissing, drafts.length, 'post') }}
+      </p>
       <p v-else class="text-caption text-mute @md:pl-[50px]" data-group-format-hint>
         Select text and pick a style, or type Markdown. Tap ? for the full list.
       </p>
