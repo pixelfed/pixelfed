@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
@@ -13,6 +13,7 @@ import GroupPostList from '@/components/groups/GroupPostList.vue'
 import GroupRemoteJoinModal from '@/components/groups/GroupRemoteJoinModal.vue'
 import GroupSearch from '@/components/groups/GroupSearch.vue'
 import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
+import GroupYoursList from '@/components/groups/GroupYoursList.vue'
 import { useGroupCounts } from '@/composables/useGroupAdmin'
 import {
   FEED_LAYOUTS,
@@ -22,6 +23,7 @@ import {
   useGroupsFeedLayout,
   useMyGroups,
   useUpdateGroupsFeedLayout,
+  useYourGroups,
 } from '@/composables/useGroups'
 import { useLayout } from '@/composables/useLayout'
 import { appConfig } from '@/lib/config'
@@ -30,7 +32,7 @@ import { groupRoute } from '@/utils/groups'
 
 const props = withDefaults(
   defineProps<{
-    tab?: 'discover' | 'feed' | 'invites' | 'notifications'
+    tab?: 'discover' | 'yours' | 'feed' | 'invites' | 'notifications'
   }>(),
   {
     tab: 'discover',
@@ -42,7 +44,8 @@ const route = useRoute()
 const router = useRouter()
 const guest = appConfig.guest
 const config = useGroupsConfig()
-const mine = useMyGroups(!guest)
+const mine = useMyGroups(() => !guest && props.tab === 'feed')
+const yours = useYourGroups('', !guest)
 
 const discover = useDiscoverGroups(null, 'popular', () => props.tab === 'feed')
 const feedGroup = computed(() => {
@@ -52,12 +55,23 @@ const feedGroup = computed(() => {
 const feed = useGroupsFeed(() => props.tab === 'feed', feedGroup)
 const feedLayout = useGroupsFeedLayout(() => !guest && props.tab === 'feed')
 const saveLayout = useUpdateGroupsFeedLayout()
-const search = ref('')
+const search = ref(typeof route.query.q === 'string' ? route.query.q.slice(0, 100) : '')
+watch(
+  () => route.query.q,
+  (value) => {
+    if (typeof value === 'string') {
+      search.value = value.slice(0, 100)
+    }
+  },
+)
 const joining = ref(false)
 
 const counts = useGroupCounts(!guest)
 
 const myGroups = computed(() => mine.data.value?.pages.flatMap((page) => page.data) ?? [])
+const hasNew = computed(
+  () => yours.data.value?.pages[0]?.data?.some((group) => (group.activity?.new_posts ?? 0) > 0) ?? false,
+)
 const discovered = computed(() => discover.data.value?.pages.flatMap((page) => page.data) ?? [])
 const canCreate = computed(() => !!config.data.value?.can_create)
 const canFederate = computed(() => !!config.data.value?.federation)
@@ -90,6 +104,7 @@ function filterFeed(group: string | null) {
 
 const pills = computed(() => [
   { key: 'discover', label: 'Discover', to: { name: 'groups' }, active: props.tab === 'discover' },
+  { key: 'yours', label: 'Your groups', to: { name: 'groupsYours' }, active: props.tab === 'yours', dot: hasNew.value },
   { key: 'feed', label: 'Your feed', to: { name: 'groupsFeed' }, active: props.tab === 'feed' },
   {
     key: 'invites',
@@ -154,7 +169,7 @@ const pills = computed(() => [
     </div>
 
     <section
-      v-if="myGroups.length && (tab === 'discover' || tab === 'feed')"
+      v-if="myGroups.length && tab === 'feed'"
       aria-label="Your groups"
       class="-mx-1 flex [scrollbar-width:none] gap-3.5 overflow-x-auto px-1 pb-1 dock:-mr-4"
       :class="tab === 'feed' && sidebar ? '@4xl/groups:hidden' : ''"
@@ -178,7 +193,9 @@ const pills = computed(() => [
 
     <GroupRemoteJoinModal v-if="joining" @close="joining = false" />
 
-    <GroupInvitesList v-if="tab === 'invites'" />
+    <GroupYoursList v-if="tab === 'yours'" :can-create="canCreate" />
+
+    <GroupInvitesList v-else-if="tab === 'invites'" />
 
     <GroupNotificationsList v-else-if="tab === 'notifications'" />
 

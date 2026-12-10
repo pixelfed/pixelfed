@@ -41,6 +41,7 @@ import type {
   GroupStaffMember,
   GroupsConfig,
   GroupTopic,
+  YourGroup,
 } from '@/types/groups'
 import type { Account, CursorPage } from '@/types/pixelfed'
 
@@ -65,6 +66,14 @@ export function fetchGroupsConfig(): Promise<GroupsConfig> {
 
 export function fetchMyGroups(cursor: string | null): Promise<CursorPage<Group>> {
   return getJson<CursorPage<Group>>(`${BASE}/self${query({ cursor })}`)
+}
+
+export function fetchYourGroups(cursor: string | null, q: string | null = null): Promise<CursorPage<YourGroup>> {
+  return getJson<CursorPage<YourGroup>>(`${BASE}/self/activity${query({ cursor, q })}`)
+}
+
+export function markGroupsSeen(): Promise<{ updated: number }> {
+  return postJson(`${BASE}/self/seen`)
 }
 
 export function fetchDiscoverGroups(

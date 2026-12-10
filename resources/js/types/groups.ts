@@ -74,6 +74,17 @@ export interface Group {
   stats?: GroupStats
 }
 
+export interface GroupNewPosts {
+  new_posts: number
+  more: boolean
+  last_post_at: string | null
+  last_account: Account | null
+}
+
+export interface YourGroup extends Group {
+  activity: GroupNewPosts
+}
+
 export type GroupRemotePosting = 'members' | 'anyone'
 
 export type GroupPinnedLayout = 'shelf' | 'full' | 'lines'

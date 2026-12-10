@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $activity_id
  * @property string|null $notify_level
  * @property array<string, bool>|null $notify_types
+ * @property Carbon|null $last_seen_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Group|null $group
@@ -33,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereGroupId($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereId($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereJoinRequest($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereLastSeenAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereLocalGroup($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereLocalProfile($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupMember whereProfileId($value)
@@ -50,6 +52,7 @@ class GroupMember extends Model
     {
         return [
             'notify_types' => 'array',
+            'last_seen_at' => 'datetime',
         ];
     }
 

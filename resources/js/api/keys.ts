@@ -74,6 +74,7 @@ export const keys = {
   groups: () => [...keys.all, 'groups'] as const,
   groupsConfig: () => [...keys.groups(), 'config'] as const,
   myGroups: () => [...keys.groups(), 'self'] as const,
+  yourGroups: (q: string) => [...keys.myGroups(), 'activity', q] as const,
   discoverGroups: (category: string, sort: string) => [...keys.groups(), 'discover', category, sort] as const,
   discoverTopics: () => [...keys.groups(), 'discover-topics'] as const,
   growingGroups: (scope: string, by: string, limit: number) =>

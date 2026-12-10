@@ -87,6 +87,13 @@ const routes: RouteRecordRaw[] = [
         meta: { wide: true, guestStandalone: true, title: '' },
       },
       {
+        path: 'groups/yours',
+        name: 'groupsYours',
+        component: () => import('@/pages/groups/index.vue'),
+        props: { tab: 'yours' },
+        meta: { requiresAuth: true, wide: true, title: '' },
+      },
+      {
         path: 'groups/feed',
         name: 'groupsFeed',
         component: () => import('@/pages/groups/index.vue'),

@@ -15,6 +15,7 @@ use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupPrivacyService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupSearchService;
+use App\Services\Groups\GroupSeenService;
 use App\Services\GroupService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\JsonResponse;
@@ -80,6 +81,35 @@ class GroupsController extends GroupsApiController
             GroupApiService::groups($ids->take($limit), (int) $user->profile_id),
             $ids->count() > $limit ? (string) ($page + 1) : null
         );
+    }
+
+    public function activity(Request $request): JsonResponse
+    {
+        $user = $this->viewer($request);
+        $this->validatePage($request, ['q' => 'sometimes|nullable|string|max:100']);
+
+        $pid = (int) $user->profile_id;
+        $limit = $this->limit($request, 40);
+        $page = max(1, (int) $request->input('cursor', 1));
+        $search = trim((string) $request->input('q', ''));
+
+        $rows = GroupSeenService::page($pid, $page, $limit, $search === '' ? null : $search);
+        $shown = $rows->take($limit);
+
+        return $this->respond(
+            GroupSeenService::present(
+                GroupApiService::groups($shown->pluck('id'), $pid),
+                GroupSeenService::activity($shown, $pid)
+            ),
+            $rows->count() > $limit ? (string) ($page + 1) : null
+        );
+    }
+
+    public function seen(Request $request): JsonResponse
+    {
+        $user = $this->viewer($request, 'write');
+
+        return response()->json(['updated' => GroupSeenService::markAll((int) $user->profile_id)]);
     }
 
     public function discover(Request $request): JsonResponse
@@ -163,6 +193,10 @@ class GroupsController extends GroupsApiController
 
         if ($groupIds->isEmpty()) {
             return $this->respond([], null);
+        }
+
+        if ($request->filled('group_id') && ! $request->filled('cursor')) {
+            GroupSeenService::mark((int) $groupIds->first(), (int) $user->profile_id);
         }
 
         $filtered = $this->filtered($user);

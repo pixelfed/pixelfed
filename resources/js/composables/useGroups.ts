@@ -38,12 +38,14 @@ import {
   fetchGroupTopics,
   fetchGrowingGroups,
   fetchMyGroups,
+  fetchYourGroups,
   handleGroupRequest,
   hideDiscoverGroup,
   joinGroup,
   leaveGroup,
   likeGroupComment,
   likeGroupPost,
+  markGroupsSeen,
   searchGroups,
   setGroupPostLocked,
   setGroupPostPinned,
@@ -72,6 +74,7 @@ import type {
   GroupPostInput,
   GroupRanking,
   GroupScope,
+  YourGroup,
 } from '@/types/groups'
 import type { CursorPage, SearchResults } from '@/types/pixelfed'
 
@@ -211,6 +214,38 @@ export function useMyGroups(enabled: MaybeRefOrGetter<boolean> = true) {
   })
 }
 
+export function useYourGroups(search: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.yourGroups(toValue(search))),
+    queryFn: ({ pageParam }) => fetchYourGroups(pageParam, toValue(search) || null),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 30_000,
+    retry: false,
+  })
+}
+
+function clearNewPosts(queryClient: QueryClient, groupId: string | null) {
+  queryClient.setQueriesData<Pages<YourGroup>>({ queryKey: [...keys.myGroups(), 'activity'] }, (data) =>
+    mapPages(data, (item) =>
+      (item.activity?.new_posts ?? 0) > 0 && (groupId === null || item.id === groupId)
+        ? { ...item, activity: { ...item.activity, new_posts: 0, more: false } }
+        : item,
+    ),
+  )
+}
+
+export function useMarkGroupsSeen() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: markGroupsSeen,
+    onMutate: () => clearNewPosts(queryClient, null),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [...keys.myGroups(), 'activity'] }),
+  })
+}
+
 export function useDiscoverGroups(
   category: MaybeRefOrGetter<string | null>,
   sort: MaybeRefOrGetter<GroupSort>,
@@ -317,9 +352,18 @@ export function useGroupsFeed(
   enabled: MaybeRefOrGetter<boolean> = true,
   group: MaybeRefOrGetter<string | null> = null,
 ) {
+  const queryClient = useQueryClient()
+
   return useInfiniteQuery({
     queryKey: computed(() => keys.groupsFeedFor(toValue(group))),
-    queryFn: ({ pageParam }) => fetchGroupsFeed(pageParam, toValue(group)),
+    queryFn: async ({ pageParam }) => {
+      const id = toValue(group)
+      const page = await fetchGroupsFeed(pageParam, id)
+      if (id && pageParam === null) {
+        clearNewPosts(queryClient, id)
+      }
+      return page
+    },
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled)),
@@ -406,9 +450,17 @@ export function useGroupSnapshot(group: MaybeRefOrGetter<Group>) {
 }
 
 export function useGroupPosts(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  const queryClient = useQueryClient()
+
   return useInfiniteQuery({
     queryKey: computed(() => keys.groupPosts(toValue(id))),
-    queryFn: ({ pageParam }) => fetchGroupPosts(toValue(id), pageParam),
+    queryFn: async ({ pageParam }) => {
+      const page = await fetchGroupPosts(toValue(id), pageParam)
+      if (pageParam === null) {
+        clearNewPosts(queryClient, toValue(id))
+      }
+      return page
+    },
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled)),

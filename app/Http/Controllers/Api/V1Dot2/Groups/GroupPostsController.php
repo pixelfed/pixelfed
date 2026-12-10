@@ -23,6 +23,7 @@ use App\Services\Groups\GroupModerationService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupRichTextService;
+use App\Services\Groups\GroupSeenService;
 use App\Services\Groups\GroupsLikeService;
 use App\Services\GroupService;
 use App\Services\Klipy\KlipyMedia;
@@ -45,6 +46,10 @@ class GroupPostsController extends GroupsApiController
         $user = $this->optionalViewer($request);
         $group = $this->readableBy($id, $user);
         $this->validatePage($request);
+
+        if ($user && ! $request->filled('cursor')) {
+            GroupSeenService::mark((int) $group->id, (int) $user->profile_id);
+        }
 
         $filtered = $this->filtered($user);
 
@@ -252,6 +257,7 @@ class GroupPostsController extends GroupsApiController
         NewPostPipeline::dispatchSync($post);
         GroupFeedService::add($group->id, $post->id);
         GroupApiService::touch($group);
+        GroupSeenService::mark((int) $group->id, $pid);
         GroupFederationService::postCreated($group, $post);
         GroupNotificationService::posted($group, $post, GroupRichTextService::render($group, $content)['mentions']);
         GroupMentionLookupPipeline::queueFor(GroupMentionLookupPipeline::POST, (int) $post->id, $content);
