@@ -42,7 +42,7 @@ class EmailController extends BaseSettingsController
             return $this->json($this->format($user));
         }
 
-        $verify = (bool) config_cache('pixelfed.enforce_email_verification');
+        $verify = EmailVerificationService::enforced($user);
 
         $user->email = $email;
 
@@ -84,7 +84,7 @@ class EmailController extends BaseSettingsController
             'email' => $user->email,
             'verified' => ! is_null($user->email_verified_at),
             'verified_at' => $user->email_verified_at ? now()->parse($user->email_verified_at)->toIso8601String() : null,
-            'verification_required' => (bool) config_cache('pixelfed.enforce_email_verification'),
+            'verification_required' => EmailVerificationService::enforced($user),
         ];
     }
 }

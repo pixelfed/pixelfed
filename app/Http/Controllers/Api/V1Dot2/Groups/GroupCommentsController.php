@@ -61,9 +61,9 @@ class GroupCommentsController extends GroupsApiController
                 fn ($q) => $q->whereNull('in_reply_to_id')
             )
             ->when($filtered, fn ($q) => $q->whereNotIn('profile_id', $filtered))
-            ->when($sort === 'top', fn ($q) => $q->orderByDesc('likes_count')->orderBy('id'))
-            ->when($sort === 'newest', fn ($q) => $q->orderByDesc('id'))
-            ->when($sort === 'oldest', fn ($q) => $q->orderBy('id'))
+            ->when($sort === 'top', fn ($q) => $q->orderByDesc('likes_count')->orderBy('created_at')->orderBy('id'))
+            ->when($sort === 'newest', fn ($q) => $q->orderByDesc('created_at')->orderByDesc('id'))
+            ->when($sort === 'oldest', fn ($q) => $q->orderBy('created_at')->orderBy('id'))
             ->cursorPaginate($this->limit($request, 20));
 
         return $this->respond(GroupApiService::comments($page->items(), $user ? (int) $user->profile_id : null), $this->cursor($page));

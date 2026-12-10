@@ -52,6 +52,7 @@ class GroupPostsController extends GroupsApiController
             ->whereIn('type', GroupApiService::POST_TYPES)
             ->whereNull('pinned_at')
             ->when($filtered, fn ($q) => $q->whereNotIn('profile_id', $filtered))
+            ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->cursorPaginate($this->limit($request, 10));
 
@@ -139,6 +140,7 @@ class GroupPostsController extends GroupsApiController
                 ->whereColumn('group_media.status_id', 'group_posts.id')
                 ->where('group_media.is_comment', 0)
                 ->whereNotNull('group_media.provider'))
+            ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->cursorPaginate($this->limit($request, 24));
 
@@ -166,6 +168,7 @@ class GroupPostsController extends GroupsApiController
                 GroupPostHashtag::select('status_id')->whereGroupId($group->id)->whereHashtagId($hashtag->id)
             )
             ->when($filtered, fn ($q) => $q->whereNotIn('profile_id', $filtered))
+            ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->cursorPaginate($this->limit($request, 10));
 

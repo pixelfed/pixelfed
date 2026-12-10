@@ -557,8 +557,7 @@ class LoginController extends Controller
 
     protected function requiresEmailVerification(User $user): bool
     {
-        return (bool) config_cache('pixelfed.enforce_email_verification')
-            && is_null($user->email_verified_at);
+        return EmailVerificationService::required($user);
     }
 
     protected function pendingUser(Request $request, string $step): ?User

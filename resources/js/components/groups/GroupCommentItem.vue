@@ -301,7 +301,18 @@ const metaButton = 'min-h-7 font-bold hover:underline'
         </div>
 
         <div v-if="!editing" class="flex flex-wrap items-center gap-x-3.5 pl-3 text-caption text-mute">
-          <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
+          <a
+            v-if="comment.origin?.url"
+            :href="comment.origin.url"
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            class="hover:underline"
+            :title="`View on ${comment.origin.domain}`"
+            data-group-comment-origin
+          >
+            <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
+          </a>
+          <time v-else :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
           <GroupEditedLabel
             :group-id="groupId"
             kind="comment"

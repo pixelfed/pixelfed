@@ -420,6 +420,7 @@ class GroupContentHandler
         $comment->cw_summary = $content['spoiler'];
         $comment->language = PostLanguageService::fromObject($object);
         $comment->local = 0;
+        $comment->metadata = self::encodeMetadata(['url' => $content['url']]);
         $comment->created_at = $content['published'];
 
         try {
@@ -540,6 +541,7 @@ class GroupContentHandler
         $comment->is_nsfw = (int) $content['sensitive'];
         $comment->cw_summary = $content['spoiler'];
         $comment->language = PostLanguageService::fromObject($object) ?? $comment->language;
+        $comment->metadata = self::encodeMetadata(['url' => $content['url']]);
 
         $media = self::replaceMedia($group, $comment, array_slice($content['images'], 0, 1));
         $comment->type = $media ? 'photo' : 'text';

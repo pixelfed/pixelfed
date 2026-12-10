@@ -4,6 +4,7 @@ namespace App\Services\Auth;
 
 use App\Models\User;
 use App\Services\AccountService;
+use App\Services\EmailVerificationService;
 use App\Services\PendingLoginService;
 use App\Services\UnreadCountService;
 use Illuminate\Auth\SessionGuard;
@@ -275,7 +276,7 @@ final class LinkedAccountService
             return false;
         }
 
-        return ! (config_cache('pixelfed.enforce_email_verification') && $user->email_verified_at === null);
+        return ! EmailVerificationService::required($user);
     }
 
     private static function loginAs(Request $request, User $user, bool $remember): void

@@ -8,6 +8,7 @@ use App\Models\AccountInterstitial;
 use App\Models\AccountSuspension;
 use App\Models\AccountSuspensionAppeal;
 use App\Models\AdminAuditLog;
+use App\Models\AdminInvite;
 use App\Models\CuratedRegister;
 use App\Models\ModLog;
 use App\Models\Profile;
@@ -1032,6 +1033,7 @@ class UsersController extends AdminApiController
             'app' => 'Mobile app',
             'mastodon' => 'Signed in with Mastodon',
             'oidc' => 'Single sign-on',
+            AdminInvite::SOURCE, AdminInvite::SOURCE_VERIFY => 'Admin invite',
             default => CuratedRegister::query()->where('email', $user->email)->where('is_approved', true)->exists() ? 'Approved application' : 'Open registration',
         };
     }

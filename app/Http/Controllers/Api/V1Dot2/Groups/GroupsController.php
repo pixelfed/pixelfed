@@ -170,6 +170,7 @@ class GroupsController extends GroupsApiController
         $page = GroupPost::whereIn('group_id', $groupIds->all())
             ->whereIn('type', GroupApiService::POST_TYPES)
             ->when($filtered, fn ($q) => $q->whereNotIn('profile_id', $filtered))
+            ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->cursorPaginate($this->limit($request, 10));
 

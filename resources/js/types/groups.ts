@@ -123,6 +123,8 @@ export interface GroupComment {
   media_attachments?: MediaAttachment[]
   role?: GroupRole | null
   edited_at?: string | null
+  remote?: boolean
+  origin?: GroupPostOrigin | null
   account: Account
 }
 

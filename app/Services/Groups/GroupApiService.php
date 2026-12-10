@@ -238,18 +238,7 @@ class GroupApiService
             ? GroupLike::whereProfileId($pid)->whereIn('status_id', $ids)->pluck('status_id')->map(fn ($id) => (string) $id)->all()
             : [];
 
-        $latest = $ids
-            ? GroupComment::whereIn('status_id', $ids)
-                ->whereNull('in_reply_to_id')
-                ->selectRaw('max(id) as latest_id')
-                ->groupBy('status_id')
-                ->pluck('latest_id')
-                ->all()
-            : [];
-
-        $comments = $latest
-            ? GroupComment::whereIn('id', $latest)->get()->keyBy('status_id')
-            : collect();
+        $comments = self::latestComments($ids);
 
         $filtered = $pid ? UserFilterService::filters($pid) : [];
         $counts = self::topLevelCounts($ids, $filtered);
@@ -293,6 +282,39 @@ class GroupApiService
             ->filter()
             ->values()
             ->all();
+    }
+
+    /**
+     * @param  array<int, mixed>  $ids
+     * @return Collection<int|string, GroupComment>
+     */
+    public static function latestComments(array $ids): Collection
+    {
+        if (! $ids) {
+            return collect();
+        }
+
+        $times = GroupComment::query()->whereIn('status_id', $ids)
+            ->whereNull('in_reply_to_id')
+            ->selectRaw('status_id, max(created_at) as latest_at')
+            ->groupBy('status_id')
+            ->pluck('latest_at', 'status_id');
+
+        if ($times->isEmpty()) {
+            return collect();
+        }
+
+        return GroupComment::query()->whereIn('status_id', $times->keys()->all())
+            ->whereNull('in_reply_to_id')
+            ->where(function ($q) use ($times) {
+                foreach ($times as $status => $at) {
+                    $q->orWhere(fn ($pair) => $pair->where('status_id', $status)->where('created_at', $at));
+                }
+            })
+            ->orderByDesc('id')
+            ->get()
+            ->unique('status_id')
+            ->keyBy('status_id');
     }
 
     /**
@@ -480,7 +502,30 @@ class GroupApiService
             'language' => $comment->language,
             'media_attachments' => $comment->type === 'photo' ? GroupMediaService::comment((int) $comment->id) : [],
             'role' => $role,
+            'remote' => is_string($comment->remote_url) && $comment->remote_url !== '',
+            'origin' => self::commentOrigin($comment),
             'account' => $account,
+        ];
+    }
+
+    /**
+     * @return array{domain: string, url: string|null}|null
+     */
+    public static function commentOrigin(GroupComment $comment): ?array
+    {
+        $remote = is_string($comment->remote_url) && $comment->remote_url !== '' ? $comment->remote_url : null;
+
+        if ($remote === null) {
+            return null;
+        }
+
+        $metadata = is_string($comment->metadata) ? json_decode($comment->metadata, true) : $comment->metadata;
+        $page = is_array($metadata) && is_string($metadata['url'] ?? null) ? $metadata['url'] : null;
+        $url = collect([$page, $remote])->first(fn ($value) => is_string($value) && str_starts_with($value, 'https://'));
+
+        return [
+            'domain' => (string) parse_url($remote, PHP_URL_HOST),
+            'url' => $url,
         ];
     }
 

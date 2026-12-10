@@ -8,6 +8,7 @@ use App\Rules\NotRegistrationBlocked;
 use App\Rules\ValidUsername;
 use App\Services\EmailService;
 use App\Services\EmailVerificationService;
+use App\Services\PendingLoginService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -59,6 +60,10 @@ class AdminInviteController extends Controller
         ]);
 
         $user = $this->registerWithInvite($request, $invite);
+
+        if (EmailVerificationService::required($user)) {
+            return $this->verifyFirst($request, $user);
+        }
 
         Auth::login($user);
         $request->session()->regenerate();
@@ -164,7 +169,11 @@ class AdminInviteController extends Controller
         abort_if($invite->expires_at && $invite->expires_at->lt(now()), 400, 'Invite expired');
         abort_if($invite->max_uses && $invite->uses >= $invite->max_uses, 400, 'Maximum invites reached.');
 
-        $this->registerWithInvite($request, $invite);
+        $user = $this->registerWithInvite($request, $invite);
+
+        if (EmailVerificationService::required($user)) {
+            return $this->verifyFirst($request, $user);
+        }
 
         if (Auth::attempt([
             'email' => $request->input('email'),
@@ -220,6 +229,7 @@ class AdminInviteController extends Controller
             'email' => $request->input('email'),
             'password' => Hash::make($request->input('password')),
             'app_register_ip' => $request->ip(),
+            'register_source' => $invite->skip_email_verification ? AdminInvite::SOURCE : AdminInvite::SOURCE_VERIFY,
         ])));
 
         Sleep::sleep(5);
@@ -238,6 +248,13 @@ class AdminInviteController extends Controller
         }
 
         return $user;
+    }
+
+    protected function verifyFirst(Request $request, User $user): RedirectResponse
+    {
+        PendingLoginService::start($request, $user, false, PendingLoginService::STEP_VERIFY);
+
+        return redirect()->route('login', ['step' => PendingLoginService::STEP_VERIFY]);
     }
 
     protected function inviteForCode(mixed $code): ?AdminInvite
