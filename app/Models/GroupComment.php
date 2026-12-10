@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int $likes_count
  * @property int $replies_count
  * @property string|null $cw_summary
+ * @property string|null $language
  * @property string|null $media_ids
  * @property string|null $status
  * @property string|null $type

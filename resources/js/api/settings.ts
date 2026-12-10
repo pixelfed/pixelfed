@@ -66,6 +66,7 @@ export function fetchAccountSettings(): Promise<AccountSettings> {
 export function updateAccountSettings(input: {
   pronouns?: string[]
   language?: string
+  post_language?: string | null
   profile_layout?: ProfileLayout
   profile_display?: Partial<ProfileDisplay>
 }): Promise<AccountSettings> {

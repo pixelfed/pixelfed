@@ -15,6 +15,7 @@ use App\Services\FollowerService;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\MediaStorageService;
+use App\Services\PostLanguageService;
 use App\Services\UserFilterService;
 use App\Services\UserRoleService;
 use App\Services\UserStorageService;
@@ -129,6 +130,7 @@ class DirectMessageController extends Controller
         $message = $this->service->sendMessage($conversation, $profile, [
             'body' => $request->input('message'),
             'type' => $request->input('type'),
+            'language' => PostLanguageService::preferred($user),
         ]);
 
         return response()->json($this->payloads->legacyMessage(

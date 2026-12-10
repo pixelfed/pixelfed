@@ -47,6 +47,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\SettingsController as AdminSettingsV1D
 use App\Http\Controllers\Api\V1Dot2\Admin\SignupRulesController as AdminSignupRulesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\StarterKitsController as AdminStarterKitsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\StoriesController as AdminStoriesV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\TranslationModelsController as AdminTranslationModelsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\UsersController as AdminUsersV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
 use App\Http\Controllers\Api\V1Dot2\CountsController;
@@ -92,6 +93,7 @@ use App\Http\Controllers\Api\V1Dot2\StatusesController;
 use App\Http\Controllers\Api\V1Dot2\StatusLikesController;
 use App\Http\Controllers\Api\V1Dot2\StatusQuotesController;
 use App\Http\Controllers\Api\V1Dot2\StatusSharesController;
+use App\Http\Controllers\Api\V1Dot2\TranslationController;
 use App\Http\Controllers\Api\V1Dot2\TrendingController as TrendingV1Dot2Controller;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\AppRegisterController;
@@ -472,6 +474,12 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('search', [SearchV1Dot2Controller::class, 'index'])->middleware($middleware);
         Route::get('emoji/preferences', [EmojiPreferencesController::class, 'show'])->middleware($middleware);
         Route::patch('emoji/preferences', [EmojiPreferencesController::class, 'update'])->middleware($middleware)->middleware('throttle:60,1');
+        Route::prefix('translation')->middleware($middleware)->group(function () {
+            Route::get('/', [TranslationController::class, 'show']);
+            Route::put('/', [TranslationController::class, 'update'])->middleware('throttle:60,1');
+            Route::get('catalog', [TranslationController::class, 'catalog'])->middleware('throttle:60,1');
+            Route::get('files/{hash}', [TranslationController::class, 'file'])->where('hash', '[a-f0-9]{64}')->middleware('throttle:240,1');
+        });
 
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('accounts/popular', [ApiV1Controller::class, 'discoverAccountsPopularV2'])->middleware($middleware);
@@ -717,6 +725,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('settings', [AdminSettingsV1Dot2Controller::class, 'index']);
             Route::put('settings', [AdminSettingsV1Dot2Controller::class, 'update'])->middleware('throttle:30,1');
             Route::post('settings/test-email', [AdminSettingsV1Dot2Controller::class, 'testEmail'])->middleware('throttle:5,1');
+            Route::get('settings/translation', [AdminTranslationModelsV1Dot2Controller::class, 'show']);
+            Route::delete('settings/translation', [AdminTranslationModelsV1Dot2Controller::class, 'destroy'])->middleware('throttle:10,1');
             Route::get('landing/creators', [AdminLandingV1Dot2Controller::class, 'creators']);
             Route::get('landing/qualifying', [AdminLandingV1Dot2Controller::class, 'qualifying']);
             Route::post('landing/preview', [AdminLandingV1Dot2Controller::class, 'preview'])->middleware('throttle:120,1');

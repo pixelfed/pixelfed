@@ -71,6 +71,7 @@ use App\Services\NewsroomService;
 use App\Services\NotificationService;
 use App\Services\OauthAppService;
 use App\Services\PlaceService;
+use App\Services\PostLanguageService;
 use App\Services\PublicTimelineService;
 use App\Services\QuotePostService;
 use App\Services\QuoteService;
@@ -250,7 +251,7 @@ class ApiV1Controller extends Controller
         $res['source'] = [
             'privacy' => $res['locked'] ? 'private' : 'public',
             'sensitive' => false,
-            'language' => $user->language ?? 'en',
+            'language' => PostLanguageService::defaultFor($user),
             'note' => strip_tags($res['note']),
             'fields' => [],
         ];
@@ -392,6 +393,9 @@ class ApiV1Controller extends Controller
                 $user->language = $lang;
                 $changes = true;
                 $other['language'] = $lang;
+            } elseif ($code = PostLanguageService::normalize($lang)) {
+                $composeSettings[PostLanguageService::SETTING] = $code;
+                $changes = true;
             }
         }
 
@@ -4124,6 +4128,7 @@ class ApiV1Controller extends Controller
             'collection_ids.*' => 'integer|min:1',
             'comments_disabled' => 'sometimes|boolean',
             'quote_approval_policy' => 'sometimes|nullable|string|in:public,followers,nobody',
+            'language' => PostLanguageService::INPUT_RULE,
             '_pe' => 'sometimes',
         ]);
 
@@ -4163,7 +4168,7 @@ class ApiV1Controller extends Controller
     protected function decorateNewStatus(array $res): array
     {
         $res['favourited'] = false;
-        $res['language'] = 'en';
+        $res['language'] ??= null;
         $res['bookmarked'] = false;
         $res['card'] = null;
 
@@ -4187,6 +4192,7 @@ class ApiV1Controller extends Controller
             'collection_ids.*' => 'integer|min:1',
             'comments_disabled' => 'sometimes|boolean',
             'quote_approval_policy' => 'sometimes|nullable|string|in:public,followers,nobody',
+            'language' => PostLanguageService::INPUT_RULE,
             '_pe' => 'sometimes',
         ]);
 
@@ -4257,6 +4263,7 @@ class ApiV1Controller extends Controller
         abort_if(UserRoleService::denies($user, 'can-post-links') && MemberRoleService::hasLinks($content), 422, MemberRoleService::LINKS_MESSAGE);
         $cw = $user->profile->cw == true ? true : $request->boolean('sensitive', false);
         $spoilerText = $cw && $request->filled('spoiler_text') ? $request->input('spoiler_text') : null;
+        $language = PostLanguageService::forInput($request->input('language'), $user);
 
         $status = null;
         $parent = null;
@@ -4296,6 +4303,7 @@ class ApiV1Controller extends Controller
             $status->in_reply_to_id = $parent->id;
             $status->in_reply_to_profile_id = $parent->profile_id;
             $status->quote_policy = $quotePolicy;
+            $status->language = $language;
             $status->save();
             StatusService::del($parent->id);
             Cache::forget('status:replies:all:'.$parent->id);
@@ -4325,6 +4333,7 @@ class ApiV1Controller extends Controller
                 $status->cw_summary = $spoilerText;
                 $status->scope = 'draft';
                 $status->visibility = 'draft';
+                $status->language = $language;
                 if ($request->has('place_id')) {
                     $status->place_id = $request->input('place_id');
                     PlaceService::clearStatusesByPlaceId($request->input('place_id'));
@@ -4376,6 +4385,7 @@ class ApiV1Controller extends Controller
             $status->type = 'text';
             $status->quote_policy = $quotePolicy;
             $status->comments_disabled = $request->boolean('comments_disabled');
+            $status->language = $language;
             $status->save();
         }
 

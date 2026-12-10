@@ -13,6 +13,7 @@ import PostLink from '@/components/PostLink.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
 import RichText from '@/components/RichText.vue'
+import TranslateLine from '@/components/TranslateLine.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { provideCommentThreads } from '@/composables/useCommentThreads'
 import { useComposeModal } from '@/composables/useCompose'
@@ -22,6 +23,7 @@ import { useSession } from '@/composables/useSession'
 import { useStatus } from '@/composables/useStatus'
 import { useFavourite, useShareToggle } from '@/composables/useStatusActions'
 import { useToast } from '@/composables/useToast'
+import { useStatusTranslation } from '@/composables/useTranslation'
 import { loginHereUrl, requireSignIn } from '@/lib/auth'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
@@ -45,6 +47,7 @@ const toggleShare = useShareToggle()
 const composer = useComposeModal()
 const reactions = useReactionsModal()
 const threads = provideCommentThreads()
+const tr = useStatusTranslation(() => props.status)
 const commentsOff = computed(() => !!props.status.comments_disabled)
 const shareable = computed(() => (props.status.visibility ?? 'public') === 'public')
 const quotable = computed(
@@ -158,13 +161,14 @@ async function copyLink() {
     <div class="mt-3 flex flex-col gap-1.5">
       <ContentWarning :status="status">
         <RichText
-          :html="status.content"
-          :text="status.content_text"
+          :html="tr.html.value ?? status.content"
+          :text="tr.text.value ?? status.content_text"
           :mentions="status.mentions"
           :tags="status.tags"
           :emojis="status.emojis"
           class="text-body-lg"
         />
+        <TranslateLine :t="tr" />
         <CommentMedia :status="status" :height="300" />
         <QuoteCard v-if="status.quote" :quote="status.quote" variant="big" class="mt-1.5" />
       </ContentWarning>

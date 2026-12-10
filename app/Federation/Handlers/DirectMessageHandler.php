@@ -17,6 +17,7 @@ use App\Services\FollowersSyncService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\Media\FocalPoint;
 use App\Services\Media\RemoteVideoPoster;
+use App\Services\PostLanguageService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -135,6 +136,7 @@ class DirectMessageHandler
                 'in_reply_to_id' => $this->parentId($conversation, $object['inReplyTo'] ?? null),
                 'is_sensitive' => (bool) ($object['sensitive'] ?? false),
                 'ap_type' => $type,
+                'language' => PostLanguageService::fromObject($object),
             ]);
         } catch (Throwable $e) {
             // Most likely the same delivery processed twice at once
@@ -174,6 +176,7 @@ class DirectMessageHandler
 
             if ($body !== $message->body) {
                 $message->body = $body;
+                $message->language = PostLanguageService::fromObject($object) ?? $message->language;
                 $message->edited_at = now();
                 $message->save();
             }

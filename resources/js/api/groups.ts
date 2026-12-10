@@ -232,6 +232,9 @@ export function createGroupPost(id: string, input: GroupPostInput): Promise<Grou
     body.set('klipy', JSON.stringify(input.gif))
     body.append('alt[]', input.alt[0] ?? '')
   }
+  if (input.language) {
+    body.set('language', input.language)
+  }
   return postJson<GroupPost>(`${BASE}/${id}/posts`, body)
 }
 
@@ -316,6 +319,9 @@ export function createGroupComment(id: string, postId: string, input: GroupComme
     if (input.alt) {
       body.set('alt', input.alt)
     }
+  }
+  if (input.language) {
+    body.set('language', input.language)
   }
   return postJson<GroupComment>(`${BASE}/${id}/posts/${postId}/comments`, body)
 }

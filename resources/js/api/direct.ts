@@ -7,6 +7,7 @@ export interface MessageInput {
   message?: string
   media_ids?: string[]
   link_preview?: boolean
+  language?: string
 }
 
 export function fetchConversations(cursor: string | null): Promise<ConversationPage> {

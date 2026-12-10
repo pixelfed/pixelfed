@@ -2,6 +2,9 @@
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import RichText from '@/components/RichText.vue'
+import TranslateLine from '@/components/TranslateLine.vue'
+import { useSession } from '@/composables/useSession'
+import { useTranslatable } from '@/composables/useTranslation'
 import type { Account } from '@/types/pixelfed'
 
 const props = withDefaults(
@@ -22,20 +25,30 @@ const hasBio = computed(() => !!(props.account.note?.trim() || props.account.not
 const website = computed(() => props.account.website?.trim() || '')
 const location = computed(() => props.account.location?.trim() || '')
 const visible = computed(() => hasBio.value || !!website.value || !!location.value)
+
+const { user } = useSession()
+const tr = useTranslatable(() => ({
+  kind: 'bio',
+  id: props.account.id,
+  html: props.account.note,
+  text: props.account.note_text,
+  mine: user.value?.id === props.account.id,
+}))
 </script>
 
 <template>
   <div v-if="visible" class="flex min-w-0 flex-col gap-2" :class="center ? 'items-center text-center' : ''">
     <RichText
       v-if="hasBio"
-      :html="account.note"
-      :text="account.note_text"
+      :html="tr.html.value ?? account.note"
+      :text="tr.text.value ?? account.note_text"
       :emojis="account.emojis"
       :max-lines="lines"
       less-label="less"
       class="max-w-[60ch] text-ink-soft"
       :class="small ? 'text-[14px] leading-[1.45]' : 'text-[15px] leading-[1.45]'"
     />
+    <TranslateLine v-if="hasBio" :t="tr" :class="center ? 'justify-center' : ''" />
     <div
       v-if="website || location"
       class="flex flex-wrap gap-x-4 gap-y-1.5"

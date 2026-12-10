@@ -13,6 +13,7 @@ import {
   type MessageInput,
 } from '@/api/direct'
 import { keys } from '@/api/keys'
+import { useQuietLanguage } from '@/composables/usePostLanguage'
 import { refreshCounts } from '@/composables/useUnreadCounts'
 import { getErrorStatus } from '@/lib/http'
 import type { Conversation, ConversationPage, DirectMessage, MessagePage } from '@/types/direct'
@@ -88,9 +89,11 @@ function patchConversation(
 
 export function useSendMessage(id: MaybeRefOrGetter<string | undefined>) {
   const queryClient = useQueryClient()
+  const quietLanguage = useQuietLanguage()
 
   return useMutation({
-    mutationFn: (input: MessageInput) => sendMessage(toValue(id) ?? '', input),
+    mutationFn: async (input: MessageInput) =>
+      sendMessage(toValue(id) ?? '', { ...input, language: input.language ?? (await quietLanguage(input.message)) }),
     onSuccess: (message: DirectMessage) => {
       const key = message.conversation_id
       queryClient.setQueryData<MessageData>(keys.messages(key), (old) => {

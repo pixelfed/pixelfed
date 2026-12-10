@@ -10,7 +10,10 @@ import GroupLikesModal from '@/components/groups/GroupLikesModal.vue'
 import GroupPostMedia from '@/components/groups/GroupPostMedia.vue'
 import GroupPostMenu from '@/components/groups/GroupPostMenu.vue'
 import RichText from '@/components/RichText.vue'
+import TranslateLine from '@/components/TranslateLine.vue'
 import { useGroupPostLike } from '@/composables/useGroups'
+import { useSession } from '@/composables/useSession'
+import { useTranslatable } from '@/composables/useTranslation'
 import { requireSignIn } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
 import type { GroupMediaLayout, GroupPost } from '@/types/groups'
@@ -50,6 +53,15 @@ const topic = computed(() => props.post.content_text.match(/(?:^|\s)#([\p{L}\p{N
 const authorName = computed(() => (props.post.remote ? props.post.account.username : props.post.account.acct))
 const linkLabel = computed(() => props.post.link?.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '') ?? '')
 const tagRoute = (name: string) => groupTopicRoute(props.post.group_id, name)
+const { user } = useSession()
+const tr = useTranslatable(() => ({
+  kind: 'group',
+  id: props.post.id,
+  html: props.post.content_html,
+  text: props.post.content_text,
+  language: props.post.language,
+  mine: user.value?.id === props.post.account.id,
+}))
 
 function toggleLike() {
   if (requireSignIn()) {
@@ -173,8 +185,8 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
 
     <RichText
       v-if="post.content_text || post.content_html"
-      :html="post.content_html"
-      :text="post.content_text"
+      :html="tr.html.value ?? post.content_html"
+      :text="tr.text.value ?? post.content_text"
       :emojis="post.emojis"
       :tag-route="tagRoute"
       :max-lines="detail ? 0 : 8"
@@ -183,6 +195,7 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
       class="text-[15px] leading-[1.45]"
       data-group-post-body
     />
+    <TranslateLine v-if="post.content_text || post.content_html" :t="tr" class="-mt-1.5" />
 
     <div
       v-if="post.media_attachments.length && post.sensitive && !revealed"

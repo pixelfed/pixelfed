@@ -10,6 +10,7 @@ use App\Services\Groups\GroupMentionService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
 use App\Services\MediaService;
+use App\Services\PostLanguageService;
 use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Util\Lexer\Autolink;
@@ -115,6 +116,7 @@ class CreateNote extends Fractal\TransformerAbstract
                 'type' => 'Note',
                 'summary' => $status->is_nsfw ? $status->cw_summary : null,
                 'content' => $content,
+                ...PostLanguageService::contentMap($status->language, $content),
                 'inReplyTo' => $status->inReplyToUri(),
                 'published' => $status->created_at->toAtomString(),
                 'url' => $status->url(),

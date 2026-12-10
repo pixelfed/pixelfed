@@ -7,6 +7,7 @@ use App\Models\DmMessage;
 use App\Models\Media;
 use App\Models\Profile;
 use App\Services\DirectMessagePayloadService;
+use App\Services\PostLanguageService;
 use Illuminate\Support\Collection;
 
 class DirectMessageActivityBuilder
@@ -60,12 +61,14 @@ class DirectMessageActivityBuilder
     {
         $recipients = $others->filter(fn (Profile $profile) => $profile->status === null)->values();
         $uri = $message->objectUri();
+        $content = DirectMessagePayloadService::renderHtml($message->body);
 
         return [
             'id' => $uri,
             'type' => 'Note',
             'summary' => null,
-            'content' => DirectMessagePayloadService::renderHtml($message->body),
+            'content' => $content,
+            ...PostLanguageService::contentMap($message->language, $content),
             'inReplyTo' => $this->inReplyTo($message),
             'published' => $message->created_at->toAtomString(),
             'url' => $uri,
@@ -135,6 +138,7 @@ class DirectMessageActivityBuilder
             'attributedTo' => $sender->permalink(),
             'to' => [$recipient->permalink()],
             'content' => implode("\n", $html),
+            ...PostLanguageService::contentMap($message->language, implode("\n", $html)),
             'mediaType' => 'text/html',
             'source' => [
                 'content' => implode("\n\n", $markdown),

@@ -12,6 +12,7 @@ use App\Services\MediaService;
 use App\Services\MediaStorageService;
 use App\Services\NetworkTimelineService;
 use App\Services\PlaceService;
+use App\Services\PostLanguageService;
 use App\Services\PublicTimelineService;
 use App\Services\StatusService;
 use Purify;
@@ -102,6 +103,9 @@ class UpdateStatusService
         }
         if (array_key_exists('spoiler_text', $attributes)) {
             $status->cw_summary = filled($attributes['spoiler_text']) ? Purify::clean($attributes['spoiler_text']) : null;
+        }
+        if (array_key_exists('language', $attributes)) {
+            $status->language = PostLanguageService::normalize($attributes['language']) ?? $status->language;
         }
         $oldPlaceId = null;
         if (array_key_exists('location', $attributes)) {

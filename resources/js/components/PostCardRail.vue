@@ -12,10 +12,12 @@ import QuoteCard from '@/components/QuoteCard.vue'
 import RichText from '@/components/RichText.vue'
 import SharedBy from '@/components/SharedBy.vue'
 import StoryAvatar from '@/components/StoryAvatar.vue'
+import TranslateLine from '@/components/TranslateLine.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { useInlineCamera } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { usePostModal } from '@/composables/usePostModal'
+import { useStatusTranslation } from '@/composables/useTranslation'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
 import { placeRoute } from '@/utils/statuses'
@@ -44,6 +46,7 @@ const placeLink = computed(() => placeRoute(post.value.place))
 const replies = computed(() => post.value.reply_count ?? 0)
 const textOnly = computed(() => !post.value.media_attachments?.length)
 const { photo, camera } = useInlineCamera(post)
+const tr = useStatusTranslation(() => post.value)
 </script>
 
 <template>
@@ -78,8 +81,8 @@ const { photo, camera } = useInlineCamera(post)
     <div v-if="textOnly" class="flex flex-col gap-2 pb-1">
       <ContentWarning :status="post">
         <RichText
-          :html="post.content"
-          :text="post.content_text"
+          :html="tr.html.value ?? post.content"
+          :text="tr.text.value ?? post.content_text"
           :mentions="post.mentions"
           :tags="post.tags"
           :emojis="post.emojis"
@@ -87,6 +90,7 @@ const { photo, camera } = useInlineCamera(post)
           less-label="less"
           class="text-body-lg"
         />
+        <TranslateLine :t="tr" class="mt-1.5" />
         <QuoteCard v-if="post.quote" :quote="post.quote" :variant="compact ? 'compact' : 'big'" class="mt-3" />
       </ContentWarning>
     </div>
@@ -104,8 +108,8 @@ const { photo, camera } = useInlineCamera(post)
 
     <RichText
       v-if="!textOnly && (post.content || post.content_text)"
-      :html="post.content"
-      :text="post.content_text"
+      :html="tr.html.value ?? post.content"
+      :text="tr.text.value ?? post.content_text"
       :mentions="post.mentions"
       :tags="post.tags"
       :emojis="post.emojis"
@@ -117,6 +121,7 @@ const { photo, camera } = useInlineCamera(post)
         <RouterLink :to="profile" class="font-semibold">{{ post.account.acct }}</RouterLink>
       </template>
     </RichText>
+    <TranslateLine v-if="!textOnly && (post.content || post.content_text)" :t="tr" class="mt-1" />
 
     <QuoteCard v-if="!textOnly && post.quote" :quote="post.quote" variant="compact" class="mt-2.5" />
 

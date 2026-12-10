@@ -34,7 +34,7 @@ class GroupPostTransformer extends Fractal\TransformerAbstract
                 'name' => 'web',
                 'website' => null,
             ],
-            'language' => null,
+            'language' => $status->language,
             'pf_type' => $status->type,
             'reply_count' => (int) $status->reply_count ?? 0,
             'comments_disabled' => (bool) $status->comments_disabled,

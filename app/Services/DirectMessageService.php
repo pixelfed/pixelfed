@@ -306,7 +306,7 @@ class DirectMessageService
     /**
      * Send a message from a local profile.
      *
-     * @param  array{body?: ?string, type?: ?string, media?: ?Collection, in_reply_to_id?: ?int, is_sensitive?: bool}  $data
+     * @param  array{body?: ?string, type?: ?string, media?: ?Collection, in_reply_to_id?: ?int, is_sensitive?: bool, meta?: ?array, language?: ?string}  $data
      */
     public function sendMessage(DmConversation $conversation, Profile $sender, array $data): DmMessage
     {
@@ -354,6 +354,7 @@ class DirectMessageService
             'in_reply_to_id' => $data['in_reply_to_id'] ?? null,
             'is_sensitive' => (bool) ($data['is_sensitive'] ?? false),
             'meta' => $data['meta'] ?? null,
+            'language' => $body === '' ? null : ($data['language'] ?? null),
         ]);
 
         $this->federateCreate($message, $conversation, $sender, $others);
@@ -400,6 +401,7 @@ class DirectMessageService
      *     in_reply_to_id?: ?int,
      *     status_id?: ?int,
      *     is_sensitive?: bool,
+     *     language?: ?string,
      *     notify?: bool,
      *     notification_action?: string,
      * }  $data
@@ -421,6 +423,7 @@ class DirectMessageService
             $message->meta = $meta;
             $message->entities = $data['entities'] ?? null;
             $message->is_sensitive = (bool) ($data['is_sensitive'] ?? false);
+            $message->language = $data['language'] ?? null;
             $message->in_reply_to_id = $data['in_reply_to_id'] ?? null;
             $message->status_id = $data['status_id'] ?? null;
             $message->ap_object_uri = ($data['ap_object_uri'] ?? null) ?: DmMessage::localObjectUri($message->id);

@@ -42,6 +42,7 @@ export interface DirectMessage {
   media: MediaAttachment[]
   meta?: Record<string, unknown> | null
   sensitive: boolean
+  language?: string | null
   in_reply_to_id: string | null
   edited_at: string | null
   created_at: string

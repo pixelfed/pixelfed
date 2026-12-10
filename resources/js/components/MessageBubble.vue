@@ -7,6 +7,8 @@ import LinkCard from '@/components/linkcards/LinkCard.vue'
 import LinkCardRow from '@/components/linkcards/LinkCardRow.vue'
 import MessageMenu from '@/components/MessageMenu.vue'
 import MessageText from '@/components/MessageText.vue'
+import TranslateLine from '@/components/TranslateLine.vue'
+import { useTranslatable } from '@/composables/useTranslation'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DirectMessage } from '@/types/direct'
 import type { Account } from '@/types/pixelfed'
@@ -35,6 +37,13 @@ const story = computed(() => storyContext(props.message))
 const storyGone = ref(false)
 const storyLive = computed(() => !!story.value && !story.value.expired && !storyGone.value)
 const text = computed(() => messageText(props.message))
+const tr = useTranslatable(() => ({
+  kind: 'message',
+  id: props.message.id,
+  text: text.value,
+  language: props.message.language,
+  mine: props.message.is_author,
+}))
 const cards = computed(() => (story.value ? [] : (props.message.cards ?? [])))
 const alone = computed(
   () =>
@@ -252,8 +261,9 @@ onBeforeUnmount(() => {
           class="rounded-[20px] px-3.5 py-2.5 text-[15px] leading-[1.4] text-pretty wrap-anywhere whitespace-pre-line"
           :class="message.is_author ? 'bg-ink text-bg' : surface === 'bg' ? 'bg-bg' : 'bg-tile'"
         >
-          <MessageText :text="text" :emojis="message.emojis" />
+          <MessageText :text="tr.text.value ?? text" :emojis="message.emojis" />
         </p>
+        <TranslateLine v-if="text && !message.is_author" :t="tr" size="sm" class="px-1.5" />
         <LinkCardRow v-for="card in cards" :key="card.url" :card="card" :surface="surface" />
       </template>
     </div>

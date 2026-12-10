@@ -73,6 +73,7 @@ export interface Status {
   id: string
   content: string
   content_text?: string
+  language?: string | null
   emojis?: CustomEmoji[]
   created_at: string
   favourited: boolean

@@ -8,6 +8,7 @@ import CommentMenu from '@/components/CommentMenu.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
 import PostLink from '@/components/PostLink.vue'
 import RichText from '@/components/RichText.vue'
+import TranslateLine from '@/components/TranslateLine.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { useCommentFocus } from '@/composables/useCommentFocus'
 import { useCommentThreads } from '@/composables/useCommentThreads'
@@ -16,6 +17,7 @@ import { usePostModal } from '@/composables/usePostModal'
 import { useReactionsModal } from '@/composables/useReactions'
 import { useComments } from '@/composables/useStatus'
 import { useFavourite } from '@/composables/useStatusActions'
+import { useStatusTranslation } from '@/composables/useTranslation'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
 import { contentWarning } from '@/utils/statuses'
@@ -58,6 +60,7 @@ const remaining = computed(() => Math.max(0, total.value - loaded.value))
 const loading = computed(() => open.value && (replies.query.isPending.value || replies.query.isFetchingNextPage.value))
 const failed = computed(() => open.value && replies.query.isError.value)
 const profile = computed(() => ({ name: 'profile', params: { username: props.comment.account.acct } }))
+const tr = useStatusTranslation(() => props.comment, 'comment')
 const nested = computed(() => props.depth > 0)
 const shown = ref(false)
 const hidden = computed(() => !!contentWarning(props.comment) && !shown.value)
@@ -153,8 +156,8 @@ function jumpToParent(event: MouseEvent) {
         </p>
         <ContentWarning v-model:shown="shown" :status="comment">
           <RichText
-            :html="comment.content"
-            :text="comment.content_text"
+            :html="tr.html.value ?? comment.content"
+            :text="tr.text.value ?? comment.content_text"
             :mentions="comment.mentions"
             :tags="comment.tags"
             :emojis="comment.emojis"
@@ -166,6 +169,7 @@ function jumpToParent(event: MouseEvent) {
               <RouterLink :to="profile" class="font-semibold">{{ comment.account.acct }}</RouterLink>
             </template>
           </RichText>
+          <TranslateLine :t="tr" size="sm" class="mt-0.5" />
           <CommentMedia :status="comment" :height="nested ? 140 : 180" :bleed="canInteract ? (nested ? 42 : 44) : 0" />
         </ContentWarning>
 

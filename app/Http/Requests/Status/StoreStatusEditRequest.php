@@ -4,6 +4,7 @@ namespace App\Http\Requests\Status;
 
 use App\Models\Media;
 use App\Models\Status;
+use App\Services\PostLanguageService;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -48,6 +49,7 @@ class StoreStatusEditRequest extends FormRequest
             'status' => 'sometimes|max:'.config_cache('pixelfed.max_caption_length'),
             'spoiler_text' => 'nullable|string|max:140',
             'sensitive' => 'sometimes|boolean',
+            'language' => PostLanguageService::INPUT_RULE,
             'media_ids' => [
                 'nullable',
                 'required_without:status',

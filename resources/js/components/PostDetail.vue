@@ -14,11 +14,13 @@ import PostMenu from '@/components/PostMenu.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
 import RichText from '@/components/RichText.vue'
 import StoryAvatar from '@/components/StoryAvatar.vue'
+import TranslateLine from '@/components/TranslateLine.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { useInlineCamera } from '@/composables/useCameraView'
 import { provideCommentThreads } from '@/composables/useCommentThreads'
 import { useReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
+import { useStatusTranslation } from '@/composables/useTranslation'
 import { loginHereUrl } from '@/lib/auth'
 import type { Status } from '@/types/pixelfed'
 import { timeAgo } from '@/utils/format'
@@ -54,6 +56,7 @@ const place = computed(() =>
 const placeLink = computed(() => placeRoute(props.status.place))
 const isSelf = computed(() => user.value?.id === props.status.account.id)
 const { photo, camera } = useInlineCamera(() => props.status)
+const tr = useStatusTranslation(() => props.status)
 
 defineExpose({ focusComposer })
 </script>
@@ -112,8 +115,8 @@ defineExpose({ focusComposer })
           </RouterLink>
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <RichText
-              :html="status.content"
-              :text="status.content_text"
+              :html="tr.html.value ?? status.content"
+              :text="tr.text.value ?? status.content_text"
               :mentions="status.mentions"
               :tags="status.tags"
               :emojis="status.emojis"
@@ -123,6 +126,7 @@ defineExpose({ focusComposer })
                 <RouterLink :to="profile" class="font-semibold">{{ status.account.acct }}</RouterLink>
               </template>
             </RichText>
+            <TranslateLine :t="tr" size="sm" />
             <QuoteCard v-if="status.quote" :quote="status.quote" variant="compact" class="my-1.5" />
             <time :datetime="status.created_at" class="text-caption text-mute">
               {{ timeAgo(status.created_at, 'short') }}

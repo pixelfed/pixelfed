@@ -14,6 +14,7 @@ use App\Services\Groups\GroupDialectService;
 use App\Services\Groups\GroupGifService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\Klipy\KlipyMedia;
+use App\Services\PostLanguageService;
 use Illuminate\Support\Str;
 
 class GroupActivityBuilder
@@ -155,6 +156,7 @@ class GroupActivityBuilder
             'audience' => self::groupUrl($group),
             'name' => $post->title ?: self::title($text, $images),
             'content' => $html,
+            ...PostLanguageService::contentMap($post->language, $html),
             'mediaType' => 'text/html',
             'source' => [
                 'content' => $text,
@@ -246,6 +248,7 @@ class GroupActivityBuilder
             'audience' => self::groupUrl($group),
             'inReplyTo' => $parentUrl,
             'content' => $html,
+            ...PostLanguageService::contentMap($comment->language, $html),
             'mediaType' => 'text/html',
             'source' => [
                 'content' => $text,

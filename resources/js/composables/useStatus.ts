@@ -9,6 +9,7 @@ import {
   type CommentSort,
   type ReplyInput,
 } from '@/api/statuses'
+import { useQuietLanguage } from '@/composables/usePostLanguage'
 import { patchStatus } from '@/composables/useStatusActions'
 import type { Paginated } from '@/lib/pagination'
 import type { Status } from '@/types/pixelfed'
@@ -77,9 +78,11 @@ export function useComments(
 
 export function useReply(postId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient()
+  const quietLanguage = useQuietLanguage()
 
   return useMutation({
-    mutationFn: ({ parentId, input }: { parentId: string; input: ReplyInput }) => postReply(parentId, input),
+    mutationFn: async ({ parentId, input }: { parentId: string; input: ReplyInput }) =>
+      postReply(parentId, { ...input, language: input.language ?? (await quietLanguage(input.status)) }),
     onSuccess: (reply, { parentId }) => {
       const topLevel = parentId === toValue(postId)
 

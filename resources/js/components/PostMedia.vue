@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import AltTextPanel from '@/components/AltTextPanel.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -347,13 +348,13 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             </button>
           </div>
         </template>
-        <p
+        <AltTextPanel
           v-if="altText(item) && altOpen === item.id"
           :id="`alt-${status.id}-${item.id}`"
-          class="absolute inset-x-2.5 bottom-11 max-h-[calc(100%-4rem)] overflow-y-auto rounded-xl bg-black/80 px-3 py-2.5 text-small text-pretty text-white"
-        >
-          {{ altText(item) }}
-        </p>
+          :status="status"
+          :media-id="item.id"
+          :text="altText(item)"
+        />
       </div>
     </div>
 

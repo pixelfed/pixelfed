@@ -55,6 +55,7 @@ import {
 } from '@/api/groups'
 import { keys } from '@/api/keys'
 import type { CommentFocusTarget } from '@/composables/useCommentFocus'
+import { useQuietLanguage } from '@/composables/usePostLanguage'
 import { useToast } from '@/composables/useToast'
 import type {
   Group,
@@ -706,9 +707,14 @@ export function useGroupMembership() {
 
 export function useCreateGroupPost(groupId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient()
+  const quietLanguage = useQuietLanguage()
 
   return useMutation({
-    mutationFn: (input: GroupPostInput) => createGroupPost(toValue(groupId), input),
+    mutationFn: async (input: GroupPostInput) =>
+      createGroupPost(toValue(groupId), {
+        ...input,
+        language: input.language ?? (await quietLanguage([input.title, input.content].filter(Boolean).join('\n'))),
+      }),
     onSuccess: (post) => {
       queryClient.setQueryData<Pages<GroupPost>>(keys.groupPosts(post.group_id), (data) => prepend(data, post))
       if (post.type === 'photo') {
@@ -814,9 +820,14 @@ export function useGroupPostLike() {
 
 export function useCreateGroupComment(groupId: MaybeRefOrGetter<string>, postId: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient()
+  const quietLanguage = useQuietLanguage()
 
   return useMutation({
-    mutationFn: (input: GroupCommentInput) => createGroupComment(toValue(groupId), toValue(postId), input),
+    mutationFn: async (input: GroupCommentInput) =>
+      createGroupComment(toValue(groupId), toValue(postId), {
+        ...input,
+        language: input.language ?? (await quietLanguage(input.content)),
+      }),
     onSuccess: (comment) => {
       const gid = toValue(groupId)
       const parent = comment.in_reply_to_id

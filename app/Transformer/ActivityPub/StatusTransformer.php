@@ -7,6 +7,7 @@ use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
 use App\Services\MediaService;
+use App\Services\PostLanguageService;
 use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
 use League\Fractal;
@@ -38,6 +39,7 @@ class StatusTransformer extends Fractal\TransformerAbstract
             'type' => 'Note',
             'summary' => null,
             'content' => $content,
+            ...PostLanguageService::contentMap($status->language, $content),
             'inReplyTo' => $inReplyTo,
             'published' => $status->created_at->toAtomString(),
             'url' => $status->url(),

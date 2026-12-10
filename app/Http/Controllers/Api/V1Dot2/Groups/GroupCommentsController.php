@@ -19,6 +19,7 @@ use App\Services\Groups\GroupRichTextService;
 use App\Services\GroupService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\Klipy\KlipyService;
+use App\Services\PostLanguageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -85,6 +86,7 @@ class GroupCommentsController extends GroupsApiController
             'media' => 'sometimes|image|mimes:'.GroupPostsController::MIMES.'|max:'.(int) config_cache('pixelfed.max_photo_size'),
             'alt' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
             'klipy' => 'sometimes|nullable',
+            'language' => PostLanguageService::INPUT_RULE,
         ]);
 
         $content = trim((string) $request->input('content', ''));
@@ -121,6 +123,7 @@ class GroupCommentsController extends GroupsApiController
         $comment->type = $file || $gif ? 'photo' : 'text';
         $comment->is_nsfw = (int) ($request->boolean('sensitive') || $spoiler !== '');
         $comment->cw_summary = $spoiler !== '' ? $spoiler : null;
+        $comment->language = $content === '' ? null : PostLanguageService::forInput($request->input('language'), $user);
         $comment->local = true;
         $comment->save();
 

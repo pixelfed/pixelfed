@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property int $is_nsfw
  * @property int $likes_count
  * @property string|null $cw_summary
+ * @property string|null $language
  * @property string|null $media_ids
  * @property int $comments_disabled
  * @property Carbon|null $edited_at

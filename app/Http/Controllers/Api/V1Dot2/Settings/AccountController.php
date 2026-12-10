@@ -9,6 +9,7 @@ use App\Models\OauthClient;
 use App\Models\Profile;
 use App\Models\User;
 use App\Services\AccountService;
+use App\Services\PostLanguageService;
 use App\Services\ProfileDisplayService;
 use App\Services\PronounService;
 use App\Util\Localization\Localization;
@@ -44,6 +45,7 @@ class AccountController extends BaseSettingsController
             'pronouns' => 'sometimes|array|max:'.self::MAX_PRONOUNS,
             'pronouns.*' => ['string', Rule::in(PronounService::pronouns())],
             'language' => ['sometimes', 'string', Rule::in(Localization::languages())],
+            'post_language' => 'sometimes|nullable|string|max:35',
             'profile_layout' => ['sometimes', 'string', Rule::in(Profile::LAYOUTS)],
             'profile_display' => 'sometimes|array',
             'profile_display.posts' => ['sometimes', 'string', Rule::in(ProfileDisplayService::POSTS)],
@@ -106,6 +108,27 @@ class AccountController extends BaseSettingsController
             }
 
             ProfileDisplayService::save($this->userSettings($user), $pid, $changes);
+        }
+
+        if ($request->has('post_language')) {
+            $code = PostLanguageService::normalize($request->input('post_language'));
+
+            if ($code === null && $request->filled('post_language')) {
+                throw ValidationException::withMessages(['post_language' => 'Pick a language from the list.']);
+            }
+
+            $settings = $this->userSettings($user);
+            $compose = is_array($settings->compose_settings) ? $settings->compose_settings : [];
+
+            if ($code === null) {
+                unset($compose[PostLanguageService::SETTING]);
+            } else {
+                $compose[PostLanguageService::SETTING] = $code;
+            }
+
+            $settings->compose_settings = $compose;
+            $settings->save();
+            Cache::forget('profile:compose:settings:'.$user->id);
         }
 
         if ($request->filled('language') && $user->language !== $request->input('language')) {
@@ -193,6 +216,7 @@ class AccountController extends BaseSettingsController
             'pronoun_options' => PronounService::pronouns(),
             'pronoun_limit' => self::MAX_PRONOUNS,
             'language' => Localization::normalizeLocale($user->language),
+            'post_language' => PostLanguageService::preferred($user),
             'profile_layout' => Profile::headerLayout($user->profile?->profile_layout, true),
             'profile_layouts' => Profile::LAYOUTS,
             'profile_display' => ProfileDisplayService::fromOther($this->userSettings($user)->other),

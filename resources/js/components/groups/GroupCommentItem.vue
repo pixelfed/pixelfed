@@ -12,11 +12,13 @@ import GroupEditedLabel from '@/components/groups/GroupEditedLabel.vue'
 import GroupLikesModal from '@/components/groups/GroupLikesModal.vue'
 import GroupReportModal from '@/components/groups/GroupReportModal.vue'
 import RichText from '@/components/RichText.vue'
+import TranslateLine from '@/components/TranslateLine.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useCommentFocus } from '@/composables/useCommentFocus'
 import { useDeleteGroupComment, useGroupCommentLike, useGroupComments } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useToast } from '@/composables/useToast'
+import { useTranslatable } from '@/composables/useTranslation'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupComment } from '@/types/groups'
 import { commentPhotoWidth } from '@/utils/commentPhoto'
@@ -129,6 +131,14 @@ const rows = computed(() => {
   return out
 })
 const tagRoute = (name: string) => groupTopicRoute(props.groupId, name)
+const tr = useTranslatable(() => ({
+  kind: 'group',
+  id: `comment-${props.comment.id}`,
+  html: props.comment.content_html,
+  text: props.comment.content_text,
+  language: props.comment.language,
+  mine: isOwn.value,
+}))
 
 watch(replying, (value) => {
   if (value && props.comment.reply_count > 0) {
@@ -225,8 +235,8 @@ const metaButton = 'min-h-7 font-bold hover:underline'
                   </p>
                   <RichText
                     v-if="comment.content_text || comment.content_html"
-                    :html="comment.content_html"
-                    :text="comment.content_text"
+                    :html="tr.html.value ?? comment.content_html"
+                    :text="tr.text.value ?? comment.content_text"
                     :emojis="comment.emojis"
                     tag="div"
                     blocks
@@ -235,6 +245,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
                     more-label="See more"
                     class="text-[15px] leading-[1.4] wrap-anywhere"
                   />
+                  <TranslateLine v-if="comment.content_text || comment.content_html" :t="tr" size="sm" class="mt-0.5" />
                 </template>
               </div>
               <GroupCommentPhoto v-if="photo" :status="stripPost" :item="photo" />

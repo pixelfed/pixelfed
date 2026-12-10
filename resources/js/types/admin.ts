@@ -1521,6 +1521,8 @@ export interface SettingsFederation {
   authorized_fetch: boolean
   backfill_replies: boolean
   migration: boolean
+  translation: boolean
+  translation_source: 'server' | 'mozilla'
 }
 
 export interface SettingsModeration {

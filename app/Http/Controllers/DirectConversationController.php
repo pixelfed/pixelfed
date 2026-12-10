@@ -9,6 +9,7 @@ use App\Models\DmMessage;
 use App\Models\Profile;
 use App\Services\DirectMessagePayloadService;
 use App\Services\DirectMessageService;
+use App\Services\PostLanguageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -228,6 +229,7 @@ class DirectConversationController extends Controller
             'in_reply_to_id' => 'sometimes|nullable|integer|min:1',
             'sensitive' => 'sometimes|boolean',
             'type' => 'sometimes|string|in:text,emoji',
+            'language' => PostLanguageService::INPUT_RULE,
         ]);
 
         [$conversation] = $this->resolve($request, $id);
@@ -241,6 +243,7 @@ class DirectConversationController extends Controller
             'in_reply_to_id' => $request->input('in_reply_to_id'),
             'is_sensitive' => $request->boolean('sensitive'),
             'meta' => $meta,
+            'language' => PostLanguageService::forInput($request->input('language'), $user),
         ]);
 
         return $message->load('media');

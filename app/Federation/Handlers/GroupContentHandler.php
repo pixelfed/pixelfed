@@ -23,6 +23,7 @@ use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupRemoteMediaService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\GroupService;
+use App\Services\PostLanguageService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -330,6 +331,7 @@ class GroupContentHandler
         $post->visibility = 'public';
         $post->is_nsfw = (int) $content['sensitive'];
         $post->cw_summary = $content['spoiler'];
+        $post->language = PostLanguageService::fromObject($object);
         $post->comments_disabled = (int) (($object['commentsEnabled'] ?? true) === false);
         $post->metadata = self::encodeMetadata([
             'via' => $via,
@@ -416,6 +418,7 @@ class GroupContentHandler
         $comment->type = $images ? 'photo' : 'text';
         $comment->is_nsfw = (int) $content['sensitive'];
         $comment->cw_summary = $content['spoiler'];
+        $comment->language = PostLanguageService::fromObject($object);
         $comment->local = 0;
         $comment->created_at = $content['published'];
 
@@ -483,6 +486,7 @@ class GroupContentHandler
         $post->rendered = $content['html'];
         $post->is_nsfw = (int) $content['sensitive'];
         $post->cw_summary = $content['spoiler'];
+        $post->language = PostLanguageService::fromObject($object) ?? $post->language;
         $post->comments_disabled = (int) (($object['commentsEnabled'] ?? ! $post->comments_disabled) === false);
         $post->metadata = self::encodeMetadata($metadata);
 
@@ -535,6 +539,7 @@ class GroupContentHandler
         $comment->rendered = $content['html'];
         $comment->is_nsfw = (int) $content['sensitive'];
         $comment->cw_summary = $content['spoiler'];
+        $comment->language = PostLanguageService::fromObject($object) ?? $comment->language;
 
         $media = self::replaceMedia($group, $comment, array_slice($content['images'], 0, 1));
         $comment->type = $media ? 'photo' : 'text';

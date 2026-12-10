@@ -12,6 +12,7 @@ use App\Services\Internal\BeagleService;
 use App\Services\LandingContentService;
 use App\Services\LandingLayoutService;
 use App\Services\Media\CameraDetails;
+use App\Services\Translation\TranslationModelService;
 use App\Util\Site\Config;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -112,6 +113,8 @@ class SettingsController extends AdminApiController
             'federation.authorized_fetch' => 'sometimes|boolean',
             'federation.backfill_replies' => 'sometimes|boolean',
             'federation.migration' => 'sometimes|boolean',
+            'federation.translation' => 'sometimes|boolean',
+            'federation.translation_source' => ['sometimes', 'string', Rule::in(TranslationModelService::SOURCES)],
 
             'moderation' => 'sometimes|array',
             'moderation.max_user_blocks' => 'sometimes|integer|min:0|max:5000',
@@ -168,6 +171,8 @@ class SettingsController extends AdminApiController
                 'authorized_fetch' => ['federation.activitypub.authorized_fetch', 'bool'],
                 'backfill_replies' => ['federation.activitypub.backfill.enabled', 'bool'],
                 'migration' => ['federation.migration', 'bool'],
+                'translation' => ['translation.enabled', 'bool'],
+                'translation_source' => ['translation.source', 'string'],
             ]);
         }
 
@@ -612,6 +617,8 @@ class SettingsController extends AdminApiController
                 'authorized_fetch' => (bool) config_cache('federation.activitypub.authorized_fetch'),
                 'backfill_replies' => (bool) config_cache('federation.activitypub.backfill.enabled'),
                 'migration' => (bool) config_cache('federation.migration'),
+                'translation' => TranslationModelService::enabled(),
+                'translation_source' => TranslationModelService::source(),
             ],
             'moderation' => [
                 'max_user_blocks' => (int) config_cache('instance.user_filters.max_user_blocks'),

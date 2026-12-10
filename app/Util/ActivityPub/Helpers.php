@@ -33,6 +33,7 @@ use App\Services\Media\FocalPoint;
 use App\Services\Media\RemoteVideoPoster;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
+use App\Services\PostLanguageService;
 use App\Services\QuotePostService;
 use App\Services\RemoteCollectionService;
 use App\Services\RemoteStarterKitService;
@@ -1892,6 +1893,7 @@ class Helpers
             'cw_summary' => $cwSummary ? strip_tags($cwSummary) : null,
             'comments_disabled' => $commentsDisabled,
             'quote_policy' => QuotePostService::remotePolicyFlags($activity, $profile),
+            'language' => PostLanguageService::fromObject($activity),
         ];
 
         try {
@@ -2073,6 +2075,7 @@ class Helpers
         $status->visibility = 'draft';
         $status->cw_summary = $cw == true && isset($res['summary']) ?
             Purify::clean(strip_tags($res['summary'])) : null;
+        $status->language = PostLanguageService::fromObject($res);
         $status->save();
 
         $poll = new Poll;

@@ -26,6 +26,7 @@ use App\Services\Groups\GroupsLikeService;
 use App\Services\GroupService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\Klipy\KlipyService;
+use App\Services\PostLanguageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -211,6 +212,7 @@ class GroupPostsController extends GroupsApiController
             'alt' => 'sometimes|array|max:'.self::MAX_MEDIA,
             'alt.*' => 'nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
             'klipy' => 'sometimes|nullable',
+            'language' => PostLanguageService::INPUT_RULE,
         ]);
 
         $content = trim((string) $request->input('content', ''));
@@ -229,6 +231,7 @@ class GroupPostsController extends GroupsApiController
         $post->rendered = GroupRichTextService::rendered($group, $content);
         $post->type = $files || $gif ? 'photo' : 'text';
         $post->visibility = 'public';
+        $post->language = $content === '' && $title === null ? null : PostLanguageService::forInput($request->input('language'), $user);
         $post->save();
 
         $alt = (array) $request->input('alt', []);

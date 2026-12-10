@@ -350,7 +350,7 @@ class DirectMessagePayloadService
             'spoiler_text' => '',
             'visibility' => 'direct',
             'application' => null,
-            'language' => null,
+            'language' => $message->language,
             'mentions' => collect($participants)
                 ->filter(fn ($account) => (string) $account['id'] !== (string) $message->profile_id)
                 ->map(fn ($account) => [

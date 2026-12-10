@@ -34,6 +34,7 @@ export type SettingsPageKey =
   | 'Discover'
   | 'Media'
   | 'Accessibility'
+  | 'Translation'
   | 'Apps and data'
   | 'Applications'
   | 'Developers'
@@ -64,6 +65,7 @@ export interface AccountSettings {
   pronoun_limit: number
   language: string
   languages: LanguageOption[]
+  post_language?: string | null
   profile_layout?: ProfileLayout
   profile_layouts?: ProfileLayout[]
   profile_display?: ProfileDisplay

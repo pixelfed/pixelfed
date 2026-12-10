@@ -24,7 +24,7 @@ class StatusTransformer extends Fractal\TransformerAbstract
             'sensitive' => (bool) $status->is_nsfw,
             'spoiler_text' => $status->cw_summary ?? '',
             'visibility' => $status->visibility ?? $status->scope,
-            'language' => 'en',
+            'language' => $status->language,
             'uri' => $status->permalink(''),
             'url' => $status->url(),
             'replies_count' => $status->reply_count ?? 0,

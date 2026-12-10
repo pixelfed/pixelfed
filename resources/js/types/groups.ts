@@ -119,6 +119,7 @@ export interface GroupComment {
   reply_count: number
   sensitive?: boolean
   spoiler_text?: string
+  language?: string | null
   media_attachments?: MediaAttachment[]
   role?: GroupRole | null
   edited_at?: string | null
@@ -135,6 +136,7 @@ export interface GroupCommentInput {
   media?: File | null
   gif?: KlipyItem | null
   alt?: string
+  language?: string
 }
 
 export interface GroupPost {
@@ -150,6 +152,7 @@ export interface GroupPost {
   edited_at?: string | null
   sensitive: boolean
   spoiler_text: string
+  language?: string | null
   media_attachments: MediaAttachment[]
   favourites_count: number
   favourited: boolean
@@ -232,6 +235,7 @@ export interface GroupPostInput {
   media: File[]
   alt: string[]
   gif?: KlipyItem | null
+  language?: string
 }
 
 export interface GroupPostEditInput {

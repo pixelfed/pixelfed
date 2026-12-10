@@ -5,6 +5,7 @@ namespace App\Transformer\ActivityPub\Verb;
 use App\Models\Status;
 use App\Services\Federation\ThreadCollectionService;
 use App\Services\Groups\GroupMentionService;
+use App\Services\PostLanguageService;
 use App\Services\QuoteService;
 use App\Util\Lexer\Autolink;
 use Illuminate\Support\Str;
@@ -75,6 +76,7 @@ class Question extends Fractal\TransformerAbstract
             'type' => 'Question',
             'summary' => null,
             'content' => $content,
+            ...PostLanguageService::contentMap($status->language, $content),
             'inReplyTo' => $status->inReplyToUri(),
             'published' => $status->created_at->toAtomString(),
             'url' => $status->url(),

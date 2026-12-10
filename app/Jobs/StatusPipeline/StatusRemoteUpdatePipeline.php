@@ -13,6 +13,7 @@ use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
 use App\Services\Media\RemoteVideoPoster;
 use App\Services\MediaService;
+use App\Services\PostLanguageService;
 use App\Services\QuotePostService;
 use App\Services\SanitizeService;
 use App\Services\SecureMediaFetchService;
@@ -207,6 +208,7 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $cleanedCaption = app(SanitizeService::class)->html($activity['content']);
             $status->caption = strip_tags($cleanedCaption);
             $status->rendered = $cleanedCaption;
+            $status->language = PostLanguageService::fromObject($activity) ?? $status->language;
         }
 
         if (isset($activity['sensitive'])) {

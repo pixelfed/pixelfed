@@ -384,6 +384,12 @@ const routes: RouteRecordRaw[] = [
             meta: { title: 'Accessibility' },
           },
           {
+            path: 'translation',
+            name: 'settingsTranslation',
+            component: () => import('@/pages/settings/translation.vue'),
+            meta: { title: 'Translation' },
+          },
+          {
             path: 'applications',
             name: 'settingsApplications',
             component: () => import('@/pages/settings/applications.vue'),

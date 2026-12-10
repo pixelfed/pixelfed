@@ -10,10 +10,12 @@ import QuoteCard from '@/components/QuoteCard.vue'
 import RichText from '@/components/RichText.vue'
 import SharedBy from '@/components/SharedBy.vue'
 import StoryAvatar from '@/components/StoryAvatar.vue'
+import TranslateLine from '@/components/TranslateLine.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { useInlineCamera } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { usePostModal } from '@/composables/usePostModal'
+import { useStatusTranslation } from '@/composables/useTranslation'
 import type { Status } from '@/types/pixelfed'
 import { timeAgo } from '@/utils/format'
 
@@ -36,6 +38,7 @@ const post = computed(() => props.status.reblog ?? props.status)
 const profile = computed(() => ({ name: 'profile', params: { username: post.value.account.acct } }))
 const textOnly = computed(() => !post.value.media_attachments?.length)
 const { photo, camera } = useInlineCamera(post)
+const tr = useStatusTranslation(() => post.value)
 </script>
 
 <template>
@@ -74,8 +77,8 @@ const { photo, camera } = useInlineCamera(post)
     <div v-if="textOnly" class="flex flex-col gap-2">
       <ContentWarning :status="post">
         <RichText
-          :html="post.content"
-          :text="post.content_text"
+          :html="tr.html.value ?? post.content"
+          :text="tr.text.value ?? post.content_text"
           :mentions="post.mentions"
           :tags="post.tags"
           :emojis="post.emojis"
@@ -83,20 +86,23 @@ const { photo, camera } = useInlineCamera(post)
           less-label="less"
           class="text-body-lg"
         />
+        <TranslateLine :t="tr" class="mt-1.5" />
         <QuoteCard v-if="post.quote" :quote="post.quote" :variant="compact ? 'compact' : 'big'" class="mt-1" />
       </ContentWarning>
     </div>
-    <RichText
-      v-else-if="post.content || post.content_text"
-      :html="post.content"
-      :text="post.content_text"
-      :mentions="post.mentions"
-      :tags="post.tags"
-      :emojis="post.emojis"
-      :max-lines="compact ? 1 : 3"
-      less-label="less"
-      :class="compact ? 'text-ink-soft' : 'text-body-lg text-ink-soft'"
-    />
+    <template v-else-if="post.content || post.content_text">
+      <RichText
+        :html="tr.html.value ?? post.content"
+        :text="tr.text.value ?? post.content_text"
+        :mentions="post.mentions"
+        :tags="post.tags"
+        :emojis="post.emojis"
+        :max-lines="compact ? 1 : 3"
+        less-label="less"
+        :class="compact ? 'text-ink-soft' : 'text-body-lg text-ink-soft'"
+      />
+      <TranslateLine :t="tr" class="-mt-1" />
+    </template>
     <QuoteCard v-if="!textOnly && post.quote" :quote="post.quote" variant="compact" />
     <CameraInline v-if="camera && !compact" :camera="camera" />
   </article>

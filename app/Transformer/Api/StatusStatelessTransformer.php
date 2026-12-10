@@ -55,7 +55,7 @@ class StatusStatelessTransformer extends Fractal\TransformerAbstract
                 'name' => 'web',
                 'website' => null,
             ],
-            'language' => null,
+            'language' => $status->language,
             'mentions' => StatusMentionService::get($status->id),
             'pf_type' => $status->type ?? $status->setType(),
             'reply_count' => (int) $status->reply_count,

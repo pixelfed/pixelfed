@@ -15,6 +15,7 @@ import PostModal from '@/components/PostModal.vue'
 import ReactionsModal from '@/components/ReactionsModal.vue'
 import StoryComposer from '@/components/StoryComposer.vue'
 import StoryViewer from '@/components/StoryViewer.vue'
+import TranslateDownloadDialog from '@/components/TranslateDownloadDialog.vue'
 import { useAppearance } from '@/composables/useAppearance'
 import { useComposeModal } from '@/composables/useCompose'
 import { useFeedSettings } from '@/composables/useFeedSettings'
@@ -27,6 +28,7 @@ import { useSession } from '@/composables/useSession'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
 import { useToast } from '@/composables/useToast'
+import { downloadPrompt } from '@/composables/useTranslation'
 import { useUnreadBadges } from '@/composables/useUnreadCounts'
 import { usePwaInstall } from '@/lib/pwa'
 import LandingPage from '@/pages/LandingPage.vue'
@@ -139,5 +141,6 @@ const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.val
   <ReactionsModal v-if="reactions.status.value" />
   <MediaViewer v-if="viewer.status.value" />
   <InstallAppModal v-if="install.guideOpen.value" />
+  <TranslateDownloadDialog v-if="downloadPrompt.open" />
   <AppToast />
 </template>

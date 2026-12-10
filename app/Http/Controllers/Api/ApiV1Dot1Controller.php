@@ -39,6 +39,7 @@ use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
 use App\Services\NotificationAppGatewayService;
+use App\Services\PostLanguageService;
 use App\Services\ProfileStatusService;
 use App\Services\PublicTimelineService;
 use App\Services\PushNotificationService;
@@ -1376,6 +1377,7 @@ class ApiV1Dot1Controller extends Controller
             'sensitive' => 'nullable',
             'visibility' => 'string|in:private,unlisted,public',
             'spoiler_text' => 'sometimes|max:140',
+            'language' => PostLanguageService::INPUT_RULE,
         ]);
 
         if ($request->hasHeader('idempotency-key')) {
@@ -1464,6 +1466,7 @@ class ApiV1Dot1Controller extends Controller
         $status->scope = $visibility;
         $status->visibility = $visibility;
         $status->type = StatusController::mimeTypeCheck([$mime]);
+        $status->language = PostLanguageService::forInput($request->input('language'), $user);
         $status->save();
 
         if (! $status) {
@@ -1517,7 +1520,7 @@ class ApiV1Dot1Controller extends Controller
 
         $res = StatusService::getMastodon($status->id, false);
         $res['favourited'] = false;
-        $res['language'] = 'en';
+        $res['language'] ??= null;
         $res['bookmarked'] = false;
         $res['card'] = null;
 

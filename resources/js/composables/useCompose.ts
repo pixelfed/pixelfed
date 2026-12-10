@@ -4,6 +4,7 @@ import { createStatus, type QuotePolicy, type Visibility } from '@/api/compose'
 import { keys } from '@/api/keys'
 import { readMediaCamera, updateMedia, uploadMedia } from '@/api/media'
 import { createCameraEditor } from '@/composables/useCameraEditor'
+import { languageFor, usePostingLanguage } from '@/composables/usePostLanguage'
 import { readCameraExif, toBase64 } from '@/lib/exif'
 import { focusParam, sameFocus } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
@@ -82,6 +83,7 @@ const draft = reactive({
   camera: true,
   quote: null as Status | null,
   quotePolicy: 'default' as QuotePolicy,
+  language: null as string | null,
 })
 const camera = createCameraEditor()
 
@@ -533,6 +535,7 @@ function reset() {
   draft.camera = true
   draft.quote = null
   draft.quotePolicy = 'default'
+  draft.language = null
   camera.clear()
 }
 
@@ -563,6 +566,7 @@ export function useComposeModal() {
 
 export function useCompose() {
   const queryClient = useQueryClient()
+  const posting = usePostingLanguage()
 
   const selected = computed(() => items.value.find((item) => item.key === selectedKey.value) ?? null)
   const selectedIndex = computed(() => items.value.findIndex((item) => item.key === selectedKey.value))
@@ -625,6 +629,8 @@ export function useCompose() {
       (id) => keyOf.get(id) ?? id,
     )
 
+    const language = draft.language ?? (await languageFor(draft.caption, posting.value))
+
     return createStatus({
       status: draft.caption.trim(),
       media_ids: ready.map((item) => item.mediaId as string),
@@ -636,6 +642,7 @@ export function useCompose() {
       ...(draft.collectionIds.length > 0 ? { collection_ids: [...draft.collectionIds] } : {}),
       ...(draft.quote ? { quoted_status_id: draft.quote.id } : {}),
       ...(draft.quotePolicy !== 'default' ? { quote_approval_policy: draft.quotePolicy } : {}),
+      language,
     })
   }
 

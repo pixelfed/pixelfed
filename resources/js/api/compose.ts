@@ -29,6 +29,7 @@ export interface StatusInput {
   collection_ids?: string[]
   quoted_status_id?: string
   quote_approval_policy?: Exclude<QuotePolicy, 'default'>
+  language?: string
 }
 
 export function createStatus(input: StatusInput): Promise<Status> {

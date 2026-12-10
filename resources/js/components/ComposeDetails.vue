@@ -14,7 +14,10 @@ import { useCameraView } from '@/composables/useCameraView'
 import { useSelfCollections } from '@/composables/useCollections'
 import { useCompose } from '@/composables/useCompose'
 import { usePlaces } from '@/composables/usePlaces'
+import { useDetectedLanguage, usePostingLanguage } from '@/composables/usePostLanguage'
 import { useSession } from '@/composables/useSession'
+import { prepareLanguageDetection } from '@/lib/detectLanguage'
+import { languageName, languageOptions } from '@/lib/languages'
 import type { Quote } from '@/types/pixelfed'
 import { inputClass, textareaClass } from '@/utils/form'
 import { SPOILER_LIMIT } from '@/utils/statuses'
@@ -49,6 +52,19 @@ const collectionsOpen = ref(false)
 
 const places = usePlaces(placeQuery)
 const collections = useSelfCollections()
+
+const posting = usePostingLanguage()
+const detected = useDetectedLanguage(() => draft.caption, posting)
+const language = computed({
+  get: () => draft.language ?? detected.value ?? posting.value,
+  set: (value: string) => {
+    draft.language = value
+  },
+})
+const autoDetected = computed(() => !draft.language && !!detected.value)
+const languageChoices = computed(() => languageOptions([language.value]))
+const languageLabel = computed(() => languageName(language.value))
+const detectedName = computed(() => languageName(detected.value))
 
 const placeLabel = computed(() =>
   draft.place ? [draft.place.name, draft.place.country].filter(Boolean).join(', ') : 'Add location',
@@ -154,6 +170,7 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
           @click="suggest.detect"
           @keyup="suggest.onKeyup"
           @keydown="suggest.onKeydown"
+          @focus="prepareLanguageDetection"
           @blur="suggest.onBlur"
         />
         <AutocompleteList :autocomplete="suggest" placement="below" />
@@ -264,6 +281,34 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
           </span>
         </span>
       </label>
+
+      <label
+        class="-mx-2.5 flex min-h-14 items-center gap-3 rounded-xl px-2.5 text-left text-[15px] transition-colors"
+        :class="autoDetected ? 'bg-accent/7' : ''"
+        data-compose-language
+      >
+        <AppIcon name="language-outline" :size="22" />
+        <span class="flex-1">Language</span>
+        <span
+          class="relative flex h-touch min-w-0 items-center gap-1.5 has-[select:focus-visible]:text-ink"
+          :class="autoDetected ? 'text-ink' : 'text-mute'"
+        >
+          <span v-if="autoDetected" class="shrink-0 rounded-full bg-tile px-2 py-0.5 text-caption font-bold"
+            >Detected</span
+          >
+          <span class="truncate">{{ languageLabel }}</span>
+          <AppIcon name="chevron-down" :size="16" />
+          <select v-model="language" aria-label="Post language" class="absolute inset-0 cursor-pointer opacity-0">
+            <option v-for="option in languageChoices" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </span>
+      </label>
+      <p v-if="autoDetected" class="pt-1.5 pb-3 text-caption leading-[1.45] text-mute">
+        This looks like {{ detectedName }}, so the post is marked {{ detectedName }}. Pick another language if that's
+        wrong.
+      </p>
 
       <label v-if="draft.visibility !== 'private'" :class="row">
         <AppIcon name="quote" :size="22" />

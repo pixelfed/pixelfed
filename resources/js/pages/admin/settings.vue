@@ -6,6 +6,7 @@ import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminSwitchRow from '@/components/admin/AdminSwitchRow.vue'
 import SettingsLanding from '@/components/admin/SettingsLanding.vue'
 import SettingsRules from '@/components/admin/SettingsRules.vue'
+import SettingsTranslation from '@/components/admin/SettingsTranslation.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { useSaveSettings, useSettings, useTestEmail } from '@/composables/useAdminServer'
 import { appConfig } from '@/lib/config'
@@ -955,6 +956,10 @@ onBeforeUnmount(() => {
             v-model="form.federation.migration"
             label="Account moves"
             hint="Let people move their account here from another server, and away from here"
+          />
+          <SettingsTranslation
+            v-model:enabled="form.federation.translation"
+            v-model:source="form.federation.translation_source"
           />
           <div class="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3">
             <RouterLink v-if="can('delivery')" :to="{ name: 'adminDelivery' }" :class="textButton">

@@ -111,6 +111,7 @@ export interface ReplyInput {
   sensitive?: boolean
   spoiler_text?: string
   media_ids?: string[]
+  language?: string
 }
 
 export function postReply(id: string, input: ReplyInput): Promise<Status> {
