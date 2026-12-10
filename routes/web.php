@@ -291,6 +291,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             Route::get('security/sessions', [WebUiController::class, 'show']);
             Route::get('security/activity', [WebUiController::class, 'show']);
             Route::get('notifications', [WebUiController::class, 'show'])->name('settings.notifications');
+            Route::get('notifications/groups', [WebUiController::class, 'show']);
             Route::get('media', [WebUiController::class, 'show'])->name('settings.media');
             Route::get('portfolio', [WebUiController::class, 'show']);
             Route::get('filters', [WebUiController::class, 'show'])->name('settings.filters');
@@ -298,6 +299,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             Route::get('discover', [WebUiController::class, 'show'])->name('settings.discover');
             Route::get('relationships', [WebUiController::class, 'show'])->name('settings.relationships');
             Route::get('accessibility', [WebUiController::class, 'show'])->name('settings.accessibility');
+            Route::get('translation', [WebUiController::class, 'show'])->name('settings.translation');
             Route::get('applications', [WebUiController::class, 'show'])->name('settings.applications');
             Route::get('import', [WebUiController::class, 'show'])->name('settings.import');
             Route::get('data-export', [WebUiController::class, 'show'])->name('settings.dataexport');
