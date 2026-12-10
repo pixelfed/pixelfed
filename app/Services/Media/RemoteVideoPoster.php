@@ -2,6 +2,7 @@
 
 namespace App\Services\Media;
 
+use App\Jobs\MediaPipeline\RemoteVideoPosterPipeline;
 use App\Models\Media;
 use App\Services\MediaPathService;
 use App\Services\MediaService;
@@ -26,6 +27,12 @@ class RemoteVideoPoster
     public const int POSTER_BYTES = 10_000_000;
 
     public const int VIDEO_HEAD_BYTES = 4_000_000;
+
+    public const int VIDEO_TAIL_BYTES = 4_000_000;
+
+    public const int VIDEO_MAX_BYTES = 2_000_000_000;
+
+    public const int RETRY_SECONDS = 86400;
 
     public const array AS_IS_TYPES = [
         'image/jpeg' => 'jpg',
@@ -77,6 +84,38 @@ class RemoteVideoPoster
         $object = Helpers::fetchFromUrl($uri);
 
         return is_array($object) ? self::posterFor($object, $media->remote_url) : null;
+    }
+
+    public static function missingPosterUrl(): string
+    {
+        return url(Storage::url('public/no-preview.png'));
+    }
+
+    public static function retryMissing(array $status): void
+    {
+        if (($status['local'] ?? true) !== false || ! is_array($status['media_attachments'] ?? null)) {
+            return;
+        }
+
+        foreach ($status['media_attachments'] as $attachment) {
+            if (! is_array($attachment) || ($attachment['type'] ?? null) !== 'video' || ! empty($attachment['remote_url']) || ! is_numeric($attachment['id'] ?? null)) {
+                continue;
+            }
+
+            if (($attachment['preview_url'] ?? null) !== self::missingPosterUrl()) {
+                continue;
+            }
+
+            if (! Cache::add('remote-video-poster:retry:'.$attachment['id'], 1, self::RETRY_SECONDS)) {
+                continue;
+            }
+
+            $media = Media::query()->find($attachment['id']);
+
+            if ($media instanceof Media && $media->remote_media && $media->thumbnail_path === null) {
+                RemoteVideoPosterPipeline::dispatch($media, lookup: true);
+            }
+        }
     }
 
     public static function store(Media $media, ?string $poster): bool
@@ -148,18 +187,20 @@ class RemoteVideoPoster
 
     protected static function fromVideo(Media $media): bool
     {
-        if (! is_string($media->remote_url)) {
+        $url = $media->remote_url;
+
+        if (! is_string($url)) {
             return false;
         }
 
-        $bytes = SecureMediaFetchService::get($media->remote_url, self::VIDEO_HEAD_BYTES, null, [
-            'Range' => 'bytes=0-'.(self::VIDEO_HEAD_BYTES - 1),
-        ]);
+        $head = SecureMediaFetchService::range($url, 0, self::VIDEO_HEAD_BYTES - 1);
 
-        if (! is_string($bytes)) {
+        if ($head === false || $head['start'] !== 0 || $head['body'] === '') {
             return false;
         }
 
+        $length = strlen($head['body']);
+        $total = $head['total'];
         $source = tempnam(sys_get_temp_dir(), 'pf_rv_');
 
         if ($source === false) {
@@ -167,8 +208,17 @@ class RemoteVideoPoster
         }
 
         try {
-            file_put_contents($source, $bytes);
-            $frame = VideoFrame::grab($source);
+            file_put_contents($source, $head['body']);
+
+            if ($total !== null && $total <= $length) {
+                $frame = VideoFrame::grab($source);
+            } else {
+                $frame = VideoFrame::grab($source, $length);
+
+                if ($frame === null && $total !== null && self::addTail($source, $url, $length, $total)) {
+                    $frame = VideoFrame::grab($source, $length);
+                }
+            }
         } finally {
             unlink($source);
         }
@@ -178,6 +228,32 @@ class RemoteVideoPoster
         }
 
         return self::save($media, ImageProcessor::make()->posterFromBinary($frame), true);
+    }
+
+    protected static function addTail(string $source, string $url, int $head, int $total): bool
+    {
+        if ($total > self::VIDEO_MAX_BYTES) {
+            return false;
+        }
+
+        $start = max($head, $total - self::VIDEO_TAIL_BYTES);
+        $tail = SecureMediaFetchService::range($url, $start, $total - 1);
+
+        if ($tail === false || $tail['start'] !== $start || $tail['total'] !== $total || strlen($tail['body']) !== $total - $start) {
+            return false;
+        }
+
+        $handle = fopen($source, 'r+b');
+
+        if ($handle === false) {
+            return false;
+        }
+
+        try {
+            return fseek($handle, $start) === 0 && fwrite($handle, $tail['body']) === strlen($tail['body']);
+        } finally {
+            fclose($handle);
+        }
     }
 
     protected static function save(Media $media, ProcessedImage $processed, bool $frame): bool

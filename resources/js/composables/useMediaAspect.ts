@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 import type { MediaAttachment } from '@/types/pixelfed'
-import { isVideo, knownAspect } from '@/utils/media'
+import { isVideo, knownAspect, needsFrame, posterUrl } from '@/utils/media'
 
 const measured = reactive(new Map<string, number>())
 const pending = new Set<string>()
@@ -10,7 +10,12 @@ export function measureMedia(item: MediaAttachment | undefined) {
     return
   }
 
-  const src = isVideo(item) ? item.preview_url : item.url
+  if (needsFrame(item)) {
+    measureVideo(item)
+    return
+  }
+
+  const src = isVideo(item) ? posterUrl(item) : item.url
   if (!src) {
     return
   }
@@ -27,6 +32,28 @@ export function measureMedia(item: MediaAttachment | undefined) {
     pending.delete(item.id)
   }
   probe.src = src
+}
+
+function measureVideo(item: MediaAttachment) {
+  pending.add(item.id)
+  const probe = document.createElement('video')
+  const done = () => {
+    pending.delete(item.id)
+    probe.onloadedmetadata = null
+    probe.onerror = null
+    probe.removeAttribute('src')
+    probe.load()
+  }
+  probe.preload = 'metadata'
+  probe.muted = true
+  probe.onloadedmetadata = () => {
+    if (probe.videoWidth > 0 && probe.videoHeight > 0) {
+      measured.set(item.id, probe.videoWidth / probe.videoHeight)
+    }
+    done()
+  }
+  probe.onerror = done
+  probe.src = item.url
 }
 
 export function mediaAspect(item: MediaAttachment | undefined): number {

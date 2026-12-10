@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import GifLoop from '@/components/GifLoop.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
+import VideoStill from '@/components/VideoStill.vue'
 import VisibilityBadge from '@/components/VisibilityBadge.vue'
 import type { Status } from '@/types/pixelfed'
 import type { Tile } from '@/utils/gridTiles'
@@ -44,7 +45,9 @@ const hovered = ref(false)
       :emojis="(tile.item.reblog ?? tile.item).emojis"
     />
     <template v-else-if="!tile.hidden">
+      <VideoStill v-if="tile.still" :src="tile.still" :position="tile.position" />
       <img
+        v-else
         :src="tile.src"
         :alt="tile.alt"
         loading="lazy"

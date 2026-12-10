@@ -16,7 +16,7 @@ import { transition } from '@/lib/viewTransition'
 import { hasCamera } from '@/utils/camera'
 import { timeAgo } from '@/utils/format'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
-import { isGif, isVideo } from '@/utils/media'
+import { isGif, isVideo, posterUrl, videoSrc } from '@/utils/media'
 
 const MAX_SCALE = 4
 const STEPS = [1, 1.5, 2, 3, 4]
@@ -100,15 +100,13 @@ const dismissProgress = computed(() => (zoomed.value ? 0 : Math.min(1, Math.max(
 const imageStyle = computed(() => {
   const x = tx.value + (zoomed.value ? 0 : swipe.value.x)
   const y = ty.value + (zoomed.value ? 0 : Math.max(0, swipe.value.y))
+  const backdrop = natural.value === null ? posterUrl(current.value) : undefined
   return {
     width: fitted.value ? `${fitted.value.width}px` : undefined,
     height: fitted.value ? `${fitted.value.height}px` : undefined,
     transform: `translate3d(${x}px, ${y}px, 0) scale(${scale.value * (1 - dismissProgress.value * 0.2)})`,
     transition: dragging.value ? 'none' : 'transform 180ms ease-out',
-    backgroundImage:
-      natural.value === null && current.value?.preview_url
-        ? `url(${JSON.stringify(current.value.preview_url)})`
-        : undefined,
+    backgroundImage: backdrop ? `url(${JSON.stringify(backdrop)})` : undefined,
     backgroundSize: '100% 100%',
   }
 })
@@ -475,8 +473,8 @@ const arrow =
           <video
             v-else-if="!isImage"
             :key="current.id"
-            :src="current.url"
-            :poster="current.preview_url"
+            :src="videoSrc(current)"
+            :poster="posterUrl(current)"
             :data-hero="`media:${current.id}`"
             controls
             playsinline

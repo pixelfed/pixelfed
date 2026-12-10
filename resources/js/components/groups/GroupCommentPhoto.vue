@@ -3,13 +3,14 @@ import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import GifLoop from '@/components/GifLoop.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
+import VideoStill from '@/components/VideoStill.vue'
 import { measureMedia } from '@/composables/useMediaAspect'
 import { useMediaViewer, type ViewerPost } from '@/composables/useMediaViewer'
 import type { MediaAttachment } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { commentPhotoAspect } from '@/utils/commentPhoto'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
-import { isGif, isVideo, markLoaded } from '@/utils/media'
+import { isGif, isVideo, markLoaded, needsFrame } from '@/utils/media'
 
 const props = defineProps<{
   status: ViewerPost
@@ -55,7 +56,9 @@ function onLoad(event: Event) {
       aria-hidden="true"
       class="absolute inset-0 size-full object-cover"
     />
+    <VideoStill v-if="needsFrame(item)" :src="item.url" @load="onLoad" />
     <img
+      v-else
       :src="isVideo(item) ? item.preview_url || item.url : item.url"
       :alt="item.description ?? ''"
       loading="lazy"

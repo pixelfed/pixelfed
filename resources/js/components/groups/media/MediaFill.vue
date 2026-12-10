@@ -3,10 +3,11 @@ import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import GifLoop from '@/components/GifLoop.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
+import VideoStill from '@/components/VideoStill.vue'
 import { useGifPlayback } from '@/composables/useGifPlayback'
 import type { MediaAttachment } from '@/types/pixelfed'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
-import { isGif, markLoaded } from '@/utils/media'
+import { isGif, markLoaded, needsFrame } from '@/utils/media'
 
 const props = withDefaults(
   defineProps<{
@@ -34,11 +35,13 @@ const src = computed(() =>
       ? props.item.url || props.item.preview_url
       : props.item.preview_url || props.item.url,
 )
+const still = computed(() => (needsFrame(props.item) ? props.item.url : null))
 const badge = computed(() => gif.value && !playback.autoplay.value && !(hovered.value && playback.hover.value))
 </script>
 
 <template>
-  <template v-if="fit === 'contain'">
+  <VideoStill v-if="still" :src="still" :fit="fit" :data-hero="`media:${item.id}`" @load="markLoaded" />
+  <template v-else-if="fit === 'contain'">
     <img
       :src="item.preview_url || item.url"
       alt=""

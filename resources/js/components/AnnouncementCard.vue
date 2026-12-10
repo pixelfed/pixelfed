@@ -97,7 +97,7 @@ const closeButton = computed(() => [
     <AppIcon name="megaphone-outline" :size="20" class="shrink-0 text-mute" />
     <span class="min-w-0 flex-1 truncate text-[14.5px]">
       <span class="font-semibold">{{ title }}</span>
-      <span v-if="summary" class="text-mute"> · {{ summary }}</span>
+      <span v-if="summary" class="text-mute">· {{ summary }}</span>
     </span>
     <span
       v-if="paged"

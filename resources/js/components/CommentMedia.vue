@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import GifLoop from '@/components/GifLoop.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
+import VideoStill from '@/components/VideoStill.vue'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer, type ViewerPost } from '@/composables/useMediaViewer'
@@ -11,7 +12,7 @@ import { cropStyle } from '@/lib/focus'
 import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
-import { isGif, isVideo, markLoaded } from '@/utils/media'
+import { isGif, isVideo, markLoaded, needsFrame } from '@/utils/media'
 
 const MIN_ASPECT = 0.5
 const MAX_ASPECT = 2
@@ -136,7 +137,15 @@ const arrow =
           class="absolute inset-0 size-full object-cover"
           :style="cropStyle(item)"
         />
+        <VideoStill
+          v-if="needsFrame(item)"
+          :src="item.url"
+          :position="cropStyle(item)?.objectPosition"
+          :class="blurred ? 'scale-110 blur-xl' : ''"
+          @load="onLoad($event, item)"
+        />
         <img
+          v-else
           :src="isVideo(item) ? item.preview_url || item.url : item.url"
           :alt="item.description ?? ''"
           loading="lazy"

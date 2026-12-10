@@ -15,7 +15,7 @@ import type { Account } from '@/types/pixelfed'
 import { messageText, storyContext } from '@/utils/direct'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
 import { withoutUrls } from '@/utils/linkCards'
-import { feedAspect, isGif, isVideo } from '@/utils/media'
+import { feedAspect, isGif, isVideo, posterUrl, videoSrc } from '@/utils/media'
 
 const PRESS_MS = 450
 const PRESS_SLOP = 10
@@ -237,8 +237,8 @@ onBeforeUnmount(() => {
         </div>
         <video
           v-else-if="isVideo(item)"
-          :src="item.url"
-          :poster="item.preview_url"
+          :src="videoSrc(item)"
+          :poster="posterUrl(item)"
           controls
           playsinline
           class="block w-60 max-w-full rounded-[20px] bg-black"

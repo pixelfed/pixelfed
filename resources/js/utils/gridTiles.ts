@@ -23,6 +23,7 @@ export interface MediaTile {
   video: boolean
   quote: boolean
   gif: string | null
+  still: string | null
   hidden: boolean
   cover: string | null
   pinned: boolean

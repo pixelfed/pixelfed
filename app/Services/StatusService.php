@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Like;
 use App\Models\Status;
+use App\Services\Media\RemoteVideoPoster;
 use App\Transformer\Api\StatusStatelessTransformer;
 use Illuminate\Support\Facades\Cache;
 use League\Fractal;
@@ -68,6 +69,8 @@ class StatusService
         if (! $res) {
             return null;
         }
+
+        RemoteVideoPoster::retryMissing($res);
 
         if ($viewerProfileId !== null) {
             $ownerProfileId = $res['_pid'] ?? null;

@@ -24,6 +24,7 @@ import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
 import { hasCamera } from '@/utils/camera'
 import { canCollect } from '@/utils/collections'
+import { posterUrl } from '@/utils/media'
 import { remoteOrigin } from '@/utils/origin'
 import { canEdit } from '@/utils/statuses'
 
@@ -80,7 +81,7 @@ const storyShareable = computed(
     post.value.visibility === 'public' &&
     !post.value.sensitive &&
     (post.value.media_attachments ?? []).some(
-      (item) => item.type === 'image' || (item.type === 'video' && !!item.preview_url),
+      (item) => item.type === 'image' || (item.type === 'video' && !!posterUrl(item)),
     ),
 )
 const pinnable = computed(() => isSelf.value && post.value.visibility === 'public' && !props.status.reblog)

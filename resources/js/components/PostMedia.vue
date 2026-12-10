@@ -17,7 +17,7 @@ import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { cameraLine, cameraSubtitle, cameraTitle, hasCamera } from '@/utils/camera'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
-import { frameAspect, isGif, isVideo } from '@/utils/media'
+import { frameAspect, isGif, isVideo, posterUrl, videoSrc } from '@/utils/media'
 
 const props = withDefaults(
   defineProps<{
@@ -249,8 +249,8 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         </GifPlayer>
         <video
           v-else-if="isVideo(item)"
-          :src="item.url"
-          :poster="item.preview_url"
+          :src="videoSrc(item)"
+          :poster="posterUrl(item)"
           :data-hero="heroKey(item, position)"
           controls
           playsinline

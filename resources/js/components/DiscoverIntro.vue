@@ -4,6 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import type { Status } from '@/types/pixelfed'
 import type { IconName } from '@/utils/ionicons'
+import { needsFrame } from '@/utils/media'
 
 const props = withDefaults(
   defineProps<{
@@ -39,7 +40,7 @@ const POINTS: { icon: IconName; text: string }[] = [
 const art = computed(() =>
   props.previews
     .map((status) => status.media_attachments?.[0])
-    .filter((media) => !!media)
+    .filter((media) => !!media && !needsFrame(media))
     .slice(0, 9)
     .map((media) => media!.preview_url || media!.url),
 )

@@ -5,13 +5,14 @@ import GifLoop from '@/components/GifLoop.vue'
 import PostGridTile from '@/components/PostGridTile.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
+import VideoStill from '@/components/VideoStill.vue'
 import VisibilityBadge from '@/components/VisibilityBadge.vue'
 import { cornerClass, useFeedSettings, type CornerSurface, type FeedCorners } from '@/composables/useFeedSettings'
 import { cropSrc, focusPosition, hasFocus } from '@/lib/focus'
 import type { ProfileSpacing, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import type { Tile } from '@/utils/gridTiles'
-import { feedAspect, isGif, isVideo, markLoaded, masonryAspect } from '@/utils/media'
+import { feedAspect, isGif, isVideo, markLoaded, masonryAspect, needsFrame } from '@/utils/media'
 import { contentWarning, plainText } from '@/utils/statuses'
 import { visibilityMeta } from '@/utils/visibility'
 
@@ -103,6 +104,7 @@ const tiles = computed<Tile[]>(() =>
         video: isVideo(media) && !isGif(media),
         quote: !!status.quote,
         gif: isGif(media) ? media.url : null,
+        still: needsFrame(media) && media ? media.url : null,
         hidden:
           !props.revealed && !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
         cover: status.sensitive ? blurhashUrl(media.blurhash, aspect) : null,
@@ -175,24 +177,32 @@ const stacks = computed(() => {
         :emojis="(tile.item.reblog ?? tile.item).emojis"
       />
       <template v-else-if="!tile.hidden">
-        <img
-          v-if="contain"
-          :src="tile.src"
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          data-grid-fill
-          class="absolute inset-0 size-full scale-125 object-cover blur-2xl saturate-[1.15]"
+        <VideoStill
+          v-if="tile.kind === 'media' && tile.still"
+          :src="tile.still"
+          :fit="contain ? 'contain' : 'cover'"
+          :position="!contain ? tile.position : undefined"
         />
-        <img
-          :src="tile.src"
-          :alt="tile.alt"
-          loading="lazy"
-          class="absolute inset-0 size-full"
-          :class="contain ? 'object-contain' : 'object-cover'"
-          :style="!contain && tile.position ? { objectPosition: tile.position } : undefined"
-          @load="markLoaded"
-        />
+        <template v-else>
+          <img
+            v-if="contain"
+            :src="tile.src"
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            data-grid-fill
+            class="absolute inset-0 size-full scale-125 object-cover blur-2xl saturate-[1.15]"
+          />
+          <img
+            :src="tile.src"
+            :alt="tile.alt"
+            loading="lazy"
+            class="absolute inset-0 size-full"
+            :class="contain ? 'object-contain' : 'object-cover'"
+            :style="!contain && tile.position ? { objectPosition: tile.position } : undefined"
+            @load="markLoaded"
+          />
+        </template>
         <GifLoop
           v-if="tile.kind === 'media' && tile.gif"
           :src="tile.gif"

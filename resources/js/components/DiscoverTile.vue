@@ -5,10 +5,11 @@ import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import GifLoop from '@/components/GifLoop.vue'
 import PostLink from '@/components/PostLink.vue'
+import VideoStill from '@/components/VideoStill.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DiscoverHideKind, Status } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
-import { isGif, isVideo } from '@/utils/media'
+import { isGif, isVideo, needsFrame } from '@/utils/media'
 
 const props = withDefaults(
   defineProps<{
@@ -40,6 +41,7 @@ const src = computed(() => cropSrc(media.value))
 const album = computed(() => (props.status.media_attachments?.length ?? 0) > 1)
 const gif = computed(() => (isGif(media.value) ? (media.value?.url ?? null) : null))
 const video = computed(() => isVideo(media.value) && !gif.value)
+const still = computed(() => (needsFrame(media.value) ? (media.value?.url ?? null) : null))
 const hovered = ref(false)
 const acct = computed(() => props.status.account.acct)
 const likes = computed(() => formatCount(props.status.favourites_count ?? 0))
@@ -139,8 +141,9 @@ onBeforeUnmount(() => clearTimeout(timer))
         @pointerleave="onLeave"
         @contextmenu="onContextMenu"
       >
+        <VideoStill v-if="still" :src="still" :position="cropStyle(media)?.objectPosition" />
         <img
-          v-if="src"
+          v-else-if="src"
           :src="src"
           :alt="media?.description ?? ''"
           loading="lazy"

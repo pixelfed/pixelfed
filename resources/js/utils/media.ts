@@ -60,10 +60,29 @@ export function markLoaded(event: Event) {
   }
 }
 
-export function isVideo(media?: MediaAttachment): boolean {
+export function isVideo(media?: MediaAttachment | null): boolean {
   return media?.type === 'video' || media?.type === 'gifv'
 }
 
 export function isGif(media?: MediaAttachment | null): boolean {
   return media?.type === 'gifv' && !!media.url
+}
+
+const MISSING_POSTER = /\/no-preview\.png(?:[?#].*)?$/
+
+export function posterUrl(media?: MediaAttachment | null): string | undefined {
+  const preview = media?.preview_url
+  return preview && !MISSING_POSTER.test(preview) ? preview : undefined
+}
+
+export function needsFrame(media?: MediaAttachment | null): boolean {
+  return isVideo(media) && !isGif(media) && !posterUrl(media) && !!media?.url
+}
+
+export function frameSrc(url: string): string {
+  return url.includes('#') ? url : `${url}#t=0.1`
+}
+
+export function videoSrc(media: MediaAttachment): string {
+  return needsFrame(media) ? frameSrc(media.url) : media.url
 }

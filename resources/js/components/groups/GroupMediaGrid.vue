@@ -2,10 +2,11 @@
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import GifLoop from '@/components/GifLoop.vue'
+import VideoStill from '@/components/VideoStill.vue'
 import { useGroupMedia } from '@/composables/useGroups'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { groupPostRoute } from '@/utils/groups'
-import { isGif } from '@/utils/media'
+import { isGif, needsFrame } from '@/utils/media'
 
 const props = defineProps<{
   groupId: string
@@ -46,7 +47,9 @@ useInfiniteScroll(sentinel, () => {
         @pointerenter="hovered = $event.pointerType === 'mouse' ? post.id : null"
         @pointerleave="hovered = null"
       >
+        <VideoStill v-if="needsFrame(post.media_attachments[0])" :src="post.media_attachments[0].url" />
         <img
+          v-else
           :src="post.media_attachments[0].preview_url || post.media_attachments[0].url"
           :alt="post.media_attachments[0].description || ''"
           loading="lazy"
