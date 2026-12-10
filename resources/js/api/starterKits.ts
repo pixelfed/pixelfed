@@ -5,10 +5,13 @@ import type {
   Relationship,
   StarterKit,
   StarterKitCandidate,
+  StarterKitCard,
   StarterKitDetail,
   StarterKitItemRef,
   StarterKitLayout,
   StarterKitLinkResult,
+  StarterKitScope,
+  StarterKitSort,
   StarterKitSummary,
 } from '@/types/pixelfed'
 
@@ -58,6 +61,54 @@ function search(params: Record<string, string | null | undefined>): string {
   }
   const text = query.toString()
   return text ? `?${text}` : ''
+}
+
+export interface StarterKitExplore {
+  picks: StarterKitCard[]
+  following: StarterKitCard[]
+  following_more: boolean
+  topics: string[]
+  enabled: boolean
+  remote: boolean
+  can_create: boolean
+  max_items: number
+}
+
+export interface StarterKitBrowseParams {
+  scope: StarterKitScope
+  sort: StarterKitSort
+  topic: string | null
+  q: string
+  languages: string[]
+  following?: boolean
+  shelves?: boolean
+}
+
+export interface StarterKitBrowsePage {
+  data: StarterKitCard[]
+  meta: { next_offset: number | null }
+}
+
+export function fetchStarterKitExplore(scope: StarterKitScope, languages: string[]): Promise<StarterKitExplore> {
+  return getJson<StarterKitExplore>(`${V12}/explore${search({ scope, languages: languages.join(',') })}`, {
+    skipAuthRedirect: true,
+  })
+}
+
+export function fetchStarterKitBrowse(params: StarterKitBrowseParams, offset: number): Promise<StarterKitBrowsePage> {
+  return getJson<StarterKitBrowsePage>(
+    `${V12}${search({
+      scope: params.scope,
+      sort: params.sort,
+      topic: params.topic,
+      q: params.q.trim(),
+      languages: params.languages.join(','),
+      following: params.following ? '1' : null,
+      shelves: params.shelves ? '1' : null,
+      offset: offset ? String(offset) : null,
+    })}`,
+    { skipAuthRedirect: true },
+  )
 }
 
 export function fetchStarterKit(id: string): Promise<StarterKitDetail> {

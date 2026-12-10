@@ -10,6 +10,7 @@ import CollectionLinkCard from '@/components/CollectionLinkCard.vue'
 import CollectionResultCard from '@/components/CollectionResultCard.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import GroupCard from '@/components/groups/GroupCard.vue'
+import KitBrowseCard from '@/components/KitBrowseCard.vue'
 import KitLinkCard from '@/components/KitLinkCard.vue'
 import PostCardDock from '@/components/PostCardDock.vue'
 import PostCardRail from '@/components/PostCardRail.vue'
@@ -18,6 +19,7 @@ import SearchField from '@/components/SearchField.vue'
 import { openedSearches, useSearch, useTrending } from '@/composables/useDiscover'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useSuggestedAccounts } from '@/composables/useSuggestedAccounts'
 import { appConfig } from '@/lib/config'
 import { TRENDING_TEXT_PICKER } from '@/lib/features'
@@ -25,7 +27,7 @@ import type { SearchOpen, Status } from '@/types/pixelfed'
 import { pluralize } from '@/utils/format'
 import { groupPostRoute, groupRoute } from '@/utils/groups'
 
-type Filter = 'all' | 'accounts' | 'groups' | 'hashtags' | 'collections' | 'posts'
+type Filter = 'all' | 'accounts' | 'groups' | 'hashtags' | 'collections' | 'starter_kits' | 'posts'
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -33,6 +35,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'groups', label: 'Groups' },
   { key: 'hashtags', label: 'Hashtags' },
   { key: 'collections', label: 'Collections' },
+  { key: 'starter_kits', label: 'Starter kits' },
   { key: 'posts', label: 'Posts' },
 ]
 
@@ -40,6 +43,10 @@ const route = useRoute()
 const router = useRouter()
 const { active, postStyle } = useLayout()
 const { user } = useSession()
+const { config: siteConfig } = useSiteConfig()
+const filters = computed(() =>
+  siteConfig.value?.features?.starter_kits === false ? FILTERS.filter((f) => f.key !== 'starter_kits') : FILTERS,
+)
 
 const text = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const query = ref(text.value.trim())
@@ -134,6 +141,8 @@ function openRoute(open: SearchOpen) {
 
 const opened = computed(() => (lookup.value ? statuses.value : []))
 const linked = computed(() => (lookup.value ? collections.value : []))
+const linkedKits = computed(() => (lookup.value ? kits.value : []))
+const namedKits = computed(() => (lookup.value ? [] : kits.value))
 
 function server(status: Status): string {
   const acct = (status.reblog ?? status).account.acct
@@ -216,7 +225,7 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
         class="-mt-7 flex [scrollbar-width:none] gap-5 overflow-x-auto overscroll-x-contain border-b border-line sm:gap-6 [&::-webkit-scrollbar]:hidden"
       >
         <button
-          v-for="option in FILTERS"
+          v-for="option in filters"
           :key="option.key"
           type="button"
           role="tab"
@@ -246,8 +255,12 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
       <p v-else-if="empty" class="text-mute">No results for “{{ query }}”.</p>
 
       <template v-else>
-        <section v-if="filter === 'all' && kits.length" aria-label="Starter kit" class="flex flex-col gap-6">
-          <KitLinkCard v-for="kit in kits" :key="kit.id" :kit="kit" />
+        <section
+          v-if="(filter === 'all' || filter === 'starter_kits') && linkedKits.length"
+          aria-label="Starter kit"
+          class="flex flex-col gap-6"
+        >
+          <KitLinkCard v-for="kit in linkedKits" :key="kit.id" :kit="kit" />
         </section>
 
         <section v-if="show('collections') && linked.length" aria-label="Collection" class="flex flex-col gap-6">
@@ -392,6 +405,51 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
             />
           </div>
         </section>
+
+        <section
+          v-if="show('starter_kits') && namedKits.length"
+          aria-label="Starter kits"
+          data-search-kits
+          class="flex flex-col gap-2"
+        >
+          <div class="flex min-h-touch items-center justify-between">
+            <h2 class="font-display text-title">Starter kits</h2>
+            <button
+              v-if="filter === 'all' && namedKits.length > 3"
+              type="button"
+              class="min-h-touch text-small font-semibold text-accent"
+              @click="filter = 'starter_kits'"
+            >
+              See all
+            </button>
+          </div>
+          <div v-if="isDock || filter === 'starter_kits'" class="flex flex-col">
+            <KitBrowseCard v-for="kit in limit(namedKits, 'starter_kits', 3)" :key="kit.id" :kit="kit" variant="row" />
+          </div>
+          <div v-else class="grid grid-cols-3 gap-x-5 gap-y-7">
+            <KitBrowseCard v-for="kit in namedKits.slice(0, 3)" :key="kit.id" :kit="kit" />
+          </div>
+          <RouterLink
+            v-if="filter === 'starter_kits'"
+            :to="{ name: 'starterKits', query: { q: query } }"
+            class="mt-3 flex h-touch items-center justify-center gap-1.5 rounded-full bg-tile text-[14px] font-semibold hover:bg-screen"
+            data-search-kits-browse
+          >
+            Browse all starter kits
+            <AppIcon name="chevron-forward" :size="15" />
+          </RouterLink>
+        </section>
+
+        <p
+          v-if="filter === 'starter_kits' && !kits.length"
+          class="flex flex-wrap items-center gap-x-3 text-mute"
+          data-search-kits-empty
+        >
+          No starter kits match “{{ query }}”.
+          <RouterLink :to="{ name: 'starterKits' }" class="min-h-touch font-semibold text-accent">
+            Browse starter kits
+          </RouterLink>
+        </p>
 
         <section v-if="show('posts') && statuses.length && !lookup" aria-label="Posts" class="flex flex-col gap-2">
           <div class="flex min-h-touch items-center justify-between">

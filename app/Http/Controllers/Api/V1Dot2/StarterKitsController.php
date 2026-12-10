@@ -16,6 +16,7 @@ use App\Services\ProfileDisplayService;
 use App\Services\RelationshipService;
 use App\Services\RemoteActorRefresher;
 use App\Services\RemoteStarterKitService;
+use App\Services\StarterKitBrowseService;
 use App\Services\StarterKitConsentService;
 use App\Services\StarterKitFollowService;
 use App\Services\StarterKitPickService;
@@ -78,6 +79,68 @@ class StarterKitsController extends Controller
             'is_owner' => $viewerId === (int) $kit->profile_id,
             'members' => $members->all(),
             'follow_all_count' => $followable,
+            'max_items' => StarterKitService::maxItems(),
+        ]);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $viewer = $this->optionalViewer($request);
+        $this->validate($request, [
+            'scope' => ['nullable', Rule::in(StarterKitBrowseService::SCOPES)],
+            'sort' => ['nullable', Rule::in(StarterKitBrowseService::SORTS)],
+            'topic' => 'nullable|string|max:101',
+            'q' => 'nullable|string|max:100',
+            'languages' => 'nullable|string|max:200',
+            'following' => 'nullable|boolean',
+            'shelves' => 'nullable|boolean',
+            'offset' => 'nullable|integer|min:0|max:1000',
+            'limit' => 'nullable|integer|min:1|max:40',
+        ]);
+
+        if (! StarterKitService::enabled()) {
+            return response()->json(['data' => [], 'meta' => ['next_offset' => null]]);
+        }
+
+        $result = StarterKitBrowseService::browse($viewer ? (int) $viewer->profile_id : null, [
+            'scope' => $request->input('scope', 'local'),
+            'sort' => $request->input('sort', 'popular'),
+            'topic' => $request->input('topic'),
+            'q' => $request->input('q'),
+            'languages' => StarterKitBrowseService::languages($request->input('languages')),
+            'following' => $request->boolean('following'),
+            'shelves' => $request->boolean('shelves'),
+            'offset' => (int) $request->input('offset', 0),
+            'limit' => (int) $request->input('limit', StarterKitBrowseService::PAGE),
+        ]);
+
+        return response()->json(['data' => $result['data'], 'meta' => ['next_offset' => $result['next_offset']]]);
+    }
+
+    public function explore(Request $request): JsonResponse
+    {
+        $viewer = $this->optionalViewer($request);
+        $this->validate($request, [
+            'scope' => ['nullable', Rule::in(StarterKitBrowseService::SCOPES)],
+            'languages' => 'nullable|string|max:200',
+        ]);
+
+        $enabled = StarterKitService::enabled();
+        $note = $viewer && $enabled ? StarterKitService::createBlock($viewer) : null;
+        $owned = $viewer ? StarterKit::query()->where('profile_id', $viewer->profile_id)->count() : 0;
+        $shelves = $enabled
+            ? StarterKitBrowseService::explore(
+                $viewer ? (int) $viewer->profile_id : null,
+                (string) $request->input('scope', 'local'),
+                StarterKitBrowseService::languages($request->input('languages'))
+            )
+            : ['picks' => [], 'following' => [], 'following_more' => false, 'topics' => []];
+
+        return response()->json([
+            ...$shelves,
+            'enabled' => $enabled,
+            'remote' => $enabled && StarterKitBrowseService::remoteEnabled(),
+            'can_create' => $viewer !== null && $enabled && $note === null && $owned < StarterKitService::maxPerAccount(),
             'max_items' => StarterKitService::maxItems(),
         ]);
     }

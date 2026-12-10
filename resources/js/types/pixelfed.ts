@@ -578,6 +578,14 @@ export interface StarterKitSummary extends StarterKit {
   covers: StarterKitPreview[]
 }
 
+export interface StarterKitCard extends StarterKitSummary {
+  account: Account | null
+}
+
+export type StarterKitScope = 'local' | 'remote'
+
+export type StarterKitSort = 'popular' | 'new'
+
 export interface StarterKitMember {
   item_id: string
   state: StarterKitItemState

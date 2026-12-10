@@ -533,6 +533,8 @@ Route::prefix('api')->group(function () use ($middleware) {
 
         Route::get('accounts/{id}/collections', [CollectionsController::class, 'accountCollections'])->whereNumber('id');
         Route::get('accounts/{id}/starter-kits', [StarterKitsV1Dot2Controller::class, 'accountKits'])->whereNumber('id');
+        Route::get('starter-kits', [StarterKitsV1Dot2Controller::class, 'index']);
+        Route::get('starter-kits/explore', [StarterKitsV1Dot2Controller::class, 'explore']);
         Route::get('starter-kits/people', [StarterKitsV1Dot2Controller::class, 'people'])->middleware($middleware);
         Route::get('starter-kits/suggested', [StarterKitsV1Dot2Controller::class, 'suggested'])->middleware($middleware);
         Route::get('starter-kits/welcome', [StarterKitsV1Dot2Controller::class, 'welcome'])->middleware($middleware);

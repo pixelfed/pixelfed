@@ -17,6 +17,7 @@ import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useToast } from '@/composables/useToast'
 import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
@@ -42,6 +43,8 @@ const intro = ref<'first' | 'info' | null>(null)
 
 const server = appConfig.domain
 const isDock = computed(() => active.value === 'dock')
+const { config: siteConfig } = useSiteConfig()
+const kitsOn = computed(() => siteConfig.value?.features?.starter_kits !== false)
 const categories = computed(() => home.data.value?.categories ?? [])
 const requested = computed(() => (typeof route.query.feed === 'string' && route.query.feed) || FOR_YOU)
 const builtIn = (value: string) => value === FOR_YOU || value === TRENDING
@@ -144,6 +147,11 @@ watch(
   },
   { immediate: true },
 )
+
+const kitsLink = computed(() => [
+  'inline-flex shrink-0 items-center gap-1.5 rounded-full pr-2.5 font-semibold whitespace-nowrap ring-1 ring-edge ring-inset hover:bg-tile',
+  isDock.value ? 'h-[34px] pl-3 text-[13px]' : 'h-9 pl-3.5 text-[14px]',
+])
 
 useDocumentTitle('Discover')
 
@@ -256,30 +264,50 @@ async function copy(status: Status) {
       </div>
     </header>
 
-    <div
-      v-if="!blocked"
-      role="group"
-      aria-label="Feeds"
-      class="flex [scrollbar-width:none] gap-2 overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
-      :class="isCompact ? '-mx-4 px-4 sm:-mx-6 sm:px-6' : ''"
-      data-discover-chips
-    >
-      <button
-        v-for="chip in chips"
-        :key="chip.value"
-        type="button"
-        :aria-pressed="feed === chip.value"
-        class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 font-semibold whitespace-nowrap"
-        :class="[
-          isDock ? 'h-[34px] text-[13px]' : 'h-9 text-[14px]',
-          feed === chip.value ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen',
-        ]"
-        :data-feed="chip.value"
-        @click="pick(chip.value)"
+    <div v-if="!blocked" class="flex items-center gap-2">
+      <div
+        role="group"
+        aria-label="Feeds"
+        class="flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
+        :class="
+          isCompact
+            ? '-mx-4 px-4 sm:-mx-6 sm:px-6'
+            : kitsOn
+              ? '[mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)]'
+              : ''
+        "
+        data-discover-chips
       >
-        <AppIcon v-if="chip.icon" :name="chip.icon" :size="16" />
-        {{ chip.label }}
-      </button>
+        <RouterLink v-if="kitsOn && isCompact" :to="{ name: 'starterKits' }" :class="kitsLink" data-discover-kits>
+          <AppIcon name="people-outline" :size="15" />
+          Starter kits
+          <AppIcon name="chevron-forward" :size="13" class="opacity-70" />
+        </RouterLink>
+        <button
+          v-for="chip in chips"
+          :key="chip.value"
+          type="button"
+          :aria-pressed="feed === chip.value"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 font-semibold whitespace-nowrap"
+          :class="[
+            isDock ? 'h-[34px] text-[13px]' : 'h-9 text-[14px]',
+            feed === chip.value ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen',
+          ]"
+          :data-feed="chip.value"
+          @click="pick(chip.value)"
+        >
+          <AppIcon v-if="chip.icon" :name="chip.icon" :size="16" />
+          {{ chip.label }}
+        </button>
+      </div>
+      <template v-if="kitsOn && !isCompact">
+        <span aria-hidden="true" class="h-[22px] w-px shrink-0 bg-line" />
+        <RouterLink :to="{ name: 'starterKits' }" :class="kitsLink" data-discover-kits>
+          <AppIcon name="people-outline" :size="16" />
+          Starter kits
+          <AppIcon name="chevron-forward" :size="14" class="opacity-70" />
+        </RouterLink>
+      </template>
     </div>
 
     <div

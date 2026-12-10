@@ -13,6 +13,7 @@ use App\Services\Groups\GroupSearchService;
 use App\Services\GroupService;
 use App\Services\RemoteStarterKitService;
 use App\Services\SearchApiV2Service;
+use App\Services\StarterKitBrowseService;
 use App\Services\StarterKitService;
 use App\Services\UserRoleService;
 use Illuminate\Http\JsonResponse;
@@ -132,6 +133,13 @@ class SearchController extends Controller
         if ($withKits && $isLink && $res['collections'] === [] && $res['accounts'] === [] && $res['statuses'] === [] && $request->boolean('resolve')) {
             $kit = RemoteStarterKitService::searchResult($query, $user, true);
             $res['starter_kits'] = $kit ? [$kit] : [];
+        } elseif ($withKits && ! $isLink) {
+            $res['starter_kits'] = StarterKitBrowseService::search(
+                $query,
+                $pid,
+                (int) $request->input('limit', 20),
+                (int) $request->input('offset', 0)
+            );
         }
 
         return $this->respond($res);

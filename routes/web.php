@@ -461,6 +461,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::get('stories/{username}', [StoryPageController::class, 'show']);
     Route::get('p/{id}', [StatusController::class, 'shortcodeRedirect']);
     Route::get('c/{collection}', [CollectionController::class, 'show']);
+    Route::get('kits', [WebUiController::class, 'starterKits']);
     Route::get('kits/{id}', [StarterKitController::class, 'show'])->whereNumber('id');
     Route::get('kits/{id}/items/{itemId}', [StarterKitController::class, 'item'])->whereNumber(['id', 'itemId']);
     Route::get('p/{username}/{id}/c', [CommentController::class, 'showAll']);

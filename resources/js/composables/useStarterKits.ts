@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
 import { removeFeaturedCollection } from '@/api/settings'
@@ -9,16 +9,26 @@ import {
   fetchAccountStarterKits,
   fetchKitSuggestions,
   fetchStarterKit,
+  fetchStarterKitBrowse,
+  fetchStarterKitExplore,
   followAllInKit,
   leaveStarterKit,
   removeStarterKitItem,
   searchKitPeople,
   unfollowInKit,
   updateStarterKit,
+  type StarterKitBrowseParams,
   type StarterKitInput,
 } from '@/api/starterKits'
 import { setFollowState } from '@/composables/useFollow'
-import type { Account, Relationship, StarterKit, StarterKitDecision, StarterKitItemState } from '@/types/pixelfed'
+import type {
+  Account,
+  Relationship,
+  StarterKit,
+  StarterKitDecision,
+  StarterKitItemState,
+  StarterKitScope,
+} from '@/types/pixelfed'
 
 export interface KitPick {
   account: Account
@@ -48,6 +58,30 @@ export function useStarterKit(id: MaybeRefOrGetter<string>) {
         ? SYNC_POLL_MS
         : false
     },
+  })
+}
+
+export function useStarterKitExplore(scope: MaybeRefOrGetter<StarterKitScope>, languages: MaybeRefOrGetter<string[]>) {
+  return useQuery({
+    queryKey: computed(() => keys.kitExplore(toValue(scope), toValue(languages).join(','))),
+    queryFn: () => fetchStarterKitExplore(toValue(scope), toValue(languages)),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  })
+}
+
+export function useStarterKitBrowse(
+  params: MaybeRefOrGetter<StarterKitBrowseParams>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.kitBrowse({ ...toValue(params), q: toValue(params).q.trim() })),
+    queryFn: ({ pageParam }) => fetchStarterKitBrowse(toValue(params), pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.meta.next_offset ?? undefined,
+    placeholderData: keepPreviousData,
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 60_000,
   })
 }
 

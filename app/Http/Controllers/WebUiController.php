@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Services\PublicContentService;
+use App\Services\StarterKitService;
 use App\Services\WebUiMeta;
 use App\Services\WebUiUrls;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class WebUiController extends Controller
 {
@@ -32,6 +34,15 @@ class WebUiController extends Controller
     public function discover(): View
     {
         return view('webui', ['meta' => WebUiMeta::page('Discover', '/discover', 'A curated feed of posts you might have missed on '.WebUiMeta::siteName().'.')]);
+    }
+
+    public function starterKits(): Response
+    {
+        if (! StarterKitService::enabled()) {
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
+        }
+
+        return response()->view('webui', ['meta' => WebUiMeta::page('Starter kits', '/kits', 'People worth following, put together by people on '.WebUiMeta::siteName().'.')]);
     }
 
     public function discoverCategory(string $slug): RedirectResponse
