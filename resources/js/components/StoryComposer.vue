@@ -4,10 +4,15 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import { useModalStack } from '@/composables/useModalStack'
-import { fetchStoryShare } from '@/api/stories'
+import { fetchGroupStoryShare, fetchStoryShare } from '@/api/stories'
 import { usePasteAnywhere } from '@/composables/usePasteAnywhere'
 import { useSiteConfig } from '@/composables/useSiteConfig'
-import { usePublishStory, useStoryComposerState, useStoryMentions } from '@/composables/useStoryComposer'
+import {
+  usePublishStory,
+  useStoryComposerState,
+  useStoryMentions,
+  type StoryPostKind,
+} from '@/composables/useStoryComposer'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { Account } from '@/types/pixelfed'
@@ -144,6 +149,7 @@ const card = computed<StoryPostCard | null>(() =>
         photoHeight: shareImages.value.height,
         avatar: shareImages.value.avatar,
         username: shareInfo.value.acct,
+        group: shareInfo.value.group?.name ?? null,
         x: cardPos.x,
         y: cardPos.y,
         scale: cardPos.scale,
@@ -172,7 +178,9 @@ const scene = computed<StoryScene>(() => ({
 const stageLabel = computed(() => {
   const parts = stickers.value.map((sticker) => sticker.content.replace(/\s+/g, ' '))
   if (card.value) {
-    parts.unshift(`a post by ${card.value.username}`)
+    parts.unshift(
+      card.value.group ? `a post by ${card.value.username} in ${card.value.group}` : `a post by ${card.value.username}`,
+    )
   }
   return parts.length ? `Story preview with ${parts.join(', ')}` : 'Story preview'
 })
@@ -182,12 +190,12 @@ function backdropStyle(colors: [string, string] | null): string {
   return `linear-gradient(160deg, ${pair[0]}, ${pair[1]})`
 }
 
-async function loadShare(id: string) {
+async function loadShare(id: string, kind: StoryPostKind) {
   loadingShare.value = true
   shareFailed.value = false
   notice.value = ''
   try {
-    const info = await fetchStoryShare(id)
+    const info = await (kind === 'group' ? fetchGroupStoryShare(id) : fetchStoryShare(id))
     const [picture, avatar] = await Promise.all([
       loadShareImage(info.image),
       loadShareImage(info.avatar).catch(() => null),
@@ -621,7 +629,10 @@ async function share() {
   notice.value = ''
   selectedId.value = null
   preparing.value = true
-  const post = card.value && shareInfo.value ? { id: shareInfo.value.id, box: cardBox(card.value) } : null
+  const post =
+    card.value && shareInfo.value
+      ? { id: shareInfo.value.id, kind: composer.sharedPostKind.value, box: cardBox(card.value) }
+      : null
   try {
     await loadStickerFonts()
     const image = await renderStory(scene.value, maxBytes.value)
@@ -661,7 +672,7 @@ onMounted(() => {
   root.value?.focus()
   loadStickerFonts().then(schedule)
   if (composer.sharedPostId.value) {
-    loadShare(composer.sharedPostId.value)
+    loadShare(composer.sharedPostId.value, composer.sharedPostKind.value)
   }
 })
 

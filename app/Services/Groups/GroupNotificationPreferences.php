@@ -15,7 +15,7 @@ class GroupNotificationPreferences
     public const string SETTING = 'group_notifications_off';
 
     public const array TYPES = [
-        'likes', 'comment_likes', 'comments', 'replies', 'mentions',
+        'likes', 'comment_likes', 'comments', 'replies', 'mentions', 'stories',
         'busy', 'threads', 'pins',
         'invites', 'approvals', 'accepted', 'removals',
         'requests', 'reports', 'milestones',
@@ -54,6 +54,7 @@ class GroupNotificationPreferences
         'group:report' => 'reports',
         'group:milestone' => 'milestones',
         'group:post' => 'posts',
+        'group:story' => 'stories',
     ];
 
     private const string KEY = 'pf:groups:notify-prefs:v2:';

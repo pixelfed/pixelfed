@@ -41,6 +41,7 @@ const accounts = computed(() =>
   props.item.accounts?.length ? props.item.accounts : props.item.account ? [props.item.account] : [],
 )
 const rowType = computed(() => NOTIFY_ROW_TYPES[props.item.type] ?? null)
+const story = computed(() => (props.item.type === 'group:story' && props.item.story?.live ? props.item.story : null))
 const canMute = computed(
   () =>
     !!props.item.post_id &&
@@ -125,7 +126,7 @@ function groupOff() {
           class="absolute -right-1 -bottom-1 ring-2 ring-bg"
         />
       </span>
-      <span class="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5 pr-10 leading-[1.35]">
+      <span class="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5 leading-[1.35]" :class="story ? 'pr-[116px]' : 'pr-10'">
         <span class="text-[15px] text-pretty">
           <template v-for="(part, index) in parts" :key="index">
             <strong v-if="part.strong" class="font-semibold">{{ part.text }}</strong>
@@ -140,6 +141,23 @@ function groupOff() {
       <span v-if="!item.read" class="mt-2 size-2.5 shrink-0 rounded-full bg-accent">
         <span class="sr-only">New</span>
       </span>
+    </RouterLink>
+
+    <RouterLink
+      v-if="story"
+      :to="{ name: 'remoteStories', params: { id: story.story_profile_id }, query: { share: story.id } }"
+      class="absolute top-1/2 right-16 -translate-y-1/2 rounded-[10px] p-[2px] [background:linear-gradient(45deg,#e3a27c,#b07b62,#7a6a8f)]"
+      aria-label="Open the story"
+      data-group-story-ring
+    >
+      <img
+        v-if="story.thumb"
+        :src="story.thumb"
+        alt=""
+        loading="lazy"
+        class="block size-10 rounded-[7px] border-2 border-bg bg-tile object-cover"
+      />
+      <span v-else class="block size-10 rounded-[7px] border-2 border-bg bg-tile" />
     </RouterLink>
 
     <div

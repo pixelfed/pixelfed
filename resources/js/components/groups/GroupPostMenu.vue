@@ -10,6 +10,8 @@ import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useBlockAccount } from '@/composables/useGroupAdmin'
 import { useDeleteGroupPost, useLockGroupPost, usePinGroupPost } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
+import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupPost } from '@/types/groups'
@@ -30,6 +32,8 @@ const props = withDefaults(
 )
 
 const { user } = useSession()
+const { config } = useSiteConfig()
+const storyComposer = useStoryComposerState()
 const router = useRouter()
 const remove = useDeleteGroupPost()
 const pin = usePinGroupPost()
@@ -50,6 +54,9 @@ const canDelete = computed(
   () => user.value?.id === props.post.account.id || props.canModerate || !!user.value?.is_admin,
 )
 const profileRoute = computed(() => ({ name: 'profile', params: { username: props.post.account.acct } }))
+const storyShareable = computed(
+  () => !!user.value && config.value?.features?.stories === true && !!props.post.story_shareable,
+)
 
 async function copyLink() {
   try {
@@ -139,6 +146,14 @@ function onDelete() {
     <DropdownItem icon="person-outline" :to="profileRoute">View profile</DropdownItem>
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}
+    </DropdownItem>
+    <DropdownItem
+      v-if="storyShareable"
+      icon="add-circle-outline"
+      data-group-story-share
+      @select="storyComposer.openWithGroupPost(post.id)"
+    >
+      Add to your story
     </DropdownItem>
     <DropdownItem v-if="isAuthor" icon="create-outline" @select="editing = true">Edit</DropdownItem>
     <DropdownItem v-if="canModerate" icon="pin-outline" divided data-group-pin-toggle @select="togglePin">

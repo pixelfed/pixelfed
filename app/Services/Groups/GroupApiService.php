@@ -12,6 +12,7 @@ use App\Models\GroupMember;
 use App\Models\GroupPostHashtag;
 use App\Services\AccountService;
 use App\Services\GroupService;
+use App\Services\GroupStoryShareService;
 use App\Services\UserFilterService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -262,9 +263,10 @@ class GroupApiService
             : collect();
 
         $roles = self::commentRoles($comments->values()->merge($tops->values()));
+        $stories = $pid ? GroupStoryShareService::flags($models) : [];
 
         return $models
-            ->map(function ($gp) use ($liked, $comments, $tops, $topLiked, $counts, $groups, $pid, $withGroup, $roles) {
+            ->map(function ($gp) use ($liked, $comments, $tops, $topLiked, $counts, $groups, $pid, $withGroup, $roles, $stories) {
                 $post = self::post($gp->group_id, $gp->id, $pid, in_array((string) $gp->id, $liked, true), $gp->rendered);
 
                 if (! $post) {
@@ -279,6 +281,7 @@ class GroupApiService
                     ? self::comment($top, in_array((string) $top->id, $topLiked, true), $roles[$top->group_id.':'.$top->profile_id] ?? null)
                     : null;
                 $post['top_level_count'] = (int) ($counts[$gp->id] ?? 0);
+                $post['story_shareable'] = (bool) ($stories[(int) $gp->id] ?? false);
 
                 if ($withGroup) {
                     $group = $groups->get((string) $gp->group_id);

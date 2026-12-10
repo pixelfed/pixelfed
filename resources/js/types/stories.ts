@@ -43,6 +43,7 @@ export interface StoryNode {
 
 export interface StoryPostRef {
   id: string | null
+  group_id?: string | null
   username: string | null
   url: string
   available: boolean
@@ -58,6 +59,7 @@ export interface StoryShareCard {
   avatar: string
   width: number | null
   height: number | null
+  group?: { id: string; name: string } | null
 }
 
 export interface StoryReplyResult {

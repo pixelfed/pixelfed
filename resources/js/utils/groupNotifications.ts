@@ -39,6 +39,7 @@ export const NOTIFY_TYPES: { key: GroupNotifyType; label: string; hint: string }
   { key: 'comments', label: 'Comments on your posts', hint: 'When someone comments on your post' },
   { key: 'replies', label: 'Replies to your comments', hint: 'When someone replies to your comment' },
   { key: 'mentions', label: 'Mentions', hint: 'When someone mentions you in a post or comment' },
+  { key: 'stories', label: 'Added to stories', hint: 'When someone adds your post to their story' },
   { key: 'busy', label: 'Busy posts', hint: 'When your post, or one you commented on, takes off' },
   { key: 'threads', label: 'New comments in your threads', hint: 'On posts you commented on, bundled' },
   { key: 'pins', label: 'Pinned posts', hint: 'When admins pin a post in your group' },
@@ -52,7 +53,7 @@ export const NOTIFY_TYPES: { key: GroupNotifyType; label: string; hint: string }
 ]
 
 export const NOTIFY_SECTIONS: { title: string; keys: GroupNotifyType[]; staff?: boolean }[] = [
-  { title: 'Your posts and comments', keys: ['likes', 'comment_likes', 'comments', 'replies', 'mentions'] },
+  { title: 'Your posts and comments', keys: ['likes', 'comment_likes', 'comments', 'replies', 'mentions', 'stories'] },
   { title: 'Conversations and activity', keys: ['busy', 'threads', 'pins'] },
   { title: 'Membership', keys: ['invites', 'approvals', 'accepted', 'removals'] },
   { title: 'Running a group', keys: ['requests', 'reports', 'milestones'], staff: true },
@@ -80,6 +81,7 @@ export const NOTIFY_ROW_TYPES: Partial<Record<GroupNotificationType, { key: Grou
   'group:invite:accepted': { key: 'accepted', label: 'accepted invites' },
   'group:report': { key: 'reports', label: 'reports' },
   'group:milestone': { key: 'milestones', label: 'milestones' },
+  'group:story': { key: 'stories', label: 'story shares' },
 }
 
 export const NOTIFY_ICONS: Partial<Record<GroupNotificationType, { icon: IconName; tone: string }>> = {
@@ -165,6 +167,13 @@ export function notificationParts(notification: GroupNotification): TextPart[] {
       return [...names(notification), { text: ' liked your post in ' }, group]
     case 'group:comment:like':
       return [...names(notification), { text: ' liked your comment in ' }, group]
+    case 'group:story':
+      return [
+        ...names(notification),
+        { text: ' added your post in ' },
+        group,
+        { text: (notification.count ?? 1) > 1 ? ' to their stories' : ' to their story' },
+      ]
     case 'group:thread': {
       const count = notification.count ?? 1
       return [{ text: plural(count, 'new comment', 'new comments') }, { text: ' since yours in ' }, group]

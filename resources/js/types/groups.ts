@@ -166,6 +166,7 @@ export interface GroupPost {
   latest_comment: GroupComment | null
   top_comment: GroupComment | null
   top_level_count: number
+  story_shareable?: boolean
   group?: GroupSummary | null
 }
 
@@ -285,6 +286,7 @@ export type GroupNotificationType =
   | 'group:removed'
   | 'group:report'
   | 'group:milestone'
+  | 'group:story'
 
 export type GroupNotificationKind = 'replies' | 'likes' | 'busy' | 'requests'
 
@@ -309,6 +311,14 @@ export interface GroupNotification {
   removed?: { kind: 'post' | 'comment'; excerpt: string | null; reason: GroupReportReason | null } | null
   reasons?: GroupReportReason[] | null
   milestone?: number | null
+  story?: GroupNotificationStory | null
+}
+
+export interface GroupNotificationStory {
+  id: string
+  story_profile_id: string
+  live: boolean
+  thumb: string | null
 }
 
 export type GroupNotifyLevel = 'everything' | 'default' | 'replies' | 'off' | 'custom'
@@ -319,6 +329,7 @@ export type GroupNotifyType =
   | 'comments'
   | 'replies'
   | 'mentions'
+  | 'stories'
   | 'busy'
   | 'threads'
   | 'pins'

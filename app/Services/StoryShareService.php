@@ -125,9 +125,7 @@ class StoryShareService
         ['media' => $media, 'author' => $author] = self::shareable($sharer, $statusId);
 
         if ($part === 'avatar') {
-            $account = AccountService::get((int) $author->id, true);
-
-            return is_string($account['avatar'] ?? null) ? self::fetch($account['avatar']) : null;
+            return self::avatar($author);
         }
 
         $video = str_starts_with((string) $media->mime, 'video/');
@@ -148,7 +146,17 @@ class StoryShareService
     /**
      * @return array{bytes: string, mime: string}|null
      */
-    protected static function fetch(string $url): ?array
+    public static function avatar(Profile $author): ?array
+    {
+        $account = AccountService::get((int) $author->id, true);
+
+        return is_string($account['avatar'] ?? null) ? self::fetch($account['avatar']) : null;
+    }
+
+    /**
+     * @return array{bytes: string, mime: string}|null
+     */
+    public static function fetch(string $url): ?array
     {
         $local = rtrim((string) config('app.url'), '/').'/storage/';
 
@@ -171,7 +179,7 @@ class StoryShareService
     /**
      * @return array{bytes: string, mime: string}|null
      */
-    protected static function read(string $path): ?array
+    public static function read(string $path): ?array
     {
         if (str_contains($path, '..')) {
             return null;
@@ -330,16 +338,22 @@ class StoryShareService
             return null;
         }
 
+        $box = is_array($post['box'] ?? null) ? array_map('floatval', array_intersect_key($post['box'], array_flip(['x', 'y', 'w', 'h']))) : null;
+        $box = $box && count($box) === 4 ? $box : null;
+
+        if (($post['kind'] ?? null) === GroupStoryShareService::KIND) {
+            return GroupStoryShareService::carouselPost($post, $box);
+        }
+
         $id = is_string($post['id'] ?? null) || is_int($post['id'] ?? null) ? (string) $post['id'] : null;
         $status = $id ? StatusService::get($id, false) : null;
-        $box = is_array($post['box'] ?? null) ? array_map('floatval', array_intersect_key($post['box'], array_flip(['x', 'y', 'w', 'h']))) : null;
 
         return [
             'id' => $status ? (string) $status['id'] : null,
             'username' => $status['account']['acct'] ?? null,
             'url' => $post['url'],
             'available' => $id === null || ($status && ($status['visibility'] ?? null) === 'public'),
-            'box' => $box && count($box) === 4 ? $box : null,
+            'box' => $box,
         ];
     }
 
@@ -360,6 +374,14 @@ class StoryShareService
         }
 
         $status = self::localStatus($href);
+        $groupPost = $status ? null : GroupStoryShareService::localPost($href);
+
+        if ($groupPost) {
+            GroupStoryShareService::fromRemote($story, $sharer, $groupPost, $href);
+
+            return;
+        }
+
         $data = is_array($story->story) ? $story->story : [];
         $data['post'] = ['id' => $status ? (string) $status->id : null, 'url' => $status ? $status->url() : $href, 'uri' => $href, 'box' => null];
         $story->story = $data;
@@ -373,16 +395,21 @@ class StoryShareService
             return;
         }
 
-        $key = 'pf:story-shares:remote:'.$sharer->id;
-        Cache::add($key, 0, now()->addHour());
-
-        if ((int) Cache::increment($key) > self::REMOTE_HOURLY) {
+        if (! self::remoteAllowed($sharer)) {
             return;
         }
 
         if (self::setting((int) $status->profile_id, self::ALLOW)) {
             self::record($story, $status, $sharer);
         }
+    }
+
+    public static function remoteAllowed(Profile $sharer): bool
+    {
+        $key = 'pf:story-shares:remote:'.$sharer->id;
+        Cache::add($key, 0, now()->addHour());
+
+        return (int) Cache::increment($key) <= self::REMOTE_HOURLY;
     }
 
     /**
@@ -419,7 +446,7 @@ class StoryShareService
     /**
      * @return list<string>
      */
-    protected static function localHosts(): array
+    public static function localHosts(): array
     {
         return array_values(array_filter([
             strtolower((string) config('pixelfed.domain.app')),

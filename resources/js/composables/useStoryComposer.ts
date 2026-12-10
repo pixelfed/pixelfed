@@ -5,11 +5,15 @@ import { fetchStoryCarousel, publishStory, searchStoryMentions } from '@/api/sto
 import { useStoryViewerState } from '@/composables/useStoryViewer'
 import { overlayFields, type Sticker } from '@/utils/storyCanvas'
 
+export type StoryPostKind = 'post' | 'group'
+
 const isOpen = ref(false)
 const sharedPostId = ref<string | null>(null)
+const sharedPostKind = ref<StoryPostKind>('post')
 
 export interface StoryPostFields {
   id: string
+  kind?: StoryPostKind
   box: { x: number; y: number; w: number; h: number }
 }
 
@@ -17,12 +21,20 @@ export function useStoryComposerState() {
   return {
     isOpen: computed(() => isOpen.value),
     sharedPostId: computed(() => sharedPostId.value),
+    sharedPostKind: computed(() => sharedPostKind.value),
     open: () => {
       sharedPostId.value = null
+      sharedPostKind.value = 'post'
       isOpen.value = true
     },
     openWithPost: (id: string) => {
       sharedPostId.value = id
+      sharedPostKind.value = 'post'
+      isOpen.value = true
+    },
+    openWithGroupPost: (id: string) => {
+      sharedPostId.value = id
+      sharedPostKind.value = 'group'
       isOpen.value = true
     },
     close: () => {
@@ -36,7 +48,7 @@ export function storyFormData(image: Blob, stickers: Sticker[], post?: StoryPost
   const body = new FormData()
   body.set('image', image, 'story.jpg')
   if (post) {
-    body.set('post_id', post.id)
+    body.set(post.kind === 'group' ? 'group_post_id' : 'post_id', post.id)
     body.set('post_x', String(post.box.x))
     body.set('post_y', String(post.box.y))
     body.set('post_w', String(post.box.w))

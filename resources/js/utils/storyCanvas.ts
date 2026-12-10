@@ -40,6 +40,7 @@ export interface StoryPostCard {
   photoHeight: number
   avatar: CanvasImageSource | null
   username: string
+  group?: string | null
   x: number
   y: number
   scale: number
@@ -186,10 +187,10 @@ function roundedRect(
   ctx.closePath()
 }
 
-export function cardLayout(card: Pick<StoryPostCard, 'photoWidth' | 'photoHeight' | 'scale' | 'x' | 'y'>) {
+export function cardLayout(card: Pick<StoryPostCard, 'photoWidth' | 'photoHeight' | 'scale' | 'x' | 'y' | 'group'>) {
   const aspect = clamp(card.photoWidth / Math.max(1, card.photoHeight), 0.8, 1.91)
   const width = CARD_WIDTH * card.scale
-  const header = 104 * card.scale
+  const header = (card.group ? 120 : 104) * card.scale
   const photoHeight = width / aspect
   const height = header + photoHeight
   return {
@@ -221,6 +222,38 @@ export function cardBox(card: StoryPostCard): { x: number; y: number; w: number;
     w: round(clamp(box.width / STORY_WIDTH, 0.05, 1 - x), 4),
     h: round(clamp(box.height / STORY_HEIGHT, 0.05, 1 - y), 4),
   }
+}
+
+function fitText(ctx: CanvasRenderingContext2D, text: string, room: number): string {
+  if (ctx.measureText(text).width <= room) {
+    return text
+  }
+  let cut = text
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > room) {
+    cut = cut.slice(0, -1)
+  }
+  return `${cut.trimEnd()}…`
+}
+
+function drawGroupIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  const unit = size / 24
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(unit, unit)
+  ctx.strokeStyle = '#6E6E73'
+  ctx.lineWidth = 2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.arc(9, 8, 3.2, 0, Math.PI * 2)
+  ctx.moveTo(3, 19)
+  ctx.bezierCurveTo(3.6, 15.8, 6, 14, 9, 14)
+  ctx.bezierCurveTo(12, 14, 14.4, 15.8, 15, 19)
+  ctx.moveTo(19.5, 9)
+  ctx.arc(17, 9, 2.5, 0, Math.PI * 2)
+  ctx.moveTo(16, 14)
+  ctx.bezierCurveTo(18.6, 14.2, 20.4, 15.8, 21, 18.5)
+  ctx.stroke()
+  ctx.restore()
 }
 
 function drawCard(ctx: CanvasRenderingContext2D, card: StoryPostCard, selected: boolean, scale: number) {
@@ -258,12 +291,19 @@ function drawCard(ctx: CanvasRenderingContext2D, card: StoryPostCard, selected: 
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   const nameX = avatarX + avatarSize + 20 * card.scale
-  let name = card.username
   const room = box.left + box.width - 26 * card.scale - nameX
-  while (name.length > 1 && ctx.measureText(name).width > room) {
-    name = name.slice(0, -1)
+  const middle = box.top + box.header / 2
+  ctx.fillText(fitText(ctx, card.username, room), nameX, card.group ? middle - 19 * card.scale : middle)
+
+  if (card.group) {
+    const iconSize = 26 * card.scale
+    const lineY = middle + 21 * card.scale
+    drawGroupIcon(ctx, nameX, lineY - iconSize / 2, iconSize)
+    ctx.fillStyle = '#6E6E73'
+    ctx.font = `500 ${Math.round(26 * card.scale)}px ${STICKER_FONTS.default.family}`
+    const groupX = nameX + iconSize + 8 * card.scale
+    ctx.fillText(fitText(ctx, card.group, room - iconSize - 8 * card.scale), groupX, lineY)
   }
-  ctx.fillText(name === card.username ? name : `${name.slice(0, -1)}…`, nameX, box.top + box.header / 2)
 
   const photoTop = box.top + box.header
   const cover = Math.max(box.width / card.photoWidth, box.photoHeight / card.photoHeight)

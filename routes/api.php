@@ -513,6 +513,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('share/{id}', [StoryApiV1Controller::class, 'shareCard'])->whereNumber('id')->middleware($middleware);
             Route::get('shared/{id}', [StoryApiV1Controller::class, 'sharedStory'])->whereNumber('id')->middleware($middleware);
             Route::get('share/{id}/image', [StoryApiV1Controller::class, 'shareImage'])->whereNumber('id')->middleware($middleware);
+            Route::get('share/groups/{id}', [StoryApiV1Controller::class, 'shareGroupCard'])->whereNumber('id')->middleware($middleware);
+            Route::get('share/groups/{id}/image', [StoryApiV1Controller::class, 'shareGroupImage'])->whereNumber('id')->middleware($middleware);
         });
 
         Route::prefix('collections')->group(function () use ($middleware) {

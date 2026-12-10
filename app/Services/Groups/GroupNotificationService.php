@@ -18,8 +18,10 @@ use App\Models\GroupPost;
 use App\Models\GroupReport;
 use App\Models\Notification;
 use App\Models\Profile;
+use App\Models\StoryShare;
 use App\Services\AccountService;
 use App\Services\GroupService;
+use App\Services\GroupStoryShareService;
 use App\Services\NotificationService;
 use App\Services\UserFilterService;
 use Illuminate\Database\Eloquent\Builder;
@@ -49,6 +51,7 @@ class GroupNotificationService
         'group:removed',
         'group:report',
         'group:milestone',
+        'group:story',
     ];
 
     const KINDS = [
@@ -63,6 +66,7 @@ class GroupNotificationService
         'group:comment:like' => GroupComment::class,
         'group:thread' => GroupPost::class,
         'group:report' => Group::class,
+        'group:story' => GroupPost::class,
     ];
 
     const HIDDEN = ['group:busy', 'group:removed', 'group:report', 'group:milestone'];
@@ -199,6 +203,7 @@ class GroupNotificationService
             'group:comment:like' => GroupLike::query()->where('comment_id', $notification->item_id),
             'group:thread' => GroupComment::query()->where('status_id', $notification->item_id),
             'group:report' => GroupReport::query()->where('group_id', $notification->item_id),
+            'group:story' => StoryShare::query()->where('group_post_id', $notification->item_id),
             default => GroupLike::query()->where('status_id', $notification->item_id)->whereNull('comment_id'),
         };
 
@@ -960,6 +965,7 @@ class GroupNotificationService
                     'removed' => $n->action === 'group:removed' ? $detail : null,
                     'reasons' => $n->action === 'group:report' ? self::reportReasons($n) : null,
                     'milestone' => $n->action === 'group:milestone' ? (int) $n->getAttribute('message') : null,
+                    'story' => $n->action === GroupStoryShareService::ACTION && $postId ? GroupStoryShareService::latest((int) $postId, (int) $n->actor_id) : null,
                 ];
             })
             ->filter()
@@ -980,7 +986,7 @@ class GroupNotificationService
         }
 
         $items = self::bundleItems($notification, $since);
-        $count = (clone $items)->count();
+        $count = self::bundleTotal($notification, $items);
         $ids = (clone $items)->orderByDesc('id')->limit(10)->pluck('profile_id')->map(fn ($id) => (int) $id)->unique()->take(2)->all();
         $actors = collect($ids)->map(fn ($id) => AccountService::get($id, true))->filter()->values()->all();
 
@@ -991,7 +997,14 @@ class GroupNotificationService
     {
         $since = isset(self::BUNDLED[(string) $notification->action]) ? self::since($notification) : null;
 
-        return $since ? max(self::bundleItems($notification, $since)->count(), 1) : 1;
+        return $since ? max(self::bundleTotal($notification, self::bundleItems($notification, $since)), 1) : 1;
+    }
+
+    protected static function bundleTotal(Notification $notification, Builder $items): int
+    {
+        return $notification->action === GroupStoryShareService::ACTION
+            ? (clone $items)->distinct()->count('profile_id')
+            : (clone $items)->count();
     }
 
     /**

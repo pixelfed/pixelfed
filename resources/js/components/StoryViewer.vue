@@ -14,6 +14,7 @@ import { useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
 import { getErrorMessage } from '@/lib/http'
 import type { StoryItem, StoryNode } from '@/types/stories'
 import { formatCount, timeAgo } from '@/utils/format'
+import { groupPostRoute } from '@/utils/groups'
 import { isTyping } from '@/utils/keyboard'
 
 const DEFAULT_DURATION_MS = 5000
@@ -77,11 +78,15 @@ const halted = computed(
     postTip.value,
 )
 const post = computed(() => item.value?.post ?? null)
-const postRoute = computed(() =>
-  post.value?.id && post.value.username
-    ? { name: 'post', params: { username: post.value.username, id: post.value.id } }
-    : null,
-)
+const postRoute = computed<RouteLocationRaw | null>(() => {
+  if (!post.value?.id) {
+    return null
+  }
+  if (post.value.group_id) {
+    return groupPostRoute(post.value.group_id, post.value.id)
+  }
+  return post.value.username ? { name: 'post', params: { username: post.value.username, id: post.value.id } } : null
+})
 
 function percent(value: number): string {
   return `${Math.round(value * 10000) / 100}%`

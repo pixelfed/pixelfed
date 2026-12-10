@@ -47,6 +47,10 @@ export function fetchStoryShare(statusId: string): Promise<StoryShareCard> {
   return getJson<StoryShareCard>(`/api/v1.2/stories/share/${encodeURIComponent(statusId)}`)
 }
 
+export function fetchGroupStoryShare(postId: string): Promise<StoryShareCard> {
+  return getJson<StoryShareCard>(`/api/v1.2/stories/share/groups/${encodeURIComponent(postId)}`)
+}
+
 export function fetchSharedStory(shareId: string): Promise<StoryNode> {
   return getJson<StoryNode>(`/api/v1.2/stories/shared/${encodeURIComponent(shareId)}`)
 }

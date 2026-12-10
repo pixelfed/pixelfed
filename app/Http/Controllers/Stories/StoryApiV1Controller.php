@@ -18,6 +18,7 @@ use App\Models\StoryShare;
 use App\Models\StoryView;
 use App\Services\AccountService;
 use App\Services\DirectMessageService;
+use App\Services\GroupStoryShareService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\MediaPathService;
 use App\Services\StoryIndexService;
@@ -437,10 +438,11 @@ class StoryApiV1Controller extends Controller
             'overlays.*.y' => 'numeric',
             'overlays.*.type' => 'string|in:text,mention,url,hashtag',
             'post_id' => 'sometimes|nullable|integer|min:1',
-            'post_x' => 'required_with:post_id|numeric|min:0|max:1',
-            'post_y' => 'required_with:post_id|numeric|min:0|max:1',
-            'post_w' => 'required_with:post_id|numeric|min:0.05|max:1',
-            'post_h' => 'required_with:post_id|numeric|min:0.05|max:1',
+            'group_post_id' => 'sometimes|nullable|integer|min:1',
+            'post_x' => 'required_with:post_id,group_post_id|numeric|min:0|max:1',
+            'post_y' => 'required_with:post_id,group_post_id|numeric|min:0|max:1',
+            'post_w' => 'required_with:post_id,group_post_id|numeric|min:0.05|max:1',
+            'post_h' => 'required_with:post_id,group_post_id|numeric|min:0.05|max:1',
         ]);
 
         $user = $request->user();
@@ -448,8 +450,11 @@ class StoryApiV1Controller extends Controller
 
         abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
 
+        abort_if(! empty($validated['post_id']) && ! empty($validated['group_post_id']), 422, 'Add one post at a time.');
+
         $shared = ! empty($validated['post_id']) ? StoryShareService::shareable($user->profile, $validated['post_id']) : null;
-        $box = $shared ? [
+        $sharedGroup = ! empty($validated['group_post_id']) ? GroupStoryShareService::shareable($user->profile, $validated['group_post_id']) : null;
+        $box = $shared || $sharedGroup ? [
             'x' => round((float) $validated['post_x'], 4),
             'y' => round((float) $validated['post_y'], 4),
             'w' => round((float) $validated['post_w'], 4),
@@ -576,10 +581,18 @@ class StoryApiV1Controller extends Controller
                 StoryShareService::attach($story, $shared['status'], $shared['author'], $box);
             }
 
+            if ($sharedGroup) {
+                GroupStoryShareService::attach($story, $sharedGroup['post'], $sharedGroup['group'], $sharedGroup['author'], $box);
+            }
+
             $story->save();
 
             if ($shared) {
                 StoryShareService::record($story, $shared['status'], $user->profile);
+            }
+
+            if ($sharedGroup) {
+                GroupStoryShareService::record($story, $sharedGroup['post'], $user->profile);
             }
 
             StoryService::delLatest($story->profile_id);
@@ -728,6 +741,28 @@ class StoryApiV1Controller extends Controller
         abort_if(UserRoleService::denies($request->user(), 'can-use-stories'), 403, 'Invalid permissions for this action');
 
         return response()->json(StoryShareService::card($request->user()->profile, $id));
+    }
+
+    public function shareGroupCard(Request $request, $id): JsonResponse
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+        abort_if(UserRoleService::denies($request->user(), 'can-use-stories'), 403, 'Invalid permissions for this action');
+
+        return response()->json(GroupStoryShareService::card($request->user()->profile, $id));
+    }
+
+    public function shareGroupImage(Request $request, $id)
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+
+        $image = GroupStoryShareService::image($request->user()->profile, $id, $request->input('part') === 'avatar' ? 'avatar' : 'photo');
+        abort_if(! $image, 404, 'This image could not be loaded.');
+
+        return response($image['bytes'], 200, [
+            'Content-Type' => $image['mime'],
+            'Cache-Control' => 'private, max-age=600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function sharedStory(Request $request, $id): JsonResponse
