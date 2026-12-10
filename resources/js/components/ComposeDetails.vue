@@ -293,9 +293,9 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
           class="relative flex h-touch min-w-0 items-center gap-1.5 has-[select:focus-visible]:text-ink"
           :class="autoDetected ? 'text-ink' : 'text-mute'"
         >
-          <span v-if="autoDetected" class="shrink-0 rounded-full bg-tile px-2 py-0.5 text-caption font-bold"
-            >Detected</span
-          >
+          <span v-if="autoDetected" class="shrink-0 rounded-full bg-tile px-2 py-0.5 text-caption font-bold">
+            Detected
+          </span>
           <span class="truncate">{{ languageLabel }}</span>
           <AppIcon name="chevron-down" :size="16" />
           <select v-model="language" aria-label="Post language" class="absolute inset-0 cursor-pointer opacity-0">

@@ -281,7 +281,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       @change="onFiles"
     />
 
-    <div v-if="!open" class="flex h-[60px] items-center gap-2.5 rounded-full bg-tile pr-2 pl-2.5">
+    <div v-if="!open" class="@container flex h-[60px] items-center gap-2.5 rounded-full bg-tile pr-2 pl-2.5">
       <Avatar :src="user?.avatar" :name="user?.username" :size="40" />
       <button type="button" class="flex h-full min-w-0 flex-1 items-center text-left text-mute" @click="expand()">
         <span class="truncate">Write something to the group</span>
@@ -292,6 +292,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       <button
         v-if="gifs"
         type="button"
+        class="@max-md:hidden"
         :class="roundButton"
         aria-label="Add a GIF"
         aria-haspopup="dialog"
@@ -300,22 +301,29 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       >
         <AppIcon name="gif-outline" :size="22" />
       </button>
-      <button v-if="titles" type="button" :class="roundButton" aria-label="Add a title" @click="addTitle">
+      <button
+        v-if="titles"
+        type="button"
+        class="@max-md:hidden"
+        :class="roundButton"
+        aria-label="Add a title"
+        @click="addTitle"
+      >
         <AppIcon name="text-outline" :size="20" />
       </button>
-      <button type="button" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
+      <button type="button" class="@max-md:hidden" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
         <AppIcon name="pricetag-outline" :size="20" />
       </button>
     </div>
 
     <form
       v-else
-      class="flex flex-col gap-3 rounded-[28px] bg-tile p-3 pl-2.5"
+      class="@container flex flex-col gap-3 rounded-[28px] bg-tile p-3 pl-2.5"
       @submit.prevent="submit"
       @paste="onPaste"
     >
       <div class="flex items-start gap-2.5">
-        <Avatar :src="user?.avatar" :name="user?.username" :size="40" />
+        <Avatar :src="user?.avatar" :name="user?.username" :size="40" class="@max-md:hidden" />
         <div class="flex min-w-0 flex-1 flex-col">
           <div v-if="titles && titleOpen" class="flex items-center gap-1 border-b border-line" data-group-title-field>
             <label class="min-w-0 flex-1">
@@ -355,7 +363,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         </div>
       </div>
 
-      <ul v-if="drafts.length" class="grid grid-cols-4 gap-2 pl-[50px]" aria-label="Photos">
+      <ul v-if="drafts.length" class="grid grid-cols-4 gap-2 @md:pl-[50px]" aria-label="Photos">
         <li
           v-for="draft in drafts"
           :key="draft.key"
@@ -391,7 +399,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         </li>
       </ul>
 
-      <div v-if="gif" class="flex flex-col gap-2 pl-[50px]">
+      <div v-if="gif" class="flex flex-col gap-2 @md:pl-[50px]">
         <div
           class="relative w-[180px] overflow-hidden rounded-xl bg-screen"
           :style="{ aspectRatio: `${gif.preview.width || 1} / ${gif.preview.height || 1}` }"
@@ -436,7 +444,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         </label>
       </div>
 
-      <label v-if="editing" class="flex flex-col gap-1.5 pl-[50px]">
+      <label v-if="editing" class="flex flex-col gap-1.5 @md:pl-[50px]">
         <span class="text-small font-semibold text-mute">Describe this photo</span>
         <input
           v-model="editing.alt"
@@ -447,13 +455,13 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         />
       </label>
 
-      <p v-if="notice && !failure" class="pl-[50px] text-caption text-mute" role="status">{{ notice }}</p>
-      <p v-if="failure" class="pl-[50px] text-caption text-like" role="alert">{{ failure }}</p>
-      <p v-else class="pl-[50px] text-caption text-mute" data-group-format-hint>
+      <p v-if="notice && !failure" class="text-caption text-mute @md:pl-[50px]" role="status">{{ notice }}</p>
+      <p v-if="failure" class="text-caption text-like @md:pl-[50px]" role="alert">{{ failure }}</p>
+      <p v-else class="text-caption text-mute @md:pl-[50px]" data-group-format-hint>
         Select text and pick a style, or type Markdown. Tap ? for the full list.
       </p>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2" data-group-compose-actions>
         <button
           type="button"
           :class="roundButton"
@@ -489,15 +497,21 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         <button type="button" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
           <AppIcon name="pricetag-outline" :size="20" />
         </button>
-        <span class="ml-auto text-caption" :class="tooLong ? 'text-like' : 'text-mute'">
+        <span
+          class="ml-auto pl-1 text-caption whitespace-nowrap tabular-nums"
+          :class="tooLong ? 'text-like' : 'text-mute'"
+          data-group-count
+        >
           {{ length }} / {{ limits.captionLength }}
         </span>
-        <button type="button" class="h-touch px-3 text-[15px] font-semibold text-ink-soft" @click="reset">
-          Cancel
-        </button>
-        <button type="submit" :class="primaryButton" :disabled="!canPost">
-          {{ create.isPending.value ? 'Posting' : 'Post' }}
-        </button>
+        <div class="flex items-center gap-2 @max-md:basis-full @max-md:justify-end">
+          <button type="button" class="h-touch px-3 text-[15px] font-semibold text-ink-soft" @click="reset">
+            Cancel
+          </button>
+          <button type="submit" :class="primaryButton" :disabled="!canPost">
+            {{ create.isPending.value ? 'Posting' : 'Post' }}
+          </button>
+        </div>
       </div>
     </form>
     <KlipyPicker v-if="gifOpen" @pick="onGif" @close="gifOpen = false" />
