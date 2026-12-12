@@ -38,6 +38,8 @@ class PortfolioController extends BaseSettingsController
             'sensitive' => ['sometimes', 'string', Rule::in(PortfolioService::SENSITIVE_MODES)],
             'title' => ['sometimes', 'nullable', 'string', 'max:'.PortfolioService::TITLE_LIMIT],
             'tagline' => ['sometimes', 'nullable', 'string', 'max:'.PortfolioService::TAGLINE_LIMIT],
+            'statement' => ['sometimes', 'nullable', 'string', 'max:'.PortfolioService::STATEMENT_LIMIT],
+            'cv' => ['sometimes', 'nullable', 'string', 'max:'.PortfolioService::CV_LIMIT],
             'custom_colors' => ['sometimes', 'array'],
             'custom_colors.background' => ['sometimes', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'custom_colors.text' => ['sometimes', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
@@ -173,6 +175,8 @@ class PortfolioController extends BaseSettingsController
                 'galleries' => PortfolioService::MAX_GALLERIES,
                 'title' => PortfolioService::TITLE_LIMIT,
                 'tagline' => PortfolioService::TAGLINE_LIMIT,
+                'statement' => PortfolioService::STATEMENT_LIMIT,
+                'cv' => PortfolioService::CV_LIMIT,
             ],
         ];
     }

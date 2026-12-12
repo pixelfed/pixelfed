@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { displayTagline, displayTitle, portfolioLinks, activeGallery, type PortfolioViewModel } from '../../model'
+import {
+  activeGallery,
+  displayStatement,
+  displayTagline,
+  displayTitle,
+  portfolioLinks,
+  type PortfolioLink,
+  type PortfolioViewModel,
+} from '../../model'
 import { usePortfolioNav } from '../../nav'
 import GalleryNav from '../GalleryNav.vue'
 import PfIcon, { type PfIconName } from '../PfIcon.vue'
 import PfText from '../PfText.vue'
 import PortfolioFooter from '../PortfolioFooter.vue'
+import PortfolioStatement from '../PortfolioStatement.vue'
 import PostFeed from '../PostFeed.vue'
 
 const props = defineProps<{
@@ -21,13 +30,25 @@ const emit = defineEmits<{
 const nav = usePortfolioNav()
 const slideshow = ref(false)
 
-const ICONS: Record<string, PfIconName> = { profile: 'person', website: 'link', rss: 'rss' }
-const LABELS: Record<string, string> = { profile: 'Pixelfed profile', website: 'Website', rss: 'RSS feed' }
+const ICONS: Record<string, PfIconName> = { profile: 'person', website: 'link', cv: 'document', rss: 'rss' }
+const LABELS: Record<string, string> = { profile: 'Pixelfed profile', website: 'Website', cv: 'CV', rss: 'RSS feed' }
+const CV = { name: 'cv' as const }
 
 const links = computed(() => portfolioLinks(props.model))
 const gallery = computed(() => activeGallery(props.model))
 const intro = computed(() => (gallery.value ? gallery.value.description : displayTagline(props.model)))
+const statement = computed(() => displayStatement(props.model))
 const home = { name: 'home' as const }
+
+function linkHref(link: PortfolioLink): string {
+  return link.key === 'cv' ? nav.href(CV) : link.href
+}
+
+function openLink(link: PortfolioLink, event: MouseEvent) {
+  if (link.key === 'cv') {
+    nav.go(CV, event)
+  }
+}
 
 const pill = 'inline-flex h-10 items-center justify-center rounded-full bg-(--pf-tile) hover:bg-(--pf-line)'
 </script>
@@ -53,19 +74,30 @@ const pill = 'inline-flex h-10 items-center justify-center rounded-full bg-(--pf
         <a
           v-for="link in links"
           :key="link.key"
-          :href="link.href"
+          :href="linkHref(link)"
           :aria-label="LABELS[link.key]"
-          :rel="link.key === 'website' ? 'me noopener' : 'noopener'"
+          :rel="link.key === 'cv' ? undefined : link.key === 'website' ? 'me noopener' : 'noopener'"
           :class="[pill, 'w-11']"
+          :data-portfolio-link="link.key"
+          @click="openLink(link, $event)"
         >
           <PfIcon :name="ICONS[link.key]" :size="18" />
         </a>
       </div>
     </header>
 
-    <p v-if="intro" class="max-w-[640px] px-5 pt-3 pb-7 text-[15px] text-pretty text-(--pf-mute)">
-      <PfText :text="intro" :emojis="model.account.emojis" />
-    </p>
+    <div v-if="intro || statement" class="flex max-w-[680px] flex-col gap-3 px-5 pt-3 pb-7">
+      <p v-if="intro" class="text-[15px] text-pretty text-(--pf-mute)">
+        <PfText :text="intro" :emojis="model.account.emojis" />
+      </p>
+      <PortfolioStatement
+        v-if="statement"
+        :text="statement"
+        :emojis="model.account.emojis"
+        :lines="3"
+        class="text-[15px] leading-[1.65]"
+      />
+    </div>
     <div v-else class="h-4" />
 
     <main class="flex-1 px-1 pb-10">

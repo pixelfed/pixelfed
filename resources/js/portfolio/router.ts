@@ -8,6 +8,7 @@ export function createPortfolioRouter(base: string) {
     history: createWebHistory(base),
     routes: [
       { path: '/:username', name: 'home', component: FeedPage },
+      { path: '/:username/cv', name: 'cv', component: FeedPage },
       { path: '/:username/c/:gallery(\\d+)', name: 'gallery', component: FeedPage },
       { path: '/:username/:id(\\d+)', name: 'post', component: PostPage },
       { path: '/:pathMatch(.*)*', name: 'missing', component: MissingPage },

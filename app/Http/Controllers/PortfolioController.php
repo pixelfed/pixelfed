@@ -42,6 +42,11 @@ class PortfolioController extends Controller
         return $this->render($request, $username);
     }
 
+    public function showCv(Request $request, string $username): Response
+    {
+        return $this->render($request, $username, cv: true);
+    }
+
     public function showGallery(Request $request, string $username, string $gallery): Response
     {
         return $this->render($request, $username, $gallery);
@@ -135,10 +140,14 @@ class PortfolioController extends Controller
         return $this->activityJson($res);
     }
 
-    protected function render(Request $request, string $username, ?string $gallery = null, ?string $post = null): Response
+    protected function render(Request $request, string $username, ?string $gallery = null, ?string $post = null, bool $cv = false): Response
     {
         $resolved = PortfolioService::resolve($username);
         $payload = $resolved ? PortfolioService::bootstrap($resolved, $gallery, $post) : null;
+
+        if ($payload && $cv && empty($payload['settings']['cv'])) {
+            $payload = null;
+        }
 
         if (! $resolved || ! $payload) {
             return response()->view('portfolio.app', [
@@ -162,13 +171,17 @@ class PortfolioController extends Controller
             ], 404);
         }
 
+        if ((int) $request->user()?->profile_id === (int) $resolved['profile']->id) {
+            $payload['edit'] = PortfolioService::settingsUrl();
+        }
+
         return response()->view('portfolio.app', [
             'payload' => $payload,
-            'meta' => $this->meta($request, $resolved, $payload),
+            'meta' => $this->meta($request, $resolved, $payload, $cv),
         ]);
     }
 
-    protected function meta(Request $request, array $resolved, array $payload): array
+    protected function meta(Request $request, array $resolved, array $payload, bool $cv = false): array
     {
         $settings = $payload['settings'];
         $account = $payload['account'];
@@ -186,6 +199,8 @@ class PortfolioController extends Controller
 
         if ($post) {
             $title = ($caption ? Str::limit(Str::before($caption, "\n"), 70) : 'Photo').' | '.$name;
+        } elseif ($cv) {
+            $title = 'CV | '.$name;
         } elseif ($gallery) {
             $title = $gallery['title'].' | '.$name;
         } else {
@@ -206,12 +221,12 @@ class PortfolioController extends Controller
             }
         }
 
-        $description = $caption ?? $gallery['description'] ?? $settings['tagline'] ?? $bio;
+        $description = $caption ?? $gallery['description'] ?? $settings['tagline'] ?? $settings['statement'] ?? $bio;
         $dark = $this->isDark($settings['colors']['background']);
 
         return [
             'title' => $title,
-            'description' => $description ? Str::limit($description, 200) : null,
+            'description' => $description ? Str::limit(Str::squish($description), 200) : null,
             'image' => $image,
             'robots' => $searchable ? null : 'noindex, nofollow',
             'rss' => $payload['urls']['rss'] ?? null,

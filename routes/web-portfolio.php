@@ -18,6 +18,7 @@ Route::domain(config('portfolio.domain'))->group(function () {
         Route::get('/', [PortfolioController::class, 'index']);
         Route::get('settings', [PortfolioController::class, 'settings']);
         Route::get('{username}', [PortfolioController::class, 'show'])->where('username', '[A-Za-z0-9_.-]+');
+        Route::get('{username}/cv', [PortfolioController::class, 'showCv'])->where('username', '[A-Za-z0-9_.-]+');
         Route::get('{username}/c/{gallery}', [PortfolioController::class, 'showGallery'])->where('username', '[A-Za-z0-9_.-]+')->whereNumber('gallery');
         Route::get('{username}/{id}', [PortfolioController::class, 'showPost'])->where('username', '[A-Za-z0-9_.-]+')->whereNumber('id');
     });

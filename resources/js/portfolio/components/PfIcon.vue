@@ -14,6 +14,8 @@ export type PfIconName =
   | 'albums'
   | 'open'
   | 'close'
+  | 'document'
+  | 'pencil'
 
 const ICONS: Record<PfIconName, { paths: string[]; fill?: boolean; stroke?: number }> = {
   'chevron-back': { paths: ['M328 112 184 256l144 144'], stroke: 48 },
@@ -52,6 +54,17 @@ const ICONS: Record<PfIconName, { paths: string[]; fill?: boolean; stroke?: numb
     ],
   },
   close: { paths: ['M368 368 144 144M368 144 144 368'], stroke: 40 },
+  document: {
+    paths: [
+      'M416 221.25V416a48 48 0 0 1-48 48H144a48 48 0 0 1-48-48V96a48 48 0 0 1 48-48h98.75a32 32 0 0 1 22.62 9.37l141.26 141.26a32 32 0 0 1 9.37 22.62Z',
+      'M256 56v120a32 32 0 0 0 32 32h120M176 288h160M176 368h160',
+    ],
+  },
+  pencil: {
+    paths: [
+      'M364.13 125.25 87 403l-23 45 44.99-23 277.76-277.13-22.62-22.62ZM420.69 68.69l-22.62 22.62 22.62 22.63 22.62-22.63a16 16 0 0 0 0-22.62h0a16 16 0 0 0-22.62 0Z',
+    ],
+  },
 }
 
 const props = withDefaults(

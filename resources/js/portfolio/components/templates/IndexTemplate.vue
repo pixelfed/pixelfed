@@ -4,6 +4,7 @@ import {
   activeGallery,
   displayAvatar,
   displayBio,
+  displayStatement,
   displayTagline,
   displayTitle,
   portfolioLinks,
@@ -13,6 +14,7 @@ import { usePortfolioNav } from '../../nav'
 import GalleryNav from '../GalleryNav.vue'
 import PfText from '../PfText.vue'
 import PortfolioLinks from '../PortfolioLinks.vue'
+import PortfolioStatement from '../PortfolioStatement.vue'
 import PostFeed from '../PostFeed.vue'
 
 const props = defineProps<{
@@ -54,6 +56,13 @@ const label = 'pf-mono pb-1.5 text-[11px] tracking-[0.06em] text-(--pf-mute) upp
         <p v-if="displayBio(model)" class="text-[14px] leading-[1.5] text-pretty text-(--pf-mute)">
           <PfText :text="displayBio(model)" :emojis="model.account.emojis" />
         </p>
+        <PortfolioStatement
+          v-if="displayStatement(model)"
+          :text="displayStatement(model) ?? ''"
+          :emojis="model.account.emojis"
+          :lines="6"
+          class="mt-1 text-[14px] leading-[1.6]"
+        />
       </div>
 
       <div v-if="model.galleries.length" class="flex flex-col">

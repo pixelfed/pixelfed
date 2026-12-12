@@ -25,11 +25,13 @@ const props = withDefaults(
     isSelf?: boolean
     bordered?: boolean
     placement?: 'bottom-end' | 'bottom-center'
+    portfolio?: string | null
   }>(),
   {
     isSelf: false,
     bordered: false,
     placement: 'bottom-end',
+    portfolio: null,
   },
 )
 
@@ -175,6 +177,7 @@ function onBlock() {
       />
     </template>
 
+    <DropdownItem v-if="portfolio" icon="images-outline" :href="portfolio">Portfolio</DropdownItem>
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}
     </DropdownItem>

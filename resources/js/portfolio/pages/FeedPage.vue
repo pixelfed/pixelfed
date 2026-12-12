@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PortfolioCv from '../components/PortfolioCv.vue'
 import PortfolioView from '../components/PortfolioView.vue'
 import { activeGallery, plainTitle, type PortfolioViewModel } from '../model'
 import { feedState, loadMore, store } from '../store'
@@ -12,6 +13,7 @@ const router = useRouter()
 const galleryId = computed(() => (typeof route.params.gallery === 'string' ? route.params.gallery : null))
 const known = computed(() => !galleryId.value || store.boot.galleries.some((item) => item.id === galleryId.value))
 const state = computed(() => feedState(galleryId.value))
+const cvOpen = computed(() => route.name === 'cv' && !!store.boot.settings.cv)
 const slide = computed(() => {
   const value = Number(route.query.slide)
   return Number.isInteger(value) && value > 0 ? value - 1 : 0
@@ -40,11 +42,29 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => route.name === 'cv' && !store.boot.settings.cv,
+  (empty) => {
+    if (empty) {
+      router.replace({ name: 'home', params: { username: store.boot.account.username } })
+    }
+  },
+  { immediate: true },
+)
+
 watchEffect(() => {
   const gallery = activeGallery(model.value)
   const name = plainTitle(model.value)
-  document.title = gallery ? `${gallery.title} | ${name}` : name
+  document.title = cvOpen.value ? `CV | ${name}` : gallery ? `${gallery.title} | ${name}` : name
 })
+
+function closeCv() {
+  if (window.history.state?.back) {
+    router.back()
+    return
+  }
+  router.replace({ name: 'home', params: { username: store.boot.account.username } })
+}
 
 function onSlide(index: number) {
   const value = index > 0 ? String(index + 1) : undefined
@@ -55,6 +75,9 @@ function onSlide(index: number) {
 </script>
 
 <template>
-  <PortfolioView v-if="known" :model="model" :slide="slide" @more="loadMore(galleryId)" @slide="onSlide" />
+  <template v-if="known">
+    <PortfolioView :model="model" :slide="slide" @more="loadMore(galleryId)" @slide="onSlide" />
+    <PortfolioCv v-if="cvOpen" :model="model" @close="closeCv" />
+  </template>
   <MissingPage v-else />
 </template>

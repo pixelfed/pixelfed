@@ -15,7 +15,7 @@ export interface PortfolioSettingsResponse {
   available: boolean
   searchable: boolean
   items_count: number
-  limits: { items: number; galleries: number; title: number; tagline: number }
+  limits: { items: number; galleries: number; title: number; tagline: number; statement: number; cv: number }
 }
 
 export interface PortfolioPreviewResponse {

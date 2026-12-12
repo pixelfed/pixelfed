@@ -27,6 +27,10 @@ class PortfolioService
 
     public const TAGLINE_LIMIT = 160;
 
+    public const STATEMENT_LIMIT = 5000;
+
+    public const CV_LIMIT = 10000;
+
     public const TEMPLATES = ['gallery', 'editorial', 'darkroom', 'index'];
 
     public const LAYOUTS = ['grid', 'masonry', 'rows', 'slideshow'];
@@ -207,6 +211,8 @@ class PortfolioService
             'font' => self::pick($meta['font'] ?? null, self::FONTS, 'sans'),
             'title' => self::text($meta['title'] ?? null, self::TITLE_LIMIT),
             'tagline' => self::text($meta['tagline'] ?? null, self::TAGLINE_LIMIT),
+            'statement' => self::longText($meta['statement'] ?? null, self::STATEMENT_LIMIT),
+            'cv' => self::longText($meta['cv'] ?? null, self::CV_LIMIT),
             'cover_status_id' => self::id($meta['cover_status_id'] ?? null),
             'source' => $portfolio->profile_source === 'custom' ? 'curated' : 'recent',
             'galleries' => self::ids($meta['galleries'] ?? []),
@@ -266,6 +272,12 @@ class PortfolioService
         foreach (['title' => self::TITLE_LIMIT, 'tagline' => self::TAGLINE_LIMIT] as $key => $limit) {
             if (array_key_exists($key, $input)) {
                 $meta[$key] = self::text($input[$key], $limit);
+            }
+        }
+
+        foreach (['statement' => self::STATEMENT_LIMIT, 'cv' => self::CV_LIMIT] as $key => $limit) {
+            if (array_key_exists($key, $input)) {
+                $meta[$key] = self::longText($input[$key], $limit);
             }
         }
 
@@ -827,6 +839,20 @@ class PortfolioService
         $value = trim(preg_replace('/\s+/u', ' ', strip_tags($value)) ?? '');
 
         return $value === '' ? null : mb_substr($value, 0, $limit);
+    }
+
+    protected static function longText($value, int $limit): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = str_replace(["\r\n", "\r"], "\n", $value);
+        $value = preg_replace('/[^\P{Cc}\n\t]/u', '', $value) ?? '';
+        $value = preg_replace('/[ \t]+$/m', '', $value) ?? '';
+        $value = trim(preg_replace("/\n{3,}/", "\n\n", $value) ?? '');
+
+        return $value === '' ? null : rtrim(mb_substr($value, 0, $limit));
     }
 
     /**

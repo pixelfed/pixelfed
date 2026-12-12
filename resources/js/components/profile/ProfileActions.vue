@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
+import { computed } from 'vue'
 import { keys } from '@/api/keys'
 import FollowButton from '@/components/FollowButton.vue'
 import ProfileMenu from '@/components/profile/ProfileMenu.vue'
@@ -27,6 +28,9 @@ const props = withDefaults(
 
 const guest = appConfig.guest
 const portfolio = usePortfolioLink(() => props.account)
+const showsMessage = computed(() => !props.isSelf && !guest && props.message)
+const portfolioInRow = computed(() => !!portfolio.data.value && (!props.grow || props.isSelf || !showsMessage.value))
+const portfolioInMenu = computed(() => (portfolio.data.value && !portfolioInRow.value ? portfolio.data.value : null))
 const queryClient = useQueryClient()
 
 function remember() {
@@ -54,9 +58,22 @@ const secondary =
         Message
       </RouterLink>
     </template>
-    <a v-if="portfolio.data.value && !grow" :href="portfolio.data.value" :class="secondary">Portfolio</a>
+    <a
+      v-if="portfolioInRow"
+      :href="portfolio.data.value ?? ''"
+      :class="[secondary, grow ? 'flex-1' : '']"
+      data-profile-portfolio
+    >
+      Portfolio
+    </a>
     <div class="relative shrink-0">
-      <ProfileMenu :account="account" :is-self="isSelf" :bordered="bordered" :placement="placement" />
+      <ProfileMenu
+        :account="account"
+        :is-self="isSelf"
+        :bordered="bordered"
+        :placement="placement"
+        :portfolio="portfolioInMenu"
+      />
     </div>
   </div>
 </template>

@@ -30,7 +30,13 @@ import { useLayout } from '@/composables/useLayout'
 import { useSettingHighlight } from '@/composables/useSettingHighlight'
 import { getErrorMessage } from '@/lib/http'
 import type { PortfolioViewModel } from '@/portfolio/model'
-import { TEMPLATE_DEFAULTS, THEME_COLORS } from '@/portfolio/theme'
+import {
+  BACKGROUND_PRESETS,
+  matchingPreset,
+  TEMPLATE_DEFAULTS,
+  THEME_COLORS,
+  type BackgroundPreset,
+} from '@/portfolio/theme'
 import type {
   PortfolioColors,
   PortfolioFont,
@@ -41,7 +47,6 @@ import type {
   PortfolioSource,
   PortfolioSpacing,
   PortfolioTemplate,
-  PortfolioTheme,
 } from '@/portfolio/types'
 import { collectionCover } from '@/utils/collections'
 import { copyText } from '@/utils/download'
@@ -79,11 +84,6 @@ const SPACING_OPTIONS: { key: PortfolioSpacing; label: string }[] = [
   { key: 'small', label: 'Small' },
   { key: 'large', label: 'Large' },
 ]
-const THEME_OPTIONS: { key: PortfolioTheme; label: string }[] = [
-  { key: 'light', label: 'Light' },
-  { key: 'dark', label: 'Dark' },
-  { key: 'custom', label: 'Custom' },
-]
 const FONT_OPTIONS: { key: PortfolioFont; label: string }[] = [
   { key: 'sans', label: 'Sans' },
   { key: 'serif', label: 'Serif' },
@@ -93,6 +93,10 @@ const COLOR_FIELDS: { key: keyof PortfolioColors; label: string }[] = [
   { key: 'background', label: 'Background' },
   { key: 'text', label: 'Text' },
   { key: 'accent', label: 'Accent' },
+]
+const PRESET_GROUPS = [
+  { tone: 'light', label: 'Light', presets: BACKGROUND_PRESETS.filter((preset) => preset.tone === 'light') },
+  { tone: 'dark', label: 'Dark', presets: BACKGROUND_PRESETS.filter((preset) => preset.tone === 'dark') },
 ]
 
 const queryClient = useQueryClient()
@@ -122,11 +126,27 @@ let savedTimer: ReturnType<typeof setTimeout> | undefined
 function toDraft(settings: PortfolioSettings): Draft {
   const copy: Partial<PortfolioSettings> = JSON.parse(JSON.stringify(settings))
   delete copy.colors
-  return { ...(copy as Draft), title: settings.title ?? '', tagline: settings.tagline ?? '' }
+  return {
+    ...(copy as Draft),
+    title: settings.title ?? '',
+    tagline: settings.tagline ?? '',
+    statement: settings.statement ?? '',
+    cv: settings.cv ?? '',
+  }
+}
+
+function emptyToNull(value: Draft): Draft {
+  return {
+    ...value,
+    title: value.title || null,
+    tagline: value.tagline || null,
+    statement: value.statement?.trim() ? value.statement : null,
+    cv: value.cv?.trim() ? value.cv : null,
+  }
 }
 
 function comparable(value: Draft): string {
-  return JSON.stringify({ ...value, title: value.title || null, tagline: value.tagline || null })
+  return JSON.stringify(emptyToNull(value))
 }
 
 const data = computed(() => query.data.value)
@@ -145,8 +165,7 @@ watch(
 )
 
 const save = useMutation({
-  mutationFn: (input: Draft) =>
-    updatePortfolioSettings({ ...input, title: input.title || null, tagline: input.tagline || null }),
+  mutationFn: (input: Draft) => updatePortfolioSettings(emptyToNull(input)),
   onSuccess: (response: PortfolioSettingsResponse) => {
     queryClient.setQueryData(keys.settings('portfolio'), response)
     queryClient.invalidateQueries({ queryKey: keys.portfolioLink(response.account.username) })
@@ -158,6 +177,43 @@ const save = useMutation({
     }, 2500)
   },
 })
+
+const customPicked = ref(false)
+const selectedPreset = computed(() => {
+  if (!draft.value || customPicked.value) {
+    return 'custom'
+  }
+  return matchingPreset(draft.value.theme, draft.value.custom_colors)?.key ?? 'custom'
+})
+
+function pickPreset(preset: BackgroundPreset) {
+  if (!draft.value) {
+    return
+  }
+  customPicked.value = false
+  draft.value.theme = preset.theme
+  if (preset.theme === 'custom') {
+    draft.value.custom_colors = { ...preset.colors }
+  }
+}
+
+function pickCustom() {
+  if (!draft.value) {
+    return
+  }
+  customPicked.value = true
+  draft.value.theme = 'custom'
+}
+
+function setHex(key: keyof PortfolioColors, event: Event) {
+  const input = event.target as HTMLInputElement
+  const raw = `#${input.value.trim().replace(/^#/, '').toLowerCase()}`
+  const value = /^#[0-9a-f]{3}$/.test(raw) ? `#${raw[1]}${raw[1]}${raw[2]}${raw[2]}${raw[3]}${raw[3]}` : raw
+  if (draft.value && /^#[0-9a-f]{6}$/.test(value)) {
+    draft.value.custom_colors[key] = value
+  }
+  input.value = draft.value?.custom_colors[key] ?? ''
+}
 
 const colors = computed<PortfolioColors>(() => {
   const theme = draft.value?.theme ?? 'light'
@@ -196,10 +252,8 @@ const model = computed<PortfolioViewModel | null>(() => {
   return {
     account: data.value.account,
     settings: {
-      ...draft.value,
+      ...emptyToNull(draft.value),
       colors: colors.value,
-      title: draft.value.title || null,
-      tagline: draft.value.tagline || null,
     },
     galleries: preview.data.value?.galleries ?? [],
     cover: preview.data.value?.cover ?? null,
@@ -512,20 +566,73 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
 
           <section class="flex flex-col gap-3">
             <h3 class="text-small font-semibold text-mute">Look</h3>
-            <ChoiceChips v-model="draft.theme" :options="THEME_OPTIONS" label="Theme" />
-            <div v-if="draft.theme === 'custom'" class="grid grid-cols-3 gap-2">
-              <label
-                v-for="field in COLOR_FIELDS"
-                :key="field.key"
-                class="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-edge px-2.5 text-small"
-              >
+            <div role="radiogroup" aria-label="Background" class="flex flex-col gap-2.5" data-setting="Background">
+              <span class="text-[15px]">Background</span>
+              <template v-for="group in PRESET_GROUPS" :key="group.tone">
+                <span class="text-caption text-mute">{{ group.label }}</span>
+                <div class="grid grid-cols-6 gap-x-1.5 gap-y-3">
+                  <button
+                    v-for="preset in group.presets"
+                    :key="preset.key"
+                    type="button"
+                    role="radio"
+                    :aria-checked="selectedPreset === preset.key"
+                    class="flex min-w-0 flex-col items-center gap-1.5 text-[11px]"
+                    :class="selectedPreset === preset.key ? 'font-semibold text-ink' : 'text-mute hover:text-ink'"
+                    :data-portfolio-preset="preset.key"
+                    @click="pickPreset(preset)"
+                  >
+                    <span
+                      class="block aspect-square w-full max-w-12 rounded-[14px] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]"
+                      :class="selectedPreset === preset.key ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''"
+                      :style="{ backgroundColor: preset.colors.background }"
+                    />
+                    <span class="max-w-full truncate">{{ preset.label }}</span>
+                  </button>
+                  <button
+                    v-if="group.tone === 'dark'"
+                    type="button"
+                    role="radio"
+                    :aria-checked="selectedPreset === 'custom'"
+                    class="flex min-w-0 flex-col items-center gap-1.5 text-[11px]"
+                    :class="selectedPreset === 'custom' ? 'font-semibold text-ink' : 'text-mute hover:text-ink'"
+                    data-portfolio-preset="custom"
+                    @click="pickCustom"
+                  >
+                    <span
+                      class="block aspect-square w-full max-w-12 rounded-[14px] bg-[conic-gradient(#e74c3c,#f1c40f,#2ecc71,#3498db,#9b59b6,#e74c3c)]"
+                      :class="selectedPreset === 'custom' ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''"
+                    />
+                    <span class="max-w-full truncate">Custom</span>
+                  </button>
+                </div>
+              </template>
+            </div>
+            <div v-if="draft.theme === 'custom'" class="flex flex-col gap-1 border-t border-line pt-3">
+              <div v-for="field in COLOR_FIELDS" :key="field.key" class="flex min-h-12 items-center gap-3">
+                <span class="flex-1 text-[15px]">{{ field.label }}</span>
                 <input
                   v-model="draft.custom_colors[field.key]"
                   type="color"
-                  class="size-7 shrink-0 cursor-pointer rounded-full border border-line bg-transparent p-0"
+                  :aria-label="`${field.label} color`"
+                  class="size-8 shrink-0 cursor-pointer rounded-full border border-line bg-transparent p-0"
+                  @input="customPicked = false"
                 />
-                <span class="min-w-0 truncate">{{ field.label }}</span>
-              </label>
+                <input
+                  type="text"
+                  :value="draft.custom_colors[field.key]"
+                  :aria-label="`${field.label} hex code`"
+                  maxlength="7"
+                  spellcheck="false"
+                  autocomplete="off"
+                  class="h-10 w-[92px] rounded-[10px] border border-edge bg-transparent px-2.5 font-mono text-small"
+                  :data-portfolio-hex="field.key"
+                  @change="setHex(field.key, $event)"
+                />
+              </div>
+              <p class="text-caption text-mute">
+                Each background comes with text and accent colors that read well on it.
+              </p>
             </div>
             <span class="mt-1 text-[15px]">Title font</span>
             <ChoiceChips v-model="draft.font" :options="FONT_OPTIONS" label="Title font" />
@@ -558,6 +665,39 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                 placeholder="A line about your work"
                 :class="textareaClass"
               />
+            </FormField>
+            <FormField
+              label="Artist statement"
+              for="portfolio-statement"
+              :count="draft.statement?.length ?? 0"
+              :max="data.limits.statement"
+            >
+              <textarea
+                id="portfolio-statement"
+                v-model="draft.statement"
+                rows="6"
+                :maxlength="data.limits.statement"
+                placeholder="What your work is about, in your own words"
+                :class="textareaClass"
+                aria-describedby="portfolio-statement-hint"
+              />
+              <p id="portfolio-statement-hint" class="text-caption text-mute">
+                Shown under your tagline. Long statements fold with More. A blank line starts a new paragraph.
+              </p>
+            </FormField>
+            <FormField label="CV" for="portfolio-cv" :count="draft.cv?.length ?? 0" :max="data.limits.cv">
+              <textarea
+                id="portfolio-cv"
+                v-model="draft.cv"
+                rows="6"
+                :maxlength="data.limits.cv"
+                placeholder="## Education&#10;2016 · BFA, Photography"
+                :class="textareaClass"
+                aria-describedby="portfolio-cv-hint"
+              />
+              <p id="portfolio-cv-hint" class="text-caption text-mute">
+                Adds a CV button to your portfolio. Start a line with ## to make it a heading.
+              </p>
             </FormField>
             <div class="flex min-h-14 items-center gap-3">
               <span class="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-tile">

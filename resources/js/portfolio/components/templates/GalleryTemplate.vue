@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { activeGallery, displayAvatar, displayTagline, displayTitle, type PortfolioViewModel } from '../../model'
+import {
+  activeGallery,
+  displayAvatar,
+  displayStatement,
+  displayTagline,
+  displayTitle,
+  type PortfolioViewModel,
+} from '../../model'
 import GalleryNav from '../GalleryNav.vue'
 import PfText from '../PfText.vue'
 import PortfolioFooter from '../PortfolioFooter.vue'
 import PortfolioLinks from '../PortfolioLinks.vue'
+import PortfolioStatement from '../PortfolioStatement.vue'
 import PostFeed from '../PostFeed.vue'
 
 const props = defineProps<{
@@ -34,9 +42,15 @@ const gallery = computed(() => activeGallery(props.model))
       <h1 class="pf-display mt-1.5 text-[34px] leading-[1.05] wrap-anywhere @3xl:text-[44px]">
         <PfText :text="displayTitle(model)" :emojis="model.account.emojis" />
       </h1>
-      <p v-if="displayTagline(model)" class="max-w-[520px] text-[17px] leading-[1.45] text-pretty text-(--pf-mute)">
+      <p v-if="displayTagline(model)" class="max-w-[520px] text-[15px] leading-[1.45] text-pretty text-(--pf-mute)">
         <PfText :text="displayTagline(model)" :emojis="model.account.emojis" />
       </p>
+      <PortfolioStatement
+        v-if="displayStatement(model)"
+        :text="displayStatement(model) ?? ''"
+        :emojis="model.account.emojis"
+        class="mt-1 w-full max-w-[600px] text-[15px] leading-[1.65]"
+      />
       <PortfolioLinks :model="model" variant="pills" class="mt-1.5" />
     </header>
 

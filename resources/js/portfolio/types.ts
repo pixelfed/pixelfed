@@ -24,6 +24,8 @@ export interface PortfolioDisplaySettings {
   font: PortfolioFont
   title: string | null
   tagline: string | null
+  statement: string | null
+  cv: string | null
   source: PortfolioSource
   sensitive: PortfolioSensitive
   show_avatar: boolean
@@ -132,7 +134,11 @@ export interface PortfolioBootstrap {
   urls: PortfolioUrls
   feed?: PortfolioFeedPage
   post?: PortfolioPostDetail
+  edit?: string
 }
 
 export type PortfolioTarget =
-  { name: 'home' } | { name: 'gallery'; id: string } | { name: 'post'; id: string; gallery?: string | null }
+  | { name: 'home' }
+  | { name: 'cv' }
+  | { name: 'gallery'; id: string }
+  | { name: 'post'; id: string; gallery?: string | null }

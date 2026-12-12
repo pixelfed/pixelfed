@@ -23,7 +23,7 @@ export interface PortfolioViewModel {
 }
 
 export interface PortfolioLink {
-  key: 'profile' | 'website' | 'rss'
+  key: 'profile' | 'website' | 'cv' | 'rss'
   label: string
   href: string
 }
@@ -47,6 +47,10 @@ export function displayBio(model: Pick<PortfolioViewModel, 'account' | 'settings
   return model.settings.show_bio && model.settings.tagline ? model.account.bio : null
 }
 
+export function displayStatement(model: Pick<PortfolioViewModel, 'settings' | 'galleryId'>): string | null {
+  return model.galleryId ? null : model.settings.statement
+}
+
 export function displayAvatar(model: Pick<PortfolioViewModel, 'account' | 'settings'>): string | null {
   return model.settings.show_avatar ? model.account.avatar : null
 }
@@ -58,6 +62,9 @@ export function portfolioLinks(model: Pick<PortfolioViewModel, 'account' | 'sett
   }
   if (model.settings.show_website && model.account.website) {
     links.push({ key: 'website', label: 'Website', href: model.account.website })
+  }
+  if (model.settings.cv) {
+    links.push({ key: 'cv', label: 'CV', href: '' })
   }
   if (model.settings.rss_enabled && model.settings.show_rss_button && model.urls.rss) {
     links.push({ key: 'rss', label: 'RSS', href: model.urls.rss })

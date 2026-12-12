@@ -1,4 +1,5 @@
 import type {
+  PortfolioColors,
   PortfolioDisplaySettings,
   PortfolioFont,
   PortfolioLayout,
@@ -6,6 +7,7 @@ import type {
   PortfolioShape,
   PortfolioSpacing,
   PortfolioTemplate,
+  PortfolioTheme,
 } from './types'
 
 export const FONT_STACKS: Record<PortfolioFont, { family: string; weight: string; tracking: string }> = {
@@ -30,6 +32,139 @@ export const THEME_COLORS = {
   light: { background: '#ffffff', text: '#111113', accent: '#0066cc' },
   dark: { background: '#0b0b0c', text: '#f5f5f7', accent: '#4da3ff' },
 } as const
+
+export interface BackgroundPreset {
+  key: string
+  label: string
+  tone: 'light' | 'dark'
+  theme: PortfolioTheme
+  colors: PortfolioColors
+}
+
+export const BACKGROUND_PRESETS: BackgroundPreset[] = [
+  { key: 'white', label: 'White', tone: 'light', theme: 'light', colors: { ...THEME_COLORS.light } },
+  {
+    key: 'paper',
+    label: 'Paper',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#f6f2ea', text: '#1d1b18', accent: '#8a5a2b' },
+  },
+  {
+    key: 'linen',
+    label: 'Linen',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#efe7da', text: '#24201b', accent: '#7a4e2d' },
+  },
+  {
+    key: 'cream',
+    label: 'Cream',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#f6efdd', text: '#231f17', accent: '#7f6118' },
+  },
+  {
+    key: 'stone',
+    label: 'Stone',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#ebebe7', text: '#1c1c1a', accent: '#56604b' },
+  },
+  {
+    key: 'mist',
+    label: 'Mist',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#eef1f4', text: '#161a1f', accent: '#335f88' },
+  },
+  {
+    key: 'sky',
+    label: 'Sky',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#e5eef7', text: '#13202c', accent: '#1b63a0' },
+  },
+  {
+    key: 'sage',
+    label: 'Sage',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#e6ede3', text: '#18211a', accent: '#41693f' },
+  },
+  {
+    key: 'blush',
+    label: 'Blush',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#f6e8e4', text: '#2a1a18', accent: '#a04a40' },
+  },
+  {
+    key: 'lilac',
+    label: 'Lilac',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#ede7f4', text: '#1f1a29', accent: '#634897' },
+  },
+  {
+    key: 'butter',
+    label: 'Butter',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#f4ecc9', text: '#24200f', accent: '#76600f' },
+  },
+  {
+    key: 'fog',
+    label: 'Fog',
+    tone: 'light',
+    theme: 'custom',
+    colors: { background: '#dfe3dc', text: '#1a1d19', accent: '#4b5745' },
+  },
+  { key: 'black', label: 'Black', tone: 'dark', theme: 'dark', colors: { ...THEME_COLORS.dark } },
+  {
+    key: 'charcoal',
+    label: 'Charcoal',
+    tone: 'dark',
+    theme: 'custom',
+    colors: { background: '#26272a', text: '#f1f1ef', accent: '#e0b25c' },
+  },
+  {
+    key: 'navy',
+    label: 'Navy',
+    tone: 'dark',
+    theme: 'custom',
+    colors: { background: '#1b2230', text: '#eef1f6', accent: '#8fb4ff' },
+  },
+  {
+    key: 'forest',
+    label: 'Forest',
+    tone: 'dark',
+    theme: 'custom',
+    colors: { background: '#1f2a24', text: '#eef2ea', accent: '#c8a96a' },
+  },
+  {
+    key: 'oxblood',
+    label: 'Oxblood',
+    tone: 'dark',
+    theme: 'custom',
+    colors: { background: '#3a1d1f', text: '#f7ece9', accent: '#e8a598' },
+  },
+]
+
+export function matchingPreset(theme: PortfolioTheme, colors: PortfolioColors): BackgroundPreset | null {
+  if (theme !== 'custom') {
+    return BACKGROUND_PRESETS.find((preset) => preset.theme === theme) ?? null
+  }
+  return (
+    BACKGROUND_PRESETS.find(
+      (preset) =>
+        preset.theme === 'custom' &&
+        (Object.keys(preset.colors) as (keyof PortfolioColors)[]).every(
+          (key) => preset.colors[key].toLowerCase() === colors[key].toLowerCase(),
+        ),
+    ) ?? null
+  )
+}
 
 export const GAPS: Record<PortfolioSpacing, number> = {
   none: 0,

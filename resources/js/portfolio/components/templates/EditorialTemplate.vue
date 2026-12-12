@@ -4,6 +4,7 @@ import {
   activeGallery,
   coverImage,
   coverPosition,
+  displayStatement,
   displayTagline,
   displayTitle,
   type PortfolioViewModel,
@@ -14,6 +15,7 @@ import GalleryNav from '../GalleryNav.vue'
 import PfText from '../PfText.vue'
 import PortfolioFooter from '../PortfolioFooter.vue'
 import PortfolioLinks from '../PortfolioLinks.vue'
+import PortfolioStatement from '../PortfolioStatement.vue'
 import PostFeed from '../PostFeed.vue'
 import RowsLayout from '../layouts/RowsLayout.vue'
 
@@ -66,9 +68,16 @@ const home = { name: 'home' as const }
         <PfText v-else :text="displayTitle(model)" :emojis="model.account.emojis" />
       </h1>
       <div class="flex flex-[1_1_360px] flex-col gap-3">
-        <p v-if="intro" class="pf-display text-[22px] leading-[1.3] text-pretty @3xl:text-[26px]">
+        <p v-if="intro" class="pf-display text-[20px] leading-[1.3] text-pretty @3xl:text-[22px]">
           <PfText :text="intro" :emojis="model.account.emojis" />
         </p>
+        <PortfolioStatement
+          v-if="displayStatement(model)"
+          :text="displayStatement(model) ?? ''"
+          :emojis="model.account.emojis"
+          :lines="5"
+          class="text-[15px] leading-[1.65]"
+        />
         <a
           v-if="gallery"
           :href="nav.href(home)"
