@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, ref, shallowRef, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
 import { fetchStoryCarousel, publishStory, searchStoryMentions } from '@/api/stories'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
@@ -7,9 +7,12 @@ import { overlayFields, type Sticker } from '@/utils/storyCanvas'
 
 export type StoryPostKind = 'post' | 'group'
 
+export const STORY_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
 const isOpen = ref(false)
 const sharedPostId = ref<string | null>(null)
 const sharedPostKind = ref<StoryPostKind>('post')
+const pendingFile = shallowRef<File | null>(null)
 
 export interface StoryPostFields {
   id: string
@@ -27,6 +30,17 @@ export function useStoryComposerState() {
       sharedPostKind.value = 'post'
       isOpen.value = true
     },
+    openWithFile: (file: File) => {
+      sharedPostId.value = null
+      sharedPostKind.value = 'post'
+      pendingFile.value = file
+      isOpen.value = true
+    },
+    takeFile: (): File | null => {
+      const file = pendingFile.value
+      pendingFile.value = null
+      return file
+    },
     openWithPost: (id: string) => {
       sharedPostId.value = id
       sharedPostKind.value = 'post'
@@ -40,6 +54,7 @@ export function useStoryComposerState() {
     close: () => {
       isOpen.value = false
       sharedPostId.value = null
+      pendingFile.value = null
     },
   }
 }

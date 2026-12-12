@@ -7,6 +7,7 @@ import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
 import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
+import { useDropTarget } from '@/composables/useFileDrop'
 import { useCreateGroupPost } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -50,6 +51,7 @@ const editingAlt = ref<number | null>(null)
 const failure = ref('')
 const notice = ref('')
 const fitting = new Map<number, AbortController>()
+const root = ref<HTMLElement | null>(null)
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -267,6 +269,54 @@ function submit() {
   )
 }
 
+function leftover(files: File[], photos: File[]): string {
+  const rest = files.filter((file) => !photos.includes(file))
+  if (rest.length === 0) {
+    return ''
+  }
+  const videos = rest.every((file) => file.type.startsWith('video/'))
+  if (rest.length === 1) {
+    return videos ? ' · the video stays behind' : ' · the other file stays behind'
+  }
+  return videos ? ' · the videos stay behind' : ' · the other files stay behind'
+}
+
+useDropTarget(
+  () => root.value,
+  (files) => {
+    const photos = files.filter((file) => ACCEPT.includes(file.type))
+    const room = Math.max(0, MAX_MEDIA - drafts.value.length)
+    const adds = Math.min(room, photos.length)
+    let detail =
+      adds < photos.length
+        ? `The first ${adds} of ${photos.length} photos`
+        : `${adds} ${adds === 1 ? 'photo' : 'photos'}`
+    detail += leftover(files, photos)
+    if (photos.length === 0) {
+      detail = files.some((file) => file.type.startsWith('video/'))
+        ? 'Groups take photos only'
+        : `Groups take ${GROUP_PHOTO_TYPES_TEXT} photos`
+    } else if (gif.value) {
+      detail = 'Remove the GIF first'
+    } else if (room === 0) {
+      detail = `Your group post already has ${MAX_MEDIA} photos`
+    }
+    return [
+      {
+        key: 'group-post',
+        icon: 'people-outline',
+        label: `Post in ${props.group.name}`,
+        detail,
+        blocked: photos.length === 0 || !!gif.value || room === 0 || create.isPending.value,
+        take: () => {
+          addFiles(photos.slice(0, room))
+          void expand()
+        },
+      },
+    ]
+  },
+)
+
 onBeforeUnmount(() => {
   fitting.forEach((controller) => controller.abort())
   drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview))
@@ -278,7 +328,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
 </script>
 
 <template>
-  <div>
+  <div ref="root">
     <input
       ref="fileInput"
       type="file"

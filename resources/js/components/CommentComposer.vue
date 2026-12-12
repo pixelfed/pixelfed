@@ -10,6 +10,7 @@ import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
 import { useAutocomplete } from '@/composables/useAutocomplete'
+import { onePhotoChoice, useDropTarget } from '@/composables/useFileDrop'
 import type { ReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -151,6 +152,33 @@ function onPaste(event: ClipboardEvent) {
     attach(file)
   }
 }
+
+useDropTarget(
+  () => form.value,
+  (files) => {
+    const choice = onePhotoChoice(files, imageTypes.value, 'Comments')
+    return [
+      {
+        key: 'comment',
+        icon: 'chatbubble-outline',
+        label: target.value ? `Add to your reply to ${target.value.account.acct}` : 'Add to your comment',
+        detail: choice.blocked
+          ? choice.detail
+          : attachment.value
+            ? 'Replaces the photo in your comment'
+            : 'On this post',
+        blocked: choice.blocked || pending.value,
+        take: () => {
+          if (choice.file) {
+            editingAlt.value = altRequired.value
+            attach(choice.file)
+            input.value?.focus()
+          }
+        },
+      },
+    ]
+  },
+)
 
 function onRemove() {
   removeAttachment()

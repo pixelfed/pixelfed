@@ -11,6 +11,7 @@ import KlipyPicker from '@/components/KlipyPicker.vue'
 import LinkCardRow from '@/components/linkcards/LinkCardRow.vue'
 import { useDebounced } from '@/composables/useDebounced'
 import { useSendMessage } from '@/composables/useDirect'
+import { onePhotoChoice, useDropTarget } from '@/composables/useFileDrop'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { readCameraExif } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
@@ -22,9 +23,11 @@ const props = withDefaults(
   defineProps<{
     conversationId: string
     surface?: 'tile' | 'bg'
+    recipient?: string
   }>(),
   {
     surface: 'tile',
+    recipient: '',
   },
 )
 
@@ -33,6 +36,7 @@ const uploading = ref(false)
 const optimizing = ref(false)
 const failure = ref('')
 const notice = ref('')
+const root = ref<HTMLElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const messageInput = ref<HTMLInputElement | null>(null)
 const pending = ref<{ file: File; preview: string } | null>(null)
@@ -107,7 +111,13 @@ async function fitted(file: File): Promise<File> {
 
 async function onPaste(event: ClipboardEvent) {
   const file = takePastedImages(event)[0]
-  if (!file || busy.value) {
+  if (file) {
+    await stage(file)
+  }
+}
+
+async function stage(file: File) {
+  if (busy.value) {
     return
   }
   clearPending()
@@ -149,6 +159,38 @@ async function sendPending(message: string) {
 }
 
 onBeforeUnmount(clearPending)
+
+const imageTypes = computed(() => limits.value.mimeTypes.filter((type) => type.startsWith('image/')))
+
+useDropTarget(
+  () => root.value,
+  (files) => {
+    const choice = onePhotoChoice(files, imageTypes.value, 'Messages')
+    let detail = choice.detail
+    if (!choice.blocked) {
+      detail = busy.value
+        ? 'Wait for your last message to send'
+        : pending.value
+          ? 'Replaces the photo in your message'
+          : 'Add a note before sending'
+    }
+    return [
+      {
+        key: `message-${props.conversationId}`,
+        icon: 'paper-plane-outline',
+        label: props.recipient ? `Add to your message to ${props.recipient}` : 'Add to your message',
+        detail,
+        blocked: choice.blocked || busy.value,
+        take: () => {
+          if (choice.file) {
+            void stage(choice.file)
+            messageInput.value?.focus()
+          }
+        },
+      },
+    ]
+  },
+)
 
 function submit() {
   if (!canSend.value) {
@@ -228,7 +270,7 @@ async function onFile(event: Event) {
 </script>
 
 <template>
-  <div class="flex shrink-0 flex-col gap-1.5">
+  <div ref="root" class="flex shrink-0 flex-col gap-1.5">
     <p v-if="failure" class="px-4 text-caption text-like" role="alert">{{ failure }}</p>
     <p v-else-if="notice" class="px-4 text-caption text-mute" role="status" data-message-optimized>{{ notice }}</p>
     <div

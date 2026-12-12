@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { VISIBILITIES } from '@/api/compose'
 import { keys } from '@/api/keys'
@@ -11,6 +11,7 @@ import ComposeMedia from '@/components/ComposeMedia.vue'
 import IconButton from '@/components/IconButton.vue'
 import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
 import { useCompose } from '@/composables/useCompose'
+import { describeDrop, dropDrag, unpostable, useDropOwner } from '@/composables/useFileDrop'
 import { usePasteAnywhere } from '@/composables/usePasteAnywhere'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -136,6 +137,34 @@ watch(
 
 usePasteAnywhere(onFiles)
 
+const root = ref<HTMLElement | null>(null)
+
+useDropOwner(() => root.value, onFiles)
+
+const dropHint = computed(() => {
+  const drag = dropDrag.value
+  if (drag?.kind !== 'owner') {
+    return null
+  }
+  const limit = limits.value.albumLimit
+  const room = Math.max(0, limit - items.value.length)
+  if (unpostable(drag.summary)) {
+    return { title: "This file can't be posted", detail: 'Use photos or videos.' }
+  }
+  if (room === 0) {
+    return { title: 'Your post is full', detail: `A post holds up to ${limit}.` }
+  }
+  const incoming = drag.summary.photos + drag.summary.videos + drag.summary.unknown
+  const adds = Math.min(room, incoming)
+  return {
+    title: `Drop to add ${describeDrop(drag.summary)}`,
+    detail:
+      adds < incoming
+        ? `Only ${adds} more ${adds === 1 ? 'fits' : 'fit'}. A post holds up to ${limit}.`
+        : `${items.value.length + adds} of ${limit} after this`,
+  }
+})
+
 function share() {
   if (!canShare.value) {
     return
@@ -167,7 +196,19 @@ const secondary =
 </script>
 
 <template>
-  <div v-if="isModal" class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
+  <div
+    v-if="isModal"
+    ref="root"
+    class="relative flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface"
+  >
+    <div
+      v-if="dropHint && !(isEmpty && !quoting)"
+      class="pointer-events-none absolute inset-3 z-10 flex flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-accent bg-surface/90 p-6 text-center"
+      data-compose-drop-hint
+    >
+      <p class="text-[17px] font-semibold">{{ dropHint.title }}</p>
+      <p class="text-small text-mute">{{ dropHint.detail }}</p>
+    </div>
     <header class="flex h-16 shrink-0 items-center justify-between border-b border-line pr-3 pl-7">
       <h2 class="font-display text-title-sm">{{ quoting ? 'Quote post' : 'New post' }}</h2>
       <IconButton icon="close" label="Close" @click="emit('close')" />
@@ -214,16 +255,25 @@ const secondary =
     </template>
   </div>
 
-  <div v-else-if="isEmpty && !quoting" class="mx-auto flex w-full max-w-[600px] flex-col gap-3">
+  <div v-else-if="isEmpty && !quoting" ref="root" class="mx-auto flex w-full max-w-[600px] flex-col gap-3">
     <ComposeDropzone :limit="limits.albumLimit" :accept="accept" @files="onFiles" />
     <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
   </div>
 
   <div
     v-else
-    class="flex w-full flex-wrap items-start gap-x-12 gap-y-8"
+    ref="root"
+    class="relative flex w-full flex-wrap items-start gap-x-12 gap-y-8"
     :class="isEmpty ? 'mx-auto max-w-[600px]' : ''"
   >
+    <div
+      v-if="dropHint && !(isEmpty && !quoting)"
+      class="pointer-events-none absolute -inset-3 z-10 flex flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-accent bg-surface/90 p-6 text-center"
+      data-compose-drop-hint
+    >
+      <p class="text-[17px] font-semibold">{{ dropHint.title }}</p>
+      <p class="text-small text-mute">{{ dropHint.detail }}</p>
+    </div>
     <div v-if="!isEmpty" class="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
       <ComposeMedia :limit="limits.albumLimit" :accept="accept" variant="dock" @files="onFiles" />
       <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>

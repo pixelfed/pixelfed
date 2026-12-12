@@ -57,6 +57,9 @@ const subtitle = computed(() => {
   }
   return participants.value.length > 1 ? `${participants.value.length + 1} people` : ''
 })
+const recipient = computed(() =>
+  participants.value.length === 1 ? participants.value[0].username || title.value : title.value,
+)
 const subtitleEmojis = computed(() => (participants.value.length === 1 ? (participants.value[0].emojis ?? null) : null))
 const surface = computed(() => (props.variant === 'dock' ? 'bg' : 'tile'))
 
@@ -209,6 +212,7 @@ watch(
     <MessageComposer
       :conversation-id="conversationId"
       :surface="surface"
+      :recipient="recipient"
       :class="variant === 'dock' ? 'px-4 pb-4' : 'px-6 pb-6'"
     />
   </section>

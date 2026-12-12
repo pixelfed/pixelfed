@@ -6,6 +6,7 @@ import AppToast from '@/components/AppToast.vue'
 import ComposeModal from '@/components/ComposeModal.vue'
 import DockHeader from '@/components/DockHeader.vue'
 import FeedCustomizeModal from '@/components/FeedCustomizeModal.vue'
+import FileDropLayer from '@/components/FileDropLayer.vue'
 import InstallAppModal from '@/components/InstallAppModal.vue'
 import MediaViewer from '@/components/MediaViewer.vue'
 import NavDock from '@/components/NavDock.vue'
@@ -142,5 +143,6 @@ const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.val
   <MediaViewer v-if="viewer.status.value" />
   <InstallAppModal v-if="install.guideOpen.value" />
   <TranslateDownloadDialog v-if="downloadPrompt.open" />
+  <FileDropLayer v-if="user" />
   <AppToast />
 </template>

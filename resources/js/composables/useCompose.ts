@@ -302,7 +302,10 @@ function addFiles(files: File[], limit: number, mimeTypes: string[], maxUploadBy
     notice.value = 'Some files were skipped because their type is not supported here.'
   }
   if (accepted.length > room) {
-    notice.value = `A post can hold up to ${limit} ${limit === 1 ? 'file' : 'files'}.`
+    notice.value =
+      room > 0
+        ? `Added the first ${room} of ${accepted.length}. A post holds up to ${limit}.`
+        : `A post can hold up to ${limit} ${limit === 1 ? 'file' : 'files'}.`
   }
 
   for (const file of accepted.slice(0, room)) {

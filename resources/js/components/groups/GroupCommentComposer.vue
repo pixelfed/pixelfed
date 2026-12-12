@@ -10,6 +10,7 @@ import KlipyMark from '@/components/KlipyMark.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
 import { useAltRequired } from '@/composables/useAltRequired'
 import { useAutocomplete } from '@/composables/useAutocomplete'
+import { onePhotoChoice, useDropTarget } from '@/composables/useFileDrop'
 import { useCreateGroupComment, useGroupsConfig } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -203,6 +204,32 @@ function usePhoto(picked: File | null) {
   editingAlt.value = altRequired.value
   field.value?.focus()
 }
+
+useDropTarget(
+  () => form.value,
+  (files) => {
+    const choice = onePhotoChoice(files, IMAGE_TYPES, 'Comments', GROUP_PHOTO_TYPES_TEXT)
+    return [
+      {
+        key: `group-comment-${props.postId}`,
+        icon: 'chatbubble-outline',
+        label: props.replyTo ? `Add to your reply to ${props.replyTo.account.acct}` : 'Add to your comment',
+        detail: choice.blocked
+          ? choice.detail
+          : file.value || gif.value
+            ? 'Replaces the photo in your comment'
+            : 'On this group post',
+        blocked: choice.blocked || create.isPending.value,
+        take: () => usePhoto(choice.file),
+      },
+    ]
+  },
+  () =>
+    props.placement === 'above' ||
+    !!text.value.trim() ||
+    !!file.value ||
+    !!form.value?.contains(document.activeElement),
+)
 
 function toggleWarning() {
   spoiler.value = spoiler.value === null ? '' : null

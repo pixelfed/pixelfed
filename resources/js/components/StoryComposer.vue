@@ -3,11 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
+import { useDropOwner } from '@/composables/useFileDrop'
 import { useModalStack } from '@/composables/useModalStack'
 import { fetchGroupStoryShare, fetchStoryShare } from '@/api/stories'
 import { usePasteAnywhere } from '@/composables/usePasteAnywhere'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import {
+  STORY_PHOTO_TYPES,
   usePublishStory,
   useStoryComposerState,
   useStoryMentions,
@@ -75,7 +77,7 @@ interface Pinch {
   rotation: number
 }
 
-const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp']
+const ACCEPTED = STORY_PHOTO_TYPES
 const DEFAULT_MAX_KB = 15000
 
 const composer = useStoryComposerState()
@@ -290,9 +292,20 @@ async function useFile(file: File | null | undefined) {
   }
 }
 
-usePasteAnywhere(
-  (files) => useFile(files[0]),
-  () => !source.value && !opening.value && !composer.sharedPostId.value,
+const takesPhoto = () => !source.value && !opening.value && !composer.sharedPostId.value
+
+usePasteAnywhere((files) => useFile(files[0]), takesPhoto)
+
+useDropOwner(
+  () => root.value,
+  (files) => {
+    if (files.length > 1) {
+      notice.value = 'Stories take one photo at a time.'
+      return
+    }
+    useFile(files[0])
+  },
+  takesPhoto,
 )
 
 function onFileChange(event: Event) {
@@ -674,6 +687,7 @@ onMounted(() => {
   if (composer.sharedPostId.value) {
     loadShare(composer.sharedPostId.value, composer.sharedPostKind.value)
   }
+  void useFile(composer.takeFile())
 })
 
 onBeforeUnmount(() => {
