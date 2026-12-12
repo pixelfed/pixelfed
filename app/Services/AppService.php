@@ -18,6 +18,7 @@ class AppService
             ],
             'features' => [
                 'stories' => (bool) config_cache('instance.stories.enabled'),
+                'groups' => (bool) config_cache('groups.enabled'),
                 'starter_kits' => StarterKitService::enabled(),
                 'remote_starter_kits' => RemoteStarterKitService::enabled(),
                 'video' => Str::contains(config_cache('pixelfed.media_types'), 'video/mp4'),
