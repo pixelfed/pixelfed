@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { FeedType } from '@/api/timelines'
 import AnnouncementBanner from '@/components/AnnouncementBanner.vue'
@@ -24,6 +24,7 @@ import { useSiteConfig } from '@/composables/useSiteConfig'
 import { uniqueStatuses } from '@/composables/useStatus'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
+import { lastPosted } from '@/composables/useOwnPosts'
 import { useTimeline } from '@/composables/useTimeline'
 
 const FEED_QUERY: Record<string, FeedType> = {
@@ -102,6 +103,14 @@ useInfiniteScroll(sentinel, () => {
   if (timeline.hasNextPage.value && !timeline.isFetchingNextPage.value) {
     timeline.fetchNextPage()
   }
+})
+
+watch(lastPosted, (posted) => {
+  if (!posted || !(posted.feeds as FeedType[]).includes(feed.value)) {
+    return
+  }
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }))
 })
 </script>
 

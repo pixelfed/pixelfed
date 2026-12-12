@@ -4,6 +4,7 @@ import { keys } from '@/api/keys'
 import { updateMedia } from '@/api/media'
 import { fetchStatus, fetchStatusHistory, updateStatus } from '@/api/statuses'
 import { createCameraEditor } from '@/composables/useCameraEditor'
+import { updateOwnPost } from '@/composables/useOwnPosts'
 import { patchStatus } from '@/composables/useStatusActions'
 import { focusParam, mediaFocus, sameFocus } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
@@ -63,6 +64,7 @@ function applyEdit(queryClient: QueryClient, updated: Status) {
   const patch = (status: Status): Status => ({ ...status, ...fields })
 
   patchStatus(queryClient, updated.id, patch)
+  updateOwnPost(updated)
 
   queryClient.setQueriesData<StatusPages>({ queryKey: keys.accountStatuses(updated.account.id) }, (old) =>
     old

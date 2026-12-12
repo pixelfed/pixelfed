@@ -11,6 +11,7 @@ import {
   unreblog,
   type CommentPage,
 } from '@/api/statuses'
+import { forgetOwnPost } from '@/composables/useOwnPosts'
 import { useToast } from '@/composables/useToast'
 import type { Paginated } from '@/lib/pagination'
 import type { Status } from '@/types/pixelfed'
@@ -84,6 +85,7 @@ export function useDeleteStatus() {
   return useMutation({
     mutationFn: (status: Status) => deleteStatus(status.id),
     onSuccess: (_result, status) => {
+      forgetOwnPost(status.id)
       removeStatus(queryClient, status)
       toast.show({ message: status.in_reply_to_id ? 'Comment deleted' : 'Post deleted', icon: 'trash-outline' })
     },

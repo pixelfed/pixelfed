@@ -1,22 +1,10 @@
 import { useInfiniteQuery, useQueryClient, type QueryClient } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
-import { fetchTimelineSettings } from '@/api/settings'
-import { FEEDS, fetchTimeline, withParam, type FeedType } from '@/api/timelines'
+import type { FeedType } from '@/api/timelines'
+import { mergeOwnPosts } from '@/composables/useOwnPosts'
+import { fetchFeedPage } from '@/lib/feedPage'
 import { keepPe } from '@/lib/pagination'
-
-async function homeReblogs(queryClient: QueryClient): Promise<boolean> {
-  try {
-    const settings = await queryClient.fetchQuery({
-      queryKey: keys.settings('timelines'),
-      queryFn: fetchTimelineSettings,
-      staleTime: 60_000,
-    })
-    return settings.reblogs_enabled
-  } catch {
-    return true
-  }
-}
 
 export function refreshHomeFeed(queryClient: QueryClient) {
   const queryKey = keys.timeline('home')
@@ -42,12 +30,8 @@ export function useTimeline(feed: MaybeRefOrGetter<FeedType> = 'home', tag: Mayb
     queryKey: computed(() => keys.timeline(timelineKey(toValue(feed), toValue(tag)))),
     queryFn: async ({ pageParam }) => {
       const name = toValue(feed)
-      if (name !== 'home') {
-        return fetchTimeline(name, pageParam, toValue(tag))
-      }
-      const reblogs = (await homeReblogs(queryClient)) ? '1' : '0'
-      const page = await fetchTimeline(name, pageParam ?? withParam(FEEDS.home.path, 'include_reblogs', reblogs))
-      return { ...page, next: withParam(page.next, 'include_reblogs', reblogs) }
+      const page = await fetchFeedPage(queryClient, name, pageParam, toValue(tag))
+      return pageParam === null ? mergeOwnPosts(name, page) : page
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => keepPe(lastPage.next),

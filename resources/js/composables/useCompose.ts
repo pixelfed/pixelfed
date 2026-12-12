@@ -4,6 +4,7 @@ import { createStatus, type QuotePolicy, type Visibility } from '@/api/compose'
 import { keys } from '@/api/keys'
 import { readMediaCamera, updateMedia, uploadMedia } from '@/api/media'
 import { createCameraEditor } from '@/composables/useCameraEditor'
+import { addOwnPost, type OwnFeed } from '@/composables/useOwnPosts'
 import { languageFor, usePostingLanguage } from '@/composables/usePostLanguage'
 import { readCameraExif, toBase64 } from '@/lib/exif'
 import { focusParam, sameFocus } from '@/lib/focus'
@@ -588,13 +589,17 @@ export function useCompose() {
         sharing.value = false
       }
     },
-    onSuccess: () => {
+    onSuccess: (status) => {
       const quoted = draft.quote?.id ?? null
       reset()
       if (quoted) {
         queryClient.invalidateQueries({ queryKey: keys.quotes(quoted) })
       }
-      queryClient.invalidateQueries({ queryKey: keys.timelines() })
+      const added = addOwnPost(queryClient, status)
+      queryClient.invalidateQueries({
+        queryKey: keys.timelines(),
+        predicate: (query) => !added.includes(query.queryKey[keys.timelines().length] as OwnFeed),
+      })
       queryClient.invalidateQueries({ queryKey: keys.accounts() })
       queryClient.invalidateQueries({ queryKey: keys.collections() })
     },
