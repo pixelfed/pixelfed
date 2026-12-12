@@ -30,6 +30,11 @@ class AppService
                     'api_version' => '1.2',
                     'add_others_posts' => true,
                 ],
+                'quotes' => [
+                    'api_version' => '1.2',
+                    'media' => true,
+                    'remote_authorizations' => true,
+                ],
                 'content_credentials' => [
                     'enabled' => ContentCredentialService::enabled(),
                     'signing' => ContentCredentialService::signingEnabled(),
