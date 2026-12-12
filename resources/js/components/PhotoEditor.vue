@@ -66,6 +66,7 @@ const props = defineProps<{
   rules: { maxBytes: number; allowedTypes: string[] }
   exif: () => Promise<Uint8Array | null>
   focus?: MediaFocus | null
+  hideFocus?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -104,6 +105,7 @@ let lastGroup = ''
 let lastAt = 0
 
 const tool = ref<Tool>('filters')
+const tools = computed(() => (props.hideFocus ? TOOLS.filter((option) => option.key !== 'focus') : TOOLS))
 const active = ref<AdjustKey>('brightness')
 const status = ref<'loading' | 'ready' | 'failed'>('loading')
 const saving = ref(false)
@@ -966,9 +968,14 @@ const pill = 'inline-flex h-[38px] items-center gap-[7px] rounded-full px-3.5 te
           </template>
         </div>
 
-        <div role="tablist" aria-label="Photo tools" class="grid w-full max-w-[440px] grid-cols-4">
+        <div
+          role="tablist"
+          aria-label="Photo tools"
+          class="grid w-full max-w-[440px]"
+          :class="tools.length === 3 ? 'grid-cols-3' : 'grid-cols-4'"
+        >
           <button
-            v-for="option in TOOLS"
+            v-for="option in tools"
             :key="option.key"
             type="button"
             role="tab"

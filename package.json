@@ -22,6 +22,7 @@
     "axios": "^1.21.1",
     "blurhash": "^2.0.5",
     "eld": "^2.1.1",
+    "libheif-js": "^1.23.7",
     "mediabunny": "^1.66.5",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",

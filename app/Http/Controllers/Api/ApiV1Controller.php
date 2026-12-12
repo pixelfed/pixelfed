@@ -19,6 +19,7 @@ use App\Jobs\MediaPipeline\MediaDeletePipeline;
 use App\Jobs\MediaPipeline\MediaSyncLicensePipeline;
 use App\Jobs\MediaPipeline\ProcessImage;
 use App\Jobs\NotificationPipeline\NotificationWarmUserCache;
+use App\Jobs\ProfilePipeline\FederateActorUpdate;
 use App\Jobs\SharePipeline\SharePipeline;
 use App\Jobs\SharePipeline\UndoSharePipeline;
 use App\Jobs\StatusPipeline\NewStatusPipeline;
@@ -367,6 +368,7 @@ class ApiV1Controller extends Controller
         $settings = $user->settings;
 
         $changes = false;
+        $federate = false;
         $other = array_merge(AccountService::defaultSettings()['other'], $settings->other ?? []);
         $syncLicenses = false;
         $licenseChanged = false;
@@ -381,6 +383,7 @@ class ApiV1Controller extends Controller
                 $name = strtolower(Str::random(6)).'.'.$file->guessExtension();
                 $request->file('avatar')->storePubliclyAs($path, $name);
                 $av->media_path = "{$path}/{$name}";
+                $av->cdn_url = null;
                 $av->save();
                 Cache::forget("avatar:{$profile->id}");
                 Cache::forget('user:account:id:'.$user->id);
@@ -423,6 +426,7 @@ class ApiV1Controller extends Controller
                 }
                 $profile->website = $website;
                 $changes = true;
+                $federate = true;
             }
         }
 
@@ -434,6 +438,7 @@ class ApiV1Controller extends Controller
                 $user->name = $displayName;
                 $profile->name = $displayName;
                 $changes = true;
+                $federate = true;
             }
         }
 
@@ -442,6 +447,7 @@ class ApiV1Controller extends Controller
             if ($note !== strip_tags($profile->bio)) {
                 $profile->bio = Autolink::create()->autolink(strip_tags($note));
                 $changes = true;
+                $federate = true;
             }
         }
 
@@ -450,6 +456,7 @@ class ApiV1Controller extends Controller
             if ($profile->is_private != $locked) {
                 $profile->is_private = $locked;
                 $changes = true;
+                $federate = true;
             }
         }
 
@@ -587,6 +594,10 @@ class ApiV1Controller extends Controller
             Cache::forget('pf:acct-trans:hideFollowers:'.$profile->id);
             AccountService::del($user->profile_id);
             AccountService::forgetAccountSettings($profile->id);
+        }
+
+        if ($federate) {
+            FederateActorUpdate::dispatch((int) $profile->id)->onQueue('low');
         }
 
         if ($syncLicenses && $licenseChanged) {

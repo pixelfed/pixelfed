@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\StatusController;
 use App\Http\Resources\StatusStateless;
 use App\Jobs\MediaPipeline\ProcessImage;
+use App\Jobs\ProfilePipeline\FederateActorUpdate;
 use App\Jobs\ReportPipeline\ReportNotifyAdminViaEmail;
 use App\Jobs\StatusPipeline\NewStatusPipeline;
 use App\Jobs\StatusPipeline\RemoteStatusDelete;
@@ -31,6 +32,7 @@ use App\Rules\ExpoPushTokenRule;
 use App\Rules\NotRegistrationBlocked;
 use App\Rules\ValidUsername;
 use App\Services\AccountService;
+use App\Services\AvatarService;
 use App\Services\BouncerService;
 use App\Services\EmailService;
 use App\Services\FollowerService;
@@ -254,27 +256,11 @@ class ApiV1Dot1Controller extends Controller
             abort_if(BouncerService::checkIp($request->ip()), 404);
         }
 
-        $avatar = $user->profile->avatar;
-
-        if (
-            $avatar->media_path == 'public/avatars/default.png' ||
-            $avatar->media_path == 'public/avatars/default.jpg'
-        ) {
-            return AccountService::get($user->profile_id);
+        if (AvatarService::reset($user->profile)) {
+            Cache::forget('user:account:id:'.$user->id);
+            AccountService::del($user->profile_id);
+            FederateActorUpdate::dispatch((int) $user->profile_id)->onQueue('low');
         }
-
-        if (is_file(storage_path('app/'.$avatar->media_path))) {
-            @unlink(storage_path('app/'.$avatar->media_path));
-        }
-
-        $avatar->media_path = 'public/avatars/default.jpg';
-        $avatar->change_count = $avatar->change_count + 1;
-        $avatar->save();
-
-        Cache::forget('avatar:'.$user->profile_id);
-        Cache::forget("avatar:{$user->profile_id}");
-        Cache::forget('user:account:id:'.$user->id);
-        AccountService::del($user->profile_id);
 
         return AccountService::get($user->profile_id);
     }
