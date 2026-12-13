@@ -4,6 +4,7 @@ namespace App\Services\Admin;
 
 use App\Models\AccountInterstitial;
 use App\Models\Collection as ProfileCollection;
+use App\Models\DmMessage;
 use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupPost;
@@ -71,7 +72,7 @@ class AccountContentService
         'kits' => ['kt'],
     ];
 
-    private const COUNTS_KEY = 'pf:admin:account-content:counts:';
+    private const COUNTS_KEY = 'pf:admin:account-content:counts:v2:';
 
     /**
      * @param  list<string>  $filters
@@ -173,7 +174,9 @@ class AccountContentService
                 'kits' => StarterKit::query()->where('profile_id', $pid)->count(),
             ];
 
-            return ['all' => array_sum($counts)] + $counts;
+            return ['all' => array_sum($counts)] + $counts + [
+                'messages' => DmMessage::query()->where('profile_id', $pid)->count(),
+            ];
         });
     }
 

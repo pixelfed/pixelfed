@@ -894,6 +894,8 @@ class UsersController extends AdminApiController
             'user.unlist' => 'Hidden from public feeds',
             'user.relist' => 'Back in public feeds',
             'user.message' => 'Emailed by staff',
+            'messages.open' => 'Messages opened by staff',
+            'messages.remove' => 'A message removed by staff',
             'user.roles' => 'Staff roles changed',
             'user.update_suspension' => 'Suspension changed',
             'user.bulk.limit' => 'Limited',

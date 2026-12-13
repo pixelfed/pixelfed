@@ -23,7 +23,7 @@ class AccountContentController extends AdminApiController
     {
         $actor = $this->staff($request, 'users.view');
 
-        return $this->index($request, $actor, $this->remoteProfile($id), null);
+        return $this->index($request, $actor, $this->remoteAccount($id), null);
     }
 
     public function localBulk(Request $request, $id): JsonResponse
@@ -38,7 +38,7 @@ class AccountContentController extends AdminApiController
     {
         $actor = $this->staffAny($request, ['posts', 'groups', 'stories'], true);
 
-        return $this->bulk($request, $actor, $this->remoteProfile($id));
+        return $this->bulk($request, $actor, $this->remoteAccount($id));
     }
 
     protected function index(Request $request, User $actor, Profile $profile, ?User $user): JsonResponse
@@ -90,32 +90,5 @@ class AccountContentController extends AdminApiController
         }
 
         return $this->json(AccountContentService::bulk($profile, $actor, $data['action'], array_values($data['items'])));
-    }
-
-    /**
-     * @return array{0: Profile, 1: User}
-     */
-    protected function localAccount($id): array
-    {
-        abort_unless(is_numeric($id), 404);
-
-        $user = User::query()->findOrFail((int) $id);
-        $profile = $user->profile_id ? Profile::query()->find($user->profile_id) : null;
-
-        abort_unless($profile, 404);
-
-        return [$profile, $user];
-    }
-
-    protected function remoteProfile($id): Profile
-    {
-        abort_unless(is_numeric($id), 404);
-
-        $profile = Profile::query()->findOrFail((int) $id);
-
-        abort_if($profile->domain === null || $profile->private_key !== null, 404);
-        abort_if($profile->status === 'delete', 404);
-
-        return $profile;
     }
 }

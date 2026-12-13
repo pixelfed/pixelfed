@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Profile;
 use App\Models\User;
 use App\Services\Admin\AuditService;
 use App\Services\Admin\StaffService;
@@ -42,6 +43,33 @@ abstract class AdminApiController extends Controller
         }
 
         abort(403, self::DENIED);
+    }
+
+    /**
+     * @return array{0: Profile, 1: User}
+     */
+    protected function localAccount($id): array
+    {
+        abort_unless(is_numeric($id), 404);
+
+        $user = User::query()->findOrFail((int) $id);
+        $profile = $user->profile_id ? Profile::query()->find($user->profile_id) : null;
+
+        abort_unless($profile, 404);
+
+        return [$profile, $user];
+    }
+
+    protected function remoteAccount($id): Profile
+    {
+        abort_unless(is_numeric($id), 404);
+
+        $profile = Profile::query()->findOrFail((int) $id);
+
+        abort_if($profile->domain === null || $profile->private_key !== null, 404);
+        abort_if($profile->status === 'delete', 404);
+
+        return $profile;
     }
 
     protected function audit(User $actor, string $action, ?string $targetType = null, ?int $targetId = null, array $meta = []): void

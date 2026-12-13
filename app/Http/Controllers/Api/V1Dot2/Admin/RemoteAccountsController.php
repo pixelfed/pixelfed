@@ -446,6 +446,8 @@ class RemoteAccountsController extends AdminApiController
             'remote_account.feed_hide' => 'Filtered from feeds',
             'remote_account.feed_show' => 'No longer filtered from feeds',
             'remote_account.refresh' => 'Refreshed from their server',
+            'messages.open' => 'Messages opened by staff',
+            'messages.remove' => 'A message removed by staff',
         ];
 
         $events = AdminAuditLog::query()

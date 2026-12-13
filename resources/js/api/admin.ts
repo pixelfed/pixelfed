@@ -6,6 +6,9 @@ import type {
   AccountContentBulkResult,
   AccountContentPage,
   AccountContentParams,
+  AccountConversationPage,
+  AccountMessagesPage,
+  AccountMessageUnlockInput,
   AccountScope,
   AdminApp,
   AdminAppAction,
@@ -1088,6 +1091,45 @@ export function bulkAccountContent(
   items: string[],
 ): Promise<AccountContentBulkResult> {
   return postJson<AccountContentBulkResult>(`${accountContentPath(scope, id)}/bulk`, { action, items })
+}
+
+function accountMessagesPath(scope: AccountScope, id: string): string {
+  return scope === 'remote' ? `${BASE}/users/remote/${id}/messages` : `${BASE}/users/${id}/messages`
+}
+
+export function fetchAccountMessages(scope: AccountScope, id: string, page: number): Promise<AccountMessagesPage> {
+  return getJson<AccountMessagesPage>(accountMessagesPath(scope, id), { params: { page } })
+}
+
+export function fetchAccountConversation(
+  scope: AccountScope,
+  id: string,
+  conversationId: string,
+  before: string | null,
+): Promise<AccountConversationPage> {
+  return getJson<AccountConversationPage>(`${accountMessagesPath(scope, id)}/${conversationId}`, {
+    params: before ? { before } : {},
+  })
+}
+
+export function unlockAccountConversation(
+  scope: AccountScope,
+  id: string,
+  conversationId: string,
+  input: AccountMessageUnlockInput,
+): Promise<{ unlocked_until: string }> {
+  return postJson<{ unlocked_until: string }>(`${accountMessagesPath(scope, id)}/${conversationId}/unlock`, input)
+}
+
+export function removeAccountMessage(
+  scope: AccountScope,
+  id: string,
+  conversationId: string,
+  messageId: string,
+): Promise<{ removed: boolean; id: string }> {
+  return deleteJson<{ removed: boolean; id: string }>(
+    `${accountMessagesPath(scope, id)}/${conversationId}/${messageId}`,
+  )
 }
 
 export function fetchRemoteAccount(id: string): Promise<RemoteAccountDetail> {

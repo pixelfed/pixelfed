@@ -449,6 +449,8 @@ export type AccountScope = 'local' | 'remote'
 
 export type AccountContentType = 'all' | 'posts' | 'comments' | 'shares' | 'groups' | 'stories' | 'collections' | 'kits'
 
+export type AccountContentTab = AccountContentType | 'messages'
+
 export type AccountContentFilter = 'media' | 'reported' | 'sensitive'
 
 export type AccountContentSince = 'day' | 'week' | 'month'
@@ -502,7 +504,7 @@ export interface AccountContentAccount {
 
 export interface AccountContentPage {
   account: AccountContentAccount
-  counts: Record<AccountContentType, number>
+  counts: Record<AccountContentTab, number>
   data: AccountContentItem[]
   meta: { next_cursor: string | null; per_page: number }
 }
@@ -517,6 +519,84 @@ export interface AccountContentParams {
 export interface AccountContentBulkResult {
   done: number
   skipped: number
+}
+
+export interface AccountMessagePerson {
+  id: string
+  acct: string
+  display_name: string
+  emojis?: CustomEmoji[]
+  avatar: string | null
+  local: boolean
+}
+
+export interface AccountConversationReport {
+  id: string
+  reporter: string | null
+  reason: string
+  about_message: boolean
+  created_at: string | null
+}
+
+export interface AccountConversation {
+  id: string
+  type: 'dm' | 'group'
+  name: string | null
+  participants: AccountMessagePerson[]
+  participant_count: number
+  messages: number
+  from_account: number
+  last_message_at: string | null
+  state: string
+  reports: AccountConversationReport[]
+  unlocked_until: string | null
+}
+
+export type AccountMessageReason = 'report' | 'investigation' | 'legal'
+
+export interface AccountMessageOpening {
+  id: string
+  action: 'open' | 'remove'
+  actor: string | null
+  reason: AccountMessageReason | null
+  note: string | null
+  conversation_id: string | null
+  created_at: string | null
+}
+
+export interface AccountMessagesPage {
+  data: AccountConversation[]
+  meta: { page: number; per_page: number; has_more: boolean }
+  can_read: boolean
+  grant_minutes: number
+  opened: AccountMessageOpening[]
+}
+
+export interface AccountDirectMessage {
+  id: string
+  sender_id: string
+  is_author: boolean
+  type: string
+  text: string | null
+  emojis?: CustomEmoji[]
+  media: AdminStatusMedia[]
+  sensitive: boolean
+  created_at: string | null
+  edited_at: string | null
+  sender: AccountMessagePerson | null
+}
+
+export interface AccountConversationPage {
+  conversation: AccountConversation
+  messages: AccountDirectMessage[]
+  meta: { before: string | null }
+  unlocked_until: string
+}
+
+export interface AccountMessageUnlockInput {
+  reason: AccountMessageReason
+  report_id?: string
+  note?: string
 }
 
 export type UserStatus =

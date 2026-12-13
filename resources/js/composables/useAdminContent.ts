@@ -20,6 +20,8 @@ import {
   deleteEmoji,
   dismissEmojiStorage,
   fetchAccountContent,
+  fetchAccountConversation,
+  fetchAccountMessages,
   fetchEmoji,
   fetchEmojiStorage,
   fetchGroups,
@@ -30,10 +32,12 @@ import {
   fetchStarterKits,
   fetchStories,
   importRemoteEmoji,
+  removeAccountMessage,
   removeStory,
   restoreStory,
   runEmojiStorage,
   unblockStarterKitServer,
+  unlockAccountConversation,
   updateEmoji,
   updateEmojiLimits,
   updateEmojiSettings,
@@ -50,6 +54,8 @@ import type {
   AccountContentItem,
   AccountContentPage,
   AccountContentParams,
+  AccountConversationPage,
+  AccountMessageUnlockInput,
   AccountScope,
   AdminGroup,
   AdminHashtag,
@@ -148,6 +154,86 @@ export function useAccountContentBulk(scope: MaybeRefOrGetter<AccountScope>, id:
         queryClient.invalidateQueries({ queryKey: keys.adminPosts(), refetchType: 'none' }),
         queryClient.invalidateQueries({ queryKey: keys.adminUsers(), refetchType: 'none' }),
         queryClient.invalidateQueries({ queryKey: keys.adminRemoteAccounts(), refetchType: 'none' }),
+        queryClient.invalidateQueries({ queryKey: keys.adminReports() }),
+        queryClient.invalidateQueries({ queryKey: keys.adminCounts() }),
+      ])
+    },
+  })
+}
+
+export function useAccountMessages(
+  scope: MaybeRefOrGetter<AccountScope>,
+  id: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.adminAccountMessageList(toValue(scope), toValue(id))),
+    queryFn: ({ pageParam }) => fetchAccountMessages(toValue(scope), toValue(id), pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.meta.has_more ? last.meta.page + 1 : undefined),
+    enabled: computed(() => toValue(enabled)),
+    staleTime: 15_000,
+  })
+}
+
+export function useAccountConversation(
+  scope: MaybeRefOrGetter<AccountScope>,
+  id: MaybeRefOrGetter<string>,
+  conversationId: MaybeRefOrGetter<string | null>,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.adminAccountConversation(toValue(scope), toValue(id), toValue(conversationId) ?? '')),
+    queryFn: ({ pageParam }) =>
+      fetchAccountConversation(toValue(scope), toValue(id), toValue(conversationId) ?? '', pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.meta.before ?? undefined,
+    enabled: computed(() => !!toValue(conversationId)),
+    retry: false,
+    staleTime: 15_000,
+  })
+}
+
+export function useUnlockConversation(scope: MaybeRefOrGetter<AccountScope>, id: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ conversationId, input }: { conversationId: string; input: AccountMessageUnlockInput }) =>
+      unlockAccountConversation(toValue(scope), toValue(id), conversationId, input),
+    onSuccess: (_result, { conversationId }) => {
+      queryClient.removeQueries({
+        queryKey: keys.adminAccountConversation(toValue(scope), toValue(id), conversationId),
+      })
+      void queryClient.invalidateQueries({ queryKey: keys.adminAccountMessageList(toValue(scope), toValue(id)) })
+    },
+  })
+}
+
+export function useRemoveAccountMessage(scope: MaybeRefOrGetter<AccountScope>, id: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ conversationId, messageId }: { conversationId: string; messageId: string }) =>
+      removeAccountMessage(toValue(scope), toValue(id), conversationId, messageId),
+    onSuccess: (_result, { conversationId, messageId }) => {
+      queryClient.setQueryData<InfiniteData<AccountConversationPage>>(
+        keys.adminAccountConversation(toValue(scope), toValue(id), conversationId),
+        (data) =>
+          data
+            ? {
+                ...data,
+                pages: data.pages.map((page) => ({
+                  ...page,
+                  messages: page.messages.filter((message) => message.id !== messageId),
+                })),
+              }
+            : data,
+      )
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.adminAccountMessageList(toValue(scope), toValue(id)) }),
+        queryClient.invalidateQueries({
+          queryKey: keys.adminAccountContent(toValue(scope), toValue(id)),
+          refetchType: 'none',
+        }),
         queryClient.invalidateQueries({ queryKey: keys.adminReports() }),
         queryClient.invalidateQueries({ queryKey: keys.adminCounts() }),
       ])
