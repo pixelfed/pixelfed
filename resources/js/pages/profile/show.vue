@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CollectionList from '@/components/CollectionList.vue'
+import ProfileHeaderSkeleton from '@/components/profile/ProfileHeaderSkeleton.vue'
 import ProfileHeader from '@/components/ProfileHeader.vue'
 import ProfilePinnedCollections from '@/components/ProfilePinnedCollections.vue'
 import ProfilePosts from '@/components/ProfilePosts.vue'
@@ -22,6 +23,7 @@ import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useTextPosts } from '@/composables/useTextPosts'
 import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
+import { rememberedLayout } from '@/lib/profileLayouts'
 import { groupRoute } from '@/utils/groups'
 import { remoteOrigin } from '@/utils/origin'
 import { withDisplay } from '@/utils/profileDisplay'
@@ -46,6 +48,7 @@ function queryTab(): ProfileTab | null {
 const tab = ref<ProfileTab>(queryTab() ?? 'posts')
 const tabPicked = ref(queryTab() !== null)
 const sentinel = ref<HTMLElement | null>(null)
+const skeletonLayout = computed(() => rememberedLayout(props.username))
 
 const profile = useProfile(() => props.username)
 const account = computed(() => profile.data.value?.account)
@@ -200,11 +203,26 @@ useInfiniteScroll(sentinel, () => {
 <template>
   <div
     v-if="profile.isPending.value || groupId"
-    class="flex animate-pulse flex-col items-center gap-4 py-16 motion-reduce:animate-none"
-    aria-hidden="true"
+    class="flex flex-col"
+    :class="[active === 'rail' && 'pt-10', !wideHeader && 'gap-10']"
+    aria-busy="true"
   >
-    <span class="size-28 rounded-full bg-tile" />
-    <span class="h-4 w-40 rounded-full bg-tile" />
+    <span class="sr-only">Loading profile</span>
+    <ProfileHeaderSkeleton :layout="skeletonLayout" :wide="wideHeader" />
+    <div
+      class="flex animate-pulse flex-col motion-reduce:animate-none"
+      :class="active === 'dock' ? 'gap-4' : ''"
+      aria-hidden="true"
+    >
+      <div class="flex justify-center gap-12 border-t border-line">
+        <div v-for="n in 2" :key="n" class="flex h-[52px] items-center">
+          <span class="h-3 w-16 rounded-full bg-tile" />
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-1">
+        <span v-for="n in 6" :key="n" class="aspect-square rounded-md bg-tile" />
+      </div>
+    </div>
   </div>
 
   <section v-else-if="!account || !profile.data.value" class="flex flex-col items-start gap-3 py-16">

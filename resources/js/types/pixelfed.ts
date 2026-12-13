@@ -247,6 +247,7 @@ export interface ProfilePage {
   stats?: ProfileStatsVisibility | null
   group?: { id: string } | null
   story?: ProfileStory | null
+  portfolio_url?: string | null
 }
 
 export interface ProfileStory {

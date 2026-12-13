@@ -2,7 +2,9 @@ import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@t
 import { computed, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { fetchAccountStatuses, fetchProfile, lookupAccount, type AccountFeed } from '@/api/accounts'
 import { keys } from '@/api/keys'
+import { settleProfile } from '@/lib/followCounts'
 import type { Paginated } from '@/lib/pagination'
+import { rememberLayout } from '@/lib/profileLayouts'
 import type { ProfilePage, Status } from '@/types/pixelfed'
 
 export function forgetProfilePosts(queryClient: QueryClient, accountIds: string[]) {
@@ -36,7 +38,7 @@ export function useProfile(acct: MaybeRefOrGetter<string>) {
 
   const query = useQuery({
     queryKey: computed(() => keys.profile(toValue(acct))),
-    queryFn: () => fetchProfile(toValue(acct)),
+    queryFn: () => fetchProfile(toValue(acct)).then(settleProfile),
     staleTime: 60_000,
   })
 
@@ -48,6 +50,10 @@ export function useProfile(acct: MaybeRefOrGetter<string>) {
       }
       const id = profile.account.id
       queryClient.setQueryData(keys.accountLookup(toValue(acct)), profile.account)
+      rememberLayout(toValue(acct), profile.layout)
+      if (profile.portfolio_url !== undefined && !profile.account.acct.includes('@')) {
+        queryClient.setQueryData(keys.portfolioLink(profile.account.username), profile.portfolio_url)
+      }
       if (profile.relationship) {
         queryClient.setQueryData(keys.relationship(id), profile.relationship)
       }

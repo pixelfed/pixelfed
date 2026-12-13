@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { defineAsyncComponent, h, type Component } from 'vue'
+import type { Component } from 'vue'
+import HeaderBanner from '@/components/profile/HeaderBanner.vue'
+import HeaderCentered from '@/components/profile/HeaderCentered.vue'
 import HeaderClassic from '@/components/profile/HeaderClassic.vue'
+import HeaderCompact from '@/components/profile/HeaderCompact.vue'
 import type { ProfileLayout, ProfilePage, Relationship, Status } from '@/types/pixelfed'
 
 withDefaults(
@@ -19,17 +22,11 @@ withDefaults(
   },
 )
 
-const Placeholder: Component = { render: () => h('div', { class: 'h-48', 'aria-hidden': 'true' }) }
-
-function lazy(loader: () => Promise<Component>): Component {
-  return defineAsyncComponent({ loader, loadingComponent: Placeholder, delay: 120 })
-}
-
 const LAYOUTS: Record<ProfileLayout, Component> = {
   classic: HeaderClassic,
-  centered: lazy(() => import('@/components/profile/HeaderCentered.vue')),
-  banner: lazy(() => import('@/components/profile/HeaderBanner.vue')),
-  compact: lazy(() => import('@/components/profile/HeaderCompact.vue')),
+  centered: HeaderCentered,
+  banner: HeaderBanner,
+  compact: HeaderCompact,
 }
 </script>
 

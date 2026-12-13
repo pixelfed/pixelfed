@@ -11,6 +11,7 @@ use App\Services\CollectionService;
 use App\Services\FollowerService;
 use App\Services\Groups\GroupSearchService;
 use App\Services\Media\FocalPoint;
+use App\Services\PortfolioService;
 use App\Services\ProfileDisplayService;
 use App\Services\PublicContentService;
 use App\Services\RelationshipService;
@@ -61,14 +62,15 @@ class ProfileController extends Controller
         $pid = (int) $account['id'];
         $viewerId = $viewer ? (int) $viewer->profile_id : null;
         $isOwner = $viewerId === $pid;
-        $following = $viewerId !== null && ! $isOwner && FollowerService::follows((string) $viewerId, (string) $pid);
+        $other = $viewerId !== null && ! $isOwner;
+        $relationship = $other ? RelationshipService::get($viewerId, $pid) : null;
+        $following = $other && (bool) ($relationship['following'] ?? false);
         $moved = data_get($account, 'moved.id') !== null;
         $canView = ! $moved && ($isOwner || ! ($account['locked'] ?? false) || $following);
 
         $pinned = $canView ? $this->pinned($pid, $viewerId) : [];
         $posts = $canView ? $this->posts($pid, $viewerId, $isOwner || $following) : [];
         $layout = Profile::headerLayout($profile->profile_layout, $local);
-        $other = $viewerId !== null && ! $isOwner;
         $display = $local ? ProfileDisplayService::get($pid, (int) $profile->user_id) : ProfileDisplayService::DEFAULTS;
 
         $remote = ! $local && $canView ? Profile::query()->find($pid) : null;
@@ -88,11 +90,12 @@ class ProfileController extends Controller
             'starter_kits_syncing' => $remote && $viewer ? RemoteStarterKitService::refreshActorIfStale($remote, $viewer) : false,
             'posts' => $posts,
             'banner' => $layout === 'banner' ? $this->banner(array_merge($pinned, $posts)) : [],
-            'relationship' => $other ? RelationshipService::get($viewerId, $pid) : null,
+            'relationship' => $relationship,
             'mutuals' => $other && $canView && ! ($local && $this->hidesFollowers($pid, (int) $profile->user_id)) ? $this->mutuals($viewerId, $pid) : null,
             'stats' => $local ? $this->stats($pid, (int) $profile->user_id, $isOwner) : null,
             'group' => $group ? ['id' => (string) $group->id] : null,
             'story' => $viewerId !== null && ($isOwner || $following) ? $this->story($pid, $viewerId, $isOwner) : null,
+            'portfolio_url' => $local ? PortfolioService::link($pid) : null,
         ]);
     }
 
