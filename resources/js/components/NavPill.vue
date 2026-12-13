@@ -10,74 +10,29 @@ import NavTip from '@/components/NavTip.vue'
 import StoryRing from '@/components/StoryRing.vue'
 import { useComposeModal } from '@/composables/useCompose'
 import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
+import { useNavItems } from '@/composables/useNavItems'
 import { useSession } from '@/composables/useSession'
-import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useOwnStory } from '@/composables/useStoryRing'
-import { useUnreadCounts } from '@/composables/useUnreadCounts'
 import { loginUrl } from '@/lib/auth'
+import { NAV_LABELS } from '@/lib/navigation'
 import { badgeLabel } from '@/utils/format'
-import type { IconName } from '@/utils/ionicons'
-
-interface PillItem {
-  label: string
-  to: string
-  icon: IconName
-  activeIcon: IconName
-  badge?: number
-}
 
 const props = defineProps<{ upright: boolean }>()
 
 const route = useRoute()
 const { user } = useSession()
-const { config } = useSiteConfig()
-const counts = useUnreadCounts()
 const ownStory = useOwnStory()
 const composer = useComposeModal()
 const menuOpen = ref(false)
 const { othersUnread } = useLinkedAccounts()
+const { items } = useNavItems()
 
-const lead = computed<PillItem[]>(() => {
-  const unread = counts.data.value
-  return [
-    { label: 'Home', to: '/', icon: 'home-outline', activeIcon: 'home' },
-    ...(props.upright
-      ? [{ label: 'Search', to: '/search', icon: 'search-outline', activeIcon: 'search' } as PillItem]
-      : []),
-    { label: 'Discover', to: '/discover', icon: 'compass-outline', activeIcon: 'compass' },
-    ...(config.value?.features?.groups
-      ? [
-          {
-            label: 'Groups',
-            to: '/groups',
-            icon: 'people-outline',
-            activeIcon: 'people',
-            badge: unread ? unread.groups.notifications + unread.groups.invites : 0,
-          } as PillItem,
-        ]
-      : []),
-  ]
-})
-
-const trail = computed<PillItem[]>(() => {
-  const unread = counts.data.value
-  return [
-    {
-      label: 'Messages',
-      to: '/messages',
-      icon: 'paper-plane-outline',
-      activeIcon: 'paper-plane',
-      badge: unread?.messages.primary ?? 0,
-    },
-    {
-      label: 'Notifications',
-      to: '/notifications',
-      icon: 'notifications-outline',
-      activeIcon: 'notifications',
-      badge: unread?.notifications ?? 0,
-    },
-  ]
-})
+const lead = computed(() =>
+  items.value.filter(
+    (entry) => ['home', 'discover', 'groups'].includes(entry.key) || (props.upright && entry.key === 'search'),
+  ),
+)
+const trail = computed(() => items.value.filter((entry) => entry.key === 'messages' || entry.key === 'notifications'))
 
 const profilePath = computed(() => (user.value ? `/@${user.value.username}` : ''))
 const composeOpen = computed(() => composer.isOpen.value)
@@ -94,7 +49,12 @@ function isActive(path: string): boolean {
 </script>
 
 <template>
-  <RouterLink v-if="upright" to="/" aria-label="Pixelfed home" class="flex size-nav-item items-center justify-center">
+  <RouterLink
+    v-if="upright"
+    to="/"
+    :aria-label="NAV_LABELS.pixelfedHome"
+    class="flex size-nav-item items-center justify-center"
+  >
     <img :src="markUrl" alt="" class="size-8 dark:invert" />
   </RouterLink>
 
@@ -107,13 +67,13 @@ function isActive(path: string): boolean {
       v-for="entry in lead"
       :key="entry.to"
       :to="entry.to"
-      :aria-label="badgeLabel(entry.label, entry.badge ?? 0)"
+      :aria-label="badgeLabel(entry.label, entry.badge)"
       :aria-current="isActive(entry.to) ? 'page' : undefined"
       :class="item"
     >
       <span class="relative flex">
         <AppIcon :name="isActive(entry.to) ? entry.activeIcon : entry.icon" :size="26" />
-        <CountBadge :count="entry.badge ?? 0" ring="surface" />
+        <CountBadge :count="entry.badge" ring="surface" />
       </span>
       <NavTip :label="entry.label" :side="tipSide" />
     </RouterLink>
@@ -121,37 +81,37 @@ function isActive(path: string): boolean {
     <button
       v-if="upright"
       type="button"
-      aria-label="Compose"
+      :aria-label="NAV_LABELS.create"
       aria-haspopup="dialog"
       :aria-expanded="composeOpen"
       class="group/tip relative flex size-nav-item items-center justify-center rounded-full bg-ink text-bg transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none"
       @click="composer.open()"
     >
       <AppIcon name="add" :size="28" />
-      <NavTip label="Compose" :side="tipSide" />
+      <NavTip :label="NAV_LABELS.create" :side="tipSide" />
     </button>
     <RouterLink
       v-else
       to="/compose"
-      aria-label="Compose"
+      :aria-label="NAV_LABELS.create"
       class="group/tip relative flex items-center justify-center rounded-full bg-ink text-bg"
       :class="size"
     >
       <AppIcon name="add" :size="26" />
-      <NavTip label="Compose" :side="tipSide" />
+      <NavTip :label="NAV_LABELS.create" :side="tipSide" />
     </RouterLink>
 
     <RouterLink
       v-for="entry in trail"
       :key="entry.to"
       :to="entry.to"
-      :aria-label="badgeLabel(entry.label, entry.badge ?? 0)"
+      :aria-label="badgeLabel(entry.label, entry.badge)"
       :aria-current="isActive(entry.to) ? 'page' : undefined"
       :class="item"
     >
       <span class="relative flex">
         <AppIcon :name="isActive(entry.to) ? entry.activeIcon : entry.icon" :size="26" />
-        <CountBadge :count="entry.badge ?? 0" ring="surface" />
+        <CountBadge :count="entry.badge" ring="surface" />
       </span>
       <NavTip :label="entry.label" :side="tipSide" />
     </RouterLink>
@@ -159,32 +119,32 @@ function isActive(path: string): boolean {
     <RouterLink
       v-if="user"
       :to="profilePath"
-      aria-label="Profile"
+      :aria-label="NAV_LABELS.profile"
       :aria-current="isActive(profilePath) ? 'page' : undefined"
       :class="item"
     >
       <StoryRing :kind="ownStory?.kind" :count="ownStory?.count" :size="28">
         <Avatar :src="user.avatar" :name="user.username" :size="28" />
       </StoryRing>
-      <NavTip label="Profile" :side="tipSide" />
+      <NavTip :label="NAV_LABELS.profile" :side="tipSide" />
     </RouterLink>
-    <a v-else :href="loginUrl(route.fullPath)" aria-label="Log in" :class="item">
+    <a v-else :href="loginUrl(route.fullPath)" :aria-label="NAV_LABELS.login" :class="item">
       <Avatar :size="28" />
-      <NavTip label="Log in" :side="tipSide" />
+      <NavTip :label="NAV_LABELS.login" :side="tipSide" />
     </a>
   </div>
 
   <div v-if="upright" class="relative">
     <button
       type="button"
-      :aria-label="othersUnread ? 'More, new notifications in your other accounts' : 'More'"
+      :aria-label="othersUnread ? NAV_LABELS.moreUnread : NAV_LABELS.more"
       aria-haspopup="menu"
       :aria-expanded="menuOpen"
       class="group/tip relative flex size-nav-item items-center justify-center rounded-full hover:bg-tile aria-expanded:bg-tile"
       @click="menuOpen = !menuOpen"
     >
       <AppIcon name="menu-outline" :size="26" />
-      <NavTip label="More" side="right" />
+      <NavTip :label="NAV_LABELS.more" side="right" />
       <span
         v-if="othersUnread"
         aria-hidden="true"

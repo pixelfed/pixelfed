@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useNavLabels } from '@/composables/useNavItems'
+
 withDefaults(
   defineProps<{
     wide?: boolean
@@ -9,6 +11,8 @@ withDefaults(
     full: false,
   },
 )
+
+const { labels } = useNavLabels()
 </script>
 
 <template>
@@ -16,7 +20,8 @@ withDefaults(
     <nav
       aria-label="Main"
       data-vt-nav
-      class="sticky top-0 z-30 flex h-dvh w-nav-rail shrink-0 flex-col items-center justify-between gap-2 border-r border-line py-3.5"
+      class="sticky top-0 z-30 flex h-dvh shrink-0 flex-col items-center justify-between gap-2 border-r border-line py-3.5"
+      :class="labels ? 'w-max min-w-nav-rail' : 'w-rail'"
     >
       <slot name="nav" />
     </nav>

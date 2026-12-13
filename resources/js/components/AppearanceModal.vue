@@ -7,6 +7,7 @@ import { useAppearance } from '@/composables/useAppearance'
 import { useLayout, type LayoutName } from '@/composables/useLayout'
 import { useMediaFit } from '@/composables/useMediaFit'
 import { useMotion } from '@/composables/useMotion'
+import { useNavLabels } from '@/composables/useNavItems'
 import { useTheme, type ThemePreference } from '@/composables/useTheme'
 import { transition } from '@/lib/viewTransition'
 import type { IconName } from '@/utils/ionicons'
@@ -17,6 +18,7 @@ const { layout, isCompact, setLayout } = useLayout()
 const { preference, setPreference } = useTheme()
 const { fit, setFit } = useMediaFit()
 const { reduceMotion, systemReduced, setReduceMotion } = useMotion()
+const { labels, setLabels } = useNavLabels()
 
 function pickLayout(key: LayoutName) {
   if (key !== layout.value) {
@@ -119,6 +121,13 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
         <p v-if="isCompact && layout === 'rail'" class="text-caption text-mute">
           On small screens, Rail uses the Pill.
         </p>
+        <SwitchRow
+          v-if="layout === 'rail'"
+          :model-value="labels"
+          label="Labels under the icons"
+          hint="Shows each name in the Rail sidebar. When off, the sidebar is slimmer and names show on hover. Saved on this device."
+          @update:model-value="setLabels"
+        />
       </div>
 
       <div class="flex flex-col gap-3">
