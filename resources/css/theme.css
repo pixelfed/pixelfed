@@ -60,6 +60,8 @@
 
   --spacing-touch: 44px;
   --spacing-rail: 76px;
+  --spacing-nav-rail: 88px;
+  --spacing-nav-tile: 76px;
   --spacing-nav-item: 52px;
   --spacing-feed-rail: 40dvw;
   --spacing-feed-dock: 680px;

@@ -6,6 +6,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import CountBadge from '@/components/CountBadge.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
+import NavTip from '@/components/NavTip.vue'
 import StoryRing from '@/components/StoryRing.vue'
 import { useComposeModal } from '@/composables/useCompose'
 import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
@@ -82,8 +83,10 @@ const profilePath = computed(() => (user.value ? `/@${user.value.username}` : ''
 const composeOpen = computed(() => composer.isOpen.value)
 const size = computed(() => (props.upright ? 'size-nav-item' : 'size-11 max-[359px]:size-10'))
 const item = computed(
-  () => `flex ${size.value} items-center justify-center rounded-full hover:bg-tile aria-[current=page]:bg-screen`,
+  () =>
+    `group/tip relative flex ${size.value} items-center justify-center rounded-full hover:bg-tile aria-[current=page]:bg-screen`,
 )
+const tipSide = computed(() => (props.upright ? 'right' : 'top'))
 
 function isActive(path: string): boolean {
   return composeOpen.value ? false : path === '/' ? route.path === '/' : route.path.startsWith(path)
@@ -112,6 +115,7 @@ function isActive(path: string): boolean {
         <AppIcon :name="isActive(entry.to) ? entry.activeIcon : entry.icon" :size="26" />
         <CountBadge :count="entry.badge ?? 0" ring="surface" />
       </span>
+      <NavTip :label="entry.label" :side="tipSide" />
     </RouterLink>
 
     <button
@@ -120,19 +124,21 @@ function isActive(path: string): boolean {
       aria-label="Compose"
       aria-haspopup="dialog"
       :aria-expanded="composeOpen"
-      class="flex size-nav-item items-center justify-center rounded-full bg-ink text-bg transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none"
+      class="group/tip relative flex size-nav-item items-center justify-center rounded-full bg-ink text-bg transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none"
       @click="composer.open()"
     >
       <AppIcon name="add" :size="28" />
+      <NavTip label="Compose" :side="tipSide" />
     </button>
     <RouterLink
       v-else
       to="/compose"
       aria-label="Compose"
-      class="flex items-center justify-center rounded-full bg-ink text-bg"
+      class="group/tip relative flex items-center justify-center rounded-full bg-ink text-bg"
       :class="size"
     >
       <AppIcon name="add" :size="26" />
+      <NavTip label="Compose" :side="tipSide" />
     </RouterLink>
 
     <RouterLink
@@ -147,6 +153,7 @@ function isActive(path: string): boolean {
         <AppIcon :name="isActive(entry.to) ? entry.activeIcon : entry.icon" :size="26" />
         <CountBadge :count="entry.badge ?? 0" ring="surface" />
       </span>
+      <NavTip :label="entry.label" :side="tipSide" />
     </RouterLink>
 
     <RouterLink
@@ -159,9 +166,11 @@ function isActive(path: string): boolean {
       <StoryRing :kind="ownStory?.kind" :count="ownStory?.count" :size="28">
         <Avatar :src="user.avatar" :name="user.username" :size="28" />
       </StoryRing>
+      <NavTip label="Profile" :side="tipSide" />
     </RouterLink>
     <a v-else :href="loginUrl(route.fullPath)" aria-label="Log in" :class="item">
       <Avatar :size="28" />
+      <NavTip label="Log in" :side="tipSide" />
     </a>
   </div>
 
@@ -171,10 +180,11 @@ function isActive(path: string): boolean {
       :aria-label="othersUnread ? 'More, new notifications in your other accounts' : 'More'"
       aria-haspopup="menu"
       :aria-expanded="menuOpen"
-      class="relative flex size-nav-item items-center justify-center rounded-full hover:bg-tile aria-expanded:bg-tile"
+      class="group/tip relative flex size-nav-item items-center justify-center rounded-full hover:bg-tile aria-expanded:bg-tile"
       @click="menuOpen = !menuOpen"
     >
       <AppIcon name="menu-outline" :size="26" />
+      <NavTip label="More" side="right" />
       <span
         v-if="othersUnread"
         aria-hidden="true"

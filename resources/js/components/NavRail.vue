@@ -68,6 +68,11 @@ const menuOpen = ref(false)
 const { othersUnread } = useLinkedAccounts()
 const composer = useComposeModal()
 
+const tile =
+  'group/nav flex w-nav-tile shrink-0 flex-col items-center justify-center gap-1 rounded-2xl py-2 text-ink outline-offset-2 hover:bg-tile aria-[current=page]:bg-tile aria-expanded:bg-tile'
+const label =
+  'text-micro leading-[13px] font-medium whitespace-nowrap text-mute group-hover/nav:text-ink group-aria-[current=page]/nav:font-semibold group-aria-[current=page]/nav:text-ink group-aria-expanded/nav:text-ink'
+
 const profilePath = computed(() => (user.value ? `/@${user.value.username}` : ''))
 const composeOpen = computed(() => composer.isOpen.value)
 
@@ -77,73 +82,81 @@ function isActive(path: string): boolean {
 </script>
 
 <template>
-  <RouterLink to="/" aria-label="Pixelfed home" class="flex size-nav-item items-center justify-center">
+  <RouterLink to="/" aria-label="Pixelfed home" class="flex h-nav-item w-nav-tile shrink-0 items-center justify-center">
     <img :src="markUrl" alt="" class="size-8 dark:invert" />
   </RouterLink>
 
-  <div class="mt-5 flex flex-col items-center gap-2">
+  <div class="mt-3 flex min-h-0 [scrollbar-width:none] flex-col items-center gap-1 overflow-y-auto px-1.5 py-1">
     <RouterLink
       v-for="item in items"
       :key="item.to"
       :to="item.to"
       :aria-label="badgeLabel(item.label, item.badge ?? 0)"
       :aria-current="isActive(item.to) ? 'page' : undefined"
-      class="flex size-nav-item items-center justify-center rounded-2xl hover:bg-tile aria-[current=page]:bg-tile"
+      :class="tile"
+      class="min-h-[60px]"
     >
       <span class="relative flex">
-        <AppIcon :name="isActive(item.to) ? item.activeIcon : item.icon" :size="26" />
+        <AppIcon :name="isActive(item.to) ? item.activeIcon : item.icon" :size="24" />
         <CountBadge :count="item.badge ?? 0" />
       </span>
+      <span :class="label">{{ item.label }}</span>
     </RouterLink>
 
     <button
       type="button"
-      aria-label="Compose"
       aria-haspopup="dialog"
       :aria-expanded="composeOpen"
-      class="flex size-nav-item items-center justify-center rounded-2xl bg-ink text-bg transition-[background-color,box-shadow] duration-150 hover:bg-ink/85 aria-expanded:ring-2 aria-expanded:ring-ink aria-expanded:ring-offset-2 aria-expanded:ring-offset-bg motion-reduce:transition-none"
+      :class="tile"
+      class="min-h-[68px]"
       @click="composer.open()"
     >
-      <AppIcon name="camera-outline" :size="26" />
+      <span
+        class="flex h-9 w-10 items-center justify-center rounded-[10px] bg-ink text-bg transition-colors duration-150 group-hover/nav:bg-ink/85 motion-reduce:transition-none"
+      >
+        <AppIcon name="camera-outline" :size="22" />
+      </span>
+      <span :class="label">Create</span>
     </button>
 
     <RouterLink
       v-if="user"
       :to="profilePath"
-      aria-label="Profile"
       :aria-current="isActive(profilePath) ? 'page' : undefined"
-      class="flex size-nav-item items-center justify-center rounded-2xl hover:bg-tile aria-[current=page]:bg-tile"
+      :class="tile"
+      class="min-h-[60px]"
     >
-      <StoryRing :kind="ownStory?.kind" :count="ownStory?.count" :size="28">
-        <Avatar :src="user.avatar" :name="user.username" :size="28" />
+      <StoryRing :kind="ownStory?.kind" :count="ownStory?.count" :size="26">
+        <Avatar :src="user.avatar" :name="user.username" :size="26" />
       </StoryRing>
+      <span :class="label">Profile</span>
     </RouterLink>
-    <a
-      v-else
-      :href="loginUrl(route.fullPath)"
-      aria-label="Log in"
-      class="flex size-nav-item items-center justify-center rounded-2xl hover:bg-tile"
-    >
-      <Avatar :size="28" />
+    <a v-else :href="loginUrl(route.fullPath)" :class="tile" class="min-h-[60px]">
+      <Avatar :size="26" />
+      <span :class="label">Log in</span>
     </a>
   </div>
 
   <div class="relative">
     <button
       type="button"
-      :aria-label="othersUnread ? 'More, new notifications in your other accounts' : 'More'"
+      :aria-label="othersUnread ? 'More, new notifications in your other accounts' : undefined"
       aria-haspopup="menu"
       :aria-expanded="menuOpen"
-      class="relative flex size-nav-item items-center justify-center rounded-2xl hover:bg-tile aria-expanded:bg-tile"
+      :class="tile"
+      class="min-h-[60px]"
       @click="menuOpen = !menuOpen"
     >
-      <AppIcon name="menu-outline" :size="26" />
-      <span
-        v-if="othersUnread"
-        aria-hidden="true"
-        data-other-accounts-unread
-        class="absolute top-2 right-2 size-2.5 rounded-full bg-like ring-2 ring-bg"
-      />
+      <span class="relative flex">
+        <AppIcon name="menu-outline" :size="24" />
+        <span
+          v-if="othersUnread"
+          aria-hidden="true"
+          data-other-accounts-unread
+          class="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-like ring-2 ring-bg"
+        />
+      </span>
+      <span :class="label">More</span>
     </button>
     <MoreMenu v-if="menuOpen" placement="right-end" @close="menuOpen = false" />
   </div>
