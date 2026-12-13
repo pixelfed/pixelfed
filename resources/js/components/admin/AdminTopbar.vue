@@ -3,8 +3,8 @@ import { computed } from 'vue'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import NavTip from '@/components/NavTip.vue'
 import { useSession } from '@/composables/useSession'
-import { appConfig } from '@/lib/config'
 
 defineProps<{
   compact: boolean
