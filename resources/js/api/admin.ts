@@ -152,6 +152,7 @@ import type {
   UserBulkAction,
   UserDetailsInput,
   UserListParams,
+  UserSort,
   UsersPage,
 } from '@/types/admin'
 import type { AnnouncementStyle } from '@/types/pixelfed'
@@ -305,7 +306,13 @@ function userListQuery(params: Omit<UserListParams, 'page'>): Record<string, str
 }
 
 export function fetchUsers(params: UserListParams): Promise<UsersPage> {
-  return getJson<UsersPage>(`${BASE}/users`, { params: { ...userListQuery(params), page: params.page } })
+  return getJson<UsersPage>(`${BASE}/users`, {
+    params: {
+      ...userListQuery(params),
+      ...(params.sort && params.sort !== 'newest' ? { sort: params.sort } : {}),
+      page: params.page,
+    },
+  })
 }
 
 export function usersExportUrl(params: Omit<UserListParams, 'page'>): string {
@@ -1037,8 +1044,15 @@ export function blockPostMedia(
   )
 }
 
-export function fetchRemoteAccounts(filter: RemoteAccountFilter, q: string, page: number): Promise<RemoteAccountsPage> {
-  return getJson<RemoteAccountsPage>(`${BASE}/users/remote`, { params: { filter, q: q || undefined, page } })
+export function fetchRemoteAccounts(
+  filter: RemoteAccountFilter,
+  q: string,
+  page: number,
+  sort: UserSort = 'newest',
+): Promise<RemoteAccountsPage> {
+  return getJson<RemoteAccountsPage>(`${BASE}/users/remote`, {
+    params: { filter, q: q || undefined, sort: sort === 'newest' ? undefined : sort, page },
+  })
 }
 
 export function fetchRemoteAccount(id: string): Promise<RemoteAccountDetail> {

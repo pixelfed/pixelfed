@@ -441,6 +441,10 @@ export interface MessagesPage {
 
 export type UserFilter = 'all' | 'new' | 'staff' | 'limited' | 'suspended' | 'unverified'
 
+export type UserSort = 'newest' | 'oldest' | 'most_posts' | 'fewest_posts' | 'most_followers' | 'fewest_followers'
+
+export type UserSortColumn = 'posts' | 'followers' | 'joined'
+
 export type UserStatus =
   'active' | 'new' | 'unverified' | 'flagged' | 'limited' | 'suspended' | 'deactivated' | 'deleting'
 
@@ -502,6 +506,7 @@ export interface UserListParams {
   page: number
   network?: string
   country?: string
+  sort?: UserSort
 }
 
 export interface UserNetworkFilters {

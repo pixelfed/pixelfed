@@ -17,6 +17,7 @@ use App\Services\Admin\AdminPresenter;
 use App\Services\Admin\FeedFilterService;
 use App\Services\Admin\ModerationService;
 use App\Services\Admin\StaffService;
+use App\Services\SnowflakeService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\Database\DatabaseDriver;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,6 +33,8 @@ class RemoteAccountsController extends AdminApiController
 {
     public const FILTERS = ['all', 'rules', 'filtered', 'reported', 'new'];
 
+    public const SORTS = ['newest', 'oldest', 'most_posts', 'fewest_posts', 'most_followers', 'fewest_followers'];
+
     public const ACTIONS = ['feed_hide', 'feed_show', 'refresh', 'remove'];
 
     private const PER_PAGE = 25;
@@ -45,14 +48,14 @@ class RemoteAccountsController extends AdminApiController
         $data = $request->validate([
             'q' => 'sometimes|nullable|string|max:300',
             'filter' => ['sometimes', Rule::in(self::FILTERS)],
+            'sort' => ['sometimes', Rule::in(self::SORTS)],
             'page' => 'sometimes|integer|min:1|max:4000',
         ]);
 
         $page = (int) ($data['page'] ?? 1);
         $query = $this->filtered($data['filter'] ?? 'all', trim((string) ($data['q'] ?? '')));
 
-        $profiles = $query
-            ->orderByDesc('id')
+        $profiles = $this->sorted($query, $data['sort'] ?? 'newest')
             ->offset(($page - 1) * self::PER_PAGE)
             ->limit(self::PER_PAGE + 1)
             ->get();
@@ -179,11 +182,39 @@ class RemoteAccountsController extends AdminApiController
                 ->where('active', true)
                 ->where('hide_from_public_feeds', true)),
             'reported' => $query->whereIn('id', Report::query()->select('reported_profile_id')->whereNull('admin_seen')),
-            'new' => $query->where('created_at', '>', now()->subDays(7)),
+            'new' => $query->where('id', '>', $this->newSince()),
             default => null,
         };
 
         return $q === '' ? $query : $this->search($query, $q);
+    }
+
+    /**
+     * @param  Builder<Profile>  $query
+     * @return Builder<Profile>
+     */
+    protected function sorted(Builder $query, string $sort): Builder
+    {
+        $column = match ($sort) {
+            'most_posts', 'fewest_posts' => 'status_count',
+            'most_followers', 'fewest_followers' => 'followers_count',
+            default => null,
+        };
+
+        if ($column === null) {
+            return $sort === 'oldest' ? $query->orderBy('id') : $query->orderByDesc('id');
+        }
+
+        $direction = str_starts_with($sort, 'most_') ? 'desc' : 'asc';
+
+        return $query
+            ->orderBy($column, $direction)
+            ->orderBy('id', $direction);
+    }
+
+    protected function newSince(): int
+    {
+        return (int) SnowflakeService::byDate(now()->subDays(7));
     }
 
     /**
@@ -476,7 +507,7 @@ class RemoteAccountsController extends AdminApiController
 
             return [
                 'total' => $base()->count(),
-                'new' => $base()->where('created_at', '>', now()->subDays(7))->count(),
+                'new' => $base()->where('id', '>', $this->newSince())->count(),
                 'rules' => ModeratedProfile::query()->count(),
                 'filtered' => AdminShadowFilter::query()
                     ->whereIn('item_type', [Profile::class, 'App\\Profile'])

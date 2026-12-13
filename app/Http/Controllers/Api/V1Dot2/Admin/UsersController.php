@@ -47,6 +47,8 @@ class UsersController extends AdminApiController
 {
     public const FILTERS = ['all', 'new', 'staff', 'limited', 'suspended', 'unverified'];
 
+    public const SORTS = ['newest', 'oldest', 'most_posts', 'fewest_posts', 'most_followers', 'fewest_followers'];
+
     public const ACTIONS = [
         'suspend',
         'unsuspend',
@@ -86,6 +88,7 @@ class UsersController extends AdminApiController
             'filter' => ['sometimes', Rule::in(self::FILTERS)],
             'network' => 'sometimes|nullable|integer|min:1|max:4294967295',
             'country' => 'sometimes|nullable|string|size:2|alpha',
+            'sort' => ['sometimes', Rule::in(self::SORTS)],
             'page' => 'sometimes|integer|min:1|max:4000',
         ]);
 
@@ -93,8 +96,7 @@ class UsersController extends AdminApiController
         $query = $this->filtered($data['filter'] ?? 'all', trim((string) ($data['q'] ?? '')), $data);
         $total = (clone $query)->count();
 
-        $users = $query
-            ->orderByDesc('users.id')
+        $users = $this->sorted($query, $data['sort'] ?? 'newest')
             ->offset(($page - 1) * self::PER_PAGE)
             ->limit(self::PER_PAGE)
             ->get();
@@ -534,6 +536,27 @@ class UsersController extends AdminApiController
             'network' => $asn ? ['asn' => $asn, 'label' => IpDataService::asnLabels([$asn])[$asn] ?? null] : null,
             'country' => $country ? ['code' => $country, 'name' => IpDataService::countryLabels([$country])[$country] ?? null] : null,
         ];
+    }
+
+    protected function sorted(Builder $query, string $sort): Builder
+    {
+        $column = match ($sort) {
+            'most_posts', 'fewest_posts' => 'profiles.status_count',
+            'most_followers', 'fewest_followers' => 'profiles.followers_count',
+            default => null,
+        };
+
+        if ($column === null) {
+            return $sort === 'oldest' ? $query->orderBy('users.id') : $query->orderByDesc('users.id');
+        }
+
+        $direction = str_starts_with($sort, 'most_') ? 'desc' : 'asc';
+
+        return $query
+            ->leftJoin('profiles', 'profiles.id', '=', 'users.profile_id')
+            ->select('users.*')
+            ->orderBy($column, $direction)
+            ->orderBy('users.id', $direction);
     }
 
     protected function search(Builder $query, string $search): Builder

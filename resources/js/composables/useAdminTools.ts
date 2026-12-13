@@ -49,6 +49,7 @@ import type {
   RemoteAccountDetail,
   RemoteAccountFilter,
   UserDetailsInput,
+  UserSort,
 } from '@/types/admin'
 
 function useInvalidate(...roots: (readonly unknown[])[]) {
@@ -271,10 +272,11 @@ export function useRemoteAccounts(
   filter: MaybeRefOrGetter<RemoteAccountFilter>,
   q: MaybeRefOrGetter<string>,
   page: MaybeRefOrGetter<number>,
+  sort: MaybeRefOrGetter<UserSort> = 'newest',
 ) {
   return useQuery({
-    queryKey: computed(() => keys.adminRemoteAccountList(toValue(filter), toValue(q), toValue(page))),
-    queryFn: () => fetchRemoteAccounts(toValue(filter), toValue(q), toValue(page)),
+    queryKey: computed(() => keys.adminRemoteAccountList(toValue(filter), toValue(q), toValue(page), toValue(sort))),
+    queryFn: () => fetchRemoteAccounts(toValue(filter), toValue(q), toValue(page), toValue(sort)),
     staleTime: 15_000,
     placeholderData: keepPreviousData,
   })

@@ -134,8 +134,8 @@ export const keys = {
   adminMessageList: (status: string) => [...keys.adminMessages(), 'list', status] as const,
   adminMessage: (id: string) => [...keys.adminMessages(), 'detail', id] as const,
   adminUsers: () => [...keys.admin(), 'users'] as const,
-  adminUserList: (filter: string, q: string, page: number, network = '', country = '') =>
-    [...keys.adminUsers(), 'list', filter, q, page, network, country] as const,
+  adminUserList: (filter: string, q: string, page: number, network = '', country = '', sort = 'newest') =>
+    [...keys.adminUsers(), 'list', filter, q, page, network, country, sort] as const,
   adminNetworks: () => [...keys.admin(), 'networks'] as const,
   adminNetworkList: (range: string, q: string, page: number, limit: number) =>
     [...keys.adminNetworks(), 'list', range, q, page, limit] as const,
@@ -153,8 +153,8 @@ export const keys = {
   adminPostList: (filter: string, q: string) => [...keys.adminPosts(), 'list', filter, q] as const,
   adminPost: (id: string) => [...keys.adminPosts(), 'detail', id] as const,
   adminRemoteAccounts: () => [...keys.admin(), 'remote-accounts'] as const,
-  adminRemoteAccountList: (filter: string, q: string, page: number) =>
-    [...keys.adminRemoteAccounts(), 'list', filter, q, page] as const,
+  adminRemoteAccountList: (filter: string, q: string, page: number, sort = 'newest') =>
+    [...keys.adminRemoteAccounts(), 'list', filter, q, page, sort] as const,
   adminRemoteAccount: (id: string) => [...keys.adminRemoteAccounts(), 'detail', id] as const,
   adminBlockedMedia: () => [...keys.adminPosts(), 'blocked-media'] as const,
   adminBlockedMediaPage: (page: number) => [...keys.adminBlockedMedia(), page] as const,

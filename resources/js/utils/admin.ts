@@ -16,6 +16,8 @@ import type {
   SignupRuleType,
   StaffArea,
   UserAction,
+  UserSort,
+  UserSortColumn,
   UserStatus,
 } from '@/types/admin'
 import type { IconName } from '@/utils/ionicons'
@@ -470,6 +472,35 @@ export const MEMBER_CAPABILITY_GROUPS: {
 ]
 
 export const MEMBER_CAPABILITY_COUNT = MEMBER_CAPABILITY_GROUPS.reduce((total, group) => total + group.items.length, 0)
+
+export const USER_SORTS: { key: UserSort; label: string; divided?: boolean }[] = [
+  { key: 'newest', label: 'Newest' },
+  { key: 'oldest', label: 'Oldest' },
+  { key: 'most_posts', label: 'Most posts', divided: true },
+  { key: 'fewest_posts', label: 'Fewest posts' },
+  { key: 'most_followers', label: 'Most followers', divided: true },
+  { key: 'fewest_followers', label: 'Fewest followers' },
+]
+
+const SORT_COLUMNS: Record<UserSortColumn, [UserSort, UserSort]> = {
+  posts: ['most_posts', 'fewest_posts'],
+  followers: ['most_followers', 'fewest_followers'],
+  joined: ['newest', 'oldest'],
+}
+
+export function parseUserSort(value: unknown): UserSort {
+  return typeof value === 'string' && USER_SORTS.some((sort) => sort.key === value) ? (value as UserSort) : 'newest'
+}
+
+export function userSortDirection(sort: UserSort, column: UserSortColumn): 'descending' | 'ascending' | null {
+  const [first, second] = SORT_COLUMNS[column]
+  return sort === first ? 'descending' : sort === second ? 'ascending' : null
+}
+
+export function nextUserSort(sort: UserSort, column: UserSortColumn): UserSort {
+  const [first, second] = SORT_COLUMNS[column]
+  return sort === first ? second : first
+}
 
 export const USER_STATUS: Record<UserStatus, { label: string; dot: string }> = {
   active: { label: 'Active', dot: 'bg-line' },

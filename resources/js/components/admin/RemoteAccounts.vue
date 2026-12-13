@@ -4,10 +4,12 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
+import SortHeader from '@/components/admin/SortHeader.vue'
+import UserSortMenu from '@/components/admin/UserSortMenu.vue'
 import { useRemoteAccounts } from '@/composables/useAdminTools'
 import { getErrorMessage } from '@/lib/http'
-import type { RemoteAccountFilter, RemoteAccountRow } from '@/types/admin'
-import { compactNumber } from '@/utils/admin'
+import type { RemoteAccountFilter, RemoteAccountRow, UserSort, UserSortColumn } from '@/types/admin'
+import { compactNumber, nextUserSort, parseUserSort, userSortDirection } from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
 import { formatCount, timeAgo } from '@/utils/format'
 
@@ -28,8 +30,9 @@ const filter = computed<RemoteAccountFilter>(() => {
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+const sort = computed(() => parseUserSort(route.query.sort))
 
-const list = useRemoteAccounts(filter, q, page)
+const list = useRemoteAccounts(filter, q, page, sort)
 const search = ref(q.value)
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -63,6 +66,14 @@ function setQuery(patch: Record<string, string | null>) {
 
 function pickFilter(key: RemoteAccountFilter) {
   setQuery({ filter: key === 'all' ? null : key, page: null })
+}
+
+function pickSort(value: UserSort) {
+  setQuery({ sort: value === 'newest' ? null : value, page: null })
+}
+
+function sortBy(column: UserSortColumn) {
+  pickSort(nextUserSort(sort.value, column))
 }
 
 function flags(row: RemoteAccountRow): string[] {
@@ -147,7 +158,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           {{ f.label }}
         </button>
       </div>
-      <span class="text-small text-mute">Newest first</span>
+      <UserSortMenu :model-value="sort" @update:model-value="pickSort" />
     </div>
 
     <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
@@ -162,9 +173,19 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           <tr class="text-left text-caption font-semibold text-mute">
             <th class="border-b border-line px-2 py-3">Account</th>
             <th class="border-b border-line px-2 py-3">Server</th>
-            <th class="border-b border-line px-2 py-3 text-right">Posts here</th>
-            <th class="border-b border-line px-2 py-3 text-right">Followers</th>
-            <th class="border-b border-line px-2 py-3">First seen</th>
+            <SortHeader
+              label="Posts here"
+              align="right"
+              :direction="userSortDirection(sort, 'posts')"
+              @sort="sortBy('posts')"
+            />
+            <SortHeader
+              label="Followers"
+              align="right"
+              :direction="userSortDirection(sort, 'followers')"
+              @sort="sortBy('followers')"
+            />
+            <SortHeader label="First seen" :direction="userSortDirection(sort, 'joined')" @sort="sortBy('joined')" />
             <th class="border-b border-line px-2 py-3">Moderation</th>
           </tr>
         </thead>

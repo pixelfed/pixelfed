@@ -13,13 +13,22 @@ import { usersExportUrl } from '@/api/admin'
 import EmailChecksModal from '@/components/admin/EmailChecksModal.vue'
 import FeedFiltersModal from '@/components/admin/FeedFiltersModal.vue'
 import RemoteAccounts from '@/components/admin/RemoteAccounts.vue'
+import SortHeader from '@/components/admin/SortHeader.vue'
 import UserFilterPicker from '@/components/admin/UserFilterPicker.vue'
+import UserSortMenu from '@/components/admin/UserSortMenu.vue'
 import { useAdminCounts, useAdminSession } from '@/composables/useAdmin'
 import { useAdminUsers, useBulkUsers, useUserAction } from '@/composables/useAdminPeople'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
-import type { AdminUserRow, UserAction, UserBulkAction, UserFilter } from '@/types/admin'
-import { compactNumber, USER_STATUS, userActionCopy } from '@/utils/admin'
+import type { AdminUserRow, UserAction, UserBulkAction, UserFilter, UserSort, UserSortColumn } from '@/types/admin'
+import {
+  compactNumber,
+  nextUserSort,
+  parseUserSort,
+  USER_STATUS,
+  userActionCopy,
+  userSortDirection,
+} from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
 
@@ -83,6 +92,7 @@ const filter = computed<UserFilter>(() => {
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+const sort = computed(() => parseUserSort(route.query.sort))
 const network = computed(() =>
   typeof route.query.network === 'string' && /^\d{1,10}$/.test(route.query.network) ? route.query.network : '',
 )
@@ -93,7 +103,14 @@ const country = computed(() =>
 )
 
 const list = useAdminUsers(
-  () => ({ filter: filter.value, q: q.value, page: page.value, network: network.value, country: country.value }),
+  () => ({
+    filter: filter.value,
+    q: q.value,
+    page: page.value,
+    network: network.value,
+    country: country.value,
+    sort: sort.value,
+  }),
   () => scope.value === 'local',
 )
 const picking = ref<'network' | 'country' | null>(null)
@@ -198,6 +215,14 @@ function update(patch: Record<string, string | null>) {
 function pickFilter(key: UserFilter) {
   selected.value = []
   update({ filter: key === 'all' ? null : key, page: null })
+}
+
+function pickSort(value: UserSort) {
+  update({ sort: value === 'newest' ? null : value, page: null })
+}
+
+function sortBy(column: UserSortColumn) {
+  pickSort(nextUserSort(sort.value, column))
 }
 
 function setNetworkFilter(key: 'network' | 'country', value: string | null) {
@@ -425,7 +450,7 @@ onBeforeUnmount(() => {
             {{ f.label }}
           </button>
         </div>
-        <span class="text-small text-mute">Newest first</span>
+        <UserSortMenu :model-value="sort" @update:model-value="pickSort" />
       </div>
       <div role="group" aria-label="Signup network" class="-mt-3 flex flex-wrap items-center gap-1.5">
         <span class="mr-1 text-small text-mute">Signed up from</span>
@@ -522,9 +547,19 @@ onBeforeUnmount(() => {
               </th>
               <th class="border-b border-line px-2 py-3">Account</th>
               <th class="border-b border-line px-2 py-3">Role</th>
-              <th class="border-b border-line px-2 py-3 text-right">Posts</th>
-              <th class="border-b border-line px-2 py-3 text-right">Followers</th>
-              <th class="border-b border-line px-2 py-3">Joined</th>
+              <SortHeader
+                label="Posts"
+                align="right"
+                :direction="userSortDirection(sort, 'posts')"
+                @sort="sortBy('posts')"
+              />
+              <SortHeader
+                label="Followers"
+                align="right"
+                :direction="userSortDirection(sort, 'followers')"
+                @sort="sortBy('followers')"
+              />
+              <SortHeader label="Joined" :direction="userSortDirection(sort, 'joined')" @sort="sortBy('joined')" />
               <th class="border-b border-line px-2 py-3">Signed up from</th>
               <th class="border-b border-line px-2 py-3">Status</th>
               <th class="border-b border-line px-2 py-3"><span class="sr-only">Actions</span></th>
