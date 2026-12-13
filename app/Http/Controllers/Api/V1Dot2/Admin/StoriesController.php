@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
-use App\Jobs\StoryPipeline\StoryAdminRemove;
 use App\Models\Story;
 use App\Models\User;
 use App\Services\AccountService;
@@ -15,7 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Throwable;
 
@@ -23,7 +21,7 @@ class StoriesController extends AdminApiController
 {
     public const FILTERS = ['all', 'local', 'remote'];
 
-    public const UNDO_SECONDS = 10;
+    public const UNDO_SECONDS = StoryService::REMOVAL_UNDO_SECONDS;
 
     private const PER_PAGE = 48;
 
@@ -71,23 +69,8 @@ class StoriesController extends AdminApiController
     {
         $actor = $this->staff($request, 'stories', true);
         $story = Story::query()->findOrFail((int) $id);
-        $key = StoryService::REMOVAL_KEY.$story->id;
 
-        if (! Cache::has($key)) {
-            $token = Str::random(24);
-            Cache::put($key, $token, now()->addMinutes(30));
-
-            $story->active = false;
-            $story->save();
-
-            app(StoryIndexService::class)->removeStory($story->id, $story->profile_id);
-            StoryService::delLatest($story->profile_id);
-            StoryService::delById($story->id);
-
-            StoryAdminRemove::dispatch((int) $story->id, $token)
-                ->delay(now()->addSeconds(self::UNDO_SECONDS))
-                ->onQueue('story');
-
+        if (StoryService::removeByStaff($story)) {
             $this->audit($actor, 'story.remove', 'story', (int) $story->id, [
                 'account' => AccountService::get($story->profile_id, true)['acct'] ?? null,
                 'local' => (bool) $story->local,

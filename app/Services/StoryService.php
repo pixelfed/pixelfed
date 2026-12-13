@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\StoryPipeline\StoryAdminRemove;
 use App\Models\Story;
 use App\Models\StoryView;
 use FFMpeg\FFProbe;
@@ -9,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 
 class StoryService
@@ -18,6 +20,33 @@ class StoryService
     public const VIDEO_LIMITS = [15, 30, 60];
 
     public const REMOVAL_KEY = 'pf:admin:stories:removing:';
+
+    public const REMOVAL_UNDO_SECONDS = 10;
+
+    public static function removeByStaff(Story $story): bool
+    {
+        $key = self::REMOVAL_KEY.$story->id;
+
+        if (Cache::has($key)) {
+            return false;
+        }
+
+        $token = Str::random(24);
+        Cache::put($key, $token, now()->addMinutes(30));
+
+        $story->active = false;
+        $story->save();
+
+        app(StoryIndexService::class)->removeStory($story->id, $story->profile_id);
+        self::delLatest($story->profile_id);
+        self::delById($story->id);
+
+        StoryAdminRemove::dispatch((int) $story->id, $token)
+            ->delay(now()->addSeconds(self::REMOVAL_UNDO_SECONDS))
+            ->onQueue('story');
+
+        return true;
+    }
 
     public static function maxPerDay(): int
     {

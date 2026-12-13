@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\Admin\RegistrationBlocksController;
 use App\Http\Controllers\Api\V1\DomainBlockController;
 use App\Http\Controllers\Api\V1\StarterKitsController as StarterKitsV1Controller;
 use App\Http\Controllers\Api\V1\TagsController;
+use App\Http\Controllers\Api\V1Dot2\Admin\AccountContentController as AdminAccountContentV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\AppealsController as AdminAppealsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\AppsController as AdminAppsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\AutospamController as AdminAutospamV1Dot2Controller;
@@ -602,6 +603,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('users/remote', [AdminRemoteAccountsV1Dot2Controller::class, 'index']);
             Route::get('users/remote/{id}', [AdminRemoteAccountsV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::post('users/remote/{id}/action', [AdminRemoteAccountsV1Dot2Controller::class, 'action'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::get('users/remote/{id}/content', [AdminAccountContentV1Dot2Controller::class, 'remote'])->whereNumber('id');
+            Route::post('users/remote/{id}/content/bulk', [AdminAccountContentV1Dot2Controller::class, 'remoteBulk'])->whereNumber('id')->middleware('throttle:30,1');
             Route::get('users/email-checks', [AdminEmailChecksV1Dot2Controller::class, 'index']);
             Route::post('users/email-checks/{profileId}/verify', [AdminEmailChecksV1Dot2Controller::class, 'verify'])->whereNumber('profileId');
             Route::post('users/email-checks/{profileId}/ignore', [AdminEmailChecksV1Dot2Controller::class, 'ignore'])->whereNumber('profileId');
@@ -613,6 +616,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('users/bulk', [AdminUsersV1Dot2Controller::class, 'bulk']);
             Route::get('users/{id}', [AdminUsersV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::post('users/{id}/action', [AdminUsersV1Dot2Controller::class, 'action'])->whereNumber('id');
+            Route::get('users/{id}/content', [AdminAccountContentV1Dot2Controller::class, 'local'])->whereNumber('id');
+            Route::post('users/{id}/content/bulk', [AdminAccountContentV1Dot2Controller::class, 'localBulk'])->whereNumber('id')->middleware('throttle:30,1');
             Route::put('users/{id}', [AdminUsersV1Dot2Controller::class, 'update'])->whereNumber('id')->middleware('throttle:30,1');
             Route::get('invites', [AdminInvitesV1Dot2Controller::class, 'index']);
             Route::post('invites', [AdminInvitesV1Dot2Controller::class, 'store'])->middleware('throttle:30,1');

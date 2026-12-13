@@ -156,6 +156,9 @@ export const keys = {
   adminRemoteAccountList: (filter: string, q: string, page: number, sort = 'newest') =>
     [...keys.adminRemoteAccounts(), 'list', filter, q, page, sort] as const,
   adminRemoteAccount: (id: string) => [...keys.adminRemoteAccounts(), 'detail', id] as const,
+  adminAccountContent: (scope: string, id: string) => [...keys.admin(), 'account-content', scope, id] as const,
+  adminAccountContentList: (scope: string, id: string, type: string, filters: string, q: string, since: string) =>
+    [...keys.adminAccountContent(scope, id), type, filters, q, since] as const,
   adminBlockedMedia: () => [...keys.adminPosts(), 'blocked-media'] as const,
   adminBlockedMediaPage: (page: number) => [...keys.adminBlockedMedia(), page] as const,
   adminHashtags: () => [...keys.admin(), 'hashtags'] as const,

@@ -650,12 +650,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           aria-labelledby="user-posts"
           class="flex flex-col gap-3.5 rounded-[32px] bg-tile p-6 md:col-span-2 xl:row-span-2"
         >
-          <div class="flex items-baseline justify-between gap-3">
-            <h2 id="user-posts" class="text-title">Posts</h2>
+          <div class="flex items-baseline gap-3">
+            <h2 id="user-posts" class="flex-1 text-title">Posts</h2>
             <span class="text-small text-mute">
               {{ pluralize(data.stats.posts, 'post', 'posts')
               }}{{ heldCount ? ` · ${formatCount(heldCount)} held` : '' }}
             </span>
+            <RouterLink :to="{ name: 'adminUserContent', params: { id } }" :class="textButton">See all</RouterLink>
           </div>
           <div v-if="data.posts_preview.length" class="grid grid-cols-3 gap-1.5">
             <a

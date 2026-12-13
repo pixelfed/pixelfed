@@ -390,12 +390,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         >
           <div class="flex items-baseline justify-between gap-3">
             <h2 id="ra-posts" class="text-title">Posts we have</h2>
-            <RouterLink
-              v-if="can('posts') && data.posts_preview.length"
-              :to="{ name: 'adminPosts', query: { q: `@${data.acct}` } }"
-              :class="textButton"
-            >
-              Open in posts
+            <RouterLink :to="{ name: 'adminRemoteAccountContent', params: { id } }" :class="textButton">
+              See all
             </RouterLink>
           </div>
           <div v-if="data.posts_preview.length" class="grid grid-cols-3 gap-1.5">

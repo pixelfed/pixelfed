@@ -12,12 +12,14 @@ import {
   actOnPost,
   actOnStarterKit,
   browseRemoteEmoji,
+  bulkAccountContent,
   clearGroupImages,
   closeStarterKitReports,
   copyGroupImages,
   copyEmoji,
   deleteEmoji,
   dismissEmojiStorage,
+  fetchAccountContent,
   fetchEmoji,
   fetchEmojiStorage,
   fetchGroups,
@@ -44,6 +46,11 @@ import {
 } from '@/api/admin'
 import { keys } from '@/api/keys'
 import type {
+  AccountContentAction,
+  AccountContentItem,
+  AccountContentPage,
+  AccountContentParams,
+  AccountScope,
   AdminGroup,
   AdminHashtag,
   AdminPostDetail,
@@ -77,6 +84,74 @@ export function usePosts(filter: MaybeRefOrGetter<PostFilter>, q: MaybeRefOrGett
     getNextPageParam: (last) => last.meta.next_max_id ?? undefined,
     staleTime: 30_000,
     placeholderData: (previous) => previous,
+  })
+}
+
+export function useAccountContent(
+  scope: MaybeRefOrGetter<AccountScope>,
+  id: MaybeRefOrGetter<string>,
+  params: MaybeRefOrGetter<AccountContentParams>,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => {
+      const current = toValue(params)
+      return keys.adminAccountContentList(
+        toValue(scope),
+        toValue(id),
+        current.type,
+        current.filters.join(','),
+        current.q,
+        current.since,
+      )
+    }),
+    queryFn: ({ pageParam }) => fetchAccountContent(toValue(scope), toValue(id), toValue(params), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.meta.next_cursor ?? undefined,
+    staleTime: 30_000,
+    placeholderData: (previous) => previous,
+  })
+}
+
+export function useAccountContentBulk(scope: MaybeRefOrGetter<AccountScope>, id: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
+
+  const patch = (item: AccountContentItem, sensitive: boolean): AccountContentItem => ({
+    ...item,
+    sensitive,
+    actions: item.actions.map((action) =>
+      action === 'cw' || action === 'uncw' ? (sensitive ? 'uncw' : 'cw') : action,
+    ),
+  })
+
+  return useMutation({
+    mutationFn: ({ action, items }: { action: AccountContentAction; items: string[] }) =>
+      bulkAccountContent(toValue(scope), toValue(id), action, items),
+    onSuccess: (_result, { action, items }) => {
+      const touched = new Set(items)
+      const queryKey = keys.adminAccountContent(toValue(scope), toValue(id))
+      queryClient.setQueriesData<InfiniteData<AccountContentPage>>({ queryKey }, (data) =>
+        data
+          ? {
+              ...data,
+              pages: data.pages.map((page) => ({
+                ...page,
+                data:
+                  action === 'remove'
+                    ? page.data.filter((item) => !touched.has(item.key))
+                    : page.data.map((item) => (touched.has(item.key) ? patch(item, action === 'cw') : item)),
+              })),
+            }
+          : data,
+      )
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey, refetchType: 'none' }),
+        queryClient.invalidateQueries({ queryKey: keys.adminPosts(), refetchType: 'none' }),
+        queryClient.invalidateQueries({ queryKey: keys.adminUsers(), refetchType: 'none' }),
+        queryClient.invalidateQueries({ queryKey: keys.adminRemoteAccounts(), refetchType: 'none' }),
+        queryClient.invalidateQueries({ queryKey: keys.adminReports() }),
+        queryClient.invalidateQueries({ queryKey: keys.adminCounts() }),
+      ])
+    },
   })
 }
 

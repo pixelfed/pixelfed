@@ -2,6 +2,11 @@ import { EMPTY_LANDING, type Landing } from '@/api/instance'
 import { deleteJson, getJson, patchJson, postJson, putJson } from '@/lib/http'
 import type { LandingDraft } from '@/lib/landingLayouts'
 import type {
+  AccountContentAction,
+  AccountContentBulkResult,
+  AccountContentPage,
+  AccountContentParams,
+  AccountScope,
   AdminApp,
   AdminAppAction,
   AdminAppFilter,
@@ -1053,6 +1058,36 @@ export function fetchRemoteAccounts(
   return getJson<RemoteAccountsPage>(`${BASE}/users/remote`, {
     params: { filter, q: q || undefined, sort: sort === 'newest' ? undefined : sort, page },
   })
+}
+
+function accountContentPath(scope: AccountScope, id: string): string {
+  return scope === 'remote' ? `${BASE}/users/remote/${id}/content` : `${BASE}/users/${id}/content`
+}
+
+export function fetchAccountContent(
+  scope: AccountScope,
+  id: string,
+  params: AccountContentParams,
+  cursor: string | null,
+): Promise<AccountContentPage> {
+  return getJson<AccountContentPage>(accountContentPath(scope, id), {
+    params: {
+      ...(params.type !== 'all' ? { type: params.type } : {}),
+      ...(params.filters.length ? { filters: params.filters.join(',') } : {}),
+      ...(params.q ? { q: params.q } : {}),
+      ...(params.since ? { since: params.since } : {}),
+      ...(cursor ? { cursor } : {}),
+    },
+  })
+}
+
+export function bulkAccountContent(
+  scope: AccountScope,
+  id: string,
+  action: AccountContentAction,
+  items: string[],
+): Promise<AccountContentBulkResult> {
+  return postJson<AccountContentBulkResult>(`${accountContentPath(scope, id)}/bulk`, { action, items })
 }
 
 export function fetchRemoteAccount(id: string): Promise<RemoteAccountDetail> {

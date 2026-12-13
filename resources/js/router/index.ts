@@ -596,10 +596,22 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Users', adminArea: 'users.view' },
       },
       {
+        path: 'users/remote/:id(\\d+)/content',
+        name: 'adminRemoteAccountContent',
+        component: () => import('@/pages/admin/account-content.vue'),
+        meta: { title: 'Account content', adminArea: 'users.view', adminNav: 'users' },
+      },
+      {
         path: 'users/remote/:id(\\d+)',
         name: 'adminRemoteAccount',
         component: () => import('@/pages/admin/remote-account.vue'),
         meta: { title: 'Remote account', adminArea: 'users.view', adminNav: 'users' },
+      },
+      {
+        path: 'users/:id(\\d+)/content',
+        name: 'adminUserContent',
+        component: () => import('@/pages/admin/account-content.vue'),
+        meta: { title: 'Account content', adminArea: 'users.view', adminNav: 'users' },
       },
       {
         path: 'users/:id(\\d+)',

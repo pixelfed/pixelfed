@@ -445,6 +445,80 @@ export type UserSort = 'newest' | 'oldest' | 'most_posts' | 'fewest_posts' | 'mo
 
 export type UserSortColumn = 'posts' | 'followers' | 'joined'
 
+export type AccountScope = 'local' | 'remote'
+
+export type AccountContentType = 'all' | 'posts' | 'comments' | 'shares' | 'groups' | 'stories' | 'collections' | 'kits'
+
+export type AccountContentFilter = 'media' | 'reported' | 'sensitive'
+
+export type AccountContentSince = 'day' | 'week' | 'month'
+
+export type AccountContentKind =
+  'post' | 'comment' | 'share' | 'group_post' | 'group_comment' | 'story' | 'collection' | 'kit'
+
+export type AccountContentAction = 'remove' | 'cw' | 'uncw'
+
+export interface AccountContentItem {
+  key: string
+  kind: AccountContentKind
+  id: string
+  text: string | null
+  spoiler_text: string | null
+  context: string | null
+  preview: string | null
+  blurhash: string | null
+  media_count: number
+  video: boolean
+  where: string
+  visibility: string
+  likes: number | null
+  comments: number | null
+  created_at: string | null
+  expires_at: string | null
+  sensitive: boolean
+  reports: number
+  held: boolean
+  removing: boolean
+  actions: AccountContentAction[]
+  admin_post_id: string | null
+  url: string | null
+  media: AdminStatusMedia[]
+}
+
+export interface AccountContentAccount {
+  id: string
+  user_id: string | null
+  acct: string
+  display_name: string
+  emojis?: CustomEmoji[]
+  avatar: string | null
+  local: boolean
+  domain: string | null
+  created_at: string | null
+  suspended: boolean
+  open_reports: number
+  protected: boolean
+}
+
+export interface AccountContentPage {
+  account: AccountContentAccount
+  counts: Record<AccountContentType, number>
+  data: AccountContentItem[]
+  meta: { next_cursor: string | null; per_page: number }
+}
+
+export interface AccountContentParams {
+  type: AccountContentType
+  filters: AccountContentFilter[]
+  q: string
+  since: AccountContentSince | ''
+}
+
+export interface AccountContentBulkResult {
+  done: number
+  skipped: number
+}
+
 export type UserStatus =
   'active' | 'new' | 'unverified' | 'flagged' | 'limited' | 'suspended' | 'deactivated' | 'deleting'
 
