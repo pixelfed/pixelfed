@@ -5,9 +5,15 @@ import { useSession } from '@/composables/useSession'
 import type { Status } from '@/types/pixelfed'
 import { formatDateTime } from '@/utils/format'
 
-defineProps<{
-  status: Status
-}>()
+withDefaults(
+  defineProps<{
+    status: Status
+    separator?: boolean
+  }>(),
+  {
+    separator: true,
+  },
+)
 
 const { user } = useSession()
 const open = ref(false)
@@ -15,7 +21,7 @@ const open = ref(false)
 
 <template>
   <span v-if="status.edited_at" class="inline-flex items-center gap-1.5">
-    <span aria-hidden="true">·</span>
+    <span v-if="separator" aria-hidden="true">·</span>
     <button
       v-if="user"
       type="button"

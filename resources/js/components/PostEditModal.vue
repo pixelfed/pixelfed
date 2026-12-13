@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import CameraFields from '@/components/camera/CameraFields.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
@@ -11,6 +12,7 @@ import PostEditMedia from '@/components/PostEditMedia.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
+import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCameraView } from '@/composables/useCameraView'
 import { usePostEditor, useStatusHistory } from '@/composables/usePostEditor'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -40,6 +42,7 @@ const history = useStatusHistory(
 
 const confirmDiscard = ref(false)
 const captionInput = ref<HTMLTextAreaElement | null>(null)
+const suggest = useAutocomplete(caption, captionInput)
 
 onMounted(load)
 
@@ -178,14 +181,28 @@ function submit() {
               <span class="truncate text-[15px] font-semibold">{{ status.account.username }}</span>
             </div>
             <label for="edit-caption" class="sr-only">Caption</label>
-            <textarea
-              id="edit-caption"
-              ref="captionInput"
-              v-model="caption"
-              rows="5"
-              placeholder="Write a caption"
-              class="block w-full resize-none bg-transparent text-[16px] leading-[1.45] outline-none placeholder:text-mute"
-            />
+            <div class="relative">
+              <textarea
+                id="edit-caption"
+                ref="captionInput"
+                v-model="caption"
+                rows="5"
+                role="combobox"
+                aria-multiline="true"
+                aria-autocomplete="list"
+                :aria-expanded="suggest.open.value"
+                :aria-controls="`${suggest.uid}-list`"
+                :aria-activedescendant="suggest.activeId.value"
+                placeholder="Write a caption"
+                class="block w-full resize-none bg-transparent text-[16px] leading-[1.45] outline-none placeholder:text-mute"
+                @input="suggest.detect"
+                @click="suggest.detect"
+                @keyup="suggest.onKeyup"
+                @keydown="suggest.onKeydown"
+                @blur="suggest.onBlur"
+              />
+              <AutocompleteList :autocomplete="suggest" placement="below" />
+            </div>
             <div class="-ml-2 flex items-center justify-between">
               <EmojiButton :field="captionInput" />
               <span class="text-caption" :class="captionTooLong ? 'text-like' : 'text-mute'">

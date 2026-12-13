@@ -12,9 +12,14 @@ import { useDeleteStatus } from '@/composables/useStatusActions'
 import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
 import { remoteOrigin } from '@/utils/origin'
+import { canEdit } from '@/utils/statuses'
 
 const props = defineProps<{
   comment: Status
+}>()
+
+const emit = defineEmits<{
+  edit: []
 }>()
 
 const { user } = useSession()
@@ -29,6 +34,7 @@ const confirming = ref(false)
 
 const isOwn = computed(() => !!user.value && user.value.id === props.comment.account.id)
 const canReport = computed(() => !!user.value && !isOwn.value)
+const editable = computed(() => canEdit(props.comment, user.value?.id))
 const canDelete = computed(() => isOwn.value || (!!user.value && user.value.id === postOwner.value))
 
 function onDelete() {
@@ -77,6 +83,7 @@ async function copyLink() {
     <DropdownItem v-if="origin" icon="earth-outline" :href="origin.url" :sub="origin.host" external>
       View original comment
     </DropdownItem>
+    <DropdownItem v-if="editable" icon="create-outline" @select="emit('edit')">Edit comment</DropdownItem>
     <DropdownItem v-if="canReport" icon="flag-outline" tone="danger" divided @select="reporting = true">
       Report
     </DropdownItem>

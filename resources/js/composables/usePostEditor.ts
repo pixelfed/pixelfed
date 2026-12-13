@@ -274,6 +274,42 @@ export function usePostEditor(source: Status) {
 
 export type PostEditor = ReturnType<typeof usePostEditor>
 
+export interface CommentEditInput {
+  text: string
+  spoiler: string | null
+  alt?: { id: string; description: string } | null
+}
+
+/**
+ * Saves an inline comment edit: text, content warning and the photo's alt
+ * text. The comment's media and place are kept as they are.
+ */
+export function useCommentEdit(comment: () => Status) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (input: CommentEditInput) => {
+      const source = comment()
+      if (input.alt) {
+        await updateMedia(input.alt.id, { description: input.alt.description })
+      }
+      const media = source.media_attachments ?? []
+      return updateStatus(source.id, {
+        status: input.text,
+        spoiler_text: input.spoiler ?? '',
+        sensitive: input.spoiler !== null,
+        ...(media.length > 0 ? { media_ids: media.map((item) => item.id) } : {}),
+        location: source.place?.id
+          ? { id: source.place.id, name: source.place.name, country: source.place.country ?? null }
+          : null,
+      })
+    },
+    onSuccess: (updated) => {
+      applyEdit(queryClient, updated)
+    },
+  })
+}
+
 export function useStatusHistory(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: computed(() => keys.statusHistory(toValue(id))),

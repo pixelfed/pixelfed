@@ -3,9 +3,11 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import CommentEditor from '@/components/CommentEditor.vue'
 import CommentMedia from '@/components/CommentMedia.vue'
 import CommentMenu from '@/components/CommentMenu.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
+import EditedLabel from '@/components/EditedLabel.vue'
 import PostLink from '@/components/PostLink.vue'
 import RichText from '@/components/RichText.vue'
 import TranslateLine from '@/components/TranslateLine.vue'
@@ -63,6 +65,7 @@ const profile = computed(() => ({ name: 'profile', params: { username: props.com
 const tr = useStatusTranslation(() => props.comment, 'comment')
 const nested = computed(() => props.depth > 0)
 const shown = ref(false)
+const editing = ref(false)
 const hidden = computed(() => !!contentWarning(props.comment) && !shown.value)
 const flashing = computed(() => threads.flashing.value === props.comment.id)
 const parentHref = computed(() =>
@@ -151,10 +154,14 @@ function jumpToParent(event: MouseEvent) {
           </a>
         </span>
 
-        <p v-if="hidden">
+        <template v-if="editing">
+          <RouterLink :to="profile" class="self-start font-semibold">{{ comment.account.acct }}</RouterLink>
+          <CommentEditor :comment="comment" @done="editing = false" />
+        </template>
+        <p v-else-if="hidden">
           <RouterLink :to="profile" class="font-semibold">{{ comment.account.acct }}</RouterLink>
         </p>
-        <ContentWarning v-model:shown="shown" :status="comment">
+        <ContentWarning v-if="!editing" v-model:shown="shown" :status="comment">
           <RichText
             :html="tr.html.value ?? comment.content"
             :text="tr.text.value ?? comment.content_text"
@@ -173,11 +180,12 @@ function jumpToParent(event: MouseEvent) {
           <CommentMedia :status="comment" :height="nested ? 140 : 180" :bleed="canInteract ? (nested ? 42 : 44) : 0" />
         </ContentWarning>
 
-        <div class="flex flex-wrap items-center gap-x-3.5 text-caption text-mute">
+        <div v-if="!editing" class="flex flex-wrap items-center gap-x-3.5 text-caption text-mute">
           <PostLink :status="comment" class="underline-offset-2 hover:underline">
             <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
           </PostLink>
           <VisibilityLabel :status="comment" variant="inline" :separator="false" />
+          <EditedLabel :status="comment" :separator="false" />
           <button
             v-if="comment.favourites_count > 0"
             type="button"
@@ -195,7 +203,7 @@ function jumpToParent(event: MouseEvent) {
             {{ pluralize(comment.reblogs_count, 'share', 'shares') }}
           </button>
           <button v-if="canInteract" type="button" class="font-semibold" @click="emit('reply', comment)">Reply</button>
-          <CommentMenu :comment="comment" />
+          <CommentMenu :comment="comment" @edit="editing = true" />
         </div>
 
         <button

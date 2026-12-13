@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
+import { fetchGroupMentions } from '@/api/groups'
 import AppIcon from '@/components/AppIcon.vue'
+import AutocompleteList from '@/components/AutocompleteList.vue'
 import { useAltRequired } from '@/composables/useAltRequired'
+import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useGroupsConfig, useUpdateGroupComment } from '@/composables/useGroups'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupComment } from '@/types/groups'
@@ -23,12 +26,16 @@ const photo = computed(() => props.comment.media_attachments?.[0] ?? null)
 const startWarning = props.comment.spoiler_text?.trim() || (props.comment.sensitive ? '' : null)
 const startAlt = decodeEntities(photo.value?.description)
 
+const form = ref<HTMLFormElement | null>(null)
 const field = ref<HTMLTextAreaElement | null>(null)
 const text = ref(decodeEntities(props.comment.content_text))
 const spoiler = ref<string | null>(startWarning)
 const alt = ref(startAlt)
 const editingAlt = ref(false)
 const failure = ref('')
+const suggest = useAutocomplete(text, field, {
+  accounts: (term) => fetchGroupMentions(props.groupId, term, props.comment.post_id),
+})
 
 const limits = computed(() => config.data.value?.limits)
 const maxLength = computed(() => limits.value?.comment ?? 1500)
@@ -69,6 +76,9 @@ function toggleWarning() {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (suggest.onKeydown(event)) {
+    return
+  }
   if (event.key === 'Escape') {
     event.preventDefault()
     emit('done')
@@ -76,6 +86,14 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault()
     submit()
   }
+}
+
+function onFocusOut(event: FocusEvent) {
+  const next = event.relatedTarget
+  if (next instanceof Node && form.value?.contains(next)) {
+    return
+  }
+  suggest.onBlur()
 }
 
 function submit() {
@@ -106,7 +124,14 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
 </script>
 
 <template>
-  <form class="flex w-full flex-col gap-1" aria-label="Edit comment" data-group-comment-editor @submit.prevent="submit">
+  <form
+    ref="form"
+    class="flex w-full flex-col gap-1"
+    aria-label="Edit comment"
+    data-group-comment-editor
+    @submit.prevent="submit"
+    @focusout="onFocusOut"
+  >
     <div class="min-w-0 rounded-[20px] bg-tile ring-1 ring-edge">
       <label v-if="spoiler !== null" class="flex h-10 items-center gap-2 border-b border-line px-3.5">
         <span class="shrink-0 text-mute">
@@ -123,15 +148,27 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
         />
       </label>
 
-      <textarea
-        ref="field"
-        v-model="text"
-        rows="1"
-        aria-label="Comment"
-        placeholder="Write a comment…"
-        class="block [field-sizing:content] max-h-60 min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
-        @keydown="onKeydown"
-      />
+      <div class="relative">
+        <textarea
+          ref="field"
+          v-model="text"
+          rows="1"
+          role="combobox"
+          aria-multiline="true"
+          aria-autocomplete="list"
+          :aria-expanded="suggest.open.value"
+          :aria-controls="`${suggest.uid}-list`"
+          :aria-activedescendant="suggest.activeId.value"
+          aria-label="Comment"
+          placeholder="Write a comment…"
+          class="block [field-sizing:content] max-h-60 min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
+          @input="suggest.detect"
+          @click="suggest.detect"
+          @keyup="suggest.onKeyup"
+          @keydown="onKeydown"
+        />
+        <AutocompleteList :autocomplete="suggest" placement="below" />
+      </div>
 
       <div v-if="photo" class="flex flex-col gap-2 px-3.5 pb-2">
         <div class="relative size-[88px] overflow-hidden rounded-[12px] bg-screen">
