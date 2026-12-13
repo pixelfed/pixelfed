@@ -3148,8 +3148,8 @@ class ApiV1Controller extends Controller
 
                     return false;
                 })
-                ->map(function ($status) use ($homeFilters, &$drops) {
-                    $filterResults = CustomFilter::applyCachedFilters($homeFilters, $status);
+                ->map(function ($status) use ($homeFilters, $pid, &$drops) {
+                    $filterResults = CustomFilter::applyCachedFilters($homeFilters, $status, $pid);
 
                     if (! empty($filterResults)) {
                         $status['filtered'] = $filterResults;
@@ -3500,8 +3500,8 @@ class ApiV1Controller extends Controller
 
                 return true;
             })
-            ->map(function ($status) use ($homeFilters) {
-                $filterResults = CustomFilter::applyCachedFilters($homeFilters, $status);
+            ->map(function ($status) use ($homeFilters, $pid) {
+                $filterResults = CustomFilter::applyCachedFilters($homeFilters, $status, $pid);
 
                 if (! empty($filterResults)) {
                     $status['filtered'] = $filterResults;
@@ -4749,7 +4749,7 @@ class ApiV1Controller extends Controller
                 continue;
             }
 
-            $filterResults = CustomFilter::applyCachedFilters($tagFilters, $status);
+            $filterResults = CustomFilter::applyCachedFilters($tagFilters, $status, $pid);
 
             if (! empty($filterResults)) {
                 $status['filtered'] = $filterResults;

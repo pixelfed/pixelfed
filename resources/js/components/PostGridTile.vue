@@ -63,7 +63,7 @@ const hovered = ref(false)
         :class="tile.cover ? 'bg-black/25 text-white' : 'text-mute'"
       >
         <AppIcon name="eye-off-outline" :size="24" />
-        <span class="sr-only">Sensitive content</span>
+        <span class="sr-only">{{ tile.filtered ? `Filtered: ${tile.filtered}` : 'Sensitive content' }}</span>
       </span>
     </template>
     <VisibilityBadge v-if="visibility && tile.kind === 'media' && !tile.pinned" :status="tile.item" />

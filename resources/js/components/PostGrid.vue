@@ -8,8 +8,10 @@ import PostTextTile from '@/components/PostTextTile.vue'
 import VideoStill from '@/components/VideoStill.vue'
 import VisibilityBadge from '@/components/VisibilityBadge.vue'
 import { cornerClass, useFeedSettings, type CornerSurface, type FeedCorners } from '@/composables/useFeedSettings'
+import { useStatusFilters } from '@/composables/useStatusFilters'
 import { cropSrc, focusPosition, hasFocus } from '@/lib/focus'
 import type { ProfileSpacing, Status } from '@/types/pixelfed'
+import type { FilterContext } from '@/types/settings'
 import { blurhashUrl } from '@/utils/blurhash'
 import type { Tile } from '@/utils/gridTiles'
 import { feedAspect, isGif, isVideo, markLoaded, masonryAspect, needsFrame } from '@/utils/media'
@@ -31,6 +33,7 @@ const props = withDefaults(
     corners?: FeedCorners
     visibility?: boolean
     revealed?: boolean
+    filterContext?: FilterContext | null
   }>(),
   {
     variant: 'square',
@@ -45,10 +48,12 @@ const props = withDefaults(
     corners: undefined,
     visibility: false,
     revealed: false,
+    filterContext: null,
   },
 )
 
 const { settings, corner } = useFeedSettings()
+const { verdict } = useStatusFilters(() => props.filterContext)
 const hovered = ref<string | null>(null)
 
 const GAPS: Record<ProfileSpacing, string> = { none: 'gap-0', small: 'gap-1', large: 'gap-3' }
@@ -68,6 +73,11 @@ function tileCorner(surface: CornerSurface): string {
 const tiles = computed<Tile[]>(() =>
   props.statuses.flatMap((item): Tile[] => {
     const status = item.reblog ?? item
+    const filter = verdict(item)
+    if (filter?.action === 'hide') {
+      return []
+    }
+    const filtered = filter ? filter.title : null
     const media = status.media_attachments?.[0]
     if (!media) {
       if (!props.showText) {
@@ -84,7 +94,7 @@ const tiles = computed<Tile[]>(() =>
           item,
           aspect: 1,
           text,
-          warning: contentWarning(status),
+          warning: filtered ? `Filtered: ${filtered}` : contentWarning(status),
           account: status.account,
           pinned: props.pinned.includes(item.id),
         },
@@ -106,9 +116,11 @@ const tiles = computed<Tile[]>(() =>
         gif: isGif(media) ? media.url : null,
         still: needsFrame(media) && media ? media.url : null,
         hidden:
-          !props.revealed && !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
-        cover: status.sensitive ? blurhashUrl(media.blurhash, aspect) : null,
+          !!filtered ||
+          (!props.revealed && !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim())),
+        cover: status.sensitive || filtered ? blurhashUrl(media.blurhash, aspect) : null,
         pinned: props.pinned.includes(item.id),
+        filtered,
       },
     ]
   }),
@@ -219,7 +231,7 @@ const stacks = computed(() => {
           :class="tile.cover ? 'bg-black/25 text-white' : 'text-mute'"
         >
           <AppIcon name="eye-off-outline" :size="24" />
-          <span class="sr-only">Sensitive content</span>
+          <span class="sr-only">{{ tile.filtered ? `Filtered: ${tile.filtered}` : 'Sensitive content' }}</span>
         </span>
       </template>
       <VisibilityBadge v-if="visibility && tile.kind === 'media' && !tile.pinned" :status="tile.item" />

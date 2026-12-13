@@ -102,6 +102,7 @@ const save = useMutation({
   },
   onSuccess: () => {
     queryClient.invalidateQueries({ queryKey: keys.settings('filters') })
+    queryClient.invalidateQueries({ queryKey: keys.timelines() })
     emit('close')
   },
 })

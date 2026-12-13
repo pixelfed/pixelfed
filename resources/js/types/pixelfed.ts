@@ -97,7 +97,20 @@ export interface Status {
   edited_at?: string | null
   quote?: Quote | null
   quotes_count?: number
+  filtered?: StatusFilterResult[] | null
   [key: string]: any
+}
+
+export interface StatusFilterResult {
+  filter: {
+    id: string | number
+    title: string
+    context: string[]
+    expires_at: string | null
+    filter_action: 'warn' | 'blur' | 'hide'
+  }
+  keyword_matches: string[] | null
+  status_matches: string[] | null
 }
 
 export type QuoteState =

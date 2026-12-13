@@ -47,6 +47,7 @@ const remove = useMutation({
     queryClient.setQueryData<CustomFilter[]>(keys.settings('filters'), (list) =>
       list?.filter((entry) => entry.id !== filter.id),
     )
+    queryClient.invalidateQueries({ queryKey: keys.timelines() })
     deleting.value = null
   },
 })

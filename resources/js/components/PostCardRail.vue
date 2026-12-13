@@ -27,10 +27,12 @@ const props = withDefaults(
     status: Status
     siblings?: Status[]
     compact?: boolean
+    filterBlur?: string | null
   }>(),
   {
     siblings: () => [],
     compact: false,
+    filterBlur: null,
   },
 )
 
@@ -99,6 +101,7 @@ const tr = useStatusTranslation(() => post.value)
       :status="post"
       :rounded="corner('rail')"
       :min-aspect="compact ? 1 : undefined"
+      :filter-label="filterBlur"
       @index="photo = $event"
     />
 

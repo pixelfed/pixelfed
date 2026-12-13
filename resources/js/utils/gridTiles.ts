@@ -27,6 +27,7 @@ export interface MediaTile {
   hidden: boolean
   cover: string | null
   pinned: boolean
+  filtered?: string | null
 }
 
 export type Tile = TextTile | MediaTile

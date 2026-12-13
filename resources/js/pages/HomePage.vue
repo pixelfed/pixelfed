@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { FeedType } from '@/api/timelines'
 import AnnouncementBanner from '@/components/AnnouncementBanner.vue'
 import FeedSwitcher from '@/components/FeedSwitcher.vue'
+import FilteredPost from '@/components/FilteredPost.vue'
 import FollowedTagsModal from '@/components/FollowedTagsModal.vue'
 import HashtagStrip from '@/components/HashtagStrip.vue'
 import PostCardDock from '@/components/PostCardDock.vue'
@@ -23,9 +24,18 @@ import { useMediaFit } from '@/composables/useMediaFit'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { uniqueStatuses } from '@/composables/useStatus'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
+import { useStatusFilters } from '@/composables/useStatusFilters'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
 import { lastPosted } from '@/composables/useOwnPosts'
 import { useTimeline } from '@/composables/useTimeline'
+import type { FilterContext } from '@/types/settings'
+
+const FILTER_CONTEXT: Record<FeedType, FilterContext> = {
+  home: 'home',
+  local: 'public',
+  public: 'public',
+  tags: 'tags',
+}
 
 const FEED_QUERY: Record<string, FeedType> = {
   home: 'home',
@@ -83,7 +93,9 @@ const storyComposer = useStoryComposerState()
 
 const sentinel = ref<HTMLElement | null>(null)
 
-const posts = computed(() => uniqueStatuses(timeline.data.value?.pages.flatMap((page) => page.data) ?? []))
+const filterContext = computed(() => FILTER_CONTEXT[feed.value])
+const { verdict, visible } = useStatusFilters(filterContext)
+const posts = computed(() => visible(uniqueStatuses(timeline.data.value?.pages.flatMap((page) => page.data) ?? [])))
 const isDock = computed(() => active.value === 'dock')
 const showStories = computed(
   () => feed.value === 'home' && settings.value.stories && config.value?.features?.stories === true,
@@ -143,11 +155,27 @@ watch(lastPosted, (posted) => {
       :role="onTags ? 'tabpanel' : undefined"
       :aria-label="activeTag ? `#${activeTag}` : undefined"
     >
-      <PostGrid v-if="density === 'grid'" :statuses="posts" :variant="gridVariant" :contain="fit === 'fit'" />
+      <PostGrid
+        v-if="density === 'grid'"
+        :statuses="posts"
+        :variant="gridVariant"
+        :contain="fit === 'fit'"
+        :filter-context="filterContext"
+      />
       <div v-else class="flex flex-col" :class="railPosts ? '' : compact ? 'gap-10' : 'gap-16'">
         <template v-for="(status, index) in posts" :key="status.id">
-          <PostCardRail v-if="railPosts" :status="status" :siblings="posts" :compact="compact" />
-          <PostCardDock v-else :status="status" :siblings="posts" :compact="compact" />
+          <FilteredPost :verdict="verdict(status)" :variant="railPosts ? 'rail' : 'dock'">
+            <template #default="{ blur }">
+              <PostCardRail
+                v-if="railPosts"
+                :status="status"
+                :siblings="posts"
+                :compact="compact"
+                :filter-blur="blur"
+              />
+              <PostCardDock v-else :status="status" :siblings="posts" :compact="compact" :filter-blur="blur" />
+            </template>
+          </FilteredPost>
           <Suggestions v-if="index === 1 && !onTags" variant="card" :limit="3" :class="railPosts ? 'my-6' : ''" />
         </template>
       </div>
@@ -191,16 +219,16 @@ watch(lastPosted, (posted) => {
         :statuses="posts"
         :variant="gridVariant"
         :contain="fit === 'fit'"
+        :filter-context="filterContext"
         class="pt-1"
       />
-      <PostCardRail
-        v-for="status in posts"
-        v-else
-        :key="status.id"
-        :status="status"
-        :siblings="posts"
-        :compact="compact"
-      />
+      <template v-else>
+        <FilteredPost v-for="status in posts" :key="status.id" :verdict="verdict(status)" variant="rail">
+          <template #default="{ blur }">
+            <PostCardRail :status="status" :siblings="posts" :compact="compact" :filter-blur="blur" />
+          </template>
+        </FilteredPost>
+      </template>
     </div>
   </div>
 

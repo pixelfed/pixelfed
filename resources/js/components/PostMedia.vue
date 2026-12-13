@@ -25,11 +25,13 @@ const props = withDefaults(
     rounded?: string
     fill?: boolean
     minAspect?: number
+    filterLabel?: string | null
   }>(),
   {
     rounded: 'rounded-md',
     fill: false,
     minAspect: undefined,
+    filterLabel: null,
   },
 )
 
@@ -55,7 +57,9 @@ const media = computed(() => props.status.media_attachments ?? [])
 const count = computed(() => media.value.length)
 const warned = computed(() => !!props.status.spoiler_text?.trim())
 const hidden = computed(
-  () => !!props.status.sensitive && !revealed.value && (settings.value.blurSensitive || warned.value),
+  () =>
+    !revealed.value &&
+    (!!props.filterLabel || (!!props.status.sensitive && (settings.value.blurSensitive || warned.value))),
 )
 const cover = computed(() => (media.value[0] ? placeholder(media.value[0]) : null))
 const mode = computed(() => (props.fill ? 'fill' : fit.value))
@@ -368,9 +372,12 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
       <img v-if="cover" :src="cover" alt="" aria-hidden="true" class="absolute inset-0 size-full object-cover" />
       <span v-if="cover" aria-hidden="true" class="absolute inset-0 bg-black/35" />
       <AppIcon name="eye-off-outline" :size="28" class="relative" />
-      <span class="relative text-label" :class="cover ? 'text-white' : 'text-ink'">Sensitive content</span>
+      <span class="relative text-label" :class="cover ? 'text-white' : 'text-ink'">
+        {{ filterLabel ? 'Filtered' : 'Sensitive content' }}
+      </span>
       <span class="relative max-w-[80%] text-small text-pretty">
-        <EmojiText v-if="status.spoiler_text" :text="status.spoiler_text" :emojis="status.emojis" />
+        <template v-if="filterLabel">{{ filterLabel }}</template>
+        <EmojiText v-else-if="status.spoiler_text" :text="status.spoiler_text" :emojis="status.emojis" />
         <template v-else>Select to show</template>
       </span>
     </button>

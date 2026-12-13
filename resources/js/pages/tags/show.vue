@@ -188,7 +188,7 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
         {{ emptyText }}
       </p>
 
-      <PostViews v-else :statuses="posts" :show-text="filter !== 'photos'" />
+      <PostViews v-else :statuses="posts" :show-text="filter !== 'photos'" filter-context="tags" />
     </div>
 
     <div ref="sentinel" class="h-px" />
