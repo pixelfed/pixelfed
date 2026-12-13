@@ -651,7 +651,7 @@ class GroupController extends GroupFederationController
             return redirect()->guest(route('login'));
         }
 
-        return redirect('/groups/invites');
+        return redirect('/groups/notifications');
     }
 
     public function groupMemberInviteCheck(Request $request, $id): JsonResponse

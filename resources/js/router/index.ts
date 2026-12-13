@@ -83,6 +83,13 @@ const routes: RouteRecordRaw[] = [
         path: 'groups',
         name: 'groups',
         component: () => import('@/pages/groups/index.vue'),
+        props: { tab: 'start' },
+        meta: { wide: true, guestStandalone: true, title: '' },
+      },
+      {
+        path: 'groups/discover',
+        name: 'groupsDiscover',
+        component: () => import('@/pages/groups/index.vue'),
         props: { tab: 'discover' },
         meta: { wide: true, guestStandalone: true, title: '' },
       },
@@ -103,9 +110,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'groups/invites',
         name: 'groupsInvites',
-        component: () => import('@/pages/groups/index.vue'),
-        props: { tab: 'invites' },
-        meta: { requiresAuth: true, wide: true, title: '' },
+        redirect: { name: 'groupsNotifications' },
       },
       {
         path: 'groups/notifications',
@@ -115,7 +120,13 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, wide: true, title: '' },
       },
       {
-        path: 'groups/:legacy(home|discover|joins|search)',
+        path: 'groups/preferences',
+        name: 'groupsPreferences',
+        component: () => import('@/pages/groups/preferences.vue'),
+        meta: { requiresAuth: true, title: '' },
+      },
+      {
+        path: 'groups/:legacy(home|joins|search)',
         redirect: { name: 'groups' },
       },
       {

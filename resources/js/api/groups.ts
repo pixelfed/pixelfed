@@ -80,7 +80,7 @@ export function fetchDiscoverGroups(
   category: string | null,
   sort: GroupSort,
   cursor: string | null,
-  options: { recent?: boolean; limit?: number } = {},
+  options: { recent?: boolean; limit?: number; hideJoined?: boolean } = {},
 ): Promise<CursorPage<Group>> {
   return getJson<CursorPage<Group>>(
     `${BASE}/discover${query({
@@ -89,7 +89,7 @@ export function fetchDiscoverGroups(
       cursor,
       recent: options.recent ? '1' : null,
       limit: options.limit,
-      exclude_joined: '1',
+      exclude_joined: options.hideJoined ? '1' : null,
     })}`,
     { skipAuthRedirect: true },
   )
@@ -104,10 +104,12 @@ export function fetchGrowingGroups(
   by: GroupRanking,
   cursor: string | null,
   limit: number,
+  hideJoined = false,
 ): Promise<CursorPage<Group>> {
-  return getJson<CursorPage<Group>>(`${BASE}/discover/growing${query({ scope, by, cursor, limit })}`, {
-    skipAuthRedirect: true,
-  })
+  return getJson<CursorPage<Group>>(
+    `${BASE}/discover/growing${query({ scope, by, cursor, limit, include_joined: hideJoined ? null : '1' })}`,
+    { skipAuthRedirect: true },
+  )
 }
 
 export function hideDiscoverGroup(id: string): Promise<{ id: string; hidden: boolean }> {

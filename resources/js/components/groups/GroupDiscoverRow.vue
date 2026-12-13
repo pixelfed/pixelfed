@@ -28,11 +28,16 @@ const props = withDefaults(
 const guest = appConfig.guest
 const hide = useHideDiscoverGroup()
 const route = computed(() => groupRoute(props.group.id))
-const meta = computed(() =>
-  props.group.remote
-    ? `${props.group.remote.host} · ${pluralize(props.group.member_count, 'member', 'members')}`
-    : `${pluralize(props.group.member_count, 'member', 'members')} · ${membershipLabel(props.group.membership)}`,
-)
+const joined = computed(() => !!props.group.self?.is_member)
+const meta = computed(() => {
+  const members = pluralize(props.group.member_count, 'member', 'members')
+  if (joined.value) {
+    return `You're in · ${members}`
+  }
+  return props.group.remote
+    ? `${props.group.remote.host} · ${members}`
+    : `${members} · ${membershipLabel(props.group.membership)}`
+})
 const stat = computed(() => {
   if (!props.by) {
     return null
@@ -64,8 +69,15 @@ const stat = computed(() => {
     >
       {{ rank }}
     </span>
-    <RouterLink :to="route" tabindex="-1" aria-hidden="true" class="shrink-0">
+    <RouterLink :to="route" tabindex="-1" aria-hidden="true" class="relative shrink-0">
       <GroupAvatar :src="group.avatar" :name="group.name" :size="rank !== null ? 46 : 52" />
+      <span
+        v-if="joined"
+        class="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-accent text-on-accent ring-2 ring-bg"
+        data-discover-joined
+      >
+        <AppIcon name="checkmark" :size="13" />
+      </span>
     </RouterLink>
     <div class="flex min-w-0 flex-1 flex-col gap-0.5 leading-[1.3]">
       <RouterLink :to="route" class="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold hover:underline">
@@ -90,7 +102,16 @@ const stat = computed(() => {
         {{ stat.text }}
       </span>
     </div>
-    <GroupJoinButton v-if="!guest" :group="group" size="sm" tone="outline" :menu="false" />
+    <RouterLink
+      v-if="joined"
+      :to="route"
+      :aria-label="`Open ${group.name}`"
+      class="inline-flex h-9 shrink-0 items-center rounded-full bg-tile px-4 text-[14px] font-semibold hover:bg-hover"
+      data-discover-open
+    >
+      Open
+    </RouterLink>
+    <GroupJoinButton v-else-if="!guest" :group="group" size="sm" tone="outline" :menu="false" />
     <DropdownMenu v-if="!guest" :label="`More for ${group.name}`" align="end" :width="220">
       <template #trigger="{ toggle, expanded }">
         <button
@@ -106,7 +127,7 @@ const stat = computed(() => {
           <AppIcon name="ellipsis-horizontal" :size="16" />
         </button>
       </template>
-      <DropdownItem icon="eye-off-outline" @select="hide.mutate(group)">Not interested</DropdownItem>
+      <DropdownItem v-if="!joined" icon="eye-off-outline" @select="hide.mutate(group)">Not interested</DropdownItem>
       <DropdownItem icon="people-outline" :to="route">Open group</DropdownItem>
     </DropdownMenu>
   </div>

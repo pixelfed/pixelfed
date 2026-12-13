@@ -124,7 +124,7 @@ const segmentButton = (on: boolean) =>
     :data-groups-browse="mode"
   >
     <RouterLink
-      :to="{ name: 'groups' }"
+      :to="{ name: 'groupsDiscover' }"
       class="flex min-h-touch items-center gap-2 self-start rounded-full py-1 pr-4 pl-1 text-[15px] font-semibold hover:bg-tile"
     >
       <AppIcon name="chevron-back" :size="18" class="text-mute" />
@@ -134,7 +134,9 @@ const segmentButton = (on: boolean) =>
     <div v-if="missing" class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center">
       <AppIcon name="pricetag-outline" :size="28" class="text-mute" />
       <h1 class="font-display text-title-sm">This topic does not exist</h1>
-      <RouterLink :to="{ name: 'groups' }" class="text-small font-semibold text-accent">Browse groups</RouterLink>
+      <RouterLink :to="{ name: 'groupsDiscover' }" class="text-small font-semibold text-accent">
+        Browse groups
+      </RouterLink>
     </div>
 
     <template v-else>

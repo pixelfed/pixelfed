@@ -166,7 +166,7 @@ export function notificationRoute(notification: GroupNotification): RouteLocatio
     return groupSettingsRoute(notification.group.id, 'members')
   }
   if (notification.type === 'group:invite') {
-    return { name: 'groupsInvites' }
+    return { name: 'groupsNotifications' }
   }
   if (notification.post_id && notification.comment_id) {
     return groupCommentRoute(

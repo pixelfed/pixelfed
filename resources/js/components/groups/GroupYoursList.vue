@@ -134,7 +134,7 @@ const chip =
       </p>
       <div class="mt-2 flex gap-2">
         <RouterLink
-          :to="{ name: 'groups' }"
+          :to="{ name: 'groupsDiscover' }"
           class="inline-flex h-touch items-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
         >
           Discover groups

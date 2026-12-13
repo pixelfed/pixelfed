@@ -22,12 +22,13 @@ class GroupDiscoverController extends GroupsApiController
         $this->validatePage($request, [
             'scope' => 'sometimes|in:'.implode(',', GroupDiscoverService::SCOPES),
             'by' => 'sometimes|in:'.implode(',', GroupDiscoverService::RANKINGS),
+            'include_joined' => 'sometimes|boolean',
         ]);
 
         $pid = $user ? (int) $user->profile_id : null;
         $limit = $this->limit($request, 20);
         $page = max(1, (int) $request->input('cursor', 1));
-        $skip = array_flip(GroupDiscoverService::excluded($pid));
+        $skip = array_flip(GroupDiscoverService::excluded($pid, ! $request->boolean('include_joined')));
 
         $rows = collect(GroupDiscoverService::weekly((string) $request->input('scope', 'here'), (string) $request->input('by', 'posts')))
             ->reject(fn (array $row) => isset($skip[$row['id']]))

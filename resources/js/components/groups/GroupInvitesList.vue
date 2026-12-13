@@ -11,6 +11,15 @@ import type { GroupInvite } from '@/types/groups'
 import { pluralize, timeAgo } from '@/utils/format'
 import { groupRoute, membershipLabel } from '@/utils/groups'
 
+const props = withDefaults(
+  defineProps<{
+    embedded?: boolean
+  }>(),
+  {
+    embedded: false,
+  },
+)
+
 const router = useRouter()
 const invites = useGroupInvites()
 const action = useGroupInviteAction()
@@ -51,17 +60,18 @@ const small = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14p
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
+  <div v-if="!props.embedded || list.length || failure" class="flex flex-col gap-3">
+    <h2 v-if="props.embedded" class="text-small font-semibold text-mute">Invites</h2>
     <p v-if="failure" class="text-caption text-like" role="alert">{{ failure }}</p>
 
-    <div v-if="invites.isPending.value" class="flex flex-col gap-3" aria-busy="true">
+    <div v-if="invites.isPending.value && !props.embedded" class="flex flex-col gap-3" aria-busy="true">
       <div v-for="index in 3" :key="index" class="h-[88px] rounded-tile bg-tile" />
     </div>
 
     <p v-else-if="invites.isError.value" class="py-10 text-center text-mute">Invites did not load.</p>
 
     <div
-      v-else-if="list.length === 0"
+      v-else-if="list.length === 0 && !props.embedded"
       class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"
     >
       <AppIcon name="mail-outline" :size="32" class="text-mute" />

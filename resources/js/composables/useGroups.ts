@@ -57,6 +57,7 @@ import {
 } from '@/api/groups'
 import { keys } from '@/api/keys'
 import type { CommentFocusTarget } from '@/composables/useCommentFocus'
+import { useGroupsPrefs } from '@/composables/useGroupsPrefs'
 import { useQuietLanguage } from '@/composables/usePostLanguage'
 import { useToast } from '@/composables/useToast'
 import type {
@@ -251,9 +252,12 @@ export function useDiscoverGroups(
   sort: MaybeRefOrGetter<GroupSort>,
   enabled: MaybeRefOrGetter<boolean> = true,
 ) {
+  const { hideJoined } = useGroupsPrefs()
+
   return useInfiniteQuery({
-    queryKey: computed(() => keys.discoverGroups(toValue(category) ?? 'all', toValue(sort))),
-    queryFn: ({ pageParam }) => fetchDiscoverGroups(toValue(category), toValue(sort), pageParam),
+    queryKey: computed(() => keys.discoverGroups(toValue(category) ?? 'all', toValue(sort), hideJoined.value)),
+    queryFn: ({ pageParam }) =>
+      fetchDiscoverGroups(toValue(category), toValue(sort), pageParam, { hideJoined: hideJoined.value }),
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled)),
@@ -279,9 +283,11 @@ export function useGrowingGroups(
   limit: number,
   enabled: MaybeRefOrGetter<boolean> = true,
 ) {
+  const { hideJoined } = useGroupsPrefs()
+
   return useInfiniteQuery({
-    queryKey: computed(() => keys.growingGroups(toValue(scope), toValue(by), limit)),
-    queryFn: ({ pageParam }) => fetchGrowingGroups(toValue(scope), toValue(by), pageParam, limit),
+    queryKey: computed(() => keys.growingGroups(toValue(scope), toValue(by), limit, hideJoined.value)),
+    queryFn: ({ pageParam }) => fetchGrowingGroups(toValue(scope), toValue(by), pageParam, limit, hideJoined.value),
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled)),
@@ -291,9 +297,12 @@ export function useGrowingGroups(
 }
 
 export function useRecentGroups(limit: number, enabled: MaybeRefOrGetter<boolean> = true) {
+  const { hideJoined } = useGroupsPrefs()
+
   return useInfiniteQuery({
-    queryKey: keys.recentGroups(limit),
-    queryFn: ({ pageParam }) => fetchDiscoverGroups(null, 'new', pageParam, { recent: true, limit }),
+    queryKey: computed(() => keys.recentGroups(limit, hideJoined.value)),
+    queryFn: ({ pageParam }) =>
+      fetchDiscoverGroups(null, 'new', pageParam, { recent: true, limit, hideJoined: hideJoined.value }),
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled)),

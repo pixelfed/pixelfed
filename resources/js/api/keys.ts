@@ -75,11 +75,13 @@ export const keys = {
   groupsConfig: () => [...keys.groups(), 'config'] as const,
   myGroups: () => [...keys.groups(), 'self'] as const,
   yourGroups: (q: string) => [...keys.myGroups(), 'activity', q] as const,
-  discoverGroups: (category: string, sort: string) => [...keys.groups(), 'discover', category, sort] as const,
+  discoverGroups: (category: string, sort: string, hideJoined: boolean) =>
+    [...keys.groups(), 'discover', category, sort, hideJoined] as const,
   discoverTopics: () => [...keys.groups(), 'discover-topics'] as const,
-  growingGroups: (scope: string, by: string, limit: number) =>
-    [...keys.groups(), 'discover', 'growing', scope, by, limit] as const,
-  recentGroups: (limit: number) => [...keys.groups(), 'discover', 'recent', limit] as const,
+  growingGroups: (scope: string, by: string, limit: number, hideJoined: boolean) =>
+    [...keys.groups(), 'discover', 'growing', scope, by, limit, hideJoined] as const,
+  recentGroups: (limit: number, hideJoined: boolean) =>
+    [...keys.groups(), 'discover', 'recent', limit, hideJoined] as const,
   groupSearch: (q: string, remote: boolean) => [...keys.groups(), 'search', q, remote] as const,
   groupsFeed: () => [...keys.groups(), 'feed'] as const,
   groupsFeedFor: (group: string | null) => [...keys.groupsFeed(), group ?? 'all'] as const,

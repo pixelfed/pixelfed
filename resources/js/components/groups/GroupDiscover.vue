@@ -5,8 +5,10 @@ import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupDiscoverRow from '@/components/groups/GroupDiscoverRow.vue'
 import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
 import GroupTopicTiles from '@/components/groups/GroupTopicTiles.vue'
+import SwitchRow from '@/components/SwitchRow.vue'
 import { useElementWidth } from '@/composables/useElementWidth'
 import { useDiscoverTopics, useGrowingGroups, useRecentGroups } from '@/composables/useGroups'
+import { useGroupsPrefs } from '@/composables/useGroupsPrefs'
 import { useLayout } from '@/composables/useLayout'
 import { appConfig } from '@/lib/config'
 import type { Group, GroupRanking, GroupScope } from '@/types/groups'
@@ -27,6 +29,7 @@ const props = withDefaults(
 
 const guest = appConfig.guest
 const { isCompact } = useLayout()
+const { hideJoined, setHideJoined } = useGroupsPrefs()
 const root = ref<HTMLElement | null>(null)
 const width = useElementWidth(root)
 const wide = computed(() => (width.value ? width.value >= 760 : !isCompact.value))
@@ -91,6 +94,15 @@ const segmentButton = (on: boolean) =>
 
 <template>
   <div ref="root" class="flex flex-col gap-9" data-groups-discover>
+    <div v-if="!guest" class="-mb-4 rounded-2xl bg-tile px-4" data-groups-hide-joined>
+      <SwitchRow
+        :model-value="hideJoined"
+        label="Hide groups you're in"
+        hint="Saved in this browser"
+        @update:model-value="setHideJoined"
+      />
+    </div>
+
     <section
       v-if="topics.isPending.value || topicList.length"
       class="flex flex-col gap-3.5"
@@ -106,7 +118,7 @@ const segmentButton = (on: boolean) =>
           <h2 id="groups-growing-heading" class="font-display text-title">Growing this week</h2>
           <p v-if="wide" class="text-small text-mute">
             {{
-              guest
+              guest || !hideJoined
                 ? `Ranked by ${by === 'posts' ? 'posts' : 'new members'} in the last 7 days`
                 : `Groups you are not in yet, by ${by === 'posts' ? 'posts' : 'new members'} in the last 7 days`
             }}
@@ -171,7 +183,7 @@ const segmentButton = (on: boolean) =>
             </div>
           </div>
           <p v-else-if="chart.items.length === 0" class="py-6 text-[15px] text-mute">
-            {{ guest ? 'No groups here yet.' : 'No new groups to suggest.' }}
+            {{ guest || !hideJoined ? 'No groups here yet.' : 'No new groups to suggest.' }}
           </p>
           <ol v-else class="flex flex-col">
             <li v-for="(group, index) in chart.items" :key="group.id">
@@ -212,17 +224,36 @@ const segmentButton = (on: boolean) =>
           :data-discover-group="group.id"
         >
           <RouterLink :to="groupRoute(group.id)" class="flex min-w-0 items-center gap-2.5">
-            <GroupAvatar :src="group.avatar" :name="group.name" :size="40" />
+            <span class="relative shrink-0">
+              <GroupAvatar :src="group.avatar" :name="group.name" :size="40" />
+              <span
+                v-if="group.self?.is_member"
+                class="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-accent text-on-accent ring-2 ring-bg"
+                data-discover-joined
+              >
+                <AppIcon name="checkmark" :size="13" />
+              </span>
+            </span>
             <span class="flex min-w-0 flex-col leading-[1.3]">
               <span class="truncate text-[14.5px] font-semibold">{{ group.name }}</span>
               <span class="truncate text-caption text-mute">
+                <template v-if="group.self?.is_member">You're in ·</template>
                 Started {{ timeAgo(group.created_at) }} · {{ pluralize(group.member_count, 'member', 'members') }}
               </span>
             </span>
           </RouterLink>
           <p v-if="group.description" class="line-clamp-2 text-small text-ink-soft">{{ group.description }}</p>
           <div v-if="!guest" class="mt-auto flex">
-            <GroupJoinButton :group="group" size="sm" tone="outline" :menu="false" />
+            <RouterLink
+              v-if="group.self?.is_member"
+              :to="groupRoute(group.id)"
+              :aria-label="`Open ${group.name}`"
+              class="inline-flex h-9 shrink-0 items-center rounded-full bg-tile px-4 text-[14px] font-semibold hover:bg-hover"
+              data-discover-open
+            >
+              Open
+            </RouterLink>
+            <GroupJoinButton v-else :group="group" size="sm" tone="outline" :menu="false" />
           </div>
         </article>
       </div>
