@@ -5,6 +5,7 @@ namespace App\Jobs\StatusPipeline;
 use App\Jobs\MentionPipeline\MentionPipeline;
 use App\Models\Hashtag;
 use App\Models\Mention;
+use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\AccountService;
 use App\Services\CustomEmojiService;
@@ -22,6 +23,11 @@ use Illuminate\Support\Str;
 class StatusTagsPipeline implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    /**
+     * Same limit local posts use when they are parsed.
+     */
+    public const MAX_HASHTAG_LENGTH = 124;
 
     protected $activity;
 
@@ -70,7 +76,7 @@ class StatusTagsPipeline implements ShouldQueue
 
         // Emoji
         $tags->filter(function ($tag) {
-            return $tag && isset($tag['id'], $tag['icon'], $tag['name'], $tag['type']) && $tag['type'] == 'Emoji';
+            return is_array($tag) && isset($tag['id'], $tag['icon'], $tag['name'], $tag['type']) && $tag['type'] == 'Emoji';
         })
             ->map(function ($tag) {
                 CustomEmojiService::import($tag['id'], $this->status->id);
@@ -78,12 +84,13 @@ class StatusTagsPipeline implements ShouldQueue
 
         // Hashtags
         $tags->filter(function ($tag) {
-            return $tag && $tag['type'] == 'Hashtag' && isset($tag['href'], $tag['name']);
+            return is_array($tag) && ($tag['type'] ?? null) == 'Hashtag' && isset($tag['href'], $tag['name']);
         })
-            ->map(function ($tag) use ($status) {
-                $name = str_starts_with($tag['name'], '#') ?
-                    substr($tag['name'], 1) : $tag['name'];
-
+            ->map(fn ($tag) => self::hashtagName($tag['name']))
+            ->filter()
+            ->unique()
+            ->take(Status::MAX_HASHTAGS)
+            ->each(function (string $name) use ($status) {
                 $banned = TrendingHashtagService::getBannedHashtagNames();
 
                 if (count($banned)) {
@@ -120,8 +127,8 @@ class StatusTagsPipeline implements ShouldQueue
 
         // Mentions
         $tags->filter(function ($tag) {
-            return $tag &&
-                $tag['type'] == 'Mention' &&
+            return is_array($tag) &&
+                ($tag['type'] ?? null) == 'Mention' &&
                 isset($tag['href']) &&
                 str_starts_with($tag['href'], 'https://');
         })
@@ -150,5 +157,24 @@ class StatusTagsPipeline implements ShouldQueue
             });
 
         StatusService::refresh($status->id);
+    }
+
+    public static function hashtagName($value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $name = trim($value);
+
+        if (str_starts_with($name, '#')) {
+            $name = trim(substr($name, 1));
+        }
+
+        if ($name === '' || mb_strlen($name) > self::MAX_HASHTAG_LENGTH) {
+            return null;
+        }
+
+        return Str::slug($name, '-', false) === '' ? null : $name;
     }
 }
