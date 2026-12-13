@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1Dot2\Admin;
 
 use App\Models\Instance;
 use App\Models\Profile;
+use App\Models\Status;
+use App\Services\AccountService;
 use App\Services\Admin\AdminPresenter;
 use App\Services\Admin\StaffService;
 use App\Services\RegistrationBlockService;
@@ -15,6 +17,10 @@ use Throwable;
 
 class SearchController extends AdminApiController
 {
+    public const ID_LOOKUP = '/^(pid|sid):\s*(\d{1,20})$/i';
+
+    public const HIDDEN_SCOPES = ['direct', 'draft'];
+
     public function index(Request $request): JsonResponse
     {
         $user = $this->staff($request);
@@ -26,12 +32,30 @@ class SearchController extends AdminApiController
         $q = trim((string) $request->input('q'));
         $areas = StaffService::areas($user);
 
+        if (preg_match(self::ID_LOOKUP, $q, $match)) {
+            $profile = strtolower($match[1]) === 'pid';
+
+            return $this->json([
+                'accounts' => $profile && in_array('users.view', $areas, true) ? $this->accountById($match[2]) : [],
+                'posts' => ! $profile && in_array('posts', $areas, true) ? $this->postById($match[2]) : [],
+                'servers' => [],
+                'networks' => [],
+            ]);
+        }
+
         return $this->json([
             'accounts' => in_array('users.view', $areas, true) ? $this->accounts($q) : [],
             'posts' => in_array('posts', $areas, true) ? $this->posts($q) : [],
             'servers' => in_array('servers', $areas, true) ? $this->servers($q) : [],
             'networks' => in_array('users.view', $areas, true) ? $this->networks($q) : [],
         ]);
+    }
+
+    protected function fitsKey(string $id): bool
+    {
+        $id = ltrim($id, '0');
+
+        return $id !== '' && (strlen($id) < 19 || (strlen($id) === 19 && strcmp($id, (string) PHP_INT_MAX) <= 0));
     }
 
     protected function like(string $q): string
@@ -55,22 +79,46 @@ class SearchController extends AdminApiController
             ->orderByRaw('case when domain is null then 0 else 1 end')
             ->orderBy('username')
             ->limit(6)
-            ->get(['id', 'user_id']);
+            ->get(['id', 'user_id', 'status']);
 
         return $profiles
-            ->map(fn (Profile $profile) => ($account = AdminPresenter::account((int) $profile->id)) ? [
-                'id' => (string) $account['id'],
-                'user_id' => $profile->user_id ? (string) $profile->user_id : null,
-                'acct' => $account['acct'],
-                'display_name' => $account['display_name'] ?? '',
-                'emojis' => $account['emojis'] ?? [],
-                'avatar' => $account['avatar'] ?? null,
-                'local' => (bool) ($account['local'] ?? false),
-                'url' => $account['url'] ?? null,
-            ] : null)
+            ->map(fn (Profile $profile) => $this->accountRow($profile))
             ->filter()
             ->values()
             ->all();
+    }
+
+    protected function accountById(string $id): array
+    {
+        if (! $this->fitsKey($id)) {
+            return [];
+        }
+
+        $profile = Profile::query()->whereKey($id)->first(['id', 'user_id', 'status']);
+        $row = $profile ? $this->accountRow($profile) : null;
+
+        return $row ? [$row] : [];
+    }
+
+    protected function accountRow(Profile $profile): ?array
+    {
+        $account = AdminPresenter::account((int) $profile->id);
+
+        if (! $account) {
+            return null;
+        }
+
+        return [
+            'id' => (string) $account['id'],
+            'user_id' => $profile->user_id ? (string) $profile->user_id : null,
+            'acct' => $account['acct'],
+            'display_name' => $account['display_name'] ?? '',
+            'emojis' => $account['emojis'] ?? [],
+            'avatar' => $account['avatar'] ?? null,
+            'local' => (bool) ($account['local'] ?? false),
+            'url' => $account['url'] ?? null,
+            'state' => $profile->status ?: null,
+        ];
     }
 
     protected function posts(string $q): array
@@ -83,23 +131,33 @@ class SearchController extends AdminApiController
             $id = $match[1];
         }
 
-        if (! $id) {
+        return $id ? $this->postById($id) : [];
+    }
+
+    protected function postById(string $id): array
+    {
+        if (! $this->fitsKey($id)) {
             return [];
         }
 
-        $status = StatusService::get($id, false);
+        $status = Status::query()
+            ->whereKey($id)
+            ->whereNotIn('scope', self::HIDDEN_SCOPES)
+            ->first(['id', 'profile_id', 'caption', 'scope']);
 
         if (! $status) {
             return [];
         }
 
+        $post = StatusService::get($status->id, false) ?? [];
+
         return [[
-            'id' => (string) $status['id'],
-            'acct' => $status['account']['acct'] ?? '',
-            'text' => mb_substr(trim(strip_tags((string) ($status['content_text'] ?? $status['content'] ?? ''))), 0, 120),
-            'emojis' => $status['emojis'] ?? [],
-            'preview' => $status['media_attachments'][0]['preview_url'] ?? null,
-            'url' => $status['url'] ?? null,
+            'id' => (string) $status->id,
+            'acct' => $post['account']['acct'] ?? (AccountService::get((int) $status->profile_id, true)['acct'] ?? ''),
+            'text' => mb_substr(trim(strip_tags((string) ($post['content_text'] ?? $post['content'] ?? $status->caption ?? ''))), 0, 120),
+            'emojis' => $post['emojis'] ?? [],
+            'preview' => $post['media_attachments'][0]['preview_url'] ?? null,
+            'url' => $post['url'] ?? null,
         ]];
     }
 

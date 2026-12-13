@@ -494,7 +494,10 @@ onBeforeUnmount(() => clearInterval(clock))
     </div>
 
     <ModalShell v-if="unlocking" label="Read messages" panel="w-full max-w-[520px]" @close="unlocking = null">
-      <form class="flex flex-col gap-4" @submit.prevent="submitUnlock">
+      <form
+        class="flex max-h-full w-full flex-col gap-4 overflow-y-auto rounded-tile bg-surface p-6"
+        @submit.prevent="submitUnlock"
+      >
         <div class="flex items-start justify-between gap-3">
           <h2 class="text-title">Read messages with {{ people(unlocking) }}?</h2>
           <IconButton icon="close" label="Close" @click="unlocking = null" />

@@ -142,6 +142,7 @@ export interface AdminSearchResults {
     avatar: string | null
     local: boolean
     url: string | null
+    state?: string | null
   }[]
   posts: {
     id: string

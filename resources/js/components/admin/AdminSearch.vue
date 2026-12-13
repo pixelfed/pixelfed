@@ -27,6 +27,13 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const ID_LOOKUP = /^(pid|sid):\s*(\d{1,20})$/i
+
+const ACCOUNT_STATES: Record<string, string> = {
+  suspended: 'Suspended',
+  disabled: 'Deactivated',
+}
+
 const router = useRouter()
 const stack = useModalStack()
 const { session } = useAdminSession()
@@ -35,6 +42,7 @@ const input = ref<HTMLInputElement | null>(null)
 const term = ref('')
 const query = ref('')
 const active = ref(0)
+const pendingEnter = ref<string | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined
 let restore: HTMLElement | null = null
 
@@ -43,6 +51,7 @@ const search = useAdminSearch(query)
 watch(term, (value) => {
   clearTimeout(timer)
   active.value = 0
+  pendingEnter.value = null
   timer = setTimeout(() => {
     query.value = value.trim()
   }, 200)
@@ -78,7 +87,10 @@ const remote = computed<Result[]>(() => {
       group: 'People',
       label: account.display_name || account.acct,
       emojis: account.emojis,
-      sub: `@${account.acct}`,
+      sub:
+        account.state && ACCOUNT_STATES[account.state]
+          ? `@${account.acct} · ${ACCOUNT_STATES[account.state]}`
+          : `@${account.acct}`,
       avatar: account.avatar,
       to: account.user_id
         ? { name: 'adminUser', params: { id: account.user_id } }
@@ -153,6 +165,15 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault()
     active.value = (active.value - 1 + total) % total
   } else if (event.key === 'Enter') {
+    const typed = term.value.trim()
+    const lookup = typed.match(ID_LOOKUP)
+    if (lookup && (query.value !== typed || search.isFetching.value)) {
+      event.preventDefault()
+      clearTimeout(timer)
+      query.value = typed
+      pendingEnter.value = `${lookup[1].toLowerCase() === 'pid' ? 'account' : 'post'}-${lookup[2]}`
+      return
+    }
     const result = results.value[active.value]
     if (result) {
       event.preventDefault()
@@ -160,6 +181,20 @@ function onKeydown(event: KeyboardEvent) {
     }
   }
 }
+
+watch([remote, () => search.isFetching.value], ([found, fetching]) => {
+  const wanted = pendingEnter.value
+  if (!wanted) {
+    return
+  }
+  const match = found.find((result) => result.id === wanted)
+  if (match) {
+    pendingEnter.value = null
+    go(match)
+  } else if (!fetching && query.value === term.value.trim() && !search.isPlaceholderData.value) {
+    pendingEnter.value = null
+  }
+})
 
 function onWindowKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && stack.isTop()) {
@@ -261,10 +296,11 @@ onBeforeUnmount(() => {
           <p v-if="empty" class="px-3 py-4 text-small text-mute">Nothing matches “{{ term.trim() }}”.</p>
         </div>
 
-        <div class="flex shrink-0 gap-4 border-t border-line px-5 py-3 text-caption text-mute">
+        <div class="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t border-line px-5 py-3 text-caption text-mute">
           <span>↑ ↓ to move</span>
           <span>Enter to open</span>
           <span>Esc to close</span>
+          <span class="sm:ml-auto">pid:123 for a profile, sid:123 for a post</span>
         </div>
       </div>
     </div>

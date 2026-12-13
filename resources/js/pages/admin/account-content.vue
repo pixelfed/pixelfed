@@ -706,7 +706,7 @@ onBeforeUnmount(() => {
     </ConfirmModal>
 
     <ModalShell v-if="previewing" label="Story" panel="w-full max-w-[420px]" @close="previewing = null">
-      <div class="flex flex-col gap-4">
+      <div class="flex max-h-full w-full flex-col gap-4 overflow-y-auto rounded-tile bg-surface p-6">
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-title">{{ previewing.text }}</h2>
           <IconButton icon="close" label="Close" @click="previewing = null" />
