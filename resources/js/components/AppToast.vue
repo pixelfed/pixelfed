@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import AppIcon from '@/components/AppIcon.vue'
 import { useToast } from '@/composables/useToast'
+import { useAppUpdate } from '@/lib/appUpdate'
 
 const toast = useToast()
+const update = useAppUpdate()
 
 function act() {
   const action = toast.current.value?.action
@@ -13,7 +15,8 @@ function act() {
 
 <template>
   <div
-    class="pointer-events-none fixed inset-x-0 bottom-6 z-[70] flex justify-center px-4 dock:bottom-28"
+    class="pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4"
+    :class="update.visible.value ? 'bottom-[84px] dock:bottom-[172px]' : 'bottom-6 dock:bottom-28'"
     role="status"
     aria-live="polite"
   >

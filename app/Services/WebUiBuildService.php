@@ -3,11 +3,36 @@
 namespace App\Services;
 
 use FilesystemIterator;
+use Illuminate\Support\Facades\Cache;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
 class WebUiBuildService
 {
+    public const CURRENT_KEY = 'pf:webui:build:';
+
+    public static function current(?string $manifest = null): ?string
+    {
+        if ($manifest === null && is_file(public_path('hot'))) {
+            return null;
+        }
+
+        $manifest ??= public_path('build/manifest.json');
+        $modified = @filemtime($manifest);
+
+        if ($modified === false) {
+            return null;
+        }
+
+        $build = Cache::remember(self::CURRENT_KEY.md5($manifest).':'.$modified, 86400, function () use ($manifest) {
+            $hash = @hash_file('sha256', $manifest);
+
+            return $hash === false ? '' : substr($hash, 0, 16);
+        });
+
+        return $build === '' ? null : $build;
+    }
+
     public static function builtAt(): ?int
     {
         $manifest = public_path('build/manifest.json');

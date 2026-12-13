@@ -1,6 +1,12 @@
+import { computed, ref } from 'vue'
 import type { Router } from 'vue-router'
+import { appConfig } from '@/lib/config'
 
 const CHECK_GAP = 30_000
+const POLL_MS = 10 * 60_000
+const RETURN_GAP = 2 * 60_000
+const SNOOZE_MS = 30 * 60_000
+const BUILD_URL = '/api/v1.2/webui/build'
 const RELOAD_GUARD = 10_000
 const RELOAD_KEY = 'pf:reload'
 const CHUNK_ERRORS = [
@@ -14,6 +20,12 @@ const CHUNK_ERRORS = [
 let stale = false
 let lastCheck = 0
 let checking: Promise<boolean> | null = null
+let lastPoll = 0
+let polling: Promise<void> | null = null
+let snoozeTimer: ReturnType<typeof setTimeout> | undefined
+
+const updateReady = ref(false)
+const snoozed = ref(false)
 
 export function isChunkError(error: unknown): boolean {
   if (!(error instanceof Error)) {
@@ -29,6 +41,55 @@ export function buildIsStale(): boolean {
 
 function markStale() {
   stale = true
+  updateReady.value = true
+}
+
+/**
+ * Asks the server which web UI build is live, and flags an update once it differs from the one this page loaded.
+ */
+export function pollBuild(loaded: string = appConfig.build): Promise<void> {
+  if (!loaded || updateReady.value) {
+    return Promise.resolve()
+  }
+  if (polling) {
+    return polling
+  }
+  lastPoll = Date.now()
+  polling = fetch(BUILD_URL, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data: { build?: unknown } | null) => {
+      if (typeof data?.build === 'string' && data.build !== '' && data.build !== loaded) {
+        updateReady.value = true
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      polling = null
+    })
+  return polling
+}
+
+function maybePoll() {
+  if (document.visibilityState === 'visible' && Date.now() - lastPoll >= RETURN_GAP) {
+    void pollBuild()
+  }
+}
+
+/**
+ * The "new version" notice: shown once a newer build is live, and back 30 minutes after being closed.
+ */
+export function useAppUpdate() {
+  return {
+    visible: computed(() => updateReady.value && !snoozed.value),
+    refresh: () => window.location.reload(),
+    dismiss: () => {
+      snoozed.value = true
+      clearTimeout(snoozeTimer)
+      snoozeTimer = setTimeout(() => {
+        snoozed.value = false
+      }, SNOOZE_MS)
+    },
+  }
 }
 
 function readGuard(): { href: string; at: number } | null {
@@ -95,6 +156,16 @@ function maybeCheck() {
 export function watchAppUpdates(router: Router) {
   document.addEventListener('visibilitychange', maybeCheck)
   window.addEventListener('focus', maybeCheck)
+  if (appConfig.build) {
+    lastPoll = Date.now()
+    document.addEventListener('visibilitychange', maybePoll)
+    window.addEventListener('focus', maybePoll)
+    setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void pollBuild()
+      }
+    }, POLL_MS)
+  }
   window.addEventListener('vite:preloadError', markStale)
   window.addEventListener('unhandledrejection', (event) => {
     if (isChunkError(event.reason)) {

@@ -97,6 +97,7 @@ use App\Http\Controllers\Api\V1Dot2\StatusQuotesController;
 use App\Http\Controllers\Api\V1Dot2\StatusSharesController;
 use App\Http\Controllers\Api\V1Dot2\TranslationController;
 use App\Http\Controllers\Api\V1Dot2\TrendingController as TrendingV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\WebUiBuildController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\AppRegisterController;
 use App\Http\Controllers\CollectionController;
@@ -560,6 +561,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('unhide', [DiscoverV1Dot2Controller::class, 'unhide'])->middleware($middleware);
         });
         Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+')->middleware(QuotesApi::class);
+        Route::get('webui/build', [WebUiBuildController::class, 'show']);
         Route::get('direct/conversations/{id}/chat', [DirectChatV1Dot2Controller::class, 'show'])->middleware($middleware)->whereNumber('id');
         Route::get('direct/conversations/{id}/messages', [DirectMessagesV1Dot2Controller::class, 'feed'])->middleware($middleware)->whereNumber('id');
         Route::post('direct/conversations/{id}/messages', [DirectMessagesV1Dot2Controller::class, 'compose'])->middleware($middleware)->whereNumber('id');
