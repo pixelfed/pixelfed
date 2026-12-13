@@ -120,6 +120,9 @@ onMounted(() => {
       }
     })
     observer.observe(content.value)
+    if (scroller.value) {
+      observer.observe(scroller.value)
+    }
   }
 })
 

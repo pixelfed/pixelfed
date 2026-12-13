@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { fetchLinkPreview } from '@/api/direct'
 import { keys } from '@/api/keys'
 import { attachKlipy, type KlipyItem } from '@/api/klipy'
@@ -38,11 +38,24 @@ const failure = ref('')
 const notice = ref('')
 const root = ref<HTMLElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
-const messageInput = ref<HTMLInputElement | null>(null)
+const messageInput = ref<HTMLTextAreaElement | null>(null)
 const pending = ref<{ file: File; preview: string } | null>(null)
 const gifOpen = ref(false)
 const sendingGif = ref(false)
 let fitting: AbortController | null = null
+
+const MAX_HEIGHT = 176
+
+function resize() {
+  const el = messageInput.value
+  if (!el) {
+    return
+  }
+  el.style.height = 'auto'
+  el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`
+}
+
+watch(text, () => nextTick(resize))
 
 const send = useSendMessage(() => props.conversationId)
 const { config, limits } = useSiteConfig()
@@ -329,8 +342,8 @@ async function onFile(event: Event) {
     </div>
     <form
       aria-label="New message"
-      class="flex min-h-[52px] items-center gap-1 rounded-full pr-1.5 pl-1"
-      :class="surface === 'bg' ? 'bg-bg' : 'border border-edge'"
+      class="flex min-h-[52px] items-end gap-1 rounded-[26px] pr-1.5 pl-1"
+      :class="surface === 'bg' ? 'bg-bg py-1' : 'border border-edge py-[3px]'"
       @submit.prevent="submit"
       @paste="onPaste"
     >
@@ -364,10 +377,10 @@ async function onFile(event: Event) {
       >
         <AppIcon name="gif-outline" :size="26" />
       </button>
-      <input
+      <textarea
         ref="messageInput"
         v-model="text"
-        type="text"
+        rows="1"
         :placeholder="
           optimizing
             ? 'Optimizing photo'
@@ -380,10 +393,13 @@ async function onFile(event: Event) {
                   : 'Message'
         "
         aria-label="Message"
+        :aria-describedby="`message-keys-${conversationId}`"
         autocomplete="off"
-        class="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-mute"
+        class="block max-h-[176px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-[11px] text-[15px] leading-[22px] outline-none placeholder:text-mute"
+        data-message-input
       />
-      <EmojiButton :field="messageInput" quick :size="22" button-class="size-10 rounded-full" :disabled="busy" />
+      <span :id="`message-keys-${conversationId}`" class="sr-only">Enter adds a new line. Use Send to send.</span>
+      <EmojiButton :field="messageInput" quick :size="22" button-class="mb-0.5 size-10 rounded-full" :disabled="busy" />
       <button
         type="submit"
         class="min-h-touch shrink-0 px-3.5 text-label text-accent disabled:text-mute"
