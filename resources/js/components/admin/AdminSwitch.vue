@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SwitchTrack from '@/components/SwitchTrack.vue'
+
 withDefaults(
   defineProps<{
     checked: boolean
@@ -22,13 +24,9 @@ const emit = defineEmits<{
     :aria-checked="checked"
     :aria-label="label"
     :disabled="disabled"
-    class="relative inline-block h-[26px] w-11 shrink-0 rounded-full align-middle transition-colors disabled:opacity-40 motion-reduce:transition-none"
-    :class="checked ? 'bg-ink' : 'bg-faint'"
+    class="inline-block shrink-0 rounded-full align-middle disabled:opacity-40"
     @click="emit('toggle')"
   >
-    <span
-      class="absolute top-[3px] size-5 rounded-full bg-bg transition-[left] motion-reduce:transition-none"
-      :class="checked ? 'left-[21px]' : 'left-[3px]'"
-    />
+    <SwitchTrack :on="checked" size="sm" />
   </button>
 </template>

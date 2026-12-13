@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SwitchTrack from '@/components/SwitchTrack.vue'
+
 withDefaults(
   defineProps<{
     label: string
@@ -28,15 +30,6 @@ const model = defineModel<boolean>({ required: true })
       <span class="text-[15px]">{{ label }}</span>
       <span v-if="hint" class="text-caption text-mute">{{ hint }}</span>
     </span>
-    <span
-      aria-hidden="true"
-      class="relative block h-7 w-12 shrink-0 rounded-full transition-colors motion-reduce:transition-none"
-      :class="model ? 'bg-ink' : 'bg-faint'"
-    >
-      <span
-        class="absolute top-[3px] left-[3px] size-[22px] rounded-full transition-transform motion-reduce:transition-none"
-        :class="model ? 'translate-x-5 bg-bg' : 'bg-surface'"
-      />
-    </span>
+    <SwitchTrack :on="model" />
   </button>
 </template>

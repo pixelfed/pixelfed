@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import SwitchTrack from '@/components/SwitchTrack.vue'
 import { useModalStack } from '@/composables/useModalStack'
 import {
   formatBytes,
@@ -521,16 +522,7 @@ const pill = 'inline-flex h-[38px] items-center gap-[7px] rounded-full px-3.5 te
                 <AppIcon :name="draft.mute ? 'volume-mute-outline' : 'volume-high-outline'" :size="20" />
                 Keep the sound
               </span>
-              <span
-                aria-hidden="true"
-                class="relative block h-7 w-12 shrink-0 rounded-full transition-colors"
-                :class="draft.mute ? 'bg-white/25' : 'bg-[#30d158]'"
-              >
-                <span
-                  class="absolute top-[3px] left-[3px] size-[22px] rounded-full bg-white transition-transform"
-                  :class="draft.mute ? '' : 'translate-x-5'"
-                />
-              </span>
+              <SwitchTrack :on="!draft.mute" tone="media" />
             </button>
             <p v-else class="py-4 text-[15px] text-[#a1a1a6]">This video has no sound.</p>
           </div>

@@ -26,6 +26,9 @@
   --color-on-accent: #ffffff;
   --color-like: #ef4444;
   --color-badge: #ff3b30;
+  --color-switch-on: #111113;
+  --color-switch-off: #d2d2d7;
+  --color-switch-knob: #ffffff;
 
   --text-display: 34px;
   --text-display--line-height: 1.08;
@@ -87,6 +90,9 @@
   --color-accent: #4da3ff;
   --color-on-accent: #0b0b0c;
   --color-like: #ef4444;
+  --color-switch-on: #4da3ff;
+  --color-switch-off: #48484a;
+  --color-switch-knob: #ffffff;
   color-scheme: dark;
 }
 
