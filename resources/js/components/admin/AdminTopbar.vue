@@ -13,6 +13,7 @@ defineProps<{
 const emit = defineEmits<{
   search: []
   menu: []
+  settings: []
 }>()
 
 const { user } = useSession()
@@ -63,6 +64,16 @@ const profilePath = computed(() => (user.value ? `/@${user.value.username}` : '/
         Home
       </div>
     </RouterLink>
+    <button
+      type="button"
+      aria-label="Admin settings"
+      aria-haspopup="dialog"
+      class="group/tip relative flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-tile sm:-mx-2"
+      @click="emit('settings')"
+    >
+      <AppIcon name="settings-outline" :size="22" />
+      <NavTip label="Admin settings" side="bottom" />
+    </button>
     <RouterLink :to="profilePath" :aria-label="`Your profile, ${user?.username ?? ''}`" class="shrink-0">
       <Avatar :src="user?.avatar" :name="user?.username" :size="36" />
     </RouterLink>

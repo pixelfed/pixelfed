@@ -15,6 +15,7 @@ import {
   updateStaffRole,
 } from '@/api/admin'
 import { keys } from '@/api/keys'
+import { useAdminRefresh } from '@/composables/useAdminRefresh'
 import type {
   AdminArea,
   AdminOverview,
@@ -44,24 +45,28 @@ export function useAdminSession() {
 
 export function useAdminCounts() {
   const queryClient = useQueryClient()
+  const { countsInterval } = useAdminRefresh()
 
   return useQuery({
     queryKey: keys.adminCounts(),
     queryFn: fetchAdminCounts,
     initialData: () => queryClient.getQueryData<AdminSession>(keys.adminSession())?.counts,
     initialDataUpdatedAt: () => queryClient.getQueryState(keys.adminSession())?.dataUpdatedAt,
-    staleTime: 30_000,
-    refetchInterval: 60_000,
+    staleTime: 10_000,
+    refetchInterval: countsInterval,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   })
 }
 
 export function useAdminOverview() {
+  const { overviewInterval } = useAdminRefresh()
+
   return useQuery({
     queryKey: keys.adminOverview(),
     queryFn: fetchAdminOverview,
     staleTime: 60_000,
-    refetchInterval: 120_000,
+    refetchInterval: overviewInterval,
     refetchIntervalInBackground: false,
   })
 }

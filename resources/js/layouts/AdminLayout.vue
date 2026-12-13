@@ -3,10 +3,12 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AdminNavSheet from '@/components/admin/AdminNavSheet.vue'
 import AdminSearch from '@/components/admin/AdminSearch.vue'
+import AdminSettingsModal from '@/components/admin/AdminSettingsModal.vue'
 import AdminSidebar from '@/components/admin/AdminSidebar.vue'
 import AdminTopbar from '@/components/admin/AdminTopbar.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { useAdminSidebar } from '@/composables/useAdminSidebar'
+import { useAdminTabSync } from '@/composables/useAdminTabSync'
 import { openModalCount } from '@/composables/useModalStack'
 import { appConfig } from '@/lib/config'
 
@@ -14,6 +16,9 @@ const route = useRoute()
 const sidebar = useAdminSidebar()
 const { session } = useAdminSession()
 const searchOpen = ref(false)
+const settingsOpen = ref(false)
+
+useAdminTabSync()
 
 function onFocusOut(event: FocusEvent) {
   const next = event.relatedTarget as Node | null
@@ -91,6 +96,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         :compact="sidebar.compact.value"
         @search="searchOpen = true"
         @menu="sidebar.sheetOpen.value = true"
+        @settings="settingsOpen = true"
       />
       <main class="min-w-0 flex-1 px-4 pt-6 pb-16 sm:px-10 sm:pt-8">
         <RouterView />
@@ -99,5 +105,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
     <AdminNavSheet v-if="sidebar.compact.value && sidebar.sheetOpen.value" @close="sidebar.sheetOpen.value = false" />
     <AdminSearch v-if="searchOpen" @close="searchOpen = false" />
+    <AdminSettingsModal v-if="settingsOpen" @close="settingsOpen = false" />
   </div>
 </template>
