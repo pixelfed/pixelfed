@@ -36,6 +36,18 @@ export function createStatus(input: StatusInput): Promise<Status> {
   return postJson<Status>(input.quoted_status_id ? '/api/v1.2/statuses?_pe=1' : '/api/v1/statuses?_pe=1', input)
 }
 
+/** Hashtags from one of your recent posts, for the composer to offer again. */
+export interface RecentHashtagSet {
+  id: string
+  created_at: string | null
+  thumb: string | null
+  tags: string[]
+}
+
+export function fetchRecentHashtags(): Promise<RecentHashtagSet[]> {
+  return getJson<{ data?: RecentHashtagSet[] }>('/api/v1.2/compose/recent-hashtags').then((res) => res.data ?? [])
+}
+
 export function searchPlaces(query: string): Promise<Place[]> {
   return getJson<Place[]>(`/api/v1.1/compose/search/location?q=${encodeURIComponent(query)}`)
 }

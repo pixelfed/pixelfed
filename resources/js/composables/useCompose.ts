@@ -605,6 +605,7 @@ export function useCompose() {
       })
       queryClient.invalidateQueries({ queryKey: keys.accounts() })
       queryClient.invalidateQueries({ queryKey: keys.collections() })
+      queryClient.invalidateQueries({ queryKey: keys.recentHashtags() })
     },
   })
 

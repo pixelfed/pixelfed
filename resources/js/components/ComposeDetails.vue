@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import CameraFields from '@/components/camera/CameraFields.vue'
+import ComposeRecentTags from '@/components/ComposeRecentTags.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import FormField from '@/components/FormField.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
@@ -178,8 +179,16 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         />
         <AutocompleteList :autocomplete="suggest" placement="below" />
       </div>
-      <div class="-ml-2 flex items-center justify-between">
-        <EmojiButton :field="captionInput" />
+      <div class="-ml-2 flex items-center justify-between gap-2">
+        <div class="flex min-w-0 items-center gap-1">
+          <EmojiButton :field="captionInput" />
+          <ComposeRecentTags
+            :caption="draft.caption"
+            :limit="captionLimit"
+            :field="captionInput"
+            @update="draft.caption = $event"
+          />
+        </div>
         <span class="text-caption" :class="draft.caption.length > captionLimit ? 'text-like' : 'text-mute'">
           {{ draft.caption.length }} / {{ captionLimit }}
         </span>

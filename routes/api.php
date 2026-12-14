@@ -52,6 +52,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\StoriesController as AdminStoriesV1Dot
 use App\Http\Controllers\Api\V1Dot2\Admin\TranslationModelsController as AdminTranslationModelsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\UsersController as AdminUsersV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
+use App\Http\Controllers\Api\V1Dot2\ComposeHashtagsController;
 use App\Http\Controllers\Api\V1Dot2\CountsController;
 use App\Http\Controllers\Api\V1Dot2\DirectChatController as DirectChatV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\DirectMessagesController as DirectMessagesV1Dot2Controller;
@@ -476,6 +477,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('counts', [CountsController::class, 'index'])->middleware($middleware);
         Route::post('notifications/read', [CountsController::class, 'read'])->middleware($middleware);
         Route::get('search', [SearchV1Dot2Controller::class, 'index'])->middleware($middleware);
+        Route::get('compose/recent-hashtags', [ComposeHashtagsController::class, 'recent'])->middleware($middleware);
         Route::get('emoji/preferences', [EmojiPreferencesController::class, 'show'])->middleware($middleware);
         Route::patch('emoji/preferences', [EmojiPreferencesController::class, 'update'])->middleware($middleware)->middleware('throttle:60,1');
         Route::prefix('translation')->middleware($middleware)->group(function () {
