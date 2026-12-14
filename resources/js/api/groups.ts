@@ -27,6 +27,8 @@ import type {
   GroupNotifyGroupType,
   GroupNotifyLevel,
   GroupNotifyState,
+  GroupPoll,
+  GroupPollVoter,
   GroupPost,
   GroupPostEditInput,
   GroupPostInput,
@@ -246,7 +248,37 @@ export function createGroupPost(id: string, input: GroupPostInput): Promise<Grou
   if (input.language) {
     body.set('language', input.language)
   }
+  if (input.poll) {
+    input.poll.options.forEach((option) => body.append('poll[options][]', option))
+    body.set('poll[multiple]', input.poll.multiple ? '1' : '0')
+    body.set('poll[expires_in]', String(input.poll.expiresIn))
+    body.set('poll[voters]', input.poll.voters)
+  }
   return postJson<GroupPost>(`${BASE}/${id}/posts`, body)
+}
+
+export function voteGroupPoll(id: string, postId: string, choices: number[]): Promise<GroupPoll> {
+  return postJson<GroupPoll>(`${BASE}/${id}/posts/${postId}/poll/votes`, { choices })
+}
+
+export function endGroupPoll(id: string, postId: string): Promise<GroupPoll> {
+  return postJson<GroupPoll>(`${BASE}/${id}/posts/${postId}/poll/end`)
+}
+
+export interface GroupPollVotersPage {
+  data: GroupPollVoter[]
+  meta: { next_cursor: string | null; hidden: number }
+}
+
+export function fetchGroupPollVoters(
+  id: string,
+  postId: string,
+  choice: number,
+  cursor: string | null,
+): Promise<GroupPollVotersPage> {
+  return getJson<GroupPollVotersPage>(
+    `${BASE}/${id}/posts/${postId}/poll/voters${query({ choice: String(choice), cursor })}`,
+  )
 }
 
 export function fetchGroupPost(id: string, postId: string): Promise<GroupPost> {

@@ -79,6 +79,7 @@ const empty = computed(
 const canSave = computed(
   () =>
     dirty.value &&
+    !(props.post.poll && !title.value.trim()) &&
     editsLeft.value > 0 &&
     !captionTooLong.value &&
     !altTooLong.value &&
@@ -210,10 +211,10 @@ function submit() {
                 v-model="title"
                 type="text"
                 :maxlength="GROUP_TITLE_MAX"
-                placeholder="Title"
+                :placeholder="post.poll ? 'Question' : 'Title'"
                 class="h-11 min-w-0 flex-1 bg-transparent text-[17px] font-semibold outline-none placeholder:font-normal placeholder:text-mute"
               />
-              <IconButton icon="close" label="Remove title" :size="18" @click="removeTitle" />
+              <IconButton v-if="!post.poll" icon="close" label="Remove title" :size="18" @click="removeTitle" />
             </div>
             <GroupFormatBar v-model="caption" :textarea="captionInput" />
             <label for="group-edit-text" class="sr-only">Post text</label>
@@ -263,7 +264,7 @@ function submit() {
             </button>
           </div>
 
-          <div v-if="!hasMedia" class="border-t border-line">
+          <div v-if="!hasMedia && !post.poll" class="border-t border-line">
             <button type="button" class="flex min-h-14 w-full items-center gap-3 text-left font-semibold" @click="pick">
               <AppIcon name="image-outline" :size="22" />
               <span class="flex flex-col">

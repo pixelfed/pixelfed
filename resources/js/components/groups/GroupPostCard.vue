@@ -7,6 +7,7 @@ import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupEditedLabel from '@/components/groups/GroupEditedLabel.vue'
 import GroupFeedComments from '@/components/groups/GroupFeedComments.vue'
 import GroupLikesModal from '@/components/groups/GroupLikesModal.vue'
+import GroupPollCard from '@/components/groups/GroupPollCard.vue'
 import GroupPostMedia from '@/components/groups/GroupPostMedia.vue'
 import GroupPostMenu from '@/components/groups/GroupPostMenu.vue'
 import RichText from '@/components/RichText.vue'
@@ -196,6 +197,7 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
       data-group-post-body
     />
     <TranslateLine v-if="post.content_text || post.content_html" :t="tr" class="-mt-1.5" />
+    <GroupPollCard v-if="post.poll" :post="post" :poll="post.poll" :can-interact="canInteract" />
 
     <div
       v-if="post.media_attachments.length && post.sensitive && !revealed"

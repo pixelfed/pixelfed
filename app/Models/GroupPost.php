@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\HasSnowflakePrimary;
+use App\Services\Groups\GroupPollService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -75,6 +76,18 @@ class GroupPost extends Model
             'edited_at' => 'datetime',
             'pinned_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::deleted(function (GroupPost $post) {
+            GroupPollService::forget($post->id);
+        });
+    }
+
+    public function poll()
+    {
+        return $this->hasOne(GroupPoll::class, 'group_post_id');
     }
 
     public function mediaPath(): string

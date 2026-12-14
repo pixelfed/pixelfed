@@ -8,7 +8,7 @@ import GroupReportModal from '@/components/groups/GroupReportModal.vue'
 import IconButton from '@/components/IconButton.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useBlockAccount } from '@/composables/useGroupAdmin'
-import { useDeleteGroupPost, useLockGroupPost, usePinGroupPost } from '@/composables/useGroups'
+import { useDeleteGroupPost, useEndGroupPoll, useLockGroupPost, usePinGroupPost } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
@@ -38,6 +38,7 @@ const router = useRouter()
 const remove = useDeleteGroupPost()
 const pin = usePinGroupPost()
 const lock = useLockGroupPost()
+const endPoll = useEndGroupPoll()
 const block = useBlockAccount(() => props.post.group_id)
 const toast = useToast()
 
@@ -46,6 +47,7 @@ const copied = ref(false)
 const confirming = ref(false)
 const reporting = ref(false)
 const editing = ref(false)
+const ending = ref(false)
 const blocking = ref(false)
 const removeContent = ref(true)
 
@@ -54,6 +56,10 @@ const canDelete = computed(
   () => user.value?.id === props.post.account.id || props.canModerate || !!user.value?.is_admin,
 )
 const profileRoute = computed(() => ({ name: 'profile', params: { username: props.post.account.acct } }))
+const canEndPoll = computed(
+  () =>
+    !!props.post.poll && !props.post.poll.expired && !props.post.poll.remote && (isAuthor.value || props.canModerate),
+)
 const storyShareable = computed(
   () => !!user.value && config.value?.features?.stories === true && !!props.post.story_shareable,
 )
@@ -115,6 +121,14 @@ function onBlock() {
   )
 }
 
+function onEndPoll() {
+  endPoll.mutate(props.post, {
+    onSuccess: () => {
+      ending.value = false
+    },
+  })
+}
+
 function onDelete() {
   remove.mutate(props.post, {
     onSuccess: () => {
@@ -156,6 +170,9 @@ function onDelete() {
       Add to your story
     </DropdownItem>
     <DropdownItem v-if="isAuthor" icon="create-outline" @select="editing = true">Edit</DropdownItem>
+    <DropdownItem v-if="canEndPoll" icon="hourglass-outline" data-group-end-poll @select="ending = true">
+      End poll
+    </DropdownItem>
     <DropdownItem v-if="canModerate" icon="pin-outline" divided data-group-pin-toggle @select="togglePin">
       {{ post.pinned ? 'Unpin' : 'Pin to top' }}
     </DropdownItem>
@@ -203,6 +220,18 @@ function onDelete() {
       </span>
     </label>
   </ConfirmModal>
+
+  <ConfirmModal
+    v-if="ending"
+    title="End poll"
+    body="Voting stops now and everyone sees the final results."
+    confirm-label="End poll"
+    pending-label="Ending"
+    :pending="endPoll.isPending.value"
+    :error="endPoll.isError.value ? getErrorMessage(endPoll.error.value) : ''"
+    @confirm="onEndPoll"
+    @close="ending = false"
+  />
 
   <ConfirmModal
     v-if="confirming"

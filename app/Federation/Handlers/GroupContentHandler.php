@@ -4,6 +4,7 @@ namespace App\Federation\Handlers;
 
 use App\Federation\ActivityBuilders\GroupActivityBuilder;
 use App\Jobs\CustomEmojiPipeline\ImportRemoteEmoji;
+use App\Jobs\GroupsPipeline\GroupPollTallyPipeline;
 use App\Jobs\GroupsPipeline\NewPostPipeline;
 use App\Models\Group;
 use App\Models\GroupComment;
@@ -20,6 +21,7 @@ use App\Services\Groups\GroupFeedService;
 use App\Services\Groups\GroupImageCopyService;
 use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupPollService;
 use App\Services\Groups\GroupRemoteMediaService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\GroupService;
@@ -31,9 +33,9 @@ use Throwable;
 
 class GroupContentHandler
 {
-    const OBJECT_TYPES = ['Page', 'Note', 'Article'];
+    const OBJECT_TYPES = ['Page', 'Note', 'Article', 'Question'];
 
-    const TITLED_TYPES = ['Page', 'Article'];
+    const TITLED_TYPES = ['Page', 'Article', 'Question'];
 
     const VOTES = ['Like', 'Dislike'];
 
@@ -104,6 +106,9 @@ class GroupContentHandler
             case 'comment':
                 self::createComment($group, $post, $comment, $actor, $payload);
                 break;
+            case 'poll_vote':
+                self::pollVote($group, $post, $actor, $payload);
+                break;
             case 'update':
                 $comment ? self::updateComment($group, $comment, $actor, $payload) : self::updatePost($group, $post, $actor, $payload);
                 break;
@@ -158,6 +163,16 @@ class GroupContentHandler
 
             if (! $target) {
                 return null;
+            }
+
+            if (! $target['comment'] && GroupPollService::looksLikeVote($object) && GroupPollService::forPost($target['post']->id)) {
+                return [
+                    'action' => 'poll_vote',
+                    'group' => $target['group'],
+                    'post' => $target['post'],
+                    'comment' => null,
+                    'mention' => false,
+                ];
             }
 
             return [
@@ -351,6 +366,7 @@ class GroupContentHandler
             return null;
         }
 
+        GroupPollService::syncRemote($post, $object);
         GroupRemoteMediaService::attach($group, $post, $content['images']);
         GroupImageCopyService::queueLink($group, $post);
         ImportRemoteEmoji::dispatchFor($object);
@@ -387,6 +403,26 @@ class GroupContentHandler
 
         if (self::storeComment($group, $post, $parent, $actor, $object)) {
             GroupFederationService::relay($group, $payload, $actor, self::outsider($group, (int) $post->profile_id));
+        }
+    }
+
+    /**
+     * A vote on one of this server's group polls, sent as a Note naming
+     * the answer, the way Mastodon and PieFed vote.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected static function pollVote(Group $group, GroupPost $post, Profile $actor, array $payload): void
+    {
+        $object = $payload['object'];
+        $poll = GroupPollService::forPost($post->id);
+
+        if (! $poll || $poll->remote || ! self::authoredBy($object, $actor) || ! GroupFederationService::allows($group, $actor, 'like')) {
+            return;
+        }
+
+        if (GroupPollService::recordRemoteVote($poll, (int) $actor->id, $object)) {
+            GroupPollTallyPipeline::queueFor($post);
         }
     }
 
@@ -471,6 +507,16 @@ class GroupContentHandler
     public static function applyPostUpdate(Group $group, GroupPost $post, Profile $actor, array $object): void
     {
         $content = self::content($object, self::POST_LENGTH);
+
+        if (($object['type'] ?? null) === 'Question') {
+            GroupPollService::syncRemote($post, $object);
+
+            if (self::sameContent($post, $content)) {
+                GroupApiService::forgetPost($group->id, $post->id);
+
+                return;
+            }
+        }
         $before = GroupEditService::snapshot($post);
         $metadata = self::metadata($post);
         $previous = is_array($metadata['link'] ?? null) ? ($metadata['link']['image'] ?? null) : null;
@@ -514,6 +560,20 @@ class GroupContentHandler
         }
 
         GroupService::log((string) $group->id, (string) $actor->id, 'group:status:edited', ['status_id' => $post->id], GroupPost::class, (string) $post->id);
+    }
+
+    /**
+     * Whether an update leaves the words alone, as when a poll's server only
+     * sends new totals.
+     *
+     * @param  array<string, mixed>  $content
+     */
+    protected static function sameContent(GroupPost $post, array $content): bool
+    {
+        return $post->title === $content['title']
+            && (string) $post->caption === e($content['text'])
+            && (int) $post->is_nsfw === (int) $content['sensitive']
+            && $post->cw_summary === $content['spoiler'];
     }
 
     protected static function updateComment(Group $group, GroupComment $comment, Profile $actor, array $payload): void

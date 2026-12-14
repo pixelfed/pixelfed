@@ -64,6 +64,7 @@ use App\Http\Controllers\Api\V1Dot2\Groups\GroupDiscoverController as GroupDisco
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupInvitesController as GroupInvitesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupMembersController as GroupMembersV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupNotificationsController as GroupNotificationsV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Groups\GroupPollsController as GroupPollsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupPostsController as GroupPostsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupReportsController as GroupReportsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Groups\GroupsController as GroupsV1Dot2Controller;
@@ -866,6 +867,9 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::delete('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'destroy'])->whereNumber(['id', 'postId']);
             Route::post('{id}/posts/{postId}/like', [GroupPostsV1Dot2Controller::class, 'like'])->whereNumber(['id', 'postId']);
             Route::delete('{id}/posts/{postId}/like', [GroupPostsV1Dot2Controller::class, 'unlike'])->whereNumber(['id', 'postId']);
+            Route::post('{id}/posts/{postId}/poll/votes', [GroupPollsV1Dot2Controller::class, 'vote'])->whereNumber(['id', 'postId'])->middleware('throttle:60,1');
+            Route::get('{id}/posts/{postId}/poll/voters', [GroupPollsV1Dot2Controller::class, 'voters'])->whereNumber(['id', 'postId']);
+            Route::post('{id}/posts/{postId}/poll/end', [GroupPollsV1Dot2Controller::class, 'end'])->whereNumber(['id', 'postId']);
             Route::post('{id}/posts/{postId}/mute', [GroupNotificationsV1Dot2Controller::class, 'mute'])->whereNumber(['id', 'postId']);
             Route::delete('{id}/posts/{postId}/mute', [GroupNotificationsV1Dot2Controller::class, 'unmute'])->whereNumber(['id', 'postId']);
             Route::post('{id}/posts/{postId}/pin', [GroupPostsV1Dot2Controller::class, 'pin'])->whereNumber(['id', 'postId']);

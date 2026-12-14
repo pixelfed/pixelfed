@@ -16,6 +16,7 @@ import {
   createGroupPost,
   deleteGroupComment,
   deleteGroupPost,
+  endGroupPoll,
   fetchDiscoverGroups,
   fetchDiscoverTopics,
   fetchGroup,
@@ -27,6 +28,7 @@ import {
   fetchGroupMembers,
   fetchGroupPost,
   fetchGroupPinned,
+  fetchGroupPollVoters,
   fetchGroupPostLikes,
   fetchGroupPosts,
   fetchGroupRequests,
@@ -51,6 +53,7 @@ import {
   setGroupPostPinned,
   unhideDiscoverGroup,
   updateGroupComment,
+  voteGroupPoll,
   updateGroupPost,
   updateGroupsFeedLayout,
   type GroupSort,
@@ -70,6 +73,7 @@ import type {
   GroupFeedLayout,
   GroupInput,
   GroupMember,
+  GroupPoll,
   GroupPost,
   GroupPostEditInput,
   GroupPostInput,
@@ -959,6 +963,52 @@ export function useCreateGroupComment(groupId: MaybeRefOrGetter<string>, postId:
         }
       })
     },
+  })
+}
+
+function setPoll(queryClient: QueryClient, post: GroupPost, poll: GroupPoll) {
+  patchGroupPost(queryClient, post.group_id, post.id, (item) => ({ ...item, poll }))
+}
+
+export function useVoteGroupPoll() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ post, choices }: { post: GroupPost; choices: number[] }) =>
+      voteGroupPoll(post.group_id, post.id, choices),
+    onSuccess: (poll, { post }) => {
+      setPoll(queryClient, post, poll)
+      queryClient.invalidateQueries({ queryKey: [...keys.groupPost(post.group_id, post.id), 'poll-voters'] })
+    },
+  })
+}
+
+export function useEndGroupPoll() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (post: GroupPost) => endGroupPoll(post.group_id, post.id),
+    onSuccess: (poll, post) => setPoll(queryClient, post, poll),
+  })
+}
+
+export function useGroupPollVoters(
+  post: MaybeRefOrGetter<GroupPost>,
+  choice: MaybeRefOrGetter<number>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => [
+      ...keys.groupPost(toValue(post).group_id, toValue(post).id),
+      'poll-voters',
+      toValue(choice),
+    ]),
+    queryFn: ({ pageParam }) =>
+      fetchGroupPollVoters(toValue(post).group_id, toValue(post).id, toValue(choice), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.meta.next_cursor,
+    enabled: computed(() => toValue(enabled)),
+    retry: false,
   })
 }
 

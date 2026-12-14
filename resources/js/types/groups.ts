@@ -152,6 +152,42 @@ export interface GroupCommentInput {
   language?: string
 }
 
+export type GroupPollVoters = 'private' | 'author' | 'public'
+
+export interface GroupPollOption {
+  title: string
+  votes_count: number
+}
+
+export interface GroupPoll {
+  id: string
+  options: GroupPollOption[]
+  multiple: boolean
+  voters: GroupPollVoters
+  votes_count: number
+  voters_count: number
+  expires_at: string | null
+  expired: boolean
+  closed: boolean
+  voted: boolean
+  own_votes: number[]
+  can_see_voters: boolean
+  remote: boolean
+}
+
+export interface GroupPollVoter {
+  id: string
+  voted_at: string | null
+  account: Account
+}
+
+export interface GroupPollDraft {
+  options: string[]
+  multiple: boolean
+  expiresIn: number
+  voters: GroupPollVoters
+}
+
 export interface GroupPost {
   id: string
   group_id: string
@@ -181,6 +217,7 @@ export interface GroupPost {
   top_level_count: number
   story_shareable?: boolean
   group?: GroupSummary | null
+  poll?: GroupPoll | null
 }
 
 export interface GroupMember {
@@ -250,6 +287,7 @@ export interface GroupPostInput {
   alt: string[]
   gif?: KlipyItem | null
   language?: string
+  poll?: GroupPollDraft | null
 }
 
 export interface GroupPostEditInput {

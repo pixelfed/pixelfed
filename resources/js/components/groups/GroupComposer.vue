@@ -4,6 +4,7 @@ import type { KlipyItem } from '@/api/klipy'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
+import GroupPollEditor from '@/components/groups/GroupPollEditor.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
 import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
@@ -14,8 +15,9 @@ import { useSiteConfig } from '@/composables/useSiteConfig'
 import { readCameraExif } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
 import { canFit, fitPhoto, fittedNotice, tooLargeMessage } from '@/lib/photoFit'
-import type { Group } from '@/types/groups'
+import type { Group, GroupPollDraft } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
+import { emptyPoll, pollProblem } from '@/utils/groupPolls'
 import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
 import { takePastedImages } from '@/utils/paste'
 
@@ -43,6 +45,7 @@ const open = ref(false)
 const text = ref('')
 const title = ref('')
 const titleOpen = ref(false)
+const poll = ref<GroupPollDraft | null>(null)
 const drafts = ref<Draft[]>([])
 const gif = ref<KlipyItem | null>(null)
 const gifAlt = ref('')
@@ -61,7 +64,8 @@ const maxBytes = computed(() => (config.value?.uploader?.max_photo_size ?? 15000
 const length = computed(() => [...text.value].length)
 const tooLong = computed(() => length.value > limits.value.captionLength)
 const titles = computed(() => groupTakesTitles(props.group))
-const titleText = computed(() => (titles.value && titleOpen.value ? title.value.trim() : ''))
+const titleText = computed(() => (poll.value || (titles.value && titleOpen.value) ? title.value.trim() : ''))
+const pollIssue = computed(() => (poll.value ? pollProblem(title.value, poll.value) : ''))
 const gifs = computed(() => !!config.value?.features?.gifs)
 const optimizing = computed(() => drafts.value.some((draft) => draft.optimizing))
 const altRequired = useAltRequired()
@@ -77,6 +81,7 @@ const canPost = computed(
     !optimizing.value &&
     !tooLong.value &&
     altMissing.value === 0 &&
+    !pollIssue.value &&
     (text.value.trim().length > 0 || drafts.value.length > 0 || !!gif.value || titleText.value.length > 0),
 )
 const editing = computed(() => drafts.value.find((draft) => draft.key === editingAlt.value) ?? null)
@@ -103,6 +108,26 @@ async function addTitle() {
 function removeTitle() {
   title.value = ''
   titleOpen.value = false
+  textarea.value?.focus()
+}
+
+async function togglePoll() {
+  if (poll.value) {
+    removePoll()
+    return
+  }
+  poll.value = emptyPoll()
+  failure.value = ''
+  await expand(false)
+  await nextTick()
+  titleInput.value?.focus()
+}
+
+function removePoll() {
+  poll.value = null
+  if (!titles.value || !titleOpen.value) {
+    title.value = ''
+  }
   textarea.value?.focus()
 }
 
@@ -241,6 +266,7 @@ function reset() {
   text.value = ''
   title.value = ''
   titleOpen.value = false
+  poll.value = null
   editingAlt.value = null
   failure.value = ''
   notice.value = ''
@@ -259,6 +285,7 @@ function submit() {
       media: gif.value ? [] : drafts.value.map((draft) => draft.file),
       alt: gif.value ? [gifAlt.value.trim()] : drafts.value.map((draft) => draft.alt.trim()),
       gif: gif.value,
+      poll: poll.value ? { ...poll.value, options: poll.value.options.map((option) => option.trim()) } : null,
     },
     {
       onSuccess: reset,
@@ -370,6 +397,16 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       >
         <AppIcon name="text-outline" :size="20" />
       </button>
+      <button
+        type="button"
+        class="@max-md:hidden"
+        :class="roundButton"
+        aria-label="Add a poll"
+        data-group-poll-toggle
+        @click="togglePoll"
+      >
+        <AppIcon name="stats-chart-outline" :size="19" />
+      </button>
       <button type="button" class="@max-md:hidden" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
         <AppIcon name="pricetag-outline" :size="20" />
       </button>
@@ -384,20 +421,25 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       <div class="flex items-start gap-2.5">
         <Avatar :src="user?.avatar" :name="user?.username" :size="40" class="@max-md:hidden" />
         <div class="flex min-w-0 flex-1 flex-col">
-          <div v-if="titles && titleOpen" class="flex items-center gap-1 border-b border-line" data-group-title-field>
+          <div
+            v-if="poll || (titles && titleOpen)"
+            class="flex items-center gap-1 border-b border-line"
+            data-group-title-field
+          >
             <label class="min-w-0 flex-1">
-              <span class="sr-only">Title</span>
+              <span class="sr-only">{{ poll ? 'Question' : 'Title' }}</span>
               <input
                 ref="titleInput"
                 v-model="title"
                 type="text"
                 :maxlength="TITLE_MAX"
-                placeholder="Title"
+                :placeholder="poll ? 'Ask a question' : 'Title'"
                 class="h-11 w-full bg-transparent text-[17px] font-semibold outline-none placeholder:font-normal placeholder:text-mute"
                 @keydown.enter.prevent="textarea?.focus()"
               />
             </label>
             <button
+              v-if="!poll"
               type="button"
               class="flex size-9 shrink-0 items-center justify-center rounded-full text-mute hover:bg-screen hover:text-ink"
               aria-label="Remove title"
@@ -412,8 +454,8 @@ const roundPressed = `${roundShape} bg-ink text-bg`
             <textarea
               ref="textarea"
               v-model="text"
-              rows="3"
-              placeholder="Write something to the group"
+              :rows="poll ? 1 : 3"
+              :placeholder="poll ? 'Add details (optional)' : 'Write something to the group'"
               class="block [field-sizing:content] max-h-[50vh] min-h-[84px] w-full resize-none bg-transparent pt-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
               @keydown.meta.enter="submit"
               @keydown.ctrl.enter="submit"
@@ -421,6 +463,8 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           </label>
         </div>
       </div>
+
+      <GroupPollEditor v-if="poll" v-model="poll" @remove="removePoll" />
 
       <ul v-if="drafts.length" class="grid grid-cols-4 gap-2 @md:pl-[50px]" aria-label="Photos">
         <li
@@ -521,6 +565,9 @@ const roundPressed = `${roundShape} bg-ink text-bg`
 
       <p v-if="notice && !failure" class="text-caption text-mute @md:pl-[50px]" role="status">{{ notice }}</p>
       <p v-if="failure" class="text-caption text-like @md:pl-[50px]" role="alert">{{ failure }}</p>
+      <p v-else-if="poll" class="text-caption text-mute @md:pl-[50px]" role="status" data-group-poll-hint>
+        {{ pollIssue || 'Your poll is ready to post.' }}
+      </p>
       <p v-else-if="altMissing" class="text-caption text-mute @md:pl-[50px]" role="status" data-group-alt-hint>
         {{ altHint(altMissing, drafts.length, 'post') }}
       </p>
@@ -533,7 +580,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           type="button"
           :class="roundButton"
           aria-label="Add photos"
-          :disabled="drafts.length >= MAX_MEDIA || !!gif"
+          :disabled="drafts.length >= MAX_MEDIA || !!gif || !!poll"
           @click="pickPhotos"
         >
           <AppIcon name="image-outline" :size="20" />
@@ -544,14 +591,14 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           :class="gif ? roundPressed : roundButton"
           aria-label="Add a GIF"
           aria-haspopup="dialog"
-          :disabled="drafts.length > 0"
+          :disabled="drafts.length > 0 || !!poll"
           data-gif-button
           @click="gifOpen = true"
         >
           <AppIcon name="gif-outline" :size="22" />
         </button>
         <button
-          v-if="titles"
+          v-if="titles && !poll"
           type="button"
           :class="titleOpen ? roundPressed : roundButton"
           :aria-label="titleOpen ? 'Remove title' : 'Add a title'"
@@ -560,6 +607,17 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           @click="addTitle"
         >
           <AppIcon name="text-outline" :size="20" />
+        </button>
+        <button
+          type="button"
+          :class="poll ? roundPressed : roundButton"
+          :aria-label="poll ? 'Remove poll' : 'Add a poll'"
+          :aria-pressed="!!poll"
+          :disabled="drafts.length > 0 || !!gif"
+          data-group-poll-toggle
+          @click="togglePoll"
+        >
+          <AppIcon name="stats-chart-outline" :size="19" />
         </button>
         <button type="button" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
           <AppIcon name="pricetag-outline" :size="20" />

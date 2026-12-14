@@ -12,6 +12,7 @@ use App\Models\Profile;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupDialectService;
 use App\Services\Groups\GroupGifService;
+use App\Services\Groups\GroupPollService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\PostLanguageService;
@@ -51,6 +52,9 @@ class GroupActivityBuilder
                 '@id' => 'sm:wall',
             ],
             'accessType' => 'sm:accessType',
+            'votersCount' => 'toot:votersCount',
+            'pixelfed' => 'http://pixelfed.org/ns#',
+            'voterVisibility' => 'pixelfed:voterVisibility',
         ],
     ];
 
@@ -190,7 +194,13 @@ class GroupActivityBuilder
             $page['target'] = self::wallTarget($group);
         }
 
-        return self::restyle($group, $page, $post->title);
+        $page = self::restyle($group, $page, $post->title);
+
+        if ($poll = GroupPollService::forPost($post->id)) {
+            $page = [...$page, ...GroupPollService::questionFields($poll)];
+        }
+
+        return $page;
     }
 
     public static function note(Group $group, GroupComment $comment, Profile $author): array

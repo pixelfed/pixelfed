@@ -253,9 +253,10 @@ class GroupApiService
 
         $roles = self::commentRoles($comments->values()->merge($tops->values()));
         $stories = $pid ? GroupStoryShareService::flags($models) : [];
+        $polls = GroupPollService::forPosts($ids, $pid);
 
         return $models
-            ->map(function ($gp) use ($liked, $comments, $tops, $topLiked, $counts, $groups, $pid, $withGroup, $roles, $stories) {
+            ->map(function ($gp) use ($liked, $comments, $tops, $topLiked, $counts, $groups, $pid, $withGroup, $roles, $stories, $polls) {
                 $post = self::post($gp->group_id, $gp->id, $pid, in_array((string) $gp->id, $liked, true), $gp->rendered);
 
                 if (! $post) {
@@ -271,6 +272,7 @@ class GroupApiService
                     : null;
                 $post['top_level_count'] = (int) ($counts[$gp->id] ?? 0);
                 $post['story_shareable'] = (bool) ($stories[(int) $gp->id] ?? false);
+                $post['poll'] = $polls[(int) $gp->id] ?? null;
 
                 if ($withGroup) {
                     $group = $groups->get((string) $gp->group_id);

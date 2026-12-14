@@ -21,6 +21,7 @@ use App\Services\Groups\GroupFeedService;
 use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupModerationService;
 use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupPollService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\Groups\GroupSeenService;
@@ -223,15 +224,19 @@ class GroupPostsController extends GroupsApiController
             'alt.*' => 'nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
             'klipy' => 'sometimes|nullable',
             'language' => PostLanguageService::INPUT_RULE,
+            ...GroupPollService::rules(),
         ]);
 
         $content = trim((string) $request->input('content', ''));
         $title = $this->title($request->input('title'));
         $files = array_values(array_filter((array) $request->file('media', []), fn ($file) => $file instanceof UploadedFile));
         $gif = KlipyService::requested($request);
+        $poll = GroupPollService::fromInput(is_array($request->input('poll')) ? $request->input('poll') : null);
 
         abort_if($content === '' && $title === null && ! $files && ! $gif, 422, 'Write something or add a photo.');
         abort_if($files && $gif, 422, 'Add photos or a GIF, not both.');
+        abort_if($poll && $title === null, 422, 'Add a question for your poll.');
+        abort_if($poll && ($files || $gif), 422, "A poll can't have photos or a GIF.");
         abort_if(AltTextPolicy::missingAny($user, count($files), (array) $request->input('alt', [])), 422, AltTextPolicy::MESSAGE);
 
         $post = new GroupPost;
@@ -244,6 +249,10 @@ class GroupPostsController extends GroupsApiController
         $post->visibility = 'public';
         $post->language = $content === '' && $title === null ? null : PostLanguageService::forInput($request->input('language'), $user);
         $post->save();
+
+        if ($poll) {
+            GroupPollService::create($post, $poll);
+        }
 
         $alt = (array) $request->input('alt', []);
 
@@ -322,8 +331,11 @@ class GroupPostsController extends GroupsApiController
         }
 
         $title = $request->has('title') ? $this->title($request->input('title')) : $post->title;
+        $hasPoll = GroupPollService::forPost($post->id) !== null;
 
         abort_if($content === '' && $title === null && $tokens === [], 422, 'Write something or add a photo.');
+        abort_if($hasPoll && $title === null, 422, 'A poll needs a question.');
+        abort_if($hasPoll && $tokens !== [], 422, "A poll can't have photos.");
 
         $before = GroupEditService::snapshot($post);
         $caption = e($content);
