@@ -162,6 +162,14 @@ class Inbox
                 $this->handleStoryReplyActivity();
                 break;
 
+            case 'Story:Vote':
+                $this->handleStoryVoteActivity();
+                break;
+
+            case 'Story:PollResults':
+                $this->handleStoryPollResultsActivity();
+                break;
+
             case 'Flag':
                 $this->handleFlagActivity();
                 break;

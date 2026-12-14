@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Stories;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\StoryPipeline\StoryPollVoteDeliver;
 use App\Models\Follower;
 use App\Models\Story;
 use App\Models\StoryPollVote;
@@ -40,7 +41,10 @@ class StoryPollController extends Controller
             ]);
         }
 
-        StoryPollService::vote((int) $story->id, $pid, $choice);
+        $recorded = StoryPollService::vote((int) $story->id, $pid, $choice);
+        if ($recorded && ! $story->local) {
+            StoryPollVoteDeliver::dispatch($story, $request->user()->profile, $choice)->onQueue('story');
+        }
 
         return response()->json(StoryPollService::forViewer($poll, (int) $story->id, $pid, false));
     }

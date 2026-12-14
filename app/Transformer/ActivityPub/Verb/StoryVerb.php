@@ -3,6 +3,8 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Story;
+use App\Services\StoryOverlayService;
+use App\Services\StoryPollService;
 use App\Services\StoryService;
 use Illuminate\Support\Facades\Storage;
 use League\Fractal;
@@ -16,6 +18,7 @@ class StoryVerb extends Fractal\TransformerAbstract
             'Document');
 
         $post = is_array($story->story) && is_array($story->story['post'] ?? null) ? $story->story['post'] : null;
+        $overlays = StoryOverlayService::forFederation($story);
 
         return array_filter([
             '@context' => 'https://www.w3.org/ns/activitystreams',
@@ -36,6 +39,8 @@ class StoryVerb extends Fractal\TransformerAbstract
                 'url' => url(Storage::url($story->path)),
                 'mediaType' => $story->mime,
             ],
+            'overlays' => $overlays ?: null,
+            'poll' => StoryPollService::forFederation($story),
             'tag' => $post && is_string($post['uri'] ?? null) ? [[
                 'type' => 'Link',
                 'mediaType' => 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',

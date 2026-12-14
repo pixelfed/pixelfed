@@ -3,11 +3,14 @@
 namespace App\Util\ActivityPub\Inbox;
 
 use App\Jobs\StoryPipeline\StoryFetch;
+use App\Jobs\StoryPipeline\StoryPollResultsDeliver;
 use App\Models\Status;
 use App\Models\Story;
 use App\Services\DirectMessageService;
 use App\Services\FollowerService;
 use App\Services\SanitizeService;
+use App\Services\StoryIndexService;
+use App\Services\StoryPollService;
 use App\Services\StoryService;
 use App\Services\StoryViewService;
 use App\Util\ActivityPub\Helpers;
@@ -89,6 +92,116 @@ trait HandlesStories
         }
 
         app(StoryViewService::class)->record($story, (int) $profile->id);
+    }
+
+    /**
+     * A remote follower voting on a local story's poll. Records the vote
+     * (votes are final) and sends the current counts back to their server.
+     */
+    public function handleStoryVoteActivity(): void
+    {
+        if (! $this->payloadHasKeys(['actor', 'id', 'object'])) {
+            return;
+        }
+
+        $actor = $this->payload['actor'];
+        $obj = $this->payload['object'];
+
+        if (! is_string($actor) || ! is_string($this->payload['id']) || ! Helpers::validateUrl($actor) || ! $this->hostsMatch($this->payload['id'], $actor)) {
+            return;
+        }
+
+        if (! is_array($obj) || ($obj['type'] ?? null) !== 'Story' || ! is_string($obj['object'] ?? null)) {
+            return;
+        }
+
+        if (! Helpers::validateLocalUrl($obj['object'])) {
+            return;
+        }
+
+        $story = Story::whereActive(true)
+            ->whereLocal(true)
+            ->find(Str::afterLast($obj['object'], '/'));
+
+        if (! $story || ($story->expires_at && $story->expires_at->isPast())) {
+            return;
+        }
+
+        $poll = StoryPollService::stored($story->story);
+        if (! $poll) {
+            return;
+        }
+
+        $choice = isset($obj['choice']) && is_numeric($obj['choice']) ? (int) $obj['choice'] : null;
+        if ($choice === null && is_string($obj['name'] ?? null)) {
+            $found = array_search($obj['name'], $poll['options'], true);
+            $choice = $found === false ? null : (int) $found;
+        }
+        if ($choice === null || ! isset($poll['options'][$choice])) {
+            return;
+        }
+
+        $profile = Helpers::profileFetch($actor);
+        if (! $profile || ! $profile->domain || (int) $profile->id === (int) $story->profile_id) {
+            return;
+        }
+
+        if ($this->isDomainBlocked($story->profile_id, $profile->domain)) {
+            return;
+        }
+
+        if (! FollowerService::follows($profile->id, $story->profile_id)) {
+            return;
+        }
+
+        StoryPollService::vote((int) $story->id, (int) $profile->id, $choice);
+        StoryPollResultsDeliver::dispatch($story, $profile)->onQueue('story');
+    }
+
+    /**
+     * A remote author's server sending the current counts for a poll on one
+     * of its stories, after someone here voted.
+     */
+    public function handleStoryPollResultsActivity(): void
+    {
+        if (! $this->payloadHasKeys(['actor', 'object'])) {
+            return;
+        }
+
+        $actor = $this->payload['actor'];
+        $obj = $this->payload['object'];
+
+        if (! is_string($actor) || ! Helpers::validateUrl($actor)) {
+            return;
+        }
+
+        if (! is_array($obj) || ($obj['type'] ?? null) !== 'Story' || ! is_string($obj['object'] ?? null) || ! is_array($obj['counts'] ?? null)) {
+            return;
+        }
+
+        if (! $this->hostsMatch($obj['object'], $actor)) {
+            return;
+        }
+
+        $story = Story::whereObjectId($obj['object'])->whereLocal(false)->whereActive(true)->first();
+        if (! $story) {
+            return;
+        }
+
+        $profile = Helpers::profileFetch($actor);
+        if (! $profile || (int) $profile->id !== (int) $story->profile_id) {
+            return;
+        }
+
+        foreach ($obj['counts'] as $count) {
+            if (! is_numeric($count)) {
+                return;
+            }
+        }
+
+        if (StoryPollService::applyRemoteCounts($story, $obj['counts'])) {
+            app(StoryIndexService::class)->indexStory($story);
+        }
     }
 
     public function handleStoryReactionActivity(): void
