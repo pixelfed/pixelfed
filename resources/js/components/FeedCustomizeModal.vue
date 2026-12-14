@@ -42,7 +42,7 @@ const DENSITIES: { key: FeedDensity; label: string }[] = [
 ]
 
 const CORNERS: { key: FeedCorners; label: string }[] = [
-  { key: 'none', label: 'None' },
+  { key: 'none', label: 'Sharp' },
   { key: 'light', label: 'Light' },
   { key: 'rounded', label: 'Rounded' },
 ]
