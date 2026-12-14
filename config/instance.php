@@ -72,6 +72,7 @@ return [
         'max_video_seconds' => env('STORIES_MAX_VIDEO_SECONDS', 60),
         'federation' => env('STORIES_FEDERATION', true),
         'replies' => env('STORIES_REPLIES', true),
+        'link_min_followers' => (int) env('STORIES_LINK_MIN_FOLLOWERS', 1000),
     ],
 
     'restricted' => [

@@ -72,6 +72,14 @@ class StoryService
         return (bool) config_cache('instance.stories.replies');
     }
 
+    /**
+     * Followers an account needs before it can add a link sticker.
+     */
+    public static function linkMinFollowers(): int
+    {
+        return max(0, (int) config('instance.stories.link_min_followers', 1000));
+    }
+
     public static function reachedDailyLimit(int $profileId): bool
     {
         return Story::whereProfileId($profileId)

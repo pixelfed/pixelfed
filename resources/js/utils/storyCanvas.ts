@@ -1,3 +1,5 @@
+import type { StoryOverlay } from '@/types/stories'
+
 export const STORY_WIDTH = 1080
 export const STORY_HEIGHT = 1920
 export const MAX_STICKERS = 4
@@ -7,7 +9,7 @@ export const MIN_STICKER_SCALE = 0.4
 export const MAX_STICKER_SCALE = 3
 export const MAX_PHOTO_ZOOM = 4
 
-export type StickerType = 'text' | 'mention' | 'hashtag'
+export type StickerType = 'text' | 'mention' | 'hashtag' | 'url'
 export type StickerFont = 'default' | 'bold' | 'serif' | 'mono'
 export type StickerBackground = 'transparent' | '#FFFFFF' | '#000000'
 
@@ -71,8 +73,42 @@ export interface StickerBox {
   width: number
   height: number
   lineHeight: number
+  padX: number
   padY: number
   radius: number
+  icon: number
+}
+
+export interface FrameEdges {
+  left: boolean
+  right: boolean
+  top: boolean
+  bottom: boolean
+}
+
+export const SNAP_DISTANCE = 18
+export const MAX_LINK_LENGTH = 250
+
+const LINK_ICON_PATH = 'M208 352h-64a96 96 0 010-192h64M304 160h64a96 96 0 010 192h-64M163.29 256h187.42'
+let linkIcon: Path2D | null = null
+let measurer: CanvasRenderingContext2D | null = null
+
+function measuringContext(): CanvasRenderingContext2D | null {
+  measurer ??= document.createElement('canvas').getContext('2d')
+  return measurer
+}
+
+function drawLinkIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+  linkIcon ??= new Path2D(LINK_ICON_PATH)
+  ctx.save()
+  ctx.translate(x, y - size / 2)
+  ctx.scale(size / 512, size / 512)
+  ctx.strokeStyle = color
+  ctx.lineWidth = 40
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.stroke(linkIcon)
+  ctx.restore()
 }
 
 export const STICKER_FONTS: Record<StickerFont, { label: string; weight: number; family: string }> = {
@@ -132,6 +168,49 @@ export function normalizeHashtag(value: string): string | null {
   return HASHTAG_PATTERN.test(name) ? `#${name}` : null
 }
 
+/**
+ * Turns what someone typed into an https link, or explains why it can't be
+ * one. A missing scheme gets https://.
+ */
+export function normalizeLink(value: string): { url: string } | { error: string } {
+  const text = value.trim()
+  if (!text) {
+    return { error: 'Paste a link first.' }
+  }
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`
+  let parsed: URL
+  try {
+    parsed = new URL(withScheme)
+  } catch {
+    return { error: "That doesn't look like a link." }
+  }
+  if (parsed.protocol !== 'https:') {
+    return { error: 'Use a link that starts with https://' }
+  }
+  if (!parsed.hostname.includes('.') || /\s/.test(text)) {
+    return { error: "That doesn't look like a link." }
+  }
+  const url = parsed.toString()
+  if (url.length > MAX_LINK_LENGTH) {
+    return { error: `Keep the link under ${MAX_LINK_LENGTH} characters.` }
+  }
+  return { url }
+}
+
+/**
+ * The short text a link sticker shows: the host, plus the path when it's short.
+ */
+export function linkLabel(url: string): string {
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.replace(/^www\./i, '')
+    const path = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/$/, '')
+    return host.length + path.length <= 26 ? `${host}${path}` : host
+  } catch {
+    return url
+  }
+}
+
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max)
 }
@@ -152,21 +231,83 @@ export function stickerFont(sticker: Pick<Sticker, 'font' | 'fontSize'>): string
 
 export function measureSticker(ctx: CanvasRenderingContext2D, sticker: Sticker): StickerBox {
   ctx.font = stickerFont(sticker)
-  const lines = sticker.content.split('\n')
+  const lines = sticker.type === 'url' ? [linkLabel(sticker.content)] : sticker.content.split('\n')
   const widest = Math.max(...lines.map((line) => ctx.measureText(line).width), sticker.fontSize * 0.5)
   const boxed = sticker.background !== 'transparent'
   const padX = sticker.fontSize * (boxed ? 0.45 : 0.12)
   const padY = sticker.fontSize * (boxed ? 0.28 : 0.08)
   const lineHeight = sticker.fontSize * 1.22
+  const icon = sticker.type === 'url' ? sticker.fontSize * 1.35 : 0
 
   return {
     lines,
-    width: widest + padX * 2,
+    width: widest + icon + padX * 2,
     height: lines.length * lineHeight + padY * 2,
     lineHeight,
+    padX,
     padY,
     radius: sticker.fontSize * 0.36,
+    icon,
   }
+}
+
+/**
+ * Half the width and height of the area a sticker covers, after its scale
+ * and rotation.
+ */
+export function stickerExtent(
+  ctx: CanvasRenderingContext2D,
+  sticker: Sticker,
+): { halfWidth: number; halfHeight: number } {
+  const box = measureSticker(ctx, sticker)
+  const angle = (sticker.rotation * Math.PI) / 180
+  const cos = Math.abs(Math.cos(angle))
+  const sin = Math.abs(Math.sin(angle))
+  const width = box.width * sticker.scale
+  const height = box.height * sticker.scale
+  return {
+    halfWidth: (width * cos + height * sin) / 2,
+    halfHeight: (width * sin + height * cos) / 2,
+  }
+}
+
+function fitAxis(value: number, half: number, size: number): { value: number; low: boolean; high: boolean } {
+  if (half * 2 >= size) {
+    return { value: size / 2, low: false, high: false }
+  }
+  let next = clamp(value, half, size - half)
+  if (next - half <= SNAP_DISTANCE) {
+    next = half
+  } else if (size - half - next <= SNAP_DISTANCE) {
+    next = size - half
+  }
+  return { value: next, low: next === half, high: next === size - half }
+}
+
+/**
+ * Keeps something of the given half size fully inside the story, snapping it
+ * flush to an edge when it comes within SNAP_DISTANCE. Anything bigger than
+ * the story is centered on that axis.
+ */
+export function fitToFrame(
+  x: number,
+  y: number,
+  halfWidth: number,
+  halfHeight: number,
+): { x: number; y: number; edges: FrameEdges } {
+  const across = fitAxis(x, halfWidth, STORY_WIDTH)
+  const down = fitAxis(y, halfHeight, STORY_HEIGHT)
+  return {
+    x: across.value,
+    y: down.value,
+    edges: { left: across.low, right: across.high, top: down.low, bottom: down.high },
+  }
+}
+
+export function fitSticker(ctx: CanvasRenderingContext2D, sticker: Sticker): { sticker: Sticker; edges: FrameEdges } {
+  const extent = stickerExtent(ctx, sticker)
+  const fitted = fitToFrame(sticker.x, sticker.y, extent.halfWidth, extent.halfHeight)
+  return { sticker: { ...sticker, x: fitted.x, y: fitted.y }, edges: fitted.edges }
 }
 
 function roundedRect(
@@ -202,6 +343,11 @@ export function cardLayout(card: Pick<StoryPostCard, 'photoWidth' | 'photoHeight
     photoHeight,
     radius: 36 * card.scale,
   }
+}
+
+export function fitCard(card: StoryPostCard): { x: number; y: number; edges: FrameEdges } {
+  const box = cardLayout(card)
+  return fitToFrame(card.x, card.y, box.width / 2, box.height / 2)
 }
 
 export function hitCard(card: StoryPostCard | null | undefined, x: number, y: number): boolean {
@@ -361,7 +507,7 @@ export function sampleBackdrop(source: CanvasImageSource): [string, string] {
 export function drawScene(
   ctx: CanvasRenderingContext2D,
   scene: StoryScene,
-  options: { scale: number; selectedId?: string | null } = { scale: 1 },
+  options: { scale: number; selectedId?: string | null; guides?: FrameEdges | null } = { scale: 1 },
 ) {
   ctx.setTransform(options.scale, 0, 0, options.scale, 0, 0)
   ctx.clearRect(0, 0, STORY_WIDTH, STORY_HEIGHT)
@@ -410,8 +556,13 @@ export function drawScene(
     ctx.fillStyle = sticker.color
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
+    const textX = box.icon / 2
+    if (box.icon) {
+      const size = sticker.fontSize * 1.05
+      drawLinkIcon(ctx, -box.width / 2 + box.padX, 0, size, sticker.color)
+    }
     box.lines.forEach((line, index) => {
-      ctx.fillText(line, 0, -box.height / 2 + box.padY + box.lineHeight * (index + 0.5))
+      ctx.fillText(line, textX, -box.height / 2 + box.padY + box.lineHeight * (index + 0.5))
     })
     ctx.shadowColor = 'transparent'
 
@@ -436,6 +587,28 @@ export function drawScene(
       ctx.setLineDash([])
     }
 
+    ctx.restore()
+  }
+
+  const guides = options.guides
+  if (guides && (guides.left || guides.right || guides.top || guides.bottom)) {
+    const width = 3 / options.scale
+    ctx.save()
+    ctx.fillStyle = '#4DA3FF'
+    ctx.shadowColor = 'rgba(77, 163, 255, 0.8)'
+    ctx.shadowBlur = 8 / options.scale
+    if (guides.left) {
+      ctx.fillRect(0, 0, width, STORY_HEIGHT)
+    }
+    if (guides.right) {
+      ctx.fillRect(STORY_WIDTH - width, 0, width, STORY_HEIGHT)
+    }
+    if (guides.top) {
+      ctx.fillRect(0, 0, STORY_WIDTH, width)
+    }
+    if (guides.bottom) {
+      ctx.fillRect(0, STORY_HEIGHT - width, STORY_WIDTH, width)
+    }
     ctx.restore()
   }
 }
@@ -469,6 +642,14 @@ function normalizeAngle(value: number): number {
 
 export function overlayFields(sticker: Sticker): Record<string, string | number> {
   const scale = round(clamp(sticker.scale, 0.1, 5), 2)
+  const ctx = measuringContext()
+  const box = ctx ? measureSticker(ctx, sticker) : null
+  const size: Record<string, number> = box
+    ? {
+        width: round(clamp((box.width * sticker.scale) / STORY_WIDTH, 0, 2), 4),
+        height: round(clamp((box.height * sticker.scale) / STORY_HEIGHT, 0, 2), 4),
+      }
+    : {}
 
   return {
     type: sticker.type,
@@ -480,11 +661,68 @@ export function overlayFields(sticker: Sticker): Record<string, string | number>
     scale,
     absoluteScale: scale,
     rotation: normalizeAngle(sticker.rotation),
-    fontSize: Math.round(clamp(sticker.fontSize * sticker.scale, 10, 180)),
+    fontSize: Math.round(clamp(sticker.fontSize, 10, 180)),
     color: sticker.color,
     backgroundColor: sticker.background,
     fontFamily: sticker.font,
+    ...size,
   }
+}
+
+const OVERLAY_FONTS: Record<string, StickerFont> = {
+  default: 'default',
+  bold: 'bold',
+  serif: 'serif',
+  mono: 'mono',
+  rounded: 'default',
+}
+
+function asNumber(value: unknown, fallback: number): number {
+  const number = Number(value)
+  return Number.isFinite(number) ? number : fallback
+}
+
+/**
+ * Where a published sticker sits on the story, in story pixels: its center,
+ * its size after scaling (before rotation) and its rotation. Uses the size the
+ * composer sent, or measures one for stories from older apps.
+ */
+export function overlayBox(overlay: StoryOverlay): {
+  x: number
+  y: number
+  width: number
+  height: number
+  rotation: number
+} {
+  const x = asNumber(overlay.absoluteX, asNumber(overlay.x, 0.5) * STORY_WIDTH)
+  const y = asNumber(overlay.absoluteY, asNumber(overlay.y, 0.5) * STORY_HEIGHT)
+  const rotation = asNumber(overlay.rotation, 0)
+  const width = asNumber(overlay.width, 0)
+  const height = asNumber(overlay.height, 0)
+  if (width > 0 && height > 0) {
+    return { x, y, width: width * STORY_WIDTH, height: height * STORY_HEIGHT, rotation }
+  }
+  const scale = asNumber(overlay.absoluteScale ?? overlay.scale, 1)
+  const type = (['text', 'mention', 'hashtag', 'url'] as const).find((value) => value === overlay.type) ?? 'text'
+  const sticker: Sticker = {
+    id: 'measure',
+    type,
+    content: overlay.content ?? '',
+    x,
+    y,
+    scale,
+    rotation,
+    fontSize: asNumber(overlay.fontSize, type === 'text' ? 84 : 64),
+    color: '#FFFFFF',
+    background:
+      type === 'text' && (!overlay.backgroundColor || overlay.backgroundColor === 'transparent')
+        ? 'transparent'
+        : '#FFFFFF',
+    font: OVERLAY_FONTS[overlay.fontFamily ?? ''] ?? 'bold',
+  }
+  const ctx = measuringContext()
+  const box = ctx ? measureSticker(ctx, sticker) : { width: sticker.fontSize * 4, height: sticker.fontSize * 1.8 }
+  return { x, y, width: box.width * scale, height: box.height * scale, rotation }
 }
 
 export async function loadStoryPhoto(file: File): Promise<StoryPhoto> {

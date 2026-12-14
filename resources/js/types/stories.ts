@@ -14,6 +14,10 @@ export interface StoryOverlay {
   rotation?: number
   fontSize?: number
   color?: string
+  backgroundColor?: string
+  fontFamily?: string
+  width?: number
+  height?: number
 }
 
 export interface StoryItem {

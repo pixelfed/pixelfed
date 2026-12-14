@@ -432,11 +432,13 @@ class StoryApiV1Controller extends Controller
             'overlays.*.content' => 'string|min:1|max:250',
             'overlays.*.fontSize' => 'numeric|min:10|max:180',
             'overlays.*.fontFamily' => 'string|in:default,serif,mono,rounded,bold',
+            'overlays.*.height' => 'nullable|numeric|min:0|max:2',
             'overlays.*.rotation' => 'numeric|min:-360|max:360',
             'overlays.*.scale' => 'numeric|min:0.1|max:5',
             'overlays.*.x' => 'numeric',
             'overlays.*.y' => 'numeric',
             'overlays.*.type' => 'string|in:text,mention,url,hashtag',
+            'overlays.*.width' => 'nullable|numeric|min:0|max:2',
             'post_id' => 'sometimes|nullable|integer|min:1',
             'group_post_id' => 'sometimes|nullable|integer|min:1',
             'post_x' => 'required_with:post_id,group_post_id|numeric|min:0|max:1',
@@ -478,11 +480,15 @@ class StoryApiV1Controller extends Controller
                 'absoluteScale',
                 'absoluteX',
                 'absoluteY',
+                'backgroundColor',
                 'color',
                 'content',
+                'fontFamily',
                 'fontSize',
+                'height',
                 'rotation',
                 'scale',
+                'width',
                 'x',
                 'y',
                 'type',
@@ -547,6 +553,13 @@ class StoryApiV1Controller extends Controller
                                 if (! in_array($parsedUrl['scheme'] ?? '', ['https'])) {
                                     throw ValidationException::withMessages([
                                         "overlays.{$index}.content" => 'Only HTTPS URLs are allowed.',
+                                    ]);
+                                }
+
+                                $linkFollowers = StoryService::linkMinFollowers();
+                                if ((int) $user->profile->followers_count < $linkFollowers) {
+                                    throw ValidationException::withMessages([
+                                        "overlays.{$index}.content" => 'Link stickers unlock at '.number_format($linkFollowers).' followers.',
                                     ]);
                                 }
                                 break;

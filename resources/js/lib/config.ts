@@ -9,6 +9,7 @@ export const appConfig = {
   welcome: el?.dataset.welcome === '1',
   remoteKits: el?.dataset.remoteKits === '1',
   build: el?.dataset.build || '',
+  storyLinkFollowers: Number(el?.dataset.storyLinkFollowers ?? 1000) || 0,
 }
 
 export function pageTitle(title?: string | null): string {

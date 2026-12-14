@@ -75,6 +75,7 @@
         data-welcome="{{ auth()->check() && \App\Services\StarterKitPickService::shouldWelcome(auth()->user()) ? '1' : '0' }}"
         data-remote-kits="{{ \App\Services\RemoteStarterKitService::enabled() ? '1' : '0' }}"
         data-build="{{ \App\Services\WebUiBuildService::current() }}"
+        data-story-link-followers="{{ \App\Services\StoryService::linkMinFollowers() }}"
     ></div>
 </body>
 </html>

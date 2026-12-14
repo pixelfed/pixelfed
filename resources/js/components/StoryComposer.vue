@@ -7,6 +7,7 @@ import { useDropOwner } from '@/composables/useFileDrop'
 import { useModalStack } from '@/composables/useModalStack'
 import { fetchGroupStoryShare, fetchStoryShare } from '@/api/stories'
 import { usePasteAnywhere } from '@/composables/usePasteAnywhere'
+import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import {
   STORY_PHOTO_TYPES,
@@ -24,12 +25,16 @@ import {
   cardBox,
   clamp,
   drawScene,
+  fitCard,
+  fitSticker,
   hitCard,
   hitSticker,
+  linkLabel,
   loadShareImage,
   loadStickerFonts,
   loadStoryPhoto,
   MAX_CARD_SCALE,
+  MAX_LINK_LENGTH,
   MAX_PHOTO_ZOOM,
   MAX_STICKER_SCALE,
   MAX_STICKERS,
@@ -38,6 +43,7 @@ import {
   MIN_STICKER_SCALE,
   minPhotoZoom,
   normalizeHashtag,
+  normalizeLink,
   PHOTO_BACKGROUNDS,
   renderStory,
   sampleBackdrop,
@@ -47,6 +53,7 @@ import {
   STORY_HEIGHT,
   STORY_WIDTH,
   textError,
+  type FrameEdges,
   type Sticker,
   type StickerFont,
   type StickerType,
@@ -54,7 +61,7 @@ import {
   type StoryScene,
 } from '@/utils/storyCanvas'
 
-type Panel = 'text' | 'mention' | 'hashtag' | 'discard'
+type Panel = 'text' | 'mention' | 'hashtag' | 'link' | 'discard'
 
 interface Point {
   x: number
@@ -79,11 +86,13 @@ interface Pinch {
 
 const ACCEPTED = STORY_PHOTO_TYPES
 const DEFAULT_MAX_KB = 15000
+const TOOL_COLUMN = 52
 
 const composer = useStoryComposerState()
 const publish = usePublishStory()
 const { config } = useSiteConfig()
 const stack = useModalStack()
+const session = useSession()
 
 const root = ref<HTMLElement | null>(null)
 const area = ref<HTMLElement | null>(null)
@@ -92,6 +101,8 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const textField = ref<HTMLTextAreaElement | null>(null)
 const tagField = ref<HTMLInputElement | null>(null)
 const mentionField = ref<HTMLInputElement | null>(null)
+const linkField = ref<HTMLInputElement | null>(null)
+const lockedButton = ref<HTMLButtonElement | null>(null)
 const discardButton = ref<HTMLButtonElement | null>(null)
 
 const size = reactive({ width: 0, height: 0 })
@@ -116,6 +127,7 @@ const panel = ref<Panel | null>(null)
 const editingId = ref<string | null>(null)
 const draftText = ref('')
 const draftTag = ref('')
+const draftLink = ref('')
 const mentionInput = ref('')
 const mentionTerm = ref('')
 const fieldError = ref('')
@@ -123,6 +135,7 @@ const notice = ref('')
 const opening = ref(false)
 const preparing = ref(false)
 const dragOver = ref(false)
+const guides = ref<FrameEdges | null>(null)
 
 const mentions = useStoryMentions(mentionTerm)
 
@@ -142,6 +155,9 @@ const busy = computed(() => preparing.value || publish.isPending.value)
 const minZoom = computed(() => (source.value ? minPhotoZoom(source.value) : 1))
 const maxBytes = computed(() => (Number(config.value?.uploader?.max_photo_size) || DEFAULT_MAX_KB) * 1024)
 const results = computed<Account[]>(() => (mentionTerm.value ? (mentions.data.value ?? []) : []))
+const followers = computed(() => session.user.value?.followers_count ?? 0)
+const linkUnlocked = computed(() => followers.value >= appConfig.storyLinkFollowers)
+const linkThreshold = computed(() => appConfig.storyLinkFollowers.toLocaleString())
 
 const card = computed<StoryPostCard | null>(() =>
   shareInfo.value && shareImages.value
@@ -177,8 +193,14 @@ const scene = computed<StoryScene>(() => ({
   backdrop: backdrop.value,
 }))
 
+function stickerLabel(sticker: Sticker): string {
+  return sticker.type === 'url' ? linkLabel(sticker.content) : sticker.content.replace(/\s+/g, ' ')
+}
+
 const stageLabel = computed(() => {
-  const parts = stickers.value.map((sticker) => sticker.content.replace(/\s+/g, ' '))
+  const parts = stickers.value.map((sticker) =>
+    sticker.type === 'url' ? `a link to ${stickerLabel(sticker)}` : stickerLabel(sticker),
+  )
   if (card.value) {
     parts.unshift(
       card.value.group ? `a post by ${card.value.username} in ${card.value.group}` : `a post by ${card.value.username}`,
@@ -250,7 +272,11 @@ function draw() {
   }
   const ctx = el.getContext('2d')
   if (ctx) {
-    drawScene(ctx, scene.value, { scale: width / STORY_WIDTH, selectedId: panel.value ? null : selectedId.value })
+    drawScene(ctx, scene.value, {
+      scale: width / STORY_WIDTH,
+      selectedId: panel.value ? null : selectedId.value,
+      guides: guides.value,
+    })
   }
 }
 
@@ -260,7 +286,7 @@ function measure() {
     return
   }
   const rect = el.getBoundingClientRect()
-  const height = Math.max(0, Math.min(rect.height, ((rect.width - 24) * 16) / 9))
+  const height = Math.max(0, Math.min(rect.height, ((rect.width - 24 - TOOL_COLUMN) * 16) / 9))
   size.height = Math.floor(height)
   size.width = Math.floor((height * 9) / 16)
 }
@@ -325,9 +351,37 @@ function resetPhoto() {
   photo.zoom = 1
 }
 
+function fitted(sticker: Sticker): Sticker {
+  return measureCtx ? fitSticker(measureCtx, sticker).sticker : sticker
+}
+
 function update(patch: Partial<Sticker>) {
   const id = selectedId.value
-  stickers.value = stickers.value.map((sticker) => (sticker.id === id ? { ...sticker, ...patch } : sticker))
+  stickers.value = stickers.value.map((sticker) => (sticker.id === id ? fitted({ ...sticker, ...patch }) : sticker))
+}
+
+function moveSticker(id: string, x: number, y: number) {
+  const current = stickers.value.find((sticker) => sticker.id === id)
+  if (!current || !measureCtx) {
+    return
+  }
+  const result = fitSticker(measureCtx, { ...current, x, y })
+  stickers.value = stickers.value.map((sticker) => (sticker.id === id ? result.sticker : sticker))
+  guides.value = result.edges
+}
+
+function moveCard(x: number, y: number, showGuides = false) {
+  if (!card.value) {
+    cardPos.x = x
+    cardPos.y = y
+    return
+  }
+  const result = fitCard({ ...card.value, x, y })
+  cardPos.x = result.x
+  cardPos.y = result.y
+  if (showGuides) {
+    guides.value = result.edges
+  }
 }
 
 function bringToFront(id: string) {
@@ -347,12 +401,12 @@ function addSticker(type: StickerType, content: string) {
     y: STORY_HEIGHT * 0.38 + stickers.value.length * 190,
     scale: 1,
     rotation: 0,
-    fontSize: type === 'text' ? 84 : 64,
-    color: type === 'text' ? '#FFFFFF' : '#0A84FF',
+    fontSize: type === 'text' ? 84 : type === 'url' ? 56 : 64,
+    color: type === 'text' ? '#FFFFFF' : type === 'url' ? '#000000' : '#0A84FF',
     background: type === 'text' ? 'transparent' : '#FFFFFF',
     font: type === 'text' ? 'default' : 'bold',
   }
-  stickers.value = [...stickers.value, sticker]
+  stickers.value = [...stickers.value, fitted(sticker)]
   selectedId.value = sticker.id
 }
 
@@ -391,6 +445,8 @@ async function openPanel(name: Panel) {
     tagField.value?.focus()
   } else if (name === 'mention') {
     mentionField.value?.focus()
+  } else if (name === 'link') {
+    ;(linkUnlocked.value ? linkField.value : lockedButton.value)?.focus()
   } else if (name === 'discard') {
     discardButton.value?.focus()
   }
@@ -402,6 +458,7 @@ function closePanel() {
   editingId.value = null
   draftText.value = ''
   draftTag.value = ''
+  draftLink.value = ''
   mentionInput.value = ''
   mentionTerm.value = ''
   fieldError.value = ''
@@ -423,7 +480,7 @@ function saveText() {
   const content = draftText.value.trim()
   if (editingId.value) {
     const id = editingId.value
-    stickers.value = stickers.value.map((sticker) => (sticker.id === id ? { ...sticker, content } : sticker))
+    stickers.value = stickers.value.map((sticker) => (sticker.id === id ? fitted({ ...sticker, content }) : sticker))
     selectedId.value = id
   } else {
     addSticker('text', content)
@@ -438,6 +495,20 @@ function saveHashtag() {
     return
   }
   addSticker('hashtag', tag)
+  closePanel()
+}
+
+function saveLink() {
+  if (!linkUnlocked.value) {
+    closePanel()
+    return
+  }
+  const result = normalizeLink(draftLink.value)
+  if ('error' in result) {
+    fieldError.value = result.error
+    return
+  }
+  addSticker('url', result.url)
   closePanel()
 }
 
@@ -539,16 +610,15 @@ function onPointerMove(event: PointerEvent) {
   if (!drag) {
     return
   }
-  const x = clamp(drag.origin.x + point.x - drag.start.x, 0, STORY_WIDTH)
-  const y = clamp(drag.origin.y + point.y - drag.start.y, 0, STORY_HEIGHT)
-  if (drag.target === 'sticker') {
-    update({ x, y })
+  const x = drag.origin.x + point.x - drag.start.x
+  const y = drag.origin.y + point.y - drag.start.y
+  if (drag.target === 'sticker' && drag.id) {
+    moveSticker(drag.id, x, y)
   } else if (drag.target === 'card') {
-    cardPos.x = x
-    cardPos.y = y
+    moveCard(x, y, true)
   } else {
-    photo.x = x
-    photo.y = y
+    photo.x = clamp(x, 0, STORY_WIDTH)
+    photo.y = clamp(y, 0, STORY_HEIGHT)
   }
 }
 
@@ -559,6 +629,7 @@ function onPointerUp(event: PointerEvent) {
   }
   if (pointers.size === 0) {
     drag = null
+    guides.value = null
   }
 }
 
@@ -591,13 +662,9 @@ function onStageKeydown(event: KeyboardEvent) {
   if (move) {
     event.preventDefault()
     if (sticker) {
-      update({
-        x: clamp(sticker.x + move.x, 0, STORY_WIDTH),
-        y: clamp(sticker.y + move.y, 0, STORY_HEIGHT),
-      })
+      update({ x: sticker.x + move.x, y: sticker.y + move.y })
     } else if (card.value && !source.value) {
-      cardPos.x = clamp(cardPos.x + move.x, 0, STORY_WIDTH)
-      cardPos.y = clamp(cardPos.y + move.y, 0, STORY_HEIGHT)
+      moveCard(cardPos.x + move.x, cardPos.y + move.y)
     } else {
       photo.x = clamp(photo.x + move.x, 0, STORY_WIDTH)
       photo.y = clamp(photo.y + move.y, 0, STORY_HEIGHT)
@@ -671,7 +738,12 @@ watch(mentionInput, (value) => {
   }, 250)
 })
 
-watch([scene, selectedId, panel, () => size.width, () => size.height], schedule, { deep: true })
+watch([scene, selectedId, panel, guides, () => size.width, () => size.height], schedule, { deep: true })
+
+watch(
+  () => cardPos.scale,
+  () => moveCard(cardPos.x, cardPos.y),
+)
 
 onMounted(() => {
   restore = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -701,7 +773,7 @@ onBeforeUnmount(() => {
 
 const iconButton = 'flex size-touch shrink-0 items-center justify-center rounded-full text-white hover:bg-white/15'
 const toolButton =
-  'flex size-11 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm hover:bg-black/65 disabled:opacity-40'
+  'flex size-11 items-center justify-center rounded-full bg-white/12 text-white hover:bg-white/20 disabled:opacity-40'
 const chip =
   'inline-flex h-9 items-center justify-center rounded-full bg-white/12 px-4 text-small font-semibold text-white hover:bg-white/20'
 const panelBar = 'flex items-center justify-between gap-2 p-2'
@@ -736,7 +808,7 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
         </button>
       </header>
 
-      <div ref="area" class="relative flex min-h-0 flex-1 items-center justify-center px-3">
+      <div ref="area" class="relative flex min-h-0 flex-1 items-center justify-center gap-2 px-3">
         <div
           class="relative overflow-hidden rounded-xl bg-[#1c1c1e]"
           :style="{ width: `${size.width}px`, height: `${size.height}px` }"
@@ -806,55 +878,6 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
               @click="pickFile"
             >
               {{ opening ? 'Opening' : 'Choose a photo' }}
-            </button>
-          </div>
-
-          <div
-            v-if="ready && !panel"
-            role="toolbar"
-            aria-label="Add to your story"
-            aria-orientation="vertical"
-            class="absolute top-3 right-3 flex flex-col gap-2"
-          >
-            <button
-              type="button"
-              :class="toolButton"
-              :disabled="full"
-              aria-label="Add text"
-              :title="full ? `Up to ${MAX_STICKERS} stickers` : 'Add text'"
-              @click="openText()"
-            >
-              <span aria-hidden="true" class="text-[17px] font-bold">Aa</span>
-            </button>
-            <button
-              type="button"
-              :class="toolButton"
-              :disabled="full"
-              aria-label="Mention someone"
-              :title="full ? `Up to ${MAX_STICKERS} stickers` : 'Mention someone'"
-              @click="openPanel('mention')"
-            >
-              <span aria-hidden="true" class="text-[19px] font-bold">@</span>
-            </button>
-            <button
-              type="button"
-              :class="toolButton"
-              :disabled="full"
-              aria-label="Add a hashtag"
-              :title="full ? `Up to ${MAX_STICKERS} stickers` : 'Add a hashtag'"
-              @click="openPanel('hashtag')"
-            >
-              <span aria-hidden="true" class="text-[19px] font-bold">#</span>
-            </button>
-            <button
-              v-if="!card"
-              type="button"
-              :class="toolButton"
-              aria-label="Replace photo"
-              title="Replace photo"
-              @click="pickFile"
-            >
-              <AppIcon name="image-outline" :size="21" />
             </button>
           </div>
 
@@ -929,6 +952,71 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
             </div>
           </form>
 
+          <form
+            v-if="panel === 'link'"
+            aria-label="Story link"
+            novalidate
+            class="absolute inset-0 z-10 flex flex-col bg-black/80 backdrop-blur-sm"
+            data-story-link-panel
+            @submit.prevent="saveLink"
+          >
+            <div :class="panelBar">
+              <button type="button" :class="panelButton" @click="closePanel">Cancel</button>
+              <span class="text-[15px] font-semibold">Add a link</span>
+              <button v-if="linkUnlocked" type="submit" :class="panelButton">Done</button>
+              <span v-else class="w-[72px]" aria-hidden="true" />
+            </div>
+            <div v-if="linkUnlocked" class="flex flex-1 flex-col items-center justify-center gap-3 px-5">
+              <label class="flex h-14 w-full items-center gap-2 rounded-full bg-white px-5 text-black">
+                <AppIcon name="link-outline" :size="22" />
+                <span class="sr-only">Link</span>
+                <input
+                  ref="linkField"
+                  v-model="draftLink"
+                  type="url"
+                  inputmode="url"
+                  :maxlength="MAX_LINK_LENGTH"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="https://"
+                  :aria-invalid="fieldError ? 'true' : undefined"
+                  aria-describedby="story-link-help"
+                  class="h-full min-w-0 flex-1 bg-transparent text-[17px] font-semibold outline-none placeholder:text-black/35"
+                  @input="fieldError = ''"
+                />
+              </label>
+              <p
+                id="story-link-help"
+                class="text-center text-caption"
+                :class="fieldError ? 'text-[#ff8a80]' : 'text-white/60'"
+              >
+                {{ fieldError || 'People tap the sticker to open the link. Only https:// links.' }}
+              </p>
+            </div>
+            <div
+              v-else
+              class="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
+              data-story-link-locked
+            >
+              <span class="flex size-14 items-center justify-center rounded-full bg-white/10">
+                <AppIcon name="lock-closed-outline" :size="26" />
+              </span>
+              <p class="text-[17px] font-semibold">Links unlock at {{ linkThreshold }} followers</p>
+              <p class="max-w-[260px] text-small text-white/70">
+                You have {{ followers.toLocaleString() }}. Until then you can add text, mentions and hashtags.
+              </p>
+              <button
+                ref="lockedButton"
+                type="button"
+                class="mt-2 inline-flex h-11 items-center rounded-full bg-white px-6 text-[15px] font-semibold text-black"
+                @click="closePanel"
+              >
+                OK
+              </button>
+            </div>
+          </form>
+
           <div
             v-if="panel === 'mention'"
             role="group"
@@ -980,6 +1068,80 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
               Search did not load. Try again.
             </p>
             <p v-else-if="mentionTerm" class="px-5 pt-4 text-small text-white/60">No followers match that name.</p>
+          </div>
+        </div>
+        <div class="w-11 shrink-0" :style="{ height: `${size.height}px` }" data-story-tools>
+          <div
+            v-if="ready && !panel"
+            role="toolbar"
+            aria-label="Add to your story"
+            aria-orientation="vertical"
+            class="flex flex-col gap-2"
+          >
+            <button
+              type="button"
+              :class="toolButton"
+              :disabled="full"
+              aria-label="Add text"
+              :title="full ? `Up to ${MAX_STICKERS} stickers` : 'Add text'"
+              @click="openText()"
+            >
+              <span aria-hidden="true" class="text-[17px] font-bold">Aa</span>
+            </button>
+            <button
+              type="button"
+              :class="toolButton"
+              :disabled="full"
+              aria-label="Mention someone"
+              :title="full ? `Up to ${MAX_STICKERS} stickers` : 'Mention someone'"
+              @click="openPanel('mention')"
+            >
+              <span aria-hidden="true" class="text-[19px] font-bold">@</span>
+            </button>
+            <button
+              type="button"
+              :class="toolButton"
+              :disabled="full"
+              aria-label="Add a hashtag"
+              :title="full ? `Up to ${MAX_STICKERS} stickers` : 'Add a hashtag'"
+              @click="openPanel('hashtag')"
+            >
+              <span aria-hidden="true" class="text-[19px] font-bold">#</span>
+            </button>
+            <button
+              type="button"
+              :class="[toolButton, 'relative']"
+              :disabled="full"
+              :aria-label="linkUnlocked ? 'Add a link' : `Add a link, unlocks at ${linkThreshold} followers`"
+              :title="
+                full
+                  ? `Up to ${MAX_STICKERS} stickers`
+                  : linkUnlocked
+                    ? 'Add a link'
+                    : `Links unlock at ${linkThreshold} followers`
+              "
+              data-story-link-tool
+              @click="openPanel('link')"
+            >
+              <AppIcon name="link-outline" :size="22" />
+              <span
+                v-if="!linkUnlocked"
+                aria-hidden="true"
+                class="absolute -right-0.5 -bottom-0.5 flex size-[18px] items-center justify-center rounded-full bg-white text-black"
+              >
+                <AppIcon name="lock-closed-outline" :size="11" />
+              </span>
+            </button>
+            <button
+              v-if="!card"
+              type="button"
+              :class="toolButton"
+              aria-label="Replace photo"
+              title="Replace photo"
+              @click="pickFile"
+            >
+              <AppIcon name="image-outline" :size="21" />
+            </button>
           </div>
         </div>
       </div>
@@ -1093,7 +1255,7 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
               :class="[chip, 'max-w-[160px]']"
               @click="selectedId = sticker.id"
             >
-              <span class="truncate">{{ sticker.content.replace(/\s+/g, ' ') }}</span>
+              <span class="truncate">{{ stickerLabel(sticker) }}</span>
             </button>
           </div>
           <p class="text-center text-caption text-white/60">
@@ -1139,7 +1301,7 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
               :class="[chip, 'max-w-[160px]']"
               @click="selectedId = sticker.id"
             >
-              <span class="truncate">{{ sticker.content.replace(/\s+/g, ' ') }}</span>
+              <span class="truncate">{{ stickerLabel(sticker) }}</span>
             </button>
           </div>
           <p class="text-center text-caption text-white/60">
