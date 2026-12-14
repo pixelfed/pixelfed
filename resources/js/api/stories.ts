@@ -3,6 +3,8 @@ import type { Account } from '@/types/pixelfed'
 import type {
   StoryCarouselResponse,
   StoryNode,
+  StoryPoll,
+  StoryPollVotersPage,
   StoryReplyResult,
   StoryShareCard,
   StoryViewersPage,
@@ -53,4 +55,19 @@ export function fetchGroupStoryShare(postId: string): Promise<StoryShareCard> {
 
 export function fetchSharedStory(shareId: string): Promise<StoryNode> {
   return getJson<StoryNode>(`/api/v1.2/stories/shared/${encodeURIComponent(shareId)}`)
+}
+
+export function voteStoryPoll(id: string, choice: number): Promise<StoryPoll> {
+  return postJson<StoryPoll>(`/api/v1.2/stories/${encodeURIComponent(id)}/poll/vote`, { choice })
+}
+
+export function fetchStoryPollVoters(id: string, cursor: string | null): Promise<StoryPollVotersPage> {
+  const params = new URLSearchParams()
+  if (cursor) {
+    params.set('cursor', cursor)
+  }
+  const query = params.toString()
+  return getJson<StoryPollVotersPage>(
+    `/api/v1.2/stories/${encodeURIComponent(id)}/poll/voters${query ? `?${query}` : ''}`,
+  )
 }

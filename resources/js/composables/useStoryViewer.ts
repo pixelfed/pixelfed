@@ -1,7 +1,14 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
-import { deleteStory, fetchStoryViewers, markStorySeen, replyToStory } from '@/api/stories'
+import {
+  deleteStory,
+  fetchStoryPollVoters,
+  fetchStoryViewers,
+  markStorySeen,
+  replyToStory,
+  voteStoryPoll,
+} from '@/api/stories'
 import { useStories } from '@/composables/useStories'
 import { transition } from '@/lib/viewTransition'
 import type { StoryCarouselResponse, StoryNode } from '@/types/stories'
@@ -116,6 +123,25 @@ export function useStoryViewer() {
     },
   })
 
+  const vote = useMutation({
+    mutationFn: ({ id, choice }: { id: string; choice: number }) => voteStoryPoll(id, choice),
+    onSuccess: (poll, { id }) => {
+      queryClient.setQueryData<StoryCarouselResponse>(keys.stories(), (old) => {
+        if (!old) {
+          return old
+        }
+        return {
+          ...old,
+          nodes: old.nodes.map((entry) =>
+            entry.stories.some((story) => story.id === id)
+              ? { ...entry, stories: entry.stories.map((story) => (story.id === id ? { ...story, poll } : story)) }
+              : entry,
+          ),
+        }
+      })
+    },
+  })
+
   const reply = useMutation({
     mutationFn: ({ id, text, mediaId }: { id: string; text: string; mediaId?: string }) =>
       replyToStory(id, text, mediaId),
@@ -164,6 +190,7 @@ export function useStoryViewer() {
     markSeen: (id: string) => seen.mutate(id),
     reply,
     remove,
+    vote,
   }
 }
 
@@ -175,5 +202,16 @@ export function useStoryViewers(id: MaybeRefOrGetter<string | null>, enabled: Ma
     getNextPageParam: (lastPage) => lastPage.meta?.next_cursor ?? null,
     enabled: computed(() => !!toValue(id) && toValue(enabled)),
     staleTime: 30_000,
+  })
+}
+
+export function useStoryPollVoters(id: MaybeRefOrGetter<string | null>, enabled: MaybeRefOrGetter<boolean>) {
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.storyPollVoters(toValue(id) ?? '')),
+    queryFn: ({ pageParam }) => fetchStoryPollVoters(toValue(id) ?? '', pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.meta?.next_cursor ?? null,
+    enabled: computed(() => !!toValue(id) && toValue(enabled)),
+    staleTime: 15_000,
   })
 }

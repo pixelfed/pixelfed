@@ -12,6 +12,7 @@ export const keys = {
   status: (id: string) => [...keys.statuses(), id] as const,
   stories: () => [...keys.all, 'stories'] as const,
   storyViewers: (id: string) => [...keys.all, 'story-viewers', id] as const,
+  storyPollVoters: (id: string) => [...keys.all, 'story-poll-voters', id] as const,
   storyMentions: (query: string) => [...keys.all, 'story-mentions', query] as const,
   suggestions: () => [...keys.all, 'suggestions'] as const,
   accountLookup: (acct: string) => [...keys.accounts(), 'lookup', acct] as const,

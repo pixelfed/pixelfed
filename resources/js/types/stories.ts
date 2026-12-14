@@ -20,6 +20,34 @@ export interface StoryOverlay {
   height?: number
 }
 
+export interface StoryPollOption {
+  title: string
+  votes_count: number | null
+}
+
+export interface StoryPoll {
+  question: string
+  options: StoryPollOption[]
+  votes_count: number | null
+  voted: number | null
+  box: { x: number; y: number; w: number; h: number; rotation: number } | null
+}
+
+export interface StoryPollVoter {
+  id: string
+  choice: number
+  voted_at: string | null
+  account: Account
+}
+
+export interface StoryPollVotersPage {
+  data: StoryPollVoter[]
+  meta?: {
+    next_cursor?: string | null
+    counts?: number[]
+  }
+}
+
 export interface StoryItem {
   id: string
   type: 'photo' | 'video'
@@ -28,6 +56,7 @@ export interface StoryItem {
   viewed: boolean
   can_reply?: boolean
   post?: StoryPostRef | null
+  poll?: StoryPoll | null
   created_at: string
   overlays?: StoryOverlay[]
   view_count?: number

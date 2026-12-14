@@ -48,13 +48,38 @@ export interface StoryPostCard {
   scale: number
 }
 
+export interface StoryPollDraft {
+  question: string
+  options: string[]
+  x: number
+  y: number
+  scale: number
+  rotation: number
+}
+
 export interface StoryScene {
   photo: StoryPhoto | null
   background: string
   stickers: Sticker[]
   card?: StoryPostCard | null
   backdrop?: [string, string] | null
+  poll?: StoryPollDraft | null
 }
+
+export const MAX_POLL_QUESTION = 60
+export const MAX_POLL_OPTION = 30
+export const MIN_POLL_OPTIONS = 2
+export const MAX_POLL_OPTIONS = 4
+export const MIN_POLL_SCALE = 0.6
+export const MAX_POLL_SCALE = 1.4
+
+const POLL_WIDTH = 760
+const POLL_PAD = 40
+const POLL_QUESTION = 52
+const POLL_QUESTION_LINE = 62
+const POLL_ROW = 104
+const POLL_GAP = 20
+const POLL_OPTION = 42
 
 export const CARD_WIDTH = 720
 export const MIN_CARD_SCALE = 0.55
@@ -381,6 +406,179 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, room: number): str
   return `${cut.trimEnd()}…`
 }
 
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, room: number, limit: number): string[] {
+  const words = text.trim().split(/\s+/)
+  const lines: string[] = []
+  let line = ''
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word
+    if (!line || ctx.measureText(next).width <= room) {
+      line = next
+    } else {
+      lines.push(line)
+      line = word
+    }
+  }
+  if (line) {
+    lines.push(line)
+  }
+  if (lines.length > limit) {
+    const kept = lines.slice(0, limit)
+    kept[limit - 1] = fitText(ctx, `${kept[limit - 1]} ${lines.slice(limit).join(' ')}`, room)
+    return kept
+  }
+  return lines.map((value) => fitText(ctx, value, room))
+}
+
+/**
+ * The poll card's layout before scaling, with the card's top left at 0, 0.
+ */
+export function pollLayout(ctx: CanvasRenderingContext2D, poll: Pick<StoryPollDraft, 'question' | 'options'>) {
+  ctx.font = `800 ${POLL_QUESTION}px ${STICKER_FONTS.bold.family}`
+  const lines = wrapLines(ctx, poll.question || 'Ask a question', POLL_WIDTH - POLL_PAD * 2, 2)
+  const top = POLL_PAD + lines.length * POLL_QUESTION_LINE + 24
+  const rows = poll.options.map((_, index) => ({ top: top + index * (POLL_ROW + POLL_GAP), height: POLL_ROW }))
+  const height = top + poll.options.length * POLL_ROW + Math.max(0, poll.options.length - 1) * POLL_GAP + POLL_PAD
+  return { width: POLL_WIDTH, height, lines, rows }
+}
+
+export function pollExtent(
+  ctx: CanvasRenderingContext2D,
+  poll: StoryPollDraft,
+): { halfWidth: number; halfHeight: number } {
+  const layout = pollLayout(ctx, poll)
+  const angle = (poll.rotation * Math.PI) / 180
+  const cos = Math.abs(Math.cos(angle))
+  const sin = Math.abs(Math.sin(angle))
+  const width = layout.width * poll.scale
+  const height = layout.height * poll.scale
+  return { halfWidth: (width * cos + height * sin) / 2, halfHeight: (width * sin + height * cos) / 2 }
+}
+
+export function fitPoll(
+  ctx: CanvasRenderingContext2D,
+  poll: StoryPollDraft,
+): { poll: StoryPollDraft; edges: FrameEdges } {
+  const extent = pollExtent(ctx, poll)
+  const fitted = fitToFrame(poll.x, poll.y, extent.halfWidth, extent.halfHeight)
+  return { poll: { ...poll, x: fitted.x, y: fitted.y }, edges: fitted.edges }
+}
+
+export function hitPoll(
+  ctx: CanvasRenderingContext2D,
+  poll: StoryPollDraft | null | undefined,
+  x: number,
+  y: number,
+): boolean {
+  if (!poll) {
+    return false
+  }
+  const layout = pollLayout(ctx, poll)
+  const angle = (-poll.rotation * Math.PI) / 180
+  const dx = x - poll.x
+  const dy = y - poll.y
+  const localX = (dx * Math.cos(angle) - dy * Math.sin(angle)) / poll.scale
+  const localY = (dx * Math.sin(angle) + dy * Math.cos(angle)) / poll.scale
+  return Math.abs(localX) <= layout.width / 2 + 20 && Math.abs(localY) <= layout.height / 2 + 20
+}
+
+/**
+ * The poll fields sent when publishing: the question, the options and the
+ * card's center and unrotated size as fractions of the story.
+ */
+export function pollFields(poll: StoryPollDraft): Record<string, string | number | string[]> {
+  const ctx = measuringContext()
+  const layout = ctx ? pollLayout(ctx, poll) : { width: POLL_WIDTH, height: 520 }
+  return {
+    question: poll.question.trim(),
+    options: poll.options.map((option) => option.trim()),
+    x: round(clamp(poll.x / STORY_WIDTH, 0, 1), 4),
+    y: round(clamp(poll.y / STORY_HEIGHT, 0, 1), 4),
+    w: round(clamp((layout.width * poll.scale) / STORY_WIDTH, 0.05, 1), 4),
+    h: round(clamp((layout.height * poll.scale) / STORY_HEIGHT, 0.02, 1), 4),
+    rotation: normalizeAngle(poll.rotation),
+  }
+}
+
+/**
+ * What's wrong with a poll before it can be added, or null when it's fine.
+ */
+export function pollError(question: string, options: string[]): string | null {
+  const ask = question.trim()
+  const answers = options.map((option) => option.trim())
+  if (!ask) {
+    return 'Ask a question first.'
+  }
+  if (answers.filter(Boolean).length < MIN_POLL_OPTIONS) {
+    return `Add at least ${MIN_POLL_OPTIONS} options.`
+  }
+  if (answers.some((option) => !option)) {
+    return 'Fill in or remove the empty option.'
+  }
+  if (new Set(answers.map((option) => option.toLowerCase())).size !== answers.length) {
+    return 'Each option needs to be different.'
+  }
+  if (![ask, ...answers].every((value) => TEXT_PATTERN.test(value))) {
+    return 'Use letters A to Z, numbers, punctuation and emoji.'
+  }
+  return null
+}
+
+function drawPoll(ctx: CanvasRenderingContext2D, poll: StoryPollDraft, selected: boolean, scale: number) {
+  const layout = pollLayout(ctx, poll)
+  const left = -layout.width / 2
+  const top = -layout.height / 2
+  ctx.save()
+  ctx.translate(poll.x, poll.y)
+  ctx.rotate((poll.rotation * Math.PI) / 180)
+  ctx.scale(poll.scale, poll.scale)
+
+  ctx.save()
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.3)'
+  ctx.shadowBlur = 50
+  ctx.shadowOffsetY = 18
+  roundedRect(ctx, left, top, layout.width, layout.height, 48)
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fill()
+  ctx.restore()
+
+  ctx.fillStyle = '#111111'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `800 ${POLL_QUESTION}px ${STICKER_FONTS.bold.family}`
+  layout.lines.forEach((line, index) => {
+    ctx.fillText(line, 0, top + POLL_PAD + POLL_QUESTION_LINE * (index + 0.5))
+  })
+
+  ctx.font = `700 ${POLL_OPTION}px ${STICKER_FONTS.bold.family}`
+  poll.options.forEach((option, index) => {
+    const row = layout.rows[index]
+    roundedRect(ctx, left + POLL_PAD, top + row.top, layout.width - POLL_PAD * 2, row.height, 26)
+    ctx.fillStyle = '#F2F2F7'
+    ctx.fill()
+    ctx.fillStyle = '#111111'
+    ctx.fillText(
+      fitText(ctx, option || `Option ${index + 1}`, layout.width - POLL_PAD * 4),
+      0,
+      top + row.top + row.height / 2,
+    )
+  })
+
+  if (selected) {
+    const line = 1 / (poll.scale * scale)
+    roundedRect(ctx, left - 14, top - 14, layout.width + 28, layout.height + 28, 62)
+    ctx.lineWidth = line * 6
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'
+    ctx.stroke()
+    ctx.lineWidth = line * 3
+    ctx.strokeStyle = '#FFFFFF'
+    ctx.setLineDash([line * 10, line * 8])
+    ctx.stroke()
+    ctx.setLineDash([])
+  }
+  ctx.restore()
+}
+
 function drawGroupIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   const unit = size / 24
   ctx.save()
@@ -533,6 +731,10 @@ export function drawScene(
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(photo.source, photo.x - width / 2, photo.y - height / 2, width, height)
+  }
+
+  if (scene.poll) {
+    drawPoll(ctx, scene.poll, options.selectedId === 'poll', options.scale)
   }
 
   for (const sticker of scene.stickers) {

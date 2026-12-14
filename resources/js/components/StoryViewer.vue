@@ -10,7 +10,7 @@ import EmojiText from '@/components/EmojiText.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
-import { useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
+import { useStoryPollVoters, useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
 import { getErrorMessage } from '@/lib/http'
 import type { StoryItem, StoryNode } from '@/types/stories'
 import { formatCount, timeAgo } from '@/utils/format'
@@ -37,8 +37,22 @@ interface StoryHotspot {
   below: boolean
 }
 
-const { node, item, itemIndex, previousNode, nextNode, close, dismiss, next, previous, jump, markSeen, reply, remove } =
-  useStoryViewer()
+const {
+  node,
+  item,
+  itemIndex,
+  previousNode,
+  nextNode,
+  close,
+  dismiss,
+  next,
+  previous,
+  jump,
+  markSeen,
+  reply,
+  remove,
+  vote,
+} = useStoryViewer()
 const composer = useStoryComposerState()
 const { config } = useSiteConfig()
 
@@ -64,6 +78,8 @@ const replyError = ref('')
 const postTip = ref(false)
 const activeSticker = ref<string | null>(null)
 const sheet = ref<'viewers' | 'delete' | null>(null)
+const sheetTab = ref<'viewers' | 'poll'>('viewers')
+const voteError = ref('')
 const sheetRoot = ref<HTMLElement | null>(null)
 const ownBar = ref<HTMLElement | null>(null)
 
@@ -84,6 +100,7 @@ const halted = computed(
     gifOpen.value ||
     gifSending.value ||
     reply.isPending.value ||
+    vote.isPending.value ||
     sheet.value !== null ||
     postTip.value ||
     activeSticker.value !== null,
@@ -126,6 +143,66 @@ const viewers = useStoryViewers(
   () => sheet.value === 'viewers',
 )
 const viewerList = computed(() => viewers.data.value?.pages.flatMap((page) => page.data) ?? [])
+const poll = computed(() => item.value?.poll ?? null)
+const pollResults = computed(() => !!poll.value && (!!node.value?.is_author || poll.value.voted !== null))
+const pollVoters = useStoryPollVoters(
+  () => (poll.value ? (item.value?.id ?? null) : null),
+  () => sheet.value === 'viewers' && sheetTab.value === 'poll',
+)
+const pollVoterList = computed(() => pollVoters.data.value?.pages.flatMap((page) => page.data) ?? [])
+const pollStyle = computed(() => {
+  const box = poll.value?.box
+  return box
+    ? {
+        left: percent(box.x),
+        top: percent(box.y),
+        width: percent(box.w),
+        height: percent(box.h),
+        transform: `translate(-50%, -50%) rotate(${box.rotation ?? 0}deg)`,
+      }
+    : null
+})
+const pollHintStyle = computed(() => {
+  const box = poll.value?.box
+  if (!box) {
+    return null
+  }
+  const bottom = box.y + box.h / 2
+  return bottom > 0.9
+    ? { left: percent(box.x), top: `calc(${percent(box.y - box.h / 2)} - 30px)` }
+    : { left: percent(box.x), top: `calc(${percent(bottom)} + 10px)` }
+})
+
+function pollShare(index: number): number {
+  const total = poll.value?.votes_count ?? 0
+  const count = poll.value?.options[index]?.votes_count ?? 0
+  return total > 0 ? Math.round((count * 100) / total) : 0
+}
+
+function votesLabel(count: number): string {
+  return count === 1 ? '1 vote' : `${formatCount(count)} votes`
+}
+
+function castVote(choice: number) {
+  const story = item.value
+  if (!story || vote.isPending.value) {
+    return
+  }
+  voteError.value = ''
+  vote.mutate(
+    { id: story.id, choice },
+    {
+      onError: (error) => {
+        voteError.value = getErrorMessage(error, 'Your vote was not counted. Try again.')
+      },
+    },
+  )
+}
+
+function openPollResults() {
+  sheetTab.value = 'poll'
+  void openSheet('viewers', false)
+}
 const viewsLabel = computed(() => {
   const count = item.value?.view_count
   if (count === undefined) {
@@ -361,8 +438,11 @@ function submit() {
   )
 }
 
-async function openSheet(name: 'viewers' | 'delete') {
+async function openSheet(name: 'viewers' | 'delete', resetTab = true) {
   remove.reset()
+  if (resetTab) {
+    sheetTab.value = 'viewers'
+  }
   sheet.value = name
   await nextTick()
   sheetRoot.value?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
@@ -429,6 +509,7 @@ watch(
     postTip.value = false
     activeSticker.value = null
     sheet.value = null
+    voteError.value = ''
     buffering.value = false
     slow.value = false
     reply.reset()
@@ -628,6 +709,73 @@ const arrow =
             data-story-sticker
             @click="toggleSticker(spot.key)"
           />
+          <div v-if="poll && pollStyle" class="@container absolute z-[4]" :style="pollStyle" data-story-poll>
+            <component
+              :is="node.is_author ? 'button' : 'div'"
+              :type="node.is_author ? 'button' : undefined"
+              :aria-label="node.is_author ? 'See who voted' : undefined"
+              class="flex size-full flex-col rounded-[6.3cqw] bg-white p-[5.3cqw] text-left text-black shadow-[0_10px_30px_rgb(0_0_0/0.25)]"
+              @click="node.is_author ? openPollResults() : undefined"
+            >
+              <p class="text-center text-[6.8cqw] leading-[1.2] font-extrabold tracking-[-0.02em]">
+                {{ poll.question }}
+              </p>
+              <div class="mt-[3.2cqw] flex min-h-0 flex-1 flex-col gap-[2.6cqw]">
+                <template v-for="(option, index) in poll.options" :key="index">
+                  <div
+                    v-if="pollResults"
+                    class="relative flex min-h-0 flex-1 items-center overflow-hidden rounded-[3.4cqw] bg-[#F2F2F7] px-[3.4cqw] text-[5.5cqw]"
+                    data-poll-result
+                  >
+                    <span
+                      class="absolute inset-y-0 left-0"
+                      :class="poll.voted === index ? 'bg-[#0A84FF]/22' : 'bg-[#D1D1D6]/70'"
+                      :style="{ width: `${pollShare(index)}%` }"
+                    />
+                    <span
+                      class="relative flex min-w-0 flex-1 items-center gap-[1.4cqw] truncate"
+                      :class="poll.voted === index ? 'font-bold' : 'font-semibold'"
+                    >
+                      <span class="truncate">{{ option.title }}</span>
+                      <AppIcon
+                        v-if="poll.voted === index"
+                        name="checkmark-circle"
+                        class="size-[5cqw] shrink-0 text-[#0A84FF]"
+                      />
+                      <span v-if="poll.voted === index" class="sr-only">Your vote</span>
+                    </span>
+                    <span class="relative shrink-0 font-bold">{{ pollShare(index) }}%</span>
+                  </div>
+                  <button
+                    v-else
+                    type="button"
+                    class="flex min-h-0 flex-1 items-center justify-center rounded-[3.4cqw] bg-[#F2F2F7] px-[3cqw] text-[5.5cqw] font-bold hover:bg-[#E5E5EA] disabled:opacity-60"
+                    :disabled="vote.isPending.value"
+                    data-poll-option
+                    @click="castVote(index)"
+                  >
+                    <span class="truncate">{{ option.title }}</span>
+                  </button>
+                </template>
+              </div>
+              <p
+                v-if="pollResults"
+                class="mt-[2.2cqw] text-center text-[3.8cqw] font-semibold text-[#6E6E73]"
+                data-poll-total
+              >
+                {{ votesLabel(poll.votes_count ?? 0) }}
+              </p>
+            </component>
+          </div>
+          <p
+            v-if="poll && pollHintStyle && (!pollResults || voteError)"
+            class="absolute z-[4] w-max max-w-[90%] -translate-x-1/2 text-center text-[12.5px] [text-shadow:0_1px_6px_rgb(0_0_0/0.5)]"
+            :class="voteError ? 'font-semibold text-[#ffb3b3]' : 'text-white/90'"
+            :style="pollHintStyle"
+            :role="voteError ? 'alert' : undefined"
+          >
+            {{ voteError || `Tap to vote. Only ${node.username} sees who voted.` }}
+          </p>
           <div
             v-if="activeHotspot"
             class="absolute z-[5] flex -translate-x-1/2 flex-col items-center"
@@ -777,43 +925,115 @@ const arrow =
             class="absolute inset-x-0 bottom-0 z-10 flex max-h-[72%] flex-col rounded-t-2xl bg-[#1c1c1e] pb-3"
           >
             <header class="flex items-center justify-between gap-3 py-2 pr-2 pl-5">
-              <h2 class="text-[17px] font-semibold">{{ viewsLabel }}</h2>
+              <h2 v-if="!poll" class="text-[17px] font-semibold">{{ viewsLabel }}</h2>
+              <div v-else role="tablist" aria-label="Story activity" class="flex gap-1.5">
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="sheetTab === 'viewers'"
+                  class="h-9 rounded-full px-4 text-[14px] font-semibold"
+                  :class="
+                    sheetTab === 'viewers' ? 'bg-white text-black' : 'bg-white/12 text-white/75 hover:bg-white/20'
+                  "
+                  @click="sheetTab = 'viewers'"
+                >
+                  {{ viewsLabel }}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="sheetTab === 'poll'"
+                  class="h-9 rounded-full px-4 text-[14px] font-semibold"
+                  :class="sheetTab === 'poll' ? 'bg-white text-black' : 'bg-white/12 text-white/75 hover:bg-white/20'"
+                  data-poll-tab
+                  @click="sheetTab = 'poll'"
+                >
+                  Poll {{ formatCount(poll.votes_count ?? 0) }}
+                </button>
+              </div>
               <button type="button" aria-label="Close viewers" data-autofocus :class="control" @click="closeSheet">
                 <AppIcon name="close" :size="24" />
               </button>
             </header>
-            <p v-if="viewers.isPending.value" class="px-5 py-6 text-small text-white/70">Loading viewers.</p>
-            <p v-else-if="viewers.isError.value" class="px-5 py-6 text-small text-white/70">Viewers did not load.</p>
-            <p v-else-if="viewerList.length === 0" class="px-5 py-6 text-small text-white/70">
-              No one has seen this story yet.
-            </p>
-            <ul v-else class="min-h-0 flex-1 overflow-y-auto px-2">
-              <li v-for="viewer in viewerList" :key="viewer.id">
+            <template v-if="!poll || sheetTab === 'viewers'">
+              <p v-if="viewers.isPending.value" class="px-5 py-6 text-small text-white/70">Loading viewers.</p>
+              <p v-else-if="viewers.isError.value" class="px-5 py-6 text-small text-white/70">Viewers did not load.</p>
+              <p v-else-if="viewerList.length === 0" class="px-5 py-6 text-small text-white/70">
+                No one has seen this story yet.
+              </p>
+              <ul v-else class="min-h-0 flex-1 overflow-y-auto px-2">
+                <li v-for="viewer in viewerList" :key="viewer.id">
+                  <RouterLink
+                    :to="{ name: 'profile', params: { username: viewer.acct } }"
+                    class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-white/10"
+                    @click="close"
+                  >
+                    <Avatar :src="viewer.avatar" :name="viewer.username" :size="40" />
+                    <span class="flex min-w-0 flex-1 flex-col">
+                      <span class="truncate text-[15px] font-semibold">{{ viewer.acct }}</span>
+                      <span v-if="viewer.display_name" class="truncate text-small text-white/60">
+                        <EmojiText :text="viewer.display_name" :emojis="viewer.emojis" />
+                      </span>
+                    </span>
+                    <span class="shrink-0 text-small text-white/60">{{ timeAgo(viewer.viewed_at, 'short') }}</span>
+                  </RouterLink>
+                </li>
+              </ul>
+              <button
+                v-if="viewers.hasNextPage.value"
+                type="button"
+                class="mx-auto mt-2 h-10 rounded-full px-4 text-small font-semibold hover:bg-white/10 disabled:opacity-60"
+                :disabled="viewers.isFetchingNextPage.value"
+                @click="viewers.fetchNextPage()"
+              >
+                {{ viewers.isFetchingNextPage.value ? 'Loading' : 'Show more' }}
+              </button>
+            </template>
+            <div v-else class="flex min-h-0 flex-1 flex-col overflow-y-auto px-5" data-poll-voters>
+              <p class="pb-2 text-[17px] font-semibold">{{ poll.question }}</p>
+              <section
+                v-for="(option, index) in poll.options"
+                :key="index"
+                class="flex flex-col gap-1 border-t border-white/10 py-3"
+                :aria-label="option.title"
+              >
+                <div class="flex items-center gap-2">
+                  <h3 class="min-w-0 flex-1 truncate text-[15px] font-semibold">{{ option.title }}</h3>
+                  <span class="shrink-0 text-small text-white/60">
+                    {{ votesLabel(option.votes_count ?? 0) }} · {{ pollShare(index) }}%
+                  </span>
+                </div>
+                <span class="mb-1 block h-[5px] rounded-full bg-white/12">
+                  <span class="block h-full rounded-full bg-[#4da3ff]" :style="{ width: `${pollShare(index)}%` }" />
+                </span>
                 <RouterLink
-                  :to="{ name: 'profile', params: { username: viewer.acct } }"
-                  class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-white/10"
+                  v-for="voter in pollVoterList.filter((entry) => entry.choice === index)"
+                  :key="voter.id"
+                  :to="{ name: 'profile', params: { username: voter.account.acct } }"
+                  class="-mx-2 flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-white/10"
                   @click="close"
                 >
-                  <Avatar :src="viewer.avatar" :name="viewer.username" :size="40" />
+                  <Avatar :src="voter.account.avatar" :name="voter.account.username" :size="36" />
                   <span class="flex min-w-0 flex-1 flex-col">
-                    <span class="truncate text-[15px] font-semibold">{{ viewer.acct }}</span>
-                    <span v-if="viewer.display_name" class="truncate text-small text-white/60">
-                      <EmojiText :text="viewer.display_name" :emojis="viewer.emojis" />
+                    <span class="truncate text-[15px] font-semibold">{{ voter.account.acct }}</span>
+                    <span v-if="voter.account.display_name" class="truncate text-small text-white/60">
+                      <EmojiText :text="voter.account.display_name" :emojis="voter.account.emojis" />
                     </span>
                   </span>
-                  <span class="shrink-0 text-small text-white/60">{{ timeAgo(viewer.viewed_at, 'short') }}</span>
                 </RouterLink>
-              </li>
-            </ul>
-            <button
-              v-if="viewers.hasNextPage.value"
-              type="button"
-              class="mx-auto mt-2 h-10 rounded-full px-4 text-small font-semibold hover:bg-white/10 disabled:opacity-60"
-              :disabled="viewers.isFetchingNextPage.value"
-              @click="viewers.fetchNextPage()"
-            >
-              {{ viewers.isFetchingNextPage.value ? 'Loading' : 'Show more' }}
-            </button>
+              </section>
+              <p v-if="pollVoters.isPending.value" class="py-4 text-small text-white/70">Loading votes.</p>
+              <p v-else-if="pollVoters.isError.value" class="py-4 text-small text-white/70">Votes did not load.</p>
+              <button
+                v-if="pollVoters.hasNextPage.value"
+                type="button"
+                class="mx-auto mt-2 h-10 rounded-full px-4 text-small font-semibold hover:bg-white/10 disabled:opacity-60"
+                :disabled="pollVoters.isFetchingNextPage.value"
+                @click="pollVoters.fetchNextPage()"
+              >
+                {{ pollVoters.isFetchingNextPage.value ? 'Loading' : 'Show more' }}
+              </button>
+            </div>
           </section>
 
           <div
@@ -860,7 +1080,7 @@ const arrow =
               @click="openSheet('viewers')"
             >
               <AppIcon name="people-outline" :size="20" />
-              {{ viewsLabel }}
+              {{ poll && poll.votes_count !== null ? `${viewsLabel} · ${votesLabel(poll.votes_count)}` : viewsLabel }}
             </button>
             <span class="flex-1" />
             <button type="button" aria-label="Add to your story" :class="control" @click="addMore">

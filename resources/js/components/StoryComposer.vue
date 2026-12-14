@@ -26,8 +26,10 @@ import {
   clamp,
   drawScene,
   fitCard,
+  fitPoll,
   fitSticker,
   hitCard,
+  hitPoll,
   hitSticker,
   linkLabel,
   loadShareImage,
@@ -35,16 +37,23 @@ import {
   loadStoryPhoto,
   MAX_CARD_SCALE,
   MAX_LINK_LENGTH,
+  MAX_POLL_OPTION,
+  MAX_POLL_OPTIONS,
+  MAX_POLL_QUESTION,
+  MAX_POLL_SCALE,
   MAX_PHOTO_ZOOM,
   MAX_STICKER_SCALE,
   MAX_STICKERS,
   MAX_TEXT_LENGTH,
   MIN_CARD_SCALE,
+  MIN_POLL_OPTIONS,
+  MIN_POLL_SCALE,
   MIN_STICKER_SCALE,
   minPhotoZoom,
   normalizeHashtag,
   normalizeLink,
   PHOTO_BACKGROUNDS,
+  pollError,
   renderStory,
   sampleBackdrop,
   STICKER_BACKGROUNDS,
@@ -57,11 +66,12 @@ import {
   type Sticker,
   type StickerFont,
   type StickerType,
+  type StoryPollDraft,
   type StoryPostCard,
   type StoryScene,
 } from '@/utils/storyCanvas'
 
-type Panel = 'text' | 'mention' | 'hashtag' | 'link' | 'discard'
+type Panel = 'text' | 'mention' | 'hashtag' | 'link' | 'poll' | 'discard'
 
 interface Point {
   x: number
@@ -69,14 +79,14 @@ interface Point {
 }
 
 interface Drag {
-  target: 'photo' | 'sticker' | 'card'
+  target: 'photo' | 'sticker' | 'card' | 'poll'
   id: string | null
   start: Point
   origin: Point
 }
 
 interface Pinch {
-  target: 'photo' | 'sticker' | 'card'
+  target: 'photo' | 'sticker' | 'card' | 'poll'
   id: string | null
   distance: number
   angle: number
@@ -102,6 +112,7 @@ const textField = ref<HTMLTextAreaElement | null>(null)
 const tagField = ref<HTMLInputElement | null>(null)
 const mentionField = ref<HTMLInputElement | null>(null)
 const linkField = ref<HTMLInputElement | null>(null)
+const questionField = ref<HTMLInputElement | null>(null)
 const lockedButton = ref<HTMLButtonElement | null>(null)
 const discardButton = ref<HTMLButtonElement | null>(null)
 
@@ -110,6 +121,7 @@ const source = shallowRef<{ source: CanvasImageSource; width: number; height: nu
 const photo = reactive({ x: STORY_WIDTH / 2, y: STORY_HEIGHT / 2, zoom: 1 })
 const background = ref(PHOTO_BACKGROUNDS[0].value)
 const stickers = ref<Sticker[]>([])
+const poll = ref<StoryPollDraft | null>(null)
 const shareInfo = shallowRef<StoryShareCard | null>(null)
 const shareImages = shallowRef<{
   photo: CanvasImageSource
@@ -128,6 +140,8 @@ const editingId = ref<string | null>(null)
 const draftText = ref('')
 const draftTag = ref('')
 const draftLink = ref('')
+const draftQuestion = ref('')
+const draftOptions = ref<string[]>(['', ''])
 const mentionInput = ref('')
 const mentionTerm = ref('')
 const fieldError = ref('')
@@ -191,6 +205,7 @@ const scene = computed<StoryScene>(() => ({
   stickers: stickers.value,
   card: card.value,
   backdrop: backdrop.value,
+  poll: poll.value,
 }))
 
 function stickerLabel(sticker: Sticker): string {
@@ -201,6 +216,9 @@ const stageLabel = computed(() => {
   const parts = stickers.value.map((sticker) =>
     sticker.type === 'url' ? `a link to ${stickerLabel(sticker)}` : stickerLabel(sticker),
   )
+  if (poll.value) {
+    parts.unshift(`a poll asking ${poll.value.question}`)
+  }
   if (card.value) {
     parts.unshift(
       card.value.group ? `a post by ${card.value.username} in ${card.value.group}` : `a post by ${card.value.username}`,
@@ -370,6 +388,66 @@ function moveSticker(id: string, x: number, y: number) {
   guides.value = result.edges
 }
 
+function fittedPoll(draft: StoryPollDraft): StoryPollDraft {
+  return measureCtx ? fitPoll(measureCtx, draft).poll : draft
+}
+
+function updatePoll(patch: Partial<StoryPollDraft>) {
+  if (poll.value) {
+    poll.value = fittedPoll({ ...poll.value, ...patch })
+  }
+}
+
+function movePoll(x: number, y: number) {
+  if (!poll.value || !measureCtx) {
+    return
+  }
+  const result = fitPoll(measureCtx, { ...poll.value, x, y })
+  poll.value = result.poll
+  guides.value = result.edges
+}
+
+function openPoll() {
+  draftQuestion.value = poll.value?.question ?? ''
+  draftOptions.value = poll.value ? [...poll.value.options] : ['', '']
+  openPanel('poll')
+}
+
+function addOption() {
+  if (draftOptions.value.length < MAX_POLL_OPTIONS) {
+    draftOptions.value = [...draftOptions.value, '']
+  }
+}
+
+function removeOption(index: number) {
+  if (draftOptions.value.length > MIN_POLL_OPTIONS) {
+    draftOptions.value = draftOptions.value.filter((_, position) => position !== index)
+  }
+}
+
+function savePoll() {
+  const error = pollError(draftQuestion.value, draftOptions.value)
+  if (error) {
+    fieldError.value = error
+    return
+  }
+  const question = draftQuestion.value.trim()
+  const options = draftOptions.value.map((option) => option.trim())
+  if (poll.value) {
+    updatePoll({ question, options })
+  } else {
+    poll.value = fittedPoll({ question, options, x: STORY_WIDTH / 2, y: STORY_HEIGHT * 0.42, scale: 1, rotation: 0 })
+  }
+  selectedId.value = 'poll'
+  closePanel()
+}
+
+function removePoll() {
+  poll.value = null
+  selectedId.value = null
+  canvas.value?.focus()
+}
+
 function moveCard(x: number, y: number, showGuides = false) {
   if (!card.value) {
     cardPos.x = x
@@ -445,6 +523,8 @@ async function openPanel(name: Panel) {
     tagField.value?.focus()
   } else if (name === 'mention') {
     mentionField.value?.focus()
+  } else if (name === 'poll') {
+    questionField.value?.focus()
   } else if (name === 'link') {
     ;(linkUnlocked.value ? linkField.value : lockedButton.value)?.focus()
   } else if (name === 'discard') {
@@ -521,7 +601,7 @@ function requestClose() {
   if (busy.value) {
     return
   }
-  if (source.value || card.value || stickers.value.length > 0) {
+  if (source.value || card.value || poll.value || stickers.value.length > 0) {
     openPanel('discard')
     return
   }
@@ -541,6 +621,18 @@ function storyPoint(event: PointerEvent | WheelEvent): Point {
 
 function startPinch() {
   const [a, b] = [...pointers.values()]
+  if (selectedId.value === 'poll' && poll.value) {
+    pinch = {
+      target: 'poll',
+      id: null,
+      distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+      angle: Math.atan2(b.y - a.y, b.x - a.x),
+      scale: poll.value.scale,
+      rotation: poll.value.rotation,
+    }
+    drag = null
+    return
+  }
   const sticker = selected.value
   const onCard = !sticker && !!card.value && (selectedId.value === 'card' || !source.value)
   pinch = {
@@ -572,6 +664,9 @@ function onPointerDown(event: PointerEvent) {
     selectedId.value = hit.id
     bringToFront(hit.id)
     drag = { target: 'sticker', id: hit.id, start: point, origin: { x: hit.x, y: hit.y } }
+  } else if (poll.value && hitPoll(measureCtx, poll.value, point.x, point.y)) {
+    selectedId.value = 'poll'
+    drag = { target: 'poll', id: null, start: point, origin: { x: poll.value.x, y: poll.value.y } }
   } else if (card.value && hitCard(card.value, point.x, point.y)) {
     selectedId.value = 'card'
     drag = { target: 'card', id: null, start: point, origin: { x: cardPos.x, y: cardPos.y } }
@@ -599,6 +694,12 @@ function onPointerMove(event: PointerEvent) {
         scale: clamp(pinch.scale * ratio, MIN_STICKER_SCALE, MAX_STICKER_SCALE),
         rotation: Math.round(pinch.rotation + turn),
       })
+    } else if (pinch.target === 'poll') {
+      const turn = ((Math.atan2(b.y - a.y, b.x - a.x) - pinch.angle) * 180) / Math.PI
+      updatePoll({
+        scale: clamp(pinch.scale * ratio, MIN_POLL_SCALE, MAX_POLL_SCALE),
+        rotation: Math.round(pinch.rotation + turn),
+      })
     } else if (pinch.target === 'card') {
       cardPos.scale = clamp(pinch.scale * ratio, MIN_CARD_SCALE, MAX_CARD_SCALE)
     } else {
@@ -614,6 +715,8 @@ function onPointerMove(event: PointerEvent) {
   const y = drag.origin.y + point.y - drag.start.y
   if (drag.target === 'sticker' && drag.id) {
     moveSticker(drag.id, x, y)
+  } else if (drag.target === 'poll') {
+    movePoll(x, y)
   } else if (drag.target === 'card') {
     moveCard(x, y, true)
   } else {
@@ -639,7 +742,9 @@ function onWheel(event: WheelEvent) {
   }
   const factor = Math.exp(-event.deltaY * 0.0015)
   const sticker = selected.value
-  if (sticker) {
+  if (selectedId.value === 'poll' && poll.value) {
+    updatePoll({ scale: clamp(poll.value.scale * factor, MIN_POLL_SCALE, MAX_POLL_SCALE) })
+  } else if (sticker) {
     update({ scale: clamp(sticker.scale * factor, MIN_STICKER_SCALE, MAX_STICKER_SCALE) })
   } else if (card.value && (selectedId.value === 'card' || !source.value)) {
     cardPos.scale = clamp(cardPos.scale * factor, MIN_CARD_SCALE, MAX_CARD_SCALE)
@@ -658,6 +763,25 @@ function onStageKeydown(event: KeyboardEvent) {
     ArrowRight: { x: step, y: 0 },
   }
   const move = moves[event.key]
+
+  if (selectedId.value === 'poll' && poll.value) {
+    const current = poll.value
+    if (move) {
+      event.preventDefault()
+      updatePoll({ x: current.x + move.x, y: current.y + move.y })
+    } else if (event.key === '+' || event.key === '=' || event.key === '-') {
+      event.preventDefault()
+      const factor = event.key === '-' ? 1 / 1.08 : 1.08
+      updatePoll({ scale: clamp(current.scale * factor, MIN_POLL_SCALE, MAX_POLL_SCALE) })
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault()
+      removePoll()
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      openPoll()
+    }
+    return
+  }
 
   if (move) {
     event.preventDefault()
@@ -717,7 +841,7 @@ async function share() {
     await loadStickerFonts()
     const image = await renderStory(scene.value, maxBytes.value)
     publish.mutate(
-      { image, stickers: stickers.value, post },
+      { image, stickers: stickers.value, post, poll: poll.value },
       {
         onError: (error) => {
           notice.value = getErrorMessage(error, 'Your story was not shared. Try again.')
@@ -953,6 +1077,82 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
           </form>
 
           <form
+            v-if="panel === 'poll'"
+            aria-label="Story poll"
+            novalidate
+            class="absolute inset-0 z-10 flex flex-col bg-black/85 backdrop-blur-sm"
+            data-story-poll-panel
+            @submit.prevent="savePoll"
+          >
+            <div :class="panelBar">
+              <button type="button" :class="panelButton" @click="closePanel">Cancel</button>
+              <span class="text-[15px] font-semibold">{{ poll ? 'Edit poll' : 'Add a poll' }}</span>
+              <button type="submit" :class="panelButton">Done</button>
+            </div>
+            <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">
+              <label for="story-poll-question" class="text-[11px] font-bold tracking-[0.04em] text-white/60">
+                QUESTION
+              </label>
+              <input
+                id="story-poll-question"
+                ref="questionField"
+                v-model="draftQuestion"
+                :maxlength="MAX_POLL_QUESTION"
+                autocomplete="off"
+                placeholder="Ask a question"
+                aria-describedby="story-poll-help"
+                class="h-13 rounded-xl bg-white px-4 text-center text-[17px] font-extrabold text-black outline-none placeholder:text-black/35"
+                @input="fieldError = ''"
+              />
+              <span id="story-poll-options-label" class="mt-2 text-[11px] font-bold tracking-[0.04em] text-white/60">
+                OPTIONS
+              </span>
+              <div role="group" aria-labelledby="story-poll-options-label" class="flex flex-col gap-2">
+                <div
+                  v-for="(_, index) in draftOptions"
+                  :key="index"
+                  class="flex h-11 items-center gap-1 rounded-xl bg-white/12 pr-1 pl-3"
+                >
+                  <input
+                    v-model="draftOptions[index]"
+                    :maxlength="MAX_POLL_OPTION"
+                    autocomplete="off"
+                    :placeholder="`Option ${index + 1}`"
+                    :aria-label="`Option ${index + 1}`"
+                    class="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-white/45"
+                    @input="fieldError = ''"
+                  />
+                  <button
+                    v-if="draftOptions.length > MIN_POLL_OPTIONS"
+                    type="button"
+                    :aria-label="`Remove option ${index + 1}`"
+                    class="flex size-9 shrink-0 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
+                    @click="removeOption(index)"
+                  >
+                    <AppIcon name="close-circle" :size="18" />
+                  </button>
+                </div>
+                <button
+                  v-if="draftOptions.length < MAX_POLL_OPTIONS"
+                  type="button"
+                  class="flex h-10 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-white/35 text-[14px] font-semibold text-white/80 hover:bg-white/5"
+                  @click="addOption"
+                >
+                  <AppIcon name="add" :size="18" />
+                  Add option
+                </button>
+              </div>
+              <p
+                id="story-poll-help"
+                class="mt-1 text-caption"
+                :class="fieldError ? 'text-[#ff8a80]' : 'text-white/60'"
+              >
+                {{ fieldError || 'Viewers see the results after they vote. Only you see who picked what.' }}
+              </p>
+            </div>
+          </form>
+
+          <form
             v-if="panel === 'link'"
             aria-label="Story link"
             novalidate
@@ -1133,6 +1333,16 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
               </span>
             </button>
             <button
+              type="button"
+              :class="toolButton"
+              :aria-label="poll ? 'Edit poll' : 'Add a poll'"
+              :title="poll ? 'Edit poll' : 'Add a poll'"
+              data-story-poll-tool
+              @click="openPoll"
+            >
+              <AppIcon name="stats-chart-outline" :size="20" />
+            </button>
+            <button
               v-if="!card"
               type="button"
               :class="toolButton"
@@ -1157,7 +1367,46 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
           {{ notice }}
         </p>
 
-        <div v-if="selected && !panel" class="flex w-full max-w-[520px] flex-col gap-3">
+        <div
+          v-if="poll && selectedId === 'poll' && !panel"
+          class="flex w-full max-w-[520px] flex-col gap-3"
+          data-poll-controls
+        >
+          <div class="flex items-center gap-4">
+            <label class="flex flex-1 items-center gap-2 text-small text-white/70">
+              Size
+              <input
+                type="range"
+                :min="MIN_POLL_SCALE"
+                :max="MAX_POLL_SCALE"
+                step="0.01"
+                :value="poll.scale"
+                class="min-w-0 flex-1 accent-white"
+                @input="updatePoll({ scale: Number(($event.target as HTMLInputElement).value) })"
+              />
+            </label>
+            <label class="flex flex-1 items-center gap-2 text-small text-white/70">
+              Angle
+              <input
+                type="range"
+                min="-180"
+                max="180"
+                step="1"
+                :value="poll.rotation"
+                class="min-w-0 flex-1 accent-white"
+                @input="updatePoll({ rotation: Number(($event.target as HTMLInputElement).value) })"
+              />
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" :class="chip" @click="openPoll">Edit poll</button>
+            <button type="button" :class="[chip, 'text-[#ff8a80]']" @click="removePoll">Remove</button>
+            <button type="button" :class="chip" @click="selectedId = null">Done</button>
+          </div>
+          <p class="text-center text-caption text-white/60">One poll per story. Votes close when it expires.</p>
+        </div>
+
+        <div v-else-if="selected && !panel" class="flex w-full max-w-[520px] flex-col gap-3">
           <div role="radiogroup" aria-label="Color" class="flex flex-wrap justify-center gap-2.5">
             <button
               v-for="color in STICKER_COLORS"
@@ -1247,7 +1496,15 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
               />
             </div>
           </div>
-          <div v-if="stickers.length" role="group" aria-label="Stickers" class="flex flex-wrap justify-center gap-2">
+          <div
+            v-if="stickers.length || poll"
+            role="group"
+            aria-label="Stickers"
+            class="flex flex-wrap justify-center gap-2"
+          >
+            <button v-if="poll" type="button" :class="[chip, 'max-w-[160px]']" @click="selectedId = 'poll'">
+              <span class="truncate">Poll</span>
+            </button>
             <button
               v-for="sticker in stickers"
               :key="sticker.id"
@@ -1293,7 +1550,15 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
             </div>
             <button type="button" :class="chip" @click="resetPhoto">Reset</button>
           </div>
-          <div v-if="stickers.length" role="group" aria-label="Stickers" class="flex flex-wrap justify-center gap-2">
+          <div
+            v-if="stickers.length || poll"
+            role="group"
+            aria-label="Stickers"
+            class="flex flex-wrap justify-center gap-2"
+          >
+            <button v-if="poll" type="button" :class="[chip, 'max-w-[160px]']" @click="selectedId = 'poll'">
+              <span class="truncate">Poll</span>
+            </button>
             <button
               v-for="sticker in stickers"
               :key="sticker.id"

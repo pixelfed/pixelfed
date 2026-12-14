@@ -22,6 +22,7 @@ use App\Services\GroupStoryShareService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\MediaPathService;
 use App\Services\StoryIndexService;
+use App\Services\StoryPollService;
 use App\Services\StoryService;
 use App\Services\StoryShareService;
 use App\Services\StoryViewService;
@@ -445,6 +446,15 @@ class StoryApiV1Controller extends Controller
             'post_y' => 'required_with:post_id,group_post_id|numeric|min:0|max:1',
             'post_w' => 'required_with:post_id,group_post_id|numeric|min:0.05|max:1',
             'post_h' => 'required_with:post_id,group_post_id|numeric|min:0.05|max:1',
+            'poll' => 'sometimes|nullable|array',
+            'poll.question' => 'required_with:poll|string|min:1|max:'.StoryPollService::MAX_QUESTION,
+            'poll.options' => 'required_with:poll|array|min:'.StoryPollService::MIN_OPTIONS.'|max:'.StoryPollService::MAX_OPTIONS,
+            'poll.options.*' => 'required|string|min:1|max:'.StoryPollService::MAX_OPTION.'|distinct:ignore_case',
+            'poll.x' => 'required_with:poll|numeric|min:0|max:1',
+            'poll.y' => 'required_with:poll|numeric|min:0|max:1',
+            'poll.w' => 'required_with:poll|numeric|min:0.05|max:1',
+            'poll.h' => 'required_with:poll|numeric|min:0.02|max:1',
+            'poll.rotation' => 'nullable|numeric|min:-180|max:180',
         ]);
 
         $user = $request->user();
@@ -575,6 +585,17 @@ class StoryApiV1Controller extends Controller
                 }
             }
 
+            $poll = StoryPollService::fromInput($validated['poll'] ?? null);
+            if ($poll) {
+                foreach (['question' => $poll['question'], ...$poll['options']] as $key => $value) {
+                    if ($value === '' || ! preg_match('/^[a-zA-Z0-9\s\p{P}\p{S}]*$/u', $value)) {
+                        throw ValidationException::withMessages([
+                            ($key === 'question' ? 'poll.question' : "poll.options.{$key}") => 'Polls can use letters A to Z, numbers, punctuation and emoji.',
+                        ]);
+                    }
+                }
+            }
+
             $story = new Story;
             $story->duration = 7;
             $story->profile_id = $user->profile_id;
@@ -586,7 +607,7 @@ class StoryApiV1Controller extends Controller
             $story->bearcap_token = Str::random(64);
             $story->expires_at = now()->addDay();
             $story->active = true;
-            $story->story = ['overlays' => $filteredOverlays];
+            $story->story = $poll ? ['overlays' => $filteredOverlays, 'poll' => $poll] : ['overlays' => $filteredOverlays];
             $story->can_reply = $request->boolean('can_reply', true);
             $story->can_react = $request->boolean('can_react', true);
 

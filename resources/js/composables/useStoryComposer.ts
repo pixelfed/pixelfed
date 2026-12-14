@@ -3,7 +3,7 @@ import { computed, ref, shallowRef, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
 import { fetchStoryCarousel, publishStory, searchStoryMentions } from '@/api/stories'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
-import { overlayFields, type Sticker } from '@/utils/storyCanvas'
+import { overlayFields, pollFields, type Sticker, type StoryPollDraft } from '@/utils/storyCanvas'
 
 export type StoryPostKind = 'post' | 'group'
 
@@ -59,7 +59,12 @@ export function useStoryComposerState() {
   }
 }
 
-export function storyFormData(image: Blob, stickers: Sticker[], post?: StoryPostFields | null): FormData {
+export function storyFormData(
+  image: Blob,
+  stickers: Sticker[],
+  post?: StoryPostFields | null,
+  poll?: StoryPollDraft | null,
+): FormData {
   const body = new FormData()
   body.set('image', image, 'story.jpg')
   if (post) {
@@ -74,6 +79,15 @@ export function storyFormData(image: Blob, stickers: Sticker[], post?: StoryPost
       body.set(`overlays[${index}][${field}]`, String(value))
     }
   })
+  if (poll) {
+    for (const [field, value] of Object.entries(pollFields(poll))) {
+      if (Array.isArray(value)) {
+        value.forEach((option, index) => body.set(`poll[${field}][${index}]`, option))
+      } else {
+        body.set(`poll[${field}]`, String(value))
+      }
+    }
+  }
   return body
 }
 
@@ -82,8 +96,17 @@ export function usePublishStory() {
   const viewer = useStoryViewerState()
 
   return useMutation({
-    mutationFn: ({ image, stickers, post }: { image: Blob; stickers: Sticker[]; post?: StoryPostFields | null }) =>
-      publishStory(storyFormData(image, stickers, post)),
+    mutationFn: ({
+      image,
+      stickers,
+      post,
+      poll,
+    }: {
+      image: Blob
+      stickers: Sticker[]
+      post?: StoryPostFields | null
+      poll?: StoryPollDraft | null
+    }) => publishStory(storyFormData(image, stickers, post, poll)),
     onSuccess: async () => {
       isOpen.value = false
       sharedPostId.value = null
