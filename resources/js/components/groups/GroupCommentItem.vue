@@ -15,7 +15,12 @@ import RichText from '@/components/RichText.vue'
 import TranslateLine from '@/components/TranslateLine.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useCommentFocus } from '@/composables/useCommentFocus'
-import { useDeleteGroupComment, useGroupCommentLike, useGroupComments } from '@/composables/useGroups'
+import {
+  useDeleteGroupComment,
+  useFreshGroupReplies,
+  useGroupCommentLike,
+  useGroupComments,
+} from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useToast } from '@/composables/useToast'
 import { useTranslatable } from '@/composables/useTranslation'
@@ -72,6 +77,23 @@ const replies = useGroupComments(
   () => props.thread && expanded.value && isRoot.value,
 )
 const replyList = computed(() => replies.data.value?.pages.flatMap((page) => page.data) ?? [])
+const fresh = isRoot.value
+  ? useFreshGroupReplies(
+      () => props.groupId,
+      () => props.comment.post_id,
+      () => props.comment.id,
+    )
+  : null
+const freshReplies = computed(() => {
+  const loaded = new Set(replyList.value.map((item) => item.id))
+  return (fresh?.data.value.pages.flatMap((page) => page.data) ?? []).filter((item) => !loaded.has(item.id))
+})
+const hiddenReplies = computed(() => Math.max(0, props.comment.reply_count - freshReplies.value.length))
+const toggleLabel = computed(() =>
+  freshReplies.value.length
+    ? `View ${pluralize(hiddenReplies.value, 'more reply', 'more replies')}`
+    : `View ${pluralize(hiddenReplies.value, 'reply', 'replies')}`,
+)
 const earlier = computed(() => foldedBefore(replyList.value))
 const profileRoute = computed(() => ({ name: 'profile', params: { username: props.comment.account.acct } }))
 const isOwn = computed(() => user.value?.id === props.comment.account.id)
@@ -106,7 +128,7 @@ const replying = computed(() => {
   }
   return target.id === props.comment.id || target.in_reply_to_id === props.comment.id
 })
-const showReplyToggle = computed(() => props.thread && isRoot.value && props.comment.reply_count > 0 && !expanded.value)
+const showReplyToggle = computed(() => props.thread && isRoot.value && hiddenReplies.value > 0 && !expanded.value)
 const rows = computed(() => {
   const out: ({ kind: 'reply'; item: GroupComment } | { kind: 'toggle' | 'earlier' | 'more' | 'composer' })[] = []
   if (!isRoot.value || !props.thread) {
@@ -124,6 +146,9 @@ const rows = computed(() => {
     }
   } else if (showReplyToggle.value) {
     out.push({ kind: 'toggle' })
+  }
+  for (const item of freshReplies.value) {
+    out.push({ kind: 'reply', item })
   }
   if (replying.value) {
     out.push({ kind: 'composer' })
@@ -365,7 +390,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
         @click="expanded = true"
       >
         <AppIcon name="return-down-forward-outline" :size="16" />
-        View {{ pluralize(comment.reply_count, 'reply', 'replies') }}
+        {{ toggleLabel }}
       </button>
       <button
         v-else-if="row.kind === 'earlier'"

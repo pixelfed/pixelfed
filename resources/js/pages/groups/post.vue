@@ -11,7 +11,13 @@ import GroupCommentItem from '@/components/groups/GroupCommentItem.vue'
 import GroupPostCard from '@/components/groups/GroupPostCard.vue'
 import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
 import { focusFromQuery, provideCommentFocus, withoutFocus } from '@/composables/useCommentFocus'
-import { useGroup, useGroupComments, useGroupPost, useLinkedGroupThread } from '@/composables/useGroups'
+import {
+  useFreshGroupComments,
+  useGroup,
+  useGroupComments,
+  useGroupPost,
+  useLinkedGroupThread,
+} from '@/composables/useGroups'
 import { useLayout } from '@/composables/useLayout'
 import { motionReduced } from '@/composables/useMotion'
 import { loginUrl } from '@/lib/auth'
@@ -73,6 +79,14 @@ const canInteract = computed(() => canInteractIn(group.data.value))
 const canComment = computed(() => canInteract.value && !!self.value?.can_comment && !post.data.value?.comments_disabled)
 const canModerate = computed(() => !!self.value?.can_moderate)
 const list = computed(() => comments.data.value?.pages.flatMap((page) => page.data) ?? [])
+const fresh = useFreshGroupComments(
+  () => props.id,
+  () => props.postId,
+)
+const freshList = computed(() => {
+  const loaded = new Set(list.value.map((comment) => comment.id))
+  return fresh.data.value.pages.flatMap((page) => page.data).filter((comment) => !loaded.has(comment.id))
+})
 const forbidden = computed(() => isAxiosError(post.error.value) && post.error.value.response?.status === 403)
 const groupName = computed(() => group.data.value?.name ?? post.data.value?.group?.name ?? 'Group')
 const groupAvatar = computed(() => group.data.value?.avatar ?? post.data.value?.group?.avatar ?? null)
@@ -254,7 +268,7 @@ function onPosted(comment: GroupComment) {
 
           <p v-else-if="comments.isError.value" class="text-mute">Comments did not load.</p>
 
-          <p v-else-if="list.length === 0" class="text-[15px] text-mute">
+          <p v-else-if="list.length === 0 && freshList.length === 0" class="text-[15px] text-mute">
             {{ canComment ? 'No comments yet. Be the first to say something.' : 'No comments yet.' }}
           </p>
 
@@ -280,6 +294,18 @@ function onPosted(comment: GroupComment) {
             >
               {{ comments.isFetchingNextPage.value ? 'Loading' : 'Show more comments' }}
             </button>
+            <GroupCommentItem
+              v-for="comment in freshList"
+              :key="comment.id"
+              :comment="comment"
+              :group-id="id"
+              :post-author-id="post.data.value.account.id"
+              :can-interact="canComment"
+              :can-moderate="canModerate"
+              :reply-target="replyTo"
+              @reply="replyTo = $event"
+              @clear-reply="replyTo = null"
+            />
           </div>
         </template>
 

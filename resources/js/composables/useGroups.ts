@@ -164,8 +164,21 @@ function freshKey(groupId: string, postId: string) {
   return keys.groupComments(groupId, postId, 'fresh')
 }
 
+function freshRepliesKey(groupId: string, postId: string, rootId: string) {
+  return [...keys.groupComments(groupId, postId, rootId), 'fresh'] as const
+}
+
 function emptyFresh(): Pages<GroupComment> {
   return { pages: [{ data: [], meta: { next_cursor: null } }], pageParams: [null] }
+}
+
+function pushFresh(data: Pages<GroupComment> | undefined, comment: GroupComment): Pages<GroupComment> {
+  const base = data ?? emptyFresh()
+  const [first, ...rest] = base.pages
+  if (first.data.some((item) => item.id === comment.id)) {
+    return base
+  }
+  return { ...base, pages: [{ ...first, data: [...first.data, comment] }, ...rest] }
 }
 
 function prepend<T>(data: Pages<T> | undefined, item: T): Pages<T> | undefined {
@@ -726,6 +739,24 @@ export function useFreshGroupComments(id: MaybeRefOrGetter<string>, postId: Mayb
   })
 }
 
+/**
+ * Replies you posted to one thread this session, so they show right away
+ * whether or not the thread's replies are loaded, or all of them are.
+ */
+export function useFreshGroupReplies(
+  id: MaybeRefOrGetter<string>,
+  postId: MaybeRefOrGetter<string>,
+  rootId: MaybeRefOrGetter<string>,
+) {
+  return useQuery({
+    queryKey: computed(() => freshRepliesKey(toValue(id), toValue(postId), toValue(rootId))),
+    queryFn: () => emptyFresh(),
+    initialData: emptyFresh,
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+  })
+}
+
 export function useCreateGroup() {
   const queryClient = useQueryClient()
 
@@ -896,6 +927,9 @@ export function useCreateGroupComment(groupId: MaybeRefOrGetter<string>, postId:
         queryClient.setQueryData<Pages<GroupComment>>(keys.groupComments(gid, comment.post_id, parent), (data) =>
           append(data, comment),
         )
+        queryClient.setQueryData<Pages<GroupComment>>(freshRepliesKey(gid, comment.post_id, parent), (data) =>
+          pushFresh(data, comment),
+        )
       } else {
         const root = keys.groupComments(gid, comment.post_id, 'root')
         for (const [key] of queryClient.getQueriesData<Pages<GroupComment>>({ queryKey: root })) {
@@ -907,11 +941,9 @@ export function useCreateGroupComment(groupId: MaybeRefOrGetter<string>, postId:
             sort === 'oldest' ? append(data, comment) : prepend(data, comment),
           )
         }
-        queryClient.setQueryData<Pages<GroupComment>>(freshKey(gid, comment.post_id), (data) => {
-          const base = data ?? emptyFresh()
-          const [first, ...rest] = base.pages
-          return { ...base, pages: [{ ...first, data: [...first.data, comment] }, ...rest] }
-        })
+        queryClient.setQueryData<Pages<GroupComment>>(freshKey(gid, comment.post_id), (data) =>
+          pushFresh(data, comment),
+        )
       }
       const bump = (item: GroupComment) => (item.id === parent ? { ...item, reply_count: item.reply_count + 1 } : item)
       if (parent) {
