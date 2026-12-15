@@ -34,7 +34,9 @@ const { user } = useSession()
 const action = ref<'report' | 'edit' | null>(null)
 const target = computed(() => (status.data.value ? (status.data.value.reblog ?? status.data.value) : null))
 const textOnly = computed(
-  () => !!target.value && (!target.value.media_attachments?.length || !!target.value.in_reply_to_id),
+  () =>
+    !!target.value &&
+    ((!target.value.media_attachments?.length && !target.value.video) || !!target.value.in_reply_to_id),
 )
 
 watch(

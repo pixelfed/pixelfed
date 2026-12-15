@@ -11,6 +11,7 @@ import type { Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { formatCount, formatDate } from '@/utils/format'
 import { feedAspect, isGif, isVideo } from '@/utils/media'
+import { posterMedia, videoAspect } from '@/utils/remoteVideo'
 import { contentWarning, plainText } from '@/utils/statuses'
 
 const props = withDefaults(
@@ -33,12 +34,13 @@ const hovered = ref<string | null>(null)
 const rows = computed(() =>
   props.statuses.flatMap((item) => {
     const status = item.reblog ?? item
-    const media = status.media_attachments?.[0] ?? null
+    const video = status.media_attachments?.length ? null : (status.video ?? null)
+    const media = status.media_attachments?.[0] ?? (video ? posterMedia(status, video) : null)
     const text = plainText(status)
     if (!media && (!props.showText || !text)) {
       return []
     }
-    const aspect = media ? feedAspect(media) : 1
+    const aspect = video ? videoAspect(video) : media ? feedAspect(media) : 1
     return [
       {
         key: item.id,
@@ -51,7 +53,7 @@ const rows = computed(() =>
         hidden: !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim()),
         cover: media && status.sensitive ? blurhashUrl(media.blurhash, aspect) : null,
         album: (status.media_attachments?.length ?? 0) > 1,
-        video: !!media && isVideo(media) && !isGif(media),
+        video: !!video || (!!media && isVideo(media) && !isGif(media)),
         gif: media && isGif(media) ? media.url : null,
         pinned: props.pinned.includes(item.id),
         date: formatDate(status.created_at),

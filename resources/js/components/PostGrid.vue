@@ -15,6 +15,7 @@ import type { FilterContext } from '@/types/settings'
 import { blurhashUrl } from '@/utils/blurhash'
 import type { Tile } from '@/utils/gridTiles'
 import { feedAspect, isGif, isVideo, markLoaded, masonryAspect, needsFrame } from '@/utils/media'
+import { videoAspect, videoBadge } from '@/utils/remoteVideo'
 import { contentWarning, plainText } from '@/utils/statuses'
 import { visibilityMeta } from '@/utils/visibility'
 
@@ -79,6 +80,32 @@ const tiles = computed<Tile[]>(() =>
     }
     const filtered = filter ? filter.title : null
     const media = status.media_attachments?.[0]
+    const video = media ? null : (status.video ?? null)
+    if (video) {
+      return [
+        {
+          kind: 'media',
+          key: item.id,
+          item,
+          src: video.thumbnail?.url ?? '',
+          alt: video.thumbnail ? video.title : '',
+          aspect: videoAspect(video, props.variant === 'masonry' ? 'masonry' : 'feed'),
+          album: false,
+          video: true,
+          quote: !!status.quote,
+          gif: null,
+          still: null,
+          hidden:
+            !!filtered ||
+            (!props.revealed && !!status.sensitive && (settings.value.blurSensitive || !!status.spoiler_text?.trim())),
+          cover: null,
+          pinned: props.pinned.includes(item.id),
+          filtered,
+          badge: videoBadge(video),
+          live: video.live,
+        },
+      ]
+    }
     if (!media) {
       if (!props.showText) {
         return []
@@ -246,6 +273,14 @@ const stacks = computed(() => {
         <AppIcon v-if="tile.quote" name="quote" :size="18" />
         <span v-if="tile.quote" class="sr-only">Quote</span>
         <AppIcon v-if="tile.album || tile.video" :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
+      </span>
+      <span
+        v-if="tile.kind === 'media' && tile.badge && !tile.hidden"
+        class="absolute right-2 bottom-2 flex h-5 items-center rounded-md px-1.5 text-[11px] font-bold text-white tabular-nums"
+        :class="tile.live ? 'bg-badge' : 'bg-black/70'"
+        data-tile-badge
+      >
+        {{ tile.badge }}
       </span>
     </PostLink>
   </div>

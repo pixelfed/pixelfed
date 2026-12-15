@@ -28,6 +28,8 @@ export interface MediaTile {
   cover: string | null
   pinned: boolean
   filtered?: string | null
+  badge?: string | null
+  live?: boolean
 }
 
 export type Tile = TextTile | MediaTile

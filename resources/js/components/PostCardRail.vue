@@ -9,6 +9,7 @@ import PostLink from '@/components/PostLink.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
+import RemoteVideoPlayer from '@/components/RemoteVideoPlayer.vue'
 import RichText from '@/components/RichText.vue'
 import SharedBy from '@/components/SharedBy.vue'
 import StoryAvatar from '@/components/StoryAvatar.vue'
@@ -20,6 +21,7 @@ import { usePostModal } from '@/composables/usePostModal'
 import { useStatusTranslation } from '@/composables/useTranslation'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
+import { channelLabel } from '@/utils/remoteVideo'
 import { placeRoute } from '@/utils/statuses'
 
 const props = withDefaults(
@@ -46,7 +48,12 @@ const place = computed(() =>
 )
 const placeLink = computed(() => placeRoute(post.value.place))
 const replies = computed(() => post.value.reply_count ?? 0)
-const textOnly = computed(() => !post.value.media_attachments?.length)
+const video = computed(() => post.value.video ?? null)
+const channel = computed(() => channelLabel(video.value))
+const channelLink = computed(() =>
+  video.value?.channel?.acct ? { name: 'profile', params: { username: video.value.channel.acct } } : null,
+)
+const textOnly = computed(() => !post.value.media_attachments?.length && !video.value)
 const { photo, camera } = useInlineCamera(post)
 const tr = useStatusTranslation(() => post.value)
 </script>
@@ -66,8 +73,17 @@ const tr = useStatusTranslation(() => post.value)
       />
       <div class="flex min-w-0 flex-1 flex-col justify-center">
         <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ post.account.acct }}</RouterLink>
+        <span v-if="video && !compact" class="truncate text-caption text-mute" data-remote-video-source>
+          <template v-if="channel">
+            on
+            <RouterLink v-if="channelLink" :to="channelLink" class="hover:text-ink">{{ channel }}</RouterLink>
+            <template v-else>{{ channel }}</template>
+            <template v-if="video.host">·</template>
+          </template>
+          {{ video.host }}
+        </span>
         <RouterLink
-          v-if="place && placeLink && !compact"
+          v-else-if="place && placeLink && !compact"
           :to="placeLink"
           class="truncate text-caption text-mute hover:text-ink"
         >
@@ -96,6 +112,13 @@ const tr = useStatusTranslation(() => post.value)
         <QuoteCard v-if="post.quote" :quote="post.quote" :variant="compact ? 'compact' : 'big'" class="mt-3" />
       </ContentWarning>
     </div>
+    <RemoteVideoPlayer
+      v-else-if="video"
+      :status="post"
+      :rounded="corner('rail')"
+      :min-aspect="compact ? 1 : undefined"
+      :filter-label="filterBlur"
+    />
     <PostMedia
       v-else
       :status="post"
@@ -109,6 +132,8 @@ const tr = useStatusTranslation(() => post.value)
 
     <LikesLine v-if="settings.likedBy" :status="post" />
 
+    <p v-if="video" class="mt-1 leading-snug font-semibold text-ink" data-remote-video-title>{{ video.title }}</p>
+
     <RichText
       v-if="!textOnly && (post.content || post.content_text)"
       :html="tr.html.value ?? post.content"
@@ -120,7 +145,7 @@ const tr = useStatusTranslation(() => post.value)
       less-label="less"
       class="mt-1"
     >
-      <template #prefix>
+      <template v-if="!video" #prefix>
         <RouterLink :to="profile" class="font-semibold">{{ post.account.acct }}</RouterLink>
       </template>
     </RichText>

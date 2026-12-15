@@ -98,7 +98,43 @@ export interface Status {
   quote?: Quote | null
   quotes_count?: number
   filtered?: StatusFilterResult[] | null
+  video?: RemoteVideo | null
+  approval?: 'pending' | null
   [key: string]: any
+}
+
+export type RemoteVideoComments = 'open' | 'off' | 'approval'
+
+export interface RemoteVideoAccountRef {
+  id: string
+  acct: string | null
+  username: string | null
+  display_name: string | null
+  avatar: string | null
+  url: string | null
+}
+
+export interface RemoteVideo {
+  provider: string
+  title: string
+  host: string | null
+  watch_url: string
+  embed_url: string | null
+  thumbnail: { url: string; width: number | null; height: number | null } | null
+  aspect_ratio: number
+  duration: number | null
+  live: boolean
+  views: number
+  comments: RemoteVideoComments
+  channel: RemoteVideoAccountRef | null
+}
+
+export interface VideoChannelInfo {
+  kind: 'channel' | 'account'
+  provider: string
+  host: string | null
+  owner: RemoteVideoAccountRef | null
+  channels: RemoteVideoAccountRef[]
 }
 
 export interface StatusFilterResult {
@@ -257,6 +293,7 @@ export interface ProfilePage {
   story?: ProfileStory | null
   portfolio_url?: string | null
   links?: ProfileLink[]
+  video_channel?: VideoChannelInfo | null
 }
 
 export interface ProfileStory {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1Dot2;
 
 use App\Http\Controllers\Api\V1Dot2\Concerns\ViewsStatuses;
 use App\Http\Controllers\Controller;
+use App\Models\ReplyApproval;
 use App\Models\Status;
 use App\Services\BookmarkService;
 use App\Services\Federation\ReplyBackfillService;
@@ -11,6 +12,7 @@ use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\PublicContentService;
 use App\Services\ReblogService;
+use App\Services\ReplyApprovalService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
 use App\Support\CursorToken;
@@ -121,10 +123,16 @@ class StatusCommentsController extends Controller
                 ->when($filters, fn (Builder $q) => $q->whereNotIn('profile_id', $filters));
 
             $rows = $this->ordered($query, $sort, $boundary)->limit(self::SCAN)->get()->values();
+            $pending = ReplyApprovalService::pendingAmong($rows->pluck('id')->map(fn ($id) => (int) $id)->all());
 
             foreach ($rows as $index => $row) {
                 $boundary = $this->boundaryOf($sort, $row);
-                $comment = $this->present($row, $parent, $pid, $domains, $banned);
+                $waiting = in_array((int) $row->id, $pending, true);
+                $comment = $waiting && (int) $row->profile_id !== $pid ? null : $this->present($row, $parent, $pid, $domains, $banned);
+
+                if ($comment !== null && $waiting) {
+                    $comment['approval'] = ReplyApproval::STATE_PENDING;
+                }
 
                 if ($comment === null) {
                     continue;

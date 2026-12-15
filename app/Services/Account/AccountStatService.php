@@ -4,6 +4,7 @@ namespace App\Services\Account;
 
 use App\Models\Follower;
 use App\Models\Profile;
+use App\Models\RemoteVideo;
 use App\Models\Status;
 use App\Services\AccountService;
 use Illuminate\Support\Facades\Cache;
@@ -27,6 +28,7 @@ class AccountStatService
         'video',
         'video:album',
         'photo:video:album',
+        RemoteVideo::STATUS_TYPE,
     ];
 
     /**

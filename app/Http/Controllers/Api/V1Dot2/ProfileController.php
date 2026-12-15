@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1Dot2;
 use App\Http\Controllers\Api\V1Dot2\Concerns\ViewsStatuses;
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
+use App\Models\RemoteVideo;
 use App\Models\StarterKit;
 use App\Services\AccountService;
 use App\Services\CollectionService;
@@ -18,6 +19,7 @@ use App\Services\PublicContentService;
 use App\Services\RelationshipService;
 use App\Services\RemoteCollectionService;
 use App\Services\RemoteStarterKitService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Services\StarterKitService;
 use App\Services\StatusService;
 use App\Services\StoryIndexService;
@@ -37,7 +39,7 @@ class ProfileController extends Controller
 
     public const MUTUALS_PREVIEW = 3;
 
-    public const MEDIA_TYPES = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album', 'loop'];
+    public const MEDIA_TYPES = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album', 'loop', RemoteVideo::STATUS_TYPE];
 
     public function show(Request $request, string $acct): JsonResponse
     {
@@ -74,6 +76,12 @@ class ProfileController extends Controller
         $layout = Profile::headerLayout($profile->profile_layout, $local);
         $display = $local ? ProfileDisplayService::get($pid, (int) $profile->user_id) : ProfileDisplayService::DEFAULTS;
 
+        $videoChannel = $local ? null : RemoteVideoChannelService::profile($pid);
+
+        if (($videoChannel['kind'] ?? null) === 'channel') {
+            $account['statuses_count'] = RemoteVideoChannelService::videoCount($pid);
+        }
+
         $remote = ! $local && $canView ? Profile::query()->find($pid) : null;
         $pinnedCollections = $local && $canView
             ? CollectionService::pinnedFor($pid, $display['pinned_collections'], $viewerId)
@@ -98,6 +106,7 @@ class ProfileController extends Controller
             'story' => $viewerId !== null && ($isOwner || $following) ? $this->story($pid, $viewerId, $isOwner) : null,
             'portfolio_url' => $local ? PortfolioService::link($pid) : null,
             'links' => ProfileFieldService::links($pid),
+            'video_channel' => $videoChannel,
         ]);
     }
 
@@ -215,7 +224,11 @@ class ProfileController extends Controller
         $scopes = $includePrivate ? ['public', 'unlisted', 'private'] : ['public', 'unlisted'];
 
         $ids = DB::table('statuses')
-            ->where('profile_id', $pid)
+            ->when(
+                RemoteVideoChannelService::isChannel($pid),
+                fn ($query) => $query->whereIn('id', RemoteVideoChannelService::statusIds($pid)->toBase()),
+                fn ($query) => $query->where('profile_id', $pid)
+            )
             ->whereNull('deleted_at')
             ->whereIn('scope', $scopes)
             ->whereNull('reblog_of_id')

@@ -38,6 +38,9 @@ use App\Services\ProfileFieldService;
 use App\Services\QuotePostService;
 use App\Services\RemoteCollectionService;
 use App\Services\RemoteStarterKitService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
+use App\Services\RemoteVideos\RemoteVideoService;
+use App\Services\RemoteVideos\VideoObjectParser;
 use App\Services\SanitizeService;
 use App\Services\StarterKitConsentService;
 use App\Services\UserFilterService;
@@ -1325,6 +1328,10 @@ class Helpers
             return null;
         }
 
+        if (RemoteVideoService::isVideoObject($object)) {
+            return RemoteVideoService::store($object);
+        }
+
         $scope = self::getScope($object, $url);
         $cw = self::getSensitive($object, $url);
 
@@ -2514,6 +2521,7 @@ class Helpers
         ProfileFieldService::syncRemote($profile, $res);
         RemoteCollectionService::linkActor($profile, $res);
         RemoteStarterKitService::linkActor($profile, $res);
+        RemoteVideoChannelService::sync($profile, $res);
 
         self::handleProfileAvatar($profile);
         ImportRemoteEmoji::dispatchFor($res, (int) $profile->id);
@@ -2676,7 +2684,7 @@ class Helpers
             'public_key' => $res['publicKey']['publicKeyPem'],
             'indexable' => isset($res['indexable']) ? (bool) $res['indexable'] : false,
             'moved_to_profile_id' => $movedToPid,
-            'is_private' => isset($res['manuallyApprovesFollowers']) ? (bool) $res['manuallyApprovesFollowers'] : true,
+            'is_private' => isset($res['manuallyApprovesFollowers']) ? (bool) $res['manuallyApprovesFollowers'] : ! VideoObjectParser::contextMentions($res['@context'] ?? null, 'joinpeertube.org'),
             'can_collect' => CollectionService::policyFromActor($res),
             'feature_approval' => StarterKitConsentService::parseActor($res),
             'actor_type' => self::actorType($res),

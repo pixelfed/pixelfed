@@ -10,6 +10,7 @@ import { openModalCount } from '@/composables/useModalStack'
 import { usePostModal } from '@/composables/usePostModal'
 import { useStatus } from '@/composables/useStatus'
 import { isTyping } from '@/utils/keyboard'
+import { videoAspect } from '@/utils/remoteVideo'
 
 const SIDEBAR_WIDTH = 420
 const MAX_WIDTH = 1180
@@ -30,10 +31,13 @@ const media = computed(() => status.data.value?.media_attachments?.[0])
 const conversation = computed(() => {
   const value = status.data.value
   const post = value ? (value.reblog ?? value) : null
-  return post && (!post.media_attachments?.length || post.in_reply_to_id) ? post : null
+  return post && ((!post.media_attachments?.length && !post.video) || post.in_reply_to_id) ? post : null
 })
 const panel = ref<HTMLElement | null>(null)
-const aspect = computed(() => mediaAspect(media.value))
+const aspect = computed(() => {
+  const video = status.data.value?.video
+  return video && !media.value ? videoAspect(video) : mediaAspect(media.value)
+})
 
 watch(media, (item) => measureMedia(item), { immediate: true })
 

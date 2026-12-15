@@ -18,6 +18,7 @@ use App\Services\ActivityPubFetchService;
 use App\Services\FetchCacheService;
 use App\Services\GroupService;
 use App\Services\InstanceService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Carbon;
 
@@ -156,6 +157,10 @@ class GroupRemoteService
         $username = is_string($actor['preferredUsername'] ?? null) ? strtolower(trim($actor['preferredUsername'])) : '';
 
         if (! in_array('Group', $types, true) || $id === null || $inbox === null || $username === '' || ! str_starts_with(strtolower($id), 'https://')) {
+            return null;
+        }
+
+        if (RemoteVideoChannelService::looksLikeChannel($actor)) {
             return null;
         }
 

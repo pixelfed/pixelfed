@@ -12,6 +12,7 @@ use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupSearchService;
 use App\Services\GroupService;
 use App\Services\RemoteStarterKitService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Services\SearchApiV2Service;
 use App\Services\StarterKitBrowseService;
 use App\Services\StarterKitService;
@@ -175,7 +176,7 @@ class SearchController extends Controller
 
             $type = Profile::query()->whereKey($account['id'] ?? 0)->value('actor_type');
 
-            if ($type !== null && $type !== 'Group') {
+            if ($type !== null && ($type !== 'Group' || RemoteVideoChannelService::isChannel($account['id'] ?? null))) {
                 return true;
             }
         }

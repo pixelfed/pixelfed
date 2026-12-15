@@ -79,5 +79,13 @@ const hovered = ref(false)
       <span v-if="tile.quote" class="sr-only">Quote</span>
       <AppIcon v-if="tile.album || tile.video" :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
     </span>
+    <span
+      v-if="tile.kind === 'media' && tile.badge && !tile.hidden"
+      class="absolute right-2 bottom-2 flex h-5 items-center rounded-md px-1.5 text-[11px] font-bold text-white tabular-nums"
+      :class="tile.live ? 'bg-badge' : 'bg-black/70'"
+      data-tile-badge
+    >
+      {{ tile.badge }}
+    </span>
   </PostLink>
 </template>

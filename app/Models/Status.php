@@ -164,6 +164,7 @@ class Status extends Model
         'story:reaction',
         'story:live',
         'loop',
+        'video:remote',
     ];
 
     const MAX_MENTIONS = 20;

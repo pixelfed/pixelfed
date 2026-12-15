@@ -15,6 +15,7 @@ use App\Util\ActivityPub\Inbox\HandlesLikes;
 use App\Util\ActivityPub\Inbox\HandlesMoves;
 use App\Util\ActivityPub\Inbox\HandlesQuoteAnswers;
 use App\Util\ActivityPub\Inbox\HandlesQuoteRequests;
+use App\Util\ActivityPub\Inbox\HandlesReplyApprovals;
 use App\Util\ActivityPub\Inbox\HandlesStarterKits;
 use App\Util\ActivityPub\Inbox\HandlesStories;
 use App\Util\ActivityPub\Inbox\HandlesUndos;
@@ -44,6 +45,7 @@ class Inbox
     use HandlesMoves;
     use HandlesQuoteAnswers;
     use HandlesQuoteRequests;
+    use HandlesReplyApprovals;
     use HandlesStarterKits;
     use HandlesStories;
     use HandlesUndos;
@@ -124,6 +126,10 @@ class Inbox
 
             case 'Delete':
                 $this->handleDeleteActivity();
+                break;
+
+            case 'ApproveReply':
+                $this->handleApproveReplyActivity();
                 break;
 
             case 'Like':

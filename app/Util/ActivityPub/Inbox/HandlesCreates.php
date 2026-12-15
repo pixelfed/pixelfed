@@ -11,6 +11,7 @@ use App\Models\Status;
 use App\Services\CollectionInboxService;
 use App\Services\FollowerService;
 use App\Services\PollService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Util\ActivityPub\Helpers;
 
 trait HandlesCreates
@@ -39,6 +40,12 @@ trait HandlesCreates
         }
 
         if ($activity['type'] == 'Question') {
+            return;
+        }
+
+        if (RemoteVideoService::isVideoObject($activity)) {
+            $this->handleVideoCreate($actor);
+
             return;
         }
 
@@ -306,6 +313,24 @@ trait HandlesCreates
         $poll->save();
 
         PollService::del($status->id);
+    }
+
+    public function handleVideoCreate(Profile $actor): void
+    {
+        $object = $this->payload['object'];
+        $id = Helpers::pluckval($object['id'] ?? null);
+
+        if (! is_string($id) || ! Helpers::validateUrl($id)) {
+            return;
+        }
+
+        if (! $this->deliveredObjectIsTrusted($object, $actor, $id)) {
+            Helpers::statusFirstOrFetch($id);
+
+            return;
+        }
+
+        RemoteVideoService::store($object, true);
     }
 
     /**

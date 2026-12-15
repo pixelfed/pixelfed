@@ -9,6 +9,7 @@ use App\Models\Profile;
 use App\Models\QuoteAuthorization;
 use App\Models\QuotePost;
 use App\Models\Status;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Transformer\ActivityPub\Verb\Note;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Facades\Cache;
@@ -152,7 +153,7 @@ class QuotePostService
 
         $reblog = isset($status['reblog']) && is_array($status['reblog']) ? $status['reblog'] : null;
 
-        return self::wordsOnly($status) || self::wordsOnly($reblog);
+        return self::wordsOnly($status) || self::wordsOnly($reblog) || RemoteVideoService::hiddenFromV1($status);
     }
 
     public static function isFeedable(Status $status): bool

@@ -10,6 +10,7 @@ use App\Models\GroupMember;
 use App\Models\GroupPost;
 use App\Models\Profile;
 use App\Services\GroupService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Util\ActivityPub\Helpers;
 
 class GroupSearchService
@@ -274,6 +275,10 @@ class GroupSearchService
             return $group;
         }
 
+        if (RemoteVideoChannelService::isChannel($profile->id)) {
+            return null;
+        }
+
         return GroupRemoteService::fromUrl($profile->remote_url);
     }
 
@@ -289,6 +294,7 @@ class GroupSearchService
 
         $byActor = Group::query()->where('local', false)->whereNull('status')->whereIn('actor_id', $ids)->pluck('id', 'actor_id')->all();
         $typed = Profile::query()->whereIn('id', $ids)->where('actor_type', 'Group')->whereNotNull('remote_url')->pluck('remote_url', 'id')->all();
+        $typed = array_diff_key($typed, array_flip(RemoteVideoChannelService::channelIds(array_keys($typed))));
         $out = [];
 
         foreach ($byActor as $actor => $gid) {

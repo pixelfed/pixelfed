@@ -55,13 +55,7 @@ trait HandlesDeletes
             return;
         }
 
-        $profile = Profile::whereRemoteUrl($actor)->first();
-
-        if (! $profile || $profile->private_key != null) {
-            return;
-        }
-
-        app(DirectMessageHandler::class)->handleDelete($profile, $objectId);
+        $this->handleDeleteTombstone($actor, $objectId);
     }
 
     /**

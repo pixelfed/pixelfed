@@ -6,6 +6,7 @@ use App\Jobs\HomeFeedPipeline\FeedFollowPipeline;
 use App\Jobs\HomeFeedPipeline\FeedUnfollowPipeline;
 use App\Models\Follower;
 use App\Services\FollowerService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Services\StoryIndexService;
 
 class FollowerObserver
@@ -20,6 +21,7 @@ class FollowerObserver
         FollowerService::add($follower->profile_id, $follower->following_id);
         app(StoryIndexService::class)->addFollowing($follower->profile_id, $follower->following_id);
         FeedFollowPipeline::dispatch($follower->profile_id, $follower->following_id)->onQueue('follow');
+        RemoteVideoChannelService::followed($follower->following_id);
     }
 
     /**

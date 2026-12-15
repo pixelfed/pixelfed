@@ -39,6 +39,7 @@ use App\Models\Like;
 use App\Models\Media;
 use App\Models\Notification;
 use App\Models\Profile;
+use App\Models\RemoteVideo;
 use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Models\User;
@@ -82,6 +83,8 @@ use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Services\ReblogService;
 use App\Services\RelationshipService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Services\SanitizeService;
 use App\Services\SnowflakeService;
 use App\Services\StarterKitConsentService;
@@ -946,12 +949,18 @@ class ApiV1Controller extends Controller
             ? ['public', 'unlisted', 'private']
             : ['public', 'unlisted'];
 
+        $channel = RemoteVideoChannelService::isChannel($profileId);
+
         $query = Status::query()
             ->select([
                 'id',
                 'reblog_of_id',
             ])
-            ->where('profile_id', $profileId)
+            ->when(
+                $channel,
+                fn ($q) => $q->whereIn('id', RemoteVideoChannelService::statusIds($profileId)),
+                fn ($q) => $q->where('profile_id', $profileId)
+            )
             ->whereIn('scope', $allowedScopes);
 
         if ($excludeReplies) {
@@ -981,6 +990,7 @@ class ApiV1Controller extends Controller
                         'video:album',
                         'photo:video:album',
                         'loop',
+                        RemoteVideo::STATUS_TYPE,
                     ],
                     default => [
                         'photo',
@@ -989,6 +999,7 @@ class ApiV1Controller extends Controller
                         'video:album',
                         'photo:video:album',
                         'loop',
+                        RemoteVideo::STATUS_TYPE,
                     ],
                 };
 
@@ -1004,6 +1015,7 @@ class ApiV1Controller extends Controller
                     'loop',
                     'reply',
                     'poll',
+                    RemoteVideo::STATUS_TYPE,
                 ];
 
                 $query->where(function ($q) use ($types) {
@@ -1086,7 +1098,7 @@ class ApiV1Controller extends Controller
                 continue;
             }
 
-            if ((int) $status['account']['id'] !== $profileId) {
+            if (! $channel && (int) $status['account']['id'] !== $profileId) {
                 continue;
             }
 
@@ -3057,7 +3069,7 @@ class ApiV1Controller extends Controller
         // from the top level, so the original author has to be lifted with the content
         $liftReblogAuthor = $napi && $includeReblogs && ! $request->filled('include_reblogs');
 
-        $postTypes = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'];
+        $postTypes = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album', RemoteVideo::STATUS_TYPE];
         $inTypes = $includeReblogs ? [...$postTypes, 'share'] : $postTypes;
 
         AccountService::setLastActive($request->user()->id);
@@ -4017,7 +4029,7 @@ class ApiV1Controller extends Controller
 
         abort_if(
             ! $status->type ||
-                ! in_array($status->type, ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album']),
+                ! in_array($status->type, ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album', RemoteVideo::STATUS_TYPE]),
             404,
         );
 
@@ -4122,7 +4134,7 @@ class ApiV1Controller extends Controller
 
         abort_if(
             ! $status->type ||
-                ! in_array($status->type, ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album']),
+                ! in_array($status->type, ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album', RemoteVideo::STATUS_TYPE]),
             404,
         );
 
@@ -4804,7 +4816,7 @@ class ApiV1Controller extends Controller
                 continue;
             }
 
-            if ($onlyMedia && empty($status['media_attachments'])) {
+            if ($onlyMedia && empty($status['media_attachments']) && ! RemoteVideoService::isVideoStatus($status)) {
                 continue;
             }
 
@@ -4977,7 +4989,7 @@ class ApiV1Controller extends Controller
 
         abort_if($status->in_reply_to_id || $status->reblog_of_id, 404);
         abort_if(! in_array($status->scope, ['public', 'unlisted', 'private']), 404);
-        abort_if(! in_array($status->type, ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album']), 404);
+        abort_if(! in_array($status->type, ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album', RemoteVideo::STATUS_TYPE]), 404);
 
         if ($status->scope == 'private') {
             abort_if(

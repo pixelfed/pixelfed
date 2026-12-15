@@ -45,7 +45,7 @@ const follow = useTagFollow()
 
 function isText(status: Status): boolean {
   const post = status.reblog ?? status
-  return !post.media_attachments?.length && plainText(post) !== ''
+  return !post.media_attachments?.length && !post.video && plainText(post) !== ''
 }
 
 const loaded = computed(() => timeline.data.value?.pages.flatMap((page) => page.data) ?? [])

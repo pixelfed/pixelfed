@@ -5,11 +5,12 @@ namespace App\Services;
 use App\Models\AccountInterstitial;
 use App\Models\Hashtag;
 use App\Models\Profile;
+use App\Models\RemoteVideo;
 use Illuminate\Support\Facades\Cache;
 
 class PublicContentService
 {
-    public const MEDIA_TYPES = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'];
+    public const MEDIA_TYPES = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album', RemoteVideo::STATUS_TYPE];
 
     public static function restricted(): bool
     {

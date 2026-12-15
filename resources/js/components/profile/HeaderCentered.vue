@@ -30,6 +30,7 @@ withDefaults(defineProps<HeaderProps>(), {
     <ProfileBio
       :account="profile.account"
       :links="profile.links ?? null"
+      :video-channel="profile.video_channel ?? null"
       :lines="3"
       center
       :small="!wide"
@@ -38,6 +39,7 @@ withDefaults(defineProps<HeaderProps>(), {
     <ProfileStats
       :account="profile.account"
       :visibility="profile.stats"
+      :videos="profile.video_channel?.kind === 'channel'"
       mode="divided"
       :small="!wide"
       class="max-w-full"
@@ -46,6 +48,7 @@ withDefaults(defineProps<HeaderProps>(), {
     <ProfileActions
       :account="profile.account"
       :is-self="isSelf"
+      :message="profile.video_channel?.kind !== 'channel'"
       :grow="!wide"
       bordered
       :placement="wide ? 'bottom-center' : 'bottom-end'"

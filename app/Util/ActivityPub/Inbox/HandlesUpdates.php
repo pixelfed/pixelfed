@@ -8,6 +8,7 @@ use App\Jobs\ProfilePipeline\HandleUpdateActivity;
 use App\Jobs\StatusPipeline\StatusRemoteUpdatePipeline;
 use App\Models\Status;
 use App\Services\CollectionInboxService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\Validator\UpdatePersonValidator;
 
@@ -33,6 +34,12 @@ trait HandlesUpdates
                 StatusRemoteUpdatePipeline::dispatch($activity);
             } elseif (! $status && $actor && $actor->domain !== null) {
                 app(DirectMessageHandler::class)->handleUpdate($activity, $actor);
+            }
+        } elseif (RemoteVideoService::isVideoObject($activity)) {
+            $actor = Helpers::pluckval($this->payload['actor'] ?? null);
+
+            if (is_string($actor) && Helpers::validateUrl($actor)) {
+                RemoteVideoService::update($activity, $actor);
             }
         } elseif (CollectionInboxService::isCollection($activity)) {
             $this->handleCollectionUpsert();

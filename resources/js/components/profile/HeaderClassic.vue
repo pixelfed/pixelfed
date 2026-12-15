@@ -28,9 +28,23 @@ withDefaults(defineProps<HeaderProps>(), {
     />
     <div class="flex min-w-0 flex-1 flex-col gap-3.5">
       <ProfileName :account="profile.account" :relationship="relationship" />
-      <ProfileActions :account="profile.account" :is-self="isSelf" />
-      <ProfileStats :account="profile.account" :visibility="profile.stats" />
-      <ProfileBio :account="profile.account" :links="profile.links ?? null" :lines="3" class="max-w-[520px]" />
+      <ProfileActions
+        :account="profile.account"
+        :is-self="isSelf"
+        :message="profile.video_channel?.kind !== 'channel'"
+      />
+      <ProfileStats
+        :account="profile.account"
+        :visibility="profile.stats"
+        :videos="profile.video_channel?.kind === 'channel'"
+      />
+      <ProfileBio
+        :account="profile.account"
+        :links="profile.links ?? null"
+        :video-channel="profile.video_channel ?? null"
+        :lines="3"
+        class="max-w-[520px]"
+      />
       <ProfileMutuals :account="profile.account" :mutuals="profile.mutuals" />
     </div>
   </header>
@@ -49,14 +63,27 @@ withDefaults(defineProps<HeaderProps>(), {
       <ProfileStats
         :account="profile.account"
         :visibility="profile.stats"
+        :videos="profile.video_channel?.kind === 'channel'"
         mode="columns"
         small
         class="min-w-0 flex-1"
       />
     </div>
     <ProfileName :account="profile.account" :relationship="relationship" size="sm" />
-    <ProfileBio :account="profile.account" :links="profile.links ?? null" :lines="3" small />
+    <ProfileBio
+      :account="profile.account"
+      :links="profile.links ?? null"
+      :video-channel="profile.video_channel ?? null"
+      :lines="3"
+      small
+    />
     <ProfileMutuals :account="profile.account" :mutuals="profile.mutuals" />
-    <ProfileActions :account="profile.account" :is-self="isSelf" grow bordered />
+    <ProfileActions
+      :account="profile.account"
+      :is-self="isSelf"
+      :message="profile.video_channel?.kind !== 'channel'"
+      grow
+      bordered
+    />
   </header>
 </template>

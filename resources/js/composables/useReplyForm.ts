@@ -37,7 +37,7 @@ export function useReplyForm(
   rootVisibility: MaybeRefOrGetter<string | undefined> = undefined,
   root: MaybeRefOrGetter<Status | undefined> = undefined,
 ) {
-  const reply = useReply(rootId)
+  const reply = useReply(rootId, () => toValue(root)?.video?.comments === 'approval')
   const { user } = useSession()
   const { limits } = useSiteConfig()
 

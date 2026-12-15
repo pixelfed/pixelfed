@@ -20,11 +20,13 @@ const props = withDefaults(
     visibility?: ProfileStatsVisibility | null
     mode?: 'inline' | 'columns' | 'divided' | 'stacked'
     small?: boolean
+    videos?: boolean
   }>(),
   {
     visibility: null,
     mode: 'inline',
     small: false,
+    videos: false,
   },
 )
 
@@ -41,7 +43,13 @@ function followStat(kind: FollowListKind, fallback: number, label: (value: numbe
 
 const stats = computed<Stat[]>(() => [
   {
-    label: props.account.statuses_count === 1 ? 'post' : 'posts',
+    label: props.videos
+      ? props.account.statuses_count === 1
+        ? 'video'
+        : 'videos'
+      : props.account.statuses_count === 1
+        ? 'post'
+        : 'posts',
     value: props.account.statuses_count,
     list: null,
     mine: false,

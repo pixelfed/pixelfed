@@ -31,15 +31,30 @@ withDefaults(defineProps<HeaderProps>(), {
           :own="isSelf"
         />
       </span>
-      <ProfileActions :account="profile.account" :is-self="isSelf" bordered class="pb-1.5" />
+      <ProfileActions
+        :account="profile.account"
+        :is-self="isSelf"
+        :message="profile.video_channel?.kind !== 'channel'"
+        bordered
+        class="pb-1.5"
+      />
     </div>
     <div class="flex items-start gap-12 px-6 pt-4">
       <div class="flex min-w-0 flex-1 flex-col gap-3">
         <ProfileName :account="profile.account" :relationship="relationship" />
-        <ProfileBio :account="profile.account" :links="profile.links ?? null" :lines="2" />
+        <ProfileBio
+          :account="profile.account"
+          :links="profile.links ?? null"
+          :video-channel="profile.video_channel ?? null"
+          :lines="2"
+        />
       </div>
       <div class="flex shrink-0 flex-col items-end gap-3.5 pt-1">
-        <ProfileStats :account="profile.account" :visibility="profile.stats" />
+        <ProfileStats
+          :account="profile.account"
+          :visibility="profile.stats"
+          :videos="profile.video_channel?.kind === 'channel'"
+        />
         <ProfileMutuals :account="profile.account" :mutuals="profile.mutuals" />
       </div>
     </div>
@@ -60,10 +75,28 @@ withDefaults(defineProps<HeaderProps>(), {
     </span>
     <div class="flex flex-col gap-2.5 px-2 pt-3">
       <ProfileName :account="profile.account" :relationship="relationship" size="sm" />
-      <ProfileBio :account="profile.account" :links="profile.links ?? null" :lines="2" small />
-      <ProfileStats :account="profile.account" :visibility="profile.stats" small />
+      <ProfileBio
+        :account="profile.account"
+        :links="profile.links ?? null"
+        :video-channel="profile.video_channel ?? null"
+        :lines="2"
+        small
+      />
+      <ProfileStats
+        :account="profile.account"
+        :visibility="profile.stats"
+        :videos="profile.video_channel?.kind === 'channel'"
+        small
+      />
       <ProfileMutuals :account="profile.account" :mutuals="profile.mutuals" />
-      <ProfileActions :account="profile.account" :is-self="isSelf" grow bordered class="pt-1.5" />
+      <ProfileActions
+        :account="profile.account"
+        :is-self="isSelf"
+        :message="profile.video_channel?.kind !== 'channel'"
+        grow
+        bordered
+        class="pt-1.5"
+      />
     </div>
   </header>
 </template>

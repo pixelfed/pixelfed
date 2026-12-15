@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Like;
 use App\Models\Status;
 use App\Services\Media\RemoteVideoPoster;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Transformer\Api\StatusStatelessTransformer;
 use Illuminate\Support\Facades\Cache;
 use League\Fractal;
@@ -136,6 +137,7 @@ class StatusService
         }
 
         $status['replies_count'] = $status['reply_count'];
+        $status = RemoteVideoService::mastodon($status);
 
         if (config('exp.emc') == false) {
             return $status;

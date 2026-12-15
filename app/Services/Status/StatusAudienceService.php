@@ -5,6 +5,7 @@ namespace App\Services\Status;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Services\Groups\GroupMentionService;
+use App\Services\ReplyApprovalService;
 
 class StatusAudienceService
 {
@@ -34,6 +35,10 @@ class StatusAudienceService
 
         if (in_array($status->type, ['story:reply', 'story:reaction'], true)) {
             return self::clean($parentInbox);
+        }
+
+        if (ReplyApprovalService::isPending($status->id)) {
+            return self::clean(ReplyApprovalService::approverInboxes($status) ?: $parentInbox);
         }
 
         $audience = $profile->getAudienceInbox();

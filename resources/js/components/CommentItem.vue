@@ -184,6 +184,14 @@ function jumpToParent(event: MouseEvent) {
           <PostLink :status="comment" class="underline-offset-2 hover:underline">
             <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
           </PostLink>
+          <span
+            v-if="comment.approval === 'pending'"
+            class="flex items-center gap-1 font-semibold text-ink-soft"
+            data-awaiting-approval
+          >
+            <AppIcon name="hourglass-outline" :size="13" />
+            Awaiting approval
+          </span>
           <VisibilityLabel :status="comment" variant="inline" :separator="false" />
           <EditedLabel :status="comment" :separator="false" />
           <button

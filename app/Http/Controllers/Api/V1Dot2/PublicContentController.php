@@ -9,6 +9,8 @@ use App\Services\AdminShadowFilterService;
 use App\Services\HashtagService;
 use App\Services\LandingContentService;
 use App\Services\PublicContentService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Services\WebUiUrls;
 use App\Support\CursorToken;
 use Illuminate\Http\JsonResponse;
@@ -53,7 +55,11 @@ class PublicContentController extends Controller
 
         $query = Status::query()
             ->select('id')
-            ->where('profile_id', $account['id'])
+            ->when(
+                RemoteVideoChannelService::isChannel($account['id']),
+                fn ($q) => $q->whereIn('id', RemoteVideoChannelService::statusIds($account['id'])),
+                fn ($q) => $q->where('profile_id', $account['id'])
+            )
             ->whereIn('scope', ['public', 'unlisted'])
             ->when($request->filled('max_id'), fn ($q) => $q->where('id', '<', $request->input('max_id')));
 
@@ -205,7 +211,7 @@ class PublicContentController extends Controller
             $last = $sid;
             $status = PublicContentService::status($sid);
 
-            if (! $status || $status['visibility'] !== 'public' || ($onlyMedia && empty($status['media_attachments']))) {
+            if (! $status || $status['visibility'] !== 'public' || ($onlyMedia && empty($status['media_attachments']) && ! RemoteVideoService::isVideoStatus($status))) {
                 continue;
             }
 

@@ -6,19 +6,21 @@ import RichText from '@/components/RichText.vue'
 import TranslateLine from '@/components/TranslateLine.vue'
 import { useSession } from '@/composables/useSession'
 import { useTranslatable } from '@/composables/useTranslation'
-import type { Account, ProfileLink } from '@/types/pixelfed'
+import type { Account, ProfileLink, RemoteVideoAccountRef, VideoChannelInfo } from '@/types/pixelfed'
 import { linkRel, primaryLink } from '@/utils/profileLinks'
 
 const props = withDefaults(
   defineProps<{
     account: Account
     links?: ProfileLink[] | null
+    videoChannel?: VideoChannelInfo | null
     lines?: number
     center?: boolean
     small?: boolean
   }>(),
   {
     links: null,
+    videoChannel: null,
     lines: 3,
     center: false,
     small: false,
@@ -32,7 +34,26 @@ const primary = computed(() => (props.links ? primaryLink(props.links) : null))
 const more = computed(() => (props.links ? props.links.length - (primary.value ? 1 : 0) : 0))
 const rel = computed(() => linkRel(!!props.account.local))
 const linksOpen = ref(false)
-const visible = computed(() => hasBio.value || !!website.value || !!location.value || !!primary.value || more.value > 0)
+type LinkedRef = RemoteVideoAccountRef & { acct: string }
+
+const owner = computed(() => {
+  const ref = props.videoChannel?.kind === 'channel' ? props.videoChannel.owner : null
+  return ref?.acct ? (ref as LinkedRef) : null
+})
+const channels = computed(() =>
+  props.videoChannel?.kind === 'account'
+    ? props.videoChannel.channels.filter((channel): channel is LinkedRef => !!channel.acct)
+    : [],
+)
+const shownChannels = computed(() => channels.value.slice(0, 3))
+const hasVideo = computed(() => !!owner.value || channels.value.length > 0)
+const visible = computed(
+  () => hasBio.value || !!website.value || !!location.value || !!primary.value || more.value > 0 || hasVideo.value,
+)
+
+function profileRoute(acct: string) {
+  return { name: 'profile', params: { username: acct } }
+}
 
 const { user } = useSession()
 const tr = useTranslatable(() => ({
@@ -58,10 +79,34 @@ const tr = useTranslatable(() => ({
     />
     <TranslateLine v-if="hasBio" :t="tr" :class="center ? 'justify-center' : ''" />
     <div
-      v-if="website || location || primary || more > 0"
+      v-if="website || location || primary || more > 0 || hasVideo"
       class="flex flex-wrap gap-x-4 gap-y-1.5"
       :class="[small ? 'text-small' : 'text-[14px]', center ? 'justify-center' : '']"
     >
+      <span v-if="owner" class="inline-flex min-w-0 items-center gap-1.5 text-mute" data-video-channel-owner>
+        <AppIcon name="videocam-outline" :size="15" class="shrink-0" />
+        <span class="truncate">
+          Channel by
+          <RouterLink :to="profileRoute(owner.acct)" class="font-semibold text-ink-soft hover:text-ink">
+            @{{ owner.acct }}
+          </RouterLink>
+        </span>
+      </span>
+      <span v-else-if="channels.length" class="inline-flex min-w-0 items-center gap-1.5 text-mute" data-video-channels>
+        <AppIcon name="videocam-outline" :size="15" class="shrink-0" />
+        <span class="truncate">
+          {{ channels.length === 1 ? 'Channel' : 'Channels' }}
+          <template v-for="(channel, index) in shownChannels" :key="channel.id">
+            <span v-if="index > 0">,</span>
+            <RouterLink :to="profileRoute(channel.acct)" class="font-semibold text-ink-soft hover:text-ink">
+              {{ channel.display_name || channel.username }}
+            </RouterLink>
+          </template>
+          <span v-if="channels.length > shownChannels.length">
+            and {{ channels.length - shownChannels.length }} more
+          </span>
+        </span>
+      </span>
       <span v-if="location" class="inline-flex min-w-0 items-center gap-1.5 text-mute">
         <AppIcon name="location-outline" :size="15" class="shrink-0" />
         <span class="truncate">{{ location }}</span>

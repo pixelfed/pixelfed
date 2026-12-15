@@ -12,6 +12,7 @@ import LikesLine from '@/components/LikesLine.vue'
 import PostMedia from '@/components/PostMedia.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
+import RemoteVideoPlayer from '@/components/RemoteVideoPlayer.vue'
 import RichText from '@/components/RichText.vue'
 import StoryAvatar from '@/components/StoryAvatar.vue'
 import TranslateLine from '@/components/TranslateLine.vue'
@@ -25,6 +26,7 @@ import { loginHereUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
 import type { Status } from '@/types/pixelfed'
 import { timeAgo } from '@/utils/format'
+import { channelLabel, durationLabel, viewsLabel } from '@/utils/remoteVideo'
 import { placeRoute } from '@/utils/statuses'
 
 const props = withDefaults(
@@ -39,7 +41,20 @@ const props = withDefaults(
 
 const { user } = useSession()
 const threads = provideCommentThreads()
-const commentsOff = computed(() => !!props.status.comments_disabled)
+const video = computed(() => props.status.video ?? null)
+const commentsOff = computed(() => !!props.status.comments_disabled || video.value?.comments === 'off')
+const channel = computed(() => channelLabel(video.value))
+const channelLink = computed(() =>
+  video.value?.channel?.acct ? { name: 'profile', params: { username: video.value.channel.acct } } : null,
+)
+const videoMeta = computed(() => {
+  if (!video.value) {
+    return null
+  }
+  return [video.value.live ? 'Live' : durationLabel(video.value.duration), viewsLabel(video.value.views)]
+    .filter(Boolean)
+    .join(' · ')
+})
 const reply = useReplyForm(
   () => props.status.id,
   threads,
@@ -73,7 +88,15 @@ defineExpose({ focusComposer })
     "
   >
     <div :class="variant === 'split' ? 'relative min-w-0 flex-1' : ''">
+      <RemoteVideoPlayer
+        v-if="video"
+        :status="status"
+        :fill="variant === 'split'"
+        :rounded="variant === 'split' ? '' : 'rounded-md'"
+        data-hero-detail
+      />
       <PostMedia
+        v-else
         :status="status"
         :fill="variant === 'split'"
         :rounded="variant === 'split' ? '' : 'rounded-md'"
@@ -97,7 +120,20 @@ defineExpose({ focusComposer })
         />
         <div class="flex min-w-0 flex-1 flex-col">
           <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ status.account.acct }}</RouterLink>
-          <RouterLink v-if="place && placeLink" :to="placeLink" class="truncate text-caption text-mute hover:text-ink">
+          <span v-if="video" class="truncate text-caption text-mute" data-remote-video-source>
+            <template v-if="channel">
+              on
+              <RouterLink v-if="channelLink" :to="channelLink" class="hover:text-ink">{{ channel }}</RouterLink>
+              <template v-else>{{ channel }}</template>
+              <template v-if="video.host">·</template>
+            </template>
+            {{ video.host }}
+          </span>
+          <RouterLink
+            v-else-if="place && placeLink"
+            :to="placeLink"
+            class="truncate text-caption text-mute hover:text-ink"
+          >
             {{ place }}
           </RouterLink>
           <span v-else-if="place" class="truncate text-caption text-mute">{{ place }}</span>
@@ -111,6 +147,21 @@ defineExpose({ focusComposer })
         class="flex min-h-0 flex-1 flex-col gap-5 py-4"
         :class="variant === 'split' ? 'overflow-x-hidden overflow-y-auto px-4' : ''"
       >
+        <div v-if="video" class="flex flex-col gap-1" data-remote-video-heading>
+          <h2 class="text-[17px] leading-snug font-semibold text-ink">{{ video.title }}</h2>
+          <p class="text-caption text-mute">
+            <template v-if="videoMeta">{{ videoMeta }} on</template>
+            <a
+              :href="video.watch_url"
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              class="font-semibold text-ink-soft underline-offset-2 hover:underline"
+            >
+              {{ video.host }}
+            </a>
+          </p>
+        </div>
+
         <div v-if="status.content || status.content_text || status.quote" class="flex items-start gap-3">
           <RouterLink :to="profile" tabindex="-1" aria-hidden="true" class="shrink-0 rounded-full" data-account-avatar>
             <Avatar :src="status.account.avatar" :name="status.account.username" :size="32" />
@@ -164,6 +215,14 @@ defineExpose({ focusComposer })
       </p>
 
       <div v-else-if="user" class="shrink-0 border-t border-line" :class="variant === 'split' ? 'pr-2 pl-4' : ''">
+        <p
+          v-if="video?.comments === 'approval'"
+          class="flex items-center gap-1.5 pt-2.5 text-caption text-mute"
+          data-comment-approval-note
+        >
+          <AppIcon name="hourglass-outline" :size="14" class="shrink-0" />
+          The uploader on {{ video.host }} approves comments before they show there.
+        </p>
         <CommentComposer :form="reply" />
       </div>
 

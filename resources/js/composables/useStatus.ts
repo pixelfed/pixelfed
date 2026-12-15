@@ -76,13 +76,18 @@ export function useComments(
   return { query, items }
 }
 
-export function useReply(postId: MaybeRefOrGetter<string>) {
+export function useReply(postId: MaybeRefOrGetter<string>, awaitsApproval: MaybeRefOrGetter<boolean> = false) {
   const queryClient = useQueryClient()
   const quietLanguage = useQuietLanguage()
 
   return useMutation({
-    mutationFn: async ({ parentId, input }: { parentId: string; input: ReplyInput }) =>
-      postReply(parentId, { ...input, language: input.language ?? (await quietLanguage(input.status)) }),
+    mutationFn: async ({ parentId, input }: { parentId: string; input: ReplyInput }) => {
+      const created = await postReply(parentId, {
+        ...input,
+        language: input.language ?? (await quietLanguage(input.status)),
+      })
+      return toValue(awaitsApproval) ? { ...created, approval: 'pending' as const } : created
+    },
     onSuccess: (reply, { parentId }) => {
       const topLevel = parentId === toValue(postId)
 

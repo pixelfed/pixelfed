@@ -266,6 +266,12 @@ class FederationController extends Controller
                 return;
             }
 
+            if (is_string($obj['object'] ?? null) && $this->isKnownTombstone($obj['object'])) {
+                dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('delete');
+
+                return;
+            }
+
             return;
         }
 
@@ -368,6 +374,12 @@ class FederationController extends Controller
             }
 
             if (is_string($obj['object'] ?? null) && StarterKitService::isKnownStamp($obj['object'])) {
+                dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
+
+                return;
+            }
+
+            if (is_string($obj['object'] ?? null) && $this->isKnownTombstone($obj['object'])) {
                 dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
 
                 return;

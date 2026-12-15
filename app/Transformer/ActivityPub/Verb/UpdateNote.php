@@ -13,6 +13,7 @@ use App\Services\MediaService;
 use App\Services\PostLanguageService;
 use App\Services\QuotePostService;
 use App\Services\QuoteService;
+use App\Services\ReplyApprovalService;
 use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
 use Illuminate\Support\Str;
@@ -100,6 +101,7 @@ class UpdateNote extends Fractal\TransformerAbstract
                     'Emoji' => 'toot:Emoji',
                     ...QuoteService::NOTE_CONTEXT_TERMS,
                     ...QuotePostService::NOTE_CONTEXT_TERMS,
+                    ...ReplyApprovalService::NOTE_CONTEXT_TERMS,
                     ...License::NOTE_CONTEXT_TERMS,
                     ...ContentCredentialService::NOTE_CONTEXT_TERMS,
                     ...ExifData::NOTE_CONTEXT_TERMS,
@@ -131,6 +133,7 @@ class UpdateNote extends Fractal\TransformerAbstract
                 'commentsEnabled' => (bool) ! $status->comments_disabled,
                 'interactionPolicy' => QuoteService::interactionPolicy($status),
                 ...QuotePostService::noteFields($status),
+                ...ReplyApprovalService::noteFields($status),
                 ...ThreadCollectionService::noteFields($status),
                 'updated' => $latestEdit->created_at->toAtomString(),
                 'capabilities' => [
