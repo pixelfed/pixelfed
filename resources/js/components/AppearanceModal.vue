@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -8,6 +9,7 @@ import { useLayout, type LayoutName } from '@/composables/useLayout'
 import { useMediaFit } from '@/composables/useMediaFit'
 import { useMotion } from '@/composables/useMotion'
 import { useNavLabels } from '@/composables/useNavItems'
+import { useStaticHeader } from '@/composables/useStaticHeader'
 import { useTheme, type ThemePreference } from '@/composables/useTheme'
 import { transition } from '@/lib/viewTransition'
 import type { IconName } from '@/utils/ionicons'
@@ -19,6 +21,20 @@ const { preference, setPreference } = useTheme()
 const { fit, setFit } = useMediaFit()
 const { reduceMotion, systemReduced, setReduceMotion } = useMotion()
 const { labels, setLabels } = useNavLabels()
+const { pinned, visit, setStaticHeader } = useStaticHeader()
+
+const hasHeader = computed(() => layout.value !== 'rail' || isCompact.value)
+const headerHint = computed(() => {
+  if (visit.value === 'on') {
+    return 'On for this visit because of the link you opened. Change it to save your own choice on this device.'
+  }
+  if (visit.value === 'off') {
+    return 'Off for this visit because of the link you opened. Change it to save your own choice on this device.'
+  }
+  return layout.value === 'pill' && !isCompact.value
+    ? 'Keeps the top bar in view while you scroll. Pill shows it on smaller screens. Saved on this device.'
+    : 'Keeps the top bar in view while you scroll. Saved on this device.'
+})
 
 function pickLayout(key: LayoutName) {
   if (key !== layout.value) {
@@ -127,6 +143,13 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
           label="Labels under the icons"
           hint="Shows each name in the Rail sidebar. When off, the sidebar is slimmer and names show on hover. Saved on this device."
           @update:model-value="setLabels"
+        />
+        <SwitchRow
+          v-if="hasHeader"
+          :model-value="pinned"
+          label="Static header"
+          :hint="headerHint"
+          @update:model-value="setStaticHeader"
         />
       </div>
 

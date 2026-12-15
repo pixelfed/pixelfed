@@ -114,7 +114,10 @@ const navLink =
   </div>
 
   <div v-else class="flex items-start gap-12 pt-7">
-    <aside class="sticky top-7 flex w-[220px] shrink-0 flex-col gap-1" aria-label="Group settings">
+    <aside
+      class="sticky top-[calc(var(--pin-top,0px)+1.75rem)] flex w-[220px] shrink-0 flex-col gap-1"
+      aria-label="Group settings"
+    >
       <RouterLink :to="groupRoute(group.id)" class="mb-3.5 flex items-center gap-2.5 rounded-xl py-1 hover:underline">
         <GroupAvatar :src="group.avatar" :name="group.name" :size="40" />
         <span class="flex min-w-0 flex-col leading-[1.25]">

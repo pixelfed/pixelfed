@@ -4,6 +4,7 @@ import App from './App.vue'
 import { keys } from './api/keys'
 import { initLayout } from './composables/useLayout'
 import { initMotion } from './composables/useMotion'
+import { initStaticHeader } from './composables/useStaticHeader'
 import { initTheme } from './composables/useTheme'
 import { watchAppUpdates } from './lib/appUpdate'
 import { redirectToLogin, redirectToSudo } from './lib/auth'
@@ -16,6 +17,7 @@ import { router } from './router'
 initTheme()
 initLayout()
 initMotion()
+initStaticHeader()
 initPwa()
 watchAppUpdates(router)
 installViewTransitions(router)

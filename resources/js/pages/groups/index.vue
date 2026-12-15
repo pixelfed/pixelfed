@@ -337,7 +337,7 @@ const titleClass = computed(() =>
               :popular="popularGroups"
               :selected="feedGroup"
               :loading="mine.isPending.value"
-              class="sticky top-6 hidden max-h-[calc(100dvh-3rem)] shrink-0 [scrollbar-width:none] overflow-y-auto @4xl/groups:flex"
+              class="sticky top-[calc(var(--pin-top,0px)+1.5rem)] hidden max-h-[calc(100dvh-3rem-var(--pin-top,0px))] shrink-0 [scrollbar-width:none] overflow-y-auto @4xl/groups:flex"
               @select="filterFeed"
             />
           </div>

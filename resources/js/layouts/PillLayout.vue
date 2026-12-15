@@ -1,5 +1,7 @@
 <script setup lang="ts">
-withDefaults(
+import { usePinnedHeader } from '@/composables/useStaticHeader'
+
+const props = withDefaults(
   defineProps<{
     upright: boolean
     wide?: boolean
@@ -10,6 +12,8 @@ withDefaults(
     full: false,
   },
 )
+
+const pin = usePinnedHeader(() => !props.upright && !props.full)
 </script>
 
 <template>
@@ -37,8 +41,17 @@ withDefaults(
     </main>
   </div>
 
-  <div v-else class="flex flex-col bg-bg text-ink" :class="full ? 'h-dvh' : 'min-h-dvh'">
-    <header class="flex min-h-[68px] shrink-0 items-center justify-between px-4 py-3 sm:px-8">
+  <div
+    v-else
+    class="flex flex-col bg-bg text-ink"
+    :class="full ? 'h-dvh' : 'min-h-dvh'"
+    :style="pin.active.value ? { '--pin-top': '68px' } : undefined"
+  >
+    <header
+      class="flex min-h-[68px] shrink-0 items-center justify-between px-4 py-3 sm:px-8"
+      :class="pin.headerClass.value"
+      :data-static-header="pin.active.value ? '' : undefined"
+    >
       <slot name="header" />
     </header>
 
