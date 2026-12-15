@@ -13,7 +13,7 @@ import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useSettingsResource } from '@/composables/useSettings'
 import { getErrorMessage } from '@/lib/http'
-import type { CameraStyle, MediaSettings } from '@/types/settings'
+import type { CameraStyle, LicenseView, MediaSettings } from '@/types/settings'
 import { secondaryButton } from '@/utils/form'
 import type { IconName } from '@/utils/ionicons'
 
@@ -22,6 +22,12 @@ const CAMERA_STYLES: { key: CameraStyle; label: string; hint: string }[] = [
   { key: 'badge', label: 'Badge', hint: 'A badge on the photo' },
   { key: 'menu', label: 'Menu', hint: 'In the post menu' },
   { key: 'overlay', label: 'Overlay', hint: 'A strip over the photo' },
+]
+
+const LICENSE_VIEWS: { value: LicenseView; label: string; hint: string }[] = [
+  { value: 'photo', label: 'On the photo', hint: 'A CC chip next to ALT. Tap it to see what the license allows.' },
+  { value: 'viewer', label: 'Only in the photo viewer', hint: 'Beside ALT in the viewer, and in About this photo.' },
+  { value: 'off', label: 'Off', hint: 'Licenses are never shown.' },
 ]
 
 const CAMERA_SHOWN: { icon: IconName; label: string }[] = [
@@ -81,6 +87,12 @@ const cameraLists = [
   { title: 'Never saved', items: CAMERA_NEVER },
 ]
 
+function setLicenseView(value: LicenseView | null) {
+  if (value && settings.value && value !== settings.value.license_view) {
+    media.save({ license_view: value })
+  }
+}
+
 function setCameraStyle(style: CameraStyle) {
   if (settings.value && style !== settings.value.camera_style) {
     media.save({ camera_style: style })
@@ -133,6 +145,21 @@ function openSync() {
           You've used both syncs for today. Try again tomorrow.
         </span>
       </div>
+
+      <section aria-label="Showing licenses" data-setting="Showing licenses" class="flex flex-col gap-3">
+        <div class="flex flex-col gap-0.5">
+          <h3 class="text-small font-semibold text-mute">Showing licenses</h3>
+          <p class="text-caption text-pretty text-mute">
+            On posts you browse, for photos shared under Creative Commons or in the public domain.
+          </p>
+        </div>
+        <RadioList
+          :model-value="settings.license_view"
+          name="license-view"
+          :options="LICENSE_VIEWS"
+          @update:model-value="setLicenseView"
+        />
+      </section>
 
       <SettingsSection title="Descriptions">
         <SwitchRow

@@ -18,6 +18,8 @@ class MediaController extends BaseSettingsController
 {
     public const MAX_SYNCS_PER_DAY = 2;
 
+    public const LICENSE_VIEWS = ['photo', 'viewer', 'off'];
+
     public function show(Request $request): JsonResponse
     {
         $user = $this->authorizeRequest($request, 'read');
@@ -37,6 +39,7 @@ class MediaController extends BaseSettingsController
             'camera_date' => 'sometimes|boolean',
             'camera_view' => 'sometimes|boolean',
             'camera_style' => ['sometimes', 'string', Rule::in(CameraService::STYLES)],
+            'license_view' => ['sometimes', 'string', Rule::in(self::LICENSE_VIEWS)],
         ]);
 
         $sync = $request->boolean('sync_licenses');
@@ -74,6 +77,7 @@ class MediaController extends BaseSettingsController
         }
 
         $this->updateCamera($request, $settings, $user);
+        $this->updateLicenseView($request, $settings);
 
         if ($sync) {
             Cache::put($syncKey, (int) Cache::get($syncKey, 0) + 1, 86400);
@@ -104,6 +108,7 @@ class MediaController extends BaseSettingsController
                 ])
                 ->values(),
             'syncs_remaining' => max(0, self::MAX_SYNCS_PER_DAY - (int) Cache::get($this->syncKey($user), 0)),
+            'license_view' => $this->licenseView($settings->other),
             ...$this->cameraSettings($settings->other),
         ];
     }
@@ -154,6 +159,25 @@ class MediaController extends BaseSettingsController
         $settings->other = $other;
         $settings->save();
         CameraService::forgetPreferences($user->profile_id);
+    }
+
+    protected function licenseView(mixed $other): string
+    {
+        $view = is_array($other) ? ($other['license_view'] ?? null) : null;
+
+        return is_string($view) && in_array($view, self::LICENSE_VIEWS, true) ? $view : self::LICENSE_VIEWS[0];
+    }
+
+    protected function updateLicenseView(Request $request, UserSetting $settings): void
+    {
+        if (! $request->has('license_view')) {
+            return;
+        }
+
+        $other = is_array($settings->other) ? $settings->other : [];
+        $other['license_view'] = (string) $request->input('license_view');
+        $settings->other = $other;
+        $settings->save();
     }
 
     protected function syncKey(User $user): string

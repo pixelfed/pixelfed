@@ -197,12 +197,15 @@ export type CameraMode = 'shown' | 'optin' | 'off'
 
 export type CameraStyle = 'inline' | 'badge' | 'menu' | 'overlay'
 
+export type LicenseView = 'photo' | 'viewer' | 'off'
+
 export interface MediaSettings {
   default_license: number
   media_descriptions: boolean
   licenses: License[]
   syncs_remaining: number
   synced?: boolean
+  license_view: LicenseView
   camera_mode: CameraMode
   camera_details: boolean
   camera_date: boolean

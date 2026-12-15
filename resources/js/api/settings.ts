@@ -11,6 +11,7 @@ import type {
   EmailSettings,
   ExportType,
   FeaturedCollection,
+  LicenseView,
   LoginActivity,
   ManagedChild,
   MediaSettings,
@@ -188,6 +189,7 @@ export function updateMediaSettings(patch: {
   camera_date?: boolean
   camera_view?: boolean
   camera_style?: CameraStyle
+  license_view?: LicenseView
 }): Promise<MediaSettings> {
   return putJson<MediaSettings>(`${BASE}/media`, patch)
 }

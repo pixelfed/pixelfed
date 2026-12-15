@@ -6,8 +6,11 @@ import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import GifPlayer from '@/components/GifPlayer.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
+import LicenseCard from '@/components/license/LicenseCard.vue'
+import LicenseMark from '@/components/license/LicenseMark.vue'
 import { useCameraView } from '@/composables/useCameraView'
 import { useFeedSettings } from '@/composables/useFeedSettings'
+import { useLicenseView } from '@/composables/useLicenseView'
 import { hasAspect, measureMedia, mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaFit } from '@/composables/useMediaFit'
 import { useMediaViewer } from '@/composables/useMediaViewer'
@@ -17,6 +20,7 @@ import type { MediaAttachment, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { cameraLine, cameraSubtitle, cameraTitle, hasCamera } from '@/utils/camera'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
+import { creditLine, openLicenseOf } from '@/utils/licenses'
 import { frameAspect, isGif, isVideo, posterUrl, videoSrc } from '@/utils/media'
 
 const props = withDefaults(
@@ -43,11 +47,13 @@ const { fit } = useMediaFit()
 const { settings } = useFeedSettings()
 const viewer = useMediaViewer()
 const { style: cameraStyle } = useCameraView()
+const { view: licenseView } = useLicenseView()
 
 const index = ref(0)
 const revealed = ref(false)
 const altOpen = ref<string | null>(null)
 const cameraOpen = ref<string | null>(null)
+const licenseOpen = ref<string | null>(null)
 const hud = ref(false)
 const track = ref<HTMLElement | null>(null)
 const loaded = ref<Record<string, true>>({})
@@ -75,6 +81,13 @@ const frameStyle = computed(() =>
         maxHeight: fit.value === 'shape' ? '80dvh' : undefined,
       },
 )
+const who = computed(() => (props.status.reblog ?? props.status).account.username)
+const openLicense = computed(() => {
+  const item = media.value.find((entry) => entry.id === licenseOpen.value)
+  const info = item ? chipLicense(item) : null
+  return item && info ? { id: item.id, info, credit: creditLine(props.status, item, info) } : null
+})
+const popoverOpen = computed(() => !!cameraOpen.value || !!licenseOpen.value)
 const objectClass = computed(() => (mode.value === 'crop' ? 'object-cover' : 'object-contain'))
 const settled = computed(() => {
   const current = media.value[index.value]
@@ -120,6 +133,7 @@ function altText(item: MediaAttachment): string {
 function toggleAlt(item: MediaAttachment) {
   altOpen.value = altOpen.value === item.id ? null : item.id
   cameraOpen.value = null
+  licenseOpen.value = null
 }
 
 function cameraOf(item: MediaAttachment) {
@@ -134,6 +148,17 @@ function toggleCamera(item: MediaAttachment) {
   }
   cameraOpen.value = cameraOpen.value === item.id ? null : item.id
   altOpen.value = null
+  licenseOpen.value = null
+}
+
+function chipLicense(item: MediaAttachment) {
+  return licenseView.value === 'photo' && (!isVideo(item) || isGif(item)) ? openLicenseOf(item) : null
+}
+
+function toggleLicense(item: MediaAttachment) {
+  licenseOpen.value = licenseOpen.value === item.id ? null : item.id
+  altOpen.value = null
+  cameraOpen.value = null
 }
 
 function cameraPressed(item: MediaAttachment): boolean {
@@ -170,6 +195,7 @@ function go(position: number, instant = false) {
 
 watch(index, (position) => {
   cameraOpen.value = null
+  licenseOpen.value = null
   emit('index', position)
 })
 
@@ -249,6 +275,21 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             >
               ALT
             </button>
+            <button
+              v-if="chipLicense(item)"
+              type="button"
+              data-license-chip
+              :aria-expanded="licenseOpen === item.id"
+              :aria-controls="`license-${status.id}-${item.id}`"
+              :aria-label="`License: ${chipLicense(item)?.title}`"
+              :tabindex="position === index ? 0 : -1"
+              class="flex h-[22px] items-center gap-1 rounded-md pr-1.5 pl-1"
+              :class="licenseOpen === item.id ? 'bg-white text-black' : 'bg-black/65 text-white hover:bg-black/80'"
+              @click="toggleLicense(item)"
+            >
+              <LicenseMark :size="14" />
+              <span class="text-[11px] font-bold tracking-[0.04em]">{{ chipLicense(item)?.chip }}</span>
+            </button>
           </template>
         </GifPlayer>
         <video
@@ -318,7 +359,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             <CameraDetailsCard :camera="item.camera ?? {}" />
           </div>
           <div
-            v-if="altText(item) || cameraOf(item) || isKlipy(item)"
+            v-if="altText(item) || cameraOf(item) || chipLicense(item) || isKlipy(item)"
             class="absolute bottom-2.5 left-2.5 flex gap-1.5"
           >
             <KlipyMark v-if="isKlipy(item)" :placed="false" class="self-center" />
@@ -350,8 +391,31 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             >
               <AppIcon name="camera-outline" :size="14" />
             </button>
+            <button
+              v-if="chipLicense(item)"
+              type="button"
+              data-license-chip
+              :aria-expanded="licenseOpen === item.id"
+              :aria-controls="`license-${status.id}-${item.id}`"
+              :aria-label="`License: ${chipLicense(item)?.title}`"
+              :tabindex="position === index ? 0 : -1"
+              class="flex h-[22px] items-center gap-1 rounded-md pr-1.5 pl-1"
+              :class="licenseOpen === item.id ? 'bg-white text-black' : 'bg-black/65 text-white hover:bg-black/80'"
+              @click="toggleLicense(item)"
+            >
+              <LicenseMark :size="14" />
+              <span class="text-[11px] font-bold tracking-[0.04em]">{{ chipLicense(item)?.chip }}</span>
+            </button>
           </div>
         </template>
+        <div
+          v-if="openLicense && openLicense.id === item.id"
+          :id="`license-${status.id}-${item.id}`"
+          data-license-popover
+          class="absolute bottom-11 left-2.5 max-h-[calc(100%-4rem)] w-[min(340px,calc(100%-1.25rem))] overflow-y-auto rounded-2xl bg-surface p-4 shadow-dock"
+        >
+          <LicenseCard :license="openLicense.info" :who="who" :credit="openLicense.credit" />
+        </div>
         <AltTextPanel
           v-if="altText(item) && altOpen === item.id"
           :id="`alt-${status.id}-${item.id}`"
@@ -389,7 +453,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         {{ index + 1 }}/{{ count }}
       </span>
       <button
-        v-if="index > 0 && !cameraOpen"
+        v-if="index > 0 && !popoverOpen"
         type="button"
         aria-label="Previous photo"
         class="absolute top-1/2 left-2 flex size-touch -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white"
@@ -398,7 +462,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         <AppIcon name="chevron-back" :size="20" />
       </button>
       <button
-        v-if="index < count - 1 && !cameraOpen"
+        v-if="index < count - 1 && !popoverOpen"
         type="button"
         aria-label="Next photo"
         class="absolute top-1/2 right-2 flex size-touch -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white"

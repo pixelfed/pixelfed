@@ -6,7 +6,10 @@ import Avatar from '@/components/Avatar.vue'
 import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
 import GifPlayer from '@/components/GifPlayer.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
+import LicenseCard from '@/components/license/LicenseCard.vue'
+import LicenseMark from '@/components/license/LicenseMark.vue'
 import { useCameraView } from '@/composables/useCameraView'
+import { useLicenseView } from '@/composables/useLicenseView'
 import { mediaAspect } from '@/composables/useMediaAspect'
 import { useMediaViewer } from '@/composables/useMediaViewer'
 import { useModalStack } from '@/composables/useModalStack'
@@ -16,6 +19,7 @@ import { transition } from '@/lib/viewTransition'
 import { hasCamera } from '@/utils/camera'
 import { timeAgo } from '@/utils/format'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
+import { creditLine, licenseOf } from '@/utils/licenses'
 import { isGif, isVideo, posterUrl, videoSrc } from '@/utils/media'
 
 const MAX_SCALE = 4
@@ -56,6 +60,7 @@ const dragging = ref(false)
 const showAlt = ref(true)
 const showInfo = ref(false)
 const { style: cameraStyle } = useCameraView()
+const { view: licenseView } = useLicenseView()
 const stageSize = ref({ width: 0, height: 0 })
 const natural = ref<number | null>(null)
 
@@ -90,7 +95,22 @@ const hasCameraInfo = computed(
 const currentCamera = computed(() =>
   current.value && !isVideo(current.value) && hasCamera(current.value.camera) ? current.value.camera : null,
 )
-const infoOpen = computed(() => showInfo.value && hasCameraInfo.value)
+const currentLicense = computed(() =>
+  post.value && licenseView.value !== 'off' ? licenseOf(post.value, current.value) : null,
+)
+const footerLicense = computed(() => (currentLicense.value?.open ? currentLicense.value : null))
+const hasLicenseInfo = computed(() => {
+  const value = post.value
+  return !!value && licenseView.value !== 'off' && media.value.some((item) => !!licenseOf(value, item))
+})
+const licenseCredit = computed(() =>
+  post.value && current.value && currentLicense.value?.open
+    ? creditLine(post.value, current.value, currentLicense.value)
+    : null,
+)
+const who = computed(() => post.value?.account.username ?? '')
+const hasInfo = computed(() => hasCameraInfo.value || hasLicenseInfo.value)
+const infoOpen = computed(() => showInfo.value && hasInfo.value)
 const profile = computed(() => (post.value ? { name: 'profile', params: { username: post.value.account.acct } } : null))
 const label = computed(() => {
   const author = post.value?.account.acct ?? ''
@@ -424,11 +444,11 @@ const arrow =
           <template v-if="count > 1">{{ index + 1 }} of {{ count }}</template>
         </span>
         <button
-          v-if="hasCameraInfo"
+          v-if="hasInfo"
           type="button"
           data-camera-info
           :class="infoOpen ? controlActive : control"
-          aria-label="Camera details"
+          aria-label="About this photo"
           :aria-pressed="infoOpen"
           @click="showInfo = !showInfo"
         >
@@ -550,23 +570,27 @@ const arrow =
         <aside
           v-if="infoOpen"
           data-camera-panel
-          aria-label="Camera details"
+          aria-label="About this photo"
           class="absolute inset-x-0 bottom-0 z-20 flex max-h-[62%] flex-col gap-4 overflow-y-auto rounded-t-[28px] bg-[#1c1c1e] px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:static sm:z-auto sm:mr-4 sm:mb-4 sm:max-h-none sm:w-[360px] sm:shrink-0 sm:rounded-[20px] sm:pb-5"
         >
           <div class="flex items-center justify-between">
-            <h2 class="font-display text-title-sm">Camera details</h2>
-            <button
-              type="button"
-              :class="control"
-              class="-mr-2.5"
-              aria-label="Close camera details"
-              @click="showInfo = false"
-            >
+            <h2 class="font-display text-title-sm">About this photo</h2>
+            <button type="button" :class="control" class="-mr-2.5" aria-label="Close details" @click="showInfo = false">
               <AppIcon name="close" :size="22" />
             </button>
           </div>
-          <CameraDetailsCard v-if="currentCamera" :camera="currentCamera" tone="dark" />
-          <p v-else class="py-4 text-small text-[#a1a1a6]">No camera details for this photo.</p>
+          <template v-if="currentLicense || currentCamera">
+            <section v-if="currentLicense" data-viewer-license-section class="flex flex-col gap-3">
+              <h3 class="text-caption font-bold tracking-[0.06em] text-[#a1a1a6] uppercase">License</h3>
+              <LicenseCard :license="currentLicense" :who="who" :credit="licenseCredit" tone="dark" />
+            </section>
+            <span v-if="currentLicense && currentCamera" aria-hidden="true" class="h-px shrink-0 bg-white/[0.12]" />
+            <section v-if="currentCamera" class="flex flex-col gap-3">
+              <h3 class="text-caption font-bold tracking-[0.06em] text-[#a1a1a6] uppercase">Camera</h3>
+              <CameraDetailsCard :camera="currentCamera" tone="dark" />
+            </section>
+          </template>
+          <p v-else class="py-4 text-small text-[#a1a1a6]">Nothing more to show for this photo.</p>
         </aside>
       </div>
 
@@ -584,8 +608,9 @@ const arrow =
           />
         </div>
 
-        <div v-if="description" class="flex min-h-touch max-w-2xl items-center justify-center gap-2.5">
+        <div v-if="description || footerLicense" class="flex min-h-touch max-w-2xl items-center justify-center gap-2.5">
           <button
+            v-if="description"
             type="button"
             :aria-expanded="showAlt"
             aria-label="Alt text"
@@ -594,7 +619,19 @@ const arrow =
           >
             ALT
           </button>
-          <p v-if="showAlt" class="line-clamp-3 text-small text-[#d2d2d7]">{{ description }}</p>
+          <button
+            v-if="footerLicense"
+            type="button"
+            data-viewer-license
+            :aria-label="`License: ${footerLicense.title}`"
+            :aria-expanded="infoOpen"
+            class="flex h-[26px] shrink-0 items-center gap-1.5 rounded-md bg-white/15 pr-2 pl-1.5 text-[11px] font-bold tracking-[0.04em] text-white hover:bg-white/25"
+            @click="showInfo = !showInfo"
+          >
+            <LicenseMark :size="15" />
+            {{ footerLicense.chip }}
+          </button>
+          <p v-if="description && showAlt" class="line-clamp-3 text-small text-[#d2d2d7]">{{ description }}</p>
         </div>
 
         <div v-if="count > 1" class="hidden justify-center gap-2.5 sm:flex">
