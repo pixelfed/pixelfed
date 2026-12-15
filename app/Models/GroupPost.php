@@ -3,10 +3,16 @@
 namespace App\Models;
 
 use App\HasSnowflakePrimary;
+use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupPollService;
+use App\Services\Groups\GroupPostSearchEngine;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Laravel\Scout\EngineManager;
+use Laravel\Scout\Engines\DatabaseEngine;
+use Laravel\Scout\Searchable;
 
 /**
  * @property int $id
@@ -59,7 +65,7 @@ use Illuminate\Support\Carbon;
  */
 class GroupPost extends Model
 {
-    use HasFactory, HasSnowflakePrimary;
+    use HasFactory, HasSnowflakePrimary, Searchable;
 
     /**
      * Indicates if the IDs are auto-incrementing.
@@ -113,5 +119,45 @@ class GroupPost extends Model
     public function url(): string
     {
         return '/groups/'.$this->group_id.'/p/'.$this->id;
+    }
+
+    public function searchableUsing()
+    {
+        $engine = app(EngineManager::class)->engine();
+
+        return $engine instanceof DatabaseEngine ? app(GroupPostSearchEngine::class) : $engine;
+    }
+
+    public function shouldBeSearchable(): bool
+    {
+        return in_array($this->type, GroupApiService::POST_TYPES, true);
+    }
+
+    public function searchIndexShouldBeUpdated(): bool
+    {
+        if ($this->searchableUsing() instanceof DatabaseEngine) {
+            return false;
+        }
+
+        return $this->wasRecentlyCreated || $this->wasChanged(['group_id', 'profile_id', 'type', 'title', 'caption', 'created_at']);
+    }
+
+    public function toSearchableArray(): array
+    {
+        return [
+            'id' => (string) $this->id,
+            'group_id' => (int) $this->group_id,
+            'profile_id' => (int) $this->profile_id,
+            'type' => (string) $this->type,
+            'title' => (string) $this->title,
+            'caption' => html_entity_decode((string) $this->caption, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            'author' => $this->exists ? (string) $this->profile?->username : '',
+            'created_at' => $this->created_at?->getTimestamp() ?? 0,
+        ];
+    }
+
+    protected function makeAllSearchableUsing(Builder $query)
+    {
+        return $query->with('profile');
     }
 }

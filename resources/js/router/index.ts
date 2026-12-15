@@ -184,6 +184,13 @@ const routes: RouteRecordRaw[] = [
         meta: { wide: true, guestStandalone: true, title: '' },
       },
       {
+        path: 'groups/:id(\\d+)/search',
+        name: 'groupSearch',
+        component: () => import('@/pages/groups/search.vue'),
+        props: true,
+        meta: { wide: true, guestStandalone: true, title: '' },
+      },
+      {
         path: 'groups/:id(\\d+)/settings/:section(general|membership|members|reports|blocked|limits|activity|delete)?',
         name: 'groupSettings',
         component: () => import('@/pages/groups/settings.vue'),

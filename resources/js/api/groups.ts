@@ -46,6 +46,7 @@ import type {
   YourGroup,
 } from '@/types/groups'
 import type { Account, CursorPage } from '@/types/pixelfed'
+import type { GroupSearchParams } from '@/utils/groupSearch'
 
 const BASE = '/api/v1.2/groups'
 
@@ -198,6 +199,29 @@ export function fetchGroupTopicPosts(id: string, tag: string, cursor: string | n
   return getJson<CursorPage<GroupPost>>(`${BASE}/${id}/topics/${encodeURIComponent(tag)}${query({ cursor })}`, {
     skipAuthRedirect: true,
   })
+}
+
+export type GroupSearchPage = CursorPage<GroupPost> & { meta: { total: number } }
+
+export function searchGroupPosts(
+  id: string,
+  params: GroupSearchParams,
+  cursor: string | null,
+): Promise<GroupSearchPage> {
+  return getJson<GroupSearchPage>(
+    `${BASE}/${id}/search${query({
+      q: params.q.trim(),
+      sort: params.sort === 'best' ? null : params.sort,
+      range: params.range === 'any' ? null : params.range,
+      photos: params.photos ? 1 : null,
+      cursor,
+    })}`,
+    { skipAuthRedirect: true },
+  )
+}
+
+export function fetchSimilarGroupPosts(id: string, q: string): Promise<GroupPost[]> {
+  return getJson<GroupPost[]>(`${BASE}/${id}/similar${query({ q })}`, { skipAuthRedirect: true })
 }
 
 export type MemberFilter = 'all' | 'staff' | 'admin' | 'moderator'

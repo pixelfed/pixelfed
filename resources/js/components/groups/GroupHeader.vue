@@ -13,8 +13,10 @@ import GroupNotifyMenu from '@/components/groups/GroupNotifyMenu.vue'
 import GroupPills from '@/components/groups/GroupPills.vue'
 import IconButton from '@/components/IconButton.vue'
 import { useLayout } from '@/composables/useLayout'
+import { useSession } from '@/composables/useSession'
 import type { Group } from '@/types/groups'
 import { pluralize } from '@/utils/format'
+import { groupSearchRoute, searchLock } from '@/utils/groupSearch'
 import { GROUP_TABS, groupRoute, groupSettingsRoute, membershipLabel, type GroupTab } from '@/utils/groups'
 
 const props = defineProps<{
@@ -23,6 +25,7 @@ const props = defineProps<{
 }>()
 
 const { active } = useLayout()
+const { user } = useSession()
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const copied = ref(false)
 const copiedHandle = ref(false)
@@ -30,6 +33,7 @@ const inviting = ref(false)
 
 const queryClient = useQueryClient()
 const remote = computed(() => props.group.remote ?? null)
+const lock = computed(() => searchLock(props.group, user.value))
 const handle = computed(() => (props.group.acct ? `!${props.group.acct}` : null))
 const meta = computed(() =>
   (remote.value
@@ -209,6 +213,24 @@ async function copyLink() {
     </header>
 
     <GroupPills label="Group sections" :items="tabs" />
+
+    <RouterLink
+      v-if="!lock"
+      :to="groupSearchRoute(group.id)"
+      class="flex h-11 items-center gap-2.5 rounded-full bg-tile px-4 text-mute hover:text-ink rail:max-w-[560px]"
+      data-group-search-entry
+    >
+      <AppIcon name="search-outline" :size="18" class="shrink-0" />
+      <span class="truncate text-[15px]">Search this group</span>
+    </RouterLink>
+    <span
+      v-else
+      class="flex h-11 items-center gap-2.5 rounded-full bg-tile px-4 text-mute opacity-60 rail:max-w-[560px]"
+      data-group-search-locked
+    >
+      <AppIcon name="lock-closed-outline" :size="16" class="shrink-0" />
+      <span class="truncate text-[15px]">{{ lock === 'private' ? 'Search is for members' : 'Log in to search' }}</span>
+    </span>
 
     <GroupInviteModal v-if="inviting" :group="group" @close="inviting = false" />
   </div>

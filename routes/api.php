@@ -814,6 +814,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('{id}/media', [GroupPostsV1Dot2Controller::class, 'media'])->whereNumber('id');
             Route::get('{id}/posts', [GroupPostsV1Dot2Controller::class, 'index'])->whereNumber('id');
             Route::get('{id}/pinned', [GroupPostsV1Dot2Controller::class, 'pinned'])->whereNumber('id');
+            Route::get('{id}/search', [GroupPostsV1Dot2Controller::class, 'search'])->whereNumber('id')->middleware('throttle:60,1');
             Route::get('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'show'])->whereNumber(['id', 'postId']);
             Route::get('{id}/posts/{postId}/comments', [GroupCommentsV1Dot2Controller::class, 'index'])->whereNumber(['id', 'postId']);
             Route::get('{id}/posts/{postId}/history', [GroupPostsV1Dot2Controller::class, 'history'])->whereNumber(['id', 'postId']);
@@ -863,6 +864,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('{id}/notifications', [GroupNotificationsV1Dot2Controller::class, 'group'])->whereNumber('id');
             Route::put('{id}/notifications', [GroupNotificationsV1Dot2Controller::class, 'updateGroup'])->whereNumber('id');
             Route::get('{id}/requests', [GroupMembersV1Dot2Controller::class, 'requests'])->whereNumber('id');
+            Route::get('{id}/similar', [GroupPostsV1Dot2Controller::class, 'similar'])->whereNumber('id')->middleware('throttle:60,1');
             Route::post('{id}/requests/{profileId}', [GroupMembersV1Dot2Controller::class, 'handleRequest'])->whereNumber(['id', 'profileId']);
             Route::post('{id}/posts', [GroupPostsV1Dot2Controller::class, 'store'])->whereNumber('id');
             Route::post('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'update'])->whereNumber(['id', 'postId']);

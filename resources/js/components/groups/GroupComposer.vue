@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { KlipyItem } from '@/api/klipy'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
 import GroupPollEditor from '@/components/groups/GroupPollEditor.vue'
+import GroupPostPeek from '@/components/groups/GroupPostPeek.vue'
+import GroupSimilarPosts from '@/components/groups/GroupSimilarPosts.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
 import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
@@ -15,9 +18,10 @@ import { useSiteConfig } from '@/composables/useSiteConfig'
 import { readCameraExif } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
 import { canFit, fitPhoto, fittedNotice, tooLargeMessage } from '@/lib/photoFit'
-import type { Group, GroupPollDraft } from '@/types/groups'
+import type { Group, GroupPollDraft, GroupPost } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
 import { emptyPoll, pollProblem } from '@/utils/groupPolls'
+import { similarSource } from '@/utils/groupSearch'
 import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
 import { takePastedImages } from '@/utils/paste'
 
@@ -38,6 +42,8 @@ interface Draft {
 }
 
 const { user } = useSession()
+const route = useRoute()
+const router = useRouter()
 const { config, limits } = useSiteConfig()
 const create = useCreateGroupPost(() => props.group.id)
 
@@ -51,6 +57,7 @@ const gif = ref<KlipyItem | null>(null)
 const gifAlt = ref('')
 const gifOpen = ref(false)
 const editingAlt = ref<number | null>(null)
+const peeking = ref<GroupPost | null>(null)
 const failure = ref('')
 const notice = ref('')
 const fitting = new Map<number, AbortController>()
@@ -85,6 +92,62 @@ const canPost = computed(
     (text.value.trim().length > 0 || drafts.value.length > 0 || !!gif.value || titleText.value.length > 0),
 )
 const editing = computed(() => drafts.value.find((draft) => draft.key === editingAlt.value) ?? null)
+const similarText = computed(() => (open.value ? similarSource(titleText.value, text.value) : ''))
+const draftKey = computed(() => `pf:group-draft:${props.group.id}`)
+
+function stashDraft() {
+  try {
+    sessionStorage.setItem(
+      draftKey.value,
+      JSON.stringify({ text: text.value, title: title.value, titleOpen: titleOpen.value }),
+    )
+  } catch {
+    return
+  }
+}
+
+function takeDraft(): { text: string; title: string; titleOpen: boolean } | null {
+  try {
+    const raw = sessionStorage.getItem(draftKey.value)
+    sessionStorage.removeItem(draftKey.value)
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    if (!parsed || typeof parsed !== 'object') {
+      return null
+    }
+    const value = parsed as Record<string, unknown>
+    return {
+      text: typeof value.text === 'string' ? value.text : '',
+      title: typeof value.title === 'string' ? value.title.slice(0, TITLE_MAX) : '',
+      titleOpen: value.titleOpen === true,
+    }
+  } catch {
+    return null
+  }
+}
+
+onMounted(() => {
+  const ask = typeof route.query.ask === 'string' ? route.query.ask.trim().slice(0, TITLE_MAX) : ''
+  if (ask) {
+    const rest = { ...route.query }
+    delete rest.ask
+    void router.replace({ query: rest })
+    if (titles.value) {
+      title.value = ask
+      titleOpen.value = true
+    } else {
+      text.value = ask
+    }
+    void expand()
+    return
+  }
+  const saved = takeDraft()
+  if (saved && (saved.text.trim() || saved.title.trim())) {
+    text.value = saved.text
+    title.value = saved.title
+    titleOpen.value = titles.value && saved.titleOpen && saved.title.trim() !== ''
+    void expand(false)
+  }
+})
 
 async function expand(focus = true) {
   open.value = true
@@ -639,6 +702,8 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         </div>
       </div>
     </form>
+    <GroupSimilarPosts v-if="open" :group-id="group.id" :source="similarText" class="mt-2.5" @peek="peeking = $event" />
+    <GroupPostPeek v-if="peeking" :post="peeking" @close="peeking = null" @open="stashDraft" />
     <KlipyPicker v-if="gifOpen" @pick="onGif" @close="gifOpen = false" />
   </div>
 </template>

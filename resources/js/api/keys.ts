@@ -96,6 +96,9 @@ export const keys = {
   groupMedia: (id: string) => [...keys.group(id), 'media'] as const,
   groupTopics: (id: string) => [...keys.group(id), 'topics'] as const,
   groupTopicPosts: (id: string, tag: string) => [...keys.group(id), 'topic', tag] as const,
+  groupPostSearch: (id: string, q: string, sort: string, range: string, photos: boolean) =>
+    [...keys.group(id), 'search', q, sort, range, photos] as const,
+  groupSimilar: (id: string, q: string) => [...keys.group(id), 'similar', q] as const,
   groupMembers: (id: string, role: string) => [...keys.group(id), 'members', role] as const,
   groupStaff: (id: string) => [...keys.group(id), 'staff'] as const,
   groupRequests: (id: string) => [...keys.group(id), 'requests'] as const,

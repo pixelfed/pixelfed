@@ -22,6 +22,7 @@ use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupModerationService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupPollService;
+use App\Services\Groups\GroupPostSearchService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\Groups\GroupSeenService;
@@ -180,6 +181,54 @@ class GroupPostsController extends GroupsApiController
             ->cursorPaginate($this->limit($request, 10));
 
         return $this->respond(GroupApiService::posts($page->items(), $user ? (int) $user->profile_id : null), $this->cursor($page));
+    }
+
+    public function search(Request $request, $id): JsonResponse
+    {
+        $user = $this->optionalViewer($request);
+        $group = $this->readableBy($id, $user);
+        $this->validatePage($request, [
+            'q' => 'required|string|max:'.GroupPostSearchService::MAX_QUERY,
+            'sort' => 'sometimes|string|in:'.implode(',', GroupPostSearchService::SORTS),
+            'range' => 'sometimes|string|in:'.implode(',', GroupPostSearchService::RANGES),
+            'photos' => 'sometimes|boolean',
+        ]);
+
+        $cursor = (string) $request->input('cursor', '');
+        $page = ctype_digit($cursor) ? max(1, min((int) $cursor, GroupPostSearchService::MAX_PAGE)) : 1;
+
+        $results = GroupPostSearchService::search(
+            $group,
+            (string) $request->input('q'),
+            $this->filtered($user),
+            (string) $request->input('sort', 'best'),
+            (string) $request->input('range', 'any'),
+            $request->boolean('photos'),
+            $this->limit($request, 20),
+            $page
+        );
+
+        return response()->json([
+            'data' => GroupApiService::posts($results->items(), $user ? (int) $user->profile_id : null),
+            'meta' => [
+                'next_cursor' => $results->hasMorePages() && $page < GroupPostSearchService::MAX_PAGE ? (string) ($page + 1) : null,
+                'total' => $results->total(),
+            ],
+        ]);
+    }
+
+    public function similar(Request $request, $id): JsonResponse
+    {
+        $user = $this->viewer($request);
+        $group = $this->joined($id, $user);
+
+        $this->validate($request, [
+            'q' => 'required|string|max:'.GroupPostSearchService::MAX_QUERY,
+        ]);
+
+        $posts = GroupPostSearchService::similar($group, (string) $request->input('q'), $this->filtered($user));
+
+        return response()->json(GroupApiService::posts($posts, (int) $user->profile_id));
     }
 
     public function show(Request $request, $id, $postId): JsonResponse

@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -38,6 +39,7 @@ import {
   fetchGroupStaff,
   fetchGroupTopicPosts,
   fetchGroupTopics,
+  fetchSimilarGroupPosts,
   fetchGrowingGroups,
   fetchMyGroups,
   fetchYourGroups,
@@ -48,6 +50,7 @@ import {
   likeGroupComment,
   likeGroupPost,
   markGroupsSeen,
+  searchGroupPosts,
   searchGroups,
   setGroupPostLocked,
   setGroupPostPinned,
@@ -82,10 +85,11 @@ import type {
   YourGroup,
 } from '@/types/groups'
 import type { CursorPage, SearchResults } from '@/types/pixelfed'
+import { SIMILAR_MIN_WORDS, searchWords, type GroupSearchParams } from '@/utils/groupSearch'
 
 type Pages<T> = InfiniteData<CursorPage<T>, string | null>
 
-const POST_LISTS = ['posts', 'media', 'topic']
+const POST_LISTS = ['posts', 'media', 'topic', 'search']
 export const FEED_COMMENT_STEP = 5
 
 function nextCursor<T>(page: CursorPage<T>): string | null {
@@ -564,6 +568,40 @@ export function useGroupTopicPosts(
     initialPageParam: null as string | null,
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled) && !!toValue(tag)),
+    retry: false,
+  })
+}
+
+export function useGroupPostSearch(
+  id: MaybeRefOrGetter<string>,
+  params: MaybeRefOrGetter<GroupSearchParams>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useInfiniteQuery({
+    queryKey: computed(() => {
+      const value = toValue(params)
+      return keys.groupPostSearch(toValue(id), value.q.trim().toLowerCase(), value.sort, value.range, value.photos)
+    }),
+    queryFn: ({ pageParam }) => searchGroupPosts(toValue(id), toValue(params), pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
+    enabled: computed(() => toValue(enabled) && toValue(params).q.trim().length > 0),
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export function useGroupSimilarPosts(
+  id: MaybeRefOrGetter<string>,
+  text: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useQuery({
+    queryKey: computed(() => keys.groupSimilar(toValue(id), toValue(text).trim().toLowerCase())),
+    queryFn: () => fetchSimilarGroupPosts(toValue(id), toValue(text).trim()),
+    enabled: computed(() => toValue(enabled) && searchWords(toValue(text)).length >= SIMILAR_MIN_WORDS),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
     retry: false,
   })
 }
