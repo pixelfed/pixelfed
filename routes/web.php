@@ -45,6 +45,7 @@ use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\UserEmailForgotController;
 use App\Http\Controllers\WebUiController;
 use App\Http\Middleware\OauthHeldClient;
+use App\Services\ActivityIntentService;
 use Illuminate\Support\Facades\Route;
 use Laravel\Passport\Http\Controllers\AuthorizationController;
 use Laravel\Passport\Http\Controllers\AuthorizedAccessTokenController;
@@ -226,6 +227,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
 
         Route::get('me', [ProfileController::class, 'meRedirect']);
         Route::get('intent/follow', [SiteController::class, 'followIntent']);
+        Route::get('intents/{type}', [AuthorizeInteractionController::class, 'intent'])->whereIn('type', ActivityIntentService::PAGES);
         Route::get('rs/{id}', [StoryPageController::class, 'remote']);
         Route::get('stories/new', [StoryPageController::class, 'compose']);
         Route::get('my/story', [StoryPageController::class, 'mine']);

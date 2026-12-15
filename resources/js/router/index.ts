@@ -807,6 +807,13 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Follow' },
   },
   {
+    path: '/i/intents/:type(follow|like|announce|create)',
+    name: 'activityIntent',
+    component: () => import('@/pages/intent/activity.vue'),
+    props: true,
+    meta: { requiresAuth: true, title: 'Confirm' },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('@/pages/site/404.vue'),

@@ -74,6 +74,7 @@
         data-landing="{{ auth()->check() ? '' : \App\Services\LandingLayoutService::layout() }}"
         data-welcome="{{ auth()->check() && \App\Services\StarterKitPickService::shouldWelcome(auth()->user()) ? '1' : '0' }}"
         data-remote-kits="{{ \App\Services\RemoteStarterKitService::enabled() ? '1' : '0' }}"
+        data-intents="{{ \App\Services\ActivityIntentService::enabled() ? '1' : '0' }}"
         data-build="{{ \App\Services\WebUiBuildService::current() }}"
         data-story-link-followers="{{ \App\Services\StoryService::linkMinFollowers() }}"
     ></div>

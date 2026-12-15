@@ -12,6 +12,7 @@ import { useInstance } from '@/composables/useInstance'
 import { useSession } from '@/composables/useSession'
 import { loginHereUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
+import { openRemoteInteraction } from '@/lib/remoteInteraction'
 import { formatCount } from '@/utils/format'
 
 const route = useRoute()
@@ -83,6 +84,15 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center rounded-ful
       <div class="mt-7 flex w-full flex-col gap-3">
         <template v-if="appConfig.guest">
           <a :href="loginHereUrl()" :class="[big, 'bg-ink text-bg']">Log in to follow</a>
+          <button
+            v-if="appConfig.intents"
+            type="button"
+            :class="[big, 'border-[1.5px] border-ink']"
+            data-remote-follow
+            @click="openRemoteInteraction({ kind: 'follow', account: data })"
+          >
+            Follow from your server
+          </button>
           <a v-if="canRegister" href="/register" :class="[big, 'border-[1.5px] border-ink']">Create account</a>
         </template>
         <p v-else-if="isSelf" class="text-[15px] text-mute">This is your account.</p>

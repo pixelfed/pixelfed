@@ -100,13 +100,13 @@ function snapshot(queryClient: QueryClient): Snapshot {
   ]
 }
 
-function useOptimisticAction(run: (status: Status) => Promise<Status>, patch: Patch) {
+function useOptimisticAction(run: (status: Status) => Promise<Status>, patch: Patch, remote?: 'like' | 'share') {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: run,
     onMutate: async (status: Status) => {
-      if (!requireSignIn()) {
+      if (!requireSignIn(remote ? { kind: remote, status } : undefined)) {
         throw new Error('Sign in required')
       }
       await Promise.all([
@@ -132,6 +132,7 @@ export function useFavourite() {
       favourited: !status.favourited,
       favourites_count: Math.max(0, status.favourites_count + (status.favourited ? -1 : 1)),
     }),
+    'like',
   )
 }
 
@@ -143,6 +144,7 @@ export function useReblog() {
       reblogged: !status.reblogged,
       reblogs_count: Math.max(0, status.reblogs_count + (status.reblogged ? -1 : 1)),
     }),
+    'share',
   )
 }
 

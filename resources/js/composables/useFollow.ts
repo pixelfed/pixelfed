@@ -147,7 +147,7 @@ export function useFollow() {
   }
 
   function toggle(account: Account, onFollowed?: () => void) {
-    if (requireSignIn()) {
+    if (requireSignIn({ kind: 'follow', account })) {
       const previous = stateOf(account.id)
       mutation.mutate(
         { account, previous },

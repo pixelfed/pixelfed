@@ -25,6 +25,7 @@ import { useFavourite, useShareToggle } from '@/composables/useStatusActions'
 import { useToast } from '@/composables/useToast'
 import { useStatusTranslation } from '@/composables/useTranslation'
 import { loginHereUrl, requireSignIn } from '@/lib/auth'
+import { appConfig } from '@/lib/config'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
@@ -65,6 +66,7 @@ const reply = useReplyForm(
   threads,
   commentsOff,
   () => props.status.visibility,
+  () => props.status,
 )
 const focus = reply.focus
 
@@ -237,6 +239,12 @@ async function copyLink() {
 
     <p v-else class="flex h-14 items-center border-b border-line text-[15px] text-mute">
       <a :href="loginHereUrl()" class="mr-1 font-semibold text-accent">Log in</a>
+      <template v-if="appConfig.intents">
+        or
+        <button type="button" class="mx-1 font-semibold text-accent" data-remote-reply @click="focus()">
+          use your own server
+        </button>
+      </template>
       to like or reply.
     </p>
 

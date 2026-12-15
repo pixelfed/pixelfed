@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ActivityIntentService;
 use App\Services\WebUiUrls;
 use App\Util\ActivityPub\Helpers;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -41,5 +43,22 @@ class AuthorizeInteractionController extends Controller
         }
 
         return redirect('/');
+    }
+
+    /**
+     * An Activity Intent (FEP-3b86) sent here by another site. The page only
+     * asks; nothing happens until the user confirms it.
+     */
+    public function intent(Request $request, string $type): RedirectResponse|View
+    {
+        abort_unless(ActivityIntentService::enabled(), 404);
+
+        if (! $request->user()) {
+            $request->session()->put('url.intended', $request->fullUrl());
+
+            return redirect('/login');
+        }
+
+        return view('webui');
     }
 }

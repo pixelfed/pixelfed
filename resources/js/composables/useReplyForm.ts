@@ -35,6 +35,7 @@ export function useReplyForm(
   threads: CommentThreads,
   disabled: MaybeRefOrGetter<boolean> = false,
   rootVisibility: MaybeRefOrGetter<string | undefined> = undefined,
+  root: MaybeRefOrGetter<Status | undefined> = undefined,
 ) {
   const reply = useReply(rootId)
   const { user } = useSession()
@@ -82,7 +83,11 @@ export function useReplyForm(
   )
 
   async function focus(comment: Status | null = null) {
-    if (!requireSignIn() || toValue(disabled)) {
+    if (toValue(disabled)) {
+      return
+    }
+    const replyTo = comment ?? toValue(root)
+    if (!requireSignIn(replyTo ? { kind: 'reply', status: replyTo } : undefined)) {
       return
     }
     target.value = comment

@@ -22,6 +22,7 @@ import { useReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
 import { useStatusTranslation } from '@/composables/useTranslation'
 import { loginHereUrl } from '@/lib/auth'
+import { appConfig } from '@/lib/config'
 import type { Status } from '@/types/pixelfed'
 import { timeAgo } from '@/utils/format'
 import { placeRoute } from '@/utils/statuses'
@@ -44,6 +45,7 @@ const reply = useReplyForm(
   threads,
   commentsOff,
   () => props.status.visibility,
+  () => props.status,
 )
 const focusComposer = reply.focus
 
@@ -171,6 +173,12 @@ defineExpose({ focusComposer })
         :class="variant === 'split' ? 'px-4' : ''"
       >
         <a :href="loginHereUrl()" class="mr-1 font-semibold text-accent">Log in</a>
+        <template v-if="appConfig.intents">
+          or
+          <button type="button" class="mx-1 font-semibold text-accent" data-remote-reply @click="focusComposer()">
+            use your own server
+          </button>
+        </template>
         to like or comment.
       </p>
     </div>

@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\Admin\RegistrationBlocksController;
 use App\Http\Controllers\Api\V1\DomainBlockController;
 use App\Http\Controllers\Api\V1\StarterKitsController as StarterKitsV1Controller;
 use App\Http\Controllers\Api\V1\TagsController;
+use App\Http\Controllers\Api\V1Dot2\ActivityIntentsController;
 use App\Http\Controllers\Api\V1Dot2\Admin\AccountContentController as AdminAccountContentV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\AccountMessagesController as AdminAccountMessagesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\AppealsController as AdminAppealsV1Dot2Controller;
@@ -478,6 +479,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('counts', [CountsController::class, 'index'])->middleware($middleware);
         Route::post('notifications/read', [CountsController::class, 'read'])->middleware($middleware);
         Route::get('search', [SearchV1Dot2Controller::class, 'index'])->middleware($middleware);
+        Route::get('activity-intents/resolve', [ActivityIntentsController::class, 'resolve'])->middleware($middleware)->middleware('throttle:60,1');
         Route::get('compose/recent-hashtags', [ComposeHashtagsController::class, 'recent'])->middleware($middleware);
         Route::get('emoji/preferences', [EmojiPreferencesController::class, 'show'])->middleware($middleware);
         Route::patch('emoji/preferences', [EmojiPreferencesController::class, 'update'])->middleware($middleware)->middleware('throttle:60,1');
@@ -899,6 +901,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('newsroom/{year}/{month}/{slug}', [NewsroomPublicController::class, 'show'])->whereNumber(['year', 'month']);
 
         Route::prefix('public')->group(function () {
+            Route::get('activity-intents/lookup', [ActivityIntentsController::class, 'lookup'])->middleware('throttle:20,1');
             Route::get('landing', [PublicContentController::class, 'landing']);
             Route::get('accounts/{id}/statuses', [PublicContentController::class, 'accountStatuses'])->whereNumber('id')->middleware(QuotesApi::class);
             Route::get('statuses/{id}', [PublicContentController::class, 'status'])->whereNumber('id')->middleware(QuotesApi::class);

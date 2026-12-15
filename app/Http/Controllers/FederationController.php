@@ -112,7 +112,7 @@ class FederationController extends Controller
                 if (! ctype_alnum($stripped)) {
                     return response('', 400);
                 }
-                $key = 'federation:webfinger:sha256:url-username:'.$username;
+                $key = 'federation:webfinger:v2:sha256:url-username:'.$username;
                 if ($cached = Cache::get($key)) {
                     return response()->json($cached, 200, [], JSON_UNESCAPED_SLASHES)
                         ->header('Access-Control-Allow-Origin', '*');
@@ -131,7 +131,7 @@ class FederationController extends Controller
             return response('', 400);
         }
         $hash = hash('sha256', $resource);
-        $key = 'federation:webfinger:sha256:'.$hash;
+        $key = 'federation:webfinger:v2:sha256:'.$hash;
         if ($cached = Cache::get($key)) {
             return response()->json($cached, 200, [], JSON_UNESCAPED_SLASHES)
                 ->header('Access-Control-Allow-Origin', '*');

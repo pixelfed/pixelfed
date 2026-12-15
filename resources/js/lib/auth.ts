@@ -1,4 +1,5 @@
 import { appConfig } from './config'
+import { openRemoteInteraction, type RemoteRequest } from './remoteInteraction'
 
 export function appPath(fullPath: string): string {
   const base = appConfig.base.replace(/\/+$/, '')
@@ -22,9 +23,12 @@ export function loginHereUrl(): string {
   return here === '/' ? '/login' : `/login?next=${encodeURIComponent(here)}`
 }
 
-export function requireSignIn(): boolean {
+export function requireSignIn(remote?: RemoteRequest): boolean {
   if (!appConfig.guest) {
     return true
+  }
+  if (remote && openRemoteInteraction(remote)) {
+    return false
   }
   window.location.assign(loginHereUrl())
   return false

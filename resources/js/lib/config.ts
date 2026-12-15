@@ -8,6 +8,7 @@ export const appConfig = {
   landing: el?.dataset.landing || 'gallery',
   welcome: el?.dataset.welcome === '1',
   remoteKits: el?.dataset.remoteKits === '1',
+  intents: el?.dataset.intents === '1',
   build: el?.dataset.build || '',
   storyLinkFollowers: Number(el?.dataset.storyLinkFollowers ?? 1000) || 0,
 }
