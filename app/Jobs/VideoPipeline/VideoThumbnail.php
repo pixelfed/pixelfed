@@ -4,6 +4,7 @@ namespace App\Jobs\VideoPipeline;
 
 use App\Jobs\MediaPipeline\MediaStoragePipeline;
 use App\Models\Media;
+use App\Services\Media\VideoCompat;
 use App\Services\MediaService;
 use App\Services\StatusService;
 use App\Util\Media\Blurhash;
@@ -80,6 +81,11 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
         if ($media->mime != 'video/mp4') {
             return;
         }
+
+        if ((bool) config_cache('pixelfed.optimize_video')) {
+            VideoCompat::apply($media);
+        }
+
         $base = $media->media_path;
         $path = explode('/', $base);
         $name = last($path);

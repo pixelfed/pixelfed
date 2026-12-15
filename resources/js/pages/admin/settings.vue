@@ -883,7 +883,7 @@ onBeforeUnmount(() => {
             <AdminSwitchRow
               v-model="form.media.optimize_video"
               label="Optimize videos"
-              hint="Re-encode uploaded videos"
+              hint="Convert uploads that some browsers can’t play, like iPhone HEVC, to H.264"
             />
             <AdminSwitchRow
               v-model="form.media.post_embeds"

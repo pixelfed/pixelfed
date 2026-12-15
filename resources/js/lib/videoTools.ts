@@ -9,6 +9,8 @@ export interface VideoInfo {
   bitrate: number
   hasAudio: boolean
   bytes: number
+  codec: string | null
+  compatible: boolean
 }
 
 export interface VideoEdits {
@@ -55,6 +57,8 @@ const HEADROOM = 0.92
 const MAX_BITRATE = 20_000_000
 const MIN_BITRATE = 300_000
 const SHORT_SIDE: Record<VideoQuality, number | null> = { smaller: 720, balanced: 1080, original: null }
+const PLAYABLE_AVC_PROFILES = [66, 77, 88, 100]
+const PLAYABLE_AUDIO = ['aac', 'mp3', 'opus']
 
 let encoderCheck: Promise<boolean> | null = null
 
@@ -84,6 +88,17 @@ export function canOptimizeVideo(): Promise<boolean> {
   return encoderCheck
 }
 
+export function playsEverywhere(codec: string | null, parameters: string | null, audioCodec: string | null): boolean {
+  if (codec !== 'avc') {
+    return false
+  }
+  const profile = parameters?.match(/^avc[13]\.([0-9a-f]{2})/i)
+  if (profile && !PLAYABLE_AVC_PROFILES.includes(parseInt(profile[1], 16))) {
+    return false
+  }
+  return audioCodec === null || PLAYABLE_AUDIO.includes(audioCodec)
+}
+
 export async function inspectVideo(file: File): Promise<VideoInfo> {
   const mb = await load()
   const input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(file) })
@@ -92,17 +107,29 @@ export async function inspectVideo(file: File): Promise<VideoInfo> {
     if (!track) {
       throw new Error('This file has no video.')
     }
-    const [duration, width, height, audio] = await Promise.all([
+    const [duration, width, height, audio, codec, parameters] = await Promise.all([
       input.computeDuration(),
       track.getDisplayWidth(),
       track.getDisplayHeight(),
       input.getPrimaryAudioTrack(),
+      track.getCodec().catch(() => null),
+      track.getCodecParameterString().catch(() => null),
     ])
+    const audioCodec = audio ? ((await audio.getCodec().catch(() => null)) ?? 'unknown') : null
     let bitrate = (await track.getAverageBitrate().catch(() => null)) ?? 0
     if (!bitrate) {
       bitrate = (await track.computePacketStats(120)).averageBitrate
     }
-    return { duration, width, height, bitrate, hasAudio: audio !== null, bytes: file.size }
+    return {
+      duration,
+      width,
+      height,
+      bitrate,
+      hasAudio: audio !== null,
+      bytes: file.size,
+      codec,
+      compatible: playsEverywhere(codec, parameters, audioCodec),
+    }
   } finally {
     input.dispose()
   }
@@ -159,11 +186,8 @@ export function planVideo(info: VideoInfo, edits: VideoEdits, quality: VideoQual
   const audioBitrate = edits.mute || !info.hasAudio ? 0 : AUDIO_BITRATE
   const frame = outputFrame(info, edits, quality)
   const pixels = frame.width * frame.height
-  const comfortable = Math.min(
-    MAX_BITRATE,
-    pixels * 3,
-    info.bitrate > 0 ? Math.max(info.bitrate, MIN_BITRATE) : MAX_BITRATE,
-  )
+  const source = info.codec && info.codec !== 'avc' ? info.bitrate * 1.5 : info.bitrate
+  const comfortable = Math.min(MAX_BITRATE, pixels * 3, source > 0 ? Math.max(source, MIN_BITRATE) : MAX_BITRATE)
   const floor = Math.max(MIN_BITRATE, pixels * 0.6)
   const budget = (maxBytes * HEADROOM * 8) / duration - audioBitrate
   const bitrate = Math.max(MIN_BITRATE, Math.round(Math.min(comfortable, budget)))
@@ -189,7 +213,7 @@ export function autoQuality(info: VideoInfo, edits: VideoEdits, maxBytes: number
 }
 
 export function needsEncode(file: File, info: VideoInfo, edits: VideoEdits, maxBytes: number, allowed: string[]) {
-  if (!allowed.includes(file.type) || file.size > maxBytes || isEdited(info, edits)) {
+  if (!allowed.includes(file.type) || !info.compatible || file.size > maxBytes || isEdited(info, edits)) {
     return true
   }
   if (edits.quality === 'smaller') {
@@ -240,6 +264,13 @@ async function convert(
     })
     if (!conversion.isValid) {
       throw new Error('This video could not be converted here.')
+    }
+    const primary = await input.getPrimaryVideoTrack()
+    const lost = conversion.discardedTracks.some(
+      ({ track, reason }) => track.isVideoTrack() && track.id === primary?.id && reason !== 'discarded_by_user',
+    )
+    if (!primary || lost) {
+      throw new Error('This browser can’t read this video. Try a recent Chrome, Edge, Safari or Firefox.')
     }
     const abort = () => void conversion.cancel()
     signal.addEventListener('abort', abort, { once: true })

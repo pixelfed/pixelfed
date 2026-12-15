@@ -184,6 +184,9 @@ function optimizedNotice(item: ComposeItem, info: VideoInfo, to: number, label: 
   if (!allowedTypes.includes(item.original.type)) {
     return `Your video was converted to MP4 (${formatBytes(to)}, ${label}) so it can be uploaded.`
   }
+  if (!info.compatible) {
+    return `Your video was converted to a format every browser can play (${formatBytes(to)}, ${label}).`
+  }
   return `Your ${resolutionLabel(info.width, info.height)} video was optimized to ${label} (${formatBytes(to)}).`
 }
 
@@ -220,7 +223,12 @@ async function processVideo(key: string) {
       if (!isCurrent(key, run)) {
         return
       }
-      if (allowedTypes.includes(item.original.type) && item.original.size <= maxBytes && !isEdited(info, chosen)) {
+      if (
+        allowedTypes.includes(item.original.type) &&
+        info.compatible &&
+        item.original.size <= maxBytes &&
+        !isEdited(info, chosen)
+      ) {
         item.file = item.original
         return upload(key, run)
       }
@@ -229,7 +237,9 @@ async function processVideo(key: string) {
         'unsupported',
         item.original.size > maxBytes
           ? `This video is ${formatBytes(item.original.size)} and the limit is ${formatBytes(maxBytes)}. Try a recent Chrome, Edge, Safari or Firefox, or pick a smaller video.`
-          : 'This browser can’t convert this video. Try a recent Chrome, Edge, Safari or Firefox.',
+          : info.compatible
+            ? 'This browser can’t convert this video. Try a recent Chrome, Edge, Safari or Firefox.'
+            : 'Some browsers can’t play this video’s format, and this browser can’t convert it. Try a recent Chrome, Edge, Safari or Firefox.',
       )
     }
 
@@ -281,7 +291,12 @@ async function processVideo(key: string) {
         `This video is still over ${formatBytes(maxBytes)} after optimizing. Trim it shorter.`,
       )
     }
-    if (allowedTypes.includes(item.original.type) && item.original.size <= maxBytes && !item.video.edits) {
+    if (
+      allowedTypes.includes(item.original.type) &&
+      item.video.info?.compatible !== false &&
+      item.original.size <= maxBytes &&
+      !item.video.edits
+    ) {
       item.file = item.original
       return upload(key, run)
     }
