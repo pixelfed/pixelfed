@@ -51,6 +51,7 @@ use App\Services\BookmarkService;
 use App\Services\BouncerService;
 use App\Services\CollectionService;
 use App\Services\CustomEmojiService;
+use App\Services\DirectMessageLikeService;
 use App\Services\DirectMessagePayloadService;
 use App\Services\DirectMessageService;
 use App\Services\DiscoverService;
@@ -1774,6 +1775,50 @@ class ApiV1Controller extends Controller
         return $this->json($res);
     }
 
+    protected function directMessageFor(Request $request, $id): DmMessage
+    {
+        $user = $request->user();
+        $pid = (int) $user->profile_id;
+        $direct = app(DirectMessageService::class);
+
+        abort_unless(is_numeric($id) && $direct->canUseDirectMessages($user), 404);
+
+        $message = DmMessage::find($id);
+
+        abort_unless($message && $direct->conversationFor($message->conversation_id, $pid), 404);
+        abort_if(in_array((int) $message->profile_id, app(DirectMessagePayloadService::class)->blockedIds($pid), true), 404);
+
+        return $message;
+    }
+
+    protected function directFavourite(Request $request, $id, bool $like)
+    {
+        $message = $this->directMessageFor($request, $id);
+        $user = $request->user();
+        $likes = app(DirectMessageLikeService::class);
+
+        AccountService::setLastActive($user->id);
+
+        $like ? $likes->like($message, $user->profile) : $likes->unlike($message, $user->profile);
+
+        return $this->json(app(DirectMessagePayloadService::class)->mastodonStatusById($message->id, (int) $user->profile_id));
+    }
+
+    protected function directFavouritedBy(Request $request, $id, int $limit)
+    {
+        $message = $this->directMessageFor($request, $id);
+        $pid = (int) $request->user()->profile_id;
+        $napi = $request->has(self::PF_API_ENTITY_KEY);
+        $blocked = app(DirectMessagePayloadService::class)->blockedIds($pid);
+
+        $accounts = collect(app(DirectMessageLikeService::class)->likers($message, $blocked, $limit))
+            ->map(fn (int $profileId) => $napi ? AccountService::get($profileId, true) : AccountService::getMastodon($profileId, true))
+            ->filter(fn ($account) => $account && isset($account['id']))
+            ->values();
+
+        return $this->json($accounts);
+    }
+
     /**
      * POST /api/v1/statuses/{id}/favourite
      *
@@ -1790,7 +1835,10 @@ class ApiV1Controller extends Controller
         $napi = $request->has(self::PF_API_ENTITY_KEY);
         $status = $napi ? StatusService::get($id, false) : StatusService::getMastodon($id, false);
 
-        abort_unless($status, 404);
+        if (! $status) {
+            return $this->directFavourite($request, $id, true);
+        }
+
         abort_if(isset($status['moved'], $status['moved']['id']), 422, 'Cannot like a post from an account that has migrated');
 
         if ($status && isset($status['account'], $status['account']['acct']) && strpos($status['account']['acct'], '@') != -1) {
@@ -1886,7 +1934,11 @@ class ApiV1Controller extends Controller
         $napi = $request->has(self::PF_API_ENTITY_KEY);
         $status = $napi ? StatusService::get($id, false) : StatusService::getMastodon($id, false);
 
-        abort_unless($status && isset($status['account']), 404);
+        if (! $status) {
+            return $this->directFavourite($request, $id, false);
+        }
+
+        abort_unless(isset($status['account']), 404);
         abort_if(isset($status['moved'], $status['moved']['id']), 422, 'Cannot unlike a post from an account that has migrated');
 
         if ($status && isset($status['account'], $status['account']['acct']) && strpos($status['account']['acct'], '@') != -1) {
@@ -4041,7 +4093,12 @@ class ApiV1Controller extends Controller
         }
         $user = $request->user();
         $pid = $user->profile_id;
-        $status = Status::findOrFail($id);
+        $status = Status::find($id);
+
+        if (! $status) {
+            return $this->directFavouritedBy($request, $id, (int) $limit);
+        }
+
         $account = AccountService::get($status->profile_id, true);
         abort_if(! $account, 404);
         abort_if(isset($account['moved'], $account['moved']['id']), 404, 'Account moved');

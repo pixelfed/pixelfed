@@ -286,7 +286,13 @@ class DirectMessagePayloadService
         $ancestors = $query()->where('id', '<', $message->id)->orderByDesc('id')->limit($limit)->get()->reverse();
         $descendants = $query()->where('id', '>', $message->id)->orderBy('id')->limit($limit)->get();
 
-        $toStatus = fn (DmMessage $m) => $this->mastodonStatus($m, $participants, $viewerId);
+        $likes = app(DirectMessageLikeService::class)->summaries(
+            $ancestors->concat($descendants)->pluck('id')->all(),
+            $viewerId,
+            $this->blockedIds($viewerId)
+        );
+
+        $toStatus = fn (DmMessage $m) => $this->mastodonStatus($m, $participants, $viewerId, $likes[(int) $m->id] ?? null);
 
         return [
             'ancestors' => $ancestors->map($toStatus)->values()->all(),
@@ -319,8 +325,10 @@ class DirectMessagePayloadService
      * @param  array<int, array<string, mixed>>  $participants  Everyone in the conversation, as account entities
      * @return array<string, mixed>
      */
-    public function mastodonStatus(DmMessage $message, array $participants, int $viewerId): array
+    public function mastodonStatus(DmMessage $message, array $participants, int $viewerId, ?array $likes = null): array
     {
+        $likes ??= app(DirectMessageLikeService::class)->summary($message, $viewerId, $this->blockedIds($viewerId));
+
         $media = collect($this->media($message))->map(function (array $item) {
             $mime = $item['mime'] ?? null;
 
@@ -356,9 +364,9 @@ class DirectMessagePayloadService
             'emojis' => CustomEmoji::scan($message->body, false, CustomEmoji::domainFor($message->profile_id)),
             'replies_count' => 0,
             'reblogs_count' => 0,
-            'favourites_count' => 0,
+            'favourites_count' => (int) $likes['likes_count'],
             'reblogged' => false,
-            'favourited' => false,
+            'favourited' => (bool) $likes['liked'],
             'muted' => false,
             'bookmarked' => false,
             'sensitive' => (bool) $message->is_sensitive,

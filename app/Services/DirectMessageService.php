@@ -691,6 +691,7 @@ class DirectMessageService
             });
 
         app(LinkPreviewService::class)->forget(LinkPreviewUsage::DM_MESSAGE, (int) $message->id);
+        app(DirectMessageLikeService::class)->purgeMessage($message);
 
         $message->delete();
 
@@ -755,6 +756,8 @@ class DirectMessageService
      */
     public function purgeProfile(int $profileId): void
     {
+        app(DirectMessageLikeService::class)->purgeProfile($profileId);
+
         DmMessage::where('profile_id', $profileId)
             ->chunkById(200, function ($messages) {
                 foreach ($messages as $message) {
@@ -788,6 +791,8 @@ class DirectMessageService
 
     public function markRead(DmConversationParticipant $participant, ?int $upToMessageId = null): void
     {
+        $likes = app(DirectMessageLikeService::class)->clearUnread($participant);
+
         $query = DmMessage::where('conversation_id', $participant->conversation_id);
 
         $latestId = $upToMessageId
@@ -799,6 +804,14 @@ class DirectMessageService
         }
 
         if ($participant->last_read_message_id && $participant->last_read_message_id >= $latestId) {
+            if ($likes > 0 && $participant->unread_count > 0) {
+                $participant->unread_count = (clone $query)
+                    ->where('id', '>', $participant->last_read_message_id)
+                    ->where('profile_id', '!=', $participant->profile_id)
+                    ->count();
+                $participant->save();
+            }
+
             return;
         }
 

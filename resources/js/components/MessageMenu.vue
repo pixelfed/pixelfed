@@ -15,6 +15,8 @@ const props = defineProps<{
   participants: Account[]
 }>()
 
+const emit = defineEmits<{ like: [] }>()
+
 const remove = useDeleteMessage()
 
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
@@ -91,6 +93,9 @@ defineExpose({ open: () => dropdown.value?.open() })
       </button>
     </template>
 
+    <DropdownItem :icon="message.liked ? 'heart' : 'heart-outline'" @select="emit('like')">
+      {{ message.liked ? 'Unlike' : 'Like' }}
+    </DropdownItem>
     <DropdownItem v-if="text" icon="copy-outline" keep-open @select="copyText">
       {{ copied ? 'Copied' : 'Copy text' }}
     </DropdownItem>
@@ -99,14 +104,12 @@ defineExpose({ open: () => dropdown.value?.open() })
       :icon="copy.icon"
       tone="danger"
       :sub="copy.sub"
-      :divided="!!text"
+      divided
       @select="confirming = true"
     >
       {{ copy.item }}
     </DropdownItem>
-    <DropdownItem v-else icon="flag-outline" tone="danger" :divided="!!text" @select="reporting = true">
-      Report
-    </DropdownItem>
+    <DropdownItem v-else icon="flag-outline" tone="danger" divided @select="reporting = true">Report</DropdownItem>
   </DropdownMenu>
 
   <ConfirmModal

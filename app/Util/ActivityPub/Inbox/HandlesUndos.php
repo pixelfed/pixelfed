@@ -2,6 +2,7 @@
 
 namespace App\Util\ActivityPub\Inbox;
 
+use App\Federation\Handlers\DirectMessageHandler;
 use App\Models\Follower;
 use App\Models\FollowRequest;
 use App\Models\Like;
@@ -134,6 +135,10 @@ trait HandlesUndos
 
     protected function handleUndoLike(Profile $profile, array $obj): void
     {
+        if (app(DirectMessageHandler::class)->handleUndoLike($profile, $obj)) {
+            return;
+        }
+
         $objectUri = $obj['object'];
 
         if (! is_string($objectUri)) {

@@ -86,6 +86,11 @@ const message = computed(() => {
       return 'asked to follow you.'
     case 'direct':
       return 'sent you a message.'
+    case 'direct_like':
+      if (props.entry.directText) {
+        return `liked your message: ${props.entry.directText}`
+      }
+      return props.entry.directMedia ? 'liked your photo.' : 'liked your message.'
     case 'tagged':
       return 'tagged you in a post.'
     case 'story:react':
@@ -222,7 +227,7 @@ const parts = computed<Part[]>(() => {
     <FollowButton v-if="entry.type === 'follow'" :account="first" variant="text" class="shrink-0 pl-2" />
 
     <RouterLink
-      v-else-if="entry.type === 'direct'"
+      v-else-if="(entry.type === 'direct' || entry.type === 'direct_like') && entry.conversationId"
       :to="{ name: 'messages', params: { id: entry.conversationId } }"
       class="flex min-h-touch shrink-0 items-center pl-2 text-small font-semibold text-accent"
     >

@@ -431,7 +431,7 @@ export interface Notification {
   account?: Account
   status?: Status
   relationship?: Relationship
-  direct?: { conversation_id: string; message_id: string }
+  direct?: { conversation_id: string; message_id: string; text?: string; media?: boolean }
   newsroom?: { id: string; title: string; url: string }
   collection?: NotificationCollection
   starter_kit?: NotificationStarterKit

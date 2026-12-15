@@ -16,11 +16,13 @@ use App\Models\Status;
 use App\Models\StoryShare;
 use App\Services\AccountService;
 use App\Services\CollectionService;
+use App\Services\DirectMessageLikeService;
 use App\Services\RelationshipService;
 use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitModerationService;
 use App\Services\StatusService;
 use App\Services\StoryShareService;
+use Illuminate\Support\Str;
 use League\Fractal;
 
 class NotificationTransformer extends Fractal\TransformerAbstract
@@ -54,6 +56,11 @@ class NotificationTransformer extends Fractal\TransformerAbstract
                     'conversation_id' => (string) $message->conversation_id,
                     'message_id' => (string) $message->id,
                 ];
+
+                if ($n->action === DirectMessageLikeService::ACTION) {
+                    $res['direct']['text'] = Str::limit(trim((string) $message->body), 120);
+                    $res['direct']['media'] = $message->media()->exists();
+                }
             }
         }
 
@@ -170,6 +177,7 @@ class NotificationTransformer extends Fractal\TransformerAbstract
     {
         $verbs = [
             'dm' => 'direct',
+            'dm.like' => 'direct_like',
             'follow' => 'follow',
             'mention' => 'mention',
             'reblog' => 'share',

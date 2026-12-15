@@ -4,6 +4,7 @@ namespace App\Federation\ActivityBuilders;
 
 use App\Models\DmConversation;
 use App\Models\DmMessage;
+use App\Models\DmMessageLike;
 use App\Models\Media;
 use App\Models\Profile;
 use App\Services\DirectMessagePayloadService;
@@ -176,6 +177,33 @@ class DirectMessageActivityBuilder
                 'id' => $uri,
                 'type' => 'Tombstone',
             ],
+        ];
+    }
+
+    public function buildLike(DmMessageLike $like, DmMessage $message, Profile $liker, Profile $author): array
+    {
+        return [
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $like->activityId(),
+            'type' => 'Like',
+            'actor' => $liker->permalink(),
+            'object' => $message->objectUri(),
+            'to' => [$author->permalink()],
+        ];
+    }
+
+    public function buildUndoLike(DmMessageLike $like, DmMessage $message, Profile $liker, Profile $author): array
+    {
+        $object = $this->buildLike($like, $message, $liker, $author);
+        unset($object['@context']);
+
+        return [
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $object['id'].'#undo',
+            'type' => 'Undo',
+            'actor' => $liker->permalink(),
+            'object' => $object,
+            'to' => [$author->permalink()],
         ];
     }
 

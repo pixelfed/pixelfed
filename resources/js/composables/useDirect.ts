@@ -8,15 +8,19 @@ import {
   fetchConversationChat,
   fetchConversations,
   fetchMessages,
+  likeMessage,
   markConversationRead,
   sendMessage,
+  unlikeMessage,
   type MessageInput,
 } from '@/api/direct'
 import { keys } from '@/api/keys'
 import { useQuietLanguage } from '@/composables/usePostLanguage'
+import { useSession } from '@/composables/useSession'
 import { refreshCounts } from '@/composables/useUnreadCounts'
 import { getErrorStatus } from '@/lib/http'
-import type { Conversation, ConversationPage, DirectMessage, MessagePage } from '@/types/direct'
+import type { Conversation, ConversationPage, DirectMessage, MessageLikeState, MessagePage } from '@/types/direct'
+import { applyLike } from '@/utils/direct'
 
 type ConversationData = InfiniteData<ConversationPage, string | null>
 type MessageData = InfiniteData<MessagePage, string | null>
@@ -111,6 +115,56 @@ export function useSendMessage(id: MaybeRefOrGetter<string | undefined>) {
         last_message: message,
         updated_at: message.created_at,
       }))
+    },
+  })
+}
+
+function patchMessage(
+  queryClient: ReturnType<typeof useQueryClient>,
+  conversationId: string,
+  messageId: string,
+  patch: (message: DirectMessage) => DirectMessage,
+) {
+  queryClient.setQueryData<MessageData>(keys.messages(conversationId), (old) =>
+    old
+      ? {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            data: page.data.map((item) => (item.id === messageId ? patch(item) : item)),
+          })),
+        }
+      : old,
+  )
+}
+
+export function useLikeMessage() {
+  const queryClient = useQueryClient()
+  const { user } = useSession()
+
+  return useMutation({
+    mutationFn: ({ message, like }: { message: DirectMessage; like: boolean }): Promise<MessageLikeState> =>
+      like ? likeMessage(message.conversation_id, message.id) : unlikeMessage(message.conversation_id, message.id),
+    onMutate: async ({ message, like }) => {
+      const key = keys.messages(message.conversation_id)
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<MessageData>(key)
+      patchMessage(queryClient, message.conversation_id, message.id, (item) => applyLike(item, like, user.value?.id))
+      return { previous }
+    },
+    onError: (_error, { message }, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(keys.messages(message.conversation_id), context.previous)
+      }
+    },
+    onSuccess: (state) => {
+      patchMessage(queryClient, state.conversation_id, state.id, (item) => ({
+        ...item,
+        liked: state.liked,
+        likes_count: state.likes_count,
+        liked_by: state.liked_by,
+      }))
+      queryClient.invalidateQueries({ queryKey: keys.conversations() })
     },
   })
 }

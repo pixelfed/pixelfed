@@ -570,9 +570,13 @@ Route::prefix('api')->group(function () use ($middleware) {
         });
         Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+')->middleware(QuotesApi::class);
         Route::get('webui/build', [WebUiBuildController::class, 'show']);
+        Route::get('direct/conversations', [DirectMessagesV1Dot2Controller::class, 'conversations'])->middleware($middleware);
+        Route::get('direct/conversations/{id}', [DirectMessagesV1Dot2Controller::class, 'conversation'])->middleware($middleware)->whereNumber('id');
         Route::get('direct/conversations/{id}/chat', [DirectChatV1Dot2Controller::class, 'show'])->middleware($middleware)->whereNumber('id');
         Route::get('direct/conversations/{id}/messages', [DirectMessagesV1Dot2Controller::class, 'feed'])->middleware($middleware)->whereNumber('id');
         Route::post('direct/conversations/{id}/messages', [DirectMessagesV1Dot2Controller::class, 'compose'])->middleware($middleware)->whereNumber('id');
+        Route::post('direct/conversations/{id}/messages/{messageId}/like', [DirectMessagesV1Dot2Controller::class, 'like'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber(['id', 'messageId']);
+        Route::delete('direct/conversations/{id}/messages/{messageId}/like', [DirectMessagesV1Dot2Controller::class, 'unlike'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber(['id', 'messageId']);
         Route::get('direct/link-preview', [DirectMessagesV1Dot2Controller::class, 'preview'])->middleware($middleware)->middleware('throttle:30,1');
         Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
         Route::get('statuses/{id}/comments', [StatusCommentsController::class, 'index'])->whereNumber('id');

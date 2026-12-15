@@ -17,6 +17,8 @@ export interface NotificationEntry {
   status?: Status
   createdAt: string
   conversationId?: string
+  directText?: string
+  directMedia?: boolean
   newsroom?: { title: string; url: string }
   collection?: NotificationCollection
   starterKit?: NotificationStarterKit
@@ -82,6 +84,8 @@ export function groupNotifications(items: Notification[], now: number = Date.now
       status: item.status,
       createdAt: item.created_at,
       conversationId: item.direct?.conversation_id,
+      directText: item.direct?.text,
+      directMedia: item.direct?.media,
       newsroom: item.newsroom ? { title: item.newsroom.title, url: item.newsroom.url } : undefined,
       collection: item.collection,
       starterKit: item.starter_kit,

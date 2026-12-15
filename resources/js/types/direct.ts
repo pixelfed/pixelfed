@@ -48,6 +48,26 @@ export interface DirectMessage {
   edited_at: string | null
   created_at: string
   cards?: LinkCard[]
+  likes_count?: number
+  liked?: boolean
+  liked_by?: string[]
+}
+
+export interface MessageLikeState {
+  id: string
+  conversation_id: string
+  likes_count: number
+  liked: boolean
+  liked_by: string[]
+}
+
+export interface ConversationLike {
+  id: string
+  account_id: string
+  message_id: string
+  message_author_id: string
+  is_author: boolean
+  created_at: string | null
 }
 
 export interface DirectMessageGroup {
@@ -79,6 +99,7 @@ export interface Conversation {
   hidden: boolean
   last_read_message_id: string | null
   last_message: DirectMessage | null
+  last_like?: ConversationLike | null
   created_at: string
   updated_at: string
 }

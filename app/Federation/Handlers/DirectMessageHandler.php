@@ -12,6 +12,7 @@ use App\Models\DmMessage;
 use App\Models\Media;
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\DirectMessageLikeService;
 use App\Services\DirectMessageService;
 use App\Services\FollowersSyncService;
 use App\Services\Groups\GroupRichTextService;
@@ -189,6 +190,33 @@ class DirectMessageHandler
      * A Delete for a message $actor wrote. Returns true when the object was a
      * direct message, so the caller can stop looking for a status.
      */
+    public function handleLike(Profile $actor, string $objectUri, ?string $activityId): bool
+    {
+        $likes = app(DirectMessageLikeService::class);
+        $message = $likes->findMessage($objectUri);
+
+        if (! $message) {
+            return false;
+        }
+
+        try {
+            $likes->like($message, $actor, false, $activityId);
+        } catch (DirectMessageException) {
+            return true;
+        }
+
+        return true;
+    }
+
+    public function handleUndoLike(Profile $actor, array $like): bool
+    {
+        $activityId = is_string($like['id'] ?? null) ? $like['id'] : null;
+        $object = $like['object'] ?? null;
+        $objectUri = is_string($object) ? $object : (is_array($object) && is_string($object['id'] ?? null) ? $object['id'] : null);
+
+        return app(DirectMessageLikeService::class)->handleRemoteUndo($actor, $activityId, $objectUri);
+    }
+
     public function handleDelete(Profile $actor, string $objectId): bool
     {
         $message = DmMessage::whereObjectUri($objectId)->first();

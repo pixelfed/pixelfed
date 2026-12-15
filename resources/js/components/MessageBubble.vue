@@ -8,11 +8,13 @@ import LinkCardRow from '@/components/linkcards/LinkCardRow.vue'
 import MessageMenu from '@/components/MessageMenu.vue'
 import MessageText from '@/components/MessageText.vue'
 import TranslateLine from '@/components/TranslateLine.vue'
+import { useLikeMessage } from '@/composables/useDirect'
+import { useSession } from '@/composables/useSession'
 import { useTranslatable } from '@/composables/useTranslation'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DirectMessage } from '@/types/direct'
 import type { Account } from '@/types/pixelfed'
-import { messageText, storyContext } from '@/utils/direct'
+import { likedByLabel, messageText, storyContext } from '@/utils/direct'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
 import { withoutUrls } from '@/utils/linkCards'
 import { feedAspect, isGif, isVideo, posterUrl, videoSrc } from '@/utils/media'
@@ -20,6 +22,8 @@ import { feedAspect, isGif, isVideo, posterUrl, videoSrc } from '@/utils/media'
 const PRESS_MS = 450
 const PRESS_SLOP = 10
 const RELEASE_MS = 400
+const DOUBLE_TAP_MS = 320
+const POP_MS = 650
 
 const props = withDefaults(
   defineProps<{
@@ -54,11 +58,75 @@ const alone = computed(
 )
 
 const menu = ref<InstanceType<typeof MessageMenu> | null>(null)
+const like = useLikeMessage()
+const { user } = useSession()
+const likes = computed(() => props.message.likes_count ?? 0)
+const likedLabel = computed(() => likedByLabel(props.message, props.participants, user.value?.id))
+const popping = ref(false)
 
 let pressTimer: ReturnType<typeof setTimeout> | null = null
 let releaseTimer: ReturnType<typeof setTimeout> | null = null
+let popTimer: ReturnType<typeof setTimeout> | null = null
 let pressStart: { x: number; y: number } | null = null
 let pressed = false
+let moved = false
+let lastTap: { at: number; x: number; y: number } | null = null
+let lastTouch = -Infinity
+
+function toggleLike() {
+  const next = !props.message.liked
+  like.mutate({ message: props.message, like: next })
+  if (next) {
+    pop()
+  }
+}
+
+function pop() {
+  popping.value = true
+  if (popTimer) {
+    clearTimeout(popTimer)
+  }
+  popTimer = setTimeout(() => {
+    popping.value = false
+    popTimer = null
+  }, POP_MS)
+}
+
+function interactive(target: EventTarget | null): boolean {
+  return target instanceof Element && !!target.closest('a, button, video, input, textarea, [role="button"]')
+}
+
+function onDoubleClick(event: MouseEvent) {
+  if (interactive(event.target) || event.timeStamp - lastTouch < 1000) {
+    return
+  }
+  window.getSelection()?.removeAllRanges()
+  toggleLike()
+}
+
+function onMouseDown(event: MouseEvent) {
+  if (event.detail > 1 && !interactive(event.target)) {
+    event.preventDefault()
+  }
+}
+
+function onTap(event: PointerEvent) {
+  if (event.type !== 'pointerup' || event.pointerType !== 'touch' || moved || interactive(event.target)) {
+    lastTap = null
+    return
+  }
+  const tap = { at: event.timeStamp, x: event.clientX, y: event.clientY }
+  if (
+    lastTap &&
+    tap.at - lastTap.at < DOUBLE_TAP_MS &&
+    Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < PRESS_SLOP * 3
+  ) {
+    lastTap = null
+    toggleLike()
+    return
+  }
+  lastTap = tap
+}
 
 function blockClick(event: Event) {
   event.preventDefault()
@@ -76,9 +144,11 @@ function unblock() {
 
 function pressDown(event: PointerEvent) {
   pressed = false
+  moved = false
   if (event.pointerType !== 'touch') {
     return
   }
+  lastTouch = event.timeStamp
   pressStart = { x: event.clientX, y: event.clientY }
   pressTimer = setTimeout(() => {
     pressTimer = null
@@ -95,16 +165,23 @@ function pressCancel() {
   }
 }
 
-function pressUp() {
+function pressUp(event: PointerEvent) {
+  const longPress = pressed
   pressCancel()
   if (pressed) {
     pressed = false
     releaseTimer = setTimeout(unblock, RELEASE_MS)
   }
+  if (longPress) {
+    lastTap = null
+    return
+  }
+  onTap(event)
 }
 
 function pressMove(event: PointerEvent) {
-  if (pressTimer && pressStart && Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y) > PRESS_SLOP) {
+  if (pressStart && Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y) > PRESS_SLOP) {
+    moved = true
     pressCancel()
   }
 }
@@ -118,6 +195,9 @@ function onContextMenu(event: Event) {
 onBeforeUnmount(() => {
   pressCancel()
   unblock()
+  if (popTimer) {
+    clearTimeout(popTimer)
+  }
 })
 </script>
 
@@ -128,13 +208,15 @@ onBeforeUnmount(() => {
     :data-message="message.id"
   >
     <div
-      class="flex max-w-[min(440px,78%)] min-w-0 flex-col gap-1 [-webkit-touch-callout:none] [@media(hover:none)]:select-none"
+      class="relative flex max-w-[min(440px,78%)] min-w-0 touch-manipulation flex-col gap-1 [-webkit-touch-callout:none] [@media(hover:none)]:select-none"
       :class="message.is_author ? 'items-end' : 'items-start'"
       @pointerdown="pressDown"
       @pointermove="pressMove"
       @pointerup="pressUp"
       @pointercancel="pressUp"
       @contextmenu="onContextMenu"
+      @mousedown="onMouseDown"
+      @dblclick="onDoubleClick"
     >
       <template v-if="story">
         <span class="mt-1.5 text-caption text-mute" data-story-label>{{ story.label }}</span>
@@ -266,7 +348,47 @@ onBeforeUnmount(() => {
         <TranslateLine v-if="text && !message.is_author" :t="tr" size="sm" class="px-1.5" />
         <LinkCardRow v-for="card in cards" :key="card.url" :card="card" :surface="surface" />
       </template>
+
+      <span
+        v-if="likes > 0"
+        role="img"
+        :aria-label="likedLabel"
+        :title="likedLabel"
+        class="z-[1] -mt-2.5 flex h-[22px] items-center gap-0.5 rounded-full bg-bg px-1.5 text-caption font-semibold shadow-[0_1px_4px_rgba(0,0,0,0.16)] ring-2"
+        :class="[message.is_author ? 'mr-2.5' : 'ml-2.5', surface === 'bg' ? 'ring-tile' : 'ring-bg']"
+        data-message-likes
+      >
+        <AppIcon name="heart" :size="13" class="text-like" />
+        <span v-if="likes > 1">{{ likes }}</span>
+      </span>
+
+      <Transition
+        enter-from-class="scale-50 opacity-0"
+        enter-active-class="transition duration-200 ease-out motion-reduce:transition-none"
+        leave-active-class="transition duration-300 ease-in motion-reduce:transition-none"
+        leave-to-class="scale-125 opacity-0"
+      >
+        <span
+          v-if="popping"
+          class="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center"
+          aria-hidden="true"
+          data-message-like-pop
+        >
+          <AppIcon name="heart" :size="44" class="text-like drop-shadow-[0_2px_6px_rgba(0,0,0,0.25)]" />
+        </span>
+      </Transition>
     </div>
-    <MessageMenu ref="menu" :message="message" :participants="participants" />
+    <button
+      type="button"
+      :aria-label="message.liked ? 'Unlike' : 'Like'"
+      :aria-pressed="!!message.liked"
+      class="relative flex size-7 shrink-0 items-center justify-center rounded-full opacity-0 transition-opacity group-hover/message:opacity-100 before:absolute before:-inset-1.5 before:content-[''] hover:bg-hover focus-visible:opacity-100 [@media(hover:none)]:hidden"
+      :class="message.liked ? 'text-like' : 'text-mute hover:text-ink'"
+      data-message-like
+      @click="toggleLike"
+    >
+      <AppIcon :name="message.liked ? 'heart' : 'heart-outline'" :size="16" />
+    </button>
+    <MessageMenu ref="menu" :message="message" :participants="participants" @like="toggleLike" />
   </div>
 </template>

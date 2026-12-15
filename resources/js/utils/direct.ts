@@ -1,4 +1,4 @@
-import type { Conversation, DirectMessage, StoryContext } from '@/types/direct'
+import type { Conversation, ConversationLike, DirectMessage, StoryContext } from '@/types/direct'
 import type { Account } from '@/types/pixelfed'
 import { CARD_NOUN, findUrls, linkHost, linkOnlyKind } from '@/utils/linkCards'
 
@@ -124,6 +124,64 @@ export function inboxPreview(message: DirectMessage | null): string {
     return `${sent} a link: ${linkHost(findUrls(message.text ?? '', 1)[0] ?? '')}`
   }
   return `${sent} a ${CARD_NOUN[kind]}`
+}
+
+export function applyLike(message: DirectMessage, liked: boolean, viewerId: string | null | undefined): DirectMessage {
+  const others = (message.liked_by ?? []).filter((id) => id !== viewerId)
+  const likedBy = liked && viewerId ? [...others, viewerId] : others
+  const change = liked === !!message.liked ? 0 : liked ? 1 : -1
+  return {
+    ...message,
+    liked,
+    liked_by: likedBy,
+    likes_count: Math.max(0, (message.likes_count ?? 0) + change),
+  }
+}
+
+export function likedByLabel(
+  message: DirectMessage,
+  participants: Account[],
+  viewerId: string | null | undefined,
+): string {
+  const ids = message.liked_by ?? []
+  const names = ids
+    .filter((id) => id !== viewerId)
+    .map((id) => participants.find((account) => account.id === id)?.username)
+    .filter((name): name is string => !!name)
+  if (message.liked) {
+    names.push('you')
+  }
+  const hidden = Math.max(0, (message.likes_count ?? 0) - names.length)
+  if (names.length === 0) {
+    return hidden === 1 ? 'Liked by 1 person' : `Liked by ${hidden} people`
+  }
+  if (hidden > 0) {
+    names.push(hidden === 1 ? '1 other' : `${hidden} others`)
+  }
+  const last = names.pop()
+  return `Liked by ${names.length ? `${names.join(', ')} and ${last}` : last}`
+}
+
+export function likePreview(
+  like: ConversationLike,
+  participants: Account[],
+  viewerId: string | null | undefined,
+): string {
+  const whose = like.message_author_id === viewerId ? 'your message' : 'a message'
+  if (like.is_author || like.account_id === viewerId) {
+    return `You liked ${whose}`
+  }
+  const name = participants.find((account) => account.id === like.account_id)?.username ?? 'Someone'
+  return `${name} liked ${whose}`
+}
+
+export function latestLike(conversation: Conversation): ConversationLike | null {
+  const like = conversation.last_like
+  if (!like?.created_at) {
+    return null
+  }
+  const last = conversation.last_message?.created_at
+  return !last || new Date(like.created_at).getTime() >= new Date(last).getTime() ? like : null
 }
 
 export function dayLabel(input: string, now: Date = new Date()): string {
