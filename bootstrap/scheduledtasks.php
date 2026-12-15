@@ -55,6 +55,7 @@ $schedule->command('app:group-like-digests')->hourlyAt(12)->onOneServer()->witho
 $schedule->command('app:group-image-copies')->hourlyAt(47)->onOneServer()->withoutOverlapping(60);
 $schedule->command('discover:rank')->everyFifteenMinutes()->onOneServer()->withoutOverlapping(30);
 $schedule->command('discover:prune')->dailyAt('04:20')->onOneServer();
+$schedule->command('app:profile-links-recheck')->dailyAt('05:10')->onOneServer()->withoutOverlapping(120);
 $schedule->command('app:account-post-count-stat-update')->everySixHours(25)->onOneServer();
 
 if ((bool) config('scheduledtasks.account_storage_reconcile')) {
