@@ -1,4 +1,11 @@
-import { useMutation, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/vue-query'
+import {
+  useMutation,
+  useQueryClient,
+  type InfiniteData,
+  type Query,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/vue-query'
 import { keys } from '@/api/keys'
 import { requireSignIn } from '@/lib/auth'
 import {
@@ -21,38 +28,80 @@ type CommentData = InfiniteData<CommentPage, string | null>
 type Patch = (status: Status) => Status
 type Snapshot = [QueryKey, unknown][]
 
-export function patchStatus(queryClient: QueryClient, id: string, patch: Patch) {
-  const apply = (status: Status): Status => {
-    if (status.id === id) {
-      return patch(status)
-    }
-    if (status.reblog?.id === id) {
-      return { ...status, reblog: patch(status.reblog) }
-    }
-    return status
+const MAX_DEPTH = 8
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object') {
+    return false
   }
+  const proto = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
 
-  queryClient.setQueriesData<TimelineData>({ queryKey: keys.timelines() }, (old) => {
-    if (!old) {
-      return old
-    }
-    return {
-      ...old,
-      pages: old.pages.map((page) => ({ ...page, data: page.data.map(apply) })),
-    }
-  })
+function isStatusWithId(value: Record<string, unknown>, id: string): boolean {
+  return value.id === id && 'favourites_count' in value && isPlainObject(value.account)
+}
 
-  queryClient.setQueriesData<Status>({ queryKey: keys.statuses() }, (old) => (old ? apply(old) : old))
+function containsStatus(value: unknown, id: string, depth: number): boolean {
+  if (depth > MAX_DEPTH) {
+    return false
+  }
+  if (Array.isArray(value)) {
+    return value.some((item) => containsStatus(item, id, depth + 1))
+  }
+  if (!isPlainObject(value)) {
+    return false
+  }
+  return isStatusWithId(value, id) || Object.values(value).some((child) => containsStatus(child, id, depth + 1))
+}
 
-  queryClient.setQueriesData<CommentData>({ queryKey: keys.comments() }, (old) => {
-    if (!old) {
-      return old
+function patchTree(value: unknown, id: string, patch: Patch, depth: number): unknown {
+  if (depth > MAX_DEPTH) {
+    return value
+  }
+  if (Array.isArray(value)) {
+    let changed = false
+    const next = value.map((item) => {
+      const result = patchTree(item, id, patch, depth + 1)
+      changed ||= result !== item
+      return result
+    })
+    return changed ? next : value
+  }
+  if (!isPlainObject(value)) {
+    return value
+  }
+  let next = value
+  for (const [key, child] of Object.entries(value)) {
+    const result = patchTree(child, id, patch, depth + 1)
+    if (result !== child) {
+      next = next === value ? { ...value } : next
+      next[key] = result
     }
-    return {
-      ...old,
-      pages: old.pages.map((page) => ({ ...page, data: page.data.map(apply) })),
+  }
+  return isStatusWithId(next, id) ? patch(next as unknown as Status) : next
+}
+
+function cachedQueries(queryClient: QueryClient) {
+  const groups = keys.groups()[1]
+  return queryClient.getQueryCache().findAll({ queryKey: keys.all, predicate: (query) => query.queryKey[1] !== groups })
+}
+
+function patchQueries(queryClient: QueryClient, queries: Query[], id: string, patch: Patch): Snapshot {
+  const previous: Snapshot = []
+  for (const query of queries) {
+    const data = query.state.data
+    const next = patchTree(data, id, patch, 0)
+    if (next !== data) {
+      previous.push([query.queryKey, data])
+      queryClient.setQueryData(query.queryKey, next)
     }
-  })
+  }
+  return previous
+}
+
+export function patchStatus(queryClient: QueryClient, id: string, patch: Patch): Snapshot {
+  return patchQueries(queryClient, cachedQueries(queryClient), id, patch)
 }
 
 export function removeStatus(queryClient: QueryClient, status: Status) {
@@ -92,14 +141,6 @@ export function useDeleteStatus() {
   })
 }
 
-function snapshot(queryClient: QueryClient): Snapshot {
-  return [
-    ...queryClient.getQueriesData({ queryKey: keys.timelines() }),
-    ...queryClient.getQueriesData({ queryKey: keys.statuses() }),
-    ...queryClient.getQueriesData({ queryKey: keys.comments() }),
-  ]
-}
-
 function useOptimisticAction(run: (status: Status) => Promise<Status>, patch: Patch, remote?: 'like' | 'share') {
   const queryClient = useQueryClient()
 
@@ -109,14 +150,9 @@ function useOptimisticAction(run: (status: Status) => Promise<Status>, patch: Pa
       if (!requireSignIn(remote ? { kind: remote, status } : undefined)) {
         throw new Error('Sign in required')
       }
-      await Promise.all([
-        queryClient.cancelQueries({ queryKey: keys.timelines() }),
-        queryClient.cancelQueries({ queryKey: keys.statuses() }),
-        queryClient.cancelQueries({ queryKey: keys.comments() }),
-      ])
-      const previous = snapshot(queryClient)
-      patchStatus(queryClient, status.id, patch)
-      return { previous }
+      const queries = cachedQueries(queryClient).filter((query) => containsStatus(query.state.data, status.id, 0))
+      await Promise.all(queries.map((query) => queryClient.cancelQueries({ queryKey: query.queryKey, exact: true })))
+      return { previous: patchQueries(queryClient, queries, status.id, patch) }
     },
     onError: (_error, _status, context) => {
       context?.previous.forEach(([key, data]) => queryClient.setQueryData(key, data))
