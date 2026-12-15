@@ -261,7 +261,9 @@ class DirectoryController extends AdminApiController
         $checks = $this->checks($this->stored());
         $missing = array_values(array_filter($checks, fn ($check) => ! $check['ok']));
 
-        abort_if($missing !== [], 422, 'Not ready to list yet: '.strtolower($missing[0]['label']).'.');
+        if ($missing !== []) {
+            abort(422, 'Not ready to list yet: '.strtolower($missing[0]['label']).'.');
+        }
 
         $resubmit = (bool) config_cache('pixelfed.directory.submission-key');
 

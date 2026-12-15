@@ -426,11 +426,14 @@ class SettingsController extends AdminApiController
         if (array_key_exists('autofollow_accounts', $moderation)) {
             $names = array_values(array_unique(array_filter(array_map(fn ($name) => ltrim(trim((string) $name), '@'), $moderation['autofollow_accounts']))));
             $found = $names === [] ? [] : User::query()->whereIn('username', $names)->whereNull('status')->pluck('username')->all();
-            $missing = array_values(array_filter($names, fn ($name) => ! in_array(strtolower($name), array_map('strtolower', $found), true)));
+            $byName = array_combine(array_map('strtolower', $found), $found);
+            $missing = array_values(array_filter($names, fn ($name) => ! isset($byName[strtolower($name)])));
 
-            abort_if($missing !== [], 422, 'Nobody here is called @'.$missing[0].'.');
+            if ($missing !== []) {
+                abort(422, 'Nobody here is called @'.$missing[0].'.');
+            }
 
-            $puts['account.autofollow_usernames'] = implode(',', $found);
+            $puts['account.autofollow_usernames'] = implode(',', array_values(array_unique(array_map(fn ($name) => $byName[strtolower($name)], $names))));
         }
 
         $enabled = $puts['account.autofollow'] ?? (bool) config_cache('account.autofollow');
