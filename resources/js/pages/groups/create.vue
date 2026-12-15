@@ -179,6 +179,7 @@ onBeforeUnmount(() => {
       <RouterLink
         :to="{ name: 'groups' }"
         class="inline-flex min-h-8 items-center gap-1 self-start text-[14px] font-semibold text-mute hover:text-ink"
+        data-page-back
       >
         <AppIcon name="chevron-back" :size="16" />
         Groups

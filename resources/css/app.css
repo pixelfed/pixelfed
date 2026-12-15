@@ -27,3 +27,7 @@
   outline: 2px solid var(--color-ink);
   outline-offset: 4px;
 }
+
+html[data-has-header-back] [data-page-back] {
+  display: none;
+}

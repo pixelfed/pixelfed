@@ -126,6 +126,7 @@ const segmentButton = (on: boolean) =>
     <RouterLink
       :to="{ name: 'groupsDiscover' }"
       class="flex min-h-touch items-center gap-2 self-start rounded-full py-1 pr-4 pl-1 text-[15px] font-semibold hover:bg-tile"
+      data-page-back
     >
       <AppIcon name="chevron-back" :size="18" class="text-mute" />
       Groups

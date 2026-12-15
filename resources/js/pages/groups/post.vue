@@ -134,7 +134,7 @@ function onPosted(comment: GroupComment) {
       :to="groupRoute(id)"
       class="flex min-h-touch items-center gap-2.5 self-start rounded-full py-1 pr-4 pl-1 hover:bg-tile"
     >
-      <AppIcon name="chevron-back" :size="18" class="text-mute" />
+      <AppIcon name="chevron-back" :size="18" class="text-mute" data-page-back />
       <GroupAvatar :src="groupAvatar" :name="groupName" :size="32" />
       <span class="truncate font-semibold">{{ groupName }}</span>
     </RouterLink>

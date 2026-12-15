@@ -1,15 +1,27 @@
-import { toValue, watchEffect, type MaybeRefOrGetter } from 'vue'
+import { readonly, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { useRoute } from 'vue-router'
 import { pageTitle } from '@/lib/config'
 import type { Account, Status } from '@/types/pixelfed'
 import { stripEmoji } from '@/utils/richText'
 
+const heading = ref<{ path: string; title: string } | null>(null)
+
+export function usePageHeading() {
+  return readonly(heading)
+}
+
 export function useDocumentTitle(title: MaybeRefOrGetter<string | null | undefined>) {
-  watchEffect(() => {
-    const value = toValue(title)
-    if (value) {
-      document.title = pageTitle(value)
-    }
-  })
+  const route = useRoute()
+  watch(
+    () => toValue(title),
+    (value) => {
+      if (value) {
+        document.title = pageTitle(value)
+        heading.value = { path: route.path, title: value }
+      }
+    },
+    { immediate: true },
+  )
 }
 
 export function accountName(account: Pick<Account, 'display_name' | 'emojis'>): string {

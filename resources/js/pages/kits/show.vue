@@ -305,6 +305,7 @@ const shareRound =
         aria-label="Back"
         class="flex size-touch items-center justify-center rounded-full hover:bg-tile"
         :class="dock ? '' : '-ml-3'"
+        data-page-back
         @click="goBack"
       >
         <AppIcon name="chevron-back" :size="22" />

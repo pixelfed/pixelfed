@@ -310,6 +310,7 @@ const softPill =
         v-if="owner"
         :to="profile"
         class="flex h-16 items-center gap-1.5 self-start text-small font-semibold text-mute"
+        data-page-back
       >
         <AppIcon name="chevron-back" :size="16" />
         {{ owner.acct }}'s collections

@@ -7,6 +7,7 @@ import ConversationOpening from '@/components/ConversationOpening.vue'
 import MessageThread from '@/components/MessageThread.vue'
 import NewMessageModal from '@/components/NewMessageModal.vue'
 import { useStartConversation } from '@/composables/useDirect'
+import { useImmersive } from '@/composables/useImmersive'
 import { useLayout } from '@/composables/useLayout'
 import { getErrorMessage } from '@/lib/http'
 
@@ -35,6 +36,8 @@ const openError = computed(() => (start.isError.value ? getErrorMessage(start.er
 const isDock = computed(() => active.value === 'dock')
 const showList = computed(() => !isCompact.value || (!props.id && !opening.value))
 const showThread = computed(() => !isCompact.value || !!props.id || opening.value)
+
+useImmersive(() => isCompact.value && !!props.id && !opening.value)
 
 watch(
   target,
@@ -92,6 +95,7 @@ function onStarted(id: string) {
         :conversation-id="id"
         :variant="isDock && !isCompact ? 'dock' : 'rail'"
         :show-back="isCompact"
+        :compact="isCompact"
         class="flex-1"
         :class="isDock && !isCompact ? 'overflow-hidden rounded-tile bg-tile' : ''"
       />

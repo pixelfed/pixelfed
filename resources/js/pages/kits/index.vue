@@ -212,6 +212,7 @@ useDocumentTitle('Starter kits')
         :to="{ name: 'discover' }"
         aria-label="Back to Discover"
         class="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-tile"
+        data-page-back
       >
         <AppIcon name="chevron-back" :size="22" />
       </RouterLink>
@@ -234,6 +235,7 @@ useDocumentTitle('Starter kits')
       <RouterLink
         :to="{ name: 'discover' }"
         class="inline-flex items-center gap-0.5 self-start text-small text-mute hover:text-ink"
+        data-page-back
       >
         <AppIcon name="chevron-back" :size="14" />
         Discover

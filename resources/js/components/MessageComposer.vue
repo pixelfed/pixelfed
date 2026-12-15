@@ -24,10 +24,12 @@ const props = withDefaults(
     conversationId: string
     surface?: 'tile' | 'bg'
     recipient?: string
+    compact?: boolean
   }>(),
   {
     surface: 'tile',
     recipient: '',
+    compact: false,
   },
 )
 
@@ -38,6 +40,8 @@ const failure = ref('')
 const notice = ref('')
 const root = ref<HTMLElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
+const cameraInput = ref<HTMLInputElement | null>(null)
+const trayOpen = ref(false)
 const messageInput = ref<HTMLTextAreaElement | null>(null)
 const pending = ref<{ file: File; preview: string } | null>(null)
 const gifOpen = ref(false)
@@ -87,6 +91,31 @@ function linkOptions(message: string): { link_preview?: boolean } {
 }
 
 const canSend = computed(() => (text.value.trim().length > 0 || !!pending.value) && !busy.value)
+const placeholder = computed(() => {
+  if (optimizing.value) {
+    return 'Optimizing photo'
+  }
+  if (sendingGif.value) {
+    return 'Sending GIF'
+  }
+  if (uploading.value) {
+    return 'Sending photo'
+  }
+  return pending.value ? 'Add a message' : 'Message'
+})
+const trayId = computed(() => `message-tray-${props.conversationId}`)
+const trayTile =
+  'flex h-[72px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl text-caption font-semibold disabled:opacity-40'
+
+function pickFrom(input: HTMLInputElement | null) {
+  trayOpen.value = false
+  input?.click()
+}
+
+function openGifs() {
+  trayOpen.value = false
+  gifOpen.value = true
+}
 
 function clearPending() {
   fitting?.abort()
@@ -209,6 +238,7 @@ function submit() {
   if (!canSend.value) {
     return
   }
+  trayOpen.value = false
   const message = text.value.trim()
   failure.value = ''
   if (pending.value) {
@@ -340,7 +370,128 @@ async function onFile(event: Event) {
         <AppIcon name="close" :size="16" />
       </button>
     </div>
+    <div
+      v-if="compact && trayOpen"
+      :id="trayId"
+      role="group"
+      aria-label="Add to your message"
+      class="flex gap-2 pb-1"
+      data-message-tray
+    >
+      <button
+        type="button"
+        :class="trayTile"
+        class="bg-tile hover:bg-hover"
+        :disabled="busy"
+        @click="pickFrom(fileInput)"
+      >
+        <AppIcon name="image-outline" :size="24" />
+        Photo
+      </button>
+      <button
+        type="button"
+        :class="trayTile"
+        class="bg-tile hover:bg-hover"
+        :disabled="busy"
+        data-message-camera
+        @click="pickFrom(cameraInput)"
+      >
+        <AppIcon name="camera-outline" :size="24" />
+        Camera
+      </button>
+      <button
+        v-if="gifs"
+        type="button"
+        :class="trayTile"
+        class="bg-tile hover:bg-hover"
+        :disabled="busy"
+        data-gif-button
+        @click="openGifs"
+      >
+        <AppIcon name="gif-outline" :size="26" />
+        GIF
+      </button>
+      <EmojiButton
+        :field="messageInput"
+        label="Emoji"
+        :button-class="trayTile"
+        active-class="bg-screen text-ink"
+        idle-class="bg-tile text-ink hover:bg-hover"
+        :disabled="busy"
+      >
+        <AppIcon name="happy-outline" :size="24" />
+        <span>Emoji</span>
+      </EmojiButton>
+    </div>
     <form
+      v-if="compact"
+      aria-label="New message"
+      class="flex items-end gap-2"
+      data-message-compact
+      @submit.prevent="submit"
+      @paste="onPaste"
+    >
+      <input
+        ref="fileInput"
+        type="file"
+        accept="image/*"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        @change="onFile"
+      />
+      <input
+        ref="cameraInput"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        @change="onFile"
+      />
+      <button
+        type="button"
+        :aria-label="trayOpen ? 'Close' : 'Add a photo, GIF or emoji'"
+        :aria-expanded="trayOpen"
+        :aria-controls="trayOpen ? trayId : undefined"
+        class="flex size-11 shrink-0 items-center justify-center rounded-full"
+        :class="trayOpen ? 'bg-screen' : 'bg-tile hover:bg-hover'"
+        data-message-tray-toggle
+        @click="trayOpen = !trayOpen"
+      >
+        <AppIcon :name="trayOpen ? 'close' : 'add'" :size="24" />
+      </button>
+      <div
+        class="flex min-h-11 min-w-0 flex-1 items-end gap-1 rounded-[22px] border border-edge py-[3px] pr-[3px] pl-4"
+      >
+        <textarea
+          ref="messageInput"
+          v-model="text"
+          rows="1"
+          :placeholder="placeholder"
+          aria-label="Message"
+          :aria-describedby="`message-keys-${conversationId}`"
+          autocomplete="off"
+          class="block max-h-[176px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2 text-[16px] leading-[22px] outline-none placeholder:text-mute"
+          data-message-input
+          @focus="trayOpen = false"
+        />
+        <button
+          type="submit"
+          aria-label="Send"
+          class="flex size-9 shrink-0 items-center justify-center rounded-full"
+          :class="canSend ? 'bg-accent text-on-accent' : 'bg-tile text-mute'"
+          :disabled="!canSend"
+          data-message-send
+        >
+          <AppIcon name="arrow-up" :size="20" />
+        </button>
+      </div>
+      <span :id="`message-keys-${conversationId}`" class="sr-only">Enter adds a new line. Use Send to send.</span>
+    </form>
+    <form
+      v-else
       aria-label="New message"
       class="flex min-h-[52px] items-end gap-1 rounded-[26px] pr-1.5 pl-1"
       :class="surface === 'bg' ? 'bg-bg py-1' : 'border border-edge py-[3px]'"
@@ -381,17 +532,7 @@ async function onFile(event: Event) {
         ref="messageInput"
         v-model="text"
         rows="1"
-        :placeholder="
-          optimizing
-            ? 'Optimizing photo'
-            : sendingGif
-              ? 'Sending GIF'
-              : uploading
-                ? 'Sending photo'
-                : pending
-                  ? 'Add a message'
-                  : 'Message'
-        "
+        :placeholder="placeholder"
         aria-label="Message"
         :aria-describedby="`message-keys-${conversationId}`"
         autocomplete="off"

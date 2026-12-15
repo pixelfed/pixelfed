@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useImmersiveState } from '@/composables/useImmersive'
 import { usePinnedHeader } from '@/composables/useStaticHeader'
 
 const props = withDefaults(
@@ -14,6 +15,7 @@ const props = withDefaults(
 )
 
 const pin = usePinnedHeader(() => !props.upright && !props.full)
+const immersive = useImmersiveState()
 </script>
 
 <template>
@@ -48,6 +50,7 @@ const pin = usePinnedHeader(() => !props.upright && !props.full)
     :style="pin.active.value ? { '--pin-top': '68px' } : undefined"
   >
     <header
+      v-if="!immersive"
       class="flex min-h-[68px] shrink-0 items-center justify-between px-4 py-3 sm:px-8"
       :class="pin.headerClass.value"
       :data-static-header="pin.active.value ? '' : undefined"
@@ -55,7 +58,11 @@ const pin = usePinnedHeader(() => !props.upright && !props.full)
       <slot name="header" />
     </header>
 
-    <main v-if="full" class="mx-auto flex min-h-0 w-full max-w-[1032px] flex-1 px-4 pt-2 pb-6 sm:px-6">
+    <main
+      v-if="full"
+      class="mx-auto flex min-h-0 w-full flex-1"
+      :class="immersive ? '' : 'max-w-[1032px] px-4 pt-2 pb-6 sm:px-6'"
+    >
       <slot />
     </main>
 
@@ -74,7 +81,7 @@ const pin = usePinnedHeader(() => !props.upright && !props.full)
       class="pointer-events-none fixed inset-x-0 bottom-0 z-[9] h-24 bg-linear-to-t from-bg to-transparent"
     />
 
-    <nav aria-label="Main" data-vt-nav class="sticky bottom-5 z-10 mb-5 shrink-0 self-center">
+    <nav v-if="!immersive" aria-label="Main" data-vt-nav class="sticky bottom-5 z-10 mb-5 shrink-0 self-center">
       <slot name="nav" />
     </nav>
   </div>

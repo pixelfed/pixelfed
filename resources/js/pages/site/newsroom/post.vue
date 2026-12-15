@@ -31,6 +31,7 @@ const pill =
     <RouterLink
       :to="{ name: 'newsroom' }"
       class="inline-flex min-h-touch items-center gap-1.5 self-start text-small font-semibold text-accent"
+      data-page-back
     >
       <AppIcon name="chevron-back" :size="16" />
       Newsroom

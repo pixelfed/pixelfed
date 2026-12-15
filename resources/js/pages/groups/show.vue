@@ -8,6 +8,7 @@ import GroupMediaGrid from '@/components/groups/GroupMediaGrid.vue'
 import GroupMembers from '@/components/groups/GroupMembers.vue'
 import GroupTopics from '@/components/groups/GroupTopics.vue'
 import GroupUnavailable from '@/components/groups/GroupUnavailable.vue'
+import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useGroup } from '@/composables/useGroups'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
@@ -30,6 +31,9 @@ const { user } = useSession()
 const query = useGroup(() => props.id)
 
 const group = computed(() => query.data.value)
+
+useDocumentTitle(() => group.value?.name)
+
 const gate = computed<'private' | 'signed-in' | null>(() => {
   const value = group.value
   if (!value || props.tab === 'about') {

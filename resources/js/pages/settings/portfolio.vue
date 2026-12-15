@@ -453,6 +453,7 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
           <RouterLink
             :to="{ name: 'settingsProfile' }"
             data-settings-back
+            data-page-back
             class="-ml-1 inline-flex min-h-touch items-center gap-1 self-start text-small font-semibold text-mute hover:text-ink"
           >
             <AppIcon name="chevron-back" :size="16" />

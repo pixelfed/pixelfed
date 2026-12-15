@@ -245,7 +245,7 @@ defineExpose({ open, close })
     @mousedown.prevent
     @click="toggle"
   >
-    <AppIcon name="happy-outline" :size="size" />
+    <slot><AppIcon name="happy-outline" :size="size" /></slot>
   </button>
 
   <Teleport v-if="mode" to="body">

@@ -14,10 +14,12 @@ const props = withDefaults(
     conversationId: string
     variant?: 'rail' | 'dock'
     showBack?: boolean
+    compact?: boolean
   }>(),
   {
     variant: 'rail',
     showBack: false,
+    compact: false,
   },
 )
 
@@ -62,6 +64,13 @@ const recipient = computed(() =>
 )
 const subtitleEmojis = computed(() => (participants.value.length === 1 ? (participants.value[0].emojis ?? null) : null))
 const surface = computed(() => (props.variant === 'dock' ? 'bg' : 'tile'))
+const headerClass = computed(() => {
+  if (props.compact) {
+    return 'h-[calc(3.5rem+env(safe-area-inset-top))] border-b border-line pt-[env(safe-area-inset-top)] pr-3 pl-4'
+  }
+  return props.variant === 'dock' ? 'h-[72px] pr-4 pl-6' : 'h-16 border-b border-line pr-3 pl-6'
+})
+const gutterClass = computed(() => (props.compact ? 'px-3' : 'px-6'))
 
 const rows = computed<Row[]>(() => {
   const out: Row[] = []
@@ -141,15 +150,13 @@ watch(
 
 <template>
   <section :aria-label="title ? `Conversation with ${title}` : 'Conversation'" class="flex min-h-0 min-w-0 flex-col">
-    <header
-      class="flex shrink-0 items-center gap-3"
-      :class="variant === 'dock' ? 'h-[72px] pr-4 pl-6' : 'h-16 border-b border-line pr-3 pl-6'"
-    >
+    <header class="flex shrink-0 items-center gap-3" :class="headerClass" data-message-thread-header>
       <RouterLink
         v-if="showBack"
         :to="{ name: 'messages' }"
         aria-label="Back to messages"
-        class="-ml-3.5 flex size-touch items-center justify-center rounded-full hover:bg-tile"
+        class="flex size-touch items-center justify-center rounded-full hover:bg-tile"
+        :class="compact ? '-ml-2.5' : '-ml-3.5'"
       >
         <AppIcon name="chevron-back" :size="24" />
       </RouterLink>
@@ -166,8 +173,8 @@ watch(
 
     <div
       ref="scroller"
-      class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6"
-      :class="variant === 'dock' ? 'pt-2 pb-4' : 'py-4'"
+      class="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      :class="[gutterClass, variant === 'dock' ? 'pt-2 pb-4' : compact ? 'py-3' : 'py-4']"
       @scroll.passive="onScroll"
     >
       <div class="flex-1" />
@@ -205,7 +212,7 @@ watch(
     <p
       v-if="chatNote"
       class="flex items-start gap-2 rounded-[14px] px-3 py-2.5 text-caption text-pretty text-ink-soft"
-      :class="variant === 'dock' ? 'mx-4 mb-2 bg-tile' : 'mx-6 mb-2 bg-bg'"
+      :class="variant === 'dock' ? 'mx-4 mb-2 bg-tile' : compact ? 'mx-3 mb-2 bg-tile' : 'mx-6 mb-2 bg-bg'"
       data-message-chat-note
     >
       <AppIcon name="information-circle-outline" :size="16" class="mt-px shrink-0" />
@@ -216,7 +223,14 @@ watch(
       :conversation-id="conversationId"
       :surface="surface"
       :recipient="recipient"
-      :class="variant === 'dock' ? 'px-4 pb-4' : 'px-6 pb-6'"
+      :compact="compact"
+      :class="
+        variant === 'dock'
+          ? 'px-4 pb-4'
+          : compact
+            ? 'px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+            : 'px-6 pb-6'
+      "
     />
   </section>
 </template>

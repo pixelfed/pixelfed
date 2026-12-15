@@ -161,6 +161,7 @@ const titleClass = computed(() =>
         :to="{ name: 'groups' }"
         aria-label="Back to Groups"
         class="-ml-2.5 flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-tile"
+        data-page-back
       >
         <AppIcon name="chevron-back" :size="24" />
       </RouterLink>

@@ -177,6 +177,7 @@ const card = 'flex flex-col gap-2.5 rounded-tile bg-tile p-5'
           class="flex size-touch shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-tile hover:text-ink"
           :aria-label="`Back to ${group.name}`"
           data-group-search-back
+          data-page-back
         >
           <AppIcon name="chevron-back" :size="22" />
         </RouterLink>

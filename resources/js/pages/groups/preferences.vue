@@ -40,6 +40,7 @@ const titleClass = computed(() =>
         aria-label="Back"
         class="-ml-2.5 flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-tile"
         data-groups-settings-back
+        data-page-back
         @click="goBack"
       >
         <AppIcon name="chevron-back" :size="24" />

@@ -43,6 +43,7 @@ useSettingHighlight()
         v-if="backLink"
         :to="backLink.to"
         data-settings-back
+        data-page-back
         class="-ml-1 inline-flex min-h-touch items-center gap-1 self-start text-small font-semibold text-mute hover:text-ink"
       >
         <AppIcon name="chevron-back" :size="16" />
@@ -61,11 +62,16 @@ useSettingHighlight()
       </div>
     </header>
 
-    <div v-else-if="backLink || status" class="-mb-2 flex min-h-touch items-center justify-between gap-3">
+    <div
+      v-else-if="backLink || status"
+      class="-mb-2 flex min-h-touch items-center justify-between gap-3"
+      :data-page-back="status ? undefined : ''"
+    >
       <RouterLink
         v-if="backLink"
         :to="backLink.to"
         data-settings-back
+        data-page-back
         class="-ml-1.5 flex h-touch items-center gap-1 text-[15px] font-semibold"
       >
         <AppIcon name="chevron-back" :size="20" />

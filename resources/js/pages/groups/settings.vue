@@ -102,7 +102,7 @@ const navLink =
 
   <div v-else-if="active === 'dock'" class="flex flex-col gap-5">
     <RouterLink :to="groupRoute(group.id)" class="flex min-h-touch items-center gap-2.5 self-start pr-3">
-      <AppIcon name="chevron-back" :size="18" class="text-mute" />
+      <AppIcon name="chevron-back" :size="18" class="text-mute" data-page-back />
       <GroupAvatar :src="group.avatar" :name="group.name" :size="32" />
       <span class="truncate font-semibold">{{ group.name }}</span>
     </RouterLink>

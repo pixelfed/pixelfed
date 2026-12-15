@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import CountBadge from '@/components/CountBadge.vue'
 import FeedSwitcher from '@/components/FeedSwitcher.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
+import { useHeaderBack } from '@/composables/useHeaderBack'
 import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useUnreadCounts } from '@/composables/useUnreadCounts'
@@ -29,15 +30,43 @@ const onMessages = computed(() => route.name === 'messages')
 const onGroups = computed(() => route.path.startsWith('/groups'))
 const groupsEnabled = computed(() => !!config.value?.features?.groups)
 const title = computed(() => (typeof route.meta.title === 'string' ? route.meta.title : ''))
+const { show: showBack, heading, go: goBack } = useHeaderBack()
+
+watchEffect(() => {
+  if (showBack.value) {
+    document.documentElement.dataset.hasHeaderBack = ''
+  } else {
+    delete document.documentElement.dataset.hasHeaderBack
+  }
+})
+
+onBeforeUnmount(() => {
+  delete document.documentElement.dataset.hasHeaderBack
+})
 </script>
 
 <template>
-  <RouterLink to="/" aria-label="Pixelfed home" class="-ml-[7px] flex size-touch items-center justify-center">
-    <img :src="markUrl" alt="" class="size-[30px] dark:invert" />
-  </RouterLink>
+  <template v-if="showBack">
+    <button
+      type="button"
+      aria-label="Back"
+      class="-ml-2.5 flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-tile"
+      data-header-back
+      @click="goBack"
+    >
+      <AppIcon name="chevron-back" :size="26" />
+    </button>
+    <span class="min-w-0 flex-1 truncate pl-1 font-display text-title-sm" data-header-title>{{ heading }}</span>
+  </template>
 
-  <FeedSwitcher v-if="isHome" size="sm" align="center" />
-  <span v-else class="font-display text-title-sm">{{ title }}</span>
+  <template v-else>
+    <RouterLink to="/" aria-label="Pixelfed home" class="-ml-[7px] flex size-touch items-center justify-center">
+      <img :src="markUrl" alt="" class="size-[30px] dark:invert" />
+    </RouterLink>
+
+    <FeedSwitcher v-if="isHome" size="sm" align="center" />
+    <span v-else class="font-display text-title-sm">{{ title }}</span>
+  </template>
 
   <div v-if="more" class="relative -mr-2.5">
     <button
