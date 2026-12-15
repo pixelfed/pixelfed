@@ -132,6 +132,17 @@ class RemoteVideoService
         return $status;
     }
 
+    public static function findByWatchUrl(string $url): ?Status
+    {
+        if (VideoObjectParser::url($url) === null) {
+            return null;
+        }
+
+        $id = RemoteVideo::query()->where('watch_url', $url)->value('status_id');
+
+        return $id ? Status::query()->where('type', RemoteVideo::STATUS_TYPE)->find($id) : null;
+    }
+
     public static function update(array $object, string $actorUrl): bool
     {
         $video = self::parse($object);

@@ -13,6 +13,7 @@ use App\Services\Groups\GroupSearchService;
 use App\Services\GroupService;
 use App\Services\RemoteStarterKitService;
 use App\Services\RemoteVideos\RemoteVideoChannelService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Services\SearchApiV2Service;
 use App\Services\StarterKitBrowseService;
 use App\Services\StarterKitService;
@@ -37,7 +38,7 @@ class SearchController extends Controller
         }
 
         $this->validate($request, [
-            'q' => 'required|string|min:1|max:100',
+            'q' => 'required|string|min:1|max:'.SearchApiV2Service::queryMax($request->input('q')),
             'type' => 'nullable|in:'.implode(',', self::TYPES),
             'resolve' => 'nullable',
             'limit' => 'nullable|integer|min:1|max:40',
@@ -96,6 +97,11 @@ class SearchController extends Controller
             foreach (['accounts', 'hashtags', 'statuses'] as $key) {
                 $res[$key] = collect($base[$key] ?? [])->values()->all();
             }
+
+            $res['statuses'] = array_map(
+                fn ($status) => is_array($status) ? RemoteVideoService::decorate($status) : $status,
+                $res['statuses']
+            );
         }
 
         if ($withGroups) {

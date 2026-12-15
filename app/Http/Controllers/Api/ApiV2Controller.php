@@ -164,7 +164,7 @@ class ApiV2Controller extends Controller
         abort_unless($request->user()->tokenCan('read'), 403);
 
         $this->validate($request, [
-            'q' => 'required|string|min:1|max:100',
+            'q' => 'required|string|min:1|max:'.SearchApiV2Service::queryMax($request->input('q')),
             'account_id' => 'nullable|string',
             'max_id' => 'nullable|string',
             'min_id' => 'nullable|string',
