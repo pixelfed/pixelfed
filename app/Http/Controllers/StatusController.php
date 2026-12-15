@@ -11,6 +11,7 @@ use App\Services\ActivityPubSignedFetchService;
 use App\Services\Federation\ThreadCollectionService;
 use App\Services\HashidService;
 use App\Services\PublicContentService;
+use App\Services\Status\StatusFetcherService;
 use App\Services\StatusService;
 use App\Services\WebUiMeta;
 use App\Services\WebUiUrls;
@@ -275,6 +276,10 @@ class StatusController extends Controller
     public function showActivityPub(Request $request, Status|array $status): JsonResponse
     {
         $id = $status instanceof Status ? $status->id : $status['id'];
+
+        if ($status instanceof Status && $request->headers->has('signature')) {
+            StatusFetcherService::record($status, ActivityPubSignedFetchService::verify($request));
+        }
 
         return response()->json(
             $this->activityPubObject($id),

@@ -33,7 +33,9 @@ use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Services\RemoteVideos\RemoteVideoService;
 use App\Services\Status\ReplyCleanupService;
-use App\Services\Status\StatusAudienceService;
+use App\Services\Status\ShareCleanupService;
+use App\Services\Status\StatusDeleteAudienceService;
+use App\Services\Status\StatusFetcherService;
 use App\Services\StatusService;
 use App\Transformer\ActivityPub\Verb\DeleteNote;
 use Illuminate\Bus\Queueable;
@@ -133,7 +135,7 @@ class StatusDelete implements ShouldQueue
         try {
             $status->setRelation('profile', $profile);
 
-            $inboxes = StatusAudienceService::inboxes($status, $profile);
+            $inboxes = StatusDeleteAudienceService::inboxes($status, $profile);
 
             if ($inboxes === []) {
                 return null;
@@ -178,6 +180,8 @@ class StatusDelete implements ShouldQueue
         Bookmark::whereStatusId($status->id)->delete();
         QuotePostService::statusDeleted($status);
         RemoteVideoService::purge($status->id);
+        ShareCleanupService::removeSharesOf($status);
+        StatusFetcherService::purge($status->id);
 
         // FEP-044f: revoke through the QuoteService contract so a
         // Delete{QuoteAuthorization} reaches the remote quoter, who may not be
