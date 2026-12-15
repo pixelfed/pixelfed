@@ -134,27 +134,7 @@ class ModerationService
 
                 abort_if($status->profile->user && $status->profile->user->is_admin, 400, 'Cannot moderate an admin account post.');
 
-                if ($status->scope === 'public') {
-                    $status->scope = 'unlisted';
-                    $status->visibility = 'unlisted';
-                    $status->save();
-                    StatusService::del($status->id);
-                    PublicTimelineService::rem($status->id);
-                    NetworkTimelineService::rem($status->id);
-                }
-
-                ModLogService::boot()
-                    ->objectUid($status->profile->user_id)
-                    ->objectId($status->id)
-                    ->objectType('App\Status::class')
-                    ->user($actor)
-                    ->action('admin.status.moderate')
-                    ->metadata([
-                        'action' => 'unlist',
-                        'message' => 'Success!',
-                    ])
-                    ->accessLevel('admin')
-                    ->save();
+                self::unlistStatus($status, $actor);
 
                 Report::whereObjectId($report->object_id)
                     ->whereObjectType($report->object_type)
@@ -187,6 +167,35 @@ class ModerationService
         }
 
         return false;
+    }
+
+    public static function unlistStatus(Status $status, User $actor): bool
+    {
+        $changed = $status->scope === 'public';
+
+        if ($changed) {
+            $status->scope = 'unlisted';
+            $status->visibility = 'unlisted';
+            $status->save();
+            StatusService::del($status->id);
+            PublicTimelineService::rem($status->id);
+            NetworkTimelineService::rem($status->id);
+        }
+
+        ModLogService::boot()
+            ->objectUid($status->profile?->user_id)
+            ->objectId($status->id)
+            ->objectType('App\Status::class')
+            ->user($actor)
+            ->action('admin.status.moderate')
+            ->metadata([
+                'action' => 'unlist',
+                'message' => 'Success!',
+            ])
+            ->accessLevel('admin')
+            ->save();
+
+        return $changed;
     }
 
     public static function markSensitive(Status $status, bool $sensitive, User $actor): void

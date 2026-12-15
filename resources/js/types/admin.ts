@@ -989,7 +989,7 @@ export interface SignupImportResult {
 
 export type PostFilter = 'all' | 'local' | 'remote' | 'photos' | 'videos' | 'sensitive'
 
-export type PostAction = 'cw' | 'uncw' | 'delete'
+export type PostAction = 'cw' | 'uncw' | 'unlist' | 'delete'
 
 export interface AdminPostTile {
   id: string

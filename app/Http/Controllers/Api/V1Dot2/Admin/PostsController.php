@@ -27,7 +27,7 @@ class PostsController extends AdminApiController
 
     public const VIDEO_TYPES = ['video', 'video:album', 'photo:video:album'];
 
-    public const ACTIONS = ['cw', 'uncw', 'delete'];
+    public const ACTIONS = ['cw', 'uncw', 'unlist', 'delete'];
 
     public const CAPTION_DAYS = 7;
 
@@ -128,6 +128,17 @@ class PostsController extends AdminApiController
             ]);
 
             return $this->json(['deleted' => true, 'id' => (string) $status->id]);
+        }
+
+        if ($action === 'unlist') {
+            if ($status->scope !== 'public') {
+                return $this->json(['message' => 'Only public posts can be removed from public feeds.'], 422);
+            }
+
+            ModerationService::unlistStatus($status, $actor);
+            $this->audit($actor, 'post.unlist', 'status', (int) $status->id);
+
+            return $this->json($this->detail($status->refresh()));
         }
 
         ModerationService::markSensitive($status, $action === 'cw', $actor);

@@ -17,6 +17,7 @@ const props = withDefaults(
     disabled?: boolean
     keepOpen?: boolean
     divided?: boolean
+    submenu?: boolean
   }>(),
   {
     icon: null,
@@ -29,6 +30,7 @@ const props = withDefaults(
     disabled: false,
     keepOpen: false,
     divided: false,
+    submenu: false,
   },
 )
 
@@ -70,6 +72,7 @@ function onClick(event: MouseEvent) {
     :is="tag"
     v-bind="attrs"
     :role="checked === null ? 'menuitem' : 'menuitemcheckbox'"
+    :aria-haspopup="submenu ? 'menu' : undefined"
     class="flex w-full shrink-0 items-center gap-3 text-left outline-none hover:bg-tile focus-visible:bg-tile disabled:opacity-40"
     :class="[
       isModal ? 'min-h-14 rounded-2xl px-4 text-[16px]' : 'min-h-12 rounded-xl px-3 text-[15px]',
@@ -87,5 +90,6 @@ function onClick(event: MouseEvent) {
       <slot />
     </span>
     <AppIcon v-if="checked" name="checkmark" :size="20" class="shrink-0" />
+    <AppIcon v-if="submenu" name="chevron-forward" :size="18" class="shrink-0 text-mute" />
   </component>
 </template>

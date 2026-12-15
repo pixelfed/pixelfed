@@ -108,6 +108,15 @@ function toggle() {
   }
 }
 
+async function refresh() {
+  if (!isOpen.value || presentation.value !== 'menu') {
+    return
+  }
+  await nextTick()
+  place()
+  items()[0]?.focus({ preventScroll: true })
+}
+
 function onPointerDown(event: PointerEvent) {
   const target = event.target as Node
   if (!menu.value?.contains(target) && !anchor.value?.contains(target)) {
@@ -162,7 +171,7 @@ onBeforeUnmount(() => listen(false))
 
 provide(dropdownKey, { presentation, close: () => close(presentation.value === 'menu') })
 
-defineExpose({ open, close, toggle })
+defineExpose({ open, close, toggle, refresh })
 </script>
 
 <template>
