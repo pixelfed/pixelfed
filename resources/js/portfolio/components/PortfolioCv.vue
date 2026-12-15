@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { displayTitle, type PortfolioViewModel } from '../model'
+import { cvLabel, displayTitle, type PortfolioViewModel } from '../model'
 import PfIcon from './PfIcon.vue'
 import PfLinkText from './PfLinkText.vue'
 import PfRoot from './PfRoot.vue'
@@ -89,7 +89,9 @@ onBeforeUnmount(() => {
         >
           <header class="flex items-center justify-between gap-4 border-b border-(--pf-line) py-4 pr-4 pl-6">
             <div class="flex min-w-0 flex-col">
-              <h2 id="portfolio-cv-title" class="pf-display text-[26px] leading-tight">CV</h2>
+              <h2 id="portfolio-cv-title" class="pf-display text-[26px] leading-tight wrap-anywhere">
+                {{ cvLabel(model.settings) }}
+              </h2>
               <span class="truncate text-[13px] text-(--pf-mute)">
                 <PfText :text="displayTitle(model)" :emojis="model.account.emojis" />
               </span>

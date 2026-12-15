@@ -31,7 +31,7 @@ const nav = usePortfolioNav()
 const slideshow = ref(false)
 
 const ICONS: Record<string, PfIconName> = { profile: 'person', website: 'link', cv: 'document', rss: 'rss' }
-const LABELS: Record<string, string> = { profile: 'Pixelfed profile', website: 'Website', cv: 'CV', rss: 'RSS feed' }
+const LABELS: Record<string, string> = { website: 'Website', rss: 'RSS feed' }
 const CV = { name: 'cv' as const }
 
 const links = computed(() => portfolioLinks(props.model))
@@ -75,7 +75,8 @@ const pill = 'inline-flex h-10 items-center justify-center rounded-full bg-(--pf
           v-for="link in links"
           :key="link.key"
           :href="linkHref(link)"
-          :aria-label="LABELS[link.key]"
+          :aria-label="LABELS[link.key] ?? link.label"
+          :title="LABELS[link.key] ?? link.label"
           :rel="link.key === 'cv' ? undefined : link.key === 'website' ? 'me noopener' : 'noopener'"
           :class="[pill, 'w-11']"
           :data-portfolio-link="link.key"

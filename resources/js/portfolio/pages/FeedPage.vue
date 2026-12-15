@@ -3,7 +3,7 @@ import { computed, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PortfolioCv from '../components/PortfolioCv.vue'
 import PortfolioView from '../components/PortfolioView.vue'
-import { activeGallery, plainTitle, type PortfolioViewModel } from '../model'
+import { activeGallery, cvLabel, plainTitle, type PortfolioViewModel } from '../model'
 import { feedState, loadMore, store } from '../store'
 import MissingPage from './MissingPage.vue'
 
@@ -55,7 +55,11 @@ watch(
 watchEffect(() => {
   const gallery = activeGallery(model.value)
   const name = plainTitle(model.value)
-  document.title = cvOpen.value ? `CV | ${name}` : gallery ? `${gallery.title} | ${name}` : name
+  document.title = cvOpen.value
+    ? `${cvLabel(model.value.settings)} | ${name}`
+    : gallery
+      ? `${gallery.title} | ${name}`
+      : name
 })
 
 function closeCv() {

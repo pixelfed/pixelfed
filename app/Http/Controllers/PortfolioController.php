@@ -200,7 +200,7 @@ class PortfolioController extends Controller
         if ($post) {
             $title = ($caption ? Str::limit(Str::before($caption, "\n"), 70) : 'Photo').' | '.$name;
         } elseif ($cv) {
-            $title = 'CV | '.$name;
+            $title = PortfolioService::cvLabel($settings).' | '.$name;
         } elseif ($gallery) {
             $title = $gallery['title'].' | '.$name;
         } else {

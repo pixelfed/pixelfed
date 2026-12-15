@@ -4,10 +4,10 @@ import type { PortfolioEmoji } from '../types'
 import PfLinkText from './PfLinkText.vue'
 
 const CLAMPS: Record<number, string> = {
-  3: 'line-clamp-3',
-  4: 'line-clamp-4',
-  5: 'line-clamp-5',
-  6: 'line-clamp-6',
+  3: 'line-clamp-2 @3xl:line-clamp-3',
+  4: 'line-clamp-2 @3xl:line-clamp-4',
+  5: 'line-clamp-3 @3xl:line-clamp-5',
+  6: 'line-clamp-3 @3xl:line-clamp-6',
 }
 
 const props = withDefaults(

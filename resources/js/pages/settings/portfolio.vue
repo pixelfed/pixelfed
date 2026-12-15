@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import {
@@ -89,6 +89,8 @@ const FONT_OPTIONS: { key: PortfolioFont; label: string }[] = [
   { key: 'serif', label: 'Serif' },
   { key: 'mono', label: 'Mono' },
 ]
+const CV_LABELS = ['CV', 'Résumé', 'Exhibitions', 'Biography']
+const CV_LABEL_OPTIONS = [...CV_LABELS.map((label) => ({ key: label, label })), { key: 'custom', label: 'Custom' }]
 const COLOR_FIELDS: { key: keyof PortfolioColors; label: string }[] = [
   { key: 'background', label: 'Background' },
   { key: 'text', label: 'Text' },
@@ -117,6 +119,8 @@ const curating = ref(false)
 const pickingGalleries = ref(false)
 const pickingCover = ref(false)
 const previewOpen = ref(false)
+const cvCustom = ref(false)
+const cvLabelInput = ref<HTMLInputElement | null>(null)
 const copied = ref(false)
 const saved = ref(false)
 const leaveTarget = ref<string | null>(null)
@@ -132,6 +136,7 @@ function toDraft(settings: PortfolioSettings): Draft {
     tagline: settings.tagline ?? '',
     statement: settings.statement ?? '',
     cv: settings.cv ?? '',
+    cv_label: settings.cv_label ?? '',
   }
 }
 
@@ -142,6 +147,7 @@ function emptyToNull(value: Draft): Draft {
     tagline: value.tagline || null,
     statement: value.statement?.trim() ? value.statement : null,
     cv: value.cv?.trim() ? value.cv : null,
+    cv_label: value.cv_label?.trim() || null,
   }
 }
 
@@ -150,6 +156,31 @@ function comparable(value: Draft): string {
 }
 
 const data = computed(() => query.data.value)
+const cvButton = computed(() => draft.value?.cv_label?.trim() || 'CV')
+const cvChoice = computed(() => {
+  const label = draft.value?.cv_label?.trim() ?? ''
+  if (cvCustom.value) {
+    return 'custom'
+  }
+  if (!label) {
+    return 'CV'
+  }
+  return CV_LABELS.includes(label) ? label : 'custom'
+})
+
+async function pickCvLabel(choice: string) {
+  if (!draft.value) {
+    return
+  }
+  if (choice === 'custom') {
+    cvCustom.value = true
+    await nextTick()
+    cvLabelInput.value?.focus()
+    return
+  }
+  cvCustom.value = false
+  draft.value.cv_label = choice === 'CV' ? '' : choice
+}
 const dirty = computed(
   () => !!draft.value && !!data.value && comparable(draft.value) !== comparable(toDraft(data.value.settings)),
 )
@@ -170,6 +201,7 @@ const save = useMutation({
     queryClient.setQueryData(keys.settings('portfolio'), response)
     queryClient.invalidateQueries({ queryKey: keys.portfolioLink(response.account.username) })
     draft.value = toDraft(response.settings)
+    cvCustom.value = false
     saved.value = true
     clearTimeout(savedTimer)
     savedTimer = setTimeout(() => {
@@ -324,6 +356,7 @@ function submit() {
 function discard() {
   if (data.value) {
     draft.value = toDraft(data.value.settings)
+    cvCustom.value = false
     save.reset()
   }
 }
@@ -696,8 +729,42 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                 aria-describedby="portfolio-cv-hint"
               />
               <p id="portfolio-cv-hint" class="text-caption text-mute">
-                Adds a CV button to your portfolio. Start a line with ## to make it a heading.
+                Shows on your portfolio as {{ cvButton }}. Start a line with ## to make it a heading.
               </p>
+            </FormField>
+            <FormField label="Button name" for="portfolio-cv-label">
+              <div
+                id="portfolio-cv-label"
+                role="radiogroup"
+                aria-label="Button name"
+                class="flex flex-wrap gap-1.5"
+                data-portfolio-cv-label
+              >
+                <button
+                  v-for="option in CV_LABEL_OPTIONS"
+                  :key="option.key"
+                  type="button"
+                  role="radio"
+                  :aria-checked="cvChoice === option.key"
+                  class="inline-flex h-9 items-center rounded-full px-4 text-[14px] font-semibold"
+                  :class="cvChoice === option.key ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover'"
+                  @click="pickCvLabel(option.key)"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+              <input
+                v-if="cvChoice === 'custom'"
+                ref="cvLabelInput"
+                v-model="draft.cv_label"
+                type="text"
+                :maxlength="data.limits.cv_label"
+                placeholder="Exhibitions and awards"
+                aria-label="Custom button name"
+                :class="inputClass"
+                data-portfolio-cv-label-input
+              />
+              <p class="text-caption text-mute">Also used as the heading on that page.</p>
             </FormField>
             <div class="flex min-h-14 items-center gap-3">
               <span class="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-tile">

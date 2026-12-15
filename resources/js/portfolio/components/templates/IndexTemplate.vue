@@ -70,10 +70,7 @@ const label = 'pf-mono pb-1.5 text-[11px] tracking-[0.06em] text-(--pf-mute) upp
         <GalleryNav :model="model" variant="list" />
       </div>
 
-      <div v-if="links.length" class="flex flex-col">
-        <span :class="label">Elsewhere</span>
-        <PortfolioLinks :model="model" variant="list" />
-      </div>
+      <PortfolioLinks v-if="links.length" :model="model" variant="list" />
 
       <a href="https://pixelfed.org" class="pf-mono self-start text-[11px] text-(--pf-mute) hover:text-(--pf-ink)">
         Made with Pixelfed

@@ -45,13 +45,13 @@ function open(link: PortfolioLink, event: MouseEvent) {
       :key="link.key"
       :href="href(link)"
       :rel="rel(link)"
-      class="inline-flex h-11 items-center gap-2 rounded-full px-[18px] text-[15px] font-semibold"
+      class="inline-flex h-11 max-w-full min-w-0 items-center gap-2 rounded-full px-[18px] text-[15px] font-semibold"
       :class="index === 0 ? 'border-[1.5px] border-(--pf-ink)' : 'bg-(--pf-tile) hover:bg-(--pf-line)'"
       :data-portfolio-link="link.key"
       @click="open(link, $event)"
     >
-      <PfIcon :name="ICONS[link.key]" :size="18" />
-      {{ link.label }}
+      <PfIcon :name="ICONS[link.key]" :size="18" class="shrink-0" />
+      <span class="min-w-0 truncate">{{ link.label }}</span>
     </a>
   </nav>
 
@@ -61,11 +61,11 @@ function open(link: PortfolioLink, event: MouseEvent) {
       :key="link.key"
       :href="href(link)"
       :rel="rel(link)"
-      class="inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4"
+      class="inline-flex min-h-11 max-w-full items-center text-[15px] font-semibold wrap-anywhere underline underline-offset-4"
       :data-portfolio-link="link.key"
       @click="open(link, $event)"
     >
-      {{ link.key === 'profile' ? 'Pixelfed profile' : link.label }}
+      {{ link.label }}
     </a>
   </nav>
 
@@ -75,12 +75,12 @@ function open(link: PortfolioLink, event: MouseEvent) {
       :key="link.key"
       :href="href(link)"
       :rel="rel(link)"
-      class="pf-mono flex min-h-10 items-center justify-between text-[13px] hover:underline"
+      class="pf-mono flex min-h-10 items-center justify-between gap-3 text-[13px] hover:underline"
       :data-portfolio-link="link.key"
       @click="open(link, $event)"
     >
-      {{ link.key === 'profile' ? 'Pixelfed' : link.label }}
-      <span aria-hidden="true">{{ link.key === 'cv' ? '→' : '↗' }}</span>
+      <span class="min-w-0 truncate">{{ link.label }}</span>
+      <span aria-hidden="true" class="shrink-0">{{ link.key === 'cv' ? '→' : '↗' }}</span>
     </a>
   </nav>
 </template>

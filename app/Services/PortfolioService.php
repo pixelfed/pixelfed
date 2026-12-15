@@ -31,6 +31,10 @@ class PortfolioService
 
     public const CV_LIMIT = 10000;
 
+    public const CV_LABEL_LIMIT = 24;
+
+    public const CV_LABEL = 'CV';
+
     public const TEMPLATES = ['gallery', 'editorial', 'darkroom', 'index'];
 
     public const LAYOUTS = ['grid', 'masonry', 'rows', 'slideshow'];
@@ -213,6 +217,7 @@ class PortfolioService
             'tagline' => self::text($meta['tagline'] ?? null, self::TAGLINE_LIMIT),
             'statement' => self::longText($meta['statement'] ?? null, self::STATEMENT_LIMIT),
             'cv' => self::longText($meta['cv'] ?? null, self::CV_LIMIT),
+            'cv_label' => self::text($meta['cv_label'] ?? null, self::CV_LABEL_LIMIT),
             'cover_status_id' => self::id($meta['cover_status_id'] ?? null),
             'source' => $portfolio->profile_source === 'custom' ? 'curated' : 'recent',
             'galleries' => self::ids($meta['galleries'] ?? []),
@@ -269,7 +274,7 @@ class PortfolioService
             $meta['columns'] = (int) $input['columns'];
         }
 
-        foreach (['title' => self::TITLE_LIMIT, 'tagline' => self::TAGLINE_LIMIT] as $key => $limit) {
+        foreach (['title' => self::TITLE_LIMIT, 'tagline' => self::TAGLINE_LIMIT, 'cv_label' => self::CV_LABEL_LIMIT] as $key => $limit) {
             if (array_key_exists($key, $input)) {
                 $meta[$key] = self::text($input[$key], $limit);
             }
@@ -567,6 +572,11 @@ class PortfolioService
         return $payload;
     }
 
+    public static function cvLabel(array $settings): string
+    {
+        return ($settings['cv_label'] ?? null) ?: self::CV_LABEL;
+    }
+
     public static function publicSettings(array $settings): array
     {
         $res = $settings;
@@ -591,6 +601,7 @@ class PortfolioService
         return [
             'id' => (string) $account['id'],
             'username' => (string) $account['username'],
+            'handle' => '@'.$account['username'].'@'.config('pixelfed.domain.app'),
             'display_name' => self::plain($account['display_name'] ?? '') ?: (string) $account['username'],
             'emojis' => self::emojis($account['emojis'] ?? []),
             'avatar' => $settings['show_avatar'] ? ($account['avatar'] ?? null) : null,

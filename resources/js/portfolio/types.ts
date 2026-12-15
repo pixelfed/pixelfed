@@ -26,6 +26,7 @@ export interface PortfolioDisplaySettings {
   tagline: string | null
   statement: string | null
   cv: string | null
+  cv_label: string | null
   source: PortfolioSource
   sensitive: PortfolioSensitive
   show_avatar: boolean
@@ -56,6 +57,7 @@ export interface PortfolioEmoji {
 export interface PortfolioAccount {
   id: string
   username: string
+  handle?: string | null
   display_name: string
   emojis?: PortfolioEmoji[]
   avatar: string | null
