@@ -6,6 +6,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
+import GroupDraftPreviewSheet from '@/components/groups/GroupDraftPreviewSheet.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
 import { useAltRequired } from '@/composables/useAltRequired'
@@ -64,6 +65,7 @@ const alt = ref('')
 const editingAlt = ref(false)
 const focused = ref(false)
 const failure = ref('')
+const previewing = ref(false)
 
 const suggest = useAutocomplete(text, field, {
   accounts: (term) => fetchGroupMentions(props.groupId, term, props.postId),
@@ -245,7 +247,15 @@ function cancelReply() {
 function reset() {
   text.value = ''
   spoiler.value = null
+  previewing.value = false
   clearPhoto()
+}
+
+async function showIssue(start: number, end: number) {
+  previewing.value = false
+  await nextTick()
+  field.value?.focus()
+  field.value?.setSelectionRange(start, end)
 }
 
 function submit() {
@@ -451,6 +461,17 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             @open="emojiOpen = true"
             @close="emojiOpen = false"
           />
+          <button
+            type="button"
+            aria-label="Preview"
+            title="Preview"
+            :disabled="!text.trim()"
+            :class="[tool, 'text-mute hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent']"
+            data-group-preview-open
+            @click="previewing = true"
+          >
+            <AppIcon name="eye-outline" :size="19" />
+          </button>
           <span class="flex-1" />
           <span
             class="mr-2 text-caption tabular-nums"
@@ -487,5 +508,19 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
       @change="onFile"
     />
     <KlipyPicker v-if="gifOpen" @pick="onGif" @close="gifOpen = false" />
+    <GroupDraftPreviewSheet
+      v-if="previewing"
+      v-model:text="text"
+      kind="comment"
+      :group-id="groupId"
+      :spoiler="spoiler"
+      :photos="shown ? [{ url: shown, alt }] : []"
+      :can-submit="canSend"
+      :busy="create.isPending.value"
+      :failure="failure"
+      @close="previewing = false"
+      @submit="submit"
+      @show="showIssue"
+    />
   </form>
 </template>

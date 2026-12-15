@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { fetchGroupMentions } from '@/api/groups'
 import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
+import GroupDraftPreviewSheet from '@/components/groups/GroupDraftPreviewSheet.vue'
 import { useAltRequired } from '@/composables/useAltRequired'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useGroupsConfig, useUpdateGroupComment } from '@/composables/useGroups'
@@ -33,6 +34,7 @@ const spoiler = ref<string | null>(startWarning)
 const alt = ref(startAlt)
 const editingAlt = ref(false)
 const failure = ref('')
+const previewing = ref(false)
 const suggest = useAutocomplete(text, field, {
   accounts: (term) => fetchGroupMentions(props.groupId, term, props.comment.post_id),
 })
@@ -118,6 +120,13 @@ function submit() {
       },
     },
   )
+}
+
+async function showIssue(start: number, end: number) {
+  previewing.value = false
+  await nextTick()
+  field.value?.focus()
+  field.value?.setSelectionRange(start, end)
 }
 
 const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hover'
@@ -210,6 +219,17 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
         >
           <AppIcon name="warning-outline" :size="19" />
         </button>
+        <button
+          type="button"
+          aria-label="Preview"
+          title="Preview"
+          :disabled="!text.trim()"
+          :class="[tool, 'text-mute hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent']"
+          data-group-preview-open
+          @click="previewing = true"
+        >
+          <AppIcon name="eye-outline" :size="19" />
+        </button>
         <span class="flex-1" />
         <span
           class="mr-2 text-caption tabular-nums"
@@ -237,5 +257,21 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
     </div>
     <p v-if="failure" class="pl-3 text-caption text-like" role="alert">{{ failure }}</p>
     <p v-else class="pl-3 text-caption text-mute">Escape to cancel. Control or Command and Enter saves.</p>
+    <GroupDraftPreviewSheet
+      v-if="previewing"
+      v-model:text="text"
+      kind="comment"
+      :group-id="groupId"
+      :spoiler="spoiler"
+      :photos="photo ? [{ url: photo.preview_url || photo.url, alt }] : []"
+      submit-label="Save"
+      busy-label="Saving"
+      :can-submit="canSave"
+      :busy="update.isPending.value"
+      :failure="failure"
+      @close="previewing = false"
+      @submit="submit"
+      @show="showIssue"
+    />
   </form>
 </template>

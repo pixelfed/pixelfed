@@ -54,6 +54,13 @@ const MARK_TAGS: Record<RichMark, string> = {
   u: 'u',
   s: 's',
   code: 'code',
+  issue: 'mark',
+}
+
+const MARK_CLASSES: Partial<Record<RichMark, string>> = {
+  code: 'rounded-sm bg-tile px-1 font-mono text-[0.92em]',
+  issue:
+    'bg-transparent text-inherit underline decoration-like decoration-wavy decoration-[1.5px] underline-offset-[5px] [text-decoration-skip-ink:none]',
 }
 
 const BLOCK_TAGS: Record<RichBlockKind, [string, string]> = {
@@ -118,7 +125,7 @@ function render(list: RichNode[], linkClass: string): VNodeChild[] {
     if (node.type === 'mark') {
       return h(
         MARK_TAGS[node.mark],
-        { key: index, class: node.mark === 'code' ? 'rounded-sm bg-tile px-1 font-mono text-[0.92em]' : undefined },
+        { key: index, class: MARK_CLASSES[node.mark], 'data-issue': node.mark === 'issue' ? '' : undefined },
         render(node.children, linkClass),
       )
     }

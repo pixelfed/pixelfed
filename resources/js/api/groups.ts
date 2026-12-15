@@ -9,6 +9,7 @@ import type {
   GroupCommentInput,
   GroupCommentSort,
   GroupDiscoverTopic,
+  GroupDraftPreview,
   GroupEditKind,
   GroupFeedLayout,
   GroupInput,
@@ -218,6 +219,10 @@ export function searchGroupPosts(
     })}`,
     { skipAuthRedirect: true },
   )
+}
+
+export function previewGroupDraft(id: string, text: string): Promise<GroupDraftPreview> {
+  return postJson<GroupDraftPreview>(`${BASE}/${id}/preview`, { text })
 }
 
 export function fetchSimilarGroupPosts(id: string, q: string): Promise<GroupPost[]> {

@@ -865,6 +865,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::put('{id}/notifications', [GroupNotificationsV1Dot2Controller::class, 'updateGroup'])->whereNumber('id');
             Route::get('{id}/requests', [GroupMembersV1Dot2Controller::class, 'requests'])->whereNumber('id');
             Route::get('{id}/similar', [GroupPostsV1Dot2Controller::class, 'similar'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::post('{id}/preview', [GroupPostsV1Dot2Controller::class, 'preview'])->whereNumber('id')->middleware('throttle:60,1');
             Route::post('{id}/requests/{profileId}', [GroupMembersV1Dot2Controller::class, 'handleRequest'])->whereNumber(['id', 'profileId']);
             Route::post('{id}/posts', [GroupPostsV1Dot2Controller::class, 'store'])->whereNumber('id');
             Route::post('{id}/posts/{postId}', [GroupPostsV1Dot2Controller::class, 'update'])->whereNumber(['id', 'postId']);

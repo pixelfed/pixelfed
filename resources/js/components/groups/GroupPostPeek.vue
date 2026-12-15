@@ -64,7 +64,7 @@ const reply = computed(() => props.post.top_comment ?? null)
       </p>
       <p
         v-else-if="body"
-        class="line-clamp-6 text-[14.5px] leading-[1.5] whitespace-pre-line text-ink-soft wrap-anywhere"
+        class="line-clamp-6 text-[14.5px] leading-[1.5] wrap-anywhere whitespace-pre-line text-ink-soft"
         data-peek-body
       >
         <EmojiText :text="body" :emojis="post.emojis" />
@@ -77,7 +77,7 @@ const reply = computed(() => props.post.top_comment ?? null)
             {{ reply.account.acct }}
             <span class="text-[11.5px] text-accent">· Most liked reply</span>
           </span>
-          <span class="line-clamp-3 text-[13px] leading-[1.45] text-ink-soft wrap-anywhere">
+          <span class="line-clamp-3 text-[13px] leading-[1.45] wrap-anywhere text-ink-soft">
             <EmojiText :text="reply.content_text" :emojis="reply.emojis" />
           </span>
         </span>

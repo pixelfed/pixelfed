@@ -50,6 +50,7 @@ import {
   likeGroupComment,
   likeGroupPost,
   markGroupsSeen,
+  previewGroupDraft,
   searchGroupPosts,
   searchGroups,
   setGroupPostLocked,
@@ -587,6 +588,22 @@ export function useGroupPostSearch(
     getNextPageParam: nextCursor,
     enabled: computed(() => toValue(enabled) && toValue(params).q.trim().length > 0),
     staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export function useGroupDraftPreview(
+  id: MaybeRefOrGetter<string>,
+  text: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  return useQuery({
+    queryKey: computed(() => keys.groupDraftPreview(toValue(id), toValue(text))),
+    queryFn: () => previewGroupDraft(toValue(id), toValue(text)),
+    enabled: computed(() => toValue(enabled) && toValue(text).trim().length > 0),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    gcTime: 60_000,
     retry: false,
   })
 }

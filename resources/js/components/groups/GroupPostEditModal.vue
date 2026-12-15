@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
+import GroupDraftPreviewSheet from '@/components/groups/GroupDraftPreviewSheet.vue'
 import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -57,6 +58,7 @@ const picker = ref<HTMLInputElement | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
 const captionInput = ref<HTMLTextAreaElement | null>(null)
 const confirmDiscard = ref(false)
+const previewing = ref(false)
 
 const editsLeft = computed(() => {
   const rows = history.data.value?.length ?? 0
@@ -88,6 +90,11 @@ const canSave = computed(
     !optimizing.value &&
     !update.isPending.value,
 )
+const previewTitle = computed(() => (titleOpen.value ? title.value.trim() : ''))
+const previewPhotos = computed(() =>
+  media.value.filter((item) => item.kind === 'image').map((item) => ({ url: item.previewUrl, alt: item.description })),
+)
+const canPreview = computed(() => !empty.value)
 const failure = computed(() => (update.isError.value ? getErrorMessage(update.error.value) : addError.value))
 const hint = computed(() => {
   if (editsLeft.value <= 0) {
@@ -159,6 +166,13 @@ function submit() {
   if (canSave.value) {
     editor.save(() => emit('close'))
   }
+}
+
+async function showIssue(start: number, end: number) {
+  previewing.value = false
+  await nextTick()
+  captionInput.value?.focus()
+  captionInput.value?.setSelectionRange(start, end)
 }
 </script>
 
@@ -301,12 +315,39 @@ function submit() {
         <button type="button" :class="secondaryButton" :disabled="update.isPending.value" @click="requestClose">
           Cancel
         </button>
+        <button
+          type="button"
+          :class="[secondaryButton, 'gap-1.5']"
+          :disabled="!canPreview"
+          data-group-preview-open
+          @click="previewing = true"
+        >
+          <AppIcon name="eye-outline" :size="17" />
+          Preview
+        </button>
         <button type="submit" :class="primaryButton" :disabled="!canSave">
           {{ update.isPending.value ? 'Saving' : 'Save' }}
         </button>
       </footer>
     </form>
   </ModalShell>
+
+  <GroupDraftPreviewSheet
+    v-if="previewing"
+    v-model:text="caption"
+    :group-id="post.group_id"
+    :title="previewTitle"
+    :photos="previewPhotos"
+    :poll-options="post.poll?.options.map((option) => option.title) ?? []"
+    submit-label="Save"
+    busy-label="Saving"
+    :can-submit="canSave"
+    :busy="update.isPending.value"
+    :failure="update.isError.value ? failure : ''"
+    @close="previewing = false"
+    @submit="submit"
+    @show="showIssue"
+  />
 
   <ConfirmModal
     v-if="confirmDiscard"

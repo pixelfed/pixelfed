@@ -5,6 +5,7 @@ import type { KlipyItem } from '@/api/klipy'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
+import GroupDraftPreviewSheet from '@/components/groups/GroupDraftPreviewSheet.vue'
 import GroupPollEditor from '@/components/groups/GroupPollEditor.vue'
 import GroupPostPeek from '@/components/groups/GroupPostPeek.vue'
 import GroupSimilarPosts from '@/components/groups/GroupSimilarPosts.vue'
@@ -19,7 +20,7 @@ import { readCameraExif } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
 import { canFit, fitPhoto, fittedNotice, tooLargeMessage } from '@/lib/photoFit'
 import type { Group, GroupPollDraft, GroupPost } from '@/types/groups'
-import { primaryButton } from '@/utils/form'
+import { primaryButton, secondaryButton } from '@/utils/form'
 import { emptyPoll, pollProblem } from '@/utils/groupPolls'
 import { similarSource } from '@/utils/groupSearch'
 import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
@@ -58,6 +59,7 @@ const gifAlt = ref('')
 const gifOpen = ref(false)
 const editingAlt = ref<number | null>(null)
 const peeking = ref<GroupPost | null>(null)
+const previewing = ref(false)
 const failure = ref('')
 const notice = ref('')
 const fitting = new Map<number, AbortController>()
@@ -92,6 +94,12 @@ const canPost = computed(
     (text.value.trim().length > 0 || drafts.value.length > 0 || !!gif.value || titleText.value.length > 0),
 )
 const editing = computed(() => drafts.value.find((draft) => draft.key === editingAlt.value) ?? null)
+const previewPhotos = computed(() =>
+  gif.value
+    ? [{ url: gif.value.preview.url, alt: gifAlt.value }]
+    : drafts.value.map((draft) => ({ url: draft.preview, alt: draft.alt })),
+)
+const canPreview = computed(() => !!text.value.trim() || !!titleText.value || drafts.value.length > 0 || !!gif.value)
 const similarText = computed(() => (open.value ? similarSource(titleText.value, text.value) : ''))
 const draftKey = computed(() => `pf:group-draft:${props.group.id}`)
 
@@ -334,6 +342,14 @@ function reset() {
   failure.value = ''
   notice.value = ''
   open.value = false
+  previewing.value = false
+}
+
+async function showIssue(start: number, end: number) {
+  previewing.value = false
+  await nextTick()
+  textarea.value?.focus()
+  textarea.value?.setSelectionRange(start, end)
 }
 
 function submit() {
@@ -696,6 +712,16 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           <button type="button" class="h-touch px-3 text-[15px] font-semibold text-ink-soft" @click="reset">
             Cancel
           </button>
+          <button
+            type="button"
+            :class="[secondaryButton, 'gap-1.5']"
+            :disabled="!canPreview"
+            data-group-preview-open
+            @click="previewing = true"
+          >
+            <AppIcon name="eye-outline" :size="17" />
+            Preview
+          </button>
           <button type="submit" :class="primaryButton" :disabled="!canPost">
             {{ create.isPending.value ? 'Posting' : 'Post' }}
           </button>
@@ -704,6 +730,20 @@ const roundPressed = `${roundShape} bg-ink text-bg`
     </form>
     <GroupSimilarPosts v-if="open" :group-id="group.id" :source="similarText" class="mt-2.5" @peek="peeking = $event" />
     <GroupPostPeek v-if="peeking" :post="peeking" @close="peeking = null" @open="stashDraft" />
+    <GroupDraftPreviewSheet
+      v-if="previewing"
+      v-model:text="text"
+      :group-id="group.id"
+      :title="titleText"
+      :photos="previewPhotos"
+      :poll-options="poll?.options ?? []"
+      :can-submit="canPost"
+      :busy="create.isPending.value"
+      :failure="failure"
+      @close="previewing = false"
+      @submit="submit"
+      @show="showIssue"
+    />
     <KlipyPicker v-if="gifOpen" @pick="onGif" @close="gifOpen = false" />
   </div>
 </template>

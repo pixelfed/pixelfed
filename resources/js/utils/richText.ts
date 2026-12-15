@@ -1,7 +1,7 @@
 import type { RouteLocationRaw } from 'vue-router'
 import { appConfig } from '@/lib/config'
 
-export type RichMark = 'strong' | 'em' | 'u' | 's' | 'code'
+export type RichMark = 'strong' | 'em' | 'u' | 's' | 'code' | 'issue'
 export type RichBlockKind = 'quote' | 'heading' | 'pre'
 export type RichLinkKind = 'mention' | 'hashtag' | 'internal' | 'external' | 'group'
 
@@ -421,12 +421,12 @@ function walk(parent: Node, source: RichSource, out: Draft[]) {
       }
     } else if (tag === 'A') {
       out.push(...linkFromAnchor(child, source))
-    } else if (MARKS[tag]) {
+    } else if (MARKS[tag] || (tag === 'MARK' && child.hasAttribute('data-issue'))) {
       const children: Draft[] = []
       walk(child, source, children)
       const clean = finish(children, false)
       if (clean.length > 0) {
-        out.push({ type: 'mark', mark: MARKS[tag], children: clean })
+        out.push({ type: 'mark', mark: MARKS[tag] ?? 'issue', children: clean })
       }
     } else if (source.blocks && BLOCKS[tag]) {
       const node = block(child, BLOCKS[tag], source)

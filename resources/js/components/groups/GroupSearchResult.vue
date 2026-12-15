@@ -57,7 +57,7 @@ const mark = 'rounded-[4px] bg-accent/20 px-0.5 text-inherit dark:bg-accent/35'
       </span>
       <span
         v-if="excerpt.length"
-        class="line-clamp-2 text-[14px] leading-[1.45] text-ink-soft wrap-anywhere"
+        class="line-clamp-2 text-[14px] leading-[1.45] wrap-anywhere text-ink-soft"
         data-search-snippet
       >
         <template v-for="(part, index) in excerpt" :key="index">
@@ -72,7 +72,10 @@ const mark = 'rounded-[4px] bg-accent/20 px-0.5 text-inherit dark:bg-accent/35'
         <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'short') }}</time>
         <template v-if="warning">
           <span>·</span>
-          <span class="inline-flex items-center gap-1"><AppIcon name="eye-off-outline" :size="12" />Warning</span>
+          <span class="inline-flex items-center gap-1">
+            <AppIcon name="eye-off-outline" :size="12" />
+            Warning
+          </span>
         </template>
         <span>·</span>
         <span class="inline-flex items-center gap-1">

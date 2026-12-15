@@ -181,6 +181,42 @@ export interface GroupPollVoter {
   account: Account
 }
 
+export type GroupDraftIssueKind =
+  | 'unpaired'
+  | 'fence'
+  | 'link'
+  | 'link_space'
+  | 'list'
+  | 'heading'
+  | 'image'
+  | 'mention'
+  | 'remote_mention'
+  | 'group'
+  | 'remote_group'
+
+export interface GroupDraftFix {
+  start: number
+  end: number
+  text: string
+}
+
+export interface GroupDraftIssue {
+  kind: GroupDraftIssueKind
+  level: 'warning' | 'info'
+  marker: string | null
+  text: string
+  start: number
+  end: number
+  fix: GroupDraftFix | null
+}
+
+export interface GroupDraftPreview {
+  content_html: string
+  issues: GroupDraftIssue[]
+  notified: { id: string; username: string; acct: string }[]
+  tags: string[]
+}
+
 export interface GroupPollDraft {
   options: string[]
   multiple: boolean

@@ -15,6 +15,7 @@ use App\Models\GroupPostHashtag;
 use App\Models\User;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
+use App\Services\Groups\GroupDraftPreviewService;
 use App\Services\Groups\GroupEditService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\Groups\GroupFeedService;
@@ -229,6 +230,18 @@ class GroupPostsController extends GroupsApiController
         $posts = GroupPostSearchService::similar($group, (string) $request->input('q'), $this->filtered($user));
 
         return response()->json(GroupApiService::posts($posts, (int) $user->profile_id));
+    }
+
+    public function preview(Request $request, $id): JsonResponse
+    {
+        $user = $this->viewer($request);
+        $group = $this->interactable($id, $user);
+
+        $this->validate($request, [
+            'text' => 'sometimes|nullable|string|max:'.max((int) config_cache('pixelfed.max_caption_length'), GroupCommentsController::MAX_LENGTH),
+        ]);
+
+        return response()->json(GroupDraftPreviewService::preview($group, (int) $user->profile_id, (string) $request->input('text', '')));
     }
 
     public function show(Request $request, $id, $postId): JsonResponse
