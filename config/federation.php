@@ -107,6 +107,10 @@ return [
         'enabled' => env('WEBFINGER', true),
     ],
 
+    'activity_intents' => [
+        'enabled' => env('ACTIVITY_INTENTS', true),
+    ],
+
     'network_timeline' => env('PF_NETWORK_TIMELINE', true),
     'network_timeline_days_falloff' => env('PF_NETWORK_TIMELINE_DAYS_FALLOFF', 90),
 
