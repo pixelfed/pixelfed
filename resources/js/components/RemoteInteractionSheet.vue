@@ -121,6 +121,9 @@ function lookupMessage(failure: unknown, value: string): string {
   if (code === 'unsupported') {
     return `${domain} doesn’t support remote interactions yet.`
   }
+  if (code === 'unreachable') {
+    return `Couldn’t reach ${domain}. Try again in a moment.`
+  }
   if (code === 'not_found' || code === 'invalid') {
     return `We couldn’t find @${value}. Check the spelling.`
   }

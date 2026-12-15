@@ -101,8 +101,12 @@ class ActivityIntentService
 
         $webfinger = $this->fetchJson('https://'.$domain.'/.well-known/webfinger?resource='.rawurlencode('acct:'.$handle));
 
-        if (! is_array($webfinger) || ! isset($webfinger['links']) || ! is_array($webfinger['links'])) {
-            return ['error' => 'not_found'];
+        if (is_string($webfinger)) {
+            return ['error' => $webfinger, 'domain' => $domain];
+        }
+
+        if (! isset($webfinger['links']) || ! is_array($webfinger['links'])) {
+            return ['error' => 'not_found', 'domain' => $domain];
         }
 
         $intents = [];
@@ -185,15 +189,15 @@ class ActivityIntentService
     }
 
     /**
-     * @return array<mixed>|null
+     * @return array<mixed>|string
      */
-    protected function fetchJson(string $url): ?array
+    protected function fetchJson(string $url): array|string
     {
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
             $safe = Helpers::validateUrl($url);
 
             if (! is_string($safe) || ! str_starts_with($safe, 'https://')) {
-                return null;
+                return 'not_found';
             }
 
             $host = (string) parse_url($safe, PHP_URL_HOST);
@@ -201,41 +205,41 @@ class ActivityIntentService
             $ips = $host !== '' ? $this->ips($host) : [];
 
             if ($ips === []) {
-                return null;
+                return 'unreachable';
             }
 
             $response = $this->request($safe, $host, $port, $ips);
 
-            if (! $response) {
-                return null;
+            if (! $response || $response->serverError()) {
+                return 'unreachable';
             }
 
             if (in_array($response->status(), [301, 302, 303, 307, 308], true)) {
                 $url = $this->next($safe, (string) $response->header('Location'));
 
                 if (! $url) {
-                    return null;
+                    return 'not_found';
                 }
 
                 continue;
             }
 
             if (! $response->ok()) {
-                return null;
+                return 'not_found';
             }
 
-            $body = $this->read($response);
+            $body = $response->body();
 
-            if ($body === null) {
-                return null;
+            if (strlen($body) > self::MAX_BYTES) {
+                return 'not_found';
             }
 
             $json = json_decode($body, true, 16);
 
-            return is_array($json) ? $json : null;
+            return is_array($json) ? $json : 'not_found';
         }
 
-        return null;
+        return 'not_found';
     }
 
     /**
@@ -249,7 +253,7 @@ class ActivityIntentService
             return Http::withOptions([
                 'allow_redirects' => false,
                 'protocols' => ['https'],
-                'stream' => true,
+                'progress' => static fn (int $total, int $received): bool => $total > self::MAX_BYTES || $received > self::MAX_BYTES,
                 'curl' => [
                     CURLOPT_RESOLVE => [$host.':'.$port.':'.$addresses],
                     CURLOPT_FRESH_CONNECT => true,
@@ -266,28 +270,6 @@ class ActivityIntentService
         } catch (\Throwable) {
             return null;
         }
-    }
-
-    protected function read(Response $response): ?string
-    {
-        try {
-            $stream = $response->toPsrResponse()->getBody();
-            $body = '';
-
-            while (! $stream->eof() && strlen($body) <= self::MAX_BYTES) {
-                $chunk = $stream->read(8192);
-
-                if ($chunk === '') {
-                    break;
-                }
-
-                $body .= $chunk;
-            }
-        } catch (\Throwable) {
-            return null;
-        }
-
-        return strlen($body) > self::MAX_BYTES ? null : $body;
     }
 
     protected function next(string $from, string $location): ?string

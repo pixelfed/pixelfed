@@ -14,7 +14,7 @@ export interface RemoteHome {
   subscribe: string | null
 }
 
-export type RemoteLookupError = 'invalid' | 'local' | 'not_found' | 'unsupported'
+export type RemoteLookupError = 'invalid' | 'local' | 'not_found' | 'unreachable' | 'unsupported'
 
 export function lookupRemoteHome(handle: string): Promise<RemoteHome> {
   return getJson<RemoteHome>(`/api/v1.2/public/activity-intents/lookup?handle=${encodeURIComponent(handle)}`, {
