@@ -76,6 +76,7 @@ use App\Services\NotificationService;
 use App\Services\OauthAppService;
 use App\Services\PlaceService;
 use App\Services\PostLanguageService;
+use App\Services\ProfileFieldService;
 use App\Services\PublicTimelineService;
 use App\Services\QuotePostService;
 use App\Services\QuoteService;
@@ -257,7 +258,7 @@ class ApiV1Controller extends Controller
             'sensitive' => false,
             'language' => PostLanguageService::defaultFor($user),
             'note' => strip_tags($res['note']),
-            'fields' => [],
+            'fields' => ProfileFieldService::sourceFields((int) $user->profile_id),
         ];
 
         if ($request->has(self::PF_API_ENTITY_KEY)) {
@@ -355,6 +356,7 @@ class ApiV1Controller extends Controller
             'note' => 'nullable|string|max:'.config('pixelfed.max_bio_length'),
             'locked' => 'nullable',
             'website' => 'nullable|string|max:120',
+            'fields_attributes' => 'sometimes|nullable|array',
             // 'source.privacy'    => 'nullable|in:unlisted,public,private',
             // 'source.sensitive'  => 'nullable|boolean'
         ], [
@@ -426,6 +428,15 @@ class ApiV1Controller extends Controller
                     }
                 }
                 $profile->website = $website;
+                $changes = true;
+                $federate = true;
+            }
+        }
+
+        if ($request->has('fields_attributes') && is_array($request->input('fields_attributes'))) {
+            $attributes = array_values(array_filter($request->input('fields_attributes'), 'is_array'));
+
+            if (ProfileFieldService::saveLocal($profile, $attributes)) {
                 $changes = true;
                 $federate = true;
             }

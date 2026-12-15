@@ -150,6 +150,10 @@ class WebUiMeta
             $links[] = ['rel' => 'me', 'type' => 'text/html', 'href' => $website];
         }
 
+        foreach (ProfileFieldService::relMeLinks((int) $profile->id) as $link) {
+            $links[] = ['rel' => 'me', 'type' => 'text/html', 'href' => $link];
+        }
+
         return new PageMeta(
             title: self::title($title),
             siteName: self::siteName(),

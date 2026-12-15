@@ -83,6 +83,7 @@ use App\Http\Controllers\Api\V1Dot2\Settings\AccountController as SettingsAccoun
 use App\Http\Controllers\Api\V1Dot2\Settings\AliasesController as SettingsAliasesController;
 use App\Http\Controllers\Api\V1Dot2\Settings\EmailController as SettingsEmailController;
 use App\Http\Controllers\Api\V1Dot2\Settings\ExportController as SettingsExportController;
+use App\Http\Controllers\Api\V1Dot2\Settings\LinksController as SettingsLinksController;
 use App\Http\Controllers\Api\V1Dot2\Settings\MediaController as SettingsMediaController;
 use App\Http\Controllers\Api\V1Dot2\Settings\MigrationController as SettingsMigrationController;
 use App\Http\Controllers\Api\V1Dot2\Settings\NotificationsController as SettingsNotificationsController;
@@ -922,6 +923,9 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::put('account', [SettingsAccountController::class, 'update']);
             Route::post('account/deactivate', [SettingsAccountController::class, 'deactivate'])->middleware('throttle:5,60');
             Route::post('account/delete', [SettingsAccountController::class, 'destroy'])->middleware('throttle:5,60');
+
+            Route::get('links', [SettingsLinksController::class, 'show']);
+            Route::put('links', [SettingsLinksController::class, 'update'])->middleware('throttle:30,10');
 
             Route::get('email', [SettingsEmailController::class, 'show']);
             Route::put('email', [SettingsEmailController::class, 'update'])->middleware('throttle:3,10');

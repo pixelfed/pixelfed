@@ -10,6 +10,7 @@ export type SettingsPageKey =
   | 'Move account'
   | 'Profile'
   | 'Edit profile'
+  | 'Links'
   | 'Profile layout'
   | 'Portfolio'
   | 'Privacy and safety'
@@ -56,6 +57,36 @@ export interface LanguageOption {
   code: string
   name: string
   native_name: string
+}
+
+export type LinkCheckState = 'checking' | 'verified' | 'unverified'
+
+export type LinkCheckError = 'no_link_back' | 'unreachable' | 'blocked'
+
+export interface LinkSetting {
+  value: string
+  url: string | null
+  state: LinkCheckState | null
+  error: LinkCheckError | null
+  verified_at: string | null
+}
+
+export interface LinkFieldSetting extends LinkSetting {
+  name: string
+}
+
+export interface LinksSettings {
+  website: LinkSetting
+  fields: LinkFieldSetting[]
+  limit: number
+  name_max: number
+  value_max: number
+  profile_url: string
+}
+
+export interface LinksInput {
+  website: string
+  fields: { name: string; value: string }[]
 }
 
 export interface AccountSettings {

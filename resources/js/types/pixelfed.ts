@@ -230,6 +230,14 @@ export interface ProfileStatsVisibility {
   following: HiddenStat
 }
 
+export interface ProfileLink {
+  kind: 'website' | 'field'
+  name: string
+  value: string
+  url: string | null
+  verified_at: string | null
+}
+
 export interface ProfilePage {
   account: Account
   layout: ProfileLayout
@@ -248,6 +256,7 @@ export interface ProfilePage {
   group?: { id: string } | null
   story?: ProfileStory | null
   portfolio_url?: string | null
+  links?: ProfileLink[]
 }
 
 export interface ProfileStory {

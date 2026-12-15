@@ -9,6 +9,7 @@ use App\Services\ActorKeyService;
 use App\Services\CollectionService;
 use App\Services\FeaturedCollectionService;
 use App\Services\PostCollectionService;
+use App\Services\ProfileFieldService;
 use App\Services\StarterKitFederationService;
 use App\Util\Media\License;
 use League\Fractal;
@@ -34,6 +35,9 @@ class ProfileTransformer extends Fractal\TransformerAbstract
                     ],
                     'indexable' => 'toot:indexable',
                     'suspended' => 'toot:suspended',
+                    'schema' => 'http://schema.org#',
+                    'PropertyValue' => 'schema:PropertyValue',
+                    'value' => 'schema:value',
                     'Emoji' => 'toot:Emoji',
                     'gts' => 'https://gotosocial.org/ns#',
                     'interactionPolicy' => [
@@ -124,6 +128,12 @@ class ProfileTransformer extends Fractal\TransformerAbstract
 
                 if ($emoji) {
                     $res['tag'] = $emoji;
+                }
+
+                $attachment = ProfileFieldService::attachment($profile);
+
+                if ($attachment) {
+                    $res['attachment'] = $attachment;
                 }
 
                 $res = [...$res, ...PostCollectionService::actorProperties($profile)];

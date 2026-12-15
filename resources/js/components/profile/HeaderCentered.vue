@@ -27,7 +27,14 @@ withDefaults(defineProps<HeaderProps>(), {
       :own="isSelf"
     />
     <ProfileName :account="profile.account" :relationship="relationship" :size="wide ? 'lg' : 'sm'" center />
-    <ProfileBio :account="profile.account" :lines="3" center :small="!wide" class="max-w-[560px]" />
+    <ProfileBio
+      :account="profile.account"
+      :links="profile.links ?? null"
+      :lines="3"
+      center
+      :small="!wide"
+      class="max-w-[560px]"
+    />
     <ProfileStats
       :account="profile.account"
       :visibility="profile.stats"

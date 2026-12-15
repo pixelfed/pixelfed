@@ -32,7 +32,7 @@ withDefaults(defineProps<HeaderProps>(), {
       <ProfileActions :account="profile.account" :is-self="isSelf" class="shrink-0" />
     </div>
     <div class="flex max-w-[700px] flex-col gap-2 pl-[88px]">
-      <ProfileBio :account="profile.account" :lines="2" small />
+      <ProfileBio :account="profile.account" :links="profile.links ?? null" :lines="2" small />
       <ProfileMutuals :account="profile.account" :mutuals="profile.mutuals" />
     </div>
   </header>
@@ -51,7 +51,7 @@ withDefaults(defineProps<HeaderProps>(), {
       <ProfileName :account="profile.account" :relationship="relationship" size="sm" class="flex-1" />
     </div>
     <ProfileStats :account="profile.account" :visibility="profile.stats" mode="stacked" class="justify-between" />
-    <ProfileBio :account="profile.account" :lines="2" small />
+    <ProfileBio :account="profile.account" :links="profile.links ?? null" :lines="2" small />
     <ProfileMutuals :account="profile.account" :mutuals="profile.mutuals" />
     <ProfileActions :account="profile.account" :is-self="isSelf" grow bordered />
   </header>

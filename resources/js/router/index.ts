@@ -256,6 +256,12 @@ const routes: RouteRecordRaw[] = [
             meta: { title: 'Edit profile' },
           },
           {
+            path: 'profile/edit/links',
+            name: 'settingsLinks',
+            component: () => import('@/pages/settings/links.vue'),
+            meta: { title: 'Links' },
+          },
+          {
             path: 'privacy-and-safety',
             name: 'settingsPrivacySafety',
             component: () => import('@/pages/settings/group.vue'),

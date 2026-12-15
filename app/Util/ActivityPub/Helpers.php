@@ -34,6 +34,7 @@ use App\Services\Media\RemoteVideoPoster;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
 use App\Services\PostLanguageService;
+use App\Services\ProfileFieldService;
 use App\Services\QuotePostService;
 use App\Services\RemoteCollectionService;
 use App\Services\RemoteStarterKitService;
@@ -2510,6 +2511,7 @@ class Helpers
         }
 
         ActorKeyService::syncRemote($profile, $res);
+        ProfileFieldService::syncRemote($profile, $res);
         RemoteCollectionService::linkActor($profile, $res);
         RemoteStarterKitService::linkActor($profile, $res);
 

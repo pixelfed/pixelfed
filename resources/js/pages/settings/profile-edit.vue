@@ -12,6 +12,7 @@ import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SelectInput from '@/components/Settings/SelectInput.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import { useLayout } from '@/composables/useLayout'
+import { useLinksSettings } from '@/composables/useProfileLinks'
 import { useUpdateProfile } from '@/composables/useProfileSettings'
 import { useSession } from '@/composables/useSession'
 import { useSettingsResource } from '@/composables/useSettings'
@@ -32,9 +33,10 @@ const account = useSettingsResource({
   invalidateSession: true,
 })
 
+const links = useLinksSettings()
+
 const form = reactive({
   display_name: '',
-  website: '',
   note: '',
 })
 const extras = reactive({
@@ -68,7 +70,6 @@ const removePhoto = useMutation({
 function reset() {
   const current = user.value
   form.display_name = current?.display_name ?? ''
-  form.website = current?.website ?? ''
   form.note = current?.note_text ?? ''
 }
 
@@ -107,7 +108,6 @@ const profileDirty = computed(() => {
   return (
     !!avatarFile.value ||
     form.display_name !== (current?.display_name ?? '') ||
-    form.website !== (current?.website ?? '') ||
     form.note !== (current?.note_text ?? '')
   )
 })
@@ -119,6 +119,31 @@ const extrasDirty = computed(() => {
   return extras.pronouns.join(',') !== current.pronouns.join(',')
 })
 const dirty = computed(() => profileDirty.value || extrasDirty.value)
+const linksSummary = computed(() => {
+  const data = links.data.value
+  if (!data) {
+    return { title: 'Website and links', sub: '' }
+  }
+  const entries = [
+    ...(data.website.url ? [{ value: data.website.url, verified: !!data.website.verified_at, link: true }] : []),
+    ...data.fields.map((field) => ({
+      value: field.url ?? field.value,
+      verified: !!field.verified_at,
+      link: !!field.url,
+    })),
+  ]
+  if (!entries.length) {
+    return { title: 'Add your website and links', sub: 'Up to 4 fields, with a green check for verified links' }
+  }
+  const first = entries.find((entry) => entry.link) ?? entries[0]!
+  const label = first.link ? first.value.replace(/^https?:\/\//i, '').replace(/\/$/, '') : first.value
+  const others = entries.length - 1
+  const verified = entries.filter((entry) => entry.verified).length
+  return {
+    title: others > 0 ? `${label} and ${others} more` : label,
+    sub: verified > 0 ? `${verified} verified` : '',
+  }
+})
 const tooLong = computed(
   () => form.display_name.length > limits.value.nameLength || form.note.length > limits.value.bioLength,
 )
@@ -360,17 +385,22 @@ onBeforeUnmount(() => {
         </div>
       </FormField>
 
-      <FormField label="Website" for="settings-website" :error="errors.website?.[0]">
-        <input
-          id="settings-website"
-          v-model="form.website"
-          type="url"
-          inputmode="url"
-          autocomplete="url"
-          placeholder="https://"
-          :class="inputClass"
-        />
-      </FormField>
+      <div class="flex flex-col gap-1.5" data-setting="Links">
+        <span id="settings-links-label" class="text-small font-semibold text-mute">Links</span>
+        <RouterLink
+          :to="{ name: 'settingsLinks' }"
+          aria-describedby="settings-links-label"
+          class="flex min-h-14 items-center gap-3 rounded-xl border border-edge px-3.5 py-2 hover:bg-tile"
+          data-links-row
+        >
+          <AppIcon name="link-outline" :size="18" class="shrink-0" />
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="truncate text-[15px] font-semibold">{{ linksSummary.title }}</span>
+            <span v-if="linksSummary.sub" class="truncate text-caption text-mute">{{ linksSummary.sub }}</span>
+          </span>
+          <AppIcon name="chevron-forward" :size="16" class="shrink-0 text-mute" />
+        </RouterLink>
+      </div>
 
       <FormField
         label="Bio"

@@ -13,6 +13,7 @@ use App\Services\Groups\GroupSearchService;
 use App\Services\Media\FocalPoint;
 use App\Services\PortfolioService;
 use App\Services\ProfileDisplayService;
+use App\Services\ProfileFieldService;
 use App\Services\PublicContentService;
 use App\Services\RelationshipService;
 use App\Services\RemoteCollectionService;
@@ -96,6 +97,7 @@ class ProfileController extends Controller
             'group' => $group ? ['id' => (string) $group->id] : null,
             'story' => $viewerId !== null && ($isOwner || $following) ? $this->story($pid, $viewerId, $isOwner) : null,
             'portfolio_url' => $local ? PortfolioService::link($pid) : null,
+            'links' => ProfileFieldService::links($pid),
         ]);
     }
 

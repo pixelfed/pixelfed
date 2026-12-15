@@ -12,6 +12,8 @@ import type {
   ExportType,
   FeaturedCollection,
   LicenseView,
+  LinksInput,
+  LinksSettings,
   LoginActivity,
   ManagedChild,
   MediaSettings,
@@ -35,7 +37,7 @@ const BASE = '/api/v1.2/settings'
 export interface ProfileInput {
   display_name: string
   note: string
-  website: string
+  website?: string
   locked?: boolean
   avatar?: File | null
 }
@@ -44,7 +46,9 @@ export async function updateProfile(input: ProfileInput): Promise<Account> {
   const body = new FormData()
   body.append('display_name', input.display_name)
   body.append('note', input.note)
-  body.append('website', input.website)
+  if (input.website !== undefined) {
+    body.append('website', input.website)
+  }
   if (input.locked !== undefined) {
     body.append('locked', input.locked ? '1' : '0')
   }
@@ -58,6 +62,14 @@ export async function updateProfile(input: ProfileInput): Promise<Account> {
 
 export function deleteAvatar(): Promise<Account> {
   return deleteJson<Account>('/api/v1.1/accounts/avatar')
+}
+
+export function fetchLinksSettings(): Promise<LinksSettings> {
+  return getJson<LinksSettings>(`${BASE}/links`)
+}
+
+export function updateLinksSettings(input: LinksInput): Promise<LinksSettings> {
+  return putJson<LinksSettings>(`${BASE}/links`, input)
 }
 
 export function fetchAccountSettings(): Promise<AccountSettings> {

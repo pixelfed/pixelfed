@@ -141,7 +141,7 @@ class LocalLinkPreviewFetcher implements LinkPreviewFetcher
                 return strlen($line);
             },
             CURLOPT_WRITEFUNCTION => function ($handle, string $chunk) use (&$body): int {
-                $room = self::MAX_BYTES - strlen($body);
+                $room = static::MAX_BYTES - strlen($body);
                 $body .= substr($chunk, 0, max(0, $room));
 
                 return strlen($chunk) <= $room ? strlen($chunk) : 0;
@@ -153,7 +153,7 @@ class LocalLinkPreviewFetcher implements LinkPreviewFetcher
         $errno = curl_errno($curl);
         $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
 
-        if ($errno !== 0 && ! ($errno === CURLE_WRITE_ERROR && strlen($body) >= self::MAX_BYTES)) {
+        if ($errno !== 0 && ! ($errno === CURLE_WRITE_ERROR && strlen($body) >= static::MAX_BYTES)) {
             return $errno === CURLE_OPERATION_TIMEDOUT ? LinkPreviewResult::TIMEOUT : LinkPreviewResult::HTTP_ERROR;
         }
 

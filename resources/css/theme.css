@@ -25,6 +25,9 @@
   --color-accent: #0066cc;
   --color-on-accent: #ffffff;
   --color-like: #ef4444;
+  --color-ok: #1a7f37;
+  --color-ok-ink: #16703a;
+  --color-ok-tint: #eaf5ed;
   --color-badge: #ff3b30;
   --color-switch-on: #111113;
   --color-switch-off: #d2d2d7;
@@ -90,6 +93,9 @@
   --color-accent: #4da3ff;
   --color-on-accent: #0b0b0c;
   --color-like: #ef4444;
+  --color-ok: #3fb950;
+  --color-ok-ink: #3fb950;
+  --color-ok-tint: #12261a;
   --color-switch-on: #4da3ff;
   --color-switch-off: #48484a;
   --color-switch-knob: #ffffff;

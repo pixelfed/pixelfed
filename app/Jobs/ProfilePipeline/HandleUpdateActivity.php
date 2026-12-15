@@ -7,6 +7,7 @@ use App\Jobs\CustomEmojiPipeline\ImportRemoteEmoji;
 use App\Models\Profile;
 use App\Services\ActorKeyService;
 use App\Services\CollectionService;
+use App\Services\ProfileFieldService;
 use App\Services\RemoteCollectionService;
 use App\Services\RemoteStarterKitService;
 use App\Services\SanitizeService;
@@ -87,6 +88,7 @@ class HandleUpdateActivity implements ShouldQueue
         }
 
         ActorKeyService::syncRemote($profile, $object);
+        ProfileFieldService::syncRemote($profile, $object);
         RemoteCollectionService::linkActor($profile, $object);
         RemoteStarterKitService::linkActor($profile, $object);
         RemoteCollectionService::pinsStale($profile);

@@ -55,6 +55,7 @@ use App\Services\CollectionService;
 use App\Services\DirectMessageService;
 use App\Services\DiscoverFeedService;
 use App\Services\FollowerService;
+use App\Services\ProfileFieldService;
 use App\Services\PublicTimelineService;
 use App\Services\StarterKitService;
 use Illuminate\Bus\Queueable;
@@ -156,6 +157,8 @@ class DeleteAccountPipeline implements ShouldQueue
         StatusEdit::whereProfileId($id)->delete();
 
         ProfileAlias::whereProfileId($id)->delete();
+
+        ProfileFieldService::purge((int) $id);
 
         ProfileMigration::whereProfileId($id)->delete();
 
