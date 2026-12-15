@@ -66,6 +66,8 @@ class Helpers
 
     private const int FETCH_CACHE_TTL = 15;
 
+    private const int FETCH_JSON_DEPTH = 16;
+
     /**
      * Seconds a failed fetch is remembered. Kept short on purpose: a failed
      * parent fetch used to be cached for the same 15 minutes as a success,
@@ -1104,7 +1106,7 @@ class Helpers
             return false;
         }
 
-        $res = json_decode($res, true, 8);
+        $res = json_decode($res, true, self::FETCH_JSON_DEPTH);
 
         if (json_last_error() !== JSON_ERROR_NONE || ! is_array($res)) {
             return false;
@@ -1496,23 +1498,25 @@ class Helpers
 
     private static function extractActivityPubUrl($value): ?string
     {
-        $value = self::pluckval($value);
-
         if (is_string($value)) {
             return $value !== '' ? $value : null;
         }
 
-        if (is_array($value)) {
-            foreach ($value as $item) {
-                $item = self::pluckval($item);
+        if (! is_array($value)) {
+            return null;
+        }
 
-                if (is_string($item) && $item !== '') {
-                    return $item;
-                }
+        if (! array_is_list($value)) {
+            return is_string($value['id'] ?? null) && $value['id'] !== '' ? $value['id'] : null;
+        }
 
-                if (is_array($item) && isset($item['id']) && is_string($item['id'])) {
-                    return $item['id'];
-                }
+        foreach ($value as $item) {
+            if (is_string($item) && $item !== '') {
+                return $item;
+            }
+
+            if (is_array($item) && ! array_is_list($item) && is_string($item['id'] ?? null) && $item['id'] !== '') {
+                return $item['id'];
             }
         }
 
