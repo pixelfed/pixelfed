@@ -150,7 +150,7 @@ defineExpose({ focusComposer })
         <div v-if="video" class="flex flex-col gap-1" data-remote-video-heading>
           <h2 class="text-[17px] leading-snug font-semibold text-ink">{{ video.title }}</h2>
           <p class="text-caption text-mute">
-            <template v-if="videoMeta">{{ videoMeta }} on</template>
+            <template v-if="videoMeta">{{ videoMeta }} on&nbsp;</template>
             <a
               :href="video.watch_url"
               target="_blank"
