@@ -18,6 +18,7 @@ use App\Services\ActivityPubSignedFetchService;
 use App\Services\BlockSyncService;
 use App\Services\CollectionInboxService;
 use App\Services\FeaturedCollectionService;
+use App\Services\Federation\OutboxService;
 use App\Services\FollowersSyncService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\InstanceService;
@@ -186,18 +187,32 @@ class FederationController extends Controller
             return redirect('/'.$username);
         }
 
-        $id = AccountService::usernameToId($username);
-        abort_if(! $id, 404);
-        $account = AccountService::get($id);
+        $profile = Profile::query()->whereNull('domain')->whereNull('status')->where('username', $username)->first();
+        abort_if(! $profile, 404);
+        $account = AccountService::get($profile->id);
         abort_if(! $account || ! isset($account['statuses_count']), 404);
-        $res = [
-            '@context' => 'https://www.w3.org/ns/activitystreams',
-            'id' => 'https://'.config('pixelfed.domain.app').'/users/'.$username.'/outbox',
-            'type' => 'OrderedCollection',
-            'totalItems' => $account['statuses_count'] ?? 0,
-        ];
 
-        return response(json_encode($res, JSON_UNESCAPED_SLASHES))->header('Content-Type', 'application/activity+json');
+        if (! $request->has('page')) {
+            return $this->outboxJson(OutboxService::collection($profile, (int) $account['statuses_count']));
+        }
+
+        $signer = ActivityPubSignedFetchService::verify($request);
+        abort_if((bool) config_cache('federation.activitypub.authorized_fetch') && ! $signer, 401);
+
+        $domain = $signer?->domain ? strtolower($signer->domain) : null;
+        $hidden = $domain !== null && (
+            in_array($domain, InstanceService::getBannedDomains(), true)
+            || (bool) AccountService::blocksDomain($profile->id, $domain)
+        );
+
+        return $this->outboxJson(OutboxService::page($profile, $hidden));
+    }
+
+    protected function outboxJson(array $data): Response
+    {
+        return response(json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
+            ->header('Content-Type', 'application/activity+json')
+            ->header('Vary', 'Accept, Signature');
     }
 
     public function userInbox(Request $request, $username): void

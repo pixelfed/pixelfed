@@ -1,7 +1,7 @@
 import { appConfig } from '@/lib/config'
 import { getJson, postJson } from '@/lib/http'
 import { getPaginated, type Paginated } from '@/lib/pagination'
-import type { Account, ProfilePage, Relationship, Status } from '@/types/pixelfed'
+import type { Account, BackfillState, ProfilePage, Relationship, Status } from '@/types/pixelfed'
 
 export type AccountFeed = 'posts' | 'all' | 'shares'
 
@@ -22,6 +22,12 @@ export function lookupAccount(acct: string): Promise<Account> {
 
 export function fetchProfile(acct: string): Promise<ProfilePage> {
   return getJson<ProfilePage>(`/api/v1.2/profiles/${encodeURIComponent(acct)}`, {
+    skipAuthRedirect: true,
+  })
+}
+
+export function fetchProfileBackfill(acct: string): Promise<{ backfill: BackfillState | null }> {
+  return getJson<{ backfill: BackfillState | null }>(`/api/v1.2/profiles/${encodeURIComponent(acct)}/backfill`, {
     skipAuthRedirect: true,
   })
 }

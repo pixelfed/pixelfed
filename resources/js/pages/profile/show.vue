@@ -2,7 +2,9 @@
 import { isAxiosError } from 'axios'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { fetchProfileBackfill } from '@/api/accounts'
 import AppIcon from '@/components/AppIcon.vue'
+import BackfillLine from '@/components/BackfillLine.vue'
 import CollectionList from '@/components/CollectionList.vue'
 import ProfileHeaderSkeleton from '@/components/profile/ProfileHeaderSkeleton.vue'
 import ProfileHeader from '@/components/ProfileHeader.vue'
@@ -13,6 +15,7 @@ import ProfileViewSwitch from '@/components/ProfileViewSwitch.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import StarterKitList from '@/components/StarterKitList.vue'
 import { useAccountStatuses, useProfile } from '@/composables/useAccount'
+import { useBackfill } from '@/composables/useBackfill'
 import { profileTitle, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useRelationship } from '@/composables/useFollow'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
@@ -24,6 +27,7 @@ import { useTextPosts } from '@/composables/useTextPosts'
 import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
 import { rememberedLayout } from '@/lib/profileLayouts'
+import { timeAgo } from '@/utils/format'
 import { groupRoute } from '@/utils/groups'
 import { remoteOrigin } from '@/utils/origin'
 import { withDisplay } from '@/utils/profileDisplay'
@@ -138,6 +142,31 @@ const posts = computed(() => {
   const skip = new Set(pinnedIds.value)
   return [...pinned.value, ...loaded.filter((status) => !skip.has(status.id))]
 })
+const backfill = useBackfill(
+  () => props.username,
+  () => profile.data.value?.posts_backfill ?? null,
+  (acct) => fetchProfileBackfill(acct).then((res) => res.backfill),
+  showFound,
+)
+const backfillChecking = computed(() => tab.value === 'posts' && backfill.state.value?.state === 'checking')
+const backfillLine = computed(() => {
+  const state = backfill.state.value
+  if (!state?.host || !origin.value || tab.value !== 'posts') {
+    return ''
+  }
+  if (state.state === 'checking') {
+    return posts.value.length ? `Checking ${state.host} for more posts` : `Checking ${state.host} for posts`
+  }
+  return state.checked_at ? `Up to date with ${state.host} · ${timeAgo(state.checked_at)}` : ''
+})
+
+async function showFound() {
+  await Promise.all([statuses.refetch().catch(() => null), profile.refetch().catch(() => null)])
+  if (statuses.hasNextPage.value && !statuses.isFetchingNextPage.value) {
+    statuses.fetchNextPage()
+  }
+}
+
 const headerStatuses = computed(() => [...(profile.data.value?.pinned ?? []), ...(profile.data.value?.posts ?? [])])
 const notFound = computed(
   () => isAxiosError(profile.error.value) && [400, 404, 410].includes(profile.error.value.response?.status ?? 0),
@@ -293,6 +322,15 @@ useInfiniteScroll(sentinel, () => {
       <StarterKitList v-else-if="tab === 'kits'" :account-id="account.id" :variant="active" :is-self="isSelf" />
 
       <template v-else>
+        <BackfillLine
+          v-if="backfillLine && !checkingAccess && !statuses.isPending.value && !statuses.isError.value"
+          :checking="backfillChecking"
+          :text="backfillLine"
+          :class="active === 'dock' ? '' : 'pt-3 pb-4'"
+          data-profile-backfill
+          :data-state="backfill.state.value?.state"
+        />
+
         <div
           v-if="checkingAccess || statuses.isPending.value"
           class="grid animate-pulse grid-cols-3 gap-1 motion-reduce:animate-none"
@@ -308,12 +346,12 @@ useInfiniteScroll(sentinel, () => {
 
         <p v-else-if="statuses.isError.value" class="py-10 text-center text-mute">Posts did not load.</p>
 
-        <p v-else-if="posts.length === 0" class="py-10 text-center text-mute">
+        <p v-else-if="posts.length === 0 && !backfillChecking" class="py-10 text-center text-mute">
           {{ tab === 'shares' ? 'No shares yet.' : 'No posts yet.' }}
         </p>
 
         <ProfilePosts
-          v-else
+          v-else-if="posts.length"
           :statuses="posts"
           :pinned="pinnedIds"
           :display="display"
@@ -322,7 +360,9 @@ useInfiniteScroll(sentinel, () => {
         />
 
         <p
-          v-if="origin && tab === 'posts' && statuses.isSuccess.value && !statuses.hasNextPage.value"
+          v-if="
+            origin && tab === 'posts' && statuses.isSuccess.value && !statuses.hasNextPage.value && !backfillChecking
+          "
           class="flex flex-wrap items-center justify-center gap-x-1.5 py-8 text-center text-small text-mute"
         >
           Older posts may be missing here.

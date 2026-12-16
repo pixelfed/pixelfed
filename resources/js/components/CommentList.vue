@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import type { CommentSort } from '@/api/statuses'
 import AppIcon from '@/components/AppIcon.vue'
+import BackfillLine from '@/components/BackfillLine.vue'
 import CommentItem from '@/components/CommentItem.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
@@ -269,21 +270,14 @@ async function viewAll() {
         </DropdownMenu>
       </div>
 
-      <p
+      <BackfillLine
         v-if="backfillLine && !comments.query.isPending.value && !comments.query.isError.value"
-        role="status"
-        class="-mt-1.5 flex min-w-0 items-center gap-2 text-caption text-mute"
+        :checking="checking"
+        :text="backfillLine"
+        class="-mt-1.5"
         data-reply-backfill
         :data-state="backfill.state.value?.state"
-      >
-        <span
-          v-if="checking"
-          aria-hidden="true"
-          class="size-3 shrink-0 rounded-full border-2 border-line border-t-ink-soft motion-safe:animate-spin"
-        />
-        <AppIcon v-else name="checkmark" :size="13" class="shrink-0" />
-        <span class="min-w-0 truncate">{{ backfillLine }}</span>
-      </p>
+      />
 
       <div
         v-if="comments.query.isPending.value"

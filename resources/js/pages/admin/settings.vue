@@ -953,6 +953,11 @@ onBeforeUnmount(() => {
             hint="When someone opens a post from another server, check that server for replies we haven't seen yet"
           />
           <AdminSwitchRow
+            v-model="form.federation.backfill_profiles"
+            label="Fetch recent posts"
+            hint="When someone opens or follows a profile from another server, load its latest posts from that server"
+          />
+          <AdminSwitchRow
             v-model="form.federation.migration"
             label="Account moves"
             hint="Let people move their account here from another server, and away from here"

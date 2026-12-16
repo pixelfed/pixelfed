@@ -89,6 +89,17 @@ return [
             'server_hourly' => env('AP_BACKFILL_REPLIES_SERVER_HOURLY', 600),
             'server_daily' => env('AP_BACKFILL_REPLIES_SERVER_DAILY', 3000),
         ],
+
+        'profile_backfill' => [
+            'enabled' => env('AP_BACKFILL_PROFILES', true),
+            'cooldown' => env('AP_BACKFILL_PROFILES_COOLDOWN', 21600),
+            'max_items' => env('AP_BACKFILL_PROFILES_MAX_ITEMS', 20),
+            'max_pages' => env('AP_BACKFILL_PROFILES_MAX_PAGES', 4),
+            'user_hourly' => env('AP_BACKFILL_PROFILES_USER_HOURLY', 5),
+            'user_daily' => env('AP_BACKFILL_PROFILES_USER_DAILY', 25),
+            'host_hourly' => env('AP_BACKFILL_PROFILES_HOST_HOURLY', 10),
+            'host_daily' => env('AP_BACKFILL_PROFILES_HOST_DAILY', 100),
+        ],
     ],
 
     'atom' => [

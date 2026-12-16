@@ -56,6 +56,7 @@ use App\Services\DirectMessageLikeService;
 use App\Services\DirectMessagePayloadService;
 use App\Services\DirectMessageService;
 use App\Services\DiscoverService;
+use App\Services\Federation\ProfileBackfillService;
 use App\Services\Federation\ReplyBackfillService;
 use App\Services\FollowerService;
 use App\Services\HomeFeedFollowSync;
@@ -948,6 +949,23 @@ class ApiV1Controller extends Controller
         $allowedScopes = ($isOwner || $isFollowing)
             ? ['public', 'unlisted', 'private']
             : ['public', 'unlisted'];
+
+        if (
+            ! $isOwner
+            && str_contains((string) ($profile['acct'] ?? ''), '@')
+            && ! $onlyReposts
+            && ! $pinnedOnly
+            && ! $request->filled('max_id')
+            && ! $request->filled('min_id')
+            && ! $request->filled('since_id')
+            && ProfileBackfillService::enabled()
+        ) {
+            $remote = Profile::query()->find($profileId);
+
+            if ($remote) {
+                ProfileBackfillService::queue($remote, $viewerId);
+            }
+        }
 
         $channel = RemoteVideoChannelService::isChannel($profileId);
 

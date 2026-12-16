@@ -294,6 +294,14 @@ export interface ProfilePage {
   portfolio_url?: string | null
   links?: ProfileLink[]
   video_channel?: VideoChannelInfo | null
+  posts_backfill?: BackfillState | null
+}
+
+export interface BackfillState {
+  state: 'checking' | 'done'
+  host: string
+  checked_at: string | null
+  found: number
 }
 
 export interface ProfileStory {

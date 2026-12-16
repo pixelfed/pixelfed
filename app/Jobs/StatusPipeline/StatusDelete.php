@@ -27,6 +27,7 @@ use App\Services\Account\AccountStatService;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
+use App\Services\Federation\OutboxService;
 use App\Services\FractalService;
 use App\Services\NotificationService;
 use App\Services\QuotePostService;
@@ -119,6 +120,7 @@ class StatusDelete implements ShouldQueue
         }
 
         Cache::forget('pf:atom:user-feed:by-id:'.$status->profile_id);
+        OutboxService::forget($status->profile_id);
         Cache::forget('profile:status_count:'.$status->profile_id);
     }
 

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\HasSnowflakePrimary;
 use App\Http\Controllers\StatusController;
 use App\Services\AccountService;
+use App\Services\Federation\BackfillIds;
 use App\Services\Groups\GroupMentionService;
 use App\Services\StatusService;
 use Illuminate\Database\Eloquent\Collection;
@@ -140,6 +141,11 @@ class Status extends Model
     protected $attributes = [
         'reply_count' => 0,
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(fn (Status $status) => BackfillIds::assign($status));
+    }
 
     protected function casts(): array
     {

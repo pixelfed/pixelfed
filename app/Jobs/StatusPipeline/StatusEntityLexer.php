@@ -11,6 +11,7 @@ use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\Account\AccountStatService;
 use App\Services\AdminShadowFilterService;
+use App\Services\Federation\OutboxService;
 use App\Services\Groups\GroupMentionService;
 use App\Services\PublicTimelineService;
 use App\Services\QuotePostService;
@@ -222,6 +223,7 @@ class StatusEntityLexer implements ShouldQueue
         }
 
         Cache::forget('pf:atom:user-feed:by-id:'.$status->profile_id);
+        OutboxService::forget($status->profile_id);
         $hideNsfw = config('instance.hide_nsfw_on_public_feeds');
         if ($status->uri == null &&
             $status->scope == 'public' &&

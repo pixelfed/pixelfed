@@ -1680,6 +1680,7 @@ export interface SettingsFederation {
   activitypub: boolean
   authorized_fetch: boolean
   backfill_replies: boolean
+  backfill_profiles: boolean
   migration: boolean
   translation: boolean
   translation_source: 'server' | 'mozilla'

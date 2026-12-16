@@ -570,6 +570,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('unhide', [DiscoverV1Dot2Controller::class, 'unhide'])->middleware($middleware);
         });
         Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+')->middleware(QuotesApi::class);
+        Route::get('profiles/{acct}/backfill', [ProfilePageController::class, 'backfillState'])->where('acct', '[^/]+');
         Route::get('webui/build', [WebUiBuildController::class, 'show']);
         Route::get('direct/conversations', [DirectMessagesV1Dot2Controller::class, 'conversations'])->middleware($middleware);
         Route::get('direct/conversations/{id}', [DirectMessagesV1Dot2Controller::class, 'conversation'])->middleware($middleware)->whereNumber('id');

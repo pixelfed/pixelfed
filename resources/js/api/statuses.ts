@@ -1,7 +1,7 @@
 import type { Visibility } from '@/api/compose'
 import { appConfig } from '@/lib/config'
 import { deleteJson, getJson, postJson, putJson } from '@/lib/http'
-import type { Account, QuoteApproval, Status, StatusRevision } from '@/types/pixelfed'
+import type { Account, BackfillState, QuoteApproval, Status, StatusRevision } from '@/types/pixelfed'
 
 export interface StatusLocation {
   id: string | number
@@ -38,12 +38,7 @@ export function fetchStatus(id: string): Promise<Status> {
 
 export type CommentSort = 'oldest' | 'newest' | 'popular'
 
-export interface ReplyBackfill {
-  state: 'checking' | 'done'
-  host: string
-  checked_at: string | null
-  found: number
-}
+export type ReplyBackfill = BackfillState
 
 export interface CommentPage {
   data: Status[]

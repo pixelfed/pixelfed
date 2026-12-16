@@ -9,6 +9,7 @@ use App\Models\RemoteVideo;
 use App\Models\StarterKit;
 use App\Services\AccountService;
 use App\Services\CollectionService;
+use App\Services\Federation\ProfileBackfillService;
 use App\Services\FollowerService;
 use App\Services\Groups\GroupSearchService;
 use App\Services\Media\FocalPoint;
@@ -107,7 +108,27 @@ class ProfileController extends Controller
             'portfolio_url' => $local ? PortfolioService::link($pid) : null,
             'links' => ProfileFieldService::links($pid),
             'video_channel' => $videoChannel,
+            'posts_backfill' => $remote && ! $group ? $this->backfill($remote, $viewerId) : null,
         ]);
+    }
+
+    public function backfillState(Request $request, string $acct): JsonResponse
+    {
+        $viewer = $this->optionalViewer($request);
+
+        abort_if(! $viewer && PublicContentService::restricted(), 403, 'This server requires an account');
+
+        $found = $this->resolve($acct);
+        $profile = $found !== null && $found->domain !== null ? Profile::query()->find($found->id) : null;
+
+        abort_if(! $profile || PublicContentService::bannedUrl($profile->remote_url), 404, 'Record not found');
+
+        return $this->json(['backfill' => $this->backfill($profile, null)]);
+    }
+
+    private function backfill(Profile $profile, ?int $viewerId): ?array
+    {
+        return $viewerId !== null ? ProfileBackfillService::queue($profile, $viewerId) : ProfileBackfillService::meta($profile);
     }
 
     /**
