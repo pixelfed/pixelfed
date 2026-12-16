@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\AccountService;
 use App\Services\Admin\AdminOverviewService;
 use App\Services\ConfigCacheService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FilesystemService;
 use App\Services\Internal\BeagleService;
 use App\Services\LandingContentService;
@@ -634,6 +635,7 @@ class SettingsController extends AdminApiController
             'federation' => [
                 'activitypub' => (bool) config_cache('federation.activitypub.enabled'),
                 'authorized_fetch' => (bool) config_cache('federation.activitypub.authorized_fetch'),
+                'island' => FederationPolicy::island(),
                 'backfill_replies' => (bool) config_cache('federation.activitypub.backfill.enabled'),
                 'backfill_profiles' => (bool) config_cache('federation.activitypub.profile_backfill.enabled'),
                 'migration' => (bool) config_cache('federation.migration'),

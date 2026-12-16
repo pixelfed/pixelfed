@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1Dot2\Concerns;
 
 use App\Services\AccountService;
-use App\Services\InstanceService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\PublicContentService;
 use App\Services\UserFilterService;
 use App\Support\CursorToken;
@@ -79,7 +79,8 @@ trait ListsStatusPeople
     {
         $filters = $pid ? array_map('intval', UserFilterService::filters($pid)) : [];
         $domains = $pid ? UserFilterService::domainBlocks($pid) : [];
-        $banned = InstanceService::getBannedDomains();
+        $banned = FederationPolicy::bannedDomains();
+        $federates = FederationPolicy::accountGate();
         $data = [];
 
         for ($pass = 0; $pass < self::PEOPLE_PASSES; $pass++) {
@@ -95,7 +96,7 @@ trait ListsStatusPeople
 
             foreach ($rows as $index => $row) {
                 $boundary = (int) $row->id;
-                $account = $this->presentPerson((int) $row->profile_id, $pid, $domains, $banned);
+                $account = $this->presentPerson((int) $row->profile_id, $pid, $domains, $banned, $federates);
 
                 if ($account === null) {
                     continue;
@@ -143,7 +144,7 @@ trait ListsStatusPeople
      * @param  array<int, string>  $banned
      * @return array<string, mixed>|null
      */
-    private function presentPerson(int $profileId, ?int $pid, array $domains, array $banned): ?array
+    private function presentPerson(int $profileId, ?int $pid, array $domains, array $banned, Closure $federates): ?array
     {
         $account = $pid === null
             ? PublicContentService::account($profileId)
@@ -159,6 +160,6 @@ trait ListsStatusPeople
             return null;
         }
 
-        return $account;
+        return $federates($account) ? $account : null;
     }
 }

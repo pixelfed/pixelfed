@@ -4,7 +4,6 @@ namespace App\Services\Federation;
 
 use App\Jobs\ProfilePipeline\ProfileBackfillPipeline;
 use App\Models\Profile;
-use App\Services\InstanceService;
 use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Carbon;
@@ -63,8 +62,8 @@ class ProfileBackfillService
             && $host !== null
             && self::outboxUrl($profile) !== null
             && ! Helpers::isLocalDomain($host)
-            && ! in_array($host, InstanceService::getBannedDomains(), true)
-            && ! in_array(strtolower((string) $profile->domain), InstanceService::getBannedDomains(), true)
+            && FederationPolicy::allows($host)
+            && FederationPolicy::allows($profile->domain)
             && ! RemoteVideoChannelService::isChannel($profile->id);
     }
 

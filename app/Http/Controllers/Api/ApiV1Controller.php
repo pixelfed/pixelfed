@@ -56,6 +56,7 @@ use App\Services\DirectMessageLikeService;
 use App\Services\DirectMessagePayloadService;
 use App\Services\DirectMessageService;
 use App\Services\DiscoverService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\Federation\ProfileBackfillService;
 use App\Services\Federation\ReplyBackfillService;
 use App\Services\FollowerService;
@@ -290,7 +291,7 @@ class ApiV1Controller extends Controller
         }
         if ($res && strpos($res['acct'], '@') != -1) {
             $domain = parse_url($res['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         return $this->json(StarterKitConsentService::withViewer($res, (int) $request->user()->profile_id));
@@ -336,7 +337,7 @@ class ApiV1Controller extends Controller
         }
         if (str_contains($res['acct'], '@')) {
             $domain = parse_url($res['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         return $this->json(StarterKitConsentService::withViewer($res, $request->user() ? (int) $request->user()->profile_id : null));
@@ -425,8 +426,7 @@ class ApiV1Controller extends Controller
 
                         $host = parse_url($website, PHP_URL_HOST);
 
-                        $bannedInstances = InstanceService::getBannedDomains();
-                        if (in_array($host, $bannedInstances)) {
+                        if (FederationPolicy::banned($host)) {
                             $website = null;
                         }
                     }
@@ -667,7 +667,7 @@ class ApiV1Controller extends Controller
 
         if ($account && strpos($account['acct'], '@') != -1) {
             $domain = parse_url($account['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         if (intval($pid) !== intval($account['id'])) {
@@ -781,7 +781,7 @@ class ApiV1Controller extends Controller
 
         if ($account && strpos($account['acct'], '@') != -1) {
             $domain = parse_url($account['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         if (intval($pid) !== intval($account['id'])) {
@@ -908,7 +908,7 @@ class ApiV1Controller extends Controller
 
             if (
                 $domain &&
-                in_array($domain, InstanceService::getBannedDomains(), true)
+                ! FederationPolicy::allows($domain)
             ) {
                 abort(404);
             }
@@ -1286,7 +1286,7 @@ class ApiV1Controller extends Controller
 
         if ($target && $target->domain) {
             $domain = $target->domain;
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $private = (bool) $target->is_private;
@@ -1884,7 +1884,7 @@ class ApiV1Controller extends Controller
 
         if ($status && isset($status['account'], $status['account']['acct']) && strpos($status['account']['acct'], '@') != -1) {
             $domain = parse_url($status['account']['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $spid = $status['account']['id'];
@@ -1984,7 +1984,7 @@ class ApiV1Controller extends Controller
 
         if ($status && isset($status['account'], $status['account']['acct']) && strpos($status['account']['acct'], '@') != -1) {
             $domain = parse_url($status['account']['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $spid = $status['account']['id'];
@@ -2100,7 +2100,7 @@ class ApiV1Controller extends Controller
 
         if ($target && strpos($target['acct'], '@') != -1) {
             $domain = parse_url($target['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $followRequest = FollowRequest::whereFollowingId($pid)->whereFollowerId($id)->first();
@@ -2786,7 +2786,7 @@ class ApiV1Controller extends Controller
 
         if ($account && $account->domain) {
             $domain = $account->domain;
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $count = UserFilterService::muteCount($pid);
@@ -3103,6 +3103,7 @@ class ApiV1Controller extends Controller
 
         $mutedAndBlocked = UserFilterService::filters($pid);
         $domainBlocks = UserFilterService::domainBlocks($pid);
+        $federates = FederationPolicy::statusGate();
 
         $paddedLimit = $includeReblogs ? $limit + 10 : $limit + 50;
 
@@ -3130,6 +3131,7 @@ class ApiV1Controller extends Controller
             $pid,
             $mutedAndBlocked,
             $domainBlocks,
+            $federates,
             $homeFilters,
             $includeReblogs,
             $photosReblogsOnly,
@@ -3211,6 +3213,15 @@ class ApiV1Controller extends Controller
                     }
 
                     return true;
+                })
+                ->filter(function ($status) use ($federates, &$drops) {
+                    if ($federates($status)) {
+                        return true;
+                    }
+
+                    $drops['viewer']++;
+
+                    return false;
                 })
                 ->filter(function ($status) use ($quotes, &$drops) {
                     if ($quotes || ! QuotePostService::hiddenFromV1($status)) {
@@ -3442,6 +3453,7 @@ class ApiV1Controller extends Controller
         $filtered = $user ? UserFilterService::filters($user->profile_id) : [];
         AccountService::setLastActive($user->id);
         $domainBlocks = UserFilterService::domainBlocks($user->profile_id);
+        $federates = FederationPolicy::statusGate();
         $hideNsfw = config('instance.hide_nsfw_on_public_feeds');
         $amin = SnowflakeService::byDate(now()->subDays(config('federation.network_timeline_days_falloff')));
         $asf = AdminShadowFilterService::getHideFromPublicFeedsList();
@@ -3578,6 +3590,7 @@ class ApiV1Controller extends Controller
 
                 return ! in_array($domain, $domainBlocks);
             })
+            ->filter(fn ($s) => $federates($s))
             ->filter(function ($s) use ($asf, $user) {
                 if (! $asf || count($asf) === 0) {
                     return true;
@@ -3714,6 +3727,7 @@ class ApiV1Controller extends Controller
             ->groupBy('conversation_id');
         $lastMessages = DmMessage::with('media')->whereIn('id', $rows->pluck('last_message_id'))->get()->keyBy('id');
         $blocked = $payloads->blockedIds($pid);
+        $participants = FederationPolicy::participantsGate();
 
         $transformedDms = $rows->map(function ($row) use ($conversations, $members, $lastMessages, $blocked, $payloads, $pid) {
             $conversation = $conversations->get($row->conversation_id);
@@ -3724,7 +3738,7 @@ class ApiV1Controller extends Controller
             }
 
             return $payloads->mastodonConversation($conversation, $row, $members->get($row->conversation_id, collect()), $last, $pid);
-        })->filter()->values();
+        })->filter()->filter(fn ($dm) => $participants($dm['accounts'] ?? []))->values();
 
         $links = [];
 
@@ -3840,7 +3854,7 @@ class ApiV1Controller extends Controller
 
         if ($res && isset($res['account'], $res['account']['acct'], $res['account']['url']) && strpos($res['account']['acct'], '@') != -1) {
             $domain = parse_url($res['account']['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $scope = $res['visibility'];
@@ -3907,7 +3921,7 @@ class ApiV1Controller extends Controller
             );
 
             abort_if(
-                in_array($domain, InstanceService::getBannedDomains()),
+                ! FederationPolicy::allows($domain),
                 404
             );
         }
@@ -3921,6 +3935,7 @@ class ApiV1Controller extends Controller
         }
 
         $filters = UserFilterService::filters($pid);
+        $federates = FederationPolicy::statusGate();
 
         $ancestors = [];
         $descendants = [];
@@ -3942,7 +3957,8 @@ class ApiV1Controller extends Controller
             if (
                 $ancestor &&
                 isset($ancestor['account']['id']) &&
-                ! in_array($ancestor['account']['id'], $filters)
+                ! in_array($ancestor['account']['id'], $filters) &&
+                $federates($ancestor)
             ) {
                 $ancestors[] = $ancestor;
             }
@@ -3977,8 +3993,8 @@ class ApiV1Controller extends Controller
                         ? StatusService::get($row->id, false)
                         : StatusService::getMastodon($row->id, false);
                 })
-                ->filter(function ($post) {
-                    return $post && isset($post['account']['id']);
+                ->filter(function ($post) use ($federates) {
+                    return $post && isset($post['account']['id']) && $federates($post);
                 })
                 ->map(function ($status) use ($pid) {
                     $status['favourited'] = LikeService::liked(
@@ -4040,7 +4056,7 @@ class ApiV1Controller extends Controller
         abort_if(isset($account['moved'], $account['moved']['id']), 404, 'Account moved');
         if ($account && strpos($account['acct'], '@') != -1) {
             $domain = parse_url($account['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
         $author = intval($status->profile_id) === intval($pid) || $user->is_admin;
         $napi = $request->has(self::PF_API_ENTITY_KEY);
@@ -4095,6 +4111,7 @@ class ApiV1Controller extends Controller
             $headers = ['Link' => $links];
         }
 
+        $federates = FederationPolicy::accountGate();
         $res = $res->map(function ($status) use ($pid, $napi) {
             $account = $napi ? AccountService::get($status->profile_id, true) : AccountService::getMastodon($status->profile_id, true);
             if (! $account) {
@@ -4106,8 +4123,8 @@ class ApiV1Controller extends Controller
 
             return $account;
         })
-            ->filter(function ($account) {
-                return $account && isset($account['id']);
+            ->filter(function ($account) use ($federates) {
+                return $account && isset($account['id']) && $federates($account);
             })
             ->values();
 
@@ -4145,7 +4162,7 @@ class ApiV1Controller extends Controller
         abort_if(isset($account['moved'], $account['moved']['id']), 404, 'Account moved');
         if ($account && strpos($account['acct'], '@') != -1) {
             $domain = parse_url($account['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
         $author = intval($status->profile_id) === intval($pid) || $user->is_admin;
         $napi = $request->has(self::PF_API_ENTITY_KEY);
@@ -4201,6 +4218,7 @@ class ApiV1Controller extends Controller
             $headers = ['Link' => $links];
         }
 
+        $federates = FederationPolicy::accountGate();
         $res = $res->map(function ($like) use ($pid, $napi) {
             $account = $napi ? AccountService::get($like->profile_id, true) : AccountService::getMastodon($like->profile_id, true);
             if (! $account) {
@@ -4213,8 +4231,8 @@ class ApiV1Controller extends Controller
 
             return $account;
         })
-            ->filter(function ($account) {
-                return $account && isset($account['id']);
+            ->filter(function ($account) use ($federates) {
+                return $account && isset($account['id']) && $federates($account);
             })
             ->values();
 
@@ -4604,7 +4622,7 @@ class ApiV1Controller extends Controller
         if ($status && ($status->uri || $status->url || $status->object_url)) {
             $url = $status->uri ?? $status->url ?? $status->object_url;
             $domain = parse_url($url, PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
         if (intval($status->profile_id) !== intval($user->profile_id)) {
             if ($status->scope == 'private') {
@@ -4795,6 +4813,7 @@ class ApiV1Controller extends Controller
 
         $filters = UserFilterService::filters($pid);
         $domainBlocks = UserFilterService::domainBlocks($pid);
+        $federates = FederationPolicy::statusGate();
 
         $ids = StatusHashtag::whereHashtagId($tag->id)
             ->when($boundary, fn ($q) => $q->where('status_id', '<', $boundary))
@@ -4844,6 +4863,10 @@ class ApiV1Controller extends Controller
 
             $domain = strtolower((string) parse_url($status['url'], PHP_URL_HOST));
             if (in_array($domain, $domainBlocks)) {
+                continue;
+            }
+
+            if (! $federates($status)) {
                 continue;
             }
 

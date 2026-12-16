@@ -9,6 +9,7 @@ use App\Rules\NotRegistrationBlocked;
 use App\Rules\ValidUsername;
 use App\Services\Account\RemoteAuthService;
 use App\Services\EmailService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\MediaStorageService;
 use App\Services\PendingLoginService;
 use App\Services\RegistrationBlockService;
@@ -194,6 +195,14 @@ class RemoteAuthController extends Controller
 
                 return response()->json($res);
             }
+        }
+
+        if (! FederationPolicy::allows($domain)) {
+            return response()->json([
+                'domain' => $domain,
+                'ready' => false,
+                'action' => 'incompatible_domain',
+            ]);
         }
 
         $client = RemoteAuthService::getMastodonClient($domain);

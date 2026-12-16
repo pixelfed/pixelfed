@@ -18,10 +18,11 @@ use App\Services\ActivityPubSignedFetchService;
 use App\Services\BlockSyncService;
 use App\Services\CollectionInboxService;
 use App\Services\FeaturedCollectionService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\Federation\OutboxService;
+use App\Services\Federation\SignedFetchPolicy;
 use App\Services\FollowersSyncService;
 use App\Services\Groups\GroupFederationService;
-use App\Services\InstanceService;
 use App\Services\PostCollectionService;
 use App\Services\QuoteService;
 use App\Services\StarterKitFederationService;
@@ -197,11 +198,11 @@ class FederationController extends Controller
         }
 
         $signer = ActivityPubSignedFetchService::verify($request);
-        abort_if((bool) config_cache('federation.activitypub.authorized_fetch') && ! $signer, 401);
+        abort_if(SignedFetchPolicy::serverWide() && ! $signer, 401);
 
         $domain = $signer?->domain ? strtolower($signer->domain) : null;
         $hidden = $domain !== null && (
-            in_array($domain, InstanceService::getBannedDomains(), true)
+            ! FederationPolicy::allows($domain)
             || (bool) AccountService::blocksDomain($profile->id, $domain)
         );
 
@@ -231,7 +232,7 @@ class FederationController extends Controller
             return;
         }
         $domain = parse_url($obj['id'], PHP_URL_HOST);
-        if (in_array($domain, InstanceService::getBannedDomains())) {
+        if (! $this->accepts($domain, $obj)) {
             return;
         }
         if (isset($obj['type']) && $obj['type'] === 'Delete') {
@@ -320,6 +321,15 @@ class FederationController extends Controller
             || Group::query()->where('local', false)->where('remote_url', $url)->whereNull('status')->exists();
     }
 
+    protected function accepts(mixed $domain, array $activity): bool
+    {
+        if (FederationPolicy::allows($domain)) {
+            return true;
+        }
+
+        return ($activity['type'] ?? null) === 'Delete' && FederationPolicy::island() && ! FederationPolicy::banned($domain);
+    }
+
     protected function hasParsableSignature(Request $request): bool
     {
         return HttpSignature::acceptsEnvelope($request->headers->all());
@@ -344,7 +354,7 @@ class FederationController extends Controller
         }
 
         $domain = parse_url($obj['id'], PHP_URL_HOST);
-        if (in_array($domain, InstanceService::getBannedDomains())) {
+        if (! $this->accepts($domain, $obj)) {
             return;
         }
         if (isset($obj['type']) && $obj['type'] === 'Delete') {
@@ -433,7 +443,7 @@ class FederationController extends Controller
             return;
         }
 
-        if (in_array(parse_url($obj['id'], PHP_URL_HOST), InstanceService::getBannedDomains())) {
+        if (! FederationPolicy::allows(parse_url($obj['id'], PHP_URL_HOST))) {
             return;
         }
 

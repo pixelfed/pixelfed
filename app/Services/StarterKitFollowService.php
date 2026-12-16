@@ -9,6 +9,7 @@ use App\Models\Follower;
 use App\Models\FollowRequest;
 use App\Models\Profile;
 use App\Models\StarterKit;
+use App\Services\Federation\FederationPolicy;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -56,7 +57,7 @@ class StarterKitFollowService
             return null;
         }
 
-        if ($target->domain && in_array($target->domain, InstanceService::getBannedDomains(), true)) {
+        if ($target->domain && ! FederationPolicy::allows($target->domain)) {
             return null;
         }
 

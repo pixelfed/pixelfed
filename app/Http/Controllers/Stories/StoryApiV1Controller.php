@@ -18,6 +18,7 @@ use App\Models\StoryShare;
 use App\Models\StoryView;
 use App\Services\AccountService;
 use App\Services\DirectMessageService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\GroupStoryShareService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\MediaPathService;
@@ -81,9 +82,11 @@ class StoryApiV1Controller extends Controller
             });
         }
 
-        $nodes = $s->map(function ($s) use ($pid) {
+        $federates = FederationPolicy::accountGate();
+
+        $nodes = $s->map(function ($s) use ($pid, $federates) {
             $profile = AccountService::get($s->profile_id, true);
-            if (! $profile || ! isset($profile['id'])) {
+            if (! $profile || ! isset($profile['id']) || ! $federates($profile)) {
                 return false;
             }
 
@@ -203,9 +206,11 @@ class StoryApiV1Controller extends Controller
             });
         }
 
-        $nodes = $s->map(function ($s) use ($pid) {
+        $federates = FederationPolicy::accountGate();
+
+        $nodes = $s->map(function ($s) use ($pid, $federates) {
             $profile = AccountService::get($s->profile_id, true);
-            if (! $profile || ! isset($profile['id'])) {
+            if (! $profile || ! isset($profile['id']) || ! $federates($profile)) {
                 return false;
             }
 
@@ -385,11 +390,13 @@ class StoryApiV1Controller extends Controller
 
         $index = app(StoryIndexService::class);
 
-        $profileHydrator = function (array $ids) {
+        $federates = FederationPolicy::accountGate();
+
+        $profileHydrator = function (array $ids) use ($federates) {
             $out = [];
             foreach ($ids as $id) {
                 $p = AccountService::get($id, true);
-                if ($p && isset($p['id'])) {
+                if ($p && isset($p['id']) && $federates($p)) {
                     $out[(int) $p['id']] = $p;
                 }
             }

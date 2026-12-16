@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\ProfilePipeline\VerifyProfileLinks;
 use App\Models\Profile;
 use App\Models\ProfileField;
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\Validator\UpdatePersonValidator;
 use DOMDocument;
@@ -192,7 +193,7 @@ class ProfileFieldService
 
         $host = Helpers::normalizeHostLoose(parse_url($website, PHP_URL_HOST));
 
-        return in_array($host, InstanceService::getBannedDomains(), true) ? null : $website;
+        return FederationPolicy::banned($host) ? null : $website;
     }
 
     public static function display(string $url): string

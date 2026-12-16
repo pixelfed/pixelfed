@@ -14,6 +14,7 @@ use App\Models\StarterKit;
 use App\Models\StarterKitItem;
 use App\Models\StarterKitReport;
 use App\Models\User;
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as SupportCollection;
@@ -122,7 +123,7 @@ class RemoteStarterKitService
 
         $host = strtolower($host);
 
-        if (in_array($host, array_map('strtolower', InstanceService::getBannedDomains() ?? []), true)) {
+        if (! FederationPolicy::allows($host)) {
             return false;
         }
 

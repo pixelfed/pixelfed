@@ -15,6 +15,7 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Services\ActivityPubFanoutService;
 use App\Services\ActivityPubFetchService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FetchCacheService;
 use App\Services\GroupService;
 use App\Services\InstanceService;
@@ -170,7 +171,7 @@ class GroupRemoteService
             $host === ''
             || Helpers::isLocalDomain($host)
             || strtolower((string) parse_url($inbox, PHP_URL_HOST)) !== $host
-            || in_array($host, InstanceService::getBannedDomains(), true)
+            || ! FederationPolicy::allows($host)
             || ! Helpers::validateUrl($id)
         ) {
             return null;

@@ -194,6 +194,7 @@ export const keys = {
   adminServerList: (filter: string, q: string, page: number) =>
     [...keys.adminServers(), 'list', filter, q, page] as const,
   adminServer: (domain: string) => [...keys.adminServers(), 'detail', domain] as const,
+  adminIsland: () => [...keys.adminServers(), 'island'] as const,
   adminModerated: () => [...keys.admin(), 'moderated'] as const,
   adminModeratedList: (filter: string, q: string, domain: string, page: number) =>
     [...keys.adminModerated(), 'list', filter, q, domain, page] as const,

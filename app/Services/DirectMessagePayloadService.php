@@ -6,6 +6,7 @@ use App\Models\CustomEmoji;
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
+use App\Services\Federation\FederationPolicy;
 use App\Services\Groups\GroupMentionService;
 use App\Transformer\Api\MediaTransformer;
 use App\Util\Lexer\Autolink;
@@ -42,6 +43,7 @@ class DirectMessagePayloadService
             ->keyBy('id');
 
         $blocked = $this->blockedIds($viewerId);
+        $participants = FederationPolicy::participantsGate();
 
         return $rows
             ->filter(fn ($row) => $row->conversation !== null)
@@ -60,6 +62,7 @@ class DirectMessagePayloadService
                     $viewerId
                 );
             })
+            ->filter(fn (array $conversation) => $participants($conversation['participants']))
             ->values()
             ->all();
     }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Profile;
+use App\Services\Federation\FederationPolicy;
 
 class StarterKitConsentService
 {
@@ -127,7 +128,7 @@ class StarterKitConsentService
         if ($target->domain !== null) {
             $domain = strtolower($target->domain);
 
-            if (in_array($domain, array_map('strtolower', InstanceService::getBannedDomains() ?? []), true)
+            if (! FederationPolicy::allows($domain)
                 || CollectionService::blocksDomain((int) $curator->id, $domain)) {
                 return self::DENIED;
             }

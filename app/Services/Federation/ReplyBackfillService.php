@@ -4,7 +4,6 @@ namespace App\Services\Federation;
 
 use App\Jobs\StatusPipeline\ReplyBackfillPipeline;
 use App\Models\Status;
-use App\Services\InstanceService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -72,7 +71,7 @@ class ReplyBackfillService
             && $host !== null
             && $root->reblog_of_id === null
             && in_array($root->scope, ThreadCollectionService::SCOPES, true)
-            && ! in_array($host, InstanceService::getBannedDomains(), true)
+            && FederationPolicy::allows($host)
             && $root->created_at !== null
             && $root->created_at->lte(now()->subSeconds(max(0, (int) config('federation.activitypub.backfill.initial_wait'))));
     }

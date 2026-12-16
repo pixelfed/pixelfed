@@ -329,6 +329,7 @@ export interface SearchResults {
   groups?: Group[]
   starter_kits?: StarterKitLinkResult[]
   open?: SearchOpen | null
+  not_allowed?: string | null
 }
 
 export interface InstanceRule {

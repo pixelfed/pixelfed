@@ -41,6 +41,7 @@ import type {
   AdminStory,
   AdminUserDetail,
   AdminUserNote,
+  AllowServersResult,
   Appeal,
   AppealStatus,
   AppealsPage,
@@ -95,6 +96,7 @@ import type {
   IpDataPage,
   IpDataset,
   IpLookup,
+  IslandState,
   LandingCreatorRow,
   MemberCapability,
   MemberRole,
@@ -653,6 +655,18 @@ export function retryServer(domain: string): Promise<ServerDetail> {
 
 export function refreshServer(domain: string): Promise<ServerDetail> {
   return postJson<ServerDetail>(`${BASE}/servers/${encodeURIComponent(domain)}/refresh`)
+}
+
+export function fetchIsland(): Promise<IslandState> {
+  return getJson<IslandState>(`${BASE}/servers/island`)
+}
+
+export function setIsland(enabled: boolean, seed: boolean): Promise<IslandState> {
+  return postJson<IslandState>(`${BASE}/servers/island`, { enabled, seed })
+}
+
+export function allowServers(domains: string, subdomains: boolean): Promise<AllowServersResult> {
+  return postJson<AllowServersResult>(`${BASE}/servers/allow`, { domains, subdomains })
 }
 
 export function retryPausedServers(): Promise<{ retried: number }> {

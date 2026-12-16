@@ -8,6 +8,7 @@ use App\Models\Group;
 use App\Models\LinkPreview;
 use App\Models\LinkPreviewUsage;
 use App\Models\User;
+use App\Services\Federation\FederationPolicy;
 use App\Services\Groups\GroupApiService;
 use App\Services\LinkPreviews\LinkPreviewService;
 use App\Util\ActivityPub\Helpers;
@@ -173,7 +174,7 @@ class DirectMessageLinkService
             return false;
         }
 
-        return in_array($host, InstanceService::getBannedDomains(), true)
+        return ! FederationPolicy::allows($host)
             || in_array($host, (array) UserFilterService::domainBlocks($pid), true);
     }
 

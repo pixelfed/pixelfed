@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import {
+  allowServers,
   createModeratedProfile,
   createTestimonial,
   deleteTestimonial,
@@ -18,6 +19,7 @@ import {
   uploadDirectoryBanner,
   deleteModeratedProfile,
   fetchModeratedProfiles,
+  fetchIsland,
   fetchServer,
   fetchServers,
   importBlocklist,
@@ -26,6 +28,7 @@ import {
   restrictServer,
   retryPausedServers,
   retryServer,
+  setIsland,
   updateModeratedProfile,
   updateServer,
 } from '@/api/admin'
@@ -82,6 +85,8 @@ function patchServer(server: ServerDetail, queryClient: ReturnType<typeof useQue
                   blocked: server.blocked,
                   unlisted: server.unlisted,
                   sensitive: server.sensitive,
+                  allowed: server.allowed,
+                  allow_subdomains: server.allow_subdomains,
                   state: server.state,
                   delivery: server.delivery,
                 }
@@ -137,6 +142,38 @@ export function useRetryPaused() {
 
   return useMutation({
     mutationFn: retryPausedServers,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.adminServers() })
+    },
+  })
+}
+
+export function useIsland() {
+  return useQuery({
+    queryKey: keys.adminIsland(),
+    queryFn: fetchIsland,
+    staleTime: 30_000,
+  })
+}
+
+export function useSetIsland() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ enabled, seed }: { enabled: boolean; seed: boolean }) => setIsland(enabled, seed),
+    onSuccess: (state) => {
+      queryClient.setQueryData(keys.adminIsland(), state)
+      void queryClient.invalidateQueries({ queryKey: keys.adminServers() })
+    },
+  })
+}
+
+export function useAllowServers() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ domains, subdomains }: { domains: string; subdomains: boolean }) =>
+      allowServers(domains, subdomains),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.adminServers() })
     },

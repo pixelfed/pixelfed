@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Follower;
 use App\Models\StarterKit;
 use App\Models\StarterKitItem;
+use App\Services\Federation\FederationPolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -74,7 +75,7 @@ class StarterKitBrowseService
     {
         $blocked = array_values(array_unique([
             ...RemoteStarterKitService::blockedDomains(),
-            ...array_map('strtolower', InstanceService::getBannedDomains() ?? []),
+            ...array_map('strtolower', FederationPolicy::bannedDomains()),
         ]));
 
         $query->whereNotNull('starter_kits.uri')

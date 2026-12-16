@@ -8,6 +8,7 @@ use App\Models\Status;
 use App\Models\StatusView;
 use App\Services\AccountService;
 use App\Services\ActivityPubSignedFetchService;
+use App\Services\Federation\SignedFetchPolicy;
 use App\Services\Federation\ThreadCollectionService;
 use App\Services\HashidService;
 use App\Services\PublicContentService;
@@ -240,7 +241,7 @@ class StatusController extends Controller
 
         $signer = ActivityPubSignedFetchService::verify($request);
 
-        abort_if((bool) config_cache('federation.activitypub.authorized_fetch') && ! $signer, 401);
+        abort_if(SignedFetchPolicy::serverWide() && ! $signer, 401);
 
         $retry = ThreadCollectionService::throttle($signer?->domain, $request->ip());
 

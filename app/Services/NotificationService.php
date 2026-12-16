@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DmMessage;
 use App\Models\Notification;
 use App\Models\Status;
+use App\Services\Federation\FederationPolicy;
 use App\Transformer\Api\NotificationTransformer;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
@@ -218,10 +219,12 @@ class NotificationService
 
     protected static function mastodonFilter(?array $types, bool $extended = false, bool $quotes = false): callable
     {
-        return function ($n) use ($types, $extended, $quotes) {
+        $federates = FederationPolicy::notificationGate();
+
+        return function ($n) use ($types, $extended, $quotes, $federates) {
             $n = self::toMastodon($n, $extended, $quotes);
 
-            if (! $n) {
+            if (! $n || ! $federates($n)) {
                 return null;
             }
 

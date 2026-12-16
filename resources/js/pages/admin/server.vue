@@ -44,12 +44,14 @@ const domain = computed(() => (typeof route.params.domain === 'string' ? route.p
 
 const server = useServer(domain)
 const save = useUpdateServer()
+const access = useUpdateServer()
 const retry = useRetryServer()
 const refresh = useRefreshServer()
 
 const form = ref<Record<Flag, boolean>>({ blocked: false, unlisted: false, sensitive: false })
 const notes = ref('')
 const saveError = ref('')
+const accessError = ref('')
 const notice = ref('')
 const confirmingBlock = ref(false)
 const blockingUnknown = ref(false)
@@ -178,6 +180,30 @@ function submit(confirmed = false) {
       },
       onError: (error) => {
         saveError.value = getErrorMessage(error, 'That change could not be saved.')
+      },
+    },
+  )
+}
+
+function setAccess(input: { allowed?: boolean; subdomains?: boolean }) {
+  const s = data.value
+  if (!s || access.isPending.value) {
+    return
+  }
+  accessError.value = ''
+  access.mutate(
+    { domain: s.domain, input },
+    {
+      onSuccess: (value) =>
+        showNotice(
+          !value.allowed
+            ? `${value.domain} is no longer allowed.`
+            : value.allow_subdomains
+              ? `${value.domain} and its subdomains are allowed.`
+              : `${value.domain} is allowed.`,
+        ),
+      onError: (error) => {
+        accessError.value = getErrorMessage(error, 'That change could not be saved.')
       },
     },
   )
@@ -392,6 +418,47 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             </form>
           </section>
 
+          <section
+            aria-labelledby="server-island"
+            class="flex flex-col rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+            data-island
+          >
+            <h2 id="server-island" class="mb-2 text-title">Island mode</h2>
+            <div class="flex items-center gap-3.5 border-t border-line py-3">
+              <span class="flex flex-1 flex-col">
+                <span class="font-semibold">Allow</span>
+                <span class="text-small text-mute">
+                  {{
+                    data.blocked
+                      ? 'Unblock this server to allow it.'
+                      : 'Island mode only federates with allowed servers.'
+                  }}
+                </span>
+              </span>
+              <AdminSwitch
+                :checked="data.allowed"
+                label="Allow"
+                :disabled="data.blocked || access.isPending.value"
+                @toggle="setAccess({ allowed: !data.allowed })"
+              />
+            </div>
+            <div class="flex items-center gap-3.5 border-t border-line py-3">
+              <span class="flex flex-1 flex-col">
+                <span class="font-semibold">Include subdomains</span>
+                <span class="text-small text-mute">
+                  Also allows servers under {{ data.domain }}, like social.{{ data.domain }}.
+                </span>
+              </span>
+              <AdminSwitch
+                :checked="data.allow_subdomains"
+                label="Include subdomains"
+                :disabled="!data.allowed || access.isPending.value"
+                @toggle="setAccess({ subdomains: !data.allow_subdomains })"
+              />
+            </div>
+            <p v-if="accessError" class="text-small text-like" role="alert">{{ accessError }}</p>
+          </section>
+
           <ModeratedProfilesPanel :domain="data.domain" compact />
         </div>
 
@@ -469,7 +536,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     <ConfirmModal
       v-if="confirmingBlock && data"
       :title="`Block ${data.domain}`"
-      :body="`Nothing is sent to or accepted from ${data.domain}, and its people and posts are hidden here. Follows between people here and there stop working. You can unblock it later.`"
+      :body="`Nothing is sent to or accepted from ${data.domain}, and its people and posts are hidden here. Follows between people here and there stop working.${data.allowed ? ' It also comes off the allowlist.' : ''} You can unblock it later.`"
       confirm-label="Block"
       pending-label="Blocking"
       tone="danger"

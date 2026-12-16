@@ -6,6 +6,7 @@ use App\Models\AccountInterstitial;
 use App\Models\Hashtag;
 use App\Models\Profile;
 use App\Models\RemoteVideo;
+use App\Services\Federation\FederationPolicy;
 use Illuminate\Support\Facades\Cache;
 
 class PublicContentService
@@ -63,9 +64,9 @@ class PublicContentService
             return false;
         }
 
-        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $host = FederationPolicy::host($url);
 
-        return $host !== '' && in_array($host, InstanceService::getBannedDomains(), true);
+        return $host !== '' && ! FederationPolicy::allows($host);
     }
 
     /**

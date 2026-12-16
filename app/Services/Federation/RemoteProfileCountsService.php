@@ -7,7 +7,6 @@ use App\Models\Follower;
 use App\Models\Profile;
 use App\Services\AccountService;
 use App\Services\FollowersSyncService;
-use App\Services\InstanceService;
 use App\Util\ActivityPub\Helpers;
 use Closure;
 use Illuminate\Support\Facades\Cache;
@@ -51,7 +50,7 @@ class RemoteProfileCountsService
             && $profile->status === null
             && $host !== null
             && ! Helpers::isLocalDomain($host)
-            && ! in_array($host, InstanceService::getBannedDomains(), true);
+            && FederationPolicy::allows($host);
     }
 
     public static function queue(Profile $profile): bool

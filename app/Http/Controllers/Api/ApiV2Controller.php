@@ -10,6 +10,7 @@ use App\Models\Media;
 use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\AccountService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\Media\CameraDetails;
@@ -378,7 +379,7 @@ class ApiV2Controller extends Controller
         // Domain check for federated content
         if ($status && isset($status['account'], $status['account']['acct']) && strpos($status['account']['acct'], '@') != -1) {
             $domain = parse_url($status['account']['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         // Get request parameters

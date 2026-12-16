@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Hashtag;
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\Federation\FederationPolicy;
 use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Services\RemoteVideos\RemoteVideoService;
 use App\Transformer\Api\AccountTransformer;
@@ -33,7 +34,25 @@ class SearchApiV2Service
     {
         self::$mastodonMode = $mastodonMode;
 
-        return (new self)->run($query);
+        return self::federated((new self)->run($query));
+    }
+
+    public static function federated(mixed $results): mixed
+    {
+        if (! is_array($results)) {
+            return $results;
+        }
+
+        $accounts = FederationPolicy::accountGate();
+        $statuses = FederationPolicy::statusGate();
+
+        foreach (['accounts' => $accounts, 'statuses' => $statuses] as $key => $gate) {
+            if (isset($results[$key]) && is_iterable($results[$key])) {
+                $results[$key] = collect($results[$key])->filter(fn ($item) => $gate($item))->values()->all();
+            }
+        }
+
+        return $results;
     }
 
     protected function run($query)
@@ -101,7 +120,7 @@ class SearchApiV2Service
         if (! str_starts_with($webfingerQuery, '@')) {
             $webfingerQuery = '@'.$webfingerQuery;
         }
-        $banned = InstanceService::getBannedDomains() ?? [];
+        $banned = FederationPolicy::bannedDomains();
         $domainBlocks = UserFilterService::domainBlocks($user->profile_id);
         if ($domainBlocks && count($domainBlocks)) {
             $banned = array_unique(
@@ -228,7 +247,7 @@ class SearchApiV2Service
         $limit = $this->query->input('limit') ?? 20;
         $offset = $this->query->input('offset') ?? 0;
 
-        $banned = InstanceService::getBannedDomains();
+        $banned = FederationPolicy::bannedDomains();
         $domainBlocks = UserFilterService::domainBlocks($user->profile_id);
         if ($domainBlocks && count($domainBlocks)) {
             $banned = array_unique(

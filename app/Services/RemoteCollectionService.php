@@ -14,6 +14,7 @@ use App\Models\RemoteCollectionActor;
 use App\Models\RemoteCollectionItem;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -489,7 +490,7 @@ class RemoteCollectionService
     public static function prune(int $days): int
     {
         $cutoff = now()->subDays(max(1, $days));
-        $banned = array_values(array_filter(InstanceService::getBannedDomains() ?? []));
+        $banned = array_values(array_filter(FederationPolicy::bannedDomains()));
         $count = 0;
 
         Collection::query()
@@ -539,7 +540,7 @@ class RemoteCollectionService
             return false;
         }
 
-        return ! in_array(strtolower($host), array_map('strtolower', InstanceService::getBannedDomains() ?? []), true);
+        return FederationPolicy::allows($host);
     }
 
     /**

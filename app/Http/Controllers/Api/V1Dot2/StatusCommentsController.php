@@ -7,8 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\ReplyApproval;
 use App\Models\Status;
 use App\Services\BookmarkService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\Federation\ReplyBackfillService;
-use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\PublicContentService;
 use App\Services\ReblogService;
@@ -16,6 +16,7 @@ use App\Services\ReplyApprovalService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
 use App\Support\CursorToken;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -110,7 +111,8 @@ class StatusCommentsController extends Controller
     {
         $filters = $pid ? array_map('intval', UserFilterService::filters($pid)) : [];
         $domains = $pid ? UserFilterService::domainBlocks($pid) : [];
-        $banned = InstanceService::getBannedDomains();
+        $banned = FederationPolicy::bannedDomains();
+        $federates = FederationPolicy::statusGate();
         $scopes = $pid ? ['public', 'unlisted', 'private'] : ['public', 'unlisted'];
         $data = [];
 
@@ -128,7 +130,7 @@ class StatusCommentsController extends Controller
             foreach ($rows as $index => $row) {
                 $boundary = $this->boundaryOf($sort, $row);
                 $waiting = in_array((int) $row->id, $pending, true);
-                $comment = $waiting && (int) $row->profile_id !== $pid ? null : $this->present($row, $parent, $pid, $domains, $banned);
+                $comment = $waiting && (int) $row->profile_id !== $pid ? null : $this->present($row, $parent, $pid, $domains, $banned, $federates);
 
                 if ($comment !== null && $waiting) {
                     $comment['approval'] = ReplyApproval::STATE_PENDING;
@@ -202,7 +204,7 @@ class StatusCommentsController extends Controller
      * @param  array<int, string>  $banned
      * @return array<string, mixed>|null
      */
-    private function present(object $row, array $parent, ?int $pid, array $domains, array $banned): ?array
+    private function present(object $row, array $parent, ?int $pid, array $domains, array $banned, Closure $federates): ?array
     {
         if ($pid === null) {
             return PublicContentService::status($row->id);
@@ -230,6 +232,10 @@ class StatusCommentsController extends Controller
         $host = parse_url((string) ($status['account']['url'] ?? ''), PHP_URL_HOST);
 
         if ($host && (in_array($host, $banned, true) || in_array($host, $domains, true))) {
+            return null;
+        }
+
+        if (! $federates($status)) {
             return null;
         }
 

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DiscoverCategory;
 use App\Models\DiscoverRemoval;
 use App\Models\Status;
+use App\Services\Federation\FederationPolicy;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -171,11 +172,7 @@ class DiscoverRankingService
                 ->whereColumn('discover_removals.target_id', 'statuses.profile_id'));
 
         if (self::includesRemote()) {
-            $banned = InstanceService::getBannedDomains() ?? [];
-
-            if ($banned) {
-                $query->where(fn ($q) => $q->whereNull('profiles.domain')->orWhereNotIn('profiles.domain', $banned));
-            }
+            FederationPolicy::scope($query, 'profiles.domain');
         } else {
             $query->whereNull('statuses.uri');
         }

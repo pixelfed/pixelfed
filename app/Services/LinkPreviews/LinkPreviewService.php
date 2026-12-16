@@ -9,8 +9,8 @@ use App\Models\LinkPreviewUsage;
 use App\Models\Profile;
 use App\Models\User;
 use App\Services\ActivityPubFetchService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\Groups\GroupSearchService;
-use App\Services\InstanceService;
 use App\Services\RemoteCollectionService;
 use App\Services\RemoteStarterKitService;
 use App\Services\SecureMediaFetchService;
@@ -168,7 +168,7 @@ class LinkPreviewService
 
         $host = (string) parse_url($normalized, PHP_URL_HOST);
 
-        if (! $local && in_array($host, InstanceService::getBannedDomains(), true)) {
+        if (! $local && FederationPolicy::banned($host)) {
             return null;
         }
 
@@ -446,7 +446,7 @@ class LinkPreviewService
 
     public function blockedFor(LinkPreview $preview, int $profileId): bool
     {
-        return in_array($preview->host, InstanceService::getBannedDomains(), true)
+        return FederationPolicy::banned($preview->host)
             || in_array($preview->host, (array) UserFilterService::domainBlocks($profileId), true);
     }
 

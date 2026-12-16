@@ -20,6 +20,8 @@ class InstanceService
 
     const CACHE_KEY_NSFW_DOMAINS = 'instances:auto_cw:domains';
 
+    const CACHE_KEY_ALLOWED_DOMAINS = 'instances:allowed:domains';
+
     const CACHE_KEY_STATS = 'pf:services:instances:stats';
 
     const CACHE_KEY_TOTAL_POSTS = 'pf:services:instances:self:total-posts';
@@ -67,6 +69,23 @@ class InstanceService
         });
     }
 
+    public static function getAllowedDomains(): array
+    {
+        return Cache::remember(self::CACHE_KEY_ALLOWED_DOMAINS, 1209600, function () {
+            return Instance::query()
+                ->where('allowlisted', true)
+                ->where('banned', false)
+                ->orderBy('domain')
+                ->get(['domain', 'allow_subdomains'])
+                ->map(fn (Instance $instance) => [
+                    'domain' => strtolower((string) $instance->domain),
+                    'subdomains' => (bool) $instance->allow_subdomains,
+                ])
+                ->values()
+                ->all();
+        });
+    }
+
     public static function software($domain)
     {
         $key = 'instances:software:'.strtolower($domain);
@@ -98,6 +117,7 @@ class InstanceService
         Cache::forget(self::CACHE_KEY_BANNED_DOMAINS);
         Cache::forget(self::CACHE_KEY_UNLISTED_DOMAINS);
         Cache::forget(self::CACHE_KEY_NSFW_DOMAINS);
+        Cache::forget(self::CACHE_KEY_ALLOWED_DOMAINS);
         Cache::forget(self::CACHE_KEY_STATS);
         Cache::forget(self::CACHE_KEY_API_PEERS_LIST);
 

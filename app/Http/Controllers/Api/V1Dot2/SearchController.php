@@ -7,6 +7,7 @@ use App\Models\Group;
 use App\Models\GroupPost;
 use App\Models\Profile;
 use App\Services\CollectionSearchService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupSearchService;
@@ -47,12 +48,20 @@ class SearchController extends Controller
 
         $res = array_fill_keys(self::TYPES, []);
         $res['open'] = null;
+        $res['not_allowed'] = null;
 
         if (UserRoleService::denies($user, 'can-view-discover')) {
             return $this->respond($res);
         }
 
         $query = trim((string) $request->input('q'));
+        $outside = FederationPolicy::island() ? FederationPolicy::lookupHost($query) : null;
+
+        if ($outside !== null && ! FederationPolicy::allows($outside)) {
+            $res['not_allowed'] = $outside;
+
+            return $this->respond($res);
+        }
         $type = $request->input('type');
         $pid = (int) $user->profile_id;
         $withCollections = $type === null || $type === 'collections';

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Instance;
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -95,7 +96,7 @@ class ActivityIntentService
             return ['error' => 'local'];
         }
 
-        if (in_array($domain, InstanceService::getBannedDomains(), true)) {
+        if (! FederationPolicy::allows($domain)) {
             return ['error' => 'not_found'];
         }
 

@@ -8,8 +8,8 @@ use App\Models\Status;
 use App\Models\UserFilter;
 use App\Services\AccountService;
 use App\Services\BookmarkService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FollowerService;
-use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\NetworkTimelineService;
 use App\Services\PublicTimelineService;
@@ -551,7 +551,7 @@ class PublicApiController extends Controller
         $res = AccountService::get($id);
         if ($res && isset($res['local'], $res['url']) && ! $res['local']) {
             $domain = parse_url($res['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         return response()->json($res);
@@ -575,7 +575,7 @@ class PublicApiController extends Controller
 
         if ($profile && isset($profile['local'], $profile['url']) && ! $profile['local']) {
             $domain = parse_url($profile['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $limit = $request->limit ?? 9;

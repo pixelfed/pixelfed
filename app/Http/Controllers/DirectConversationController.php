@@ -9,6 +9,7 @@ use App\Models\DmMessage;
 use App\Models\Profile;
 use App\Services\DirectMessagePayloadService;
 use App\Services\DirectMessageService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\PostLanguageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -87,6 +88,12 @@ class DirectConversationController extends Controller
 
         if ($recipients->isEmpty() || $recipients->count() !== $ids->count()) {
             throw new DirectMessageException('One or more recipients could not be found.', 404);
+        }
+
+        $outside = $recipients->first(fn (Profile $recipient) => $recipient->domain !== null && ! FederationPolicy::allows($recipient->domain));
+
+        if ($outside) {
+            throw new DirectMessageException($outside->domain.' isn\'t one of the servers we federate with.', 422);
         }
 
         $hash = DmConversation::participantsHash($recipients->pluck('id')->push($sender->id)->all());

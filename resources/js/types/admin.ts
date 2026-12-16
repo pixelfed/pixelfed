@@ -1393,7 +1393,7 @@ export interface StarterKitsPage {
   settings: StarterKitSettings
 }
 
-export type ServerFilter = 'all' | 'healthy' | 'paused' | 'limited' | 'blocked'
+export type ServerFilter = 'all' | 'healthy' | 'paused' | 'limited' | 'blocked' | 'allowed'
 
 export type ServerState = 'healthy' | 'failing' | 'retrying' | 'paused' | 'stopped' | 'limited' | 'blocked'
 
@@ -1417,6 +1417,8 @@ export interface AdminServer {
   blocked: boolean
   unlisted: boolean
   sensitive: boolean
+  allowed: boolean
+  allow_subdomains: boolean
   state: ServerState
   delivery: ServerDelivery
 }
@@ -1451,6 +1453,7 @@ export interface ServersPage {
     paused: number
     limited: number
     blocked: number
+    allowed: number
     software: { name: string; count: number }[]
     software_total: number
   }
@@ -1464,8 +1467,33 @@ export interface ServerRestrictions {
   sensitive: boolean
 }
 
-export interface ServerUpdate extends Partial<ServerRestrictions> {
+export interface ServerAccess {
+  allowed: boolean
+  subdomains: boolean
+}
+
+export interface ServerUpdate extends Partial<ServerRestrictions>, Partial<ServerAccess> {
   notes?: string | null
+}
+
+export interface IslandState {
+  enabled: boolean
+  federating: boolean
+  managed: boolean
+  allowed: number
+  followers: { accounts: number; servers: number }
+  following: { accounts: number; servers: number }
+  seed: { servers: number; sample: { domain: string; accounts: number }[] }
+  seeded?: number
+}
+
+export interface AllowServersResult {
+  allowed: string[]
+  updated: string[]
+  already: string[]
+  blocked: string[]
+  local: string[]
+  invalid: string[]
 }
 
 export interface BlocklistEntry extends ServerRestrictions {
@@ -1684,6 +1712,7 @@ export interface SettingsAppearance {
 export interface SettingsFederation {
   activitypub: boolean
   authorized_fetch: boolean
+  island?: boolean
   backfill_replies: boolean
   backfill_profiles: boolean
   migration: boolean

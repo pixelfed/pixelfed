@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
+import AllowServersModal from '@/components/admin/AllowServersModal.vue'
 import BlocklistImportModal from '@/components/admin/BlocklistImportModal.vue'
+import IslandPanel from '@/components/admin/IslandPanel.vue'
 import ModeratedProfilesPanel from '@/components/admin/ModeratedProfilesPanel.vue'
 import ServerBlockModal from '@/components/admin/ServerBlockModal.vue'
 import { exportServers } from '@/api/admin'
@@ -11,7 +13,7 @@ import { useAdminSession } from '@/composables/useAdmin'
 import { useRetryPaused, useServers } from '@/composables/useAdminFederation'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
-import type { BlocklistImportResult, ServerDetail, ServerFilter } from '@/types/admin'
+import type { AllowServersResult, BlocklistImportResult, ServerDetail, ServerFilter } from '@/types/admin'
 import { compactNumber, formatSpan, SERVER_STATE_DOTS, serverStateLabel, softwareLabel, toneFor } from '@/utils/admin'
 import { saveText } from '@/utils/download'
 import { primaryButton, secondaryButton, textButton } from '@/utils/form'
@@ -30,6 +32,7 @@ const FILTERS: { key: ServerFilter; label: string }[] = [
   { key: 'paused', label: 'Paused' },
   { key: 'limited', label: 'Limited' },
   { key: 'blocked', label: 'Blocked' },
+  { key: 'allowed', label: 'Allowed' },
 ]
 
 const SOFTWARE_TONES = ['bg-ink', 'bg-ink-soft', 'bg-mute', 'bg-faint', 'bg-line']
@@ -55,6 +58,7 @@ const retryPaused = useRetryPaused()
 const search = ref(q.value)
 const notice = ref('')
 const blocking = ref(false)
+const allowing = ref(false)
 const importing = ref(false)
 const exporting = ref(false)
 const now = ref(Date.now())
@@ -168,6 +172,18 @@ function blocked(server: ServerDetail) {
   showNotice(server.blocked ? `${server.domain} is blocked.` : `${server.domain} is limited.`)
 }
 
+function allowed(result: AllowServersResult) {
+  allowing.value = false
+  const changed = result.allowed.length + result.updated.length
+  showNotice(
+    changed
+      ? `${pluralize(changed, 'server', 'servers')} allowed.`
+      : result.already.length
+        ? 'Those servers were already allowed.'
+        : 'Nothing was allowed.',
+  )
+}
+
 function imported(result: BlocklistImportResult) {
   importing.value = false
   const changed = result.created + result.updated
@@ -201,6 +217,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="flex flex-wrap gap-2.5">
         <button type="button" :class="secondaryButton" @click="importing = true">Import blocklist</button>
+        <button type="button" :class="secondaryButton" @click="allowing = true">Allow servers</button>
         <button type="button" :class="primaryButton" @click="blocking = true">Block a server</button>
       </div>
     </div>
@@ -218,6 +235,8 @@ onBeforeUnmount(() => {
     <ModeratedProfilesPanel v-if="tab === 'profiles'" />
 
     <template v-else>
+      <IslandPanel @notice="showNotice" @show-allowed="setQuery({ filter: 'allowed', q: null, page: null })" />
+
       <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!stats">
         <template v-if="stats">
           <section aria-label="Known servers" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
@@ -390,6 +409,13 @@ onBeforeUnmount(() => {
                     >
                       {{ server.domain }}
                     </RouterLink>
+                    <span
+                      v-if="server.allowed"
+                      class="shrink-0 rounded-full bg-tile px-2.5 py-0.5 text-caption font-semibold text-ink-soft"
+                      data-allowed-pill
+                    >
+                      {{ server.allow_subdomains ? 'Allowed with subdomains' : 'Allowed' }}
+                    </span>
                   </span>
                 </td>
                 <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
@@ -426,11 +452,22 @@ onBeforeUnmount(() => {
             <span class="font-display text-title">No servers</span>
             <span class="text-body text-mute">
               {{
-                q || filter !== 'all'
-                  ? 'Nothing matches this search or filter.'
-                  : 'Servers show up here once people here follow someone elsewhere.'
+                filter === 'allowed' && !q
+                  ? 'No servers are allowed yet. Island mode only federates with allowed servers.'
+                  : q || filter !== 'all'
+                    ? 'Nothing matches this search or filter.'
+                    : 'Servers show up here once people here follow someone elsewhere.'
               }}
             </span>
+            <button
+              v-if="filter === 'allowed'"
+              type="button"
+              :class="textButton"
+              class="self-center"
+              @click="allowing = true"
+            >
+              {{ q ? `Allow ${q}` : 'Allow servers' }}
+            </button>
             <button
               v-if="q && !rows.length && filter === 'all'"
               type="button"
@@ -466,6 +503,12 @@ onBeforeUnmount(() => {
     </template>
 
     <ServerBlockModal v-if="blocking" :domain="tab === 'servers' ? q : ''" @saved="blocked" @close="blocking = false" />
+    <AllowServersModal
+      v-if="allowing"
+      :domain="tab === 'servers' ? q : ''"
+      @allowed="allowed"
+      @close="allowing = false"
+    />
     <BlocklistImportModal v-if="importing" @imported="imported" @close="importing = false" />
   </div>
 </template>

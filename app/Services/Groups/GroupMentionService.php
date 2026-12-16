@@ -4,7 +4,7 @@ namespace App\Services\Groups;
 
 use App\Models\Group;
 use App\Models\Status;
-use App\Services\InstanceService;
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Facades\Cache;
 
@@ -101,7 +101,7 @@ class GroupMentionService
         }
 
         foreach (self::extract($text) as $mention) {
-            if ($mention['host'] && ! in_array($mention['host'], InstanceService::getBannedDomains(), true) && ! self::find($mention['name'], $mention['host'])) {
+            if ($mention['host'] && FederationPolicy::allows($mention['host']) && ! self::find($mention['name'], $mention['host'])) {
                 return true;
             }
         }
@@ -129,7 +129,7 @@ class GroupMentionService
 
         $group = Group::query()->whereNull('status')->find($id);
 
-        if (! $group || ($host && in_array($host, InstanceService::getBannedDomains(), true))) {
+        if (! $group || ($host && ! FederationPolicy::allows($host))) {
             return null;
         }
 
@@ -144,7 +144,7 @@ class GroupMentionService
             return $found;
         }
 
-        if (in_array($host, InstanceService::getBannedDomains(), true)) {
+        if (! FederationPolicy::allows($host)) {
             return null;
         }
 

@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\GroupsController as AdminGroupsV1Dot2C
 use App\Http\Controllers\Api\V1Dot2\Admin\HashtagsController as AdminHashtagsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\InvitesController as AdminInvitesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\IpDataController as AdminIpDataV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\IslandController as AdminIslandV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\LandingController as AdminLandingV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\MessagesController as AdminMessagesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\ModeratedProfilesController as AdminModeratedProfilesV1Dot2Controller;
@@ -729,6 +730,9 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('servers/import/preview', [AdminServersV1Dot2Controller::class, 'importPreview'])->middleware('throttle:20,1');
             Route::post('servers/import', [AdminServersV1Dot2Controller::class, 'import'])->middleware('throttle:10,1');
             Route::post('servers/retry-paused', [AdminServersV1Dot2Controller::class, 'retryPaused'])->middleware('throttle:10,1');
+            Route::post('servers/allow', [AdminServersV1Dot2Controller::class, 'allow'])->middleware('throttle:20,1');
+            Route::get('servers/island', [AdminIslandV1Dot2Controller::class, 'show']);
+            Route::post('servers/island', [AdminIslandV1Dot2Controller::class, 'update'])->middleware('throttle:10,1');
             Route::get('servers/profiles', [AdminModeratedProfilesV1Dot2Controller::class, 'index']);
             Route::post('servers/profiles', [AdminModeratedProfilesV1Dot2Controller::class, 'store'])->middleware('throttle:30,1');
             Route::get('servers/profiles/export', [AdminModeratedProfilesV1Dot2Controller::class, 'export']);

@@ -25,6 +25,7 @@ use App\Services\CameraService;
 use App\Services\CollectionService;
 use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\DomainService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\Federation\RemoteProfileCountsService;
 use App\Services\FetchCacheService;
 use App\Services\FollowersSyncService;
@@ -972,14 +973,7 @@ class Helpers
      */
     public static function isHostBanned(string $host): bool
     {
-        $host = strtolower(rtrim($host, '.'));
-
-        $bannedInstances = array_map(
-            fn ($domain): string => strtolower(rtrim($domain, '.')),
-            InstanceService::getBannedDomains()
-        );
-
-        return in_array($host, $bannedInstances, true);
+        return FederationPolicy::banned($host);
     }
 
     /**
@@ -1020,7 +1014,7 @@ class Helpers
             $url = $url[0] ?? null;
         }
 
-        if (! is_string($url)) {
+        if (! is_string($url) || ! FederationPolicy::allowsUrl($url)) {
             return;
         }
 
@@ -1982,7 +1976,7 @@ class Helpers
      */
     public static function getFilteredDomains(): array
     {
-        return collect(InstanceService::getBannedDomains())
+        return collect(FederationPolicy::bannedDomains())
             ->merge(InstanceService::getUnlistedDomains())
             ->unique()
             ->values()
@@ -2558,7 +2552,7 @@ class Helpers
             if (
                 ! ctype_alnum(str_replace(['_', '.', '-'], '', $handleUser))
                 || self::isLocalDomain($handleDomain)
-                || self::isHostBanned($handleDomain)
+                || ! FederationPolicy::allows($handleDomain)
             ) {
                 return $fallback;
             }

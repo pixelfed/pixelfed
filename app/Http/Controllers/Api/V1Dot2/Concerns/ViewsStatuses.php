@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\V1Dot2\Concerns;
 
 use App\Models\User;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FollowerService;
-use App\Services\InstanceService;
 use App\Services\PublicContentService;
 use App\Services\StatusService;
 use Illuminate\Http\Request;
@@ -45,7 +45,7 @@ trait ViewsStatuses
 
         $host = parse_url((string) ($status['account']['url'] ?? ''), PHP_URL_HOST);
 
-        if ($host && in_array($host, InstanceService::getBannedDomains(), true)) {
+        if ($host && ! FederationPolicy::allows($host)) {
             return null;
         }
 

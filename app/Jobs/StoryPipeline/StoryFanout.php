@@ -5,9 +5,9 @@ namespace App\Jobs\StoryPipeline;
 use App\Models\Profile;
 use App\Models\Story;
 use App\Services\ActivityPubFanoutService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FollowerService;
 use App\Services\FractalService;
-use App\Services\InstanceService;
 use App\Services\StoryService;
 use App\Transformer\ActivityPub\Verb\CreateStory;
 use Illuminate\Bus\Queueable;
@@ -59,7 +59,7 @@ class StoryFanout implements ShouldQueue
         $post = is_array($story->story) && is_array($story->story['post'] ?? null) ? $story->story['post'] : null;
         $author = $post && isset($post['profile_id']) ? Profile::query()->find($post['profile_id']) : null;
 
-        if ($author && $author->domain !== null && ($author->sharedInbox ?: $author->inbox_url) && ! in_array($author->domain, InstanceService::getBannedDomains(), true)) {
+        if ($author && $author->domain !== null && ($author->sharedInbox ?: $author->inbox_url) && FederationPolicy::allows($author->domain)) {
             $audience = array_values(array_unique([...(array) $audience, $author->sharedInbox ?: $author->inbox_url]));
         }
 

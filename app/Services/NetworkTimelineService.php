@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Status;
 use App\Services\Concerns\SortedSetTimeline;
+use App\Services\Federation\FederationPolicy;
 use Illuminate\Support\Facades\Redis;
 
 class NetworkTimelineService
@@ -103,7 +104,7 @@ class NetworkTimelineService
         if (self::count() == 0 || $force == true) {
             $hideNsfw = config('instance.hide_nsfw_on_public_feeds');
             Redis::del(self::CACHE_KEY);
-            $filteredDomains = collect(InstanceService::getBannedDomains())
+            $filteredDomains = collect(FederationPolicy::bannedDomains())
                 ->merge(InstanceService::getUnlistedDomains())
                 ->unique()
                 ->values()
@@ -120,10 +121,11 @@ class NetworkTimelineService
                 ->orderByDesc('id')
                 ->limit($limit)
                 ->pluck('uri', 'id');
-            $ids = $ids->filter(function ($k, $v) use ($filteredDomains) {
+            $federates = FederationPolicy::urlGate();
+            $ids = $ids->filter(function ($k, $v) use ($filteredDomains, $federates) {
                 $domain = parse_url($k, PHP_URL_HOST);
 
-                return ! in_array($domain, $filteredDomains);
+                return ! in_array($domain, $filteredDomains) && $federates($k);
             })->map(function ($k, $v) {
                 return $v;
             })->flatten();

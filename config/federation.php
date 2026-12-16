@@ -38,6 +38,8 @@ return [
 
         'authorized_fetch' => env('AUTHORIZED_FETCH', false),
 
+        'island' => env('AP_ISLAND_MODE', false),
+
         'http_signatures' => [
             'format' => env('AP_HTTP_SIGNATURE_FORMAT', 'cavage'),
             'algorithm' => env('AP_HTTP_SIGNATURE_ALGORITHM', 'rsa-v1_5-sha256'),

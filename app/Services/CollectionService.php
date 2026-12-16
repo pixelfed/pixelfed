@@ -9,6 +9,7 @@ use App\Models\CollectionItemRemoval;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Federation\FederationPolicy;
 use App\Services\Media\FocalPoint;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -570,7 +571,7 @@ class CollectionService
             return false;
         }
 
-        if ($collection->uri !== null && in_array(self::accountDomain($owner), array_map('strtolower', InstanceService::getBannedDomains() ?? []), true)) {
+        if ($collection->uri !== null && ! FederationPolicy::allows(self::accountDomain($owner))) {
             return false;
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
 use App\Util\ActivityPub\Signatures\SignatureFormat;
@@ -70,7 +71,7 @@ class ActivityPubFetchService
 
         $url = Helpers::validateUrl($url);
 
-        if (! $url) {
+        if (! $url || ! FederationPolicy::allowsUrl($url)) {
             self::failed(false);
 
             return false;
@@ -110,7 +111,7 @@ class ActivityPubFetchService
         $url = Helpers::validateUrl($url);
         $host = $url ? parse_url($url, PHP_URL_HOST) : null;
 
-        if (! $url || ! $host) {
+        if (! $url || ! $host || ! FederationPolicy::allows($host)) {
             return null;
         }
 
@@ -150,7 +151,7 @@ class ActivityPubFetchService
         for ($redirects = 0; $redirects <= self::MAX_REDIRECTS; $redirects++) {
             $currentUrl = Helpers::validateUrl($currentUrl);
 
-            if (! $currentUrl) {
+            if (! $currentUrl || ! FederationPolicy::allowsUrl($currentUrl)) {
                 return self::failed(false);
             }
 

@@ -1005,12 +1005,22 @@ onBeforeUnmount(() => {
             v-model:enabled="form.federation.translation"
             v-model:source="form.federation.translation_source"
           />
+          <p class="flex flex-col gap-0.5 border-t border-line pt-3 text-small" data-island-note>
+            <span class="font-semibold">Island mode is {{ data?.federation.island ? 'on' : 'off' }}</span>
+            <span class="text-mute">
+              {{
+                data?.federation.island
+                  ? 'Only allowed servers can federate with this server, and every server has to sign its requests.'
+                  : 'Turn it on from the Servers page to only federate with servers you allow.'
+              }}
+            </span>
+          </p>
           <div class="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3">
             <RouterLink v-if="can('delivery')" :to="{ name: 'adminDelivery' }" :class="textButton">
               Delivery settings
             </RouterLink>
             <RouterLink v-if="can('servers')" :to="{ name: 'adminServers' }" :class="textButton">
-              Blocked servers
+              Servers and Island mode
             </RouterLink>
             <RouterLink v-if="can('emoji')" :to="{ name: 'adminEmoji' }" :class="textButton">
               Custom emoji from other servers

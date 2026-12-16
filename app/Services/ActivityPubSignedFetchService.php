@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\ProfilePipeline\SigningActorDiscoveryPipeline;
 use App\Models\Profile;
+use App\Services\Federation\FederationPolicy;
 use App\Services\Federation\FetchQuota;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
@@ -111,7 +112,7 @@ class ActivityPubSignedFetchService
         if (
             $keyHost === ''
             || Helpers::isLocalDomain($keyHost)
-            || in_array($keyHost, InstanceService::getBannedDomains())
+            || ! FederationPolicy::allows($keyHost)
         ) {
             return null;
         }

@@ -44,7 +44,7 @@ class SignedFetchPolicy
 
     public static function serverWide(): bool
     {
-        return self::federating() && (bool) config_cache('federation.activitypub.authorized_fetch');
+        return self::federating() && ((bool) config_cache('federation.activitypub.authorized_fetch') || FederationPolicy::island());
     }
 
     public static function accountRequires(int|string|null $profileId): bool

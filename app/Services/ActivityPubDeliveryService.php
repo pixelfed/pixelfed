@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\InvalidDeliveryDestinationException;
 use App\Models\Group;
 use App\Models\Profile;
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
 use App\Util\ActivityPub\Signatures\DeliverySigner;
@@ -106,7 +107,7 @@ class ActivityPubDeliveryService
 
         $domain = DeliveryHostService::domain($this->to);
 
-        $destination = self::validateDestination($this->to);
+        $destination = self::validateDestination($this->to, self::isDelete($this->payload));
 
         $url = $destination['url'];
 
@@ -371,6 +372,8 @@ class ActivityPubDeliveryService
 
         $gate = [];
 
+        $deleting = self::isDelete($activity);
+
         foreach ($audience as $index => $destination) {
             $domain = null;
 
@@ -394,7 +397,7 @@ class ActivityPubDeliveryService
                     }
                 }
 
-                $destinationResult = self::validateDestination($destination);
+                $destinationResult = self::validateDestination($destination, $deleting);
 
                 $url = $destinationResult['url'];
 
@@ -732,7 +735,7 @@ class ActivityPubDeliveryService
      *
      * @return array{url: ?string, reason: string}
      */
-    private static function validateDestination(string $url): array
+    private static function validateDestination(string $url, bool $deleting = false): array
     {
         $url = trim($url);
 
@@ -753,7 +756,20 @@ class ActivityPubDeliveryService
             return ['url' => null, 'reason' => $result['reason']];
         }
 
+        if (! $deleting && ! FederationPolicy::allowsUrl($result['url'])) {
+            return ['url' => null, 'reason' => Helpers::URL_BANNED];
+        }
+
         return $result;
+    }
+
+    private static function isDelete(mixed $payload): bool
+    {
+        if (is_string($payload)) {
+            $payload = json_decode($payload, true);
+        }
+
+        return is_array($payload) && ($payload['type'] ?? null) === 'Delete';
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Models\Profile;
 use App\Services\ActorKeyService;
 use App\Services\BlockSyncService;
 use App\Services\DeliveryHostService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FollowersSyncService;
 use App\Services\InstanceService;
 use App\Util\ActivityPub\Helpers;
@@ -158,6 +159,7 @@ class InboxValidator implements ShouldQueue
         if (
             ! $keyDomain || ! $idDomain || ! $actorDomain
             || $keyDomain !== $idDomain || $keyDomain !== $actorDomain
+            || ! FederationPolicy::allows($keyDomain)
         ) {
             return false;
         }

@@ -105,6 +105,7 @@ const statuses = computed(() => results.data.value?.statuses ?? [])
 const collections = computed(() => results.data.value?.collections ?? [])
 const groups = computed(() => results.data.value?.groups ?? [])
 const kits = computed(() => results.data.value?.starter_kits ?? [])
+const notAllowed = computed(() => results.data.value?.not_allowed ?? null)
 const popularAccounts = computed(() =>
   (popular.data.value ?? []).filter((account) => account.id !== user.value?.id).slice(0, 5),
 )
@@ -242,6 +243,9 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
 
       <p v-if="checking" class="text-mute" role="status">
         {{ remoteHost ? `Checking ${remoteHost}.` : 'Searching.' }}
+      </p>
+      <p v-else-if="notAllowed" class="text-mute" role="status" data-search-not-allowed>
+        {{ notAllowed }} isn't one of the servers {{ appConfig.domain }} federates with.
       </p>
       <p
         v-else-if="results.isError.value || (empty && lookupDomain)"

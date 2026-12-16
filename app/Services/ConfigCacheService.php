@@ -120,6 +120,7 @@ class ConfigCacheService
                     'pixelfed.import.instagram.enabled',
                     'pixelfed.bouncer.enabled',
                     'federation.activitypub.authorized_fetch',
+                    'federation.activitypub.island',
                     'federation.activitypub.backfill.enabled',
                     'federation.activitypub.profile_backfill.enabled',
                     'translation.enabled',
