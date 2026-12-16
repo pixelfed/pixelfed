@@ -215,6 +215,20 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
         </template>
       </SettingsSection>
 
+      <SettingsSection v-if="settings.signed_fetch_available" title="Other servers">
+        <SwitchRow
+          :model-value="settings.signed_fetch_server || settings.require_signed_fetch"
+          label="Require signed requests"
+          :hint="
+            settings.signed_fetch_server
+              ? 'This server requires it for everyone. Other servers have to identify themselves to load your profile and posts.'
+              : 'Other servers have to identify themselves to load your profile and posts, and servers you block can\'t. A few older servers may not be able to show your posts.'
+          "
+          :disabled="settings.signed_fetch_server"
+          @update:model-value="(value) => privacy.save({ require_signed_fetch: value })"
+        />
+      </SettingsSection>
+
       <section aria-label="Interactions" class="flex flex-col gap-5">
         <h3 class="-mb-3 text-small font-semibold text-mute">Interactions</h3>
 

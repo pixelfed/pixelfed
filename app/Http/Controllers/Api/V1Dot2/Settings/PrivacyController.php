@@ -17,6 +17,7 @@ use App\Models\UserSetting;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\FeaturedCollectionService;
+use App\Services\Federation\SignedFetchPolicy;
 use App\Services\FollowerService;
 use App\Services\QuoteService;
 use App\Services\RemoteStarterKitService;
@@ -63,6 +64,7 @@ class PrivacyController extends BaseSettingsController
             'show_counts_to_self' => 'sometimes|boolean',
             StoryShareService::ALLOW => 'sometimes|boolean',
             'show_atom' => 'sometimes|boolean',
+            SignedFetchPolicy::ACCOUNT_KEY => 'sometimes|boolean',
             'can_feature' => ['sometimes', 'string', Rule::in(FeaturedCollectionService::POLICIES)],
             'can_quote' => ['sometimes', 'string', Rule::in(QuoteService::POLICIES)],
             'can_collect' => ['sometimes', 'string', Rule::in(CollectionService::POLICIES)],
@@ -133,6 +135,12 @@ class PrivacyController extends BaseSettingsController
             $settings->other = $other;
         }
 
+        if ($request->has(SignedFetchPolicy::ACCOUNT_KEY)) {
+            $other = is_array($settings->other) ? $settings->other : [];
+            $other[SignedFetchPolicy::ACCOUNT_KEY] = $request->boolean(SignedFetchPolicy::ACCOUNT_KEY);
+            $settings->other = $other;
+        }
+
         if ($request->filled('can_feature') && $request->input('can_feature') !== $settings->can_feature) {
             $settings->can_feature = $request->input('can_feature');
             FeatureAuthorization::whereProfileId($pid)->revoked()->delete();
@@ -155,6 +163,7 @@ class PrivacyController extends BaseSettingsController
         $settings->save();
         $profile->save();
         $this->forget($user);
+        SignedFetchPolicy::forgetAccount($pid);
 
         if ($federate) {
             FederateActorUpdate::dispatch($pid)->onQueue('low');
@@ -389,6 +398,9 @@ class PrivacyController extends BaseSettingsController
             StoryShareService::ALLOW => ($other[StoryShareService::ALLOW] ?? true) !== false,
             'show_atom' => (bool) $settings->show_atom,
             'atom_url' => $showAtom ? $profile->permalink('.atom') : null,
+            SignedFetchPolicy::ACCOUNT_KEY => (bool) ($other[SignedFetchPolicy::ACCOUNT_KEY] ?? false),
+            'signed_fetch_available' => SignedFetchPolicy::federating(),
+            'signed_fetch_server' => SignedFetchPolicy::serverWide(),
             'can_feature' => $settings->can_feature ?? FeaturedCollectionService::POLICY_EVERYONE,
             'can_quote' => $settings->can_quote ?? QuoteService::POLICY_EVERYONE,
             'can_collect' => $settings->can_collect ?? CollectionService::POLICY_EVERYONE,

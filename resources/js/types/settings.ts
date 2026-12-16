@@ -130,6 +130,9 @@ export interface PrivacySettings {
   show_counts_to_self: boolean
   show_atom: boolean
   atom_url: string | null
+  require_signed_fetch: boolean
+  signed_fetch_available: boolean
+  signed_fetch_server: boolean
   can_feature: InteractionPolicy
   can_quote: InteractionPolicy
   can_collect: InteractionPolicy
@@ -137,7 +140,9 @@ export interface PrivacySettings {
   private_modes: PrivateMode[]
 }
 
-export type PrivacyPatch = Partial<Omit<PrivacySettings, 'atom_url' | 'policies' | 'private_modes'>>
+export type PrivacyPatch = Partial<
+  Omit<PrivacySettings, 'atom_url' | 'policies' | 'private_modes' | 'signed_fetch_available' | 'signed_fetch_server'>
+>
 
 export interface FeaturedCollection {
   id: string

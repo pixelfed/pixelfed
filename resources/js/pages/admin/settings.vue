@@ -984,7 +984,7 @@ onBeforeUnmount(() => {
           <AdminSwitchRow
             v-model="form.federation.authorized_fetch"
             label="Only answer signed requests"
-            hint="Other servers must sign requests to read posts. Stops some scrapers, and a few older servers can't follow people here."
+            hint="Other servers must sign requests to read posts, collections and full profiles, so blocks apply to them too. A few older servers can't fetch from here. When off, people can still turn it on for their own account."
           />
           <AdminSwitchRow
             v-model="form.federation.backfill_replies"

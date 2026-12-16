@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\ProfilePipeline\SigningActorDiscoveryPipeline;
 use App\Models\Profile;
+use App\Services\Federation\FetchQuota;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
 use App\Util\ActivityPub\Signatures\Rfc9421;
@@ -26,6 +27,14 @@ class ActivityPubSignedFetchService
 
     const DISCOVERY_TTL = 600;
 
+    public const SIGNER_ATTRIBUTE = 'pf.activitypub.signer';
+
+    public const INLINE_HOURLY = 30;
+
+    public const INLINE_DAILY = 200;
+
+    private const INLINE_QUOTA_KEY = 'pf:services:ap-signed-fetch:inline:';
+
     /**
      * Without these in the signed set a signature could be replayed against
      * another path or host.
@@ -46,7 +55,24 @@ class ActivityPubSignedFetchService
      * request is unsigned, invalid, or signed by an actor we cannot verify
      * yet.
      */
-    public static function verify(Request $request): ?Profile
+    public static function verify(Request $request, bool $discoverInline = false): ?Profile
+    {
+        if ($request->attributes->has(self::SIGNER_ATTRIBUTE)) {
+            return $request->attributes->get(self::SIGNER_ATTRIBUTE);
+        }
+
+        $signer = self::resolve($request, $discoverInline);
+        $request->attributes->set(self::SIGNER_ATTRIBUTE, $signer);
+
+        return $signer;
+    }
+
+    public static function signed(Request $request): bool
+    {
+        return $request->headers->has('signature') || $request->headers->has('signature-input');
+    }
+
+    protected static function resolve(Request $request, bool $discoverInline): ?Profile
     {
         $headers = $request->headers->all();
         $signature = HttpSignature::inspect($headers);
@@ -91,6 +117,10 @@ class ActivityPubSignedFetchService
         }
 
         $signer = ActorKeyService::profileForKeyId($keyId, true);
+
+        if (! $signer && $discoverInline) {
+            $signer = self::discoverNow($keyId);
+        }
 
         if (! $signer) {
             self::discover($keyId);
@@ -138,6 +168,28 @@ class ActivityPubSignedFetchService
         SignatureNegotiator::observeInbound($keyId, $signature->format);
 
         return $signer;
+    }
+
+    protected static function discoverNow(string $keyId): ?Profile
+    {
+        $key = self::DISCOVERY_KEY.hash('sha256', $keyId);
+        $host = strtolower((string) parse_url($keyId, PHP_URL_HOST));
+
+        if (Cache::has($key) || FetchQuota::take(self::INLINE_QUOTA_KEY.$host, self::INLINE_HOURLY, self::INLINE_DAILY) !== null) {
+            return null;
+        }
+
+        if (! Cache::add($key, 1, self::DISCOVERY_TTL)) {
+            return null;
+        }
+
+        try {
+            (new SigningActorDiscoveryPipeline($keyId))->handle();
+        } catch (Throwable) {
+            return null;
+        }
+
+        return ActorKeyService::profileForKeyId($keyId, true);
     }
 
     protected static function discover(string $keyId): void

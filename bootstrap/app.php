@@ -3,6 +3,7 @@
 use App\Http\Middleware\AccountInterstitial;
 use App\Http\Middleware\Admin;
 use App\Http\Middleware\Api\Admin as ApiAdmin;
+use App\Http\Middleware\EnforceSignedFetch;
 use App\Http\Middleware\FrameGuard;
 use App\Http\Middleware\GrantFirstPartyToken;
 use App\Http\Middleware\Localization;
@@ -98,6 +99,7 @@ return Application::configure(basePath: dirname(__DIR__))
             CreateFreshApiToken::class,
             'restricted',
             SuspendedAccount::class,
+            EnforceSignedFetch::class,
         ]);
 
         $middleware->group('oauth-web', [
