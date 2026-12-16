@@ -46,6 +46,7 @@ use App\Http\Controllers\UserEmailForgotController;
 use App\Http\Controllers\WebUiController;
 use App\Http\Middleware\OauthHeldClient;
 use App\Services\ActivityIntentService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Passport\Http\Controllers\AuthorizationController;
 use Laravel\Passport\Http\Controllers\AuthorizedAccessTokenController;
@@ -55,7 +56,17 @@ use Laravel\Passport\Http\Controllers\TransientTokenController;
 use Spatie\Honeypot\ProtectAgainstSpam;
 
 Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->group(function () {
-    Route::get('/', [SiteController::class, 'home'])->name('timeline.personal');
+    Route::get('/', function (Request $request) {
+        if (
+            !$request->user()
+            && !$request->boolean('local')
+            && config('remote-auth.oidc.enabled')
+        ) {
+            return redirect('/auth/oidc/start');
+        }
+
+        return app(SiteController::class)->home($request);
+    })->name('timeline.personal');
     Route::redirect('/home', '/')->name('home');
     Route::get('manifest.json', [PwaController::class, 'manifest']);
     Route::get('offline', [PwaController::class, 'offline']);
