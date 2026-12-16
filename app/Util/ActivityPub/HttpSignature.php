@@ -74,7 +74,8 @@ class HttpSignature
         string $url,
         mixed $body = false,
         array $addlHeaders = [],
-        ?SignatureFormat $format = null
+        ?SignatureFormat $format = null,
+        ?SigningKey $key = null
     ): array {
         if (empty($profile->private_key)) {
             return [];
@@ -83,7 +84,7 @@ class HttpSignature
         $format ??= SignatureNegotiator::preferred($url);
 
         try {
-            $key = ActorKeyService::signingKey($profile, $format);
+            $key ??= ActorKeyService::signingKey($profile, $format);
 
             if ($key === null) {
                 return [];

@@ -4,7 +4,7 @@ namespace App\Jobs\StoryPipeline;
 
 use App\Models\Profile;
 use App\Models\Story;
-use App\Services\ActivityPubDeliveryService;
+use App\Services\ActivityPubFanoutService;
 use App\Services\FollowerService;
 use App\Services\FractalService;
 use App\Services\InstanceService;
@@ -69,6 +69,6 @@ class StoryFanout implements ShouldQueue
 
         $activity = FractalService::item($story, new CreateStory);
 
-        ActivityPubDeliveryService::pool($profile, $audience, $activity);
+        ActivityPubFanoutService::dispatch($profile, $activity, $audience);
     }
 }

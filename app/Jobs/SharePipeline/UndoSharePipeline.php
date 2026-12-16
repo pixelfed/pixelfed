@@ -5,7 +5,7 @@ namespace App\Jobs\SharePipeline;
 use App\Jobs\HomeFeedPipeline\FeedRemovePipeline;
 use App\Models\Notification;
 use App\Models\Status;
-use App\Services\ActivityPubDeliveryService;
+use App\Services\ActivityPubFanoutService;
 use App\Services\FractalService;
 use App\Services\ReblogService;
 use App\Services\StatusService;
@@ -89,7 +89,7 @@ class UndoSharePipeline implements ShouldQueue
             return 1;
         }
 
-        ActivityPubDeliveryService::pool($profile, $audience, $activity);
+        ActivityPubFanoutService::dispatch($profile, $activity, $audience);
 
         $status->delete();
 

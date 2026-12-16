@@ -4,7 +4,7 @@ namespace App\Jobs\SharePipeline;
 
 use App\Jobs\HomeFeedPipeline\FeedInsertPipeline;
 use App\Models\Status;
-use App\Services\ActivityPubDeliveryService;
+use App\Services\ActivityPubFanoutService;
 use App\Services\FractalService;
 use App\Services\NotificationService;
 use App\Services\ReblogService;
@@ -137,7 +137,7 @@ class SharePipeline implements ShouldQueue
 
         $activity = FractalService::item($status, new Announce);
 
-        ActivityPubDeliveryService::pool($profile, $audience, $activity);
+        ActivityPubFanoutService::dispatch($profile, $activity, $audience, false, (int) $status->id);
 
         return null;
     }

@@ -3,8 +3,10 @@
 namespace App\Jobs\StatusPipeline;
 
 use App\Models\Status;
-use App\Services\ActivityPubDeliveryService;
+use App\Services\ActivityPubFanoutService;
+use App\Services\Federation\StatusFederationGate;
 use App\Services\FractalService;
+use App\Services\Status\StatusAudienceService;
 use App\Transformer\ActivityPub\Verb\UpdateNote;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -63,7 +65,11 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
             return;
         }
 
-        $audience = $status->profile->getAudienceInbox();
+        if (StatusFederationGate::waiting($status->id)) {
+            return;
+        }
+
+        $audience = StatusAudienceService::inboxes($status, $profile);
 
         if (empty($audience) || ! in_array($status->scope, ['public', 'unlisted', 'private'])) {
             return;
@@ -80,6 +86,6 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
 
         $activity = FractalService::item($status, $activitypubObject);
 
-        ActivityPubDeliveryService::pool($profile, $audience, $activity);
+        ActivityPubFanoutService::dispatch($profile, $activity, $audience, $status->scope === 'private');
     }
 }

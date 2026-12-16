@@ -7,6 +7,7 @@ use App\Models\Group;
 use App\Models\Profile;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
+use App\Util\ActivityPub\Signatures\DeliverySigner;
 use App\Util\ActivityPub\Signatures\SignatureFormat;
 use App\Util\ActivityPub\Signatures\SignatureNegotiator;
 use Illuminate\Http\Client\ConnectionException;
@@ -333,6 +334,8 @@ class ActivityPubDeliveryService
 
         $blockSyncDigests = null;
 
+        $signer = new DeliverySigner($profile);
+
         if (BlockSyncService::disclosing()) {
             try {
                 $blockSyncDigests = BlockSyncService::outboundDigests();
@@ -433,14 +436,15 @@ class ActivityPubDeliveryService
                     }
                 }
 
-                $format = SignatureNegotiator::preferred($url);
+                $format = $signer->format($url);
 
                 $headers = self::signedHeaders(
                     $profile,
                     $url,
                     $payload,
                     $extraHeaders,
-                    $format
+                    $format,
+                    $signer
                 );
 
                 $deliveries[] = [
@@ -536,7 +540,8 @@ class ActivityPubDeliveryService
                 $responses,
                 $deliveriesByIndex,
                 $timeout,
-                $connectTimeout
+                $connectTimeout,
+                $signer
             );
 
             foreach ($responses as $index => $response) {
@@ -795,9 +800,10 @@ class ActivityPubDeliveryService
         string $url,
         string $payload,
         array $extraHeaders = [],
-        ?SignatureFormat $format = null
+        ?SignatureFormat $format = null,
+        ?DeliverySigner $signer = null
     ): array {
-        $format ??= SignatureNegotiator::preferred($url);
+        $format ??= $signer?->format($url) ?? SignatureNegotiator::preferred($url);
 
         $headers = HttpSignature::sign(
             $profile,
@@ -807,7 +813,8 @@ class ActivityPubDeliveryService
                 'Content-Type' => self::CONTENT_TYPE,
                 'User-Agent' => self::userAgent(),
             ] + $extraHeaders,
-            $format
+            $format,
+            $signer?->key($format)
         );
 
         if (empty($headers)) {
@@ -900,7 +907,8 @@ class ActivityPubDeliveryService
         array $responses,
         array $deliveriesByIndex,
         int $timeout,
-        int $connectTimeout
+        int $connectTimeout,
+        ?DeliverySigner $signer = null
     ): array {
         $retries = [];
 
@@ -923,7 +931,8 @@ class ActivityPubDeliveryService
                     $delivery['url'],
                     $payload,
                     $delivery['extra'],
-                    $fallback
+                    $fallback,
+                    $signer
                 );
             } catch (Throwable) {
                 continue;

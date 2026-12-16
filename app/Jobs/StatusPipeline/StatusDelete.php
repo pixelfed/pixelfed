@@ -28,6 +28,7 @@ use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
 use App\Services\Federation\OutboxService;
+use App\Services\Federation\StatusFederationGate;
 use App\Services\FractalService;
 use App\Services\NotificationService;
 use App\Services\QuotePostService;
@@ -137,7 +138,9 @@ class StatusDelete implements ShouldQueue
         try {
             $status->setRelation('profile', $profile);
 
-            $inboxes = StatusDeleteAudienceService::inboxes($status, $profile);
+            $inboxes = StatusFederationGate::cancel($status->id)
+                ? StatusFetcherService::inboxes($status->id)
+                : StatusDeleteAudienceService::inboxes($status, $profile);
 
             if ($inboxes === []) {
                 return null;

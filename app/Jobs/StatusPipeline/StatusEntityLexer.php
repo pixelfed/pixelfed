@@ -12,6 +12,7 @@ use App\Models\StatusHashtag;
 use App\Services\Account\AccountStatService;
 use App\Services\AdminShadowFilterService;
 use App\Services\Federation\OutboxService;
+use App\Services\Federation\StatusFederationGate;
 use App\Services\Groups\GroupMentionService;
 use App\Services\PublicTimelineService;
 use App\Services\QuotePostService;
@@ -238,7 +239,7 @@ class StatusEntityLexer implements ShouldQueue
         }
 
         if ((bool) config_cache('federation.activitypub.enabled') === true && config('app.env') == 'production') {
-            StatusActivityPubDeliver::dispatch($status);
+            StatusFederationGate::deliver($status);
         }
     }
 }

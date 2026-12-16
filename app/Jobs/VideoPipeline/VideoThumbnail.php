@@ -144,6 +144,9 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
             StatusService::del($media->status_id);
         }
 
+        $media->processed_at = now();
+        $media->save();
+
         MediaStoragePipeline::dispatch($media);
     }
 }

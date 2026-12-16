@@ -95,6 +95,10 @@ class OutboxService
         $items = [];
 
         foreach ($statuses as $status) {
+            if (StatusFederationGate::waiting($status->id)) {
+                continue;
+            }
+
             $status->setRelation('profile', $profile);
 
             try {
