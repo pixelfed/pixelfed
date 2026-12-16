@@ -5,6 +5,7 @@ namespace App\Services\Federation;
 use App\Models\Profile;
 use App\Models\UserSetting;
 use App\Services\AccountService;
+use App\Services\PublicContentService;
 use App\Services\UserFilterService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\Request;
@@ -44,7 +45,11 @@ class SignedFetchPolicy
 
     public static function serverWide(): bool
     {
-        return self::federating() && ((bool) config_cache('federation.activitypub.authorized_fetch') || FederationPolicy::island());
+        return self::federating() && (
+            (bool) config_cache('federation.activitypub.authorized_fetch')
+            || FederationPolicy::island()
+            || PublicContentService::restricted()
+        );
     }
 
     public static function accountRequires(int|string|null $profileId): bool

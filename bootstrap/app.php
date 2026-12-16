@@ -118,6 +118,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'throttle:api',
             'bindings',
             GrantFirstPartyToken::class,
+            'restricted',
             SuspendedAccount::class,
             TrackOauthAppUsage::class,
         ]);

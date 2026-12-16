@@ -13,6 +13,7 @@ use App\Services\Internal\BeagleService;
 use App\Services\LandingContentService;
 use App\Services\LandingLayoutService;
 use App\Services\Media\CameraDetails;
+use App\Services\PublicContentService;
 use App\Services\Translation\TranslationModelService;
 use App\Util\Site\Config;
 use Illuminate\Http\JsonResponse;
@@ -62,6 +63,7 @@ class SettingsController extends AdminApiController
             'general.contact_email' => 'sometimes|nullable|email:rfc|max:120',
             'general.admin' => ['sometimes', 'nullable', 'string', Rule::in(array_column($this->admins(), 'profile_id'))],
             'general.show_directory' => 'sometimes|boolean',
+            'general.restricted' => 'sometimes|boolean',
             'general.rules' => 'sometimes|array|max:'.self::MAX_RULES,
             'general.rules.*' => 'string|min:5|max:1000',
 
@@ -265,6 +267,7 @@ class SettingsController extends AdminApiController
             'contact_email' => ['instance.email', 'string'],
             'admin' => ['instance.admin.pid', 'string'],
             'show_directory' => ['instance.landing.show_directory', 'bool'],
+            'restricted' => ['instance.restricted.enabled', 'bool'],
         ]);
 
         if (array_key_exists('rules', $general)) {
@@ -579,6 +582,7 @@ class SettingsController extends AdminApiController
                 'contact_email' => (string) (config_cache('instance.email') ?: ''),
                 'admin' => filled(config_cache('instance.admin.pid')) ? (string) config_cache('instance.admin.pid') : null,
                 'show_directory' => (bool) config_cache('instance.landing.show_directory'),
+                'restricted' => PublicContentService::restricted(),
                 'rules' => is_array($rules) ? array_values(array_map('strval', $rules)) : [],
             ],
             'appearance' => [

@@ -121,6 +121,7 @@ class ConfigCacheService
                     'pixelfed.bouncer.enabled',
                     'federation.activitypub.authorized_fetch',
                     'federation.activitypub.island',
+                    'instance.restricted.enabled',
                     'federation.activitypub.backfill.enabled',
                     'federation.activitypub.profile_backfill.enabled',
                     'translation.enabled',

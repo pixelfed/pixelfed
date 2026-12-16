@@ -549,6 +549,11 @@ onBeforeUnmount(() => {
           </div>
           <div class="flex flex-col">
             <AdminSwitchRow
+              v-model="form.general.restricted"
+              label="Require an account to see anything"
+              hint="People who are signed out only get the sign in, sign up and legal pages, and other servers have to sign their requests. Photos and videos stay reachable by their direct links."
+            />
+            <AdminSwitchRow
               v-model="form.general.show_directory"
               label="Show the people directory"
               hint="On the landing page for people who are signed out"
@@ -576,7 +581,13 @@ onBeforeUnmount(() => {
         >
           <div class="flex flex-col gap-1">
             <h2 id="st-landing" class="text-title">Landing page</h2>
-            <p class="text-small text-mute">What people see at {{ options.domain }} before they sign in</p>
+            <p class="text-small text-mute">
+              {{
+                form.general.restricted
+                  ? `Not shown while an account is required. People who are signed out go to the sign in page.`
+                  : `What people see at ${options.domain} before they sign in`
+              }}
+            </p>
           </div>
           <SettingsLanding
             v-model="form.landing"

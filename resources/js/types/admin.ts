@@ -1660,6 +1660,7 @@ export interface SettingsGeneral {
   contact_email: string
   admin: string | null
   show_directory: boolean
+  restricted: boolean
   rules: string[]
 }
 

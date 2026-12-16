@@ -15,7 +15,7 @@ class PublicContentService
 
     public static function restricted(): bool
     {
-        return (bool) config('instance.restricted.enabled');
+        return (bool) config_cache('instance.restricted.enabled');
     }
 
     public static function tagsArePublic(): bool

@@ -6,6 +6,7 @@ use App\Models\InstanceActor;
 use App\Services\Federation\FederationPolicy;
 use App\Services\Federation\SignedFetchPolicy;
 use App\Services\Internal\SoftwareUpdateService;
+use App\Services\PublicContentService;
 use App\Services\WebUiBuildService;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
@@ -374,6 +375,7 @@ class DiagnosticsService
             self::check('activitypub', 'ActivityPub', $activitypub ? 'On' : 'Off', 'info'),
             self::check('signed', 'Signed requests', SignedFetchPolicy::serverWide() ? 'Required' : 'Optional', 'info'),
             self::check('island', 'Island mode', FederationPolicy::island() ? 'On' : 'Off', 'info'),
+            self::check('restricted', 'Account required', PublicContentService::restricted() ? 'On' : 'Off', 'info'),
             $network['actor'],
             self::check('oauth', 'App sign in keys', $keys ? 'Present' : 'Missing', $keys ? 'ok' : 'bad', $keys ? null : 'Run php artisan passport:keys so apps can sign in.'),
         ];
@@ -552,6 +554,7 @@ class DiagnosticsService
             ['Federation', 'ACTIVITY_PUB', $flag(config_cache('federation.activitypub.enabled'))],
             ['Federation', 'AUTHORIZED_FETCH', $flag(config_cache('federation.activitypub.authorized_fetch'))],
             ['Federation', 'AP_ISLAND_MODE', $flag(config_cache('federation.activitypub.island'))],
+            ['Federation', 'RESTRICTED_INSTANCE', $flag(config_cache('instance.restricted.enabled'))],
             ['Federation', 'AP_INBOX', $flag(config('federation.activitypub.inbox'))],
             ['Federation', 'AP_OUTBOX', $flag(config('federation.activitypub.outbox'))],
             ['Federation', 'AP_SHAREDINBOX', $flag(config('federation.activitypub.sharedInbox'))],
