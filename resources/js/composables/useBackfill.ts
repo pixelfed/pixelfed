@@ -9,6 +9,7 @@ export function useBackfill(
   initial: MaybeRefOrGetter<BackfillState | null | undefined>,
   fetchState: (key: string) => Promise<BackfillState | null>,
   onFound: () => Promise<void> | void,
+  onDone?: () => Promise<void> | void,
 ) {
   const state = ref<BackfillState | null>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -47,9 +48,12 @@ export function useBackfill(
       await onFound()
     }
 
-    if (token === run) {
-      state.value = next
+    if (token !== run) {
+      return
     }
+
+    state.value = next
+    await onDone?.()
   }
 
   watch(

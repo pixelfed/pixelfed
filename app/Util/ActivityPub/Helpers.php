@@ -25,6 +25,7 @@ use App\Services\CameraService;
 use App\Services\CollectionService;
 use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\DomainService;
+use App\Services\Federation\RemoteProfileCountsService;
 use App\Services\FetchCacheService;
 use App\Services\FollowersSyncService;
 use App\Services\InstanceService;
@@ -2526,6 +2527,7 @@ class Helpers
         RemoteCollectionService::linkActor($profile, $res);
         RemoteStarterKitService::linkActor($profile, $res);
         RemoteVideoChannelService::sync($profile, $res);
+        RemoteProfileCountsService::queue($profile);
 
         self::handleProfileAvatar($profile);
         ImportRemoteEmoji::dispatchFor($res, (int) $profile->id);
@@ -2685,6 +2687,7 @@ class Helpers
             'inbox_url' => $res['inbox'],
             'outbox_url' => $res['outbox'] ?? null,
             'followers_url' => FollowersSyncService::followersUrlFromActor($res),
+            'following_url' => RemoteProfileCountsService::followingUrlFromActor($res),
             'public_key' => $res['publicKey']['publicKeyPem'],
             'indexable' => isset($res['indexable']) ? (bool) $res['indexable'] : false,
             'moved_to_profile_id' => $movedToPid,

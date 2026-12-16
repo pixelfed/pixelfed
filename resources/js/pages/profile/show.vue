@@ -147,6 +147,11 @@ const backfill = useBackfill(
   () => profile.data.value?.posts_backfill ?? null,
   (acct) => fetchProfileBackfill(acct).then((res) => res.backfill),
   showFound,
+  () =>
+    profile.refetch().then(
+      () => undefined,
+      () => undefined,
+    ),
 )
 const backfillChecking = computed(() => tab.value === 'posts' && backfill.state.value?.state === 'checking')
 const backfillLine = computed(() => {
@@ -161,7 +166,7 @@ const backfillLine = computed(() => {
 })
 
 async function showFound() {
-  await Promise.all([statuses.refetch().catch(() => null), profile.refetch().catch(() => null)])
+  await statuses.refetch().catch(() => null)
   if (statuses.hasNextPage.value && !statuses.isFetchingNextPage.value) {
     statuses.fetchNextPage()
   }
