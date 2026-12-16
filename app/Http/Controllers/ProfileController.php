@@ -138,6 +138,7 @@ class ProfileController extends Controller
         $data = Cache::remember('pf:atom:user-feed:by-id:'.$profile['id'], 14400, function () use ($pid, $profile) {
             $items = Status::whereProfileId($pid)
                 ->whereScope('public')
+                ->where('local_only', false)
                 ->whereIn('type', ['photo', 'photo:album'])
                 ->orderByDesc('id')
                 ->take(10)

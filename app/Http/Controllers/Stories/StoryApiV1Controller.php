@@ -21,6 +21,7 @@ use App\Services\DirectMessageService;
 use App\Services\Federation\FederationPolicy;
 use App\Services\GroupStoryShareService;
 use App\Services\Klipy\KlipyMedia;
+use App\Services\LocalOnlyService;
 use App\Services\MediaPathService;
 use App\Services\StoryIndexService;
 use App\Services\StoryOverlayService;
@@ -621,6 +622,7 @@ class StoryApiV1Controller extends Controller
 
             if ($shared) {
                 StoryShareService::attach($story, $shared['status'], $shared['author'], $box);
+                $story->local_only = LocalOnlyService::inherited($shared['status']);
             }
 
             if ($sharedGroup) {

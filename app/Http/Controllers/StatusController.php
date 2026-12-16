@@ -11,6 +11,7 @@ use App\Services\ActivityPubSignedFetchService;
 use App\Services\Federation\SignedFetchPolicy;
 use App\Services\Federation\ThreadCollectionService;
 use App\Services\HashidService;
+use App\Services\LocalOnlyService;
 use App\Services\PublicContentService;
 use App\Services\Status\StatusFetcherService;
 use App\Services\StatusService;
@@ -74,6 +75,8 @@ class StatusController extends Controller
             ->whereIn('scope', ['public', 'unlisted', 'private'])
             ->findOrFail($id);
 
+        abort_if($status->local_only, 404);
+
         $this->guardStatusVisibility($request, $user, $status);
 
         abort_unless($status->in_reply_to_id ? $status->parent() : true, 404);
@@ -126,7 +129,8 @@ class StatusController extends Controller
             intval($status['account']['id']) !== intval($profile['id']) ||
             $status['sensitive'] ||
             $status['visibility'] !== 'public' ||
-            ! in_array($status['pf_type'], ['photo', 'photo:album', 'video'])
+            ! in_array($status['pf_type'], ['photo', 'photo:album', 'video']) ||
+            LocalOnlyService::status($status)
         ) {
             return $this->embedRemoved();
         }
@@ -153,7 +157,7 @@ class StatusController extends Controller
             ->whereIn('scope', ['public', 'unlisted', 'private'])
             ->findOrFail($id);
 
-        abort_if($status->uri, 404);
+        abort_if($status->uri || $status->local_only, 404);
 
         $this->guardStatusVisibility($request, $user, $status);
 

@@ -49,7 +49,7 @@ class StoryFanout implements ShouldQueue
         $story = $this->story;
         $profile = $story->profile;
 
-        if ($story->local == false || $story->remote_url) {
+        if ($story->local == false || $story->remote_url || $story->local_only) {
             return;
         }
 

@@ -192,7 +192,7 @@ class CollectionFederationService
 
     protected static function item(string $type, Collection $collection, Status $status): void
     {
-        if (! PostCollectionService::federates($collection)) {
+        if ($status->local_only || ! PostCollectionService::federates($collection)) {
             return;
         }
 

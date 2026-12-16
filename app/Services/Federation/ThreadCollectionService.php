@@ -81,7 +81,7 @@ class ThreadCollectionService
             $current = $parent;
         }
 
-        if ($current->in_reply_to_id || $current->uri || $current->reblog_of_id) {
+        if ($current->in_reply_to_id || $current->uri || $current->reblog_of_id || $current->local_only) {
             return null;
         }
 
@@ -98,6 +98,7 @@ class ThreadCollectionService
             ->where('in_reply_to_id', $status->id)
             ->whereNull('deleted_at')
             ->whereIn('scope', self::SCOPES)
+            ->where('local_only', false)
             ->when($minId !== null, fn ($query) => $query->where('id', '>', $minId))
             ->orderBy('id')
             ->limit(self::SCAN)
@@ -146,6 +147,7 @@ class ThreadCollectionService
                 ->whereIn('in_reply_to_id', $frontier)
                 ->whereNull('deleted_at')
                 ->whereIn('scope', self::SCOPES)
+                ->where('local_only', false)
                 ->orderBy('id')
                 ->limit(self::CONTEXT_LIMIT - count($rows))
                 ->get();

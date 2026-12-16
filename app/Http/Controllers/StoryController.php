@@ -284,7 +284,7 @@ class StoryController extends StoryComposeController
         $profile = Profile::whereUsername($username)->whereNull('domain')->firstOrFail();
         $story = Story::whereActive(true)->whereProfileId($profile->id)->findOrFail($id);
 
-        abort_if($story->bearcap_token == null, 404);
+        abort_if($story->bearcap_token == null || $story->local_only, 404);
         abort_if(now()->gt($story->expires_at), 404);
         $token = substr($request->header('Authorization'), 7);
         abort_if(hash_equals($story->bearcap_token, $token) === false, 404);

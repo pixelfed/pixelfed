@@ -65,6 +65,7 @@ use App\Services\HomeTimelineService;
 use App\Services\InstanceService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\LikeService;
+use App\Services\LocalOnlyService;
 use App\Services\MarkerService;
 use App\Services\Media\AltTextPolicy;
 use App\Services\Media\CameraDetails;
@@ -4260,6 +4261,7 @@ class ApiV1Controller extends Controller
             'comments_disabled' => 'sometimes|boolean',
             'quote_approval_policy' => 'sometimes|nullable|string|in:public,followers,nobody',
             'language' => PostLanguageService::INPUT_RULE,
+            'local_only' => 'sometimes|boolean',
             '_pe' => 'sometimes',
         ]);
 
@@ -4324,6 +4326,7 @@ class ApiV1Controller extends Controller
             'comments_disabled' => 'sometimes|boolean',
             'quote_approval_policy' => 'sometimes|nullable|string|in:public,followers,nobody',
             'language' => PostLanguageService::INPUT_RULE,
+            'local_only' => 'sometimes|boolean',
             '_pe' => 'sometimes',
         ]);
 
@@ -4401,9 +4404,13 @@ class ApiV1Controller extends Controller
         $parent = null;
 
         $quotePolicy = QuoteService::fromApiPolicy($request->input('quote_approval_policy'));
+        $localOnly = $request->boolean('local_only') || LocalOnlyService::inherited($quoted);
+
+        abort_if($localOnly && $quoted && ! $quoted->local, 422, 'Posts that stay on '.config('pixelfed.domain.app').' can only quote posts from here.');
 
         if ($in_reply_to_id) {
             $parent = Status::findOrFail($in_reply_to_id);
+            $localOnly = $localOnly || LocalOnlyService::inherited($parent);
 
             abort_unless(
                 StatusService::isVisibleTo(
@@ -4436,6 +4443,7 @@ class ApiV1Controller extends Controller
             $status->in_reply_to_profile_id = $parent->profile_id;
             $status->quote_policy = $quotePolicy;
             $status->language = $language;
+            $status->local_only = $localOnly;
             $status->save();
             StatusService::del($parent->id);
             Cache::forget('status:replies:all:'.$parent->id);
@@ -4466,6 +4474,7 @@ class ApiV1Controller extends Controller
                 $status->scope = 'draft';
                 $status->visibility = 'draft';
                 $status->language = $language;
+                $status->local_only = $localOnly;
                 if ($request->has('place_id')) {
                     $status->place_id = $request->input('place_id');
                     PlaceService::clearStatusesByPlaceId($request->input('place_id'));
@@ -4518,12 +4527,15 @@ class ApiV1Controller extends Controller
             $status->quote_policy = $quotePolicy;
             $status->comments_disabled = $request->boolean('comments_disabled');
             $status->language = $language;
+            $status->local_only = $localOnly;
             $status->save();
         }
 
         if (! $status) {
             abort(500, 'An error occured.');
         }
+
+        LocalOnlyService::remember($status);
 
         $quote = $quoted && ! $status->in_reply_to_id ? QuotePostService::createLocal($status, $quoted) : null;
 
@@ -4646,6 +4658,8 @@ class ApiV1Controller extends Controller
             'in_reply_to_profile_id' => $status->profile_id,
             'scope' => 'public',
             'visibility' => 'public',
+        ], [
+            'local_only' => LocalOnlyService::inherited($status),
         ]);
 
         // Only run the share pipeline for a newly-created share; a duplicate

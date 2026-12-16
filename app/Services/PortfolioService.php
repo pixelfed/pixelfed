@@ -633,7 +633,8 @@ class PortfolioService
             && empty($status['in_reply_to_id'])
             && ! empty($status['media_attachments'])
             && in_array($status['pf_type'] ?? null, CollectionService::COLLECTIBLE_TYPES, true)
-            && ! ($hideSensitive && ! empty($status['sensitive']));
+            && ! ($hideSensitive && ! empty($status['sensitive']))
+            && ! LocalOnlyService::status($status);
     }
 
     public static function toPost(array $status, array $settings): array
@@ -811,6 +812,7 @@ class PortfolioService
             ->whereNull('statuses.reblog_of_id')
             ->whereNull('statuses.in_reply_to_id')
             ->where('statuses.scope', 'public')
+            ->where('statuses.local_only', false)
             ->whereIn('statuses.type', CollectionService::COLLECTIBLE_TYPES)
             ->when($hideSensitive, fn (Builder $q) => $q->where('statuses.is_nsfw', false));
     }

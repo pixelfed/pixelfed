@@ -30,10 +30,11 @@ export interface StatusInput {
   quoted_status_id?: string
   quote_approval_policy?: Exclude<QuotePolicy, 'default'>
   language?: string
+  local_only?: boolean
 }
 
 export function createStatus(input: StatusInput): Promise<Status> {
-  return postJson<Status>(input.quoted_status_id ? '/api/v1.2/statuses?_pe=1' : '/api/v1/statuses?_pe=1', input)
+  return postJson<Status>('/api/v1.2/statuses?_pe=1', input)
 }
 
 /** Hashtags from one of your recent posts, for the composer to offer again. */

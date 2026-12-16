@@ -1648,6 +1648,10 @@ class Helpers
             return true;
         }
 
+        if ($parent->local_only && $profile->domain !== null) {
+            return true;
+        }
+
         return $profile->domain !== null &&
             AccountService::blocksDomain($parent->profile_id, $profile->domain) === true;
     }

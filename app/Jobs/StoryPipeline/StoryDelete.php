@@ -84,7 +84,7 @@ class StoryDelete implements ShouldQueue
 
         $audience = FollowerService::softwareAudience($profile->id, 'pixelfed');
 
-        if (! empty($audience)) {
+        if (! empty($audience) && ! $story->local_only) {
             ActivityPubFanoutService::dispatch($profile, $activity, $audience);
         }
 

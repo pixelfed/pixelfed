@@ -127,7 +127,7 @@ class StatusDelete implements ShouldQueue
 
     protected function buildDelivery(Status $status, Profile $profile): ?array
     {
-        if ((bool) config_cache('federation.activitypub.enabled') !== true) {
+        if ((bool) config_cache('federation.activitypub.enabled') !== true || $status->local_only) {
             return null;
         }
 

@@ -146,7 +146,7 @@ class PublicContentService
             return false;
         }
 
-        if (($status['pf_type'] ?? null) === 'archived' || self::bannedUrl($status['url'] ?? null)) {
+        if (($status['pf_type'] ?? null) === 'archived' || self::bannedUrl($status['url'] ?? null) || LocalOnlyService::status($status)) {
             return false;
         }
 

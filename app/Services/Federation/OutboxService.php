@@ -87,6 +87,7 @@ class OutboxService
             ->whereNull('in_reply_to_id')
             ->whereNull('reblog_of_id')
             ->where('scope', 'public')
+            ->where('local_only', false)
             ->whereIn('type', self::TYPES)
             ->orderByDesc('id')
             ->limit(self::LIMIT)

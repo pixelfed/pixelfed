@@ -601,6 +601,10 @@ class CollectionService
                 continue;
             }
 
+            if ($viewerId === null && LocalOnlyService::status($status)) {
+                continue;
+            }
+
             $visibility = $status['visibility'] ?? null;
             $authorId = (int) $status['account']['id'];
 

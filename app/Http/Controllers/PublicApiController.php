@@ -178,7 +178,7 @@ class PublicApiController extends Controller
         if ($pid) {
             $this->scopeRepliesForViewer($query, $status, (int) $pid);
         } else {
-            $query->whereIn('scope', ['public', 'unlisted']);
+            $query->whereIn('scope', ['public', 'unlisted'])->where('local_only', false);
         }
 
         $replies = $query->orderBy('id', 'desc')->paginate($limit);
@@ -227,6 +227,10 @@ class PublicApiController extends Controller
     protected function scopeCheck(Profile $profile, Status $status): void
     {
         if ($profile->is_private == true && ! request()->user()) {
+            abort(404);
+        }
+
+        if ($status->local_only && ! request()->user()) {
             abort(404);
         }
 
@@ -597,6 +601,7 @@ class PublicApiController extends Controller
             $pinnedStatuses = Status::whereProfileId($profile['id'])
                 ->whereNotNull('pinned_order')
                 ->whereIn('scope', $visibility)
+                ->when(! $user, fn ($query) => $query->where('local_only', false))
                 ->orderBy('pinned_order')
                 ->get();
 
@@ -616,6 +621,7 @@ class PublicApiController extends Controller
             ->when($request->min_id, fn ($query, $min_id) => $query->where('id', '>', $min_id))
             ->whereIn('type', $scope)
             ->whereIn('scope', $visibility)
+            ->when(! $user, fn ($query) => $query->where('local_only', false))
             ->orderByDesc('created_at')
             ->cursorPaginate($remainingLimit)
             ->withQueryString();

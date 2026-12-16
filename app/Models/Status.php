@@ -153,6 +153,7 @@ class Status extends Model
             'deleted_at' => 'datetime',
             'edited_at' => 'datetime',
             'quote_policy' => 'integer',
+            'local_only' => 'boolean',
         ];
     }
 

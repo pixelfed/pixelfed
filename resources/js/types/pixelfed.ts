@@ -86,6 +86,7 @@ export interface Status {
   sensitive?: boolean
   spoiler_text?: string
   visibility?: string
+  local_only?: boolean
   pf_type?: string
   media_attachments?: MediaAttachment[]
   account: Account

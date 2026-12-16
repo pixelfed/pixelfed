@@ -35,7 +35,7 @@ trait HandlesAnnouncements
             return;
         }
 
-        if (! $parent) {
+        if (! $parent || $parent->local_only) {
             return;
         }
 

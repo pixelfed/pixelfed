@@ -100,6 +100,7 @@ class Story extends Model
             'story' => 'json',
             'expires_at' => 'datetime',
             'view_count' => 'integer',
+            'local_only' => 'boolean',
         ];
     }
 

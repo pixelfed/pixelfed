@@ -10,6 +10,7 @@ import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import FormField from '@/components/FormField.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import SwitchTrack from '@/components/SwitchTrack.vue'
 import { useAltRequired } from '@/composables/useAltRequired'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCameraView } from '@/composables/useCameraView'
@@ -18,6 +19,7 @@ import { useCompose } from '@/composables/useCompose'
 import { usePlaces } from '@/composables/usePlaces'
 import { useDetectedLanguage, usePostingLanguage } from '@/composables/usePostLanguage'
 import { useSession } from '@/composables/useSession'
+import { appConfig } from '@/lib/config'
 import { prepareLanguageDetection } from '@/lib/detectLanguage'
 import { languageName, languageOptions } from '@/lib/languages'
 import type { Quote } from '@/types/pixelfed'
@@ -69,6 +71,20 @@ const autoDetected = computed(() => !draft.language && !!detected.value)
 const languageChoices = computed(() => languageOptions([language.value]))
 const languageLabel = computed(() => languageName(language.value))
 const detectedName = computed(() => languageName(detected.value))
+
+const domain = appConfig.domain
+const localForced = computed(() => !!draft.quote?.local_only)
+const localOnly = computed({
+  get: () => draft.localOnly || localForced.value,
+  set: (value: boolean) => {
+    draft.localOnly = value
+  },
+})
+const localHint = computed(() =>
+  localForced.value
+    ? `The post you're quoting stays on ${domain}, so this one does too.`
+    : "People on other servers can't see it, reply to it or share it.",
+)
 
 const placeLabel = computed(() =>
   draft.place ? [draft.place.name, draft.place.country].filter(Boolean).join(', ') : 'Add location',
@@ -296,6 +312,23 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
           </span>
         </span>
       </label>
+
+      <button
+        type="button"
+        role="switch"
+        :aria-checked="localOnly"
+        :disabled="localForced"
+        class="flex min-h-14 w-full items-center gap-3 py-2 text-left text-[15px] disabled:opacity-60"
+        data-compose-local-only
+        @click="localOnly = !localOnly"
+      >
+        <AppIcon name="home-outline" :size="22" class="shrink-0" />
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span>Only on {{ domain }}</span>
+          <span class="text-caption leading-[1.45] text-mute">{{ localHint }}</span>
+        </span>
+        <SwitchTrack :on="localOnly" />
+      </button>
 
       <label
         class="-mx-2.5 flex min-h-14 items-center gap-3 rounded-xl px-2.5 text-left text-[15px] transition-colors"

@@ -16,6 +16,7 @@ import { usePasteAnywhere } from '@/composables/usePasteAnywhere'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useToast } from '@/composables/useToast'
+import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { SharedPayload } from '@/lib/shareTarget'
 import { uploadableTypes } from '@/lib/videoTools'
@@ -68,7 +69,10 @@ const quoteBlocked = computed(() =>
     : '',
 )
 const accept = computed(() => uploadableTypes(limits.value.mimeTypes))
-const audience = computed(() => VISIBILITIES.find((option) => option.value === draft.visibility)?.label ?? '')
+const audience = computed(() => {
+  const label = VISIBILITIES.find((option) => option.value === draft.visibility)?.label ?? ''
+  return draft.localOnly || draft.quote?.local_only ? `${label} on ${appConfig.domain}` : label
+})
 const tooLong = computed(
   () => draft.caption.length > limits.value.captionLength || (draft.sensitive && draft.spoiler.length > SPOILER_LIMIT),
 )

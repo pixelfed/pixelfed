@@ -85,6 +85,7 @@ const draft = reactive({
   quote: null as Status | null,
   quotePolicy: 'default' as QuotePolicy,
   language: null as string | null,
+  localOnly: false,
 })
 const camera = createCameraEditor()
 
@@ -555,6 +556,7 @@ function reset() {
   draft.quote = null
   draft.quotePolicy = 'default'
   draft.language = null
+  draft.localOnly = false
   camera.clear()
 }
 
@@ -666,6 +668,7 @@ export function useCompose() {
       ...(draft.collectionIds.length > 0 ? { collection_ids: [...draft.collectionIds] } : {}),
       ...(draft.quote ? { quoted_status_id: draft.quote.id } : {}),
       ...(draft.quotePolicy !== 'default' ? { quote_approval_policy: draft.quotePolicy } : {}),
+      ...(draft.localOnly || draft.quote?.local_only ? { local_only: true } : {}),
       language,
     })
   }

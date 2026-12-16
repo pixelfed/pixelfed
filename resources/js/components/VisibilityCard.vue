@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { useRelationship } from '@/composables/useFollow'
 import { useSession } from '@/composables/useSession'
+import { appConfig } from '@/lib/config'
 import type { Status } from '@/types/pixelfed'
 import type { IconName } from '@/utils/ionicons'
 import { VISIBILITY, type LimitedVisibility } from '@/utils/visibility'
@@ -21,13 +22,23 @@ const props = withDefaults(
 const { user } = useSession()
 const acct = computed(() => props.status.account.acct)
 const own = computed(() => !!user.value && user.value.id === props.status.account.id)
+const followersOnly = computed(() => props.status.visibility === 'private')
 const relationship = useRelationship(
   () => props.status.account.id,
-  () => props.kind === 'private' && !!user.value && !own.value,
+  () => followersOnly.value && !!user.value && !own.value,
 )
 const meta = computed(() => VISIBILITY[props.kind])
+const domain = appConfig.domain
 
 const who = computed(() => {
+  if (props.kind === 'local') {
+    if (followersOnly.value) {
+      return own.value
+        ? `Only your followers on ${domain} can see this post.`
+        : `Only people on ${domain} who follow ${acct.value} can see this post.`
+    }
+    return `Only people signed in to ${domain} can see this post.`
+  }
   if (props.kind === 'private') {
     return own.value
       ? 'Only you and your followers can see this post.'
@@ -38,15 +49,23 @@ const who = computed(() => {
     : `Anyone can see this post on ${acct.value}'s profile or with the link.`
 })
 
-const rows = computed<{ icon: IconName; text: string }[]>(() => [
-  { icon: 'eye-off-outline', text: 'Not in public feeds, hashtags or Discover' },
-  ...(props.kind === 'unlisted'
-    ? [{ icon: 'people-outline' as const, text: 'Followers see it in their home feed' }]
-    : []),
-])
+const rows = computed<{ icon: IconName; text: string }[]>(() => {
+  if (props.kind === 'local') {
+    return [
+      { icon: 'server-outline', text: 'Never sent to other servers' },
+      { icon: 'chatbubble-outline', text: `Replies, quotes and shares stay on ${domain}` },
+    ]
+  }
+  return [
+    { icon: 'eye-off-outline', text: 'Not in public feeds, hashtags or Discover' },
+    ...(props.kind === 'unlisted'
+      ? [{ icon: 'people-outline' as const, text: 'Followers see it in their home feed' }]
+      : []),
+  ]
+})
 
 const footer = computed(() =>
-  props.kind === 'private' && !own.value && relationship.data.value?.following
+  followersOnly.value && !own.value && relationship.data.value?.following
     ? `You can see it because you follow ${acct.value}.`
     : '',
 )

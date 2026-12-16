@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\LocalOnlyService;
 use App\Services\QuotePostService;
 use App\Services\RemoteVideos\RemoteVideoService;
 use Closure;
@@ -65,11 +66,11 @@ class QuotesApi
         }
 
         if (self::isStatus($item)) {
-            return RemoteVideoService::decorate(QuotePostService::decorate($item, $viewer));
+            return LocalOnlyService::decorate(RemoteVideoService::decorate(QuotePostService::decorate($item, $viewer)));
         }
 
         if (isset($item['status']) && is_array($item['status']) && self::isStatus($item['status'])) {
-            $item['status'] = RemoteVideoService::decorate(QuotePostService::decorate($item['status'], $viewer));
+            $item['status'] = LocalOnlyService::decorate(RemoteVideoService::decorate(QuotePostService::decorate($item['status'], $viewer)));
         }
 
         return $item;

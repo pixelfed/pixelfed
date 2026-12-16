@@ -33,7 +33,7 @@ trait HandlesLikes
 
         $status = Helpers::statusFirstOrFetch($obj);
 
-        if (! $status || ! $profile) {
+        if (! $status || ! $profile || $status->local_only) {
             return;
         }
 

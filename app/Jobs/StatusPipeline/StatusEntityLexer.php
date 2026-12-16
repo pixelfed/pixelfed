@@ -238,7 +238,7 @@ class StatusEntityLexer implements ShouldQueue
             }
         }
 
-        if ((bool) config_cache('federation.activitypub.enabled') === true && config('app.env') == 'production') {
+        if ((bool) config_cache('federation.activitypub.enabled') === true && config('app.env') == 'production' && ! $status->local_only) {
             StatusFederationGate::deliver($status);
         }
     }
