@@ -64,6 +64,9 @@ class SettingsController extends AdminApiController
             'general.rules' => 'sometimes|array|max:'.self::MAX_RULES,
             'general.rules.*' => 'string|min:5|max:1000',
 
+            'appearance' => 'sometimes|array',
+            'appearance.static_header' => 'sometimes|boolean',
+            'appearance.static_header_locked' => 'sometimes|boolean',
             'landing' => 'sometimes|array',
             'landing.layout' => 'sometimes|string|in:'.implode(',', array_keys(LandingLayoutService::SECTIONS)),
             'landing.min_likes' => 'sometimes|integer|min:0|max:'.LandingContentService::MAX_MIN_LIKES,
@@ -152,6 +155,13 @@ class SettingsController extends AdminApiController
 
         if (isset($data['general'])) {
             $puts += $this->generalPuts($data['general']);
+        }
+
+        if (isset($data['appearance'])) {
+            $puts += $this->map($data['appearance'], [
+                'static_header' => ['instance.static_header.default', 'bool'],
+                'static_header_locked' => ['instance.static_header.locked', 'bool'],
+            ]);
         }
 
         if (isset($data['landing'])) {
@@ -569,6 +579,10 @@ class SettingsController extends AdminApiController
                 'admin' => filled(config_cache('instance.admin.pid')) ? (string) config_cache('instance.admin.pid') : null,
                 'show_directory' => (bool) config_cache('instance.landing.show_directory'),
                 'rules' => is_array($rules) ? array_values(array_map('strval', $rules)) : [],
+            ],
+            'appearance' => [
+                'static_header' => (bool) config_cache('instance.static_header.default'),
+                'static_header_locked' => (bool) config_cache('instance.static_header.locked'),
             ],
             'landing' => [
                 'layout' => LandingLayoutService::layout(),

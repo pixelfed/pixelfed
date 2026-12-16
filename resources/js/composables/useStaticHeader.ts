@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, readonly, ref, toValue, watchEffect, type MaybeRefOrGetter } from 'vue'
+import { appConfig } from '@/lib/config'
 
 type Visit = 'on' | 'off'
 
@@ -6,11 +7,12 @@ const STORAGE_KEY = 'pf:static-header'
 const VISIT_KEY = 'pf:static-header-visit'
 const PARAM = 'hs'
 
-function readSaved(): boolean {
+function readSaved(): boolean | null {
   try {
-    return localStorage.getItem(STORAGE_KEY) === '1'
+    const value = localStorage.getItem(STORAGE_KEY)
+    return value === '1' ? true : value === '0' ? false : null
   } catch {
-    return false
+    return null
   }
 }
 
@@ -23,26 +25,34 @@ function readVisit(): Visit | null {
   }
 }
 
-const saved = ref(readSaved())
-const visit = ref<Visit | null>(readVisit())
-const pinned = computed(() => (visit.value ? visit.value === 'on' : saved.value))
+const locked = appConfig.staticHeaderLocked
+const saved = ref<boolean | null>(readSaved())
+const visit = ref<Visit | null>(locked ? null : readVisit())
+const pinned = computed(() => {
+  if (locked) {
+    return appConfig.staticHeader
+  }
+  if (visit.value) {
+    return visit.value === 'on'
+  }
+  return saved.value ?? appConfig.staticHeader
+})
 
 function setStaticHeader(value: boolean) {
+  if (locked) {
+    return
+  }
   saved.value = value
   visit.value = null
   try {
     sessionStorage.removeItem(VISIT_KEY)
-    if (value) {
-      localStorage.setItem(STORAGE_KEY, '1')
-    } else {
-      localStorage.removeItem(STORAGE_KEY)
-    }
+    localStorage.setItem(STORAGE_KEY, value ? '1' : '0')
   } catch {}
 }
 
 export function initStaticHeader() {
   const param = new URLSearchParams(window.location.search).get(PARAM)
-  if (param !== '1' && param !== '0') {
+  if (locked || (param !== '1' && param !== '0')) {
     return
   }
   visit.value = param === '1' ? 'on' : 'off'
@@ -54,6 +64,7 @@ export function initStaticHeader() {
 export function useStaticHeader() {
   return {
     pinned,
+    locked,
     saved: readonly(saved),
     visit: readonly(visit),
     setStaticHeader,

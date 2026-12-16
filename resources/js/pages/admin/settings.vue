@@ -27,6 +27,7 @@ type Form = Omit<AdminSettings, 'options' | 'email' | 'changed'>
 const SECTIONS: { key: SettingsSection; label: string }[] = [
   { key: 'general', label: 'General' },
   { key: 'landing', label: 'Landing page' },
+  { key: 'appearance', label: 'Appearance' },
   { key: 'registration', label: 'Registration' },
   { key: 'media', label: 'Posts and media' },
   { key: 'federation', label: 'Federation' },
@@ -102,8 +103,8 @@ function clone<T>(value: T): T {
 }
 
 function pick(value: AdminSettings): Form {
-  const { general, landing, registration, media, federation, moderation, storage, advanced } = value
-  return clone({ general, landing, registration, media, federation, moderation, storage, advanced })
+  const { general, appearance, landing, registration, media, federation, moderation, storage, advanced } = value
+  return clone({ general, appearance, landing, registration, media, federation, moderation, storage, advanced })
 }
 
 const changes = computed<SettingsUpdate>(() => {
@@ -113,7 +114,16 @@ const changes = computed<SettingsUpdate>(() => {
     return {}
   }
   const out: SettingsUpdate = {}
-  for (const key of ['general', 'landing', 'registration', 'media', 'federation', 'moderation', 'advanced'] as const) {
+  for (const key of [
+    'general',
+    'appearance',
+    'landing',
+    'registration',
+    'media',
+    'federation',
+    'moderation',
+    'advanced',
+  ] as const) {
     if (JSON.stringify(f[key]) !== JSON.stringify(b[key])) {
       Object.assign(out, { [key]: clone(f[key]) })
     }
@@ -578,6 +588,35 @@ onBeforeUnmount(() => {
             :domain="options.domain"
             :description="form.general.short_description || form.general.description"
           />
+        </section>
+
+        <section
+          id="settings-appearance"
+          :ref="bind('appearance')"
+          data-section="appearance"
+          aria-labelledby="st-appearance"
+          class="flex scroll-mt-[160px] flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <div class="flex flex-col gap-1">
+            <h2 id="st-appearance" class="text-title">Appearance</h2>
+            <p class="text-small text-mute">How {{ options.domain }} looks before people pick their own settings</p>
+          </div>
+          <div class="flex flex-col">
+            <AdminSwitchRow
+              v-model="form.appearance.static_header"
+              label="Static header"
+              hint="Keeps the top bar in view while scrolling, for signed-out visitors and anyone who hasn't changed it in Appearance. Applies to the Dock and Pill layouts."
+            />
+            <AdminSwitchRow
+              v-model="form.appearance.static_header_locked"
+              label="Use it for everyone"
+              :hint="
+                form.appearance.static_header_locked
+                  ? `Everyone gets the header ${form.appearance.static_header ? 'pinned' : 'scrolling away'}, and the switch is hidden from Appearance.`
+                  : 'People can still turn it on or off for themselves in Appearance.'
+              "
+            />
+          </div>
         </section>
 
         <section

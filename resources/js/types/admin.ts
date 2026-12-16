@@ -1676,6 +1676,11 @@ export interface SettingsMedia {
   klipy_key: string
 }
 
+export interface SettingsAppearance {
+  static_header: boolean
+  static_header_locked: boolean
+}
+
 export interface SettingsFederation {
   activitypub: boolean
   authorized_fetch: boolean
@@ -1749,6 +1754,7 @@ export interface LandingCreatorRow {
 
 export interface AdminSettings {
   general: SettingsGeneral
+  appearance: SettingsAppearance
   landing: SettingsLanding
   registration: SettingsRegistration
   media: SettingsMedia
@@ -1774,10 +1780,20 @@ export interface AdminSettings {
 }
 
 export type SettingsSection =
-  'general' | 'landing' | 'registration' | 'media' | 'federation' | 'moderation' | 'email' | 'storage' | 'advanced'
+  | 'general'
+  | 'landing'
+  | 'appearance'
+  | 'registration'
+  | 'media'
+  | 'federation'
+  | 'moderation'
+  | 'email'
+  | 'storage'
+  | 'advanced'
 
 export type SettingsUpdate = Partial<{
   general: Partial<SettingsGeneral>
+  appearance: Partial<SettingsAppearance>
   landing: Partial<SettingsLanding>
   registration: Partial<SettingsRegistration>
   media: Partial<SettingsMedia>

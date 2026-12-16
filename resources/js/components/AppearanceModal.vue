@@ -21,7 +21,7 @@ const { preference, setPreference } = useTheme()
 const { fit, setFit } = useMediaFit()
 const { reduceMotion, systemReduced, setReduceMotion } = useMotion()
 const { labels, setLabels } = useNavLabels()
-const { pinned, visit, setStaticHeader } = useStaticHeader()
+const { pinned, locked: headerLocked, saved: headerSaved, visit, setStaticHeader } = useStaticHeader()
 
 const hasHeader = computed(() => layout.value !== 'rail' || isCompact.value)
 const headerHint = computed(() => {
@@ -31,9 +31,13 @@ const headerHint = computed(() => {
   if (visit.value === 'off') {
     return 'Off for this visit because of the link you opened. Change it to save your own choice on this device.'
   }
-  return layout.value === 'pill' && !isCompact.value
-    ? 'Keeps the top bar in view while you scroll. Pill shows it on smaller screens. Saved on this device.'
-    : 'Keeps the top bar in view while you scroll. Saved on this device.'
+  const base =
+    layout.value === 'pill' && !isCompact.value
+      ? 'Keeps the top bar in view while you scroll. Pill shows it on smaller screens.'
+      : 'Keeps the top bar in view while you scroll.'
+  return headerSaved.value === null
+    ? `${base} Following this server's default until you change it.`
+    : `${base} Saved on this device.`
 })
 
 function pickLayout(key: LayoutName) {
@@ -145,7 +149,7 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
           @update:model-value="setLabels"
         />
         <SwitchRow
-          v-if="hasHeader"
+          v-if="hasHeader && !headerLocked"
           :model-value="pinned"
           label="Static header"
           :hint="headerHint"

@@ -161,6 +161,8 @@ class ConfigCacheService
                     'pixelfed.directory.is_synced',
                     'pixelfed.directory.testimonials',
 
+                    'instance.static_header.default',
+                    'instance.static_header.locked',
                     'instance.landing.show_directory',
                     'instance.landing.show_explore',
                     'instance.landing.popular_min_likes',

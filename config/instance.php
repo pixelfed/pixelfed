@@ -117,6 +117,11 @@ return [
         ],
     ],
 
+    'static_header' => [
+        'default' => env('INSTANCE_STATIC_HEADER', false),
+        'locked' => env('INSTANCE_STATIC_HEADER_LOCKED', false),
+    ],
+
     'landing' => [
         'show_directory' => env('INSTANCE_LANDING_SHOW_DIRECTORY', true),
         'show_explore' => env('INSTANCE_LANDING_SHOW_EXPLORE', true),
