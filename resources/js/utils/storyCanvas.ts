@@ -11,7 +11,7 @@ export const MAX_PHOTO_ZOOM = 4
 
 export type StickerType = 'text' | 'mention' | 'hashtag' | 'url'
 export type StickerFont = 'default' | 'bold' | 'serif' | 'mono'
-export type StickerBackground = 'transparent' | '#FFFFFF' | '#000000'
+export type StickerBackground = string
 
 export interface Sticker {
   id: string
@@ -109,9 +109,16 @@ export interface FrameEdges {
   right: boolean
   top: boolean
   bottom: boolean
+  centerX?: boolean
+  centerY?: boolean
 }
 
 export const SNAP_DISTANCE = 18
+export const ANGLE_SNAP = 4
+export const ANGLE_STOPS = [-180, -90, 0, 90, 180]
+export const WRAP_MARGIN = 48
+const WRAP_CACHE_LIMIT = 64
+const wrapCache = new Map<string, string[]>()
 export const MAX_LINK_LENGTH = 250
 
 const LINK_ICON_PATH = 'M208 352h-64a96 96 0 010-192h64M304 160h64a96 96 0 010 192h-64M163.29 256h187.42'
@@ -158,6 +165,13 @@ export const STICKER_COLORS = [
   { value: '#5E5CE6', label: 'Indigo' },
   { value: '#FF2D55', label: 'Pink' },
 ]
+
+export const HEX_COLOR = /^#[0-9A-F]{6}$/
+
+export function hexColor(value: string): string | null {
+  const color = value.trim().toUpperCase()
+  return HEX_COLOR.test(color) ? color : null
+}
 
 export const STICKER_BACKGROUNDS: { value: StickerBackground; label: string }[] = [
   { value: 'transparent', label: 'No background' },
@@ -254,15 +268,80 @@ export function stickerFont(sticker: Pick<Sticker, 'font' | 'fontSize'>): string
   return `${font.weight} ${sticker.fontSize}px ${font.family}`
 }
 
-export function measureSticker(ctx: CanvasRenderingContext2D, sticker: Sticker): StickerBox {
+function breakWord(ctx: CanvasRenderingContext2D, word: string, room: number): string[] {
+  const pieces: string[] = []
+  let piece = ''
+  for (const char of word) {
+    if (piece && ctx.measureText(piece + char).width > room) {
+      pieces.push(piece)
+      piece = char
+    } else {
+      piece += char
+    }
+  }
+  if (piece) {
+    pieces.push(piece)
+  }
+  return pieces
+}
+
+export function wrapStickerText(ctx: CanvasRenderingContext2D, text: string, room: number): string[] {
+  const key = `${ctx.font}|${Math.round(room)}|${text}`
+  const cached = wrapCache.get(key)
+  if (cached) {
+    return cached
+  }
+
+  const lines: string[] = []
+  for (const paragraph of text.split('\n')) {
+    const words = paragraph.split(/\s+/).filter(Boolean)
+    let line = ''
+    for (const word of words) {
+      const pieces = ctx.measureText(word).width > room ? breakWord(ctx, word, room) : [word]
+      for (const piece of pieces) {
+        const next = line ? `${line} ${piece}` : piece
+        if (!line || ctx.measureText(next).width <= room) {
+          line = next
+        } else {
+          lines.push(line)
+          line = piece
+        }
+      }
+    }
+    lines.push(line)
+  }
+
+  if (wrapCache.size >= WRAP_CACHE_LIMIT) {
+    wrapCache.delete(wrapCache.keys().next().value as string)
+  }
+  wrapCache.set(key, lines)
+  return lines
+}
+
+export function snapAngle(value: number): number {
+  const angle = ((((value + 180) % 360) + 360) % 360) - 180
+  const stop = ANGLE_STOPS.find((target) => Math.abs(angle - target) <= ANGLE_SNAP)
+  if (stop === undefined) {
+    return Math.round(angle)
+  }
+  return stop === -180 ? 180 : stop
+}
+
+export function measureSticker(ctx: CanvasRenderingContext2D, sticker: Sticker, wrap = true): StickerBox {
   ctx.font = stickerFont(sticker)
-  const lines = sticker.type === 'url' ? [linkLabel(sticker.content)] : sticker.content.split('\n')
-  const widest = Math.max(...lines.map((line) => ctx.measureText(line).width), sticker.fontSize * 0.5)
   const boxed = sticker.background !== 'transparent'
   const padX = sticker.fontSize * (boxed ? 0.45 : 0.12)
   const padY = sticker.fontSize * (boxed ? 0.28 : 0.08)
   const lineHeight = sticker.fontSize * 1.22
   const icon = sticker.type === 'url' ? sticker.fontSize * 1.35 : 0
+  const room = Math.max(sticker.fontSize * 1.5, (STORY_WIDTH - WRAP_MARGIN * 2) / sticker.scale - padX * 2 - icon)
+  const lines =
+    sticker.type === 'url'
+      ? [linkLabel(sticker.content)]
+      : wrap
+        ? wrapStickerText(ctx, sticker.content, room)
+        : sticker.content.split('\n')
+  const widest = Math.max(...lines.map((line) => ctx.measureText(line).width), sticker.fontSize * 0.5)
 
   return {
     lines,
@@ -296,17 +375,25 @@ export function stickerExtent(
   }
 }
 
-function fitAxis(value: number, half: number, size: number): { value: number; low: boolean; high: boolean } {
+function fitAxis(
+  value: number,
+  half: number,
+  size: number,
+  center: boolean,
+): { value: number; low: boolean; high: boolean; mid: boolean } {
   if (half * 2 >= size) {
-    return { value: size / 2, low: false, high: false }
+    return { value: size / 2, low: false, high: false, mid: false }
   }
   let next = clamp(value, half, size - half)
+  if (center && Math.abs(next - size / 2) <= SNAP_DISTANCE) {
+    return { value: size / 2, low: false, high: false, mid: true }
+  }
   if (next - half <= SNAP_DISTANCE) {
     next = half
   } else if (size - half - next <= SNAP_DISTANCE) {
     next = size - half
   }
-  return { value: next, low: next === half, high: next === size - half }
+  return { value: next, low: next === half, high: next === size - half, mid: false }
 }
 
 /**
@@ -319,19 +406,31 @@ export function fitToFrame(
   y: number,
   halfWidth: number,
   halfHeight: number,
+  center = false,
 ): { x: number; y: number; edges: FrameEdges } {
-  const across = fitAxis(x, halfWidth, STORY_WIDTH)
-  const down = fitAxis(y, halfHeight, STORY_HEIGHT)
+  const across = fitAxis(x, halfWidth, STORY_WIDTH, center)
+  const down = fitAxis(y, halfHeight, STORY_HEIGHT, center)
   return {
     x: across.value,
     y: down.value,
-    edges: { left: across.low, right: across.high, top: down.low, bottom: down.high },
+    edges: {
+      left: across.low,
+      right: across.high,
+      top: down.low,
+      bottom: down.high,
+      centerX: across.mid,
+      centerY: down.mid,
+    },
   }
 }
 
-export function fitSticker(ctx: CanvasRenderingContext2D, sticker: Sticker): { sticker: Sticker; edges: FrameEdges } {
+export function fitSticker(
+  ctx: CanvasRenderingContext2D,
+  sticker: Sticker,
+  center = false,
+): { sticker: Sticker; edges: FrameEdges } {
   const extent = stickerExtent(ctx, sticker)
-  const fitted = fitToFrame(sticker.x, sticker.y, extent.halfWidth, extent.halfHeight)
+  const fitted = fitToFrame(sticker.x, sticker.y, extent.halfWidth, extent.halfHeight, center)
   return { sticker: { ...sticker, x: fitted.x, y: fitted.y }, edges: fitted.edges }
 }
 
@@ -370,9 +469,9 @@ export function cardLayout(card: Pick<StoryPostCard, 'photoWidth' | 'photoHeight
   }
 }
 
-export function fitCard(card: StoryPostCard): { x: number; y: number; edges: FrameEdges } {
+export function fitCard(card: StoryPostCard, center = false): { x: number; y: number; edges: FrameEdges } {
   const box = cardLayout(card)
-  return fitToFrame(card.x, card.y, box.width / 2, box.height / 2)
+  return fitToFrame(card.x, card.y, box.width / 2, box.height / 2, center)
 }
 
 export function hitCard(card: StoryPostCard | null | undefined, x: number, y: number): boolean {
@@ -458,9 +557,10 @@ export function pollExtent(
 export function fitPoll(
   ctx: CanvasRenderingContext2D,
   poll: StoryPollDraft,
+  center = false,
 ): { poll: StoryPollDraft; edges: FrameEdges } {
   const extent = pollExtent(ctx, poll)
-  const fitted = fitToFrame(poll.x, poll.y, extent.halfWidth, extent.halfHeight)
+  const fitted = fitToFrame(poll.x, poll.y, extent.halfWidth, extent.halfHeight, center)
   return { poll: { ...poll, x: fitted.x, y: fitted.y }, edges: fitted.edges }
 }
 
@@ -793,12 +893,18 @@ export function drawScene(
   }
 
   const guides = options.guides
-  if (guides && (guides.left || guides.right || guides.top || guides.bottom)) {
+  if (guides && (guides.left || guides.right || guides.top || guides.bottom || guides.centerX || guides.centerY)) {
     const width = 3 / options.scale
     ctx.save()
     ctx.fillStyle = '#4DA3FF'
     ctx.shadowColor = 'rgba(77, 163, 255, 0.8)'
     ctx.shadowBlur = 8 / options.scale
+    if (guides.centerX) {
+      ctx.fillRect(STORY_WIDTH / 2 - width / 2, 0, width, STORY_HEIGHT)
+    }
+    if (guides.centerY) {
+      ctx.fillRect(0, STORY_HEIGHT / 2 - width / 2, STORY_WIDTH, width)
+    }
     if (guides.left) {
       ctx.fillRect(0, 0, width, STORY_HEIGHT)
     }
@@ -923,7 +1029,9 @@ export function overlayBox(overlay: StoryOverlay): {
     font: OVERLAY_FONTS[overlay.fontFamily ?? ''] ?? 'bold',
   }
   const ctx = measuringContext()
-  const box = ctx ? measureSticker(ctx, sticker) : { width: sticker.fontSize * 4, height: sticker.fontSize * 1.8 }
+  const box = ctx
+    ? measureSticker(ctx, sticker, false)
+    : { width: sticker.fontSize * 4, height: sticker.fontSize * 1.8 }
   return { x, y, width: box.width * scale, height: box.height * scale, rotation }
 }
 

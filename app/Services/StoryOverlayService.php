@@ -13,7 +13,7 @@ class StoryOverlayService
 
     private const FONTS = ['default', 'serif', 'mono', 'rounded', 'bold'];
 
-    private const BACKGROUNDS = ['transparent', '#FFFFFF', '#000000'];
+    public const BACKGROUND_PATTERN = '/^(transparent|#[0-9A-Fa-f]{6})$/D';
 
     public static function forFederation(Story $story): array
     {
@@ -103,8 +103,8 @@ class StoryOverlayService
         if (is_string($overlay['color'] ?? null) && preg_match('/^#[0-9A-Fa-f]{6}$/', $overlay['color'])) {
             $clean['color'] = strtoupper($overlay['color']);
         }
-        if (in_array($overlay['backgroundColor'] ?? null, self::BACKGROUNDS, true)) {
-            $clean['backgroundColor'] = $overlay['backgroundColor'];
+        if (is_string($overlay['backgroundColor'] ?? null) && preg_match(self::BACKGROUND_PATTERN, $overlay['backgroundColor'])) {
+            $clean['backgroundColor'] = $overlay['backgroundColor'] === 'transparent' ? 'transparent' : strtoupper($overlay['backgroundColor']);
         }
         if (in_array($overlay['fontFamily'] ?? null, self::FONTS, true)) {
             $clean['fontFamily'] = $overlay['fontFamily'];

@@ -28,6 +28,7 @@ import {
   fitCard,
   fitPoll,
   fitSticker,
+  hexColor,
   hitCard,
   hitPoll,
   hitSticker,
@@ -56,6 +57,7 @@ import {
   pollError,
   renderStory,
   sampleBackdrop,
+  snapAngle,
   STICKER_BACKGROUNDS,
   STICKER_COLORS,
   STICKER_FONTS,
@@ -97,6 +99,13 @@ interface Pinch {
 const ACCEPTED = STORY_PHOTO_TYPES
 const DEFAULT_MAX_KB = 15000
 const TOOL_COLUMN = 52
+const RECENT_COLORS_KEY = 'pf:story:recent-colors'
+const MAX_RECENT_COLORS = 4
+const PRESET_COLORS = new Set<string>([
+  ...STICKER_COLORS.map((color) => color.value),
+  ...STICKER_BACKGROUNDS.map((option) => option.value),
+])
+const RAINBOW = 'conic-gradient(#FF3B30, #FFCC00, #34C759, #0A84FF, #5E5CE6, #FF2D55, #FF3B30)'
 
 const composer = useStoryComposerState()
 const publish = usePublishStory()
@@ -162,6 +171,23 @@ let counter = 0
 let mentionTimer: ReturnType<typeof setTimeout> | undefined
 let observer: ResizeObserver | null = null
 let restore: HTMLElement | null = null
+let appRoot: HTMLElement | null = null
+
+function readRecentColors(): string[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(RECENT_COLORS_KEY) ?? '[]')
+    return Array.isArray(stored)
+      ? stored
+          .map((value) => (typeof value === 'string' ? hexColor(value) : null))
+          .filter((value): value is string => !!value && !PRESET_COLORS.has(value))
+          .slice(0, MAX_RECENT_COLORS)
+      : []
+  } catch {
+    return []
+  }
+}
+
+const recentColors = ref<string[]>(readRecentColors())
 
 const selected = computed(() => stickers.value.find((sticker) => sticker.id === selectedId.value) ?? null)
 const full = computed(() => stickers.value.length >= MAX_STICKERS)
@@ -260,9 +286,61 @@ async function loadShare(id: string, kind: StoryPostKind) {
   }
 }
 
-const backgroundLabel = computed(
-  () => STICKER_BACKGROUNDS.find((option) => option.value === selected.value?.background)?.label ?? 'No background',
-)
+const textColors = computed(() => [
+  ...STICKER_COLORS,
+  ...recentColors.value.map((value) => ({ value, label: `Color ${value}` })),
+])
+const backgroundColors = computed(() => [
+  ...STICKER_BACKGROUNDS,
+  ...recentColors.value.map((value) => ({ value, label: `Background ${value}` })),
+])
+const customText = computed(() => {
+  const color = selected.value?.color
+  return !!color && !textColors.value.some((option) => option.value === color)
+})
+const customBackground = computed(() => {
+  const color = selected.value?.background
+  return !!color && !backgroundColors.value.some((option) => option.value === color)
+})
+
+function pickerValue(color: string | undefined): string {
+  const hex = color ? hexColor(color) : null
+  return (hex ?? '#FFFFFF').toLowerCase()
+}
+
+function rememberColor(value: string) {
+  const color = hexColor(value)
+  if (!color || PRESET_COLORS.has(color)) {
+    return
+  }
+  recentColors.value = [color, ...recentColors.value.filter((entry) => entry !== color)].slice(0, MAX_RECENT_COLORS)
+  try {
+    localStorage.setItem(RECENT_COLORS_KEY, JSON.stringify(recentColors.value))
+  } catch {}
+}
+
+function pickColor(field: 'color' | 'background', value: string, remember = false) {
+  const color = hexColor(value)
+  if (!color) {
+    return
+  }
+  if (field === 'color') {
+    update({ color })
+  } else {
+    update({ background: color })
+  }
+  if (remember) {
+    rememberColor(color)
+  }
+}
+
+function straighten() {
+  if (selectedId.value === 'poll') {
+    updatePoll({ rotation: 0 })
+  } else if (selected.value) {
+    update({ rotation: 0 })
+  }
+}
 
 function schedule() {
   if (frame) {
@@ -383,7 +461,7 @@ function moveSticker(id: string, x: number, y: number) {
   if (!current || !measureCtx) {
     return
   }
-  const result = fitSticker(measureCtx, { ...current, x, y })
+  const result = fitSticker(measureCtx, { ...current, x, y }, true)
   stickers.value = stickers.value.map((sticker) => (sticker.id === id ? result.sticker : sticker))
   guides.value = result.edges
 }
@@ -402,7 +480,7 @@ function movePoll(x: number, y: number) {
   if (!poll.value || !measureCtx) {
     return
   }
-  const result = fitPoll(measureCtx, { ...poll.value, x, y })
+  const result = fitPoll(measureCtx, { ...poll.value, x, y }, true)
   poll.value = result.poll
   guides.value = result.edges
 }
@@ -454,7 +532,7 @@ function moveCard(x: number, y: number, showGuides = false) {
     cardPos.y = y
     return
   }
-  const result = fitCard({ ...card.value, x, y })
+  const result = fitCard({ ...card.value, x, y }, showGuides)
   cardPos.x = result.x
   cardPos.y = result.y
   if (showGuides) {
@@ -493,15 +571,6 @@ function removeSelected() {
   stickers.value = stickers.value.filter((sticker) => sticker.id !== id)
   selectedId.value = null
   canvas.value?.focus()
-}
-
-function cycleBackground() {
-  const current = selected.value
-  if (!current) {
-    return
-  }
-  const index = STICKER_BACKGROUNDS.findIndex((option) => option.value === current.background)
-  update({ background: STICKER_BACKGROUNDS[(index + 1) % STICKER_BACKGROUNDS.length].value })
 }
 
 function cycleFont() {
@@ -692,13 +761,13 @@ function onPointerMove(event: PointerEvent) {
       const turn = ((Math.atan2(b.y - a.y, b.x - a.x) - pinch.angle) * 180) / Math.PI
       update({
         scale: clamp(pinch.scale * ratio, MIN_STICKER_SCALE, MAX_STICKER_SCALE),
-        rotation: Math.round(pinch.rotation + turn),
+        rotation: snapAngle(pinch.rotation + turn),
       })
     } else if (pinch.target === 'poll') {
       const turn = ((Math.atan2(b.y - a.y, b.x - a.x) - pinch.angle) * 180) / Math.PI
       updatePoll({
         scale: clamp(pinch.scale * ratio, MIN_POLL_SCALE, MAX_POLL_SCALE),
-        rotation: Math.round(pinch.rotation + turn),
+        rotation: snapAngle(pinch.rotation + turn),
       })
     } else if (pinch.target === 'card') {
       cardPos.scale = clamp(pinch.scale * ratio, MIN_CARD_SCALE, MAX_CARD_SCALE)
@@ -773,6 +842,9 @@ function onStageKeydown(event: KeyboardEvent) {
       event.preventDefault()
       const factor = event.key === '-' ? 1 / 1.08 : 1.08
       updatePoll({ scale: clamp(current.scale * factor, MIN_POLL_SCALE, MAX_POLL_SCALE) })
+    } else if (event.key === '0') {
+      event.preventDefault()
+      updatePoll({ rotation: 0 })
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
       removePoll()
@@ -803,6 +875,9 @@ function onStageKeydown(event: KeyboardEvent) {
     } else {
       photo.zoom = clamp(photo.zoom * factor, minZoom.value, MAX_PHOTO_ZOOM)
     }
+  } else if (event.key === '0' && sticker) {
+    event.preventDefault()
+    update({ rotation: 0 })
   } else if ((event.key === 'Delete' || event.key === 'Backspace') && sticker) {
     event.preventDefault()
     removeSelected()
@@ -871,6 +946,11 @@ watch(
 
 onMounted(() => {
   restore = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const app = document.getElementById('app')
+  if (app && !app.inert && !app.contains(root.value)) {
+    app.inert = true
+    appRoot = app
+  }
   stack.push()
   window.addEventListener('keydown', onKeydown)
   if (area.value) {
@@ -892,6 +972,10 @@ onBeforeUnmount(() => {
   observer?.disconnect()
   window.removeEventListener('keydown', onKeydown)
   stack.pop()
+  if (appRoot) {
+    appRoot.inert = false
+    appRoot = null
+  }
   restore?.focus()
 })
 
@@ -956,8 +1040,8 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
             @keydown="onStageKeydown"
           />
           <p id="story-stage-help" class="sr-only">
-            Drag to move the photo or a sticker. Use the arrow keys to move, plus and minus to resize, and Delete to
-            remove the selected sticker.
+            Drag to move the photo or a sticker. Use the arrow keys to move, plus and minus to resize, 0 to straighten,
+            and Delete to remove the selected sticker.
           </p>
 
           <div
@@ -1394,12 +1478,15 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
                 step="1"
                 :value="poll.rotation"
                 class="min-w-0 flex-1 accent-white"
-                @input="updatePoll({ rotation: Number(($event.target as HTMLInputElement).value) })"
+                @input="updatePoll({ rotation: snapAngle(Number(($event.target as HTMLInputElement).value)) })"
               />
             </label>
           </div>
           <div class="flex flex-wrap items-center justify-center gap-2">
             <button type="button" :class="chip" @click="openPoll">Edit poll</button>
+            <button v-if="poll.rotation !== 0" type="button" :class="chip" data-straighten @click="straighten">
+              Straighten
+            </button>
             <button type="button" :class="[chip, 'text-[#ff8a80]']" @click="removePoll">Remove</button>
             <button type="button" :class="chip" @click="selectedId = null">Done</button>
           </div>
@@ -1407,18 +1494,77 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
         </div>
 
         <div v-else-if="selected && !panel" class="flex w-full max-w-[520px] flex-col gap-3">
-          <div role="radiogroup" aria-label="Color" class="flex flex-wrap justify-center gap-2.5">
+          <div
+            role="radiogroup"
+            aria-label="Text color"
+            class="flex [scrollbar-width:none] justify-center-safe gap-2.5 overflow-x-auto overscroll-x-contain p-1 [&::-webkit-scrollbar]:hidden"
+            data-text-colors
+          >
+            <label
+              class="relative size-7 shrink-0 cursor-pointer rounded-full border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c] focus-within:ring-white/70"
+              :class="customText ? 'ring-white' : 'ring-transparent'"
+              :style="{ background: customText ? selected.color : RAINBOW }"
+              data-custom-text-color
+            >
+              <input
+                type="color"
+                aria-label="Custom text color"
+                class="absolute inset-0 size-full cursor-pointer opacity-0"
+                :value="pickerValue(selected.color)"
+                @input="pickColor('color', ($event.target as HTMLInputElement).value)"
+                @change="pickColor('color', ($event.target as HTMLInputElement).value, true)"
+              />
+            </label>
             <button
-              v-for="color in STICKER_COLORS"
+              v-for="color in textColors"
               :key="color.value"
               type="button"
               role="radio"
               :aria-checked="selected.color === color.value"
               :aria-label="color.label"
-              class="size-7 rounded-full border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c]"
+              class="size-7 shrink-0 rounded-full border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c]"
               :class="selected.color === color.value ? 'ring-white' : 'ring-transparent'"
               :style="{ backgroundColor: color.value }"
-              @click="update({ color: color.value })"
+              @click="pickColor('color', color.value)"
+            />
+          </div>
+          <div
+            role="radiogroup"
+            aria-label="Background"
+            class="flex [scrollbar-width:none] items-center justify-center-safe gap-2.5 overflow-x-auto overscroll-x-contain p-1 [&::-webkit-scrollbar]:hidden"
+            data-background-colors
+          >
+            <label
+              class="relative size-7 shrink-0 cursor-pointer rounded-md border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c] focus-within:ring-white/70"
+              :class="customBackground ? 'ring-white' : 'ring-transparent'"
+              :style="{ background: customBackground ? selected.background : RAINBOW }"
+              data-custom-background-color
+            >
+              <input
+                type="color"
+                aria-label="Custom background color"
+                class="absolute inset-0 size-full cursor-pointer opacity-0"
+                :value="pickerValue(selected.background)"
+                @input="pickColor('background', ($event.target as HTMLInputElement).value)"
+                @change="pickColor('background', ($event.target as HTMLInputElement).value, true)"
+              />
+            </label>
+            <button
+              v-for="option in backgroundColors"
+              :key="option.value"
+              type="button"
+              role="radio"
+              :aria-checked="selected.background === option.value"
+              :aria-label="option.label"
+              class="size-7 shrink-0 rounded-md border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c]"
+              :class="selected.background === option.value ? 'ring-white' : 'ring-transparent'"
+              :style="{
+                background:
+                  option.value === 'transparent'
+                    ? 'linear-gradient(135deg, transparent 44%, #FF453A 44%, #FF453A 56%, transparent 56%)'
+                    : option.value,
+              }"
+              @click="update({ background: option.value })"
             />
           </div>
           <div class="flex items-center gap-4">
@@ -1443,14 +1589,11 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
                 step="1"
                 :value="selected.rotation"
                 class="min-w-0 flex-1 accent-white"
-                @input="update({ rotation: Number(($event.target as HTMLInputElement).value) })"
+                @input="update({ rotation: snapAngle(Number(($event.target as HTMLInputElement).value)) })"
               />
             </label>
           </div>
           <div class="flex flex-wrap items-center justify-center gap-2">
-            <button type="button" :class="chip" :aria-label="`${backgroundLabel}, change`" @click="cycleBackground">
-              {{ backgroundLabel }}
-            </button>
             <button
               type="button"
               :class="chip"
@@ -1461,6 +1604,9 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
             </button>
             <button v-if="selected.type === 'text'" type="button" :class="chip" @click="openText(selected)">
               Edit
+            </button>
+            <button v-if="selected.rotation !== 0" type="button" :class="chip" data-straighten @click="straighten">
+              Straighten
             </button>
             <button type="button" :class="[chip, 'text-[#ff8a80]']" @click="removeSelected">Remove</button>
             <button type="button" :class="chip" @click="selectedId = null">Done</button>
@@ -1489,7 +1635,7 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
                 role="radio"
                 :aria-checked="backdropKey === option.key"
                 :aria-label="option.label"
-                class="size-7 rounded-full border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c]"
+                class="size-7 shrink-0 rounded-full border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c]"
                 :class="backdropKey === option.key ? 'ring-white' : 'ring-transparent'"
                 :style="{ background: backdropStyle(option.colors) }"
                 @click="backdropKey = option.key"
@@ -1542,7 +1688,7 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
                 role="radio"
                 :aria-checked="background === option.value"
                 :aria-label="option.label"
-                class="size-7 rounded-full border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c]"
+                class="size-7 shrink-0 rounded-full border border-white/30 ring-2 ring-offset-2 ring-offset-[#0b0b0c]"
                 :class="background === option.value ? 'ring-white' : 'ring-transparent'"
                 :style="{ backgroundColor: option.value }"
                 @click="background = option.value"

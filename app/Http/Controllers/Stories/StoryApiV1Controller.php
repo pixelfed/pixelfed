@@ -22,6 +22,7 @@ use App\Services\GroupStoryShareService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\MediaPathService;
 use App\Services\StoryIndexService;
+use App\Services\StoryOverlayService;
 use App\Services\StoryPollService;
 use App\Services\StoryService;
 use App\Services\StoryShareService;
@@ -429,7 +430,7 @@ class StoryApiV1Controller extends Controller
             'overlays.*.absoluteX' => 'numeric',
             'overlays.*.absoluteY' => 'numeric',
             'overlays.*.color' => 'hex_color',
-            'overlays.*.backgroundColor' => 'string|in:transparent,#FFFFFF,#000000',
+            'overlays.*.backgroundColor' => ['string', 'regex:'.StoryOverlayService::BACKGROUND_PATTERN],
             'overlays.*.content' => 'string|min:1|max:250',
             'overlays.*.fontSize' => 'numeric|min:10|max:180',
             'overlays.*.fontFamily' => 'string|in:default,serif,mono,rounded,bold',
