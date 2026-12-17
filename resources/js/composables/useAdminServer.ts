@@ -12,6 +12,7 @@ import {
   fetchSettings,
   fetchSitePages,
   previewLanding,
+  removeServerBanner,
   resetSitePage,
   saveAppSettings,
   saveSitePage,
@@ -20,6 +21,7 @@ import {
   updateNewsroomPost,
   updateNewsroomStyle,
   updateSettings,
+  uploadServerBanner,
 } from '@/api/admin'
 import { fetchLanding } from '@/api/instance'
 import { keys } from '@/api/keys'
@@ -30,6 +32,7 @@ import type {
   AdminAppFilter,
   AdminAppSettings,
   AdminAppsPage,
+  AdminSettings,
   AdminSitePage,
   NewsroomAction,
   NewsroomInput,
@@ -57,6 +60,28 @@ export function useSaveSettings() {
       void queryClient.invalidateQueries({ queryKey: keys.adminOverview(), refetchType: 'none' })
     },
   })
+}
+
+function bannerMutation<T>(fn: (input: T) => Promise<{ banner: string | null }>) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: ({ banner }) => {
+      queryClient.setQueryData<AdminSettings>(keys.adminSettings(), (data) => (data ? { ...data, banner } : data))
+      void queryClient.invalidateQueries({ queryKey: keys.adminDirectory() })
+      void queryClient.invalidateQueries({ queryKey: keys.instance() })
+      void queryClient.invalidateQueries({ queryKey: keys.landing() })
+    },
+  })
+}
+
+export function useUploadServerBanner() {
+  return bannerMutation(uploadServerBanner)
+}
+
+export function useRemoveServerBanner() {
+  return bannerMutation((_input: void) => removeServerBanner())
 }
 
 export function useLandingCreatorSearch(q: MaybeRefOrGetter<string>) {

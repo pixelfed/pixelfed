@@ -43,6 +43,7 @@ Photo sharing the way it should be. Pixelfed lets your casual shots and creative
 
 Notice: While older unsupported PHP versions might work, we recommend using the recommended version.
 
+-   PHP 8.6 (Not Supported) - Laravel 13+ added official support for 8.6, but we haven't tested ourselves or the other packages.
 -   PHP 8.5 (Recommended) - Our baseline for testing/Docker images.
 -   PHP 8.4 (Supported) - Active support ends _31 Dec 2026_.
 
@@ -53,6 +54,10 @@ Reference: https://www.php.net/supported-versions.php
 -   MySQL 8+ is officially supported (Strict mode is not default).
 -   MariaDB 11+ is officially supported (Strict mode is default).
 -   PostgreSQL 14+ is best effort _as of writing_ (Not recommended).
+
+## FFMpeg Support
+
+-   FFmpeg 9.0+ (Required)
 
 Notice: We need to improve the ecosystem to test/validate the codebase to be database agnostic, but this will require considerable engineering effort. Thank you for your understanding.
 
@@ -109,3 +114,5 @@ We would like to extend our thanks to the following sponsors for funding Pixelfe
 [![Deploy to ZopDay](https://zop.dev/deploytozopday-inkhard.svg)](https://zop.dev/zopday/app/deploy?repo=https://github.com/pixelfed/pixelfed&port=8080&name=pixelfed&utm_source=github&utm_medium=one_click&utm_content=pixelfed)
 
 [![Deploy on Pethost](https://pethost.dev/button.svg)](https://pethost.dev/templates/pixelfed/)
+
+[![Deploy on Weeny.Cloud](.github/assets/deploy-on-weeny-cloud.svg)](https://weeny.cloud/deploy/pixelfed)

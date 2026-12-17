@@ -745,16 +745,6 @@ export function updateDirectory(input: DirectoryListing): Promise<DirectoryPage>
   return putJson<DirectoryPage>(`${BASE}/directory`, input)
 }
 
-export function uploadDirectoryBanner(file: File): Promise<DirectoryPage> {
-  const form = new FormData()
-  form.append('banner', file)
-  return postJson<DirectoryPage>(`${BASE}/directory/banner`, form)
-}
-
-export function removeDirectoryBanner(): Promise<DirectoryPage> {
-  return deleteJson<DirectoryPage>(`${BASE}/directory/banner`)
-}
-
 export function fetchDirectoryPosts(q: string): Promise<{ data: DirectoryPost[] }> {
   return getJson<{ data: DirectoryPost[] }>(`${BASE}/directory/posts`, { params: q ? { q } : {} })
 }
@@ -785,6 +775,16 @@ export function fetchSettings(): Promise<AdminSettings> {
 
 export function updateSettings(input: SettingsUpdate): Promise<AdminSettings> {
   return putJson<AdminSettings>(`${BASE}/settings`, input)
+}
+
+export function uploadServerBanner(file: File): Promise<{ banner: string | null }> {
+  const form = new FormData()
+  form.append('banner', file)
+  return postJson<{ banner: string | null }>(`${BASE}/settings/banner`, form)
+}
+
+export function removeServerBanner(): Promise<{ banner: string | null }> {
+  return deleteJson<{ banner: string | null }>(`${BASE}/settings/banner`)
 }
 
 export function searchLandingCreators(q: string): Promise<LandingCreatorRow[]> {

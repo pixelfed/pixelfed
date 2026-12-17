@@ -60,7 +60,7 @@ class LandingContentService
             'spotlight' => $layout === 'spotlight' && $on('spotlight') ? self::spotlight($open, (string) ($options['who'] ?? 'rotate')) : null,
             'run_by' => $layout === 'server' && $on('run_by') ? self::runBy($options['run_by'] ?? null) : null,
             'since' => $layout === 'server' && $on('details') ? self::since() : null,
-            'banner' => self::banner(),
+            'banner' => ServerBannerService::url(),
         ];
     }
 
@@ -230,17 +230,6 @@ class LandingContentService
         });
 
         return is_string($year) ? $year : null;
-    }
-
-    public static function banner(): ?string
-    {
-        $banner = config_cache('app.banner_image');
-
-        if (! is_string($banner) || $banner === '' || str_ends_with($banner, 'headers/default.jpg')) {
-            return null;
-        }
-
-        return $banner;
     }
 
     /**

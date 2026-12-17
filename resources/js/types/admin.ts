@@ -1783,6 +1783,7 @@ export interface LandingCreatorRow {
 }
 
 export interface AdminSettings {
+  banner: string | null
   general: SettingsGeneral
   appearance: SettingsAppearance
   landing: SettingsLanding

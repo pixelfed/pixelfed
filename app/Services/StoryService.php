@@ -5,12 +5,12 @@ namespace App\Services;
 use App\Jobs\StoryPipeline\StoryAdminRemove;
 use App\Models\Story;
 use App\Models\StoryView;
-use FFMpeg\FFProbe;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use ProtoneMedia\LaravelFFMpeg\Support\FFMpeg;
 use Throwable;
 
 class StoryService
@@ -91,10 +91,7 @@ class StoryService
     public static function videoSeconds(UploadedFile $file): ?float
     {
         try {
-            $duration = FFProbe::create([
-                'ffprobe.binaries' => config('laravel-ffmpeg.ffprobe.binaries'),
-                'timeout' => 30,
-            ])->format($file->getRealPath())->get('duration');
+            $duration = FFMpeg::open($file)->probe()->duration();
         } catch (Throwable) {
             return null;
         }

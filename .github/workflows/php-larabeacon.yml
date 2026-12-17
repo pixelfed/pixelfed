@@ -1,15 +1,19 @@
 name: PHP - LaraBeacon
+
 permissions:
   contents: read
   security-events: write
+
 on:
   push:
     branches: [dev, unstable]
   pull_request:
     branches: [staging, dev]
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
+
 jobs:
   larabeacon:
     runs-on: ubuntu-latest
@@ -20,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_sqlite, bcmath, intl
