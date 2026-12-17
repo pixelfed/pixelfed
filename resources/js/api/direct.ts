@@ -1,9 +1,13 @@
 import { deleteJson, getJson, postJson } from '@/lib/http'
 import type {
   Conversation,
+  ConversationAction,
   ConversationPage,
+  ConversationState,
   DirectMessage,
+  Inbox,
   LinkCard,
+  MarkAllRead,
   MessageLikeState,
   MessagePage,
 } from '@/types/direct'
@@ -18,9 +22,17 @@ export interface MessageInput {
   language?: string
 }
 
-export function fetchConversations(cursor: string | null): Promise<ConversationPage> {
+export function fetchConversations(cursor: string | null, inbox: Inbox = 'primary'): Promise<ConversationPage> {
   const page = cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
-  return getJson<ConversationPage>(`${V12}?limit=20${page}`)
+  return getJson<ConversationPage>(`${V12}?limit=20&filter=${inbox}${page}`)
+}
+
+export function markAllConversationsRead(inbox: Inbox): Promise<MarkAllRead> {
+  return postJson<MarkAllRead>(`${V12}/read`, { filter: inbox })
+}
+
+export function updateConversation(id: string, action: ConversationAction): Promise<ConversationState> {
+  return postJson<ConversationState>(`${BASE}/${id}/${action}`)
 }
 
 export function fetchConversation(id: string): Promise<Conversation> {

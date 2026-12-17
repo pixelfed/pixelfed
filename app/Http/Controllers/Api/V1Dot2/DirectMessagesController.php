@@ -58,6 +58,23 @@ class DirectMessagesController extends DirectConversationController
         return response()->json($page, 200, [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
+    public function readAll(Request $request): JsonResponse
+    {
+        $this->authorizeRequest($request, 'write');
+
+        $this->validate($request, [
+            'filter' => 'sometimes|string|in:primary,requests,hidden',
+        ]);
+
+        $pid = (int) $request->user()->profile_id;
+        $marked = $this->service->markAllRead($pid, (string) $request->input('filter', 'primary'));
+
+        return response()->json([
+            'marked' => $marked,
+            'counts' => $this->service->unreadCounts($pid),
+        ]);
+    }
+
     public function conversation(Request $request, $id): JsonResponse
     {
         $data = $this->show($request, $id)->getData(true);

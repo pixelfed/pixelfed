@@ -9,26 +9,36 @@ import {
   fetchConversations,
   fetchMessages,
   likeMessage,
+  markAllConversationsRead,
   markConversationRead,
   sendMessage,
   unlikeMessage,
+  updateConversation,
   type MessageInput,
 } from '@/api/direct'
 import { keys } from '@/api/keys'
 import { useQuietLanguage } from '@/composables/usePostLanguage'
 import { useSession } from '@/composables/useSession'
-import { refreshCounts } from '@/composables/useUnreadCounts'
+import { patchCounts, refreshCounts } from '@/composables/useUnreadCounts'
 import { getErrorStatus } from '@/lib/http'
-import type { Conversation, ConversationPage, DirectMessage, MessageLikeState, MessagePage } from '@/types/direct'
+import type {
+  Conversation,
+  ConversationAction,
+  ConversationPage,
+  DirectMessage,
+  Inbox,
+  MessageLikeState,
+  MessagePage,
+} from '@/types/direct'
 import { applyLike } from '@/utils/direct'
 
 type ConversationData = InfiniteData<ConversationPage, string | null>
 type MessageData = InfiniteData<MessagePage, string | null>
 
-export function useConversations() {
+export function useConversations(inbox: MaybeRefOrGetter<Inbox> = 'primary') {
   return useInfiniteQuery({
-    queryKey: keys.conversations(),
-    queryFn: ({ pageParam }) => fetchConversations(pageParam),
+    queryKey: computed(() => keys.conversationList(toValue(inbox))),
+    queryFn: ({ pageParam }) => fetchConversations(pageParam, toValue(inbox)),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.meta.next_cursor,
     refetchInterval: 30_000,
@@ -52,11 +62,7 @@ export function useConversation(id: MaybeRefOrGetter<string | undefined>) {
     queryKey: computed(() => keys.conversation(toValue(id) ?? '')),
     queryFn: () => fetchConversation(toValue(id) ?? ''),
     enabled: computed(() => !!toValue(id)),
-    placeholderData: () =>
-      queryClient
-        .getQueryData<ConversationData>(keys.conversations())
-        ?.pages.flatMap((page) => page.data)
-        .find((conversation) => conversation.id === toValue(id)),
+    placeholderData: () => cachedConversation(queryClient, toValue(id) ?? ''),
   })
 }
 
@@ -71,12 +77,22 @@ export function useMessages(id: MaybeRefOrGetter<string | undefined>) {
   })
 }
 
+function cachedConversation(queryClient: ReturnType<typeof useQueryClient>, id: string): Conversation | undefined {
+  return (
+    queryClient.getQueryData<Conversation>(keys.conversation(id)) ??
+    queryClient
+      .getQueriesData<ConversationData>({ queryKey: keys.conversations() })
+      .flatMap(([, data]) => data?.pages.flatMap((page) => page.data) ?? [])
+      .find((conversation) => conversation.id === id)
+  )
+}
+
 function patchConversation(
   queryClient: ReturnType<typeof useQueryClient>,
   id: string,
   patch: (conversation: Conversation) => Conversation,
 ) {
-  queryClient.setQueryData<ConversationData>(keys.conversations(), (old) => {
+  queryClient.setQueriesData<ConversationData>({ queryKey: keys.conversations() }, (old) => {
     if (!old) {
       return old
     }
@@ -100,6 +116,7 @@ export function useSendMessage(id: MaybeRefOrGetter<string | undefined>) {
       sendMessage(toValue(id) ?? '', { ...input, language: input.language ?? (await quietLanguage(input.message)) }),
     onSuccess: (message: DirectMessage) => {
       const key = message.conversation_id
+      const before = cachedConversation(queryClient, key)
       queryClient.setQueryData<MessageData>(keys.messages(key), (old) => {
         if (!old || old.pages.length === 0) {
           return old
@@ -112,9 +129,15 @@ export function useSendMessage(id: MaybeRefOrGetter<string | undefined>) {
       })
       patchConversation(queryClient, key, (conversation) => ({
         ...conversation,
+        state: conversation.state === 'request' ? 'active' : conversation.state,
+        hidden: false,
         last_message: message,
         updated_at: message.created_at,
       }))
+      if (before && (before.state === 'request' || before.hidden)) {
+        queryClient.invalidateQueries({ queryKey: keys.conversations() })
+        refreshCounts(queryClient)
+      }
     },
   })
 }
@@ -215,6 +238,48 @@ export function useMarkConversationRead() {
       if ((queryClient.getQueryData<UnreadCounts>(keys.counts())?.messages.primary ?? 0) > 0) {
         refreshCounts(queryClient)
       }
+    },
+  })
+}
+
+export function useConversationAction() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: ConversationAction }) => updateConversation(id, action),
+    onSuccess: (state) => {
+      patchConversation(queryClient, state.id, (conversation) => ({
+        ...conversation,
+        state: state.state,
+        unread_count: state.unread_count,
+        muted: state.muted,
+        hidden: state.hidden,
+      }))
+      queryClient.invalidateQueries({ queryKey: keys.conversations() })
+      refreshCounts(queryClient)
+    },
+  })
+}
+
+export function useMarkAllRead() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (inbox: Inbox) => markAllConversationsRead(inbox),
+    onSuccess: (result, inbox) => {
+      queryClient.setQueryData<ConversationData>(keys.conversationList(inbox), (old) =>
+        old
+          ? {
+              ...old,
+              pages: old.pages.map((page) => ({
+                ...page,
+                data: page.data.map((conversation) => ({ ...conversation, unread_count: 0 })),
+              })),
+            }
+          : old,
+      )
+      patchCounts(queryClient, (counts) => ({ ...counts, messages: result.counts }))
+      queryClient.invalidateQueries({ queryKey: keys.conversations() })
     },
   })
 }

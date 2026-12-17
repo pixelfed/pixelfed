@@ -120,3 +120,21 @@ export interface MessagePage {
     oldest_id: string | null
   }
 }
+
+export type Inbox = 'primary' | 'requests' | 'hidden'
+
+export type ConversationAction = 'accept' | 'mute' | 'unmute' | 'hide' | 'unhide' | 'leave'
+
+export interface ConversationState {
+  id: string
+  state: string
+  unread_count: number
+  muted: boolean
+  hidden: boolean
+  last_read_message_id: string | null
+}
+
+export interface MarkAllRead {
+  marked: number
+  counts: { primary: number; requests: number }
+}

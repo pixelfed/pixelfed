@@ -572,6 +572,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('profiles/{acct}/backfill', [ProfilePageController::class, 'backfillState'])->where('acct', '[^/]+');
         Route::get('webui/build', [WebUiBuildController::class, 'show']);
         Route::get('direct/conversations', [DirectMessagesV1Dot2Controller::class, 'conversations'])->middleware($middleware);
+        Route::post('direct/conversations/read', [DirectMessagesV1Dot2Controller::class, 'readAll'])->middleware($middleware)->middleware('throttle:20,1');
         Route::get('direct/conversations/{id}', [DirectMessagesV1Dot2Controller::class, 'conversation'])->middleware($middleware)->whereNumber('id');
         Route::get('direct/conversations/{id}/chat', [DirectChatV1Dot2Controller::class, 'show'])->middleware($middleware)->whereNumber('id');
         Route::get('direct/conversations/{id}/messages', [DirectMessagesV1Dot2Controller::class, 'feed'])->middleware($middleware)->whereNumber('id');
