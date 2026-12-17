@@ -53,15 +53,15 @@ export type InteractionPolicy = 'everyone' | 'followers' | 'nobody'
 
 export type PrivateMode = 'keep-all' | 'mutual-only' | 'only-followers' | 'remove-all'
 
-export interface LanguageOption {
+interface LanguageOption {
   code: string
   name: string
   native_name: string
 }
 
-export type LinkCheckState = 'checking' | 'verified' | 'unverified'
+type LinkCheckState = 'checking' | 'verified' | 'unverified'
 
-export type LinkCheckError = 'no_link_back' | 'unreachable' | 'blocked'
+type LinkCheckError = 'no_link_back' | 'unreachable' | 'blocked'
 
 export interface LinkSetting {
   value: string
@@ -71,7 +71,7 @@ export interface LinkSetting {
   verified_at: string | null
 }
 
-export interface LinkFieldSetting extends LinkSetting {
+interface LinkFieldSetting extends LinkSetting {
   name: string
 }
 
@@ -221,7 +221,7 @@ export interface NotificationSettings {
 
 export type NotificationPatch = Partial<Omit<NotificationSettings, 'push_available' | 'push_active'>>
 
-export interface License {
+interface License {
   id: number
   title: string
   name: string
@@ -286,7 +286,7 @@ export interface MigrationSettings {
 
 export type ExportType = 'account' | 'following' | 'followers' | 'statuses' | 'mutes-blocks'
 
-export type AppStatus = 'active' | 'revoked' | 'expired'
+type AppStatus = 'active' | 'revoked' | 'expired'
 
 export interface AuthorizedApp {
   id: string
@@ -303,7 +303,7 @@ export type FilterContext = 'home' | 'public' | 'tags'
 
 export type FilterAction = 'warn' | 'blur' | 'hide'
 
-export interface FilterKeyword {
+interface FilterKeyword {
   id: string | number
   keyword: string
   whole_word: boolean
@@ -357,7 +357,7 @@ export type ChildPermission =
 
 export type ChildPermissions = Record<ChildPermission, boolean>
 
-export interface ChildAccountSummary {
+interface ChildAccountSummary {
   id: string
   username: string
   acct: string

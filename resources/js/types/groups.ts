@@ -5,7 +5,7 @@ export type GroupMembership = 'public' | 'local' | 'private'
 
 export type GroupRole = 'founder' | 'admin' | 'moderator' | 'member'
 
-export interface GroupCategory {
+interface GroupCategory {
   id: string
   name: string
   slug: string
@@ -15,7 +15,7 @@ export interface GroupDiscoverTopic extends GroupCategory {
   count: number
 }
 
-export interface GroupStats {
+interface GroupStats {
   posts: number
   members: number
 }
@@ -24,7 +24,7 @@ export type GroupScope = 'here' | 'elsewhere'
 
 export type GroupRanking = 'posts' | 'members'
 
-export interface GroupSelf {
+interface GroupSelf {
   is_member: boolean
   role: GroupRole | null
   requested: boolean
@@ -74,7 +74,7 @@ export interface Group {
   stats?: GroupStats
 }
 
-export interface GroupNewPosts {
+interface GroupNewPosts {
   new_posts: number
   more: boolean
   last_post_at: string | null
@@ -85,13 +85,13 @@ export interface YourGroup extends Group {
   activity: GroupNewPosts
 }
 
-export type GroupRemotePosting = 'members' | 'anyone'
+type GroupRemotePosting = 'members' | 'anyone'
 
 export type GroupPinnedLayout = 'shelf' | 'full' | 'lines'
 
-export type GroupRemoteStyle = 'thread' | 'wall' | 'boost'
+type GroupRemoteStyle = 'thread' | 'wall' | 'boost'
 
-export interface GroupRemote {
+interface GroupRemote {
   host: string
   software: string | null
   url: string | null
@@ -104,18 +104,18 @@ export interface GroupSearchResult {
   groups: Group[]
 }
 
-export interface GroupPostOrigin {
+interface GroupPostOrigin {
   domain: string
   url: string | null
 }
 
-export interface GroupPostLink {
+interface GroupPostLink {
   url: string
   domain: string
   image: string | null
 }
 
-export type GroupSummary = Pick<Group, 'id' | 'name' | 'url' | 'avatar' | 'membership' | 'media_layout'>
+type GroupSummary = Pick<Group, 'id' | 'name' | 'url' | 'avatar' | 'membership' | 'media_layout'>
 
 export interface GroupComment {
   id: string
@@ -154,7 +154,7 @@ export interface GroupCommentInput {
 
 export type GroupPollVoters = 'private' | 'author' | 'public'
 
-export interface GroupPollOption {
+interface GroupPollOption {
   title: string
   votes_count: number
 }
@@ -181,7 +181,7 @@ export interface GroupPollVoter {
   account: Account
 }
 
-export type GroupDraftIssueKind =
+type GroupDraftIssueKind =
   | 'unpaired'
   | 'fence'
   | 'link'
@@ -401,7 +401,7 @@ export interface GroupNotification {
   story?: GroupNotificationStory | null
 }
 
-export interface GroupNotificationStory {
+interface GroupNotificationStory {
   id: string
   story_profile_id: string
   live: boolean

@@ -1,6 +1,6 @@
 import type { Account } from '@/types/pixelfed'
 
-export type StoryOverlayType = 'text' | 'mention' | 'hashtag' | 'url'
+type StoryOverlayType = 'text' | 'mention' | 'hashtag' | 'url'
 
 export interface StoryOverlay {
   type: StoryOverlayType
@@ -20,7 +20,7 @@ export interface StoryOverlay {
   height?: number
 }
 
-export interface StoryPollOption {
+interface StoryPollOption {
   title: string
   votes_count: number | null
 }
@@ -33,7 +33,7 @@ export interface StoryPoll {
   box: { x: number; y: number; w: number; h: number; rotation: number } | null
 }
 
-export interface StoryPollVoter {
+interface StoryPollVoter {
   id: string
   choice: number
   voted_at: string | null
@@ -74,7 +74,7 @@ export interface StoryNode {
   hasViewed: boolean
 }
 
-export interface StoryPostRef {
+interface StoryPostRef {
   id: string | null
   group_id?: string | null
   username: string | null
@@ -104,7 +104,7 @@ export interface StoryCarouselResponse {
   nodes: StoryNode[]
 }
 
-export interface StoryViewer extends Account {
+interface StoryViewer extends Account {
   viewed_at: string
 }
 

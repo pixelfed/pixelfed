@@ -184,7 +184,7 @@ export interface AdminPageMeta {
   has_more: boolean
 }
 
-export interface AdminAccount {
+interface AdminAccount {
   id: string
   acct: string
   username: string
@@ -199,7 +199,7 @@ export interface AdminAccount {
   note: string | null
 }
 
-export interface AdminNetwork {
+interface AdminNetwork {
   country: string | null
   country_code: string | null
   asn: number | null
@@ -270,7 +270,7 @@ export interface ReportRow {
   posts?: number
 }
 
-export interface ReportEntry {
+interface ReportEntry {
   id: string
   reporter: AdminAccount | null
   reason: string
@@ -279,7 +279,7 @@ export interface ReportEntry {
   closed_at: string | null
 }
 
-export interface ReportHistory {
+interface ReportHistory {
   reports: number
   remote: number
   held: number
@@ -306,7 +306,7 @@ export interface ReportDetail extends ReportRow {
   account_deletion: boolean
 }
 
-export interface ReportsSummary {
+interface ReportsSummary {
   open_reports: number
   open_items: number
   oldest_at: string | null
@@ -395,7 +395,7 @@ export interface AutospamStats {
 
 export type AppealStatus = 'open' | 'decided'
 
-export type AppealType = 'post.cw' | 'post.unlist' | 'post.autospam' | 'post.removed' | 'account.suspended'
+type AppealType = 'post.cw' | 'post.unlist' | 'post.autospam' | 'post.removed' | 'account.suspended'
 
 export interface Appeal {
   id: string
@@ -513,7 +513,7 @@ export interface AccountContentItem {
   media: AdminStatusMedia[]
 }
 
-export interface AccountContentAccount {
+interface AccountContentAccount {
   id: string
   user_id: string | null
   acct: string
@@ -547,7 +547,7 @@ export interface AccountContentBulkResult {
   skipped: number
 }
 
-export interface AccountMessagePerson {
+interface AccountMessagePerson {
   id: string
   acct: string
   display_name: string
@@ -556,7 +556,7 @@ export interface AccountMessagePerson {
   local: boolean
 }
 
-export interface AccountConversationReport {
+interface AccountConversationReport {
   id: string
   reporter: string | null
   reason: string
@@ -703,20 +703,20 @@ export interface UserListParams {
   sort?: UserSort
 }
 
-export interface UserNetworkFilters {
+interface UserNetworkFilters {
   network: { asn: number; label: string | null } | null
   country: { code: string; name: string | null } | null
 }
 
 export type NetworkRange = '7' | '30' | '90' | 'all'
 
-export interface NetworkRuleState {
+interface NetworkRuleState {
   id: string
   status: SignupRuleStatus
   block_logins: boolean
 }
 
-export interface AdminNetworkInfo {
+interface AdminNetworkInfo {
   asn: number
   name: string | null
   org: string | null
@@ -781,7 +781,7 @@ export interface UsersPage {
   }
 }
 
-export interface AdminUserEvent {
+interface AdminUserEvent {
   type: 'created' | 'verified' | 'warning' | 'staff' | 'report' | 'appeal'
   text: string
   reason?: string
@@ -790,7 +790,7 @@ export interface AdminUserEvent {
   actor: string | null
 }
 
-export interface AdminUserSuspension {
+interface AdminUserSuspension {
   since: string | null
   ends_at: string | null
   reason: string | null
@@ -874,7 +874,7 @@ export interface AdminUserDetail extends AdminUserRow {
 
 export type ApplicationStatus = 'open' | 'asked' | 'decided' | 'unverified'
 
-export type ApplicationState = 'waiting' | 'replied' | 'asked' | 'approved' | 'rejected' | 'unverified'
+type ApplicationState = 'waiting' | 'replied' | 'asked' | 'approved' | 'rejected' | 'unverified'
 
 export interface Application {
   id: string
@@ -887,7 +887,7 @@ export interface Application {
   decided_at: string | null
 }
 
-export interface ApplicationMessage {
+interface ApplicationMessage {
   id: string
   from: 'applicant' | 'staff'
   author: string | null
@@ -903,7 +903,7 @@ export interface ApplicationDetail extends Application {
   thread: ApplicationMessage[]
 }
 
-export interface OnboardingStats {
+interface OnboardingStats {
   open: number
   asked: number
   unverified: number
@@ -961,7 +961,7 @@ export interface SignupRule {
   created_at: string | null
 }
 
-export interface SignupSummary {
+interface SignupSummary {
   stopped_week: number
   series: { date: string; count: number }[]
   active_rules: number
@@ -1065,7 +1065,7 @@ export interface AdminPostDetail {
   media_hashes: { total: number; blocked: number }
 }
 
-export interface PostsStats {
+interface PostsStats {
   local: number
   today: number
   remote: number | null
@@ -1121,7 +1121,7 @@ export interface AdminEmoji {
   file: EmojiFile | null
 }
 
-export interface EmojiFile {
+interface EmojiFile {
   cloud: boolean
   size: number | null
   width: number | null
@@ -1145,13 +1145,13 @@ export interface EmojiLimits {
 
 export type EmojiStorageAction = 'scan' | 'move' | 'merge' | 'clear' | 'remove' | 'webp'
 
-export interface EmojiStorageSide {
+interface EmojiStorageSide {
   files: number
   files_here: number
   emoji: number
 }
 
-export interface EmojiStorageServer {
+interface EmojiStorageServer {
   domain: string
   emoji: number
   bytes: number
@@ -1205,7 +1205,7 @@ export interface EmojiPage {
   settings: { enabled: boolean; can_toggle: boolean; max_size: number; types: string[]; storage: EmojiLimits }
 }
 
-export interface RemoteEmoji {
+interface RemoteEmoji {
   shortcode: string
   url: string
   category: string | null
@@ -1405,7 +1405,7 @@ export interface StarterKitPick {
   blocked: string | null
 }
 
-export interface StarterKitReportEntry {
+interface StarterKitReportEntry {
   id: string
   type: string
   label: string
@@ -1444,9 +1444,9 @@ export type ServerFilter = 'all' | 'healthy' | 'paused' | 'limited' | 'blocked' 
 
 export type ServerState = 'healthy' | 'failing' | 'retrying' | 'paused' | 'stopped' | 'limited' | 'blocked'
 
-export type DeliveryState = 'closed' | 'failing' | 'open' | 'half_open' | 'failed'
+type DeliveryState = 'closed' | 'failing' | 'open' | 'half_open' | 'failed'
 
-export interface ServerDelivery {
+interface ServerDelivery {
   state: DeliveryState
   failures: number
   down_since: string | null
@@ -1470,7 +1470,7 @@ export interface AdminServer {
   delivery: ServerDelivery
 }
 
-export interface BreakerSettings {
+interface BreakerSettings {
   threshold: number
   max_backoff: number
   fail_after_days: number
@@ -1514,7 +1514,7 @@ export interface ServerRestrictions {
   sensitive: boolean
 }
 
-export interface ServerAccess {
+interface ServerAccess {
   allowed: boolean
   subdomains: boolean
 }
@@ -1662,7 +1662,7 @@ export interface DirectoryTestimonial {
   body: string
 }
 
-export interface DirectoryCheck {
+interface DirectoryCheck {
   key: string
   label: string
   ok: boolean
@@ -1705,7 +1705,7 @@ export type CaptchaPlace =
   | 'forgot_email'
   | 'curated_register'
 
-export interface SettingsGeneral {
+interface SettingsGeneral {
   name: string
   short_description: string
   description: string
@@ -1716,7 +1716,7 @@ export interface SettingsGeneral {
   rules: string[]
 }
 
-export interface SettingsCaptcha {
+interface SettingsCaptcha {
   enabled: boolean
   driver: CaptchaDriver
   places: CaptchaPlace[]
@@ -1729,7 +1729,7 @@ export interface SettingsCaptcha {
   cap_secret: string
 }
 
-export interface SettingsRegistration {
+interface SettingsRegistration {
   mode: RegistrationModeSetting
   email_verification: boolean
   min_age: number
@@ -1757,12 +1757,12 @@ export interface SettingsMedia {
   klipy_key: string
 }
 
-export interface SettingsAppearance {
+interface SettingsAppearance {
   static_header: boolean
   static_header_locked: boolean
 }
 
-export interface SettingsFederation {
+interface SettingsFederation {
   activitypub: boolean
   authorized_fetch: boolean
   island?: boolean
@@ -1773,7 +1773,7 @@ export interface SettingsFederation {
   translation_source: 'server' | 'mozilla'
 }
 
-export interface SettingsModeration {
+interface SettingsModeration {
   max_user_blocks: number
   max_user_mutes: number
   max_domain_blocks: number
@@ -1781,7 +1781,7 @@ export interface SettingsModeration {
   autofollow_accounts: string[]
 }
 
-export interface SettingsEmail {
+interface SettingsEmail {
   mailer: string
   host: string
   port: number | null
@@ -1790,7 +1790,7 @@ export interface SettingsEmail {
   from_name: string
 }
 
-export interface SettingsCloud {
+interface SettingsCloud {
   key: string
   secret: string
   region: string
@@ -1801,7 +1801,7 @@ export interface SettingsCloud {
   path_style: boolean
 }
 
-export interface SettingsStorage {
+interface SettingsStorage {
   primary: 'local' | 'cloud'
   cloud_disk: string
   cloud_ready: boolean
@@ -1810,7 +1810,7 @@ export interface SettingsStorage {
   max_account_size: number
 }
 
-export interface SettingsAdvanced {
+interface SettingsAdvanced {
   oauth: boolean
   instagram_import: boolean
   custom_css: string
@@ -1948,7 +1948,7 @@ export interface NewsroomInput {
 
 export type NewsroomAction = 'unpublish' | 'archive' | 'unarchive'
 
-export type AdminAppStatus = 'approved' | 'pending' | 'revoked' | 'builtin'
+type AdminAppStatus = 'approved' | 'pending' | 'revoked' | 'builtin'
 
 export type AdminAppFilter = 'all' | 'week' | 'unused' | 'pending' | 'revoked'
 
@@ -1990,7 +1990,7 @@ export interface AdminAppsPage {
   settings: AdminAppSettings
 }
 
-export type QueueState = 'ok' | 'slow' | 'failing'
+type QueueState = 'ok' | 'slow' | 'failing'
 
 export interface AdminQueue {
   name: string
@@ -2233,7 +2233,7 @@ export type RemoteAccountFilter = 'all' | 'rules' | 'filtered' | 'reported' | 'n
 
 export type RemoteAccountAction = 'feed_hide' | 'feed_show' | 'refresh' | 'remove'
 
-export interface RemoteAccountRule {
+interface RemoteAccountRule {
   id: string
   blocked: boolean
   sensitive: boolean

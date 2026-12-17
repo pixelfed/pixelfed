@@ -31,7 +31,7 @@ export interface Account {
   [key: string]: any
 }
 
-export type MovedAccount = Pick<Account, 'id' | 'acct' | 'avatar'>
+type MovedAccount = Pick<Account, 'id' | 'acct' | 'avatar'>
 
 export interface CameraDetails {
   camera?: string
@@ -104,7 +104,7 @@ export interface Status {
   [key: string]: any
 }
 
-export type RemoteVideoComments = 'open' | 'off' | 'approval'
+type RemoteVideoComments = 'open' | 'off' | 'approval'
 
 export interface RemoteVideoAccountRef {
   id: string
@@ -150,7 +150,7 @@ export interface StatusFilterResult {
   status_matches: string[] | null
 }
 
-export type QuoteState =
+type QuoteState =
   | 'pending'
   | 'accepted'
   | 'rejected'
@@ -162,7 +162,7 @@ export type QuoteState =
   | 'blocked_domain'
   | 'muted_account'
 
-export interface QuoteAccountRef {
+interface QuoteAccountRef {
   id: string
   acct: string
   username: string
@@ -176,9 +176,9 @@ export interface Quote {
   quoted_url?: string
 }
 
-export type QuoteDecision = 'automatic' | 'manual' | 'denied'
+type QuoteDecision = 'automatic' | 'manual' | 'denied'
 
-export type QuoteDenial = 'off' | 'followers' | 'following' | 'unsupported' | 'blocked' | 'audience' | 'signed_out'
+type QuoteDenial = 'off' | 'followers' | 'following' | 'unsupported' | 'blocked' | 'audience' | 'signed_out'
 
 export interface QuoteApproval {
   current_user: QuoteDecision
@@ -257,7 +257,7 @@ export interface ProfileMutuals {
   accounts: Pick<Account, 'id' | 'username' | 'acct' | 'avatar'>[]
 }
 
-export interface HiddenStat {
+interface HiddenStat {
   hidden: boolean
   count: number | null
 }
@@ -450,7 +450,7 @@ export interface CursorPage<T> {
   }
 }
 
-export type NotificationType =
+type NotificationType =
   | 'favourite'
   | 'comment'
   | 'mention'
@@ -635,7 +635,7 @@ export interface StarterKit {
   remote_url?: string | null
 }
 
-export interface StarterKitSync {
+interface StarterKitSync {
   state: 'idle' | 'checking' | 'updated' | 'unchanged' | 'failed' | 'filling'
   resolved: number
   total: number
@@ -691,13 +691,13 @@ export interface StarterKitCandidate {
   item: { id: string; state: StarterKitItemState } | null
 }
 
-export type DiscoverState = 'popular' | 'learning' | 'personal' | 'off'
+type DiscoverState = 'popular' | 'learning' | 'personal' | 'off'
 
 export type DiscoverLayout = 'grid' | 'masonry'
 
 export type DiscoverHideKind = 'post' | 'author'
 
-export interface DiscoverCategory {
+interface DiscoverCategory {
   slug: string
   name: string
 }
