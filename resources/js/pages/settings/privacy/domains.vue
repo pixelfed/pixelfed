@@ -23,6 +23,7 @@ const block = useMutation({
   onSuccess: () => {
     domain.value = ''
     queryClient.invalidateQueries({ queryKey: listKey })
+    queryClient.invalidateQueries({ queryKey: keys.suggestions() })
   },
 })
 
@@ -31,6 +32,7 @@ const unblock = useMutation({
   onSuccess: (_result, value) => {
     failure.value = ''
     list.removeWhere((item) => item === value)
+    queryClient.invalidateQueries({ queryKey: keys.suggestions() })
   },
   onError: (error) => {
     failure.value = getErrorMessage(error)

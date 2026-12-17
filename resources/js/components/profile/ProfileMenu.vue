@@ -61,6 +61,7 @@ const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 
 function saveRelationship(next: Relationship) {
   queryClient.setQueryData(keys.relationship(props.account.id), next)
   queryClient.invalidateQueries({ queryKey: keys.profiles() })
+  queryClient.invalidateQueries({ queryKey: keys.suggestions() })
 }
 
 const mute = useMutation({
