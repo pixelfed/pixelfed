@@ -169,7 +169,9 @@ function buildCatalog(wasmRecords: RemoteRecord[], modelRecords: RemoteRecord[],
 
   const pairs = new Map<string, PairModel>()
   for (const [key, records] of groups) {
-    const model = records.filter((r) => r.fileType === 'model').toSorted((a, b) => compareVersions(b.version, a.version))[0]
+    const model = records
+      .filter((r) => r.fileType === 'model')
+      .toSorted((a, b) => compareVersions(b.version, a.version))[0]
     if (model?.sourceLanguage && model.targetLanguage) {
       pairs.set(key, {
         from: model.sourceLanguage,

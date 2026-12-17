@@ -149,7 +149,7 @@ const heading = computed(() => {
 const verb = computed(() => ({ follow: 'Follow', like: 'Like', announce: 'Share', create: 'Reply' })[props.type])
 const verbIcon = computed<IconName>(
   () =>
-    (({ follow: 'person-add-outline', like: 'heart', announce: 'sync', create: 'chatbubble-outline' }) as const)[
+    ({ follow: 'person-add-outline', like: 'heart', announce: 'sync', create: 'chatbubble-outline' } as const)[
       props.type
     ],
 )

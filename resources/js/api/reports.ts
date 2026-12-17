@@ -2,7 +2,15 @@ import { isAxiosError } from 'axios'
 import { postJson } from '@/lib/http'
 
 export type ReportType =
-  'spam' | 'sensitive' | 'abusive' | 'underage' | 'violence' | 'copyright' | 'impersonation' | 'scam' | 'terrorism'
+  | 'spam'
+  | 'sensitive'
+  | 'abusive'
+  | 'underage'
+  | 'violence'
+  | 'copyright'
+  | 'impersonation'
+  | 'scam'
+  | 'terrorism'
 
 export type ReportObject = 'post' | 'user' | 'story' | 'direct_message'
 

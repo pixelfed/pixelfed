@@ -107,7 +107,16 @@ export interface StaffRole {
 }
 
 export type MemberCapability =
-  'post' | 'stories' | 'links' | 'public' | 'comment' | 'like' | 'follow' | 'dm' | 'discover' | 'trending'
+  | 'post'
+  | 'stories'
+  | 'links'
+  | 'public'
+  | 'comment'
+  | 'like'
+  | 'follow'
+  | 'dm'
+  | 'discover'
+  | 'trending'
 
 export type MemberRoleSlug = 'member' | 'new' | 'limited'
 
@@ -328,7 +337,12 @@ export type AutospamStatus = 'held' | 'spam' | 'released'
 export type AutospamKind = 'all' | 'post' | 'comment'
 
 export type AutospamAction =
-  'spam' | 'not_spam' | 'spam_account' | 'not_spam_account' | 'delete_account' | 'block_delete_account'
+  | 'spam'
+  | 'not_spam'
+  | 'spam_account'
+  | 'not_spam_account'
+  | 'delete_account'
+  | 'block_delete_account'
 
 export interface AutospamSignal {
   key: 'link' | 'new_account' | 'website' | 'repeat'
@@ -461,7 +475,14 @@ export type AccountContentFilter = 'media' | 'reported' | 'sensitive'
 export type AccountContentSince = 'day' | 'week' | 'month'
 
 export type AccountContentKind =
-  'post' | 'comment' | 'share' | 'group_post' | 'group_comment' | 'story' | 'collection' | 'kit'
+  | 'post'
+  | 'comment'
+  | 'share'
+  | 'group_post'
+  | 'group_comment'
+  | 'story'
+  | 'collection'
+  | 'kit'
 
 export type AccountContentAction = 'remove' | 'cw' | 'uncw'
 
@@ -605,7 +626,14 @@ export interface AccountMessageUnlockInput {
 }
 
 export type UserStatus =
-  'active' | 'new' | 'unverified' | 'flagged' | 'limited' | 'suspended' | 'deactivated' | 'deleting'
+  | 'active'
+  | 'new'
+  | 'unverified'
+  | 'flagged'
+  | 'limited'
+  | 'suspended'
+  | 'deactivated'
+  | 'deleting'
 
 export type UserAction =
   | 'suspend'
@@ -1317,7 +1345,14 @@ export interface GroupsPage {
 export type StarterKitFilter = 'all' | 'remote' | 'picked' | 'sensitive' | 'hidden' | 'reported'
 
 export type StarterKitAction =
-  'hide' | 'show' | 'sensitive' | 'unsensitive' | 'remove' | 'pick' | 'unpick' | 'block_server'
+  | 'hide'
+  | 'show'
+  | 'sensitive'
+  | 'unsensitive'
+  | 'remove'
+  | 'pick'
+  | 'unpick'
+  | 'block_server'
 
 export type StarterKitCreateMode = 'everyone' | 'established' | 'staff' | 'nobody'
 
@@ -1663,7 +1698,12 @@ export type RegistrationModeSetting = 'open' | 'approval' | 'closed'
 export type CaptchaDriver = 'hcaptcha' | 'turnstile' | 'cap'
 
 export type CaptchaPlace =
-  'login' | 'register' | 'forgot_password' | 'password_reset' | 'forgot_email' | 'curated_register'
+  | 'login'
+  | 'register'
+  | 'forgot_password'
+  | 'password_reset'
+  | 'forgot_email'
+  | 'curated_register'
 
 export interface SettingsGeneral {
   name: string

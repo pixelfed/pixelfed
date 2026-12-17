@@ -11,7 +11,8 @@ const FLAG = '\u{1F1E8}\u{1F1E6}'
 function cached(latest: number): EmojiSupport | null {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as
-      (EmojiSupport & { agent: string; latest: number }) | null
+      | (EmojiSupport & { agent: string; latest: number })
+      | null
     return stored && stored.agent === navigator.userAgent && stored.latest === latest
       ? { version: stored.version, flags: stored.flags }
       : null
