@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",
+    "knip": "knip",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt \"resources/**/*.{js,ts,vue,css}\"",
@@ -32,6 +33,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-vue": "^6.1.1",
+    "knip": "^6.56.2",
     "laravel-vite-plugin": "^3.2.1",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
