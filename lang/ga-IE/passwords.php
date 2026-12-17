@@ -16,6 +16,7 @@ return [
     'password' => '',
     'reset' => '',
     'sent' => '',
+    'throttled' => '',
     'token' => '',
     'user' => '',
 
