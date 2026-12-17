@@ -2,21 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\SharePipeline\SharePipeline;
-use App\Jobs\SharePipeline\UndoSharePipeline;
-use App\Jobs\StatusPipeline\RemoteStatusDelete;
-use App\Jobs\StatusPipeline\StatusDelete;
 use App\Models\AccountInterstitial;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\StatusView;
 use App\Services\AccountService;
+use App\Services\ActivityPubSignedFetchService;
+use App\Services\Federation\SignedFetchPolicy;
+use App\Services\Federation\ThreadCollectionService;
 use App\Services\HashidService;
-use App\Services\ReblogService;
+use App\Services\LocalOnlyService;
+use App\Services\PublicContentService;
+use App\Services\Status\StatusFetcherService;
 use App\Services\StatusService;
+use App\Services\WebUiMeta;
+use App\Services\WebUiUrls;
 use App\Transformer\ActivityPub\Verb\Note;
 use App\Transformer\ActivityPub\Verb\Question;
-use App\Util\Media\License;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,12 +29,31 @@ use League\Fractal;
 
 class StatusController extends Controller
 {
-    public function show(Request $request, string $username, string $id): View|JsonResponse|RedirectResponse
+    public function show(Request $request, string $username, string $id): View|JsonResponse|Response
     {
-        if ($request->user() && $request->input('fs') !== '1') {
-            return redirect('/i/web/post/'.$id);
+        if ($request->wantsJson() && (bool) config_cache('federation.activitypub.enabled')) {
+            return $this->showActivityPub($request, $this->findForActivityPub($request, $username, $id));
         }
 
+        $status = PublicContentService::status($id);
+        $matches = $status
+            && ($status['local'] ?? false)
+            && strcasecmp((string) ($status['account']['username'] ?? ''), $username) === 0
+            && (empty($status['in_reply_to_id']) || StatusService::get($status['in_reply_to_id'], false));
+
+        if ($request->user()) {
+            return view('webui', $matches ? ['meta' => WebUiMeta::post($status)] : []);
+        }
+
+        if (! $matches) {
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
+        }
+
+        return view('webui', ['meta' => WebUiMeta::post($status)]);
+    }
+
+    protected function findForActivityPub(Request $request, string $username, string $id): Status
+    {
         $statusData = StatusService::get($id, false);
 
         abort_if(
@@ -46,7 +67,7 @@ class StatusController extends Controller
         $user = Profile::whereNull('domain')->whereUsername($username)->firstOrFail();
 
         if ($user->status !== null) {
-            return ProfileController::accountCheck($user);
+            ProfileController::accountCheck($user);
         }
 
         $status = Status::whereProfileId($user->id)
@@ -54,17 +75,13 @@ class StatusController extends Controller
             ->whereIn('scope', ['public', 'unlisted', 'private'])
             ->findOrFail($id);
 
+        abort_if($status->local_only, 404);
+
         $this->guardStatusVisibility($request, $user, $status);
 
         abort_unless($status->in_reply_to_id ? $status->parent() : true, 404);
 
-        if ($request->wantsJson() && (bool) config_cache('federation.activitypub.enabled')) {
-            return $this->showActivityPub($request, $status);
-        }
-
-        $template = $status->in_reply_to_id ? 'status.reply' : 'status.show';
-
-        return view($template, ['user' => $user, 'status' => $status]);
+        return $status;
     }
 
     public function shortcodeRedirect(Request $request, string $id): RedirectResponse
@@ -112,7 +129,8 @@ class StatusController extends Controller
             intval($status['account']['id']) !== intval($profile['id']) ||
             $status['sensitive'] ||
             $status['visibility'] !== 'public' ||
-            ! in_array($status['pf_type'], ['photo', 'photo:album', 'video'])
+            ! in_array($status['pf_type'], ['photo', 'photo:album', 'video']) ||
+            LocalOnlyService::status($status)
         ) {
             return $this->embedRemoved();
         }
@@ -132,127 +150,141 @@ class StatusController extends Controller
         $user = Profile::whereNull('domain')->whereUsername($username)->firstOrFail();
 
         if ($user->status !== null) {
-            return ProfileController::accountCheck($user);
+            ProfileController::accountCheck($user);
         }
 
         $status = Status::whereProfileId($user->id)
             ->whereIn('scope', ['public', 'unlisted', 'private'])
             ->findOrFail($id);
 
-        abort_if($status->uri, 404);
+        abort_if($status->uri || $status->local_only, 404);
 
         $this->guardStatusVisibility($request, $user, $status);
 
         return $this->showActivityPub($request, $status);
     }
 
-    public function compose(): View
+    public function replies(Request $request, string $username, string $id): JsonResponse
     {
-        $this->authCheck();
+        $status = $this->collectionStatus($request, $username, $id);
+        $base = ThreadCollectionService::repliesUrl($status);
+        $cursor = $request->query('min_id');
+        $minId = is_string($cursor) && ctype_digit($cursor) ? (int) $cursor : null;
+        $result = ThreadCollectionService::repliesPage($status, $minId);
 
-        return view('status.compose');
+        $page = [
+            'id' => $base.'?page=true'.($minId !== null ? '&min_id='.$minId : ''),
+            'type' => 'CollectionPage',
+            'partOf' => $base,
+            'items' => $result['items'],
+        ];
+
+        if ($result['next'] !== null) {
+            $page['next'] = $base.'?page=true&min_id='.$result['next'];
+        }
+
+        if ($request->has('page') || $minId !== null) {
+            return $this->collectionJson($page);
+        }
+
+        return $this->collectionJson([
+            'id' => $base,
+            'type' => 'Collection',
+            'first' => $page,
+        ]);
     }
 
-    public function delete(Request $request): JsonResponse|RedirectResponse
+    public function context(Request $request, string $username, string $id): JsonResponse
     {
-        $this->authCheck();
+        $status = $this->collectionStatus($request, $username, $id);
 
-        $this->validate($request, [
-            'item' => 'required|integer|min:1',
-        ]);
+        abort_if($status->in_reply_to_id, 404);
 
-        $user = $request->user();
-        $pid = $user->profile_id;
+        $base = ThreadCollectionService::contextUrl($status);
+        $items = ThreadCollectionService::contextItems($status);
+        $last = max(1, (int) ceil(count($items) / ThreadCollectionService::CONTEXT_PAGE));
+        $number = $request->query('page');
 
-        $status = Status::whereNull('reblog_of_id')->findOrFail($request->input('item'));
+        $page = function (int $n) use ($base, $items, $last): array {
+            $page = [
+                'id' => $base.'?page='.$n,
+                'type' => 'OrderedCollectionPage',
+                'partOf' => $base,
+                'orderedItems' => array_slice($items, ($n - 1) * ThreadCollectionService::CONTEXT_PAGE, ThreadCollectionService::CONTEXT_PAGE),
+            ];
 
-        $isOwner = $status->profile_id == $pid;
-        $isParentOwner = false;
-
-        if ($status->in_reply_to_id) {
-            $parent = Status::find($status->in_reply_to_id);
-            $isParentOwner = $parent && $parent->profile_id == $pid;
-        }
-
-        abort_unless($isOwner || $isParentOwner || $user->is_admin, 403);
-
-        if ($user->is_admin && ! $isOwner && $status->uri === null) {
-            AccountInterstitial::createFromStatus($status, 'post.removed', 'account.moderation.post.removed');
-        }
-
-        Cache::forget('_api:statuses:recent_9:'.$status->profile_id);
-        Cache::forget('profile:status_count:'.$status->profile_id);
-        Cache::forget('profile:embed:'.$status->profile_id);
-        StatusService::del($status->id, true);
-
-        $status->uri ? RemoteStatusDelete::dispatch($status) : StatusDelete::dispatch($status);
-
-        if ($request->wantsJson()) {
-            return response()->json(['Status successfully deleted.']);
-        }
-
-        return redirect($user->url());
-    }
-
-    public function storeShare(Request $request): JsonResponse|RedirectResponse
-    {
-        $this->authCheck();
-
-        $this->validate($request, [
-            'item' => 'required|integer|min:1',
-        ]);
-
-        $user = $request->user();
-        $profile = $user->profile;
-
-        $status = Status::whereScope('public')->findOrFail($request->input('item'));
-
-        $statusAccount = AccountService::get($status->profile_id);
-        abort_if(! $statusAccount || isset($statusAccount['moved']['id']), 422, 'Account moved');
-
-        $count = $status->reblogs_count;
-
-        $shares = Status::whereProfileId($profile->id)
-            ->whereReblogOfId($status->id)
-            ->get();
-
-        if ($shares->isNotEmpty()) {
-            foreach ($shares as $share) {
-                UndoSharePipeline::dispatch($share);
-                $count--;
+            if ($n > 1) {
+                $page['prev'] = $base.'?page='.($n - 1);
             }
-            ReblogService::del($profile->id, $status->id);
-        } else {
-            // A share carries no caption. Empty string is valid whether the
-            // column is nullable or NOT NULL (it is NOT NULL on MySQL/MariaDB),
-            // so use it regardless of driver rather than inserting null.
-            $share = new Status;
-            $share->caption = '';
-            $share->rendered = '';
-            $share->profile_id = $profile->id;
-            $share->reblog_of_id = $status->id;
-            $share->in_reply_to_profile_id = $status->profile_id;
-            $share->type = 'share';
-            $share->save();
-            $count++;
 
-            SharePipeline::dispatch($share);
-            ReblogService::add($profile->id, $status->id);
+            if ($n < $last) {
+                $page['next'] = $base.'?page='.($n + 1);
+            }
+
+            return $page;
+        };
+
+        if ($number !== null) {
+            abort_unless(is_string($number) && ctype_digit($number) && (int) $number >= 1 && (int) $number <= $last, 404);
+
+            return $this->collectionJson($page((int) $number));
         }
 
-        Cache::forget('status:'.$status->id.':sharedby:userid:'.$user->id);
-        StatusService::del($status->id);
+        return $this->collectionJson([
+            'id' => $base,
+            'type' => 'OrderedCollection',
+            'attributedTo' => $status->profile->permalink(),
+            'totalItems' => count($items),
+            'first' => $page(1),
+        ]);
+    }
 
-        if ($request->ajax()) {
-            return response()->json(['code' => 200, 'msg' => 'Share saved', 'count' => $count]);
+    protected function collectionStatus(Request $request, string $username, string $id): Status
+    {
+        abort_unless((bool) config_cache('federation.activitypub.enabled') && ctype_digit($id), 404);
+
+        $signer = ActivityPubSignedFetchService::verify($request);
+
+        abort_if(SignedFetchPolicy::serverWide() && ! $signer, 401);
+
+        $retry = ThreadCollectionService::throttle($signer?->domain, $request->ip());
+
+        if ($retry !== null) {
+            abort(429, 'Too many requests', ['Retry-After' => (string) $retry]);
         }
 
-        return redirect($status->url());
+        $status = $this->findForActivityPub($request, $username, $id);
+
+        abort_unless(
+            in_array($status->scope, ThreadCollectionService::SCOPES, true) && PublicContentService::status($status->id) !== null,
+            404
+        );
+
+        abort_if($signer && $signer->domain && AccountService::blocksDomain($status->profile_id, $signer->domain), 404);
+
+        return $status;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    protected function collectionJson(array $data): JsonResponse
+    {
+        return response()->json(
+            ['@context' => 'https://www.w3.org/ns/activitystreams', ...$data],
+            200,
+            ['Content-Type' => 'application/activity+json'],
+            JSON_UNESCAPED_SLASHES
+        );
     }
 
     public function showActivityPub(Request $request, Status|array $status): JsonResponse
     {
         $id = $status instanceof Status ? $status->id : $status['id'];
+
+        if ($status instanceof Status && $request->headers->has('signature')) {
+            StatusFetcherService::record($status, ActivityPubSignedFetchService::verify($request));
+        }
 
         return response()->json(
             $this->activityPubObject($id),
@@ -262,64 +294,16 @@ class StatusController extends Controller
         );
     }
 
-    public function edit(Request $request, string $username, string $id): View
+    public function edit(Request $request, string $username, string $id): RedirectResponse
     {
         $this->authCheck();
 
-        $user = $request->user()->profile;
-        $status = Status::whereProfileId($user->id)
-            ->with('media')
-            ->findOrFail($id);
-        $licenses = License::get();
+        $status = Status::whereProfileId($request->user()->profile_id)->findOrFail($id);
+        $url = WebUiUrls::postById($status->id);
 
-        return view('status.edit', ['user' => $user, 'status' => $status, 'licenses' => $licenses]);
-    }
+        abort_unless($url, 404);
 
-    public function editStore(Request $request, string $username, string $id): RedirectResponse
-    {
-        $this->authCheck();
-
-        $this->validate($request, [
-            'license' => 'nullable|integer|min:1|max:16',
-        ]);
-
-        $status = Status::whereProfileId($request->user()->profile_id)
-            ->with('media')
-            ->findOrFail($id);
-
-        $licenseId = $request->input('license');
-
-        $status->media->each(function ($media) use ($licenseId) {
-            $media->license = $licenseId;
-            $media->save();
-        });
-
-        Cache::forget('status:transformer:media:attachments:'.$status->id);
-        StatusService::del($status->id);
-
-        return redirect($status->url());
-    }
-
-    public function toggleVisibility(Request $request): JsonResponse
-    {
-        $this->authCheck();
-
-        $this->validate($request, [
-            'item' => 'required|string|min:1|max:20',
-            'disableComments' => 'required|boolean',
-        ]);
-
-        $user = $request->user();
-        $status = Status::findOrFail($request->input('item'));
-
-        abort_if($status->profile_id != $user->profile_id && ! $user->is_admin, 403);
-
-        $status->comments_disabled = ! $status->comments_disabled;
-        $status->save();
-
-        StatusService::del($status->id);
-
-        return response()->json([200]);
+        return redirect($url.'?edit=1');
     }
 
     public function storeView(Request $request): JsonResponse

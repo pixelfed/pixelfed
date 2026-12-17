@@ -94,6 +94,12 @@ class MediaDeletePipeline implements ShouldBeUniqueUntilProcessing, ShouldQueue
             return 1;
         }
 
+        if ($media->provider !== null) {
+            $media->delete();
+
+            return 1;
+        }
+
         $ownerUserId = $media->user_id;
         $ownerMediaSize = (int) $media->size;
         $path = $media->media_path;

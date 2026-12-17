@@ -3,6 +3,7 @@
 namespace App\Jobs\MediaPipeline;
 
 use App\Models\Media;
+use App\Services\Federation\StatusFederationGate;
 use App\Services\MediaStorageService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -49,5 +50,7 @@ class MediaStoragePipeline implements ShouldQueue
             Log::warning("MediaStoragePipeline: Failed to store media {$media->id}: ".$e->getMessage());
             throw $e;
         }
+
+        StatusFederationGate::mediaSettled($media);
     }
 }

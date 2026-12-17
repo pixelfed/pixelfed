@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\StatusController;
 use App\Http\Resources\StatusStateless;
 use App\Jobs\MediaPipeline\ProcessImage;
+use App\Jobs\ProfilePipeline\FederateActorUpdate;
 use App\Jobs\ReportPipeline\ReportNotifyAdminViaEmail;
 use App\Jobs\StatusPipeline\NewStatusPipeline;
 use App\Jobs\StatusPipeline\RemoteStatusDelete;
@@ -31,13 +32,16 @@ use App\Rules\ExpoPushTokenRule;
 use App\Rules\NotRegistrationBlocked;
 use App\Rules\ValidUsername;
 use App\Services\AccountService;
+use App\Services\AvatarService;
 use App\Services\BouncerService;
 use App\Services\EmailService;
 use App\Services\FollowerService;
+use App\Services\Media\CameraDetails;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
 use App\Services\NotificationAppGatewayService;
+use App\Services\PostLanguageService;
 use App\Services\ProfileStatusService;
 use App\Services\PublicTimelineService;
 use App\Services\PushNotificationService;
@@ -58,8 +62,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Laravel\Passport\RefreshToken;
 use Laravel\Passport\Token;
+use Laravel\Passport\TransientToken;
 use League\Fractal;
 use League\Fractal\Serializer\ArraySerializer;
 
@@ -250,27 +256,11 @@ class ApiV1Dot1Controller extends Controller
             abort_if(BouncerService::checkIp($request->ip()), 404);
         }
 
-        $avatar = $user->profile->avatar;
-
-        if (
-            $avatar->media_path == 'public/avatars/default.png' ||
-            $avatar->media_path == 'public/avatars/default.jpg'
-        ) {
-            return AccountService::get($user->profile_id);
+        if (AvatarService::reset($user->profile)) {
+            Cache::forget('user:account:id:'.$user->id);
+            AccountService::del($user->profile_id);
+            FederateActorUpdate::dispatch((int) $user->profile_id)->onQueue('low');
         }
-
-        if (is_file(storage_path('app/'.$avatar->media_path))) {
-            @unlink(storage_path('app/'.$avatar->media_path));
-        }
-
-        $avatar->media_path = 'public/avatars/default.jpg';
-        $avatar->change_count = $avatar->change_count + 1;
-        $avatar->save();
-
-        Cache::forget('avatar:'.$user->profile_id);
-        Cache::forget("avatar:{$user->profile_id}");
-        Cache::forget('user:account:id:'.$user->id);
-        AccountService::del($user->profile_id);
 
         return AccountService::get($user->profile_id);
     }
@@ -338,7 +328,8 @@ class ApiV1Dot1Controller extends Controller
         ]);
 
         $revokeOthers = $request->boolean('revoke_other_sessions');
-        $currentId = $request->user()->token()->id;
+        $currentToken = $request->user()->token();
+        $currentId = $currentToken instanceof Token ? $currentToken->id : null;
 
         $user->password = bcrypt($request->input('new_password'));
         $user->save();
@@ -346,7 +337,7 @@ class ApiV1Dot1Controller extends Controller
         $revoked = 0;
         if ($revokeOthers) {
             $ids = $user->tokens()
-                ->whereKeyNot($currentId)
+                ->when($currentId, fn ($query) => $query->whereKeyNot($currentId))
                 ->where('revoked', false)
                 ->pluck('id');
 
@@ -625,6 +616,18 @@ class ApiV1Dot1Controller extends Controller
         $accessToken = $request->user()->token();
         $currentId = $accessToken instanceof Token ? $accessToken->id : null;
 
+        if ($accessToken instanceof TransientToken) {
+            $request->validate([
+                'password' => 'required|string|max:1000',
+            ]);
+
+            if (! Hash::check((string) $request->input('password'), (string) $user->password)) {
+                throw ValidationException::withMessages([
+                    'password' => 'The password you entered is incorrect.',
+                ]);
+            }
+        }
+
         $token = $user->tokens()->with('client')->whereKey($id)->first();
         abort_if(! $token, 404);
         abort_if($token->id === $currentId, 422, 'You cannot revoke the current session. Sign out instead.');
@@ -653,6 +656,7 @@ class ApiV1Dot1Controller extends Controller
         return [
             'open' => (bool) config_cache('pixelfed.open_registration'),
             'iara' => (bool) config_cache('pixelfed.allow_app_registration'),
+            'min_age' => (int) config('pixelfed.min_registration_age', 16),
         ];
     }
 
@@ -1359,6 +1363,7 @@ class ApiV1Dot1Controller extends Controller
             'sensitive' => 'nullable',
             'visibility' => 'string|in:private,unlisted,public',
             'spoiler_text' => 'sometimes|max:140',
+            'language' => PostLanguageService::INPUT_RULE,
         ]);
 
         if ($request->hasHeader('idempotency-key')) {
@@ -1381,9 +1386,7 @@ class ApiV1Dot1Controller extends Controller
         }
         $user = $request->user();
 
-        if ($user->has_roles) {
-            abort_if(! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
-        }
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         $profile = $user->profile;
 
@@ -1449,6 +1452,7 @@ class ApiV1Dot1Controller extends Controller
         $status->scope = $visibility;
         $status->visibility = $visibility;
         $status->type = StatusController::mimeTypeCheck([$mime]);
+        $status->language = PostLanguageService::forInput($request->input('language'), $user);
         $status->save();
 
         if (! $status) {
@@ -1468,6 +1472,7 @@ class ApiV1Dot1Controller extends Controller
         if ($license) {
             $media->license = $license;
         }
+        CameraDetails::capture($media, $photo->getRealPath());
         $media->save();
 
         switch ($media->mime) {
@@ -1477,6 +1482,7 @@ class ApiV1Dot1Controller extends Controller
             case 'image/webp':
             case 'image/heic':
             case 'image/avif':
+            case 'image/gif':
                 ProcessImage::dispatch($media);
                 break;
 
@@ -1500,7 +1506,7 @@ class ApiV1Dot1Controller extends Controller
 
         $res = StatusService::getMastodon($status->id, false);
         $res['favourited'] = false;
-        $res['language'] = 'en';
+        $res['language'] ??= null;
         $res['bookmarked'] = false;
         $res['card'] = null;
 

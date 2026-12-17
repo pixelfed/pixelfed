@@ -47,8 +47,13 @@ use Illuminate\Support\Str;
  * @property array<array-key, mixed>|null $srcset
  * @property int|null $width
  * @property int|null $height
+ * @property float|null $focus_x
+ * @property float|null $focus_y
  * @property bool|null $skip_optimize
  * @property string|null $replicated_at
+ * @property bool|null $is_gifv
+ * @property string|null $provider
+ * @property array<string, mixed>|null $provider_data
  * @property-read Profile|null $profile
  * @property-read Status|null $status
  *
@@ -110,6 +115,10 @@ class Media extends Model
             'srcset' => 'array',
             'deleted_at' => 'datetime',
             'skip_optimize' => 'boolean',
+            'is_gifv' => 'boolean',
+            'provider_data' => 'array',
+            'focus_x' => 'float',
+            'focus_y' => 'float',
         ];
     }
 
@@ -230,7 +239,7 @@ class Media extends Model
                 break;
 
             case 'video':
-                $verb = 'Video';
+                $verb = $this->is_gifv ? 'Gifv' : 'Video';
                 break;
 
             default:
@@ -239,6 +248,15 @@ class Media extends Model
         }
 
         return $verb;
+    }
+
+    public function statusMime(): ?string
+    {
+        if ($this->provider !== null) {
+            return str_starts_with((string) $this->mime, 'video/') && ! $this->is_gifv ? 'video/mp4' : 'image/jpg';
+        }
+
+        return $this->is_gifv ? 'image/gif' : $this->mime;
     }
 
     public function getMetadata()

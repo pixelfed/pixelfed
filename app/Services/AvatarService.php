@@ -14,6 +14,50 @@ use League\Flysystem\UnableToRetrieveMetadata;
 
 class AvatarService
 {
+    public const SIZE = 400;
+
+    public const DEFAULT_PATHS = ['public/avatars/default.jpg', 'public/avatars/default.png'];
+
+    public static function reset(Profile $profile): bool
+    {
+        $avatar = $profile->avatar;
+
+        if (! $avatar) {
+            return false;
+        }
+
+        $path = (string) $avatar->media_path;
+        $isDefault = $path === '' || in_array($path, self::DEFAULT_PATHS, true);
+
+        if ($isDefault && ! $avatar->cdn_url) {
+            return false;
+        }
+
+        if (! $isDefault && str_starts_with($path, 'public/')) {
+            try {
+                Storage::delete($path);
+            } catch (Exception) {
+            }
+        }
+
+        if ($avatar->cdn_url && (bool) config_cache('pixelfed.cloud_storage')) {
+            try {
+                Storage::disk(config('filesystems.cloud'))->deleteDirectory('cache/avatars/'.$avatar->profile_id);
+            } catch (Exception) {
+            }
+        }
+
+        $avatar->media_path = 'public/avatars/default.jpg';
+        $avatar->cdn_url = null;
+        $avatar->change_count = $avatar->change_count + 1;
+        $avatar->last_processed_at = now();
+        $avatar->save();
+
+        Cache::forget('avatar:'.$profile->id);
+
+        return true;
+    }
+
     public static function get($profile_id)
     {
         $exists = Cache::get('avatar:'.$profile_id);

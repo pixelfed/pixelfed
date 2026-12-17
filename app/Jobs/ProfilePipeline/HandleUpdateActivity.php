@@ -3,10 +3,15 @@
 namespace App\Jobs\ProfilePipeline;
 
 use App\Jobs\AvatarPipeline\RemoteAvatarFetchFromUrl;
+use App\Jobs\CustomEmojiPipeline\ImportRemoteEmoji;
 use App\Models\Profile;
 use App\Services\ActorKeyService;
 use App\Services\CollectionService;
+use App\Services\ProfileFieldService;
+use App\Services\RemoteCollectionService;
+use App\Services\RemoteStarterKitService;
 use App\Services\SanitizeService;
+use App\Services\StarterKitConsentService;
 use App\Util\Lexer\Autolink;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -76,12 +81,18 @@ class HandleUpdateActivity implements ShouldQueue
         $profile->bio = $this->cleanBio($object['summary'] ?? null);
         $profile->name = $this->cleanName($object['name'] ?? null);
         $profile->can_collect = CollectionService::policyFromActor($object);
+        $profile->feature_approval = StarterKitConsentService::parseActor($object);
 
         if ($profile->isDirty()) {
             $profile->save();
         }
 
         ActorKeyService::syncRemote($profile, $object);
+        ProfileFieldService::syncRemote($profile, $object);
+        RemoteCollectionService::linkActor($profile, $object);
+        RemoteStarterKitService::linkActor($profile, $object);
+        RemoteCollectionService::pinsStale($profile);
+        ImportRemoteEmoji::dispatchFor($object, (int) $profile->id);
 
         $iconUrl = $object['icon']['url'] ?? null;
         if (is_string($iconUrl) && $iconUrl !== '') {
@@ -108,7 +119,7 @@ class HandleUpdateActivity implements ShouldQueue
 
         if (mb_strlen($text) > 500) {
             $text = mb_substr($text, 0, (int) config('pixelfed.max_bio_length'));
-            $summary = Autolink::create()->autolink($text);
+            $summary = Autolink::create()->remoteText()->autolink($text);
         }
 
         $clean = app(SanitizeService::class)->html($summary);

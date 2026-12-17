@@ -2,13 +2,19 @@
 
 namespace App\Jobs\StatusPipeline;
 
+use App\Jobs\MediaPipeline\RemoteVideoPosterPipeline;
 use App\Models\Media;
 use App\Models\ModLog;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\StatusEdit;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Media\ExifData;
+use App\Services\Media\FocalPoint;
+use App\Services\Media\RemoteVideoPoster;
 use App\Services\MediaService;
+use App\Services\PostLanguageService;
+use App\Services\QuotePostService;
 use App\Services\SanitizeService;
 use App\Services\SecureMediaFetchService;
 use App\Services\StatusService;
@@ -159,6 +165,8 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
                 'status_id' => null,
             ]);
 
+        $videos = count(array_filter($validated, fn ($v) => str_starts_with((string) $v['res']['mime'], 'video/')));
+
         foreach ($validated as $v) {
             $n = $v['n'];
             $url = $v['url'];
@@ -180,9 +188,15 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $m->license = $license === null ? null : (string) $license;
             $m->skip_optimize = true;
             $m->order = $v['key'] + 1;
+            ExifData::applyRemote($m, $n);
+            FocalPoint::applyRemote($m, $n);
             $m->save();
 
             ContentCredentialService::storeRemote($m, $n);
+
+            if ($m->mimeType() === 'video') {
+                RemoteVideoPosterPipeline::dispatch($m, RemoteVideoPoster::posterUrl($n, $activity, $videos === 1));
+            }
         }
 
         MediaService::del($status->id);
@@ -194,6 +208,7 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $cleanedCaption = app(SanitizeService::class)->html($activity['content']);
             $status->caption = strip_tags($cleanedCaption);
             $status->rendered = $cleanedCaption;
+            $status->language = PostLanguageService::fromObject($activity) ?? $status->language;
         }
 
         if (isset($activity['sensitive'])) {
@@ -230,9 +245,19 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $status->cw_summary = null;
         }
 
+        $profile = $status->profile;
+
+        if ($profile) {
+            $status->quote_policy = QuotePostService::remotePolicyFlags($activity, $profile);
+        }
+
         $status->edited_at = now();
         $status->save();
         StatusService::del($status->id);
+
+        if ($status->in_reply_to_id === null) {
+            QuotePostService::fromRemote($status, $activity);
+        }
     }
 
     protected function createEdit($status, $activity)

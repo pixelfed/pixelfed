@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Profile;
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use App\Util\Webfinger\WebfingerUrl;
 
@@ -58,7 +59,7 @@ class WebfingerService
             return null;
         }
 
-        if (in_array($host, InstanceService::getBannedDomains())) {
+        if (! FederationPolicy::allows($host)) {
             return null;
         }
 

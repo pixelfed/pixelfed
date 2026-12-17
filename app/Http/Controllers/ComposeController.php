@@ -8,17 +8,20 @@ use App\Jobs\VideoPipeline\VideoThumbnail;
 use App\Models\Hashtag;
 use App\Models\Media;
 use App\Models\MediaTag;
-use App\Models\Notification;
 use App\Models\Poll;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
+use App\Services\Klipy\KlipyMedia;
+use App\Services\Media\AltTextPolicy;
+use App\Services\Media\CameraDetails;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\MediaStorageService;
 use App\Services\MediaTagService;
+use App\Services\MemberRoleService;
 use App\Services\PlaceService;
 use App\Services\QuoteService;
 use App\Services\SnowflakeService;
@@ -28,7 +31,6 @@ use App\Services\UserStorageService;
 use App\Transformer\Api\MediaTransformer;
 use App\Util\Media\Filter;
 use App\Util\Media\License;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,11 +49,6 @@ class ComposeController extends Controller
         $this->middleware('auth');
         $this->fractal = new Fractal\Manager;
         $this->fractal->setSerializer(new ArraySerializer);
-    }
-
-    public function show(Request $request): View
-    {
-        return view('status.compose');
     }
 
     public function mediaUpload(Request $request): JsonResponse
@@ -75,7 +72,7 @@ class ComposeController extends Controller
 
         $user = $request->user();
         $profile = $user->profile;
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         $limitKey = 'compose:rate-limit:media-upload:'.$user->id;
         $limitTtl = now()->addMinutes(15);
@@ -129,6 +126,7 @@ class ComposeController extends Controller
         $media->filter_class = $filterClass;
         $media->filter_name = $filterName;
         $media->version = '3';
+        CameraDetails::capture($media, $photo->getRealPath());
         $media->save();
 
         $preview_url = $media->url().'?v='.time();
@@ -140,6 +138,7 @@ class ComposeController extends Controller
             case 'image/webp':
             case 'image/heic':
             case 'image/avif':
+            case 'image/gif':
                 ProcessImage::dispatch($media);
                 break;
 
@@ -176,7 +175,7 @@ class ComposeController extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         $limitKey = 'compose:rate-limit:media-updates:'.$user->id;
         $limitTtl = now()->addMinutes(15);
@@ -231,7 +230,7 @@ class ComposeController extends Controller
             'id' => 'required|integer|min:1|exists:media,id',
         ]);
 
-        abort_if($request->user()->has_roles && ! UserRoleService::can('can-post', $request->user()->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($request->user(), 'can-post'), 403, 'Invalid permissions for this action');
 
         $media = Media::whereNull('status_id')
             ->whereUserId(Auth::id())
@@ -272,7 +271,7 @@ class ComposeController extends Controller
         $user = $request->user();
         $currentUserId = $request->user()->profile_id;
 
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         $blocked = UserFilterService::searchExcludedProfileIds($request->user()->profile_id);
 
@@ -311,48 +310,13 @@ class ComposeController extends Controller
         return $results;
     }
 
-    public function searchUntag(Request $request): array
-    {
-        abort_if(! $request->user(), 403);
-
-        $this->validate($request, [
-            'status_id' => 'required',
-            'profile_id' => 'required',
-        ]);
-
-        abort_if($request->user()->has_roles && ! UserRoleService::can('can-post', $request->user()->id), 403, 'Invalid permissions for this action');
-
-        $user = $request->user();
-        $status_id = $request->input('status_id');
-        $profile_id = (int) $request->input('profile_id');
-
-        abort_if((int) $user->profile_id !== $profile_id, 400);
-
-        $tag = MediaTag::whereStatusId($status_id)
-            ->whereProfileId($profile_id)
-            ->first();
-
-        if (! $tag) {
-            return [];
-        }
-        Notification::whereItemType(MediaTag::class)
-            ->whereItemId($tag->id)
-            ->whereProfileId($profile_id)
-            ->whereAction('tagged')
-            ->delete();
-
-        MediaTagService::untag($status_id, $profile_id);
-
-        return [200];
-    }
-
     public function searchLocation(Request $request)
     {
         abort_if(! $request->user(), 403);
         $this->validate($request, [
             'q' => 'required|string|max:100',
         ]);
-        abort_if($request->user()->has_roles && ! UserRoleService::can('can-post', $request->user()->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($request->user(), 'can-post'), 403, 'Invalid permissions for this action');
         $pid = $request->user()->profile_id;
         abort_if(! $pid, 400);
 
@@ -454,7 +418,7 @@ class ComposeController extends Controller
             ],
         ]);
 
-        abort_if($request->user()->has_roles && ! UserRoleService::can('can-post', $request->user()->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($request->user(), 'can-post'), 403, 'Invalid permissions for this action');
 
         $q = $request->input('q');
 
@@ -513,7 +477,7 @@ class ComposeController extends Controller
             'q' => 'required|string|min:2|max:50',
         ]);
 
-        abort_if($request->user()->has_roles && ! UserRoleService::can('can-post', $request->user()->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($request->user(), 'can-post'), 403, 'Invalid permissions for this action');
 
         $q = $request->input('q');
 
@@ -555,7 +519,7 @@ class ComposeController extends Controller
             // 'optimize_media' => 'nullable'
         ]);
 
-        abort_if($request->user()->has_roles && ! UserRoleService::can('can-post', $request->user()->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($request->user(), 'can-post'), 403, 'Invalid permissions for this action');
 
         if (config('costar.enabled') == true) {
             $blockedKeywords = config('costar.keyword.block');
@@ -589,7 +553,10 @@ class ComposeController extends Controller
         $license = in_array($request->input('license'), License::keys()) ? $request->input('license') : null;
 
         $visibility = $request->input('visibility');
+        abort_if(UserRoleService::denies($request->user(), 'can-post-links') && MemberRoleService::hasLinks($request->input('caption')), 422, MemberRoleService::LINKS_MESSAGE);
+        $visibility = MemberRoleService::clampVisibility($request->user(), $visibility);
         $medias = $request->input('media');
+        abort_if(AltTextPolicy::missingForItems($request->user(), array_slice((array) $medias, 0, (int) config_cache('pixelfed.max_album_length'))), 422, AltTextPolicy::MESSAGE);
         $attachments = [];
         $status = new Status;
         $mimes = [];
@@ -606,6 +573,7 @@ class ComposeController extends Controller
             if ($m->profile_id !== $profile->id || $m->status_id || DirectMessageService::isMessageMedia($m->id)) {
                 abort(403, 'Invalid media id');
             }
+            abort_if($m->provider !== null, 422, KlipyMedia::REPLIES_ONLY);
             $m->filter_class = isset($media['filter_class']) && in_array($media['filter_class'], Filter::classes()) ? $media['filter_class'] : null;
             $m->license = $license;
             $m->caption = isset($media['alt']) ? strip_tags($media['alt']) : null;
@@ -613,7 +581,7 @@ class ComposeController extends Controller
             $m->is_nsfw = $cw;
             $m->save();
             $attachments[] = $m;
-            array_push($mimes, $m->mime);
+            array_push($mimes, $m->statusMime());
         }
 
         abort_if(empty($attachments), 422);
@@ -707,7 +675,7 @@ class ComposeController extends Controller
             'tagged' => 'nullable',
         ]);
 
-        abort_if($request->user()->has_roles && ! UserRoleService::can('can-post', $request->user()->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($request->user(), 'can-post'), 403, 'Invalid permissions for this action');
 
         if (config('costar.enabled') == true) {
             $blockedKeywords = config('costar.keyword.block');
@@ -724,6 +692,8 @@ class ComposeController extends Controller
         $user = $request->user();
         $profile = $user->profile;
         $visibility = $request->input('visibility');
+        abort_if(UserRoleService::denies($user, 'can-post-links') && MemberRoleService::hasLinks($request->input('caption')), 422, MemberRoleService::LINKS_MESSAGE);
+        $visibility = MemberRoleService::clampVisibility($user, $visibility);
         $status = new Status;
         $place = $request->input('place');
         $cw = $profile->cw == true ? true : $request->boolean('cw');
@@ -791,7 +761,7 @@ class ComposeController extends Controller
             'id' => 'required|integer|min:1',
         ]);
 
-        abort_if($request->user()->has_roles && ! UserRoleService::can('can-post', $request->user()->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($request->user(), 'can-post'), 403, 'Invalid permissions for this action');
 
         $media = Media::whereUserId($request->user()->id)
             ->whereNull('status_id')
@@ -825,7 +795,7 @@ class ComposeController extends Controller
     public function composeSettings(Request $request): JsonResponse
     {
         $uid = $request->user()->id;
-        abort_if($request->user()->has_roles && ! UserRoleService::can('can-post', $request->user()->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($request->user(), 'can-post'), 403, 'Invalid permissions for this action');
 
         $types = config_cache('pixelfed.media_types');
         if (str_contains($types, ',')) {
@@ -864,7 +834,7 @@ class ComposeController extends Controller
         ]);
         abort(404);
         abort_if(config('instance.polls.enabled') == false, 404, 'Polls not enabled');
-        abort_if($request->user()->has_roles && ! UserRoleService::can('can-post', $request->user()->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($request->user(), 'can-post'), 403, 'Invalid permissions for this action');
 
         abort_if(Status::whereType('poll')
             ->whereProfileId($request->user()->profile_id)

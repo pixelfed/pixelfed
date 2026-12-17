@@ -54,7 +54,7 @@ class AdminNewReport extends Mailable
         $reporter = AccountService::get($report->profile_id, true);
         $reported = AccountService::get($report->reported_profile_id, true);
         $title = 'New '.$object_type.' Report (#'.$report->id.')';
-        $reportUrl = url('/i/admin/reports/show/'.$report->id.'?ref=email');
+        $reportUrl = url('/i/admin/reports?id='.$report->id);
         $data = [
             'report' => $report,
             'object_type' => $object_type,
@@ -68,16 +68,16 @@ class AdminNewReport extends Mailable
         if ($object_type === 'Status') {
             $data['reported_status'] = StatusService::get($report['object_id'], false);
             if ($reporter && $reported) {
-                $data['message'] = '<a href="'.url('/i/web/profile/'.$reporter['id']).'">@'.
-                    $reporter['acct'].'</a> reported a post by <a href="'.url('/i/web/profile/'.$reported['id']).
+                $data['message'] = '<a href="'.url('/@'.$reporter['acct']).'">@'.
+                    $reporter['acct'].'</a> reported a post by <a href="'.url('/@'.$reported['acct']).
                     '">@'.$reported['acct'].'</a> as '.$report->type.'.';
             }
         }
 
         if ($object_type === 'Profile') {
             if ($reporter && $reported) {
-                $data['message'] = '<a href="'.url('/i/web/profile/'.$reporter['id']).'">@'.
-                    $reporter['acct'].'</a> reported <a href="'.url('/i/web/profile/'.$reported['id']).
+                $data['message'] = '<a href="'.url('/@'.$reporter['acct']).'">@'.
+                    $reporter['acct'].'</a> reported <a href="'.url('/@'.$reported['acct']).
                     '">@'.$reported['acct'].'</a>\'s profile as '.$report->type.'.';
             }
         }
