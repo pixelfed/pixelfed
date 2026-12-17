@@ -120,6 +120,7 @@ class InstanceService
         Cache::forget(self::CACHE_KEY_ALLOWED_DOMAINS);
         Cache::forget(self::CACHE_KEY_STATS);
         Cache::forget(self::CACHE_KEY_API_PEERS_LIST);
+        PopularAccountsService::forget();
 
         self::getBannedDomains();
         self::getUnlistedDomains();

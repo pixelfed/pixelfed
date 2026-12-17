@@ -101,7 +101,10 @@ export function useUpdateServer() {
 
   return useMutation({
     mutationFn: ({ domain, input }: { domain: string; input: ServerUpdate }) => updateServer(domain, input),
-    onSuccess: (server) => patchServer(server, queryClient),
+    onSuccess: (server) => {
+      patchServer(server, queryClient)
+      void queryClient.invalidateQueries({ queryKey: keys.suggestions() })
+    },
   })
 }
 
@@ -113,6 +116,7 @@ export function useRestrictServer() {
     onSuccess: (server) => {
       queryClient.setQueryData(keys.adminServer(server.domain), server)
       void queryClient.invalidateQueries({ queryKey: [...keys.adminServers(), 'list'] })
+      void queryClient.invalidateQueries({ queryKey: keys.suggestions() })
     },
   })
 }
@@ -162,6 +166,7 @@ export function useSetIsland() {
     onSuccess: (state) => {
       queryClient.setQueryData(keys.adminIsland(), state)
       void queryClient.invalidateQueries({ queryKey: keys.adminServers() })
+      void queryClient.invalidateQueries({ queryKey: keys.suggestions() })
     },
   })
 }
@@ -174,6 +179,7 @@ export function useAllowServers() {
       allowServers(domains, subdomains),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.adminServers() })
+      void queryClient.invalidateQueries({ queryKey: keys.suggestions() })
     },
   })
 }
@@ -189,6 +195,7 @@ export function useBlocklistImport() {
     mutationFn: importBlocklist,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.adminServers() })
+      void queryClient.invalidateQueries({ queryKey: keys.suggestions() })
     },
   })
 }

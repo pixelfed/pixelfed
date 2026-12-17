@@ -79,6 +79,7 @@ use App\Services\NewsroomService;
 use App\Services\NotificationService;
 use App\Services\OauthAppService;
 use App\Services\PlaceService;
+use App\Services\PopularAccountsService;
 use App\Services\PostLanguageService;
 use App\Services\ProfileFieldService;
 use App\Services\PublicTimelineService;
@@ -5260,43 +5261,9 @@ class ApiV1Controller extends Controller
         abort_if(! $request->user() || ! $request->user()->token(), 403);
         abort_unless($request->user()->tokenCan('read'), 403);
 
-        $pid = $request->user()->profile_id;
-
-        $pool = Cache::remember('api:v1.1:discover:accounts:popular:pool:v1', 14400, function () {
-            return DB::table('profiles')
-                ->where('is_private', false)
-                ->whereNull('status')
-                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'))
-                ->orderByDesc('followers_count')
-                ->limit(200)
-                ->pluck('id')
-                ->toArray();
-        });
-
-        $following = DB::table('followers')
-            ->where('profile_id', $pid)
-            ->whereIn('following_id', $pool)
-            ->pluck('following_id')
-            ->toArray();
-
-        $requested = DB::table('follow_requests')
-            ->where('follower_id', $pid)
-            ->whereIn('following_id', $pool)
-            ->pluck('following_id')
-            ->toArray();
-
-        $exclude = array_flip(array_merge(
-            [$pid],
-            $following,
-            $requested,
-            UserFilterService::filters($pid),
-            AdminShadowFilterService::getHideFromPublicFeedsList()
-        ));
-
-        $res = collect($pool)
-            ->reject(fn ($id): bool => isset($exclude[$id]))
+        $res = collect(PopularAccountsService::candidates((int) $request->user()->profile_id))
             ->take(50)
-            ->map(fn ($id) => AccountService::get($id, true))
+            ->map(fn (array $p) => AccountService::get($p['id'], true))
             ->filter()
             ->take(16)
             ->values();
@@ -5309,7 +5276,6 @@ class ApiV1Controller extends Controller
         abort_if(! $request->user() || ! $request->user()->token(), 403);
         abort_unless($request->user()->tokenCan('read'), 403);
 
-        $pid = $request->user()->profile_id;
         $limit = max(1, min((int) $request->input('limit', 16), 40));
 
         $cursor = Cursor::fromEncoded($request->input('cursor'));
@@ -5317,46 +5283,7 @@ class ApiV1Controller extends Controller
             $cursor = null;
         }
 
-        $pool = Cache::remember('api:v1.1:discover:accounts:popular:pool:v2', 14400, function () {
-            return DB::table('profiles')
-                ->select('id', 'followers_count')
-                ->where('is_private', false)
-                ->whereNull('status')
-                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'))
-                ->orderByDesc('followers_count')
-                ->orderByDesc('id')
-                ->limit(200)
-                ->get()
-                ->map(fn ($p): array => [
-                    'id' => (int) $p->id,
-                    'followers_count' => (int) $p->followers_count,
-                ])
-                ->all();
-        });
-
-        $poolIds = array_column($pool, 'id');
-
-        $following = DB::table('followers')
-            ->where('profile_id', $pid)
-            ->whereIn('following_id', $poolIds)
-            ->pluck('following_id')
-            ->all();
-
-        $requested = DB::table('follow_requests')
-            ->where('follower_id', $pid)
-            ->whereIn('following_id', $poolIds)
-            ->pluck('following_id')
-            ->all();
-
-        $exclude = array_flip(array_merge(
-            [$pid],
-            $following,
-            $requested,
-            UserFilterService::filters($pid),
-            AdminShadowFilterService::getHideFromPublicFeedsList()
-        ));
-
-        $candidates = collect($pool)->reject(fn ($p): bool => isset($exclude[$p['id']]));
+        $candidates = collect(PopularAccountsService::candidates((int) $request->user()->profile_id));
 
         if ($cursor) {
             [$afterCount, $afterId] = array_map('intval', $cursor->parameters(['followers_count', 'id']));
