@@ -22,7 +22,7 @@ import type {
 } from '@/types/admin'
 import type { IconName } from '@/utils/ionicons'
 
-export interface AdminNavItem {
+interface AdminNavItem {
   key: string
   label: string
   icon: IconName
@@ -32,12 +32,12 @@ export interface AdminNavItem {
   count?: AdminCountKey
 }
 
-export interface AdminNavSection {
+interface AdminNavSection {
   label: string
   items: AdminNavItem[]
 }
 
-export const ADMIN_NAV: AdminNavSection[] = [
+const ADMIN_NAV: AdminNavSection[] = [
   {
     label: '',
     items: [{ key: 'overview', label: 'Overview', icon: 'grid-outline', area: 'users.view', route: 'adminOverview' }],
@@ -264,7 +264,7 @@ export function compactNumber(value: number | null | undefined): string {
   )
 }
 
-export const REPORT_REASON_LABELS: Record<string, string> = {
+const REPORT_REASON_LABELS: Record<string, string> = {
   spam: 'Spam',
   sensitive: 'Sensitive',
   abusive: 'Harassment',

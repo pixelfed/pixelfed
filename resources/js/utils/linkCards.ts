@@ -116,7 +116,7 @@ export function withoutUrls(text: string): string {
   return text.replace(URL_RE, '').trim()
 }
 
-export function localKind(url: string): LinkCardType | null {
+function localKind(url: string): LinkCardType | null {
   const path = localPath(url)?.split(/[?#]/)[0]?.replace(/\/$/, '')
   return path ? (PATHS.find(([pattern]) => pattern.test(path))?.[1] ?? null) : null
 }

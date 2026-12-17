@@ -22,11 +22,11 @@ export function normalizeHandle(input: string): string | null {
   return DOMAIN.test(domain) ? `${match[1]}@${domain}` : null
 }
 
-export function fillTemplate(template: string, values: Record<string, string>): string {
+function fillTemplate(template: string, values: Record<string, string>): string {
   return template.replace(/\{([A-Za-z][A-Za-z-]*)\}/g, (_match, name: string) => encodeURIComponent(values[name] ?? ''))
 }
 
-export function safeIntentUrl(url: string): string | null {
+function safeIntentUrl(url: string): string | null {
   let parsed: URL
   try {
     parsed = new URL(url)
@@ -52,7 +52,7 @@ export function postOf(status: Status): Status {
   return status.reblog ?? status
 }
 
-export function statusObjectId(status: Status): string {
+function statusObjectId(status: Status): string {
   const post = postOf(status)
   return String(post.uri || post.url || '')
 }
@@ -61,7 +61,7 @@ export function isLocalAccount(account: Account): boolean {
   return !account.acct.includes('@')
 }
 
-export function accountObjectId(account: Account): string {
+function accountObjectId(account: Account): string {
   return isLocalAccount(account) ? `https://${appConfig.domain}/users/${account.username}` : String(account.url ?? '')
 }
 

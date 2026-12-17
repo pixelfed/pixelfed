@@ -106,7 +106,7 @@ export function notifyLevelIcon(level: GroupNotifyLevel | null | undefined): Ico
   return 'notifications-outline'
 }
 
-export function reasonLabel(reason: GroupReportReason | string | null | undefined): string | null {
+function reasonLabel(reason: GroupReportReason | string | null | undefined): string | null {
   if (!reason) {
     return null
   }

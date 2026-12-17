@@ -2,7 +2,7 @@ import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Collection, CollectionVisibility, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 
-export const COLLECTIBLE_TYPES = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album']
+const COLLECTIBLE_TYPES = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album']
 
 export const VISIBILITY_LABELS: Record<CollectionVisibility, string> = {
   public: 'Public',

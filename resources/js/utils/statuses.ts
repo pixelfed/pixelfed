@@ -2,9 +2,9 @@ import type { RouteLocationRaw } from 'vue-router'
 import { appConfig } from '@/lib/config'
 import type { Place, Status } from '@/types/pixelfed'
 
-export const EDITABLE_TYPES = ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album']
+const EDITABLE_TYPES = ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album']
 
-export const EDITABLE_VISIBILITIES = ['public', 'unlisted', 'private']
+const EDITABLE_VISIBILITIES = ['public', 'unlisted', 'private']
 
 export const SPOILER_LIMIT = 140
 

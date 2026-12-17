@@ -93,7 +93,7 @@ export function groupPostRoute(groupId: string, postId: string): RouteLocationRa
   return { name: 'groupPost', params: { id: groupId, postId } }
 }
 
-export function groupCommentRoute(
+function groupCommentRoute(
   groupId: string,
   postId: string,
   commentId: string,

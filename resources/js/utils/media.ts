@@ -24,7 +24,7 @@ export function knownAspect(media?: MediaAttachment): number | null {
   return null
 }
 
-export function aspectFor(media?: MediaAttachment): number {
+function aspectFor(media?: MediaAttachment): number {
   return knownAspect(media) ?? 1
 }
 

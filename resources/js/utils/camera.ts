@@ -41,22 +41,22 @@ function trim(value: number): string {
   return String(Math.round(value * 10) / 10)
 }
 
-export function formatAperture(value?: number): string {
+function formatAperture(value?: number): string {
   return value ? `ƒ/${trim(value)}` : ''
 }
 
-export function formatShutter(value?: string): string {
+function formatShutter(value?: string): string {
   return value ? `${value}s` : ''
 }
 
-export function formatBias(value?: number): string {
+function formatBias(value?: number): string {
   if (value === undefined || value === null) {
     return ''
   }
   return value > 0 ? `+${trim(value)}` : trim(value)
 }
 
-export function formatFocal(camera: CameraDetails): string {
+function formatFocal(camera: CameraDetails): string {
   if (!camera.focal_length) {
     return ''
   }
@@ -65,7 +65,7 @@ export function formatFocal(camera: CameraDetails): string {
   return equiv && equiv !== Math.round(camera.focal_length) ? `${base} (${equiv} mm equiv.)` : base
 }
 
-export function formatTaken(value?: string): string {
+function formatTaken(value?: string): string {
   const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/)
   if (!match) {
     return ''

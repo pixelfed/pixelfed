@@ -4,7 +4,7 @@ const TAG_LINE = /^\s*#[\p{L}\p{M}\p{N}_]+(\s+#[\p{L}\p{M}\p{N}_]+)*\s*$/u
 /**
  * The hashtags already in a caption, lowercased and without the #.
  */
-export function captionTags(caption: string): Set<string> {
+function captionTags(caption: string): Set<string> {
   const found = new Set<string>()
   for (const match of caption.matchAll(TAG)) {
     found.add(match[2].toLowerCase())

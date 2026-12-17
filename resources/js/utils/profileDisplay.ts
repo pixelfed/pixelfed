@@ -1,7 +1,7 @@
 import type { ProfileCollectionStyle, ProfileDisplay, ProfilePostStyle } from '@/types/pixelfed'
 import type { IconName } from '@/utils/ionicons'
 
-export const DEFAULT_DISPLAY: ProfileDisplay = {
+const DEFAULT_DISPLAY: ProfileDisplay = {
   posts: 'grid',
   columns: 3,
   spacing: 'small',

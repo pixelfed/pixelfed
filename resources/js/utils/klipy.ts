@@ -1,6 +1,6 @@
 import type { MediaAttachment } from '@/types/pixelfed'
 
-export function isKlipyUrl(url?: string | null): boolean {
+function isKlipyUrl(url?: string | null): boolean {
   if (!url) {
     return false
   }

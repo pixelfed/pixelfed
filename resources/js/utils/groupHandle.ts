@@ -1,4 +1,4 @@
-export const GROUP_HANDLE_PATTERN = /^[a-z0-9_]{3,30}$/
+const GROUP_HANDLE_PATTERN = /^[a-z0-9_]{3,30}$/
 
 export function handleFromName(name: string): string {
   const base = name

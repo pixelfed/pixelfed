@@ -1,6 +1,6 @@
 import type { Account, Status } from '@/types/pixelfed'
 
-export interface TextTile {
+interface TextTile {
   kind: 'text'
   key: string
   item: Status
@@ -11,7 +11,7 @@ export interface TextTile {
   pinned: boolean
 }
 
-export interface MediaTile {
+interface MediaTile {
   kind: 'media'
   key: string
   item: Status
