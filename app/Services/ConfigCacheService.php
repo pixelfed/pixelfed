@@ -20,7 +20,32 @@ class ConfigCacheService
         'captcha.hcaptcha.secret',
         'captcha.turnstile.secret',
         'captcha.cap.secret',
+        'klipy.api_key',
     ];
+
+    public const RUNTIME_KEYS = [
+        'instance.email',
+        'pixelfed.min_registration_age',
+    ];
+
+    public static function applyRuntime(): void
+    {
+        if (! config('instance.enable_cc')) {
+            return;
+        }
+
+        foreach (self::RUNTIME_KEYS as $key) {
+            try {
+                $value = self::get($key);
+            } catch (\Throwable) {
+                continue;
+            }
+
+            if ($value !== null && $value !== false && $value !== '') {
+                config([$key => $value]);
+            }
+        }
+    }
 
     public static function get($key)
     {
@@ -49,6 +74,8 @@ class ConfigCacheService
             $stored = (function () use ($key) {
                 $allowed = [
                     'app.name',
+                    'instance.email',
+                    'pixelfed.min_registration_age',
                     'app.short_description',
                     'app.description',
                     'app.rules',
@@ -61,10 +88,49 @@ class ConfigCacheService
                     'pixelfed.open_registration',
                     'federation.activitypub.enabled',
                     'instance.stories.enabled',
+                    'instance.stories.max_per_day',
+                    'instance.stories.max_video_seconds',
+                    'instance.stories.federation',
+                    'instance.stories.replies',
+                    'instance.announcements.style',
+                    'groups.enabled',
+                    'groups.federation',
+                    'groups.acl.create_group.admins',
+                    'groups.acl.create_group.users',
+                    'groups.acl.create_group.min_account_days',
+                    'groups.limits.create_max',
+                    'groups.limits.member_max',
+                    'groups.federation_remote',
+                    'groups.private.software',
+                    'groups.notifications.busy_level',
+                    'groups.notifications.milestones_enabled',
+                    'groups.images.storage',
+                    'groups.images.avatars',
+                    'groups.images.photos',
+                    'groups.images.links',
+                    'groups.images.keep_days',
+                    'pixelfed.starter_kits.enabled',
+                    'pixelfed.starter_kits.create_mode',
+                    'pixelfed.starter_kits.max_items',
+                    'pixelfed.starter_kits.max_per_account',
+                    'pixelfed.starter_kits.picks',
+                    'pixelfed.starter_kits.remote',
+                    'pixelfed.starter_kits.blocked_domains',
                     'pixelfed.oauth_enabled',
                     'pixelfed.import.instagram.enabled',
                     'pixelfed.bouncer.enabled',
                     'federation.activitypub.authorized_fetch',
+                    'federation.activitypub.island',
+                    'instance.restricted.enabled',
+                    'federation.activitypub.backfill.enabled',
+                    'federation.activitypub.profile_backfill.enabled',
+                    'translation.enabled',
+                    'translation.source',
+                    'federation.activitypub.delivery.failure_threshold',
+                    'federation.activitypub.delivery.max_backoff',
+                    'federation.activitypub.delivery.fail_after_days',
+                    'instance.oauth.open_apps',
+                    'instance.oauth.review_apps',
 
                     'pixelfed.enforce_email_verification',
                     'pixelfed.max_account_size',
@@ -81,6 +147,10 @@ class ConfigCacheService
                     'account.autofollow',
                     'account.autofollow_usernames',
                     'config.discover.features',
+                    'instance.discover.public',
+                    'pixelfed.discover.remote',
+                    'pixelfed.discover.window_days',
+                    'pixelfed.discover.personalize',
 
                     'instance.has_legal_notice',
 
@@ -93,8 +163,14 @@ class ConfigCacheService
                     'pixelfed.directory.is_synced',
                     'pixelfed.directory.testimonials',
 
+                    'instance.static_header.default',
+                    'instance.static_header.locked',
                     'instance.landing.show_directory',
                     'instance.landing.show_explore',
+                    'instance.landing.popular_min_likes',
+                    'instance.landing.featured_creators',
+                    'instance.landing.layout',
+                    'instance.landing.layouts',
                     'instance.admin.pid',
                     'instance.banner.blurhash',
 
@@ -134,9 +210,17 @@ class ConfigCacheService
                     'captcha.active.forgot_email',
                     'captcha.active.curated_register',
                     'federation.custom_emoji.enabled',
+                    'federation.custom_emoji.limit',
+                    'federation.custom_emoji.shrink',
+                    'federation.custom_emoji.shrink_remote',
+                    'federation.custom_emoji.shrink_size',
+                    'federation.custom_emoji.webp_local',
 
                     'pixelfed.optimize_image',
                     'pixelfed.optimize_video',
+                    'media.camera_details',
+                    'klipy.enabled',
+                    'klipy.api_key',
                     'pixelfed.max_collection_length',
                     'media.delete_local_after_cloud',
                     'instance.user_filters.max_user_blocks',

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
 use App\Util\ActivityPub\Signatures\SignatureFormat;
@@ -33,6 +34,10 @@ class ActivityPubFetchService
      * Null when the last fetch did not fail.
      */
     private static ?bool $lastFailureTransient = null;
+
+    private static ?string $lastEtag = null;
+
+    private static bool $lastNotModified = false;
 
     /**
      * True when the fetch that just returned nothing failed in a way that
@@ -66,7 +71,7 @@ class ActivityPubFetchService
 
         $url = Helpers::validateUrl($url);
 
-        if (! $url) {
+        if (! $url || ! FederationPolicy::allowsUrl($url)) {
             self::failed(false);
 
             return false;
@@ -94,16 +99,59 @@ class ActivityPubFetchService
         return Helpers::validateUrl($url);
     }
 
-    public static function fetchRequest($url, $returnJsonFormat = false)
+    public static function getConditional(string $url, ?string $etag = null): ?string
+    {
+        $body = self::fetchRequest($url, false, $etag ? ['If-None-Match' => $etag] : []);
+
+        return is_string($body) ? $body : null;
+    }
+
+    public static function status(string $url): ?int
+    {
+        $url = Helpers::validateUrl($url);
+        $host = $url ? parse_url($url, PHP_URL_HOST) : null;
+
+        if (! $url || ! $host || ! FederationPolicy::allows($host)) {
+            return null;
+        }
+
+        $ips = Helpers::resolvePublicIps($host);
+
+        if ($ips === []) {
+            return null;
+        }
+
+        try {
+            return self::send($url, $host, parse_url($url, PHP_URL_PORT) ?: 443, $ips, self::signedHeaders($url))->status();
+        } catch (RequestException $e) {
+            return $e->response->status();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    public static function lastEtag(): ?string
+    {
+        return self::$lastEtag;
+    }
+
+    public static function notModified(): bool
+    {
+        return self::$lastNotModified;
+    }
+
+    public static function fetchRequest($url, $returnJsonFormat = false, array $extraHeaders = [])
     {
         self::$lastFailureTransient = null;
+        self::$lastEtag = null;
+        self::$lastNotModified = false;
 
         $currentUrl = $url;
 
         for ($redirects = 0; $redirects <= self::MAX_REDIRECTS; $redirects++) {
             $currentUrl = Helpers::validateUrl($currentUrl);
 
-            if (! $currentUrl) {
+            if (! $currentUrl || ! FederationPolicy::allowsUrl($currentUrl)) {
                 return self::failed(false);
             }
 
@@ -127,7 +175,7 @@ class ActivityPubFetchService
 
             for ($attempt = 0; $attempt < 2; $attempt++) {
                 try {
-                    $res = self::send($currentUrl, $host, $port, $ips, self::signedHeaders($currentUrl, $format));
+                    $res = self::send($currentUrl, $host, $port, $ips, [...self::signedHeaders($currentUrl, $format), ...$extraHeaders]);
                 } catch (RequestException $e) {
                     $fallback = $attempt === 0 ? SignatureNegotiator::fallback($format, $e->response->status()) : null;
 
@@ -177,6 +225,12 @@ class ActivityPubFetchService
                 continue;
             }
 
+            if ($res->status() === 304 && $extraHeaders !== []) {
+                self::$lastNotModified = true;
+
+                return null;
+            }
+
             if (! $res->ok()) {
                 return self::failed(self::isTransientStatus($res->status()));
             }
@@ -186,6 +240,8 @@ class ActivityPubFetchService
             }
 
             $body = $res->body();
+            $etag = $res->header('ETag');
+            self::$lastEtag = is_string($etag) && $etag !== '' && strlen($etag) <= 255 ? $etag : null;
 
             if (
                 $body === '' ||

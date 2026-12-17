@@ -2,7 +2,7 @@
 
 namespace App\Util\Webfinger;
 
-use App\Services\InstanceService;
+use App\Services\Federation\FederationPolicy;
 use App\Util\Lexer\Nickname;
 
 class WebfingerUrl
@@ -13,7 +13,7 @@ class WebfingerUrl
         if (! $n || ! isset($n['domain'], $n['username'])) {
             return false;
         }
-        if (in_array($n['domain'], InstanceService::getBannedDomains())) {
+        if (! FederationPolicy::allows($n['domain'])) {
             return false;
         }
 

@@ -15,6 +15,14 @@ beforeEach(function () {
     config(['filesystems.default' => 'local']);
 });
 
+function storyProbe(?float $duration): object
+{
+    $probe = Mockery::mock();
+    $probe->shouldReceive('duration')->andReturn($duration);
+
+    return $probe;
+}
+
 it('opens the uploaded story video via the local disk with a disk-relative path', function () {
     $user = User::factory()->create();
     $user->refresh();
@@ -23,10 +31,10 @@ it('opens the uploaded story video via the local disk with a disk-relative path'
     $captured = [];
 
     // Swap the FFMpeg facade for a spy so we never shell out to ffprobe.
-    // fromDisk()/open() return the spy itself (fluent chain), and we record
+    // disk()/open() return the spy itself (fluent chain), and we record
     // the disk + path the controller asks for.
     $spy = Mockery::mock();
-    $spy->shouldReceive('fromDisk')->andReturnUsing(function ($disk) use (&$captured, $spy) {
+    $spy->shouldReceive('disk')->andReturnUsing(function ($disk) use (&$captured, $spy) {
         $captured['disk'] = $disk;
 
         return $spy;
@@ -36,7 +44,7 @@ it('opens the uploaded story video via the local disk with a disk-relative path'
 
         return $spy;
     });
-    $spy->shouldReceive('getDurationInSeconds')->andReturn(10);
+    $spy->shouldReceive('probe')->andReturn(storyProbe(9.6));
     FFMpeg::swap($spy);
 
     $response = $this->postJson('/api/web/stories/v1/add', [
@@ -71,9 +79,9 @@ it('rejects a story video longer than the allowed duration', function () {
     $this->actingAs($user);
 
     $spy = Mockery::mock();
-    $spy->shouldReceive('fromDisk')->andReturnSelf();
+    $spy->shouldReceive('disk')->andReturnSelf();
     $spy->shouldReceive('open')->andReturnSelf();
-    $spy->shouldReceive('getDurationInSeconds')->andReturn(501);
+    $spy->shouldReceive('probe')->andReturn(storyProbe(501.0));
     FFMpeg::swap($spy);
 
     $response = $this->postJson('/api/web/stories/v1/add', [
@@ -82,4 +90,23 @@ it('rejects a story video longer than the allowed duration', function () {
 
     $response->assertStatus(422);
     expect(Story::whereProfileId($user->profile_id)->count())->toBe(0);
+});
+
+it('stores a zero duration when the video duration cannot be determined', function () {
+    $user = User::factory()->create();
+    $user->refresh();
+    $this->actingAs($user);
+
+    $spy = Mockery::mock();
+    $spy->shouldReceive('disk')->andReturnSelf();
+    $spy->shouldReceive('open')->andReturnSelf();
+    $spy->shouldReceive('probe')->andReturn(storyProbe(null));
+    FFMpeg::swap($spy);
+
+    $response = $this->postJson('/api/web/stories/v1/add', [
+        'file' => UploadedFile::fake()->create('story.mp4', 500, 'video/mp4'),
+    ]);
+
+    $response->assertOk();
+    expect($response->json('media_duration'))->toBe(0);
 });

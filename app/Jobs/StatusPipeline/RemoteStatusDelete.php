@@ -24,6 +24,8 @@ use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
 use App\Services\NotificationService;
+use App\Services\QuotePostService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Services\Status\ReplyCleanupService;
 use App\Services\StatusService;
 use Illuminate\Bus\Queueable;
@@ -132,6 +134,8 @@ class RemoteStatusDelete implements ShouldBeUniqueUntilProcessing, ShouldQueue
             ->where('item_id', $status->id)
             ->delete();
         Bookmark::whereStatusId($status->id)->delete();
+        QuotePostService::statusDeleted($status);
+        RemoteVideoService::purge($status->id);
         CollectionItem::whereIn('object_type', ['App\Status', Status::class])
             ->whereObjectId($status->id)
             ->get()

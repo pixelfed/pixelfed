@@ -43,6 +43,7 @@ Photo sharing the way it should be. Pixelfed lets your casual shots and creative
 
 Notice: While older unsupported PHP versions might work, we recommend using the recommended version.
 
+-   PHP 8.6 (Not Supported) - Laravel 13+ added official support for 8.6, but we haven't tested ourselves or the other packages.
 -   PHP 8.5 (Recommended) - Our baseline for testing/Docker images.
 -   PHP 8.4 (Supported) - Active support ends _31 Dec 2026_.
 

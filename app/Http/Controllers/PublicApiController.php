@@ -8,8 +8,8 @@ use App\Models\Status;
 use App\Models\UserFilter;
 use App\Services\AccountService;
 use App\Services\BookmarkService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FollowerService;
-use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\NetworkTimelineService;
 use App\Services\PublicTimelineService;
@@ -178,7 +178,7 @@ class PublicApiController extends Controller
         if ($pid) {
             $this->scopeRepliesForViewer($query, $status, (int) $pid);
         } else {
-            $query->whereIn('scope', ['public', 'unlisted']);
+            $query->whereIn('scope', ['public', 'unlisted'])->where('local_only', false);
         }
 
         $replies = $query->orderBy('id', 'desc')->paginate($limit);
@@ -227,6 +227,10 @@ class PublicApiController extends Controller
     protected function scopeCheck(Profile $profile, Status $status): void
     {
         if ($profile->is_private == true && ! request()->user()) {
+            abort(404);
+        }
+
+        if ($status->local_only && ! request()->user()) {
             abort(404);
         }
 
@@ -551,7 +555,7 @@ class PublicApiController extends Controller
         $res = AccountService::get($id);
         if ($res && isset($res['local'], $res['url']) && ! $res['local']) {
             $domain = parse_url($res['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         return response()->json($res);
@@ -575,7 +579,7 @@ class PublicApiController extends Controller
 
         if ($profile && isset($profile['local'], $profile['url']) && ! $profile['local']) {
             $domain = parse_url($profile['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $limit = $request->limit ?? 9;
@@ -597,6 +601,7 @@ class PublicApiController extends Controller
             $pinnedStatuses = Status::whereProfileId($profile['id'])
                 ->whereNotNull('pinned_order')
                 ->whereIn('scope', $visibility)
+                ->when(! $user, fn ($query) => $query->where('local_only', false))
                 ->orderBy('pinned_order')
                 ->get();
 
@@ -616,6 +621,7 @@ class PublicApiController extends Controller
             ->when($request->min_id, fn ($query, $min_id) => $query->where('id', '>', $min_id))
             ->whereIn('type', $scope)
             ->whereIn('scope', $visibility)
+            ->when(! $user, fn ($query) => $query->where('local_only', false))
             ->orderByDesc('created_at')
             ->cursorPaginate($remainingLimit)
             ->withQueryString();

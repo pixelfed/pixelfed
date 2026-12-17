@@ -9,7 +9,6 @@ use App\Models\Status;
 use App\Services\WebfingerService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\Lexer\Autolink;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -280,15 +279,6 @@ class SearchController extends Controller
                 }
             });
         }
-    }
-
-    public function results(Request $request): View
-    {
-        $this->validate($request, [
-            'q' => 'required|string|min:1',
-        ]);
-
-        return view('search.results');
     }
 
     protected function webfingerSearch(): void

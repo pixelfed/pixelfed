@@ -1,15 +1,19 @@
 name: PHP - LaraBeacon
+
 permissions:
   contents: read
   security-events: write
+
 on:
   push:
     branches: [dev, unstable]
   pull_request:
     branches: [staging, dev]
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
+
 jobs:
   larabeacon:
     runs-on: ubuntu-latest

@@ -156,7 +156,7 @@ it('keeps and stores the original when the image cannot be decoded', function ()
 });
 
 it('marks unsupported mime types as processed and stores them as they are', function () {
-    $media = processImageSeed('GIF89a', 'photo.gif', 'image/gif');
+    $media = processImageSeed('BM', 'photo.bmp', 'image/bmp');
 
     (new ProcessImage($media))->handle();
     $media->refresh();

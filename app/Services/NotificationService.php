@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\DmMessage;
 use App\Models\Notification;
 use App\Models\Status;
+use App\Services\Federation\FederationPolicy;
 use App\Transformer\Api\NotificationTransformer;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
@@ -42,6 +44,15 @@ class NotificationService
         'favourite',
         'poll',
         'status',
+    ];
+
+    const EXTENDED_TYPES = [
+        'direct_like',
+        'newsroom',
+        'collection',
+        'starter_kit',
+        'starter_kit_staff',
+        'story_share',
     ];
 
     /** Mastodon types that are meaningless without an attached status. */
@@ -148,6 +159,10 @@ class NotificationService
             'group',
             'story:react',
             'story:comment',
+            'collection',
+            'starter_kit',
+            'starter_kit_staff',
+            'story_share',
         ]);
 
         return function ($n) use ($statusTypes, $otherTypes) {
@@ -168,6 +183,22 @@ class NotificationService
                 return null;
             }
 
+            if ($type === 'collection' && (! isset($n['status']['id']) || empty($n['collection']))) {
+                return null;
+            }
+
+            if ($type === 'starter_kit' && empty($n['starter_kit'])) {
+                return null;
+            }
+
+            if ($type === 'story_share' && (! isset($n['status']['id']) || empty($n['story_share']))) {
+                return null;
+            }
+
+            if ($type === 'starter_kit_staff' && empty($n['starter_kit_staff'])) {
+                return null;
+            }
+
             return $n;
         };
     }
@@ -176,22 +207,24 @@ class NotificationService
      * @param  array|null  $types  Optional Mastodon type whitelist (mention, reblog, follow, favourite...).
      *                             Filtering happens inside the walk, so sparse types still fill a page.
      */
-    public static function getMaxMastodonPage($id = false, $maxId = null, $limit = 10, ?array $types = null)
+    public static function getMaxMastodonPage($id = false, $maxId = null, $limit = 10, ?array $types = null, bool $extended = false, bool $quotes = false)
     {
-        return self::fetchPage($id, $maxId, 'max', $limit, self::mastodonFilter($types), $types ? self::TYPED_SCAN_ROUNDS : self::PAGE_SCAN_ROUNDS);
+        return self::fetchPage($id, $maxId, 'max', $limit, self::mastodonFilter($types, $extended, $quotes), $types ? self::TYPED_SCAN_ROUNDS : self::PAGE_SCAN_ROUNDS);
     }
 
-    public static function getMinMastodonPage($id = false, $minId = null, $limit = 10, ?array $types = null)
+    public static function getMinMastodonPage($id = false, $minId = null, $limit = 10, ?array $types = null, bool $extended = false, bool $quotes = false)
     {
-        return self::fetchPage($id, $minId, 'min', $limit, self::mastodonFilter($types), $types ? self::TYPED_SCAN_ROUNDS : self::PAGE_SCAN_ROUNDS);
+        return self::fetchPage($id, $minId, 'min', $limit, self::mastodonFilter($types, $extended, $quotes), $types ? self::TYPED_SCAN_ROUNDS : self::PAGE_SCAN_ROUNDS);
     }
 
-    protected static function mastodonFilter(?array $types): callable
+    protected static function mastodonFilter(?array $types, bool $extended = false, bool $quotes = false): callable
     {
-        return function ($n) use ($types) {
-            $n = self::toMastodon($n);
+        $federates = FederationPolicy::notificationGate();
 
-            if (! $n) {
+        return function ($n) use ($types, $extended, $quotes, $federates) {
+            $n = self::toMastodon($n, $extended, $quotes);
+
+            if (! $n || ! $federates($n)) {
                 return null;
             }
 
@@ -367,11 +400,21 @@ class NotificationService
      * Convert a Pixelfed notification into a Mastodon shaped one.
      * Returns null when the notification should be dropped from the page.
      */
-    public static function toMastodon($n)
+    public static function toMastodon($n, bool $extended = false, bool $quotes = false)
     {
         $n = self::rewriteMastodonTypes($n);
 
-        if (! $n || ! in_array($n['type'], self::MASTODON_TYPES)) {
+        if (! $n || ! isset($n['type'])) {
+            return null;
+        }
+
+        if ($n['type'] === 'direct_like' && ! $extended) {
+            return self::directLikeAsFavourite($n);
+        }
+
+        $known = in_array($n['type'], self::MASTODON_TYPES) || ($extended && in_array($n['type'], self::EXTENDED_TYPES)) || ($quotes && $n['type'] === 'quote');
+
+        if (! $known || ($n['type'] === 'newsroom' && empty($n['newsroom'])) || ($n['type'] === 'collection' && (empty($n['collection']) || empty($n['status']))) || ($n['type'] === 'starter_kit' && empty($n['starter_kit'])) || ($n['type'] === 'story_share' && (empty($n['story_share']) || empty($n['status']))) || ($n['type'] === 'starter_kit_staff' && empty($n['starter_kit_staff']))) {
             return null;
         }
 
@@ -392,9 +435,27 @@ class NotificationService
             $n['status'] = StatusService::getMastodon($n['status']['id'], false);
         }
 
-        if (in_array($n['type'], self::MASTODON_STATUS_TYPES) && empty($n['status'])) {
+        if ((in_array($n['type'], self::MASTODON_STATUS_TYPES) || $n['type'] === 'quote') && empty($n['status'])) {
             return null;
         }
+
+        return $n;
+    }
+
+    protected static function directLikeAsFavourite(array $n): ?array
+    {
+        $message = isset($n['direct']['message_id']) ? DmMessage::find($n['direct']['message_id']) : null;
+        $status = $message ? app(DirectMessagePayloadService::class)->mastodonStatusById($message->id, (int) $message->profile_id) : null;
+        $account = isset($n['account']['id']) ? AccountService::getMastodon($n['account']['id']) : null;
+
+        if (! $status || ! $account) {
+            return null;
+        }
+
+        unset($n['direct'], $n['relationship']);
+        $n['type'] = 'favourite';
+        $n['account'] = $account;
+        $n['status'] = $status;
 
         return $n;
     }

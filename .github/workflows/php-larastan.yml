@@ -54,4 +54,4 @@ jobs:
           restore-keys: phpstan-
 
       - name: Run Larastan
-        run: vendor/bin/phpstan analyse --memory-limit=512M --error-format=github
+        run: vendor/bin/phpstan analyse --memory-limit=1G --error-format=github

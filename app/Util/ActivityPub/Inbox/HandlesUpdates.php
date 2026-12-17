@@ -3,9 +3,12 @@
 namespace App\Util\ActivityPub\Inbox;
 
 use App\Federation\Handlers\DirectMessageHandler;
+use App\Federation\Validators\DirectMessageValidator;
 use App\Jobs\ProfilePipeline\HandleUpdateActivity;
 use App\Jobs\StatusPipeline\StatusRemoteUpdatePipeline;
 use App\Models\Status;
+use App\Services\CollectionInboxService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\Validator\UpdatePersonValidator;
 
@@ -23,7 +26,7 @@ trait HandlesUpdates
             return;
         }
 
-        if ($activity['type'] === 'Note') {
+        if (in_array($activity['type'], DirectMessageValidator::TYPES, true)) {
             $status = Status::whereObjectUrl($activity['id'])->first();
             $actor = Helpers::profileFetch(Helpers::pluckval($this->payload['actor']));
 
@@ -32,6 +35,14 @@ trait HandlesUpdates
             } elseif (! $status && $actor && $actor->domain !== null) {
                 app(DirectMessageHandler::class)->handleUpdate($activity, $actor);
             }
+        } elseif (RemoteVideoService::isVideoObject($activity)) {
+            $actor = Helpers::pluckval($this->payload['actor'] ?? null);
+
+            if (is_string($actor) && Helpers::validateUrl($actor)) {
+                RemoteVideoService::update($activity, $actor);
+            }
+        } elseif (CollectionInboxService::isCollection($activity)) {
+            $this->handleCollectionUpsert();
         } elseif ($activity['type'] === 'Person') {
             if (UpdatePersonValidator::validate($this->payload)) {
                 HandleUpdateActivity::dispatch($this->payload)->onQueue('low');
