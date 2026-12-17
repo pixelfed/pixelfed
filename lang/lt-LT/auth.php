@@ -3,15 +3,15 @@
 return [
 
     'verifyYourEmailAddress' => '',
-    'loginTitle' => 'Paskyros prisijungimas',
+    'loginTitle' => '',
     'failed' => '',
     'throttle' => '',
     'password' => 'Slaptažodis',
-    'remember' => 'Prisiminti mane',
-    'forgot' => 'Pamiršau slaptažodį',
-    'login' => 'Prisijungti',
+    'remember' => '',
+    'forgot' => '',
+    'login' => '',
 
-    'register' => 'Registruotis',
+    'register' => '',
     'reset' => '',
 
     'name' => '',
@@ -21,15 +21,15 @@ return [
     'age' => 'Man bent '.(int) config('pixelfed.min_registration_age', 16).' m.',
     'terms' => ''.route('site.terms').''.route('site.privacy').'',
 
-    'emailAddress' => 'El. pašto adresas',
-    'email' => 'El. paštas',
-    'forgotEmail' => 'Pamiršau el. paštą',
+    'emailAddress' => '',
+    'email' => '',
+    'forgotEmail' => '',
 
     'registerTitle' => '',
 
     'sendReset' => '',
-    'backLogin' => 'Grįžti į prisijungimą',
+    'backLogin' => '',
 
-    'signInMastodon' => 'Prisijungti su „Mastodon“',
+    'signInMastodon' => '',
 
 ];
