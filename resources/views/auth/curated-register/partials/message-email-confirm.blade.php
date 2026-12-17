@@ -1,19 +1,23 @@
-<p class="mt-5 lead text-center font-weight-bold">Please verify your email address</p>
-<form method="post">
+<x-auth.heading :title="__('Reply to the admins')">
+    {{ __('Enter the email address you applied with to see what the admins asked for.') }}
+</x-auth.heading>
+
+<x-auth.errors :except="['email']" />
+
+<form method="POST" action="{{ request()->fullUrl() }}" class="flex flex-col gap-5">
     @csrf
     <input type="hidden" name="action" value="email">
-    <div class="form-group">
-        <input
-            type="email"
-            class="form-control form-control-lg bg-dark border-dark text-white"
-            name="email"
-            placeholder="Your email address"
-            required />
-    </div>
-    <x-captcha surface="curated_register" />
-    <div class="d-flex justify-content-center">
-        <button class="btn btn-primary font-weight-bold rounded-pill px-5">Verify</button>
-    </div>
+
+    <x-auth.input
+        name="email"
+        type="email"
+        :label="__('auth.emailAddress')"
+        autocomplete="email"
+        required
+        autofocus
+    />
+
+    <x-captcha surface="curated_register" wrapperClass="flex justify-center" />
+
+    <x-auth.button>{{ __('Continue') }}</x-auth.button>
 </form>
-<hr class="border-dark">
-<p class="text-muted small text-center">For additional information, please see our <a href="{{ route('help.curated-onboarding') }}" style="font-weight: 600;">Curated Onboarding</a> Help Center page.</p>

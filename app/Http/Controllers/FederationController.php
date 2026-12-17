@@ -2,26 +2,37 @@
 
 namespace App\Http\Controllers;
 
+use App\Federation\Handlers\GroupContentHandler;
+use App\Federation\Handlers\GroupInboxHandler;
 use App\Jobs\InboxPipeline\DeleteWorker;
 use App\Jobs\InboxPipeline\InboxValidator;
 use App\Jobs\InboxPipeline\InboxWorker;
 use App\Models\DmMessage;
 use App\Models\FeatureAuthorization;
+use App\Models\Group;
 use App\Models\Profile;
 use App\Models\QuoteAuthorization;
 use App\Models\Status;
 use App\Services\AccountService;
 use App\Services\ActivityPubSignedFetchService;
 use App\Services\BlockSyncService;
+use App\Services\CollectionInboxService;
 use App\Services\FeaturedCollectionService;
+use App\Services\Federation\FederationPolicy;
+use App\Services\Federation\OutboxService;
+use App\Services\Federation\SignedFetchPolicy;
 use App\Services\FollowersSyncService;
-use App\Services\InstanceService;
+use App\Services\Groups\GroupFederationService;
+use App\Services\PostCollectionService;
 use App\Services\QuoteService;
+use App\Services\StarterKitFederationService;
+use App\Services\StarterKitService;
 use App\Util\ActivityPub\HttpSignature;
 use App\Util\Lexer\Nickname;
 use App\Util\Site\Nodeinfo;
 use App\Util\Webfinger\Webfinger;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
@@ -54,7 +65,7 @@ class FederationController extends Controller
             return response('', 400);
         }
 
-        $resource = $request->input('resource');
+        $resource = preg_replace('/^(acct:)?!/', '$1', (string) $request->input('resource'));
         $domain = config('pixelfed.domain.app');
 
         // Instance Actor
@@ -90,6 +101,10 @@ class FederationController extends Controller
         }
 
         if (str_starts_with($resource, 'https://')) {
+            if ($group = GroupInboxHandler::localGroup($resource)) {
+                return $this->groupWebfinger($group);
+            }
+
             if (str_starts_with($resource, 'https://'.$domain.'/users/')) {
                 $username = str_replace('https://'.$domain.'/users/', '', $resource);
                 if (strlen($username) > 30) {
@@ -99,7 +114,7 @@ class FederationController extends Controller
                 if (! ctype_alnum($stripped)) {
                     return response('', 400);
                 }
-                $key = 'federation:webfinger:sha256:url-username:'.$username;
+                $key = 'federation:webfinger:v2:sha256:url-username:'.$username;
                 if ($cached = Cache::get($key)) {
                     return response()->json($cached, 200, [], JSON_UNESCAPED_SLASHES)
                         ->header('Access-Control-Allow-Origin', '*');
@@ -118,7 +133,7 @@ class FederationController extends Controller
             return response('', 400);
         }
         $hash = hash('sha256', $resource);
-        $key = 'federation:webfinger:sha256:'.$hash;
+        $key = 'federation:webfinger:v2:sha256:'.$hash;
         if ($cached = Cache::get($key)) {
             return response()->json($cached, 200, [], JSON_UNESCAPED_SLASHES)
                 ->header('Access-Control-Allow-Origin', '*');
@@ -132,6 +147,9 @@ class FederationController extends Controller
         }
         $username = $parsed['username'];
         $profile = Profile::whereUsername($username)->first();
+        if (! $profile && ($group = Group::whereLocal(true)->whereSlug(strtolower((string) $username))->first())) {
+            return $this->groupWebfinger($group);
+        }
         if (! $profile || $profile->status !== null || $profile->domain) {
             return response('', 400);
         }
@@ -139,6 +157,16 @@ class FederationController extends Controller
         Cache::put($key, $webfinger, 1209600);
 
         return response()->json($webfinger, 200, [], JSON_UNESCAPED_SLASHES)
+            ->header('Access-Control-Allow-Origin', '*');
+    }
+
+    protected function groupWebfinger(Group $group): JsonResponse|Response
+    {
+        if (! GroupFederationService::federates($group)) {
+            return response('', 400);
+        }
+
+        return response()->json(GroupFederationService::webfinger($group), 200, [], JSON_UNESCAPED_SLASHES)
             ->header('Access-Control-Allow-Origin', '*');
     }
 
@@ -160,18 +188,32 @@ class FederationController extends Controller
             return redirect('/'.$username);
         }
 
-        $id = AccountService::usernameToId($username);
-        abort_if(! $id, 404);
-        $account = AccountService::get($id);
+        $profile = Profile::query()->whereNull('domain')->whereNull('status')->where('username', $username)->first();
+        abort_if(! $profile, 404);
+        $account = AccountService::get($profile->id);
         abort_if(! $account || ! isset($account['statuses_count']), 404);
-        $res = [
-            '@context' => 'https://www.w3.org/ns/activitystreams',
-            'id' => 'https://'.config('pixelfed.domain.app').'/users/'.$username.'/outbox',
-            'type' => 'OrderedCollection',
-            'totalItems' => $account['statuses_count'] ?? 0,
-        ];
 
-        return response(json_encode($res, JSON_UNESCAPED_SLASHES))->header('Content-Type', 'application/activity+json');
+        if (! $request->has('page')) {
+            return $this->outboxJson(OutboxService::collection($profile, (int) $account['statuses_count']));
+        }
+
+        $signer = ActivityPubSignedFetchService::verify($request);
+        abort_if(SignedFetchPolicy::serverWide() && ! $signer, 401);
+
+        $domain = $signer?->domain ? strtolower($signer->domain) : null;
+        $hidden = $domain !== null && (
+            ! FederationPolicy::allows($domain)
+            || (bool) AccountService::blocksDomain($profile->id, $domain)
+        );
+
+        return $this->outboxJson(OutboxService::page($profile, $hidden));
+    }
+
+    protected function outboxJson(array $data): Response
+    {
+        return response(json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
+            ->header('Content-Type', 'application/activity+json')
+            ->header('Vary', 'Accept, Signature');
     }
 
     public function userInbox(Request $request, $username): void
@@ -190,13 +232,13 @@ class FederationController extends Controller
             return;
         }
         $domain = parse_url($obj['id'], PHP_URL_HOST);
-        if (in_array($domain, InstanceService::getBannedDomains())) {
+        if (! $this->accepts($domain, $obj)) {
             return;
         }
         if (isset($obj['type']) && $obj['type'] === 'Delete') {
             if (isset($obj['object']) && isset($obj['object']['type']) && isset($obj['object']['id'])) {
-                if ($obj['object']['type'] === 'Person') {
-                    if (Profile::whereRemoteUrl($obj['object']['id'])->exists()) {
+                if (in_array($obj['object']['type'], ['Person', 'Group'], true) && $obj['object']['id'] === ($obj['actor'] ?? null)) {
+                    if ($this->isKnownActor($obj['object']['id'])) {
                         dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('inbox');
 
                         return;
@@ -211,6 +253,12 @@ class FederationController extends Controller
                     }
                 }
 
+                if ($obj['object']['type'] === 'FeatureAuthorization' && StarterKitService::isKnownStamp($obj['object']['id'])) {
+                    dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('delete');
+
+                    return;
+                }
+
                 if ($obj['object']['type'] === 'Story') {
                     dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('story');
 
@@ -221,9 +269,21 @@ class FederationController extends Controller
             if (
                 is_string($obj['object'] ?? null)
                 && $obj['object'] === ($obj['actor'] ?? null)
-                && Profile::whereRemoteUrl($obj['object'])->exists()
+                && $this->isKnownActor($obj['object'])
             ) {
                 dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('inbox');
+
+                return;
+            }
+
+            if (is_string($obj['object'] ?? null) && StarterKitService::isKnownStamp($obj['object'])) {
+                dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('delete');
+
+                return;
+            }
+
+            if (is_string($obj['object'] ?? null) && $this->isKnownTombstone($obj['object'])) {
+                dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('delete');
 
                 return;
             }
@@ -250,7 +310,24 @@ class FederationController extends Controller
         }
 
         return Status::whereObjectUrl($id)->exists()
-            || DmMessage::whereObjectUri($id)->exists();
+            || DmMessage::whereObjectUri($id)->exists()
+            || CollectionInboxService::isKnown($id)
+            || GroupContentHandler::known($id);
+    }
+
+    protected function isKnownActor(string $url): bool
+    {
+        return Profile::whereRemoteUrl($url)->exists()
+            || Group::query()->where('local', false)->where('remote_url', $url)->whereNull('status')->exists();
+    }
+
+    protected function accepts(mixed $domain, array $activity): bool
+    {
+        if (FederationPolicy::allows($domain)) {
+            return true;
+        }
+
+        return ($activity['type'] ?? null) === 'Delete' && FederationPolicy::island() && ! FederationPolicy::banned($domain);
     }
 
     protected function hasParsableSignature(Request $request): bool
@@ -277,13 +354,13 @@ class FederationController extends Controller
         }
 
         $domain = parse_url($obj['id'], PHP_URL_HOST);
-        if (in_array($domain, InstanceService::getBannedDomains())) {
+        if (! $this->accepts($domain, $obj)) {
             return;
         }
         if (isset($obj['type']) && $obj['type'] === 'Delete') {
             if (isset($obj['object']) && isset($obj['object']['type']) && isset($obj['object']['id'])) {
-                if ($obj['object']['type'] === 'Person') {
-                    if (Profile::whereRemoteUrl($obj['object']['id'])->exists()) {
+                if (in_array($obj['object']['type'], ['Person', 'Group'], true) && $obj['object']['id'] === ($obj['actor'] ?? null)) {
+                    if ($this->isKnownActor($obj['object']['id'])) {
                         dispatch(new DeleteWorker($headers, $payload))->onQueue('inbox');
 
                         return;
@@ -298,6 +375,12 @@ class FederationController extends Controller
                     }
                 }
 
+                if ($obj['object']['type'] === 'FeatureAuthorization' && StarterKitService::isKnownStamp($obj['object']['id'])) {
+                    dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
+
+                    return;
+                }
+
                 if ($obj['object']['type'] === 'Story') {
                     dispatch(new DeleteWorker($headers, $payload))->onQueue('story');
 
@@ -308,11 +391,27 @@ class FederationController extends Controller
             if (
                 is_string($obj['object'] ?? null)
                 && $obj['object'] === ($obj['actor'] ?? null)
-                && Profile::whereRemoteUrl($obj['object'])->exists()
+                && $this->isKnownActor($obj['object'])
             ) {
                 dispatch(new DeleteWorker($headers, $payload))->onQueue('inbox');
 
                 return;
+            }
+
+            if (is_string($obj['object'] ?? null) && StarterKitService::isKnownStamp($obj['object'])) {
+                dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
+
+                return;
+            }
+
+            if (is_string($obj['object'] ?? null) && $this->isKnownTombstone($obj['object'])) {
+                dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
+
+                return;
+            }
+
+            if (GroupContentHandler::known($obj['object'] ?? null)) {
+                dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
             }
 
             return;
@@ -323,6 +422,34 @@ class FederationController extends Controller
         } else {
             dispatch(new InboxWorker($headers, $payload))->onQueue('shared');
         }
+    }
+
+    public function groupInbox(Request $request, $id): void
+    {
+        abort_if(! (bool) config_cache('federation.activitypub.enabled'), 404);
+        abort_unless(GroupFederationService::federates(Group::whereLocal(true)->find($id)), 404);
+        abort_if(! $this->hasParsableSignature($request), 401);
+
+        $headers = $request->headers->all();
+        $payload = $request->getContent();
+
+        if (! $payload) {
+            return;
+        }
+
+        $obj = json_decode($payload, true, 8);
+
+        if (! is_array($obj) || ! isset($obj['id']) || ! is_string($obj['id'])) {
+            return;
+        }
+
+        if (! FederationPolicy::allows(parse_url($obj['id'], PHP_URL_HOST))) {
+            return;
+        }
+
+        dispatch(new InboxWorker($headers, $payload, $request->getPathInfo()))->onQueue(
+            in_array($obj['type'] ?? null, ['Follow', 'Join', 'Accept'], true) ? 'follow' : 'shared'
+        );
     }
 
     public function userFollowing(Request $request, $username): JsonResponse
@@ -341,6 +468,55 @@ class FederationController extends Controller
         ];
 
         return response()->json($obj)->header('Content-Type', 'application/activity+json');
+    }
+
+    public function userPostCollections(Request $request, string $username): Response|RedirectResponse
+    {
+        abort_unless(PostCollectionService::enabled(), 404);
+
+        if (! $request->wantsJson()) {
+            return redirect('/'.$username);
+        }
+
+        $profile = Profile::query()->whereNull('domain')->whereNull('status')->where('username', $username)->firstOrFail();
+        $document = PostCollectionService::collectionsDocument($profile, PostCollectionService::pageNumber($request->query('page')));
+
+        if (! $document) {
+            abort(404);
+        }
+
+        return PostCollectionService::response($document, $request);
+    }
+
+    public function userFeaturedCollections(Request $request, string $username): JsonResponse|RedirectResponse
+    {
+        abort_unless(StarterKitFederationService::enabled(), 404);
+
+        if (! $request->wantsJson()) {
+            return redirect('/'.$username);
+        }
+
+        $profile = Profile::query()->whereNull('domain')->whereNull('status')->where('username', $username)->firstOrFail();
+        $document = StarterKitFederationService::collectionsDocument($profile, PostCollectionService::pageNumber($request->query('page')));
+
+        if (! $document) {
+            abort(404);
+        }
+
+        return StarterKitFederationService::response($document);
+    }
+
+    public function userPinnedCollections(Request $request, string $username): Response|RedirectResponse
+    {
+        abort_unless(PostCollectionService::enabled(), 404);
+
+        if (! $request->wantsJson()) {
+            return redirect('/'.$username);
+        }
+
+        $profile = Profile::query()->whereNull('domain')->whereNull('status')->where('username', $username)->firstOrFail();
+
+        return PostCollectionService::response(PostCollectionService::pinnedDocument($profile), $request);
     }
 
     public function userFollowers(Request $request, $username): JsonResponse

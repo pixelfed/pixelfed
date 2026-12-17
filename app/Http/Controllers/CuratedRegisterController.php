@@ -10,11 +10,14 @@ use App\Models\CuratedRegisterActivity;
 use App\Rules\NotRegistrationBlocked;
 use App\Rules\ValidUsername;
 use App\Services\EmailService;
+use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class CuratedRegisterController extends Controller
@@ -257,7 +260,7 @@ class CuratedRegisterController extends Controller
             ->count();
 
         if ($totalCount && $totalCount >= config('instance.curated_registration.resend_confirmation_limit')) {
-            return redirect()->back()->withErrors(['email' => 'You have re-attempted too many times. To proceed with your application, please <a href="/site/contact" class="text-white" style="text-decoration: underline;">contact the admin team</a>.']);
+            return redirect()->back()->withErrors(['email' => 'You have re-attempted too many times. To proceed with your application, please contact the admin team.']);
         }
 
         $count = CuratedRegisterActivity::whereRegisterId($cur->id)
@@ -339,19 +342,19 @@ class CuratedRegisterController extends Controller
 
         switch ($step) {
             case 1:
-                // Enforce the age gate server-side: step 1 cannot advance
-                // without the age-verification confirmation set by the client
-                // after the date-of-birth check. This prevents bypassing the
-                // gate by manipulating the client-side script.
-                $this->validate($request, [
-                    'age_verified' => 'required|accepted',
-                ]);
+                $ageGate = $this->ageGate($request);
+                if ($ageGate->fails()) {
+                    return redirect('/auth/sign_up')->withErrors($ageGate);
+                }
                 $step = 2;
                 $request->session()->put('cur-step', 1);
 
                 return view('auth.curated-register.index', ['step' => $step]);
 
             case 2:
+                if ((int) $request->session()->get('cur-step', 0) < 1) {
+                    return $this->restart();
+                }
                 $this->stepTwo($request);
                 $step = 3;
                 $request->session()->put('cur-step', 2);
@@ -359,6 +362,13 @@ class CuratedRegisterController extends Controller
                 return view('auth.curated-register.index', ['step' => $step]);
 
             case 3:
+                if (
+                    (int) $request->session()->get('cur-step', 0) < 2 ||
+                    ! $request->session()->has('cur-reg.form-username') ||
+                    ! $request->session()->has('cur-reg.form-password')
+                ) {
+                    return $this->restart();
+                }
                 $this->stepThree($request);
                 $step = 3;
                 $request->session()->put('cur-step', 3);
@@ -414,7 +424,34 @@ class CuratedRegisterController extends Controller
             'agree' => 'required|accepted',
         ]);
         $request->session()->put('cur-reg.form-email', $request->input('email'));
-        $request->session()->put('cur-reg.form-password', $request->input('password'));
+        $request->session()->put('cur-reg.form-password', Hash::make($request->input('password')));
+    }
+
+    protected function ageGate(Request $request): ValidatorContract
+    {
+        $minAge = (int) config('pixelfed.min_registration_age', 16);
+        $invalid = 'Enter a valid date of birth.';
+
+        return Validator::make($request->only('dob'), [
+            'dob' => [
+                'required',
+                'date_format:Y-m-d',
+                'after:'.now()->subYears(120)->toDateString(),
+                'before_or_equal:'.now()->subYears($minAge)->toDateString(),
+            ],
+        ], [
+            'dob.required' => 'Enter your date of birth to continue.',
+            'dob.date_format' => $invalid,
+            'dob.after' => $invalid,
+            'dob.before_or_equal' => "You must be at least {$minAge} years old to join this server.",
+        ]);
+    }
+
+    protected function restart(): RedirectResponse
+    {
+        return redirect('/auth/sign_up')->withErrors([
+            'step' => 'Your sign up session expired. Please start again.',
+        ]);
     }
 
     protected function stepThree($request): void
@@ -439,7 +476,7 @@ class CuratedRegisterController extends Controller
         $cr = new CuratedRegister;
         $cr->email = $request->email;
         $cr->username = $request->session()->get('cur-reg.form-username');
-        $cr->password = bcrypt($request->session()->get('cur-reg.form-password'));
+        $cr->password = $request->session()->get('cur-reg.form-password');
         $cr->ip_address = $request->ip();
         $cr->reason_to_join = $request->session()->get('cur-reg.form-reason');
         $cr->verify_code = Str::random(40);

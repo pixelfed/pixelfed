@@ -5,6 +5,9 @@ namespace App\Services;
 use App\Models\Hashtag;
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\Federation\FederationPolicy;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Transformer\Api\AccountTransformer;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Facades\DB;
@@ -18,11 +21,38 @@ class SearchApiV2Service
 
     public static $mastodonMode = false;
 
+    public const int QUERY_MAX = 100;
+
+    public const int LINK_MAX = 2048;
+
+    public static function queryMax(mixed $query): int
+    {
+        return is_string($query) && preg_match('#^https?://#i', trim($query)) ? self::LINK_MAX : self::QUERY_MAX;
+    }
+
     public static function query($query, $mastodonMode = false)
     {
         self::$mastodonMode = $mastodonMode;
 
-        return (new self)->run($query);
+        return self::federated((new self)->run($query));
+    }
+
+    public static function federated(mixed $results): mixed
+    {
+        if (! is_array($results)) {
+            return $results;
+        }
+
+        $accounts = FederationPolicy::accountGate();
+        $statuses = FederationPolicy::statusGate();
+
+        foreach (['accounts' => $accounts, 'statuses' => $statuses] as $key => $gate) {
+            if (isset($results[$key]) && is_iterable($results[$key])) {
+                $results[$key] = collect($results[$key])->filter(fn ($item) => $gate($item))->values()->all();
+            }
+        }
+
+        return $results;
     }
 
     protected function run($query)
@@ -90,7 +120,7 @@ class SearchApiV2Service
         if (! str_starts_with($webfingerQuery, '@')) {
             $webfingerQuery = '@'.$webfingerQuery;
         }
-        $banned = InstanceService::getBannedDomains() ?? [];
+        $banned = FederationPolicy::bannedDomains();
         $domainBlocks = UserFilterService::domainBlocks($user->profile_id);
         if ($domainBlocks && count($domainBlocks)) {
             $banned = array_unique(
@@ -102,6 +132,7 @@ class SearchApiV2Service
         $operator = db_is_pgsql() ? 'ilike' : 'like';
         $results = Profile::select('username', 'id', 'followers_count', 'domain')
             ->whereNull('status')
+            ->where(fn ($w) => MemberRoleService::searchable($w, 'profiles.id', ltrim((string) $rawQuery, '@')))
             ->where(function ($q) use ($operator, $query, $webfingerQuery) {
                 $q->where('username', $operator, $query)
                     ->orWhere('webfinger', $operator, $webfingerQuery);
@@ -216,7 +247,7 @@ class SearchApiV2Service
         $limit = $this->query->input('limit') ?? 20;
         $offset = $this->query->input('offset') ?? 0;
 
-        $banned = InstanceService::getBannedDomains();
+        $banned = FederationPolicy::bannedDomains();
         $domainBlocks = UserFilterService::domainBlocks($user->profile_id);
         if ($domainBlocks && count($domainBlocks)) {
             $banned = array_unique(
@@ -290,8 +321,8 @@ class SearchApiV2Service
 
             return $default;
         }
-        if ($sid = Status::whereUri($query)->first()) {
-            $s = StatusService::get($sid->id, false);
+        if ($sid = Status::whereUri($query)->first() ?? RemoteVideoService::findByWatchUrl($query)) {
+            $s = $mastodonMode ? StatusService::getMastodon($sid->id, false) : StatusService::get($sid->id, false);
             if (! $s || isset($s['account']['moved'], $s['account']['moved']['id'])) {
                 return $default;
             }
@@ -307,7 +338,9 @@ class SearchApiV2Service
             if ($res) {
                 $json = json_decode($res, true);
 
-                if (! $json || ! isset($json['@context']) || ! isset($json['type']) || ! in_array($json['type'], ['Note', 'Person'])) {
+                $kind = is_array($json) && isset($json['@context'], $json['type']) ? self::resolvedKind($json) : null;
+
+                if ($kind === null) {
                     return [
                         'accounts' => [],
                         'hashtags' => [],
@@ -315,7 +348,7 @@ class SearchApiV2Service
                     ];
                 }
 
-                switch ($json['type']) {
+                switch ($kind) {
                     case 'Note':
                         $obj = Helpers::statusFetch($query);
                         if (! $obj || ! isset($obj['id'])) {
@@ -365,6 +398,21 @@ class SearchApiV2Service
         }
 
         return $default;
+    }
+
+    public static function resolvedKind(array $json): ?string
+    {
+        $types = array_filter((array) ($json['type'] ?? []), 'is_string');
+
+        if (in_array('Note', $types, true) || RemoteVideoService::isVideoObject($json)) {
+            return 'Note';
+        }
+
+        if (in_array('Person', $types, true) || RemoteVideoChannelService::looksLikeChannel($json)) {
+            return 'Person';
+        }
+
+        return null;
     }
 
     /**

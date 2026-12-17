@@ -26,6 +26,7 @@
         "laravel/passport": "^13.12.0",
         "laravel/pulse": "^1.11",
         "laravel/sanctum": "^4.5",
+        "laravel/scout": "^11.11",
         "laravel/tinker": "^3.2",
         "laravel/ui": "^4.6",
         "league/flysystem-aws-s3-v3": "^3.35",
@@ -118,7 +119,7 @@
         ],
         "build": [
             "npm ci",
-            "npm run production"
+            "npm run build"
         ]
 
     },

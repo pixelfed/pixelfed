@@ -3,12 +3,16 @@
 use App\Http\Middleware\AccountInterstitial;
 use App\Http\Middleware\Admin;
 use App\Http\Middleware\Api\Admin as ApiAdmin;
+use App\Http\Middleware\EnforceSignedFetch;
 use App\Http\Middleware\FrameGuard;
 use App\Http\Middleware\GrantFirstPartyToken;
 use App\Http\Middleware\Localization;
 use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\RegistrationIpGuard;
 use App\Http\Middleware\RestrictedAccess;
+use App\Http\Middleware\Staff;
+use App\Http\Middleware\SuspendedAccount;
+use App\Http\Middleware\TrackOauthAppUsage;
 use App\Services\PendingLoginService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -26,6 +30,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Http\Middleware\ValidatePostSize;
+use Illuminate\Foundation\ViteManifestNotFoundException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Middleware\HandleCors;
@@ -93,6 +98,8 @@ return Application::configure(basePath: dirname(__DIR__))
             SubstituteBindings::class,
             CreateFreshApiToken::class,
             'restricted',
+            SuspendedAccount::class,
+            EnforceSignedFetch::class,
         ]);
 
         $middleware->group('oauth-web', [
@@ -111,15 +118,20 @@ return Application::configure(basePath: dirname(__DIR__))
             'throttle:api',
             'bindings',
             GrantFirstPartyToken::class,
+            'restricted',
+            SuspendedAccount::class,
+            TrackOauthAppUsage::class,
         ]);
 
         $middleware->preventRequestForgery(except: [
             'oauth/token',
+            'share-target',
         ]);
 
         $middleware->alias([
             'api.admin' => ApiAdmin::class,
             'admin' => Admin::class,
+            'staff' => Staff::class,
             'auth' => Authenticate::class,
             'auth.basic' => AuthenticateWithBasicAuth::class,
             'bindings' => SubstituteBindings::class,
@@ -192,6 +204,20 @@ return Application::configure(basePath: dirname(__DIR__))
             return redirect()->route('login')->withErrors([
                 'login' => __('Your sign-in session expired. Please sign in again.'),
             ]);
+        });
+
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if ($request->expectsJson()) {
+                return null;
+            }
+
+            for ($cause = $e; $cause; $cause = $cause->getPrevious()) {
+                if ($cause instanceof ViteManifestNotFoundException) {
+                    return response()->view('errors.build-missing', [], 503);
+                }
+            }
+
+            return null;
         });
 
         $exceptions->render(function (Throwable $e, $request) {

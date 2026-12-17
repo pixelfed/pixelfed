@@ -23,10 +23,7 @@ class GroupPostService
         return Cache::remember(self::key($gid, $pid), 604800, function () use ($gid, $pid) {
             $gp = GroupPost::whereGroupId($gid)->find($pid);
 
-            if (! in_array($gp->visibility, ['public', 'private', 'draft'])) {
-                return null;
-            }
-            if (! $gp) {
+            if (! $gp || ! in_array($gp->visibility, ['public', 'private', 'draft'])) {
                 return null;
             }
 

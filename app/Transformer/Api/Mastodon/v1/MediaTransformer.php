@@ -3,6 +3,7 @@
 namespace App\Transformer\Api\Mastodon\v1;
 
 use App\Models\Media;
+use App\Services\Media\FocalPoint;
 use League\Fractal;
 
 class MediaTransformer extends Fractal\TransformerAbstract
@@ -11,7 +12,7 @@ class MediaTransformer extends Fractal\TransformerAbstract
     {
         $res = [
             'id' => (string) $media->id,
-            'type' => lcfirst($media->activityVerb()),
+            'type' => $media->is_gifv ? 'gifv' : lcfirst($media->activityVerb()),
             'url' => $media->url(),
             'preview_url' => $media->thumbnailUrl(),
             'remote_url' => $media->remote_url,
@@ -22,10 +23,7 @@ class MediaTransformer extends Fractal\TransformerAbstract
 
         if ($media->width && $media->height) {
             $res['meta'] = [
-                'focus' => [
-                    'x' => 0,
-                    'y' => 0,
-                ],
+                'focus' => FocalPoint::forApi($media),
                 'original' => [
                     'width' => $media->width,
                     'height' => $media->height,
@@ -33,6 +31,8 @@ class MediaTransformer extends Fractal\TransformerAbstract
                     'aspect' => $media->width / $media->height,
                 ],
             ];
+        } elseif (FocalPoint::isSet($media)) {
+            $res['meta'] = ['focus' => FocalPoint::forApi($media)];
         }
 
         return $res;

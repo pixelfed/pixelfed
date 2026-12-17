@@ -1,0 +1,43 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://w3id.org/security/v1"
+  ],
+  "id": "https://friendica.example/objects/d1e2f3a4-announce",
+  "type": "Announce",
+  "actor": "https://friendica.example/profile/darkroom",
+  "published": "2026-12-01T14:00:00Z",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "cc": [
+    "https://friendica.example/followers/darkroom"
+  ],
+  "object": {
+    "id": "https://friendica.example/objects/d1e2f3a4",
+    "type": "Note",
+    "attributedTo": "https://friendica.example/profile/mira",
+    "to": [
+      "https://www.w3.org/ns/activitystreams#Public"
+    ],
+    "cc": [
+      "https://friendica.example/profile/darkroom",
+      "https://friendica.example/followers/mira"
+    ],
+    "content": "Contact sheets from the weekend. <a href=\"https://friendica.example/profile/darkroom\" class=\"mention\">@<span>darkroom</span></a>",
+    "published": "2026-12-01T13:55:00Z",
+    "url": "https://friendica.example/display/d1e2f3a4",
+    "tag": [
+      {
+        "type": "Mention",
+        "href": "https://friendica.example/profile/darkroom",
+        "name": "@darkroom@friendica.example"
+      }
+    ],
+    "sensitive": false,
+    "generator": {
+      "type": "Application",
+      "name": "Friendica"
+    }
+  }
+}
