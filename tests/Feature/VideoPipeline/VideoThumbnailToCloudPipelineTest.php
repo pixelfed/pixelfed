@@ -5,7 +5,9 @@ use App\Models\Media;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use ProtoneMedia\LaravelFFMpeg\Support\FFMpeg;
+use ProtoneMedia\LaravelFFMpeg\Testing\FakeMedia;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -38,67 +40,56 @@ function cloudThumbMedia(): Media
     ]);
 }
 
-// Fakes the opened media. save() throws so the job stops before any storage
-// upload, after the frame request has been recorded.
-function fakeCloudThumbMedia(?float $duration, ?int &$requested, ?string &$savedPath): void
+// Stores the clip on the local disk and describes its probe result ($duration
+// null means the probe reports none).
+function fakeCloudThumbMedia(Media $media, ?float $duration): void
 {
-    $exporter = Mockery::mock();
-    $exporter->shouldReceive('toDisk')->with('local')->andReturnSelf();
-    $exporter->shouldReceive('save')->andReturnUsing(function ($path) use (&$savedPath) {
-        $savedPath = $path;
+    Storage::fake('local');
+    Storage::disk('local')->put($media->media_path, 'FAKE-MP4-BYTES');
 
-        throw new RuntimeException('stop');
-    });
+    $described = $duration === null
+        ? FFMpeg::metadata(FakeMedia::document([FakeMedia::stream('video')], null, 'mp4'))
+        : FFMpeg::video(duration: $duration);
 
-    $probe = Mockery::mock();
-    $probe->shouldReceive('duration')->andReturn($duration);
+    FFMpeg::fake([$media->media_path => $described]);
+}
 
-    $opened = Mockery::mock();
-    $opened->shouldReceive('probe')->andReturn($probe);
-    $opened->shouldReceive('frame')->andReturnUsing(function (...$args) use (&$requested, $exporter) {
-        $requested = (int) ($args['at'] ?? $args[0]);
+// The second the saved frame was taken at, read from the compiled command.
+function cloudThumbSeekSeconds(string $path): int
+{
+    $command = FFMpeg::saved($path)->sole()->command;
+    $index = array_search('-ss', $command, true);
 
-        return $exporter;
-    });
-
-    $spy = Mockery::mock();
-    $spy->shouldReceive('open')->with('public/m/_v2/1/aa/bb/clip.mp4')->andReturn($opened);
-    FFMpeg::swap($spy);
+    return $index === false ? 0 : (int) $command[$index + 1];
 }
 
 it('requests frame 0 for a sub-1s video and saves next to the source', function () {
     $media = cloudThumbMedia();
-    $requested = null;
-    $savedPath = null;
 
-    fakeCloudThumbMedia(0.4, $requested, $savedPath);
+    fakeCloudThumbMedia($media, 0.4);
 
     (new VideoThumbnailToCloudPipeline($media))->handle();
 
-    expect($requested)->toBe(0);
-    expect($savedPath)->toBe('public/m/_v2/1/aa/bb/clip_thumb.jpeg');
+    FFMpeg::assertSaved('public/m/_v2/1/aa/bb/clip_thumb.jpeg');
+    expect(cloudThumbSeekSeconds('public/m/_v2/1/aa/bb/clip_thumb.jpeg'))->toBe(0);
 });
 
 it('requests frame 1 for a longer video', function () {
     $media = cloudThumbMedia();
-    $requested = null;
-    $savedPath = null;
 
-    fakeCloudThumbMedia(5.0, $requested, $savedPath);
+    fakeCloudThumbMedia($media, 5.0);
 
     (new VideoThumbnailToCloudPipeline($media))->handle();
 
-    expect($requested)->toBe(1);
+    expect(cloudThumbSeekSeconds('public/m/_v2/1/aa/bb/clip_thumb.jpeg'))->toBe(1);
 });
 
 it('requests frame 0 when the duration is unknown', function () {
     $media = cloudThumbMedia();
-    $requested = null;
-    $savedPath = null;
 
-    fakeCloudThumbMedia(null, $requested, $savedPath);
+    fakeCloudThumbMedia($media, null);
 
     (new VideoThumbnailToCloudPipeline($media))->handle();
 
-    expect($requested)->toBe(0);
+    expect(cloudThumbSeekSeconds('public/m/_v2/1/aa/bb/clip_thumb.jpeg'))->toBe(0);
 });

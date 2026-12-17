@@ -4,24 +4,16 @@ use App\Services\StoryService;
 use Illuminate\Http\UploadedFile;
 use ProtoneMedia\LaravelFFMpeg\Support\FFMpeg;
 
-// Fakes the opened upload: probe() reports $duration, or throws when $duration is an exception.
+// Describes the upload's probe result: a duration, no duration, or a probe failure.
 function fakeStoryProbe(float|Throwable|null $duration): void
 {
-    $probe = Mockery::mock();
-    $probe->shouldReceive('duration')->andReturnUsing(function () use ($duration) {
-        if ($duration instanceof Throwable) {
-            throw $duration;
-        }
+    $media = match (true) {
+        $duration instanceof Throwable => FFMpeg::failure(),
+        $duration === null => FFMpeg::metadata(['streams' => [], 'format' => ['format_name' => 'mov,mp4,m4a,3gp,3g2,mj2']]),
+        default => FFMpeg::video(duration: $duration),
+    };
 
-        return $duration;
-    });
-
-    $opened = Mockery::mock();
-    $opened->shouldReceive('probe')->andReturn($probe);
-
-    $spy = Mockery::mock();
-    $spy->shouldReceive('open')->with(Mockery::type(UploadedFile::class))->andReturn($opened);
-    FFMpeg::swap($spy);
+    FFMpeg::fake(['*' => $media]);
 }
 
 it('reads the duration of an uploaded video from the probe', function () {

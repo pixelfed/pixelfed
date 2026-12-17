@@ -131,11 +131,11 @@ class VideoHlsPipeline implements ShouldBeUniqueUntilProcessing, ShouldQueue
                 ->open($mp4)
                 ->hls(segmentDuration: 16)
                 ->twoPass()
-                ->videoOptions(['-g', '48', '-sc_threshold', '0'])
                 ->variant(
                     "{$kbps}k",
                     fn (HlsVariant $variant) => $variant
                         ->video('libx264', bitrate: "{$kbps}k")
+                        ->keyframeInterval(48)
                         ->audio('aac', bitrate: '128k'),
                     playlist: "{$dir}/{$name}_0_{$kbps}.m3u8",
                     segments: "{$dir}/{$name}_0_{$kbps}_%05d.ts",

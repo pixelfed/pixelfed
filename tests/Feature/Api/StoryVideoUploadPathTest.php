@@ -15,12 +15,11 @@ beforeEach(function () {
     config(['filesystems.default' => 'local']);
 });
 
-function storyProbe(?float $duration): object
+function fakeStoryVideo($media): void
 {
-    $probe = Mockery::mock();
-    $probe->shouldReceive('duration')->andReturn($duration);
-
-    return $probe;
+    // Inputs must exist on the disk they are opened from, and a stray input
+    // fails, so only a disk-relative path to the stored upload gets probed.
+    FFMpeg::fake(['public/_esm.t3/*' => $media])->preventStrayMedia();
 }
 
 it('opens the uploaded story video via the local disk with a disk-relative path', function () {
@@ -28,24 +27,7 @@ it('opens the uploaded story video via the local disk with a disk-relative path'
     $user->refresh();
     $this->actingAs($user);
 
-    $captured = [];
-
-    // Swap the FFMpeg facade for a spy so we never shell out to ffprobe.
-    // disk()/open() return the spy itself (fluent chain), and we record
-    // the disk + path the controller asks for.
-    $spy = Mockery::mock();
-    $spy->shouldReceive('disk')->andReturnUsing(function ($disk) use (&$captured, $spy) {
-        $captured['disk'] = $disk;
-
-        return $spy;
-    });
-    $spy->shouldReceive('open')->andReturnUsing(function ($path) use (&$captured, $spy) {
-        $captured['path'] = $path;
-
-        return $spy;
-    });
-    $spy->shouldReceive('probe')->andReturn(storyProbe(9.6));
-    FFMpeg::swap($spy);
+    fakeStoryVideo(FFMpeg::video(duration: 9.6));
 
     $response = $this->postJson('/api/web/stories/v1/add', [
         'file' => UploadedFile::fake()->create('story.mp4', 500, 'video/mp4'),
@@ -55,17 +37,13 @@ it('opens the uploaded story video via the local disk with a disk-relative path'
     expect($response->json('media_type'))->toBe('video');
     expect($response->json('media_duration'))->toBe(10);
 
-    // Opened from the local disk...
-    expect($captured['disk'])->toBe('local');
-
-    // ...with a disk-relative path (the regression passed an absolute path).
-    $path = $captured['path'];
+    // The probe only succeeds for a disk-relative path to the stored file, so a
+    // 10s duration shows the controller opened the right path (the regression
+    // passed an absolute path).
+    $path = Story::whereProfileId($user->profile_id)->firstOrFail()->path;
     expect($path)->not->toStartWith('/');
     expect($path)->not->toContain(storage_path());
     expect($path)->toStartWith('public/_esm.t3/');
-
-    // And that disk-relative path resolves to the file that was actually
-    // stored, so ffprobe would find it.
     Storage::disk('local')->assertExists($path);
 
     $story = Story::whereProfileId($user->profile_id)->firstOrFail();
@@ -78,11 +56,7 @@ it('rejects a story video longer than the allowed duration', function () {
     $user->refresh();
     $this->actingAs($user);
 
-    $spy = Mockery::mock();
-    $spy->shouldReceive('disk')->andReturnSelf();
-    $spy->shouldReceive('open')->andReturnSelf();
-    $spy->shouldReceive('probe')->andReturn(storyProbe(501.0));
-    FFMpeg::swap($spy);
+    fakeStoryVideo(FFMpeg::video(duration: 501.0));
 
     $response = $this->postJson('/api/web/stories/v1/add', [
         'file' => UploadedFile::fake()->create('story.mp4', 500, 'video/mp4'),
@@ -97,11 +71,7 @@ it('stores a zero duration when the video duration cannot be determined', functi
     $user->refresh();
     $this->actingAs($user);
 
-    $spy = Mockery::mock();
-    $spy->shouldReceive('disk')->andReturnSelf();
-    $spy->shouldReceive('open')->andReturnSelf();
-    $spy->shouldReceive('probe')->andReturn(storyProbe(null));
-    FFMpeg::swap($spy);
+    fakeStoryVideo(FFMpeg::metadata(['streams' => [], 'format' => ['format_name' => 'mov,mp4,m4a,3gp,3g2,mj2']]));
 
     $response = $this->postJson('/api/web/stories/v1/add', [
         'file' => UploadedFile::fake()->create('story.mp4', 500, 'video/mp4'),
