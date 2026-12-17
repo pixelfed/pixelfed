@@ -7,8 +7,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build",
-    "typecheck": "vue-tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "vue-tsc --noEmit && vue-tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.worker.json",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt \"resources/**/*.{js,ts,vue,css}\"",
