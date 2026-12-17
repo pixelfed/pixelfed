@@ -3,33 +3,33 @@
 return [
 
     'verifyYourEmailAddress' => ' - Verifica tu dirección de correo',
-    'loginTitle' => 'Iniciar Sesión',
+    'loginTitle' => '',
     'failed' => 'Los datos introducidos no son válidos.',
     'throttle' => 'Demasiados intentos de iniciar sesión. Por favor, inténtalo de nuevo en :seconds segundos.',
     'password' => 'Contraseña',
-    'remember' => 'Recordarme',
-    'forgot' => 'Olvidé mi contraseña',
-    'login' => 'Iniciar Sesión',
+    'remember' => '',
+    'forgot' => '',
+    'login' => '',
 
-    'register' => 'Registrarse',
-    'reset' => 'Reestablecer contraseña',
+    'register' => '',
+    'reset' => '',
 
     'name' => 'Nombre',
     'username' => 'Nombre de usuario',
-    'confirm-password' => 'Confirmar Contraseña',
+    'confirm-password' => '',
 
     'age' => 'Tengo al menos '.(int) config('pixelfed.min_registration_age', 16).' años',
-    'terms' => 'Al registrarte estás de acuerdo con nuestros <a href="'.route('site.terms').'" class="font-weight-bold text-dark">Términos de Uso</a> y <a href="'.route('site.privacy').'" class="font-weight-bold text-dark">Política de Privacidad</a>.',
+    'terms' => 'Al registrarte estás de acuerdo con nuestros <a href="'.route('site.terms').''.route('site.privacy').'',
 
-    'emailAddress' => 'Dirección de correo electrónico',
-    'email' => 'Correo Electrónico',
-    'forgotEmail' => 'Correo Electrónico olvidado',
+    'emailAddress' => '',
+    'email' => '',
+    'forgotEmail' => '',
 
-    'registerTitle' => 'Registrar una nueva cuenta',
+    'registerTitle' => '',
 
-    'sendReset' => 'Enviar enlace para reestablecer la contraseña',
-    'backLogin' => 'Volver a inicio de sesión',
+    'sendReset' => '',
+    'backLogin' => '',
 
-    'signInMastodon' => 'Registrarse con Mastodon',
+    'signInMastodon' => '',
 
 ];
