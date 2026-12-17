@@ -3,33 +3,33 @@
 return [
 
     'verifyYourEmailAddress' => ' - Verifique seu endereço de e-mail',
-    'loginTitle' => 'Acessar conta',
+    'loginTitle' => '',
     'failed' => 'As credenciais introduzidas não correspondem aos nossos registos.',
     'throttle' => 'Varias tentativas de login. Tente novamente em :seconds segundos.',
     'password' => 'Senha',
-    'remember' => 'Lembrar-Me',
-    'forgot' => 'Esqueceu a senha? ',
-    'login' => 'Entrar',
+    'remember' => '',
+    'forgot' => '',
+    'login' => '',
 
-    'register' => 'Cadastrar',
-    'reset' => 'Recuperar Senha',
+    'register' => '',
+    'reset' => '',
 
     'name' => 'Nome',
     'username' => 'Usuário',
-    'confirm-password' => 'Confrime a senha',
+    'confirm-password' => '',
 
     'age' => ''.(int) config('pixelfed.min_registration_age', 16).'',
-    'terms' => 'Ao Cadastrar, você concorda com nossos termos <a href="'.route('site.terms').'" class="font-weight-bold text-dark">Termos de Uso</a> e <a href="'.route('site.privacy').'" class="font-weight-bold text-dark">Politica de Privacidade</a>.',
+    'terms' => 'Ao Cadastrar, você concorda com nossos termos <a href="'.route('site.terms').''.route('site.privacy').'',
 
-    'emailAddress' => 'Endereço de Email',
+    'emailAddress' => '',
     'email' => '',
     'forgotEmail' => '',
 
-    'registerTitle' => 'Cadastrar uma nova conta',
+    'registerTitle' => '',
 
-    'sendReset' => 'Enviar Link de Recuperação de Senha',
-    'backLogin' => 'Back to Login',
+    'sendReset' => '',
+    'backLogin' => '',
 
-    'signInMastodon' => 'Entrar com Mastodon',
+    'signInMastodon' => '',
 
 ];
