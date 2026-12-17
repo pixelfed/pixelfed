@@ -1,0 +1,66 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    {
+      "ostatus": "http://ostatus.org#",
+      "atomUri": "ostatus:atomUri",
+      "inReplyToAtomUri": "ostatus:inReplyToAtomUri",
+      "conversation": "ostatus:conversation",
+      "sensitive": "as:sensitive",
+      "toot": "http://joinmastodon.org/ns#"
+    }
+  ],
+  "id": "https://mastodon.example/users/nils/statuses/113580/activity",
+  "type": "Create",
+  "actor": "https://mastodon.example/users/nils",
+  "published": "2026-12-01T08:30:00Z",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "cc": [
+    "https://mastodon.example/users/nils/followers",
+    "{{group}}"
+  ],
+  "object": {
+    "id": "https://mastodon.example/users/nils/statuses/113580",
+    "type": "Note",
+    "summary": null,
+    "inReplyTo": null,
+    "published": "2026-12-01T08:30:00Z",
+    "url": "https://mastodon.example/@nils/113580",
+    "attributedTo": "https://mastodon.example/users/nils",
+    "to": [
+      "https://www.w3.org/ns/activitystreams#Public"
+    ],
+    "cc": [
+      "https://mastodon.example/users/nils/followers",
+      "{{group}}"
+    ],
+    "sensitive": false,
+    "atomUri": "https://mastodon.example/users/nils/statuses/113580",
+    "inReplyToAtomUri": null,
+    "conversation": "tag:mastodon.example,2026-12-01:objectId=99120:objectType=Conversation",
+    "content": "<p>Morning walk with the Pentax. <span class=\"h-card\" translate=\"no\"><a href=\"{{group}}\" class=\"u-url mention\">@<span>darkroom</span></a></span></p>",
+    "contentMap": {
+      "en": "<p>Morning walk with the Pentax.</p>"
+    },
+    "attachment": [],
+    "tag": [
+      {
+        "type": "Mention",
+        "href": "{{group}}",
+        "name": "@darkroom@pixelfed.test"
+      }
+    ],
+    "replies": {
+      "id": "https://mastodon.example/users/nils/statuses/113580/replies",
+      "type": "Collection",
+      "first": {
+        "type": "CollectionPage",
+        "next": "https://mastodon.example/users/nils/statuses/113580/replies?only_other_accounts=true&page=true",
+        "partOf": "https://mastodon.example/users/nils/statuses/113580/replies",
+        "items": []
+      }
+    }
+  }
+}

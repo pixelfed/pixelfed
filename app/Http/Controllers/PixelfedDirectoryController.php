@@ -91,7 +91,7 @@ class PixelfedDirectoryController extends Controller
 
         // Cast the stored config value (not the ConfigCache model, which as an
         // object always casts to true) so these flags reflect the admin's
-        // settings, matching AdminDirectoryController::buildListing().
+        // settings, matching the admin DirectoryController checks.
         $res['oauth_enabled'] = (bool) config_cache('pixelfed.oauth_enabled') &&
             (file_exists(storage_path('oauth-public.key')) || config_cache('passport.public_key')) &&
             (file_exists(storage_path('oauth-private.key')) || config_cache('passport.private_key'));
@@ -111,7 +111,7 @@ class PixelfedDirectoryController extends Controller
             'account_deletion' => (bool) config_cache('pixelfed.account_deletion'),
         ];
 
-        // Eligibility must match AdminDirectoryController::buildListing() so
+        // Eligibility must match the admin DirectoryController::limitProblems() so
         // the submission payload agrees with what the admin panel shows.
         $validator = Validator::make($res['feature_config'], [
             'media_types' => [

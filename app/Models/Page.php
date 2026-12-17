@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SitePageService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -53,6 +54,9 @@ class Page extends Model
 
     public function editUrl()
     {
-        return url('/i/admin/settings/pages/edit?page='.urlencode($this->slug));
+        $slugs = array_map(fn (array $page) => $page['slug'], SitePageService::PAGES);
+        $key = array_search($this->slug, $slugs, true);
+
+        return url('/i/admin/pages'.(is_string($key) ? '?page='.$key : ''));
     }
 }

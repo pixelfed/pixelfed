@@ -4,6 +4,7 @@ namespace App\Jobs\VideoPipeline;
 
 use App\Jobs\MediaPipeline\MediaStoragePipeline;
 use App\Models\Media;
+use App\Services\Media\VideoCompat;
 use App\Services\MediaService;
 use App\Services\StatusService;
 use App\Util\Media\Blurhash;
@@ -80,6 +81,11 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
         if ($media->mime != 'video/mp4') {
             return;
         }
+
+        if ((bool) config_cache('pixelfed.optimize_video')) {
+            VideoCompat::apply($media);
+        }
+
         $base = $media->media_path;
         $path = explode('/', $base);
         $name = last($path);
@@ -96,9 +102,9 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
             $save = implode('/', $path);
 
             $video = FFMpeg::open($base);
-            $seconds = $video->getDurationInSeconds() < 1 ? 0 : 1;
-            $video->getFrameFromSeconds($seconds)
-                ->export()
+            $duration = $video->probe()->duration();
+            $seconds = ($duration === null || $duration < 1) ? 0 : 1;
+            $video->frame(at: $seconds)
                 ->toDisk('local')
                 ->save($save);
 
@@ -137,6 +143,9 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
             Cache::forget('pf:services:sh:id:'.$media->status_id);
             StatusService::del($media->status_id);
         }
+
+        $media->processed_at = now();
+        $media->save();
 
         MediaStoragePipeline::dispatch($media);
     }

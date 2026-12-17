@@ -2,9 +2,11 @@
 
 namespace App\Jobs\HomeFeedPipeline;
 
+use App\Models\RemoteVideo;
 use App\Models\Status;
 use App\Services\FollowerService;
 use App\Services\HomeTimelineService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Services\SnowflakeService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -109,9 +111,13 @@ class FeedFollowPipeline implements ShouldBeUniqueUntilProcessing, ShouldQueue
         $minId = SnowflakeService::byDate(now()->subWeeks(6));
 
         $ids = Status::where('id', '>', $minId)
-            ->where('profile_id', $followingId)
+            ->when(
+                RemoteVideoChannelService::isChannel($followingId),
+                fn ($query) => $query->whereIn('id', RemoteVideoChannelService::statusIds($followingId)),
+                fn ($query) => $query->where('profile_id', $followingId)
+            )
             ->whereNull(['in_reply_to_id', 'reblog_of_id'])
-            ->whereIn('type', ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'])
+            ->whereIn('type', ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album', RemoteVideo::STATUS_TYPE])
             ->whereIn('visibility', $visibility)
             ->orderByDesc('id')
             ->limit(HomeTimelineService::FOLLOWER_FEED_POST_LIMIT)

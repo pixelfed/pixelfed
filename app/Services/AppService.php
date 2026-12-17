@@ -18,6 +18,9 @@ class AppService
             ],
             'features' => [
                 'stories' => (bool) config_cache('instance.stories.enabled'),
+                'groups' => (bool) config_cache('groups.enabled'),
+                'starter_kits' => StarterKitService::enabled(),
+                'remote_starter_kits' => RemoteStarterKitService::enabled(),
                 'video' => Str::contains(config_cache('pixelfed.media_types'), 'video/mp4'),
                 'timelines' => [
                     'local' => true,
@@ -26,6 +29,11 @@ class AppService
                 'collections' => [
                     'api_version' => '1.2',
                     'add_others_posts' => true,
+                ],
+                'quotes' => [
+                    'api_version' => '1.2',
+                    'media' => true,
+                    'remote_authorizations' => true,
                 ],
                 'content_credentials' => [
                     'enabled' => ContentCredentialService::enabled(),

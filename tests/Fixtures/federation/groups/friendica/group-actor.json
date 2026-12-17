@@ -1,0 +1,58 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://w3id.org/security/v1",
+    {
+      "vcard": "http://www.w3.org/2006/vcard/ns#",
+      "dfrn": "http://purl.org/macgirvin/dfrn/1.0/",
+      "diaspora": "https://diasporafoundation.org/ns/",
+      "manuallyApprovesFollowers": "as:manuallyApprovesFollowers",
+      "sensitive": "as:sensitive",
+      "Hashtag": "as:Hashtag",
+      "quoteUrl": "as:quoteUrl",
+      "toot": "http://joinmastodon.org/ns#",
+      "featured": {
+        "@id": "toot:featured",
+        "@type": "@id"
+      },
+      "discoverable": "toot:discoverable"
+    }
+  ],
+  "id": "https://friendica.example/profile/darkroom",
+  "diaspora:guid": "c4a1f2e3-0000-4b5c-8d9e-1f2a3b4c5d6e",
+  "type": "Group",
+  "following": "https://friendica.example/following/darkroom",
+  "followers": "https://friendica.example/followers/darkroom",
+  "inbox": "https://friendica.example/inbox/darkroom",
+  "outbox": "https://friendica.example/outbox/darkroom",
+  "featured": "https://friendica.example/featured/darkroom",
+  "preferredUsername": "darkroom",
+  "name": "Darkroom",
+  "vcard:hasAddress": {
+    "@type": "vcard:Home",
+    "vcard:country-name": "",
+    "vcard:region": "",
+    "vcard:locality": ""
+  },
+  "summary": "A forum for darkroom printers.",
+  "url": "https://friendica.example/profile/darkroom",
+  "manuallyApprovesFollowers": false,
+  "discoverable": true,
+  "publicKey": {
+    "id": "https://friendica.example/profile/darkroom#main-key",
+    "owner": "https://friendica.example/profile/darkroom",
+    "publicKeyPem": "{{key}}"
+  },
+  "endpoints": {
+    "sharedInbox": "https://friendica.example/inbox"
+  },
+  "icon": {
+    "type": "Image",
+    "url": "https://friendica.example/photo/profile/darkroom.jpg"
+  },
+  "generator": {
+    "type": "Application",
+    "name": "Friendica 'Yellow Archangel' 2026.09",
+    "url": "https://friendica.example"
+  }
+}

@@ -103,9 +103,9 @@ class VideoThumbnailToCloudPipeline implements ShouldBeUniqueUntilProcessing, Sh
             $save = implode('/', $path);
 
             $video = FFMpeg::open($base);
-            $seconds = $video->getDurationInSeconds() < 1 ? 0 : 1;
-            $video->getFrameFromSeconds($seconds)
-                ->export()
+            $duration = $video->probe()->duration();
+            $seconds = ($duration === null || $duration < 1) ? 0 : 1;
+            $video->frame(at: $seconds)
                 ->toDisk('local')
                 ->save($save);
 

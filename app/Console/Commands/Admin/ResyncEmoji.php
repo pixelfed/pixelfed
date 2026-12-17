@@ -4,8 +4,8 @@ namespace App\Console\Commands\Admin;
 
 use App\Models\CustomEmoji;
 use App\Services\CustomEmojiService;
+use App\Services\CustomEmojiStorageService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Storage;
 
 class ResyncEmoji extends Command
 {
@@ -74,7 +74,7 @@ class ResyncEmoji extends Command
                 continue;
             }
 
-            if ($missingOnly && Storage::exists('public/'.$emoji->media_path)) {
+            if ($missingOnly && CustomEmojiStorageService::exists($emoji->disk, $emoji->media_path)) {
                 $this->line("  skip (already present): {$name}");
                 $skipped++;
 

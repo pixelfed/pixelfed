@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use App\Models\UserRoles;
 
 class UserRoleService
@@ -19,6 +20,11 @@ class UserRoleService
                         $default[$action] :
                         false
                 );
+    }
+
+    public static function denies($user, string $action): bool
+    {
+        return MemberRoleService::denies($user instanceof User ? $user : null, $action);
     }
 
     public static function get($id)

@@ -38,7 +38,9 @@ class FederateActorUpdate implements ShouldBeUniqueUntilProcessing, ShouldQueue
             return;
         }
 
-        $profile = Profile::whereNull('domain')->whereNull('status')->find($this->profileId);
+        $profile = Profile::whereNull('domain')
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', 'suspended'))
+            ->find($this->profileId);
 
         if (! $profile || ! $profile->private_key) {
             return;

@@ -1,20 +1,17 @@
-@extends('site.help.partial.template', ['breadcrumb'=>'Instance User Limit'])
+@extends('layouts.docs')
 
-@section('section')
+@section('title', __('Account limit'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('description', 'Why this server may not be accepting new accounts.')
 
-	<div class="title">
-		<h3 class="font-weight-bold">Instance User Limit</h3>
-	</div>
-	<hr>
-	@if(config('pixelfed.max_users'))
-	<p class="lead">We have a limit on how many users can join our instance to keep our community healthy.</p>
-
-	<p class="lead">If you have been redirected to this page, that means we've reached our user limit or we are not accepting new account registrations at this time.</p>
-
-	<p class="lead">Please try again later, or consider <a href="https://pixelfed.org/servers">joining a different Pixelfed instance</a>.</p>
-	@else
-	<p class="lead">We do not have a limit on how many users can join our instance.</p>
-
-	<p class="lead">If this instance isn't for you, consider <a href="https://pixelfed.org/servers">joining a different Pixelfed instance</a>.</p>
-	@endif
+@section('content')
+<div class="prose-doc">
+    @if (config('pixelfed.max_users'))
+        <p>This server limits how many accounts it hosts to keep the community healthy. If you were sent here, we have reached that limit or are not accepting new accounts right now.</p>
+        <p>Try again later, or <a href="https://pixelfed.org/servers" rel="noopener">join a different Pixelfed server</a>. You can still follow people here from any server in the <a href="/site/kb/what-is-the-fediverse">fediverse</a>.</p>
+    @else
+        <p>This server doesn't limit how many accounts it hosts.</p>
+        <p>If it isn't right for you, <a href="https://pixelfed.org/servers" rel="noopener">join a different Pixelfed server</a>.</p>
+    @endif
+</div>
 @endsection

@@ -14,14 +14,19 @@ use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\AccountService;
 use App\Services\BookmarkService;
+use App\Services\CollectionFederationService;
 use App\Services\CollectionService;
 use App\Services\FollowerService;
 use App\Services\LikeService;
+use App\Services\PostCollectionService;
+use App\Services\ProfileDisplayService;
 use App\Services\ReblogService;
+use App\Services\RemoteCollectionService;
 use App\Services\StatusService;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -41,30 +46,32 @@ class CollectionsController extends Controller
 
     public function accountCollections(Request $request, $id): JsonResponse
     {
-        $user = $this->authorizeRequest($request, 'read');
+        $user = $this->optionalViewer($request);
         $this->validatePage($request);
 
         $account = AccountService::get($id, true);
         abort_if(! $account || ! isset($account['id']), 404, 'Record not found');
 
         $ownerId = (int) $account['id'];
-        $pid = (int) $user->profile_id;
+        $pid = $user ? (int) $user->profile_id : null;
         $query = Collection::whereProfileId($ownerId);
 
         if ($ownerId !== $pid) {
-            abort_if(CollectionService::blocks($ownerId, $pid), 404, 'Record not found');
+            abort_if($pid && CollectionService::blocks($ownerId, $pid), 404, 'Record not found');
 
-            $follows = (bool) FollowerService::follows((string) $pid, (string) $ownerId);
+            $follows = $pid && FollowerService::follows((string) $pid, (string) $ownerId);
 
-            abort_if(! empty($account['locked']) && ! $follows && ! $user->is_admin, 404, 'Record not found');
+            abort_if(! empty($account['locked']) && ! $follows && ! $user?->is_admin, 404, 'Record not found');
 
             $query->whereIn('visibility', $follows ? ['public', 'private'] : ['public'])
                 ->whereNotNull('published_at');
         }
 
         $page = $query->orderByDesc('id')->cursorPaginate($this->limit($request));
+        $owner = empty($account['local']) && ! $request->filled('cursor') ? Profile::query()->find($ownerId) : null;
+        $syncing = $owner ? RemoteCollectionService::refreshActorIfStale($owner, 'list', $user) : false;
 
-        return $this->paginated($page, $pid);
+        return $this->paginated($page, $pid, $syncing ? ['syncing' => true] : []);
     }
 
     public function store(Request $request): JsonResponse
@@ -96,8 +103,10 @@ class CollectionsController extends Controller
         $result = null;
 
         if ($request->filled('status_ids')) {
-            $result = $this->addMany($collection, $request->input('status_ids'), $user->profile);
+            $result = CollectionFederationService::quietly($collection, fn () => $this->addMany($collection, $request->input('status_ids'), $user->profile));
         }
+
+        CollectionFederationService::created($collection->fresh());
 
         $res = CollectionService::toApi($collection->fresh(), (int) $user->profile_id);
 
@@ -110,13 +119,31 @@ class CollectionsController extends Controller
 
     public function show(Request $request, $id): JsonResponse
     {
-        $user = $this->authorizeRequest($request, 'read');
+        $user = $this->optionalViewer($request);
         $collection = $this->findViewable($id, $user);
 
-        $res = CollectionService::toApi($collection, (int) $user->profile_id);
+        $res = CollectionService::toApi($collection, $user ? (int) $user->profile_id : null);
         abort_if(! $res, 404, 'Record not found');
 
+        if ($collection->isRemote()) {
+            $res['sync'] = RemoteCollectionService::refreshIfStale($collection, $user);
+        }
+
         return response()->json($res);
+    }
+
+    public function sync(Request $request, $id): JsonResponse
+    {
+        $user = $this->optionalViewer($request);
+        $collection = $this->findViewable($id, $user);
+
+        abort_unless($collection->isRemote(), 404, 'Record not found');
+
+        return response()->json([
+            ...RemoteCollectionService::syncState($collection),
+            'post_count' => CollectionItem::whereCollectionId($collection->id)->count(),
+            'total_items' => $collection->total_items,
+        ]);
     }
 
     public function update(Request $request, $id): JsonResponse
@@ -132,6 +159,7 @@ class CollectionsController extends Controller
         ]);
 
         $collection = $this->findOwned($id, $user);
+        $wasFederating = PostCollectionService::federates($collection);
 
         if ($request->has('title')) {
             $collection->title = $this->cleanTitle($request->input('title'));
@@ -160,6 +188,20 @@ class CollectionsController extends Controller
         $collection->save();
         CollectionService::deleteCollection($collection->id);
 
+        $federating = PostCollectionService::federates($collection);
+
+        if ($wasFederating && ! $federating) {
+            CollectionFederationService::deleted($collection);
+        } elseif (! $wasFederating && $federating) {
+            CollectionFederationService::created($collection);
+        } elseif ($federating && $collection->wasChanged(['title', 'description', 'sort', 'is_nsfw'])) {
+            CollectionFederationService::updated($collection);
+        }
+
+        if ($collection->visibility !== 'public') {
+            $this->unpinFromProfile($user, (string) $collection->id);
+        }
+
         return response()->json(CollectionService::toApi($collection, (int) $user->profile_id));
     }
 
@@ -169,6 +211,7 @@ class CollectionsController extends Controller
         $collection = $this->findOwned($id, $user);
 
         CollectionService::destroy($collection);
+        $this->unpinFromProfile($user, (string) $id);
 
         return response()->json([
             'id' => (string) $id,
@@ -176,15 +219,54 @@ class CollectionsController extends Controller
         ]);
     }
 
+    public function pin(Request $request, $id): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'write');
+        $collection = $this->findOwned($id, $user);
+        $settings = $this->displaySettings($user);
+        $ids = ProfileDisplayService::fromOther($settings->other)['pinned_collections'];
+        $ids = $ids === [] ? [] : Collection::query()
+            ->where('profile_id', $user->profile_id)
+            ->whereIn('id', $ids)
+            ->where('visibility', 'public')
+            ->whereNotNull('published_at')
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->pipe(fn ($valid) => array_values(array_intersect($ids, $valid->all())));
+
+        abort_unless($collection->visibility === 'public' && $collection->published_at, 422, 'Only public collections can be pinned to your profile.');
+
+        if (! in_array((string) $collection->id, $ids, true)) {
+            abort_if(count($ids) >= ProfileDisplayService::MAX_PINNED_COLLECTIONS, 422, 'You can pin up to '.ProfileDisplayService::MAX_PINNED_COLLECTIONS.' collections.');
+            $ids[] = (string) $collection->id;
+        }
+
+        $display = ProfileDisplayService::save($settings, (int) $user->profile_id, ['pinned_collections' => $ids]);
+
+        return response()->json(['id' => (string) $collection->id, 'pinned' => true, 'pinned_collections' => $display['pinned_collections']]);
+    }
+
+    public function unpin(Request $request, $id): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'write');
+        $collection = $this->findOwned($id, $user);
+        $settings = $this->displaySettings($user);
+        $ids = array_values(array_diff(ProfileDisplayService::fromOther($settings->other)['pinned_collections'], [(string) $collection->id]));
+
+        $display = ProfileDisplayService::save($settings, (int) $user->profile_id, ['pinned_collections' => $ids]);
+
+        return response()->json(['id' => (string) $collection->id, 'pinned' => false, 'pinned_collections' => $display['pinned_collections']]);
+    }
+
     public function items(Request $request, $id): JsonResponse
     {
-        $user = $this->authorizeRequest($request, 'read');
+        $user = $this->optionalViewer($request);
         $this->validatePage($request, [
             'sort' => ['sometimes', 'string', Rule::in(Collection::SORTS)],
         ]);
 
         $collection = $this->findViewable($id, $user);
-        $pid = (int) $user->profile_id;
+        $pid = $user ? (int) $user->profile_id : null;
         $sort = $request->input('sort', CollectionService::normalizeSort($collection->sort));
 
         $direction = $sort === Collection::SORT_RECENT ? 'desc' : 'asc';
@@ -505,6 +587,42 @@ class CollectionsController extends Controller
         return $user;
     }
 
+    protected function unpinFromProfile(User $user, string $id): void
+    {
+        $settings = $this->displaySettings($user);
+        $ids = ProfileDisplayService::fromOther($settings->other)['pinned_collections'];
+
+        if (in_array($id, $ids, true)) {
+            ProfileDisplayService::save($settings, (int) $user->profile_id, ['pinned_collections' => array_values(array_diff($ids, [$id]))]);
+        }
+    }
+
+    protected function displaySettings(User $user): UserSetting
+    {
+        $settings = UserSetting::firstOrCreate(['user_id' => $user->id]);
+
+        if ($settings->wasRecentlyCreated) {
+            $settings->refresh();
+        }
+
+        return $settings;
+    }
+
+    protected function optionalViewer(Request $request): ?User
+    {
+        $user = $request->user() ?? Auth::guard('api')->user();
+
+        if (! $user instanceof User || ! $user->profile_id || $user->status) {
+            return null;
+        }
+
+        if ($user->token() && ! $user->tokenCan('read')) {
+            abort(403, 'Missing required scope: read');
+        }
+
+        return $user;
+    }
+
     protected function validatePage(Request $request, array $extra = []): void
     {
         $this->validate($request, array_merge([
@@ -518,13 +636,17 @@ class CollectionsController extends Controller
         return (int) $request->input('limit', 20);
     }
 
-    protected function paginated(CursorPaginator $page, int $viewerId): JsonResponse
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    protected function paginated(CursorPaginator $page, ?int $viewerId, array $meta = []): JsonResponse
     {
         return response()->json([
             'data' => CollectionService::toApiMany($page->items(), $viewerId),
             'meta' => [
                 'next_cursor' => $page->nextCursor()?->encode(),
                 'prev_cursor' => $page->previousCursor()?->encode(),
+                ...$meta,
             ],
         ]);
     }
@@ -539,7 +661,7 @@ class CollectionsController extends Controller
         return $collection;
     }
 
-    protected function findViewable($id, User $user): Collection
+    protected function findViewable($id, ?User $user): Collection
     {
         abort_unless(is_numeric($id), 404, 'Record not found');
 
@@ -613,8 +735,16 @@ class CollectionsController extends Controller
         ];
     }
 
-    protected function decorate(array $status, int $pid): array
+    protected function decorate(array $status, ?int $pid): array
     {
+        if (! $pid) {
+            $status['favourited'] = false;
+            $status['reblogged'] = false;
+            $status['bookmarked'] = false;
+
+            return $status;
+        }
+
         $status['favourited'] = (bool) LikeService::liked($pid, $status['id']);
         $status['reblogged'] = (bool) ReblogService::get($pid, $status['id']);
         $status['bookmarked'] = (bool) BookmarkService::get($pid, $status['id']);
@@ -632,7 +762,7 @@ class CollectionsController extends Controller
 
     protected function cleanTitle($value): string
     {
-        $title = trim(strip_tags((string) $value));
+        $title = CollectionService::cleanTitle(strip_tags((string) $value));
 
         if ($title === '') {
             throw ValidationException::withMessages([
@@ -649,8 +779,6 @@ class CollectionsController extends Controller
             return null;
         }
 
-        $description = trim(strip_tags((string) $value));
-
-        return $description === '' ? null : $description;
+        return CollectionService::cleanDescription(strip_tags((string) $value));
     }
 }

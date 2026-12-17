@@ -4,6 +4,7 @@ namespace App\Util\ActivityPub\Inbox;
 
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Facades\Log;
@@ -86,6 +87,8 @@ trait HandlesQuoteRequests
         $auth = QuoteService::authorize($status, $actor, $quoteUrl, $requestUrl);
 
         QuoteService::sendAccept($auth, $requestUrl);
+
+        QuotePostService::authorized($auth);
     }
 
     /**

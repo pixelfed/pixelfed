@@ -1,55 +1,35 @@
-@extends('layouts.blank')
+@extends('layouts.docs')
+
+@section('title', __('Response to your message'))
+@section('robots', 'noindex')
+@section('bare', true)
+@section('eyebrow', __('Message #:id', ['id' => $contact->id]))
 
 @section('content')
-<div class="container pt-5">
-    <div class="row justify-content-center">
-        <div class="col-12 col-lg-8">
-            <div class="card shadow-none border">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <a class="btn btn-link font-weight-bold" href="/i/web">Back to Pixelfed</a>
-                    <h1 class="h4 mb-0">Contact Form Response</h1>
-                    <p class="d-none d-md-block mb-0 text-muted">Ticket ID #{{$contact->id}}</p>
-                </div>
+<div class="flex flex-col gap-8">
+    <section class="flex flex-col gap-3" aria-labelledby="contact-sent">
+        <h2 id="contact-sent" class="font-display text-title-sm">{{ __('You wrote') }}</h2>
+        <p class="rounded-2xl bg-tile px-5 py-4 text-[15px] leading-[1.55] whitespace-pre-line text-ink-soft">{{ $contact->message }}</p>
+        <p class="text-small text-mute">
+            <time datetime="{{ $contact->created_at->toIso8601String() }}">{{ __('Sent :date', ['date' => $contact->created_at->format('M j, Y g:i A')]) }}</time>
+        </p>
+    </section>
 
-                <div class="list-group list-group-flush">
-                    <div class="list-group-item">
-                        <div class="media">
-                            <img src="{{$contact->user->profile->avatarUrl()}}" class="mr-3 rounded-circle" width="40px" height="40px" onerror="this.onerror=null;this.src='/storage/avatars/default.png?v=2'">
-                            <div class="media-body">
-                                <h5 class="my-0">&commat;{{$contact->user->username}}</h5>
-                                <span class="text-muted">{{$contact->user->name}}</span>
-                            </div>
-                        </div>
-                        <p class="my-2 font-weight-bold">You sent the following inquiry:</p>
-                        <div class="card shadow-none border bg-light rounded mb-2">
-                            <div class="card-body">
-                                {{ $contact->message }}
-                            </div>
-                        </div>
-                        <p class="small text-muted">You sent this inquiry on {{$contact->created_at->format('M d, Y')}} at {{$contact->created_at->format('h:i:s a e')}}</p>
-                    </div>
+    @if ($contact->response)
+        <section class="flex flex-col gap-3" aria-labelledby="contact-reply">
+            <h2 id="contact-reply" class="font-display text-title-sm">{{ __('The admins replied') }}</h2>
+            <p class="rounded-2xl border border-line px-5 py-4 text-[15px] leading-[1.55] whitespace-pre-line">{{ $contact->response }}</p>
+            @if ($contact->responded_at)
+                <p class="text-small text-mute">
+                    <time datetime="{{ $contact->responded_at->toIso8601String() }}">{{ __('Replied :date', ['date' => $contact->responded_at->format('M j, Y g:i A')]) }}</time>
+                </p>
+            @endif
+        </section>
+    @endif
 
-                    @if($contact->response)
-                    <div class="list-group-item">
-                        <p class="my-2 font-weight-bold">The admin(s) responded to your inquiry:</p>
-                        <div class="card shadow-none border bg-light rounded mb-2">
-                            <div class="card-body">
-                                {{ $contact->response }}
-                            </div>
-                        </div>
-                        @if($contact->responded_at)
-                        <p class="small text-muted">The response was created on {{$contact->responded_at->format('M d, Y')}} at {{$contact->responded_at->format('h:i:s a e')}}</p>
-                        @endif
-                    </div>
-                    <div class="list-group-item">
-                        <div class="text-center">
-                            <p class="mb-0 small text-muted font-weight-bold">If you would like to respond, use the <a href="/site/contact">contact form</a>.</p>
-                        </div>
-                    </div>
-                    @endif
-                </div>
-            </div>
-        </div>
-    </div>
+    <p class="text-[15px] text-mute">
+        {{ __('Want to reply?') }}
+        <a href="/site/contact" class="font-semibold text-accent">{{ __('Send a new message') }}</a>
+    </p>
 </div>
 @endsection

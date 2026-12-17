@@ -19,6 +19,7 @@ use App\Jobs\MediaPipeline\MediaDeletePipeline;
 use App\Jobs\MediaPipeline\MediaSyncLicensePipeline;
 use App\Jobs\MediaPipeline\ProcessImage;
 use App\Jobs\NotificationPipeline\NotificationWarmUserCache;
+use App\Jobs\ProfilePipeline\FederateActorUpdate;
 use App\Jobs\SharePipeline\SharePipeline;
 use App\Jobs\SharePipeline\UndoSharePipeline;
 use App\Jobs\StatusPipeline\NewStatusPipeline;
@@ -38,37 +39,58 @@ use App\Models\Like;
 use App\Models\Media;
 use App\Models\Notification;
 use App\Models\Profile;
+use App\Models\RemoteVideo;
 use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Models\User;
 use App\Models\UserFilter;
 use App\Models\UserSetting;
 use App\Services\AccountService;
+use App\Services\Admin\StaffService;
 use App\Services\AdminShadowFilterService;
 use App\Services\BookmarkService;
 use App\Services\BouncerService;
 use App\Services\CollectionService;
 use App\Services\CustomEmojiService;
+use App\Services\DirectMessageLikeService;
 use App\Services\DirectMessagePayloadService;
 use App\Services\DirectMessageService;
 use App\Services\DiscoverService;
+use App\Services\Federation\FederationPolicy;
+use App\Services\Federation\ProfileBackfillService;
+use App\Services\Federation\ReplyBackfillService;
 use App\Services\FollowerService;
+use App\Services\HomeFeedFollowSync;
 use App\Services\HomeTimelineService;
 use App\Services\InstanceService;
+use App\Services\Klipy\KlipyMedia;
 use App\Services\LikeService;
+use App\Services\LocalOnlyService;
 use App\Services\MarkerService;
+use App\Services\Media\AltTextPolicy;
+use App\Services\Media\CameraDetails;
+use App\Services\Media\FocalPoint;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\MediaService;
+use App\Services\MemberRoleService;
 use App\Services\NetworkTimelineService;
+use App\Services\NewsroomService;
 use App\Services\NotificationService;
+use App\Services\OauthAppService;
 use App\Services\PlaceService;
+use App\Services\PostLanguageService;
+use App\Services\ProfileFieldService;
 use App\Services\PublicTimelineService;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Services\ReblogService;
 use App\Services\RelationshipService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Services\SanitizeService;
 use App\Services\SnowflakeService;
+use App\Services\StarterKitConsentService;
 use App\Services\StatusService;
 use App\Services\StoryIndexService;
 use App\Services\UserFilterService;
@@ -123,6 +145,11 @@ class ApiV1Controller extends Controller
         return response()->json($res, $code, $headers, JSON_UNESCAPED_SLASHES);
     }
 
+    protected function quotesApi(Request $request): bool
+    {
+        return (bool) $request->attributes->get('pf_quotes', false);
+    }
+
     /**
      * GET /api/v1/apps/verify_credentials
      */
@@ -153,12 +180,26 @@ class ApiV1Controller extends Controller
         $this->validate($request, [
             'client_name' => 'required',
             'redirect_uris' => 'required',
+            'website' => 'nullable|string|max:2000',
+            'scopes' => 'nullable|string|max:1000',
         ]);
 
         $uris = collect(explode("\n", $request->redirect_uris))
             ->map('urldecode')
             ->filter()
             ->join(',');
+
+        try {
+            $decision = OauthAppService::forRegistration((string) $request->client_name, $request->input('website'), $uris);
+        } catch (\Throwable) {
+            $decision = null;
+        }
+
+        if ($decision && $decision['error']) {
+            return $this->json(['error' => $decision['error']], 422, [
+                'Access-Control-Allow-Origin' => '*',
+            ]);
+        }
 
         $secret = Str::random(40);
 
@@ -170,14 +211,28 @@ class ApiV1Controller extends Controller
             'redirect' => $uris,
             'personal_access_client' => false,
             'password_client' => false,
-            'revoked' => false,
+            'revoked' => (bool) ($decision['hold'] ?? false),
         ]);
+
+        if ($decision && $decision['app']) {
+            $client->forceFill([
+                'app_id' => $decision['app']->id,
+                'pf_hold' => $decision['hold'],
+            ]);
+
+            if ($request->filled('scopes')) {
+                OauthAppService::addScopes((int) $decision['app']->id, preg_split('/[\s+]+/', (string) $request->input('scopes')) ?: []);
+            }
+        }
+
         $client->save();
+
+        $website = trim((string) $request->input('website'));
 
         $res = [
             'id' => (string) $client->id,
             'name' => $client->name,
-            'website' => null,
+            'website' => $website !== '' ? $website : null,
             'redirect_uri' => $client->redirect,
             'client_id' => (string) $client->id,
             'client_secret' => $secret,
@@ -207,13 +262,14 @@ class ApiV1Controller extends Controller
         $res['source'] = [
             'privacy' => $res['locked'] ? 'private' : 'public',
             'sensitive' => false,
-            'language' => $user->language ?? 'en',
+            'language' => PostLanguageService::defaultFor($user),
             'note' => strip_tags($res['note']),
-            'fields' => [],
+            'fields' => ProfileFieldService::sourceFields((int) $user->profile_id),
         ];
 
         if ($request->has(self::PF_API_ENTITY_KEY)) {
             $res['settings'] = AccountService::getAccountSettings($user->profile_id);
+            $res['is_staff'] = StaffService::isStaff($user);
         }
 
         return $this->json($res);
@@ -236,10 +292,10 @@ class ApiV1Controller extends Controller
         }
         if ($res && strpos($res['acct'], '@') != -1) {
             $domain = parse_url($res['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
-        return $this->json($res);
+        return $this->json(StarterKitConsentService::withViewer($res, (int) $request->user()->profile_id));
     }
 
     /**
@@ -282,10 +338,10 @@ class ApiV1Controller extends Controller
         }
         if (str_contains($res['acct'], '@')) {
             $domain = parse_url($res['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
-        return $this->json($res);
+        return $this->json(StarterKitConsentService::withViewer($res, $request->user() ? (int) $request->user()->profile_id : null));
     }
 
     /**
@@ -302,10 +358,11 @@ class ApiV1Controller extends Controller
 
         $this->validate($request, [
             'avatar' => 'sometimes|mimetypes:image/jpeg,image/jpg,image/png|max:'.config('pixelfed.max_avatar_size'),
-            'display_name' => 'nullable|string|max:30',
-            'note' => 'nullable|string|max:200',
+            'display_name' => 'nullable|string|max:'.config('pixelfed.max_name_length'),
+            'note' => 'nullable|string|max:'.config('pixelfed.max_bio_length'),
             'locked' => 'nullable',
             'website' => 'nullable|string|max:120',
+            'fields_attributes' => 'sometimes|nullable|array',
             // 'source.privacy'    => 'nullable|in:unlisted,public,private',
             // 'source.sensitive'  => 'nullable|boolean'
         ], [
@@ -320,6 +377,7 @@ class ApiV1Controller extends Controller
         $settings = $user->settings;
 
         $changes = false;
+        $federate = false;
         $other = array_merge(AccountService::defaultSettings()['other'], $settings->other ?? []);
         $syncLicenses = false;
         $licenseChanged = false;
@@ -334,6 +392,7 @@ class ApiV1Controller extends Controller
                 $name = strtolower(Str::random(6)).'.'.$file->guessExtension();
                 $request->file('avatar')->storePubliclyAs($path, $name);
                 $av->media_path = "{$path}/{$name}";
+                $av->cdn_url = null;
                 $av->save();
                 Cache::forget("avatar:{$profile->id}");
                 Cache::forget('user:account:id:'.$user->id);
@@ -348,6 +407,9 @@ class ApiV1Controller extends Controller
                 $user->language = $lang;
                 $changes = true;
                 $other['language'] = $lang;
+            } elseif ($code = PostLanguageService::normalize($lang)) {
+                $composeSettings[PostLanguageService::SETTING] = $code;
+                $changes = true;
             }
         }
 
@@ -365,14 +427,23 @@ class ApiV1Controller extends Controller
 
                         $host = parse_url($website, PHP_URL_HOST);
 
-                        $bannedInstances = InstanceService::getBannedDomains();
-                        if (in_array($host, $bannedInstances)) {
+                        if (FederationPolicy::banned($host)) {
                             $website = null;
                         }
                     }
                 }
                 $profile->website = $website;
                 $changes = true;
+                $federate = true;
+            }
+        }
+
+        if ($request->has('fields_attributes') && is_array($request->input('fields_attributes'))) {
+            $attributes = array_values(array_filter($request->input('fields_attributes'), 'is_array'));
+
+            if (ProfileFieldService::saveLocal($profile, $attributes)) {
+                $changes = true;
+                $federate = true;
             }
         }
 
@@ -384,6 +455,7 @@ class ApiV1Controller extends Controller
                 $user->name = $displayName;
                 $profile->name = $displayName;
                 $changes = true;
+                $federate = true;
             }
         }
 
@@ -392,6 +464,7 @@ class ApiV1Controller extends Controller
             if ($note !== strip_tags($profile->bio)) {
                 $profile->bio = Autolink::create()->autolink(strip_tags($note));
                 $changes = true;
+                $federate = true;
             }
         }
 
@@ -400,6 +473,7 @@ class ApiV1Controller extends Controller
             if ($profile->is_private != $locked) {
                 $profile->is_private = $locked;
                 $changes = true;
+                $federate = true;
             }
         }
 
@@ -539,6 +613,10 @@ class ApiV1Controller extends Controller
             AccountService::forgetAccountSettings($profile->id);
         }
 
+        if ($federate) {
+            FederateActorUpdate::dispatch((int) $profile->id)->onQueue('low');
+        }
+
         if ($syncLicenses && $licenseChanged) {
             $key = 'pf:settings:mls_recently:'.$user->id;
             $val = Cache::has($key) ? 2 : 1;
@@ -590,7 +668,7 @@ class ApiV1Controller extends Controller
 
         if ($account && strpos($account['acct'], '@') != -1) {
             $domain = parse_url($account['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         if (intval($pid) !== intval($account['id'])) {
@@ -704,7 +782,7 @@ class ApiV1Controller extends Controller
 
         if ($account && strpos($account['acct'], '@') != -1) {
             $domain = parse_url($account['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         if (intval($pid) !== intval($account['id'])) {
@@ -792,6 +870,8 @@ class ApiV1Controller extends Controller
      */
     public function accountStatusesById(Request $request, $id)
     {
+        $quotes = $this->quotesApi($request);
+
         $user = $request->user();
 
         abort_if(! $user || ! $user->token(), 403);
@@ -829,7 +909,7 @@ class ApiV1Controller extends Controller
 
             if (
                 $domain &&
-                in_array($domain, InstanceService::getBannedDomains(), true)
+                ! FederationPolicy::allows($domain)
             ) {
                 abort(404);
             }
@@ -871,12 +951,35 @@ class ApiV1Controller extends Controller
             ? ['public', 'unlisted', 'private']
             : ['public', 'unlisted'];
 
+        if (
+            ! $isOwner
+            && str_contains((string) ($profile['acct'] ?? ''), '@')
+            && ! $onlyReposts
+            && ! $pinnedOnly
+            && ! $request->filled('max_id')
+            && ! $request->filled('min_id')
+            && ! $request->filled('since_id')
+            && ProfileBackfillService::enabled()
+        ) {
+            $remote = Profile::query()->find($profileId);
+
+            if ($remote) {
+                ProfileBackfillService::queue($remote, $viewerId);
+            }
+        }
+
+        $channel = RemoteVideoChannelService::isChannel($profileId);
+
         $query = Status::query()
             ->select([
                 'id',
                 'reblog_of_id',
             ])
-            ->where('profile_id', $profileId)
+            ->when(
+                $channel,
+                fn ($q) => $q->whereIn('id', RemoteVideoChannelService::statusIds($profileId)),
+                fn ($q) => $q->where('profile_id', $profileId)
+            )
             ->whereIn('scope', $allowedScopes);
 
         if ($excludeReplies) {
@@ -906,6 +1009,7 @@ class ApiV1Controller extends Controller
                         'video:album',
                         'photo:video:album',
                         'loop',
+                        RemoteVideo::STATUS_TYPE,
                     ],
                     default => [
                         'photo',
@@ -914,6 +1018,7 @@ class ApiV1Controller extends Controller
                         'video:album',
                         'photo:video:album',
                         'loop',
+                        RemoteVideo::STATUS_TYPE,
                     ],
                 };
 
@@ -929,6 +1034,7 @@ class ApiV1Controller extends Controller
                     'loop',
                     'reply',
                     'poll',
+                    RemoteVideo::STATUS_TYPE,
                 ];
 
                 $query->where(function ($q) use ($types) {
@@ -1011,7 +1117,7 @@ class ApiV1Controller extends Controller
                 continue;
             }
 
-            if ((int) $status['account']['id'] !== $profileId) {
+            if (! $channel && (int) $status['account']['id'] !== $profileId) {
                 continue;
             }
 
@@ -1020,6 +1126,10 @@ class ApiV1Controller extends Controller
                 $allowedScopes,
                 true
             )) {
+                continue;
+            }
+
+            if (! $quotes && QuotePostService::hiddenFromV1($status)) {
                 continue;
             }
 
@@ -1167,7 +1277,7 @@ class ApiV1Controller extends Controller
         $user = $request->user();
         abort_if($user->profile_id == $id, 400, 'Invalid profile');
 
-        abort_if($user->has_roles && ! UserRoleService::can('can-follow', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-follow'), 403, 'Invalid permissions for this action');
 
         AccountService::setLastActive($user->id);
 
@@ -1177,7 +1287,7 @@ class ApiV1Controller extends Controller
 
         if ($target && $target->domain) {
             $domain = $target->domain;
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $private = (bool) $target->is_private;
@@ -1231,6 +1341,7 @@ class ApiV1Controller extends Controller
                 'following_id' => $target->id,
             ]);
             FollowPipeline::dispatch($follower)->onQueue('high');
+            HomeFeedFollowSync::followed((int) $user->profile_id, (int) $target->id);
         }
 
         RelationshipService::refresh($user->profile_id, $target->id);
@@ -1303,6 +1414,7 @@ class ApiV1Controller extends Controller
         app(StoryIndexService::class)->removeFollowing((int) $user->profile_id, (int) $target->id);
 
         UnfollowPipeline::dispatch($user->profile_id, $target->id)->onQueue('high');
+        HomeFeedFollowSync::unfollowed((int) $user->profile_id, (int) $target->id);
 
         if ($remote === true && config('federation.activitypub.remoteFollow') == true) {
             (new FollowerController)->sendUndoFollow($user->profile, $target);
@@ -1385,7 +1497,7 @@ class ApiV1Controller extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-view-discover', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-view-discover'), 403, 'Invalid permissions for this action');
 
         AccountService::setLastActive($user->id);
         $query = $request->input('q');
@@ -1397,6 +1509,7 @@ class ApiV1Controller extends Controller
         $q = $query.'%';
 
         $profiles = Profile::where('username', 'like', $q)
+            ->where(fn ($w) => MemberRoleService::searchable($w, 'profiles.id', (string) $query))
             ->orderByDesc('followers_count')
             ->limit($limit)
             ->pluck('id')
@@ -1406,6 +1519,7 @@ class ApiV1Controller extends Controller
             ->filter(function ($account) {
                 return $account && isset($account['id']);
             })
+            ->map(fn ($account) => StarterKitConsentService::withViewer($account, (int) $user->profile_id))
             ->values();
 
         return $this->json($profiles);
@@ -1703,6 +1817,50 @@ class ApiV1Controller extends Controller
         return $this->json($res);
     }
 
+    protected function directMessageFor(Request $request, $id): DmMessage
+    {
+        $user = $request->user();
+        $pid = (int) $user->profile_id;
+        $direct = app(DirectMessageService::class);
+
+        abort_unless(is_numeric($id) && $direct->canUseDirectMessages($user), 404);
+
+        $message = DmMessage::find($id);
+
+        abort_unless($message && $direct->conversationFor($message->conversation_id, $pid), 404);
+        abort_if(in_array((int) $message->profile_id, app(DirectMessagePayloadService::class)->blockedIds($pid), true), 404);
+
+        return $message;
+    }
+
+    protected function directFavourite(Request $request, $id, bool $like)
+    {
+        $message = $this->directMessageFor($request, $id);
+        $user = $request->user();
+        $likes = app(DirectMessageLikeService::class);
+
+        AccountService::setLastActive($user->id);
+
+        $like ? $likes->like($message, $user->profile) : $likes->unlike($message, $user->profile);
+
+        return $this->json(app(DirectMessagePayloadService::class)->mastodonStatusById($message->id, (int) $user->profile_id));
+    }
+
+    protected function directFavouritedBy(Request $request, $id, int $limit)
+    {
+        $message = $this->directMessageFor($request, $id);
+        $pid = (int) $request->user()->profile_id;
+        $napi = $request->has(self::PF_API_ENTITY_KEY);
+        $blocked = app(DirectMessagePayloadService::class)->blockedIds($pid);
+
+        $accounts = collect(app(DirectMessageLikeService::class)->likers($message, $blocked, $limit))
+            ->map(fn (int $profileId) => $napi ? AccountService::get($profileId, true) : AccountService::getMastodon($profileId, true))
+            ->filter(fn ($account) => $account && isset($account['id']))
+            ->values();
+
+        return $this->json($accounts);
+    }
+
     /**
      * POST /api/v1/statuses/{id}/favourite
      *
@@ -1714,17 +1872,20 @@ class ApiV1Controller extends Controller
         abort_unless($request->user()->tokenCan('write'), 403);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-like', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-like'), 403, 'Invalid permissions for this action');
 
         $napi = $request->has(self::PF_API_ENTITY_KEY);
         $status = $napi ? StatusService::get($id, false) : StatusService::getMastodon($id, false);
 
-        abort_unless($status, 404);
+        if (! $status) {
+            return $this->directFavourite($request, $id, true);
+        }
+
         abort_if(isset($status['moved'], $status['moved']['id']), 422, 'Cannot like a post from an account that has migrated');
 
         if ($status && isset($status['account'], $status['account']['acct']) && strpos($status['account']['acct'], '@') != -1) {
             $domain = parse_url($status['account']['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $spid = $status['account']['id'];
@@ -1810,17 +1971,21 @@ class ApiV1Controller extends Controller
         abort_unless($request->user()->tokenCan('write'), 403);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-like', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-like'), 403, 'Invalid permissions for this action');
 
         $napi = $request->has(self::PF_API_ENTITY_KEY);
         $status = $napi ? StatusService::get($id, false) : StatusService::getMastodon($id, false);
 
-        abort_unless($status && isset($status['account']), 404);
+        if (! $status) {
+            return $this->directFavourite($request, $id, false);
+        }
+
+        abort_unless(isset($status['account']), 404);
         abort_if(isset($status['moved'], $status['moved']['id']), 422, 'Cannot unlike a post from an account that has migrated');
 
         if ($status && isset($status['account'], $status['account']['acct']) && strpos($status['account']['acct'], '@') != -1) {
             $domain = parse_url($status['account']['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $spid = $status['account']['id'];
@@ -1936,7 +2101,7 @@ class ApiV1Controller extends Controller
 
         if ($target && strpos($target['acct'], '@') != -1) {
             $domain = parse_url($target['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $followRequest = FollowRequest::whereFollowingId($pid)->whereFollowerId($id)->first();
@@ -1960,6 +2125,11 @@ class ApiV1Controller extends Controller
         $profile->following_count++;
         $profile->save();
         AccountService::del($profile->id);
+
+        Cache::forget('profile:follower_count:'.$pid);
+        Cache::forget('profile:following_count:'.$pid);
+        Cache::forget('profile:follower_count:'.$follower->id);
+        Cache::forget('profile:following_count:'.$follower->id);
 
         if ($follower->domain != null && $follower->private_key === null) {
             FollowAcceptPipeline::dispatch($followRequest)->onQueue('follow');
@@ -2163,10 +2333,11 @@ class ApiV1Controller extends Controller
             'filter_name' => 'nullable|string|max:24',
             'filter_class' => 'nullable|alpha_dash|max:24',
             'description' => 'nullable|string|max:'.config_cache('pixelfed.max_altext_length'),
+            'focus' => ['nullable', 'string', 'max:64', 'regex:'.FocalPoint::PATTERN],
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         AccountService::setLastActive($user->id);
 
@@ -2253,6 +2424,8 @@ class ApiV1Controller extends Controller
         if ($license) {
             $media->license = $license;
         }
+        CameraDetails::capture($media, $photo->getRealPath());
+        FocalPoint::apply($media, FocalPoint::parse($request->input('focus')));
         $media->save();
 
         switch ($media->mime) {
@@ -2262,6 +2435,7 @@ class ApiV1Controller extends Controller
             case 'image/webp':
             case 'image/heic':
             case 'image/avif':
+            case 'image/gif':
                 ProcessImage::dispatch($media);
                 break;
 
@@ -2295,10 +2469,11 @@ class ApiV1Controller extends Controller
 
         $this->validate($request, [
             'description' => 'nullable|string|max:'.config_cache('pixelfed.max_altext_length'),
+            'focus' => ['nullable', 'string', 'max:64', 'regex:'.FocalPoint::PATTERN],
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         AccountService::setLastActive($user->id);
 
@@ -2310,10 +2485,19 @@ class ApiV1Controller extends Controller
             'media:update:'.$user->id,
             10,
             function () use ($media, $request) {
-                $caption = app(SanitizeService::class)->html($request->input('description'));
+                if ($request->exists('description')) {
+                    $caption = app(SanitizeService::class)->html($request->input('description'));
 
-                if ($caption != $media->caption) {
-                    $media->caption = $caption;
+                    if ($caption != $media->caption) {
+                        $media->caption = $caption;
+                    }
+                }
+
+                if ($request->filled('focus')) {
+                    FocalPoint::apply($media, FocalPoint::parse($request->input('focus')));
+                }
+
+                if ($media->isDirty()) {
                     $media->save();
 
                     if ($media->status_id) {
@@ -2348,7 +2532,7 @@ class ApiV1Controller extends Controller
         abort_unless($request->user()->tokenCan('read'), 403);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
         AccountService::setLastActive($user->id);
 
         $media = Media::whereUserId($user->id)
@@ -2396,11 +2580,12 @@ class ApiV1Controller extends Controller
             'filter_name' => 'nullable|string|max:24',
             'filter_class' => 'nullable|alpha_dash|max:24',
             'description' => 'nullable|string|max:'.config_cache('pixelfed.max_altext_length'),
+            'focus' => ['nullable', 'string', 'max:64', 'regex:'.FocalPoint::PATTERN],
             'replace_id' => 'sometimes',
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         if ($user->last_active_at == null) {
             return [];
@@ -2492,6 +2677,8 @@ class ApiV1Controller extends Controller
         if ($license) {
             $media->license = $license;
         }
+        CameraDetails::capture($media, $photo->getRealPath());
+        FocalPoint::apply($media, FocalPoint::parse($request->input('focus')));
         $media->save();
 
         switch ($media->mime) {
@@ -2501,6 +2688,7 @@ class ApiV1Controller extends Controller
             case 'image/webp':
             case 'image/heic':
             case 'image/avif':
+            case 'image/gif':
                 ProcessImage::dispatch($media);
                 break;
 
@@ -2599,7 +2787,7 @@ class ApiV1Controller extends Controller
 
         if ($account && $account->domain) {
             $domain = $account->domain;
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $count = UserFilterService::muteCount($pid);
@@ -2703,7 +2891,7 @@ class ApiV1Controller extends Controller
         $max = $request->input('max_id');
 
         if (! $since && ! $min && ! $max) {
-            $min = 1;
+            $max = PHP_INT_MAX;
         }
 
         if ($since) {
@@ -2719,8 +2907,8 @@ class ApiV1Controller extends Controller
         AccountService::setLastActive($request->user()->id);
 
         $page = $max
-            ? NotificationService::getMaxMastodonPage($pid, $max, $limit, $types)
-            : NotificationService::getMinMastodonPage($pid, $min ?? $since, $limit, $types);
+            ? NotificationService::getMaxMastodonPage($pid, $max, $limit, $types, $request->has(self::PF_API_ENTITY_KEY), $this->quotesApi($request))
+            : NotificationService::getMinMastodonPage($pid, $min ?? $since, $limit, $types, $request->has(self::PF_API_ENTITY_KEY), $this->quotesApi($request));
 
         if (empty($page['data']) && ! Cache::has('pf:services:notifications:hasSynced:'.$pid)) {
             Cache::put('pf:services:notifications:hasSynced:'.$pid, 1, 1209600);
@@ -2739,7 +2927,7 @@ class ApiV1Controller extends Controller
             })
             ->values();
 
-        $baseUrl = config('app.url').'/api/v1/notifications?limit='.$limit.'&';
+        $baseUrl = config('app.url').'/api/v1/notifications?limit='.$limit.'&'.($request->has(self::PF_API_ENTITY_KEY) ? '_pe=1&' : '');
         if ($types) {
             $baseUrl .= 'types[]='.implode('&types[]=', $types).'&';
         }
@@ -2889,7 +3077,7 @@ class ApiV1Controller extends Controller
 
         $includeReblogs = $request->filled('include_reblogs')
             ? $request->boolean('include_reblogs')
-            : (bool) data_get($other, 'enable_reblogs', false);
+            : UserSetting::reblogsEnabled($other);
 
         // "Photo reblogs only"
         $photosReblogsOnly = $request->filled('photos_reblogs_only')
@@ -2900,7 +3088,7 @@ class ApiV1Controller extends Controller
         // from the top level, so the original author has to be lifted with the content
         $liftReblogAuthor = $napi && $includeReblogs && ! $request->filled('include_reblogs');
 
-        $postTypes = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'];
+        $postTypes = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album', RemoteVideo::STATUS_TYPE];
         $inTypes = $includeReblogs ? [...$postTypes, 'share'] : $postTypes;
 
         AccountService::setLastActive($request->user()->id);
@@ -2916,6 +3104,7 @@ class ApiV1Controller extends Controller
 
         $mutedAndBlocked = UserFilterService::filters($pid);
         $domainBlocks = UserFilterService::domainBlocks($pid);
+        $federates = FederationPolicy::statusGate();
 
         $paddedLimit = $includeReblogs ? $limit + 10 : $limit + 50;
 
@@ -2935,11 +3124,15 @@ class ApiV1Controller extends Controller
         $drops = ['unrenderable' => 0, 'reblog' => 0, 'viewer' => 0, 'hide' => 0];
         $pruned = 0;
 
+        $quotes = $this->quotesApi($request);
+
         $hydrate = function (array $ids) use (
             $napi,
+            $quotes,
             $pid,
             $mutedAndBlocked,
             $domainBlocks,
+            $federates,
             $homeFilters,
             $includeReblogs,
             $photosReblogsOnly,
@@ -3022,6 +3215,24 @@ class ApiV1Controller extends Controller
 
                     return true;
                 })
+                ->filter(function ($status) use ($federates, &$drops) {
+                    if ($federates($status)) {
+                        return true;
+                    }
+
+                    $drops['viewer']++;
+
+                    return false;
+                })
+                ->filter(function ($status) use ($quotes, &$drops) {
+                    if ($quotes || ! QuotePostService::hiddenFromV1($status)) {
+                        return true;
+                    }
+
+                    $drops['viewer']++;
+
+                    return false;
+                })
                 ->filter(function ($status) use ($includeReblogs, $photosReblogsOnly, $postTypes, &$drops) {
                     if (empty($status['reblog'])) {
                         return true;
@@ -3042,8 +3253,8 @@ class ApiV1Controller extends Controller
 
                     return false;
                 })
-                ->map(function ($status) use ($homeFilters, &$drops) {
-                    $filterResults = CustomFilter::applyCachedFilters($homeFilters, $status);
+                ->map(function ($status) use ($homeFilters, $pid, &$drops) {
+                    $filterResults = CustomFilter::applyCachedFilters($homeFilters, $status, $pid);
 
                     if (! empty($filterResults)) {
                         $status['filtered'] = $filterResults;
@@ -3134,7 +3345,9 @@ class ApiV1Controller extends Controller
         }
 
         $headers = [];
-        $baseUrl = config('app.url').'/api/v1/timelines/home?limit='.$limit.'&'.($napi ? '_pe=1&' : '');
+        $baseUrl = config('app.url').'/api/v1/timelines/home?limit='.$limit.'&'.($napi ? '_pe=1&' : '')
+            .($request->filled('include_reblogs') ? 'include_reblogs='.($includeReblogs ? '1' : '0').'&' : '')
+            .($request->filled('photos_reblogs_only') ? 'photos_reblogs_only='.($photosReblogsOnly ? '1' : '0').'&' : '');
 
         if ($res->isNotEmpty()) {
             // The feed is ranked by created_at, so the next/prev cursors have to
@@ -3209,6 +3422,8 @@ class ApiV1Controller extends Controller
      */
     public function timelinePublic(Request $request)
     {
+        $quotes = $this->quotesApi($request);
+
         $this->validate($request, [
             'min_id' => 'nullable|integer|min:0|max:'.PHP_INT_MAX,
             'max_id' => 'nullable|integer|min:0|max:'.PHP_INT_MAX,
@@ -3233,12 +3448,13 @@ class ApiV1Controller extends Controller
         $remote = $request->has('remote') && $request->boolean('remote');
         $local = $request->boolean('local');
         $userRoleKey = $remote ? 'can-view-network-feed' : 'can-view-public-feed';
-        if ($user->has_roles && ! UserRoleService::can($userRoleKey, $user->id)) {
+        if (UserRoleService::denies($user, $userRoleKey)) {
             return [];
         }
         $filtered = $user ? UserFilterService::filters($user->profile_id) : [];
         AccountService::setLastActive($user->id);
         $domainBlocks = UserFilterService::domainBlocks($user->profile_id);
+        $federates = FederationPolicy::statusGate();
         $hideNsfw = config('instance.hide_nsfw_on_public_feeds');
         $amin = SnowflakeService::byDate(now()->subDays(config('federation.network_timeline_days_falloff')));
         $asf = AdminShadowFilterService::getHideFromPublicFeedsList();
@@ -3366,6 +3582,7 @@ class ApiV1Controller extends Controller
             ->filter(function ($s) use ($filtered) {
                 return $s && isset($s['account']) && in_array($s['account']['id'], $filtered) === false;
             })
+            ->filter(fn ($s) => $quotes || ! QuotePostService::hiddenFromV1($s))
             ->filter(function ($s) use ($domainBlocks) {
                 if (! $domainBlocks || ! count($domainBlocks)) {
                     return $s;
@@ -3374,6 +3591,7 @@ class ApiV1Controller extends Controller
 
                 return ! in_array($domain, $domainBlocks);
             })
+            ->filter(fn ($s) => $federates($s))
             ->filter(function ($s) use ($asf, $user) {
                 if (! $asf || count($asf) === 0) {
                     return true;
@@ -3389,8 +3607,8 @@ class ApiV1Controller extends Controller
 
                 return true;
             })
-            ->map(function ($status) use ($homeFilters) {
-                $filterResults = CustomFilter::applyCachedFilters($homeFilters, $status);
+            ->map(function ($status) use ($homeFilters, $pid) {
+                $filterResults = CustomFilter::applyCachedFilters($homeFilters, $status, $pid);
 
                 if (! empty($filterResults)) {
                     $status['filtered'] = $filterResults;
@@ -3510,6 +3728,7 @@ class ApiV1Controller extends Controller
             ->groupBy('conversation_id');
         $lastMessages = DmMessage::with('media')->whereIn('id', $rows->pluck('last_message_id'))->get()->keyBy('id');
         $blocked = $payloads->blockedIds($pid);
+        $participants = FederationPolicy::participantsGate();
 
         $transformedDms = $rows->map(function ($row) use ($conversations, $members, $lastMessages, $blocked, $payloads, $pid) {
             $conversation = $conversations->get($row->conversation_id);
@@ -3520,7 +3739,7 @@ class ApiV1Controller extends Controller
             }
 
             return $payloads->mastodonConversation($conversation, $row, $members->get($row->conversation_id, collect()), $last, $pid);
-        })->filter()->values();
+        })->filter()->filter(fn ($dm) => $participants($dm['accounts'] ?? []))->values();
 
         $links = [];
 
@@ -3636,7 +3855,7 @@ class ApiV1Controller extends Controller
 
         if ($res && isset($res['account'], $res['account']['acct'], $res['account']['url']) && strpos($res['account']['acct'], '@') != -1) {
             $domain = parse_url($res['account']['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $scope = $res['visibility'];
@@ -3703,12 +3922,21 @@ class ApiV1Controller extends Controller
             );
 
             abort_if(
-                in_array($domain, InstanceService::getBannedDomains()),
+                ! FederationPolicy::allows($domain),
                 404
             );
         }
 
+        if (str_contains((string) ($status['account']['acct'] ?? ''), '@') || $status['in_reply_to_id']) {
+            $model = ReplyBackfillService::enabled() ? Status::query()->find($id) : null;
+
+            if ($model) {
+                ReplyBackfillService::queue($model, (int) $pid);
+            }
+        }
+
         $filters = UserFilterService::filters($pid);
+        $federates = FederationPolicy::statusGate();
 
         $ancestors = [];
         $descendants = [];
@@ -3730,7 +3958,8 @@ class ApiV1Controller extends Controller
             if (
                 $ancestor &&
                 isset($ancestor['account']['id']) &&
-                ! in_array($ancestor['account']['id'], $filters)
+                ! in_array($ancestor['account']['id'], $filters) &&
+                $federates($ancestor)
             ) {
                 $ancestors[] = $ancestor;
             }
@@ -3765,8 +3994,8 @@ class ApiV1Controller extends Controller
                         ? StatusService::get($row->id, false)
                         : StatusService::getMastodon($row->id, false);
                 })
-                ->filter(function ($post) {
-                    return $post && isset($post['account']['id']);
+                ->filter(function ($post) use ($federates) {
+                    return $post && isset($post['account']['id']) && $federates($post);
                 })
                 ->map(function ($status) use ($pid) {
                     $status['favourited'] = LikeService::liked(
@@ -3828,14 +4057,14 @@ class ApiV1Controller extends Controller
         abort_if(isset($account['moved'], $account['moved']['id']), 404, 'Account moved');
         if ($account && strpos($account['acct'], '@') != -1) {
             $domain = parse_url($account['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
         $author = intval($status->profile_id) === intval($pid) || $user->is_admin;
         $napi = $request->has(self::PF_API_ENTITY_KEY);
 
         abort_if(
             ! $status->type ||
-                ! in_array($status->type, ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album']),
+                ! in_array($status->type, ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album', RemoteVideo::STATUS_TYPE]),
             404,
         );
 
@@ -3883,6 +4112,7 @@ class ApiV1Controller extends Controller
             $headers = ['Link' => $links];
         }
 
+        $federates = FederationPolicy::accountGate();
         $res = $res->map(function ($status) use ($pid, $napi) {
             $account = $napi ? AccountService::get($status->profile_id, true) : AccountService::getMastodon($status->profile_id, true);
             if (! $account) {
@@ -3894,8 +4124,8 @@ class ApiV1Controller extends Controller
 
             return $account;
         })
-            ->filter(function ($account) {
-                return $account && isset($account['id']);
+            ->filter(function ($account) use ($federates) {
+                return $account && isset($account['id']) && $federates($account);
             })
             ->values();
 
@@ -3922,20 +4152,25 @@ class ApiV1Controller extends Controller
         }
         $user = $request->user();
         $pid = $user->profile_id;
-        $status = Status::findOrFail($id);
+        $status = Status::find($id);
+
+        if (! $status) {
+            return $this->directFavouritedBy($request, $id, (int) $limit);
+        }
+
         $account = AccountService::get($status->profile_id, true);
         abort_if(! $account, 404);
         abort_if(isset($account['moved'], $account['moved']['id']), 404, 'Account moved');
         if ($account && strpos($account['acct'], '@') != -1) {
             $domain = parse_url($account['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
         $author = intval($status->profile_id) === intval($pid) || $user->is_admin;
         $napi = $request->has(self::PF_API_ENTITY_KEY);
 
         abort_if(
             ! $status->type ||
-                ! in_array($status->type, ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album']),
+                ! in_array($status->type, ['photo', 'photo:album', 'photo:video:album', 'reply', 'text', 'video', 'video:album', RemoteVideo::STATUS_TYPE]),
             404,
         );
 
@@ -3984,6 +4219,7 @@ class ApiV1Controller extends Controller
             $headers = ['Link' => $links];
         }
 
+        $federates = FederationPolicy::accountGate();
         $res = $res->map(function ($like) use ($pid, $napi) {
             $account = $napi ? AccountService::get($like->profile_id, true) : AccountService::getMastodon($like->profile_id, true);
             if (! $account) {
@@ -3996,8 +4232,8 @@ class ApiV1Controller extends Controller
 
             return $account;
         })
-            ->filter(function ($account) {
-                return $account && isset($account['id']);
+            ->filter(function ($account) use ($federates) {
+                return $account && isset($account['id']) && $federates($account);
             })
             ->values();
 
@@ -4024,6 +4260,8 @@ class ApiV1Controller extends Controller
             'collection_ids.*' => 'integer|min:1',
             'comments_disabled' => 'sometimes|boolean',
             'quote_approval_policy' => 'sometimes|nullable|string|in:public,followers,nobody',
+            'language' => PostLanguageService::INPUT_RULE,
+            'local_only' => 'sometimes|boolean',
             '_pe' => 'sometimes',
         ]);
 
@@ -4063,7 +4301,7 @@ class ApiV1Controller extends Controller
     protected function decorateNewStatus(array $res): array
     {
         $res['favourited'] = false;
-        $res['language'] = 'en';
+        $res['language'] ??= null;
         $res['bookmarked'] = false;
         $res['card'] = null;
 
@@ -4087,6 +4325,8 @@ class ApiV1Controller extends Controller
             'collection_ids.*' => 'integer|min:1',
             'comments_disabled' => 'sometimes|boolean',
             'quote_approval_policy' => 'sometimes|nullable|string|in:public,followers,nobody',
+            'language' => PostLanguageService::INPUT_RULE,
+            'local_only' => 'sometimes|boolean',
             '_pe' => 'sometimes',
         ]);
 
@@ -4108,22 +4348,24 @@ class ApiV1Controller extends Controller
             }
         }
 
-        if (! $request->filled('media_ids') && ! $request->filled('in_reply_to_id')) {
+        $quoted = $request->attributes->get('pf_quote_target');
+        $quoted = $quoted instanceof Status ? $quoted : null;
+
+        if (! $request->filled('media_ids') && ! $request->filled('in_reply_to_id') && ! $quoted) {
             abort(403, 'Empty statuses are not allowed');
         }
+
+        abort_if($quoted && ! $request->filled('media_ids') && trim(strip_tags((string) $request->input('status'))) === '', 422, 'Add some words or photos to your quote.');
 
         $ids = $request->input('media_ids');
         $in_reply_to_id = $request->input('in_reply_to_id');
 
+        abort_if($ids && ! $in_reply_to_id && Media::query()->whereIn('id', (array) $ids)->whereNotNull('provider')->exists(), 422, KlipyMedia::REPLIES_ONLY);
+        abort_if($ids && AltTextPolicy::missingForMedia($request->user(), (array) $ids), 422, AltTextPolicy::MESSAGE);
+
         $user = $request->user();
 
-        if ($user->has_roles) {
-            if ($in_reply_to_id != null) {
-                abort_if(! UserRoleService::can('can-comment', $user->id), 403, 'Invalid permissions for this action');
-            } else {
-                abort_if(! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
-            }
-        }
+        abort_if(UserRoleService::denies($user, $in_reply_to_id != null ? 'can-comment' : 'can-post'), 403, 'Invalid permissions for this action');
 
         $profile = $user->profile;
         $limitKey = 'compose:rate-limit:store:'.$user->id;
@@ -4149,18 +4391,26 @@ class ApiV1Controller extends Controller
             return [];
         }
 
+        $visibility = MemberRoleService::clampVisibility($user, $visibility);
+
         $defaultCaption = '';
         $content = $request->filled('status') ? strip_tags($request->input('status')) : $defaultCaption;
+        abort_if(UserRoleService::denies($user, 'can-post-links') && MemberRoleService::hasLinks($content), 422, MemberRoleService::LINKS_MESSAGE);
         $cw = $user->profile->cw == true ? true : $request->boolean('sensitive', false);
         $spoilerText = $cw && $request->filled('spoiler_text') ? $request->input('spoiler_text') : null;
+        $language = PostLanguageService::forInput($request->input('language'), $user);
 
         $status = null;
         $parent = null;
 
         $quotePolicy = QuoteService::fromApiPolicy($request->input('quote_approval_policy'));
+        $localOnly = $request->boolean('local_only') || LocalOnlyService::inherited($quoted);
+
+        abort_if($localOnly && $quoted && ! $quoted->local, 422, 'Posts that stay on '.config('pixelfed.domain.app').' can only quote posts from here.');
 
         if ($in_reply_to_id) {
             $parent = Status::findOrFail($in_reply_to_id);
+            $localOnly = $localOnly || LocalOnlyService::inherited($parent);
 
             abort_unless(
                 StatusService::isVisibleTo(
@@ -4192,9 +4442,15 @@ class ApiV1Controller extends Controller
             $status->in_reply_to_id = $parent->id;
             $status->in_reply_to_profile_id = $parent->profile_id;
             $status->quote_policy = $quotePolicy;
+            $status->language = $language;
+            $status->local_only = $localOnly;
             $status->save();
             StatusService::del($parent->id);
             Cache::forget('status:replies:all:'.$parent->id);
+
+            if (! $parent->local || $parent->in_reply_to_id) {
+                ReplyBackfillService::queue($parent, (int) $user->profile_id);
+            }
         }
 
         if ($ids) {
@@ -4217,6 +4473,8 @@ class ApiV1Controller extends Controller
                 $status->cw_summary = $spoilerText;
                 $status->scope = 'draft';
                 $status->visibility = 'draft';
+                $status->language = $language;
+                $status->local_only = $localOnly;
                 if ($request->has('place_id')) {
                     $status->place_id = $request->input('place_id');
                     PlaceService::clearStatusesByPlaceId($request->input('place_id'));
@@ -4237,7 +4495,7 @@ class ApiV1Controller extends Controller
                 $m->order = $k + 1;
                 $m->status_id = $status->id;
                 $m->save();
-                array_push($mimes, $m->mime);
+                array_push($mimes, $m->statusMime());
             }
 
             if (empty($mimes)) {
@@ -4256,9 +4514,30 @@ class ApiV1Controller extends Controller
             $status->save();
         }
 
+        if (! $status && $quoted) {
+            $status = new Status;
+            $status->caption = $content;
+            $status->rendered = $defaultCaption;
+            $status->profile_id = $user->profile_id;
+            $status->is_nsfw = $cw;
+            $status->cw_summary = $spoilerText;
+            $status->scope = $visibility;
+            $status->visibility = $visibility;
+            $status->type = 'text';
+            $status->quote_policy = $quotePolicy;
+            $status->comments_disabled = $request->boolean('comments_disabled');
+            $status->language = $language;
+            $status->local_only = $localOnly;
+            $status->save();
+        }
+
         if (! $status) {
             abort(500, 'An error occured.');
         }
+
+        LocalOnlyService::remember($status);
+
+        $quote = $quoted && ! $status->in_reply_to_id ? QuotePostService::createLocal($status, $quoted) : null;
 
         if ($idempotencyKey) {
             Cache::put($idempotencyKey, $status->id, 3600);
@@ -4275,6 +4554,10 @@ class ApiV1Controller extends Controller
         NewStatusPipeline::dispatch($status);
         if ($status->in_reply_to_id) {
             CommentPipeline::dispatch($parent, $status);
+        }
+
+        if ($quote && $quote->isPending()) {
+            QuotePostService::sendRequest($quote);
         }
 
         if ($request->filled('collection_ids') && $ids) {
@@ -4343,7 +4626,7 @@ class ApiV1Controller extends Controller
         abort_unless($request->user()->tokenCan('write'), 403);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-share', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-share'), 403, 'Invalid permissions for this action');
         AccountService::setLastActive($user->id);
         $status = Status::whereScope('public')->findOrFail($id);
         $account = AccountService::get($status->profile_id);
@@ -4351,7 +4634,7 @@ class ApiV1Controller extends Controller
         if ($status && ($status->uri || $status->url || $status->object_url)) {
             $url = $status->uri ?? $status->url ?? $status->object_url;
             $domain = parse_url($url, PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
         if (intval($status->profile_id) !== intval($user->profile_id)) {
             if ($status->scope == 'private') {
@@ -4375,6 +4658,8 @@ class ApiV1Controller extends Controller
             'in_reply_to_profile_id' => $status->profile_id,
             'scope' => 'public',
             'visibility' => 'public',
+        ], [
+            'local_only' => LocalOnlyService::inherited($status),
         ]);
 
         // Only run the share pipeline for a newly-created share; a duplicate
@@ -4405,7 +4690,7 @@ class ApiV1Controller extends Controller
         abort_unless($request->user()->tokenCan('write'), 403);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-share', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-share'), 403, 'Invalid permissions for this action');
         AccountService::setLastActive($user->id);
         $status = Status::whereScope('public')->findOrFail($id);
         $account = AccountService::get($status->profile_id);
@@ -4448,6 +4733,8 @@ class ApiV1Controller extends Controller
      */
     public function timelineHashtag(Request $request, $hashtag)
     {
+        $quotes = $this->quotesApi($request);
+
         abort_if(! $request->user() || ! $request->user()->token(), 403);
         abort_unless($request->user()->tokenCan('read'), 403);
 
@@ -4463,7 +4750,7 @@ class ApiV1Controller extends Controller
 
         $user = $request->user();
         abort_if(
-            $user->has_roles && ! UserRoleService::can('can-view-hashtag-feed', $user->id),
+            UserRoleService::denies($user, 'can-view-hashtag-feed'),
             403,
             'Invalid permissions for this action'
         );
@@ -4540,6 +4827,7 @@ class ApiV1Controller extends Controller
 
         $filters = UserFilterService::filters($pid);
         $domainBlocks = UserFilterService::domainBlocks($pid);
+        $federates = FederationPolicy::statusGate();
 
         $ids = StatusHashtag::whereHashtagId($tag->id)
             ->when($boundary, fn ($q) => $q->where('status_id', '<', $boundary))
@@ -4561,6 +4849,10 @@ class ApiV1Controller extends Controller
                 continue;
             }
 
+            if (! $quotes && QuotePostService::hiddenFromV1($status)) {
+                continue;
+            }
+
             $authorId = (int) $status['account']['id'];
 
             if ($status['visibility'] === 'unlisted' && $authorId !== $pid) {
@@ -4575,7 +4867,7 @@ class ApiV1Controller extends Controller
                 continue;
             }
 
-            if ($onlyMedia && empty($status['media_attachments'])) {
+            if ($onlyMedia && empty($status['media_attachments']) && ! RemoteVideoService::isVideoStatus($status)) {
                 continue;
             }
 
@@ -4588,7 +4880,11 @@ class ApiV1Controller extends Controller
                 continue;
             }
 
-            $filterResults = CustomFilter::applyCachedFilters($tagFilters, $status);
+            if (! $federates($status)) {
+                continue;
+            }
+
+            $filterResults = CustomFilter::applyCachedFilters($tagFilters, $status, $pid);
 
             if (! empty($filterResults)) {
                 $status['filtered'] = $filterResults;
@@ -4600,6 +4896,10 @@ class ApiV1Controller extends Controller
                     continue;
                 }
             }
+
+            $status['favourited'] = (bool) LikeService::liked($pid, $status['id']);
+            $status['reblogged'] = (bool) ReblogService::get($pid, $status['id']);
+            $status['bookmarked'] = (bool) BookmarkService::get($pid, $status['id']);
 
             $res[] = $status;
 
@@ -4640,6 +4940,8 @@ class ApiV1Controller extends Controller
      */
     public function bookmarks(Request $request)
     {
+        $quotes = $this->quotesApi($request);
+
         abort_if(! $request->user() || ! $request->user()->token(), 403);
         abort_unless($request->user()->tokenCan('read'), 403);
 
@@ -4690,7 +4992,7 @@ class ApiV1Controller extends Controller
                 ? StatusService::get($statusId, false, false, $pid)
                 : StatusService::getMastodon($statusId, false, $pid);
 
-            if (! $status) {
+            if (! $status || (! $quotes && QuotePostService::hiddenFromV1($status))) {
                 continue;
             }
 
@@ -4729,7 +5031,7 @@ class ApiV1Controller extends Controller
         $pid = $request->user()->profile_id;
         $account = AccountService::get($status->profile_id);
         abort_if(isset($account['moved'], $account['moved']['id']), 422, 'Cannot bookmark a post from an account that has migrated');
-        abort_if($user->has_roles && ! UserRoleService::can('can-bookmark', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-bookmark'), 403, 'Invalid permissions for this action');
 
         if (Bookmark::whereStatusId($status->id)->whereProfileId($pid)->exists()) {
             BookmarkService::add($pid, $status->id);
@@ -4742,7 +5044,7 @@ class ApiV1Controller extends Controller
 
         abort_if($status->in_reply_to_id || $status->reblog_of_id, 404);
         abort_if(! in_array($status->scope, ['public', 'unlisted', 'private']), 404);
-        abort_if(! in_array($status->type, ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album']), 404);
+        abort_if(! in_array($status->type, ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album', RemoteVideo::STATUS_TYPE]), 404);
 
         if ($status->scope == 'private') {
             abort_if(
@@ -4777,7 +5079,7 @@ class ApiV1Controller extends Controller
         $pid = $request->user()->profile_id;
         $user = $request->user();
 
-        abort_if($user->has_roles && ! UserRoleService::can('can-bookmark', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-bookmark'), 403, 'Invalid permissions for this action');
 
         $bookmark = Bookmark::whereStatusId($status->id)
             ->whereProfileId($pid)
@@ -4964,6 +5266,7 @@ class ApiV1Controller extends Controller
             return DB::table('profiles')
                 ->where('is_private', false)
                 ->whereNull('status')
+                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'))
                 ->orderByDesc('followers_count')
                 ->limit(200)
                 ->pluck('id')
@@ -5019,6 +5322,7 @@ class ApiV1Controller extends Controller
                 ->select('id', 'followers_count')
                 ->where('is_private', false)
                 ->whereNull('status')
+                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'))
                 ->orderByDesc('followers_count')
                 ->orderByDesc('id')
                 ->limit(200)
@@ -5119,6 +5423,22 @@ class ApiV1Controller extends Controller
     {
         abort_if(! $request->user() || ! $request->user()->token(), 403);
         abort_unless($request->user()->tokenCan('read'), 403);
+
+        return $this->json(NewsroomService::announcements((int) $request->user()->profile_id));
+    }
+
+    /**
+     * POST /api/v1/announcements/{id}/dismiss
+     */
+    public function dismissAnnouncement(Request $request, $id)
+    {
+        abort_if(! $request->user() || ! $request->user()->token(), 403);
+        abort_unless($request->user()->tokenCan('write'), 403);
+
+        $live = array_column(NewsroomService::live(), 'id');
+        abort_unless(in_array((string) $id, $live, true), 404);
+
+        NewsroomService::dismiss((int) $request->user()->profile_id, (int) $id);
 
         return $this->json([]);
     }

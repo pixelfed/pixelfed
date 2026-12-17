@@ -2,12 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Settings\ExportSettings;
-use App\Http\Controllers\Settings\HomeSettings;
-use App\Http\Controllers\Settings\LabsSettings;
-use App\Http\Controllers\Settings\PrivacySettings;
-use App\Http\Controllers\Settings\RelationshipSettings;
-use App\Http\Controllers\Settings\SecuritySettings;
 use App\Jobs\DeletePipeline\DeleteAccountPipeline;
 use App\Jobs\MediaPipeline\MediaSyncLicensePipeline;
 use App\Models\OauthClient;
@@ -27,13 +21,6 @@ use Illuminate\Support\Str;
 
 class SettingsController extends Controller
 {
-    use ExportSettings,
-        HomeSettings,
-        LabsSettings,
-        PrivacySettings,
-        RelationshipSettings,
-        SecuritySettings;
-
     public function __construct()
     {
         $this->middleware('auth');
@@ -91,20 +78,6 @@ class SettingsController extends Controller
         abort(404);
     }
 
-    public function developers(): View
-    {
-        return view('settings.developers');
-    }
-
-    public function removeAccountTemporary(Request $request): View
-    {
-        $user = $request->user();
-        abort_if(! config('pixelfed.account_deletion'), 403);
-        abort_if($user->is_admin, 403);
-
-        return view('settings.remove.temporary');
-    }
-
     public function removeAccountTemporarySubmit(Request $request): RedirectResponse
     {
         $user = $request->user();
@@ -133,14 +106,6 @@ class SettingsController extends Controller
         Cache::forget('profiles:private');
 
         return redirect('/');
-    }
-
-    public function removeAccountPermanent(Request $request): View
-    {
-        $user = $request->user();
-        abort_if($user->is_admin, 403);
-
-        return view('settings.remove.permanent');
     }
 
     public function removeAccountPermanentSubmit(Request $request): RedirectResponse
@@ -281,11 +246,13 @@ class SettingsController extends Controller
                 'photo_reblogs_only' => false,
             ];
         } else {
-            $userSettings = array_merge([
-                'enable_reblogs' => false,
-                'photo_reblogs_only' => false,
-            ],
-                $userSettings->other);
+            $userSettings = array_merge(
+                [
+                    'enable_reblogs' => false,
+                    'photo_reblogs_only' => false,
+                ],
+                $userSettings->other
+            );
         }
 
         return view('settings.timeline', ['top' => $top, 'replies' => $replies, 'userSettings' => $userSettings]);
@@ -348,8 +315,8 @@ class SettingsController extends Controller
         $compose = is_string($setting->compose_settings) ? json_decode($setting->compose_settings, true) : $setting->compose_settings;
         $changed = false;
 
+        $key = 'pf:settings:mls_recently:'.$uid;
         if ($sync) {
-            $key = 'pf:settings:mls_recently:'.$uid;
             if (Cache::get($key) == 2) {
                 $msg = 'You can only sync licenses twice per 24 hours. Try again later.';
 

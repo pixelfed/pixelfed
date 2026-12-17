@@ -13,12 +13,15 @@ use App\Models\GroupPost;
 use App\Models\GroupReport;
 use App\Models\Instance;
 use App\Models\Profile;
-use App\Models\Status;
 use App\Models\User;
 use App\Services\AccountService;
+use App\Services\GroupPostService;
+use App\Services\Groups\GroupFederationService;
+use App\Services\Groups\GroupNotificationService;
+use App\Services\Groups\GroupRemoteService;
 use App\Services\GroupService;
 use App\Services\HashidService;
-use App\Services\StatusService;
+use App\Services\WebUiMeta;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -31,65 +34,61 @@ class GroupController extends GroupFederationController
 {
     public function __construct()
     {
-        $this->middleware('auth');
+        $this->middleware('auth')->except(['index', 'show', 'showStatus', 'groupShortLinkRedirect']);
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
-        abort_unless(config('groups.enabled'), 404);
-        abort_if(! $request->user(), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
 
-        return view('layouts.spa');
-    }
+        if (! $request->user() && ! $request->is('groups', 'groups/discover', 'groups/topics/*', 'groups/growing', 'groups/recent')) {
+            return redirect()->guest('/login');
+        }
 
-    public function home(Request $request): View
-    {
-        abort_unless(config('groups.enabled'), 404);
-        abort_if(! $request->user(), 404);
-
-        return view('layouts.spa');
+        return view('webui');
     }
 
     public function show(Request $request, $id, $path = false)
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         $group = Group::find($id);
 
         if (! $group || $group->status) {
-            return response()->view('groups.unavailable')->setStatusCode(404);
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
-        if ($request->wantsJson()) {
-            return $this->showGroupObject($group);
+        if ($path === false && $this->wantsActivityPub($request)) {
+            abort_unless(GroupFederationService::federates($group), 404);
+
+            return $this->groupActorResponse($group);
         }
 
-        return view('layouts.spa', ['id' => $id, 'path' => $path]);
+        return view('webui', ['meta' => WebUiMeta::group($group)]);
     }
 
     public function showStatus(Request $request, $gid, $sid)
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         $group = Group::find($gid);
-        $pid = $request->user()?->profile_id ?? false;
 
         if (! $group || $group->status) {
-            return response()->view('groups.unavailable')->setStatusCode(404);
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
-        if ($group->is_private) {
-            abort_if(! $request->user(), 404);
-            abort_if(! $group->isMember($pid), 404);
+        if ($this->wantsActivityPub($request)) {
+            abort_unless(GroupFederationService::federates($group) || GroupRemoteService::isRemote($group), 404);
+
+            return $this->postObjectResponse($request, $group, $sid);
         }
 
-        $gp = GroupPost::whereGroupId($gid)
-            ->findOrFail($sid);
+        GroupPost::whereGroupId($gid)->findOrFail($sid);
 
-        return view('layouts.spa', ['group' => $group, 'gp' => $gp]);
+        return view('webui', ['meta' => WebUiMeta::group($group)]);
     }
 
     public function getGroup(Request $request, $id): JsonResponse
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         $group = Group::whereNull('status')->findOrFail($id);
         $pid = $request->user()?->profile_id ?? false;
 
@@ -100,7 +99,7 @@ class GroupController extends GroupFederationController
 
     public function showStatusLikes(Request $request, $id, $sid)
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         $group = Group::findOrFail($id);
         $user = $request->user();
         $pid = $user->profile_id;
@@ -124,26 +123,30 @@ class GroupController extends GroupFederationController
 
     public function groupSettings(Request $request, $id): View
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
-        $group = Group::findOrFail($id);
+        $group = Group::whereNull('status')->findOrFail($id);
         $pid = $request->user()->profile_id;
         abort_if(! $group->isMember($pid), 404);
-        abort_if(! in_array($group->selfRole($pid), ['founder', 'admin']), 404);
+        abort_if(! in_array($group->selfRole($pid), ['founder', 'admin', 'moderator']), 404);
 
-        return view('groups.settings', ['group' => $group]);
+        return view('webui');
     }
 
     public function joinGroup(Request $request, $id)
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         $group = Group::findOrFail($id);
         $pid = $request->user()->profile_id;
         abort_if($group->isMember($pid), 404);
+        abort_if(GroupMember::whereGroupId($group->id)->whereProfileId($pid)->exists(), 422, 'You already asked to join this group');
+        abort_if(GroupService::isBlocked($group->id, $pid), 404);
 
         if (! $request->user()->is_admin) {
             abort_if(GroupService::getRejoinTimeout($group->id, $pid), 422, 'Cannot re-join this group for 24 hours after leaving or cancelling a request to join');
         }
+
+        abort_if(! $group->is_private && GroupService::isFull($group), 422, 'This group has reached the member limit on this server.');
 
         $member = new GroupMember;
         $member->group_id = $group->id;
@@ -171,7 +174,7 @@ class GroupController extends GroupFederationController
 
     public function updateGroup(Request $request, $id)
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         $this->validate($request, [
             'description' => 'nullable|max:500',
             'membership' => 'required|in:all,local,private',
@@ -196,7 +199,8 @@ class GroupController extends GroupFederationController
             $avatar = $request->file('avatar');
 
             if ($avatar) {
-                if (isset($metadata['avatar']) &&
+                if (
+                    isset($metadata['avatar']) &&
                     isset($metadata['avatar']['path']) &&
                     Storage::exists($metadata['avatar']['path'])
                 ) {
@@ -218,7 +222,8 @@ class GroupController extends GroupFederationController
             $header = $request->file('header');
 
             if ($header) {
-                if (isset($metadata['header']) &&
+                if (
+                    isset($metadata['header']) &&
                     isset($metadata['header']['path']) &&
                     Storage::exists($metadata['header']['path'])
                 ) {
@@ -245,7 +250,7 @@ class GroupController extends GroupFederationController
         $group->description = e($request->input('description', null));
         $group->is_private = $request->input('membership') == 'private';
         $group->local_only = $request->input('membership') == 'local';
-        $group->activitypub = $request->input('activitypub') == 'true';
+        $group->activitypub = $request->input('activitypub') == 'true' && ! $group->local_only;
         $group->discoverable = $request->input('discoverable') == 'true';
         $group->is_nsfw = $request->input('is_nsfw') == 'true';
         $group->metadata = $metadata;
@@ -270,14 +275,14 @@ class GroupController extends GroupFederationController
 
     protected function toJson($group, $pid = false)
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
 
         return GroupService::get($group->id, $pid);
     }
 
     public function groupLeave(Request $request, $id): array
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
 
         $pid = $request->user()->profile_id;
@@ -297,7 +302,7 @@ class GroupController extends GroupFederationController
 
     public function cancelJoinRequest(Request $request, $id): array
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
 
         $pid = $request->user()->profile_id;
@@ -316,7 +321,7 @@ class GroupController extends GroupFederationController
 
     public function metaBlockSearch(Request $request, $id): JsonResponse
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
         $group = Group::findOrFail($id);
         $pid = $request->user()->profile_id;
@@ -351,7 +356,7 @@ class GroupController extends GroupFederationController
 
     public function reportCreate(Request $request, $id): Response
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
         $group = Group::findOrFail($id);
         $pid = $request->user()->profile_id;
@@ -419,7 +424,7 @@ class GroupController extends GroupFederationController
 
     public function reportAction(Request $request, $id): JsonResponse
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
         $group = Group::findOrFail($id);
         $pid = $request->user()->profile_id;
@@ -436,16 +441,14 @@ class GroupController extends GroupFederationController
 
         $report = GroupReport::whereGroupId($group->id)
             ->findOrFail($id);
-        $status = Status::findOrFail($report->item_id);
-        $gp = GroupPost::whereGroupId($group->id)
-            ->whereStatusId($status->id)
-            ->firstOrFail();
+        $status = GroupPost::whereGroupId($group->id)->findOrFail($report->item_id);
+        $gp = $status;
 
         switch ($action) {
             case 'cw':
                 $status->is_nsfw = true;
                 $status->save();
-                StatusService::del($status->id);
+                GroupPostService::del($group->id, $status->id);
 
                 GroupReport::whereGroupId($group->id)
                     ->whereItemType($report->item_type)
@@ -499,7 +502,7 @@ class GroupController extends GroupFederationController
 
     public function getMemberInteractionLimits(Request $request, $id): JsonResponse
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
         $group = Group::findOrFail($id);
         $pid = $request->user()->profile_id;
@@ -515,7 +518,7 @@ class GroupController extends GroupFederationController
 
     public function updateMemberInteractionLimits(Request $request, $id)
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
         $group = Group::findOrFail($id);
         $pid = $request->user()->profile_id;
@@ -577,19 +580,19 @@ class GroupController extends GroupFederationController
 
     public function showProfile(Request $request, $id, $pid)
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         $group = Group::find($id);
 
         if (! $group || $group->status) {
-            return response()->view('groups.unavailable')->setStatusCode(404);
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
-        return view('layouts.spa');
+        return view('webui');
     }
 
     public function showProfileByUsername(Request $request, $id, $pid)
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
         if (! $request->user()) {
             return redirect("/{$pid}");
@@ -599,7 +602,7 @@ class GroupController extends GroupFederationController
         $cid = $request->user()->profile_id;
 
         if (! $group || $group->status) {
-            return response()->view('groups.unavailable')->setStatusCode(404);
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
         if (! $group->isMember($cid)) {
@@ -621,36 +624,39 @@ class GroupController extends GroupFederationController
         abort(404, 'Invalid username');
     }
 
-    public function groupInviteLanding(Request $request, $id): View
+    public function groupInviteLanding(Request $request, $id): RedirectResponse
     {
-        abort_unless(config('groups.enabled'), 404);
-        abort(404, 'Not yet implemented');
-        $group = Group::findOrFail($id);
-
-        return view('groups.invite', ['group' => $group]);
+        return $this->groupInvitesRedirect($request);
     }
 
     public function groupShortLinkRedirect(Request $request, $hid): RedirectResponse
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         $gid = HashidService::decode($hid);
         $group = Group::findOrFail($gid);
 
         return redirect($group->url());
     }
 
-    public function groupInviteClaim(Request $request, $id): View
+    public function groupInviteClaim(Request $request, $id): RedirectResponse
     {
-        abort_unless(config('groups.enabled'), 404);
-        $group = GroupService::get($id);
-        abort_if(! $group, 404);
+        return $this->groupInvitesRedirect($request);
+    }
 
-        return view('groups.invite-claim', ['group' => $group]);
+    protected function groupInvitesRedirect(Request $request): RedirectResponse
+    {
+        abort_unless(config_cache('groups.enabled'), 404);
+
+        if (! $request->user()) {
+            return redirect()->guest(route('login'));
+        }
+
+        return redirect('/groups/notifications');
     }
 
     public function groupMemberInviteCheck(Request $request, $id): JsonResponse
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
         $pid = $request->user()->profile_id;
         $group = Group::findOrFail($id);
@@ -666,11 +672,13 @@ class GroupController extends GroupFederationController
 
     public function groupMemberInviteAccept(Request $request, $id): array
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
         $pid = $request->user()->profile_id;
         $group = Group::findOrFail($id);
         abort_if($group->isMember($pid), 422, 'Already a member');
+        abort_if(GroupService::isBlocked($group->id, $pid), 404);
+        abort_if(GroupMember::whereGroupId($group->id)->whereProfileId($pid)->exists(), 422, 'You already asked to join this group');
 
         abort_if(! GroupInvitation::whereGroupId($id)->whereToProfileId($pid)->exists(), 422);
 
@@ -684,6 +692,7 @@ class GroupController extends GroupFederationController
         $gm->save();
 
         GroupInvitation::whereGroupId($id)->whereToProfileId($pid)->delete();
+        GroupNotificationService::forget('group:invite', (int) $group->id, Group::class, null, (int) $pid);
         GroupService::del($id);
         GroupService::delSelf($id, $pid);
 
@@ -692,11 +701,14 @@ class GroupController extends GroupFederationController
 
     public function groupMemberInviteDecline(Request $request, $id): array
     {
-        abort_unless(config('groups.enabled'), 404);
+        abort_unless(config_cache('groups.enabled'), 404);
         abort_if(! $request->user(), 404);
         $pid = $request->user()->profile_id;
         $group = Group::findOrFail($id);
         abort_if($group->isMember($pid), 422, 'Already a member');
+
+        GroupInvitation::whereGroupId($group->id)->whereToProfileId($pid)->delete();
+        GroupNotificationService::forget('group:invite', (int) $group->id, Group::class, null, (int) $pid);
 
         return ['next_url' => '/'];
     }
