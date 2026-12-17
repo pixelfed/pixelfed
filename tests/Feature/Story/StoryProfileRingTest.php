@@ -5,6 +5,7 @@ use App\Models\Profile;
 use App\Models\Story;
 use App\Models\User;
 use App\Services\StoryIndexService;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Redis;
 use Laravel\Passport\Passport;
@@ -28,7 +29,7 @@ function ringUser(): User
     return $user;
 }
 
-function ringStory(Profile $author, ?\Carbon\CarbonInterface $expires = null): Story
+function ringStory(Profile $author, ?CarbonInterface $expires = null): Story
 {
     $story = new Story;
     $story->profile_id = $author->id;

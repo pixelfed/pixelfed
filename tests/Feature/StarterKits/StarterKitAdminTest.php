@@ -30,7 +30,7 @@ beforeEach(function () {
         'pixelfed.starter_kits.max_per_account' => 10,
     ]);
 
-    Cache::put('helpers:url:public-ips:v2:' . hash('xxh128', 'remote.example'), ['state' => 'ok', 'ips' => ['203.0.113.40']], 3600);
+    Cache::put('helpers:url:public-ips:v2:'.hash('xxh128', 'remote.example'), ['state' => 'ok', 'ips' => ['203.0.113.40']], 3600);
     Cache::put('instances:banned:domains', [], 1209600);
 });
 
@@ -44,7 +44,7 @@ function skaUser(array $attrs = []): User
 
 function skaKit(User $owner, array $members = [], string $name = 'Film shooters'): StarterKit
 {
-    return StarterKitService::create($owner->profile, ['name' => $name], array_map(fn(User $u) => (string) $u->profile_id, $members));
+    return StarterKitService::create($owner->profile, ['name' => $name], array_map(fn (User $u) => (string) $u->profile_id, $members));
 }
 
 function skaFollower(User $owner): Profile
@@ -54,7 +54,7 @@ function skaFollower(User $owner): Profile
         'domain' => 'remote.example',
         'username' => '@fan@remote.example',
         'remote_url' => $url,
-        'inbox_url' => $url . '/inbox',
+        'inbox_url' => $url.'/inbox',
         'sharedInbox' => 'https://remote.example/inbox',
         'is_private' => false,
         'last_fetched_at' => now(),
@@ -113,7 +113,7 @@ it('hides a kit from everyone but its owner and tells them', function () {
     expect($kit->fresh()->hidden_at)->not->toBeNull()
         ->and(skaNotices($owner, 'starter_kit:hidden'))->toHaveCount(1);
 
-    Queue::assertPushed(DeliverActivityChunk::class, fn($job) => ($job->activity()['type'] ?? null) === 'Remove'
+    Queue::assertPushed(DeliverActivityChunk::class, fn ($job) => ($job->activity()['type'] ?? null) === 'Remove'
         && $job->inboxes() === ['https://remote.example/inbox']);
 
     Passport::actingAs($viewer, ['read']);
@@ -139,7 +139,7 @@ it('shows a hidden kit again and adds it back for other servers', function () {
     skaAct($this, $admin, $kit, 'show')->assertOk()->assertJsonPath('hidden', false);
 
     expect($kit->fresh()->hidden_at)->toBeNull();
-    Queue::assertPushed(DeliverActivityChunk::class, fn($job) => ($job->activity()['type'] ?? null) === 'Add');
+    Queue::assertPushed(DeliverActivityChunk::class, fn ($job) => ($job->activity()['type'] ?? null) === 'Add');
 
     Passport::actingAs(skaUser(), ['read']);
     $this->getJson("/api/v1.2/starter-kits/{$kit->id}")->assertOk();
