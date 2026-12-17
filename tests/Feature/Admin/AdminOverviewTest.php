@@ -4,6 +4,7 @@ use App\Jobs\AdminPipeline\RefreshAdminOverview;
 use App\Jobs\AdminPipeline\RefreshAdminStorage;
 use App\Models\User;
 use App\Services\Admin\AdminOverviewService;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +33,7 @@ function overviewMedia(?int $userId, int $size, bool $deleted = false): void
     ]);
 }
 
-function overviewFailedJob(Carbon\CarbonInterface $at): void
+function overviewFailedJob(CarbonInterface $at): void
 {
     DB::table('failed_jobs')->insert([
         'uuid' => (string) Str::uuid(),
