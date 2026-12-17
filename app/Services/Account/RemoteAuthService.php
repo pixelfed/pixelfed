@@ -3,6 +3,7 @@
 namespace App\Services\Account;
 
 use App\Models\RemoteAuthInstance;
+use App\Services\Federation\FederationPolicy;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +23,10 @@ class RemoteAuthService
 
     public static function getMastodonClient($domain)
     {
+        if (! FederationPolicy::allows($domain)) {
+            return false;
+        }
+
         if (RemoteAuthInstance::whereDomain($domain)->exists()) {
             return RemoteAuthInstance::whereDomain($domain)->first();
         }
@@ -62,7 +67,7 @@ class RemoteAuthService
     public static function getToken($domain, $code)
     {
         $raw = RemoteAuthInstance::whereDomain($domain)->first();
-        if (! $raw || ! $raw->active || $raw->banned) {
+        if (! $raw || ! $raw->active || $raw->banned || ! FederationPolicy::allows($domain)) {
             return false;
         }
 
@@ -87,7 +92,7 @@ class RemoteAuthService
     public static function getVerifyCredentials($domain, $code)
     {
         $raw = RemoteAuthInstance::whereDomain($domain)->first();
-        if (! $raw || ! $raw->active || $raw->banned) {
+        if (! $raw || ! $raw->active || $raw->banned || ! FederationPolicy::allows($domain)) {
             return false;
         }
 
@@ -108,7 +113,7 @@ class RemoteAuthService
     public static function getFollowing($domain, $code, $id)
     {
         $raw = RemoteAuthInstance::whereDomain($domain)->first();
-        if (! $raw || ! $raw->active || $raw->banned) {
+        if (! $raw || ! $raw->active || $raw->banned || ! FederationPolicy::allows($domain)) {
             return false;
         }
 

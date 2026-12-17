@@ -14,6 +14,7 @@ class DeleteNote extends Fractal\TransformerAbstract
             'id' => $status->permalink('#delete'),
             'type' => 'Delete',
             'actor' => $status->profile->permalink(),
+            'to' => ['https://www.w3.org/ns/activitystreams#Public'],
             'object' => [
                 'id' => $status->url(),
                 'type' => 'Tombstone',

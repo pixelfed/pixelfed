@@ -3,6 +3,7 @@
 namespace App\Jobs\GroupsPipeline;
 
 use App\Models\GroupMember;
+use App\Services\Groups\GroupFederationService;
 use App\Services\GroupService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -41,5 +42,6 @@ class MemberJoinApprovedPipeline implements ShouldQueue
 
         GroupService::del($member->group_id);
         GroupService::delSelf($member->group_id, $member->profile_id);
+        GroupFederationService::memberApproved($member);
     }
 }

@@ -1,110 +1,84 @@
-@extends('layouts.app')
+@extends('layouts.auth')
+
+@php
+    $parent = $pc->parent;
+    $minPassword = (int) config('pixelfed.min_password_length', 8);
+@endphp
+
+@section('title', __('auth.registerTitle'))
 
 @section('content')
-<div class="container mt-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-5">
-            <div class="card shadow-none border mb-3">
-                <a
-                    class="card-body d-flex flex-column justify-content-center align-items-center text-decoration-none"
-                    href="{{ $pc->parent->url() }}"
-                    target="_blank">
-                    <p class="text-center font-weight-bold text-muted">You've been invited by:</p>
+    <x-auth.heading :title="__('auth.registerTitle')">
+        {{ __('A parent or guardian set up this account for you. They can see and change its settings.') }}
+    </x-auth.heading>
 
-                    <div class="media align-items-center">
-                        <img
-                            src="{{ $pc->parent->avatarUrl() }}"
-                            width="30"
-                            height="30"
-                            class="rounded-circle mr-2"
-                            draggable="false"
-                            onerror="this.onerror=null;this.src='/storage/avatars/default.png?v=0';">
+    <a href="{{ $parent->url() }}" target="_blank" rel="noopener" class="mb-6 flex items-center gap-3 rounded-2xl bg-tile px-4 py-3 hover:bg-screen">
+        <img src="{{ $parent->avatarUrl() }}" alt="" width="40" height="40" class="size-10 shrink-0 rounded-full bg-screen object-cover">
+        <span class="min-w-0">
+            <span class="block text-caption text-mute">{{ __('Invited by') }}</span>
+            <span class="block truncate text-[15px] font-semibold">{{ '@'.$parent->username }}</span>
+        </span>
+    </a>
 
-                        <div class="media-body">
-                            <p class="lead font-weight-bold mb-0 text-dark" style="line-height: 1;">&commat;{{ $pc->parent->username }}</p>
-                        </div>
-                    </div>
-                </a>
-            </div>
-            <div class="card shadow-none border">
-                <div class="card-header bg-white p-3 text-center font-weight-bold">Create your Account</div>
+    <x-auth.errors :except="['name', 'username', 'password', 'agecheck']" />
 
-                <div class="card-body">
-                    <form method="POST" class="px-md-3">
-                        @csrf
-                        @honeypot
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <label class="small font-weight-bold text-lighter">Name</label>
-                                <input id="name" type="text" class="form-control{{ $errors->has('name') ? ' is-invalid' : '' }}" name="name" value="{{ old('name') }}" placeholder="{{ __('Name') }}" required autofocus>
+    <form method="POST" action="{{ request()->url() }}" class="flex flex-col gap-5">
+        @csrf
+        @honeypot
 
-                                @if ($errors->has('name'))
-                                    <span class="invalid-feedback">
-                                        <strong>{{ $errors->first('name') }}</strong>
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
-
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <label class="small font-weight-bold text-lighter">Username</label>
-                                <input id="username" type="text" class="form-control{{ $errors->has('username') ? ' is-invalid' : '' }}" name="username" value="{{ old('username') }}" placeholder="{{ __('Username') }}" required>
-
-                                @if ($errors->has('username'))
-                                    <span class="invalid-feedback">
-                                        <strong>{{ $errors->first('username') }}</strong>
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
-
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <label class="small font-weight-bold text-lighter">Password</label>
-                                <input id="password" type="password" class="form-control{{ $errors->has('password') ? ' is-invalid' : '' }}" name="password" placeholder="{{ __('Password') }}" required>
-
-                                @if ($errors->has('password'))
-                                    <span class="invalid-feedback">
-                                        <strong>{{ $errors->first('password') }}</strong>
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
-
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <label class="small font-weight-bold text-lighter">Confirm Password</label>
-                                <input id="password-confirm" type="password" class="form-control" name="password_confirmation" placeholder="{{ __('Confirm Password') }}" required>
-                            </div>
-                        </div>
-
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <div class="form-check">
-                                  <input class="form-check-input" name="agecheck" type="checkbox" value="true" id="ageCheck" required>
-                                  <label class="form-check-label" for="ageCheck">
-                                    I am at least {{ (int) config('pixelfed.min_registration_age', 16) }} years old
-                                  </label>
-                                </div>
-                            </div>
-                        </div>
-
-                        <x-captcha surface="register" />
-
-                        <p class="small">By signing up, you agree to our <a href="{{route('site.terms')}}" class="font-weight-bold text-dark">Terms of Use</a> and <a href="{{route('site.privacy')}}" class="font-weight-bold text-dark">Privacy Policy</a>, in addition, you understand that your account is managed by <span class="font-weight-bold">{{ $pc->parent->username }}</span> and they can limit your account without your permission. For more details, view the <a href="/site/kb/parental-controls" class="text-dark font-weight-bold">Parental Controls</a> help center page.</p>
-
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <button type="submit" class="btn btn-primary btn-block py-0 font-weight-bold">
-                                    {{ __('Register') }}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
+        <div class="flex flex-col gap-1.5">
+            <span class="text-small font-semibold text-mute">{{ __('auth.emailAddress') }}</span>
+            <span class="flex h-12 items-center truncate rounded-xl bg-tile px-3.5 text-[15px]">{{ $pc->email }}</span>
         </div>
-    </div>
-</div>
+
+        <x-auth.input
+            name="name"
+            :label="__('auth.name')"
+            autocomplete="name"
+            maxlength="{{ (int) config('pixelfed.max_name_length', 30) }}"
+            autofocus
+        />
+
+        <x-auth.input
+            name="username"
+            :label="__('auth.username')"
+            :suffix="'@'.config('pixelfed.domain.app')"
+            :hint="__('Letters and numbers, plus one dash, period or underscore.')"
+            autocomplete="username"
+            autocapitalize="off"
+            spellcheck="false"
+            minlength="2"
+            maxlength="30"
+            required
+        />
+
+        <x-auth.password
+            :label="__('auth.password')"
+            :hint="__('At least :count characters.', ['count' => $minPassword])"
+            autocomplete="new-password"
+            minlength="{{ $minPassword }}"
+            required
+        />
+
+        <x-auth.password
+            name="password_confirmation"
+            id="password-confirm"
+            :label="__('auth.confirm-password')"
+            autocomplete="new-password"
+            required
+        />
+
+        <div class="flex flex-col gap-1.5">
+            <x-auth.checkbox name="agecheck" value="true" :checked="old('agecheck')" required>{{ __('auth.age') }}</x-auth.checkbox>
+            @error('agecheck')
+                <p class="text-caption text-like">{{ $message }}</p>
+            @enderror
+        </div>
+
+        <x-captcha surface="register" wrapperClass="flex justify-center" />
+
+        <p class="text-small leading-[1.45] text-mute [&_a]:font-semibold [&_a]:text-ink [&_a]:underline [&_a]:underline-offset-2">{!! __('auth.terms') !!}</p>
+
+        <x-auth.button>{{ __('auth.register') }}</x-auth.button>
+    </form>
 @endsection

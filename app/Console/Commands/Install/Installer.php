@@ -2,9 +2,11 @@
 
 namespace App\Console\Commands\Install;
 
+use App\Services\WebUiBuildService;
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Bootstrap\LoadEnvironmentVariables;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Sleep;
 use PDO;
@@ -96,6 +98,7 @@ class Installer extends Command
         $this->setupPrep();
         $this->validateEnv();
         $this->resetArtisanCache();
+        $this->buildWebUi();
     }
 
     protected function envCheck()
@@ -525,6 +528,49 @@ class Installer extends Command
         $this->call('route:cache');
         $this->call('view:cache');
         $this->line('');
+    }
+
+    protected function buildWebUi()
+    {
+        $this->line('');
+        $this->info('Checking the web interface build...');
+
+        if (WebUiBuildService::builtAt() !== null) {
+            $this->info('- Found the web interface build');
+
+            return;
+        }
+
+        $node = ltrim(trim((string) exec('node --version 2>/dev/null')), 'v');
+        $supported = $node !== '' && (version_compare($node, '22.12.0', '>=') || (version_compare($node, '20.19.0', '>=') && version_compare($node, '21.0.0', '<')));
+
+        if (! $supported) {
+            $this->warn($node === '' ? '- Node.js not found' : "- Node.js {$node} is too old");
+            $this->warn('  Install Node.js 22, then run npm ci and npm run build before opening the site.');
+
+            return;
+        }
+
+        if ($this->choice('The web interface has not been built yet. Build it now?', ['yes', 'no'], 0) === 'no') {
+            $this->warn('  Run npm ci and npm run build before opening the site.');
+
+            return;
+        }
+
+        foreach (['npm ci --no-audit --no-fund', 'npm run build'] as $command) {
+            $result = Process::path(base_path())
+                ->timeout(900)
+                ->run($command, fn (string $type, string $output) => $this->output->write($output));
+
+            if ($result->failed()) {
+                $this->error("- {$command} failed");
+                $this->warn('  Fix the error above, then run npm ci and npm run build before opening the site.');
+
+                return;
+            }
+        }
+
+        $this->info('- Built the web interface');
     }
 
     // ####

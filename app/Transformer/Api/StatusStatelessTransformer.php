@@ -10,6 +10,7 @@ use App\Services\LikeService;
 use App\Services\MediaService;
 use App\Services\MediaTagService;
 use App\Services\PollService;
+use App\Services\QuotePostService;
 use App\Services\StatusHashtagService;
 use App\Services\StatusMentionService;
 use App\Services\StatusService;
@@ -26,6 +27,7 @@ class StatusStatelessTransformer extends Fractal\TransformerAbstract
         $rendered = $status->local || ! $status->rendered
             ? ($status->caption ? nl2br(Autolink::create()->autolink($status->caption)) : '')
             : $status->rendered;
+        $rendered = QuotePostService::fallback($status, (string) $rendered);
 
         return [
             '_v' => 1,
@@ -40,7 +42,7 @@ class StatusStatelessTransformer extends Fractal\TransformerAbstract
             'content' => $rendered,
             'content_text' => $status->caption,
             'created_at' => str_replace('+00:00', 'Z', $status->created_at->format(DATE_RFC3339_EXTENDED)),
-            'emojis' => CustomEmoji::scan($status->caption),
+            'emojis' => CustomEmoji::forStatus($status),
             'reblogs_count' => $status->reblogs_count ?? 0,
             'favourites_count' => $status->likes_count ?? 0,
             'reblogged' => null,
@@ -53,7 +55,7 @@ class StatusStatelessTransformer extends Fractal\TransformerAbstract
                 'name' => 'web',
                 'website' => null,
             ],
-            'language' => null,
+            'language' => $status->language,
             'mentions' => StatusMentionService::get($status->id),
             'pf_type' => $status->type ?? $status->setType(),
             'reply_count' => (int) $status->reply_count,

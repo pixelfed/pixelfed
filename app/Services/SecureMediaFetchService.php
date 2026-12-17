@@ -64,11 +64,41 @@ class SecureMediaFetchService
     }
 
     /**
+     * @return array{body:string,start:int,total:int|null}|false
+     */
+    public static function range(string $url, int $start, int $end)
+    {
+        if ($start < 0 || $end < $start) {
+            return false;
+        }
+
+        $result = (new self)->request($url, 'get', $end - $start + 1, null, ['Range' => 'bytes='.$start.'-'.$end]);
+
+        if (! is_array($result)) {
+            return false;
+        }
+
+        if ($result['status'] === 206) {
+            if (! preg_match('#^bytes\s+(\d+)-\d+/(\d+|\*)$#i', trim((string) $result['content_range']), $matches)) {
+                return false;
+            }
+
+            return [
+                'body' => $result['body'],
+                'start' => (int) $matches[1],
+                'total' => $matches[2] === '*' ? null : (int) $matches[2],
+            ];
+        }
+
+        return ['body' => $result['body'], 'start' => 0, 'total' => $result['length']];
+    }
+
+    /**
      * Shared request loop: validate -> resolve public IPs -> pin -> issue
      * request with redirects disabled -> re-validate each hop.
      *
      * @return array|false For 'head': ['length'=>int,'mime'=>string].
-     *                     For 'get': ['body'=>string,'length'=>int,'mime'=>string].
+     *                     For 'get': ['body'=>string,'length'=>int,'mime'=>string,'status'=>int,'content_range'=>string].
      */
     protected function request(string $url, string $method, int $maxBytes, ?int $expectedLength = null, array $extraHeaders = [])
     {
@@ -194,6 +224,8 @@ class SecureMediaFetchService
                 'body' => $body,
                 'length' => $len,
                 'mime' => $mime ?? ($declaredLength !== null ? $mime : null),
+                'status' => $res->status(),
+                'content_range' => (string) $res->header('Content-Range'),
             ];
         }
 

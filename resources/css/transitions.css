@@ -1,0 +1,260 @@
+:root {
+  --pf-vt-duration: 260ms;
+  --pf-vt-hero: 320ms;
+  --pf-vt-reveal: 480ms;
+  --pf-vt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --pf-vt-shift: 10px;
+  --pf-vt-slide: 24%;
+}
+
+@keyframes pf-vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pf-vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pf-vt-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--pf-vt-shift));
+  }
+}
+
+@keyframes pf-vt-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--pf-vt-shift) * -1));
+  }
+}
+
+@keyframes pf-vt-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+}
+
+@keyframes pf-vt-panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes pf-vt-enter-end {
+  from {
+    opacity: 0;
+    transform: translateX(var(--pf-vt-slide));
+  }
+}
+
+@keyframes pf-vt-enter-start {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--pf-vt-slide) * -1));
+  }
+}
+
+@keyframes pf-vt-leave-start {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--pf-vt-slide) * -1));
+  }
+}
+
+@keyframes pf-vt-leave-end {
+  to {
+    opacity: 0;
+    transform: translateX(var(--pf-vt-slide));
+  }
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--pf-vt-duration);
+  animation-timing-function: var(--pf-vt-ease);
+}
+
+:root[data-vt="page"]::view-transition-old(root),
+:root[data-vt="back"]::view-transition-old(root) {
+  animation: pf-vt-fade-out calc(var(--pf-vt-duration) * 0.6) ease-out both;
+}
+
+:root[data-vt="page"]::view-transition-new(root) {
+  animation: pf-vt-rise-in var(--pf-vt-duration) var(--pf-vt-ease) both;
+}
+
+:root[data-vt="back"]::view-transition-new(root) {
+  animation: pf-vt-drop-in var(--pf-vt-duration) var(--pf-vt-ease) both;
+}
+
+:root:is(
+    [data-vt="open"],
+    [data-vt="close"],
+    [data-vt="swap"],
+    [data-vt="next"],
+    [data-vt="prev"],
+    [data-vt="theme"]
+  )::view-transition-old(root),
+:root:is(
+    [data-vt="open"],
+    [data-vt="close"],
+    [data-vt="swap"],
+    [data-vt="next"],
+    [data-vt="prev"],
+    [data-vt="theme"]
+  )::view-transition-new(root) {
+  animation: none;
+}
+
+:root[data-vt]:not([data-vt="theme"], [data-vt="layout"]) [data-vt-nav] {
+  view-transition-name: pf-nav;
+}
+
+::view-transition-group(pf-nav),
+::view-transition-old(pf-nav),
+::view-transition-new(pf-nav) {
+  animation: none;
+}
+
+::view-transition-group(pf-nav) {
+  z-index: 1;
+}
+
+::view-transition-group(pf-overlay-out) {
+  z-index: 2;
+}
+
+::view-transition-group(pf-panel-out) {
+  z-index: 3;
+}
+
+::view-transition-group(pf-overlay-in) {
+  z-index: 4;
+}
+
+::view-transition-group(pf-panel-in) {
+  z-index: 5;
+}
+
+::view-transition-group(pf-slide-out),
+::view-transition-group(pf-slide-in) {
+  z-index: 6;
+}
+
+::view-transition-group(pf-overlay-out),
+::view-transition-group(pf-overlay-in),
+::view-transition-old(pf-overlay-out),
+::view-transition-new(pf-overlay-out) {
+  animation: none;
+}
+
+::view-transition-old(pf-overlay-out):only-child {
+  animation: pf-vt-fade-out var(--pf-vt-duration) ease-out both;
+}
+
+::view-transition-new(pf-overlay-in) {
+  animation: pf-vt-fade-in var(--pf-vt-duration) ease-out both;
+}
+
+::view-transition-group(pf-panel-out),
+::view-transition-group(pf-panel-in),
+::view-transition-old(pf-panel-out),
+::view-transition-new(pf-panel-out) {
+  animation: none;
+}
+
+::view-transition-old(pf-panel-out):only-child {
+  animation: pf-vt-panel-out var(--pf-vt-duration) var(--pf-vt-ease) both;
+}
+
+::view-transition-new(pf-panel-in) {
+  animation: pf-vt-panel-in var(--pf-vt-duration) var(--pf-vt-ease) both;
+}
+
+::view-transition-group(pf-slide-out),
+::view-transition-group(pf-slide-in) {
+  animation: none;
+}
+
+:root[data-vt="next"]::view-transition-old(pf-slide-out) {
+  animation: pf-vt-leave-start var(--pf-vt-duration) var(--pf-vt-ease) both;
+}
+
+:root[data-vt="next"]::view-transition-new(pf-slide-in) {
+  animation: pf-vt-enter-end var(--pf-vt-duration) var(--pf-vt-ease) both;
+}
+
+:root[data-vt="prev"]::view-transition-old(pf-slide-out) {
+  animation: pf-vt-leave-end var(--pf-vt-duration) var(--pf-vt-ease) both;
+}
+
+:root[data-vt="prev"]::view-transition-new(pf-slide-in) {
+  animation: pf-vt-enter-start var(--pf-vt-duration) var(--pf-vt-ease) both;
+}
+
+::view-transition-group(pf-hero-1),
+::view-transition-group(pf-hero-2),
+::view-transition-group(pf-hero-3),
+::view-transition-group(pf-hero-4) {
+  z-index: 7;
+  animation-duration: var(--pf-vt-hero);
+}
+
+::view-transition-old(pf-hero-1),
+::view-transition-old(pf-hero-2),
+::view-transition-old(pf-hero-3),
+::view-transition-old(pf-hero-4),
+::view-transition-new(pf-hero-1),
+::view-transition-new(pf-hero-2),
+::view-transition-new(pf-hero-3),
+::view-transition-new(pf-hero-4) {
+  height: 100%;
+  object-fit: cover;
+}
+
+::view-transition-old(pf-hero-1),
+::view-transition-old(pf-hero-2),
+::view-transition-old(pf-hero-3),
+::view-transition-old(pf-hero-4) {
+  animation: pf-vt-fade-out calc(var(--pf-vt-hero) * 0.45) ease-out both;
+}
+
+::view-transition-new(pf-hero-1),
+::view-transition-new(pf-hero-2),
+::view-transition-new(pf-hero-3),
+::view-transition-new(pf-hero-4) {
+  animation: pf-vt-fade-in calc(var(--pf-vt-hero) * 0.45) ease-out both;
+}
+
+:root:not([data-vt], [data-reduce-motion]) [data-vt-overlay] {
+  transition: opacity var(--pf-vt-duration) ease-out;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+:root:not([data-vt], [data-reduce-motion]) [data-vt-panel] {
+  transition:
+    opacity var(--pf-vt-duration) ease-out,
+    transform var(--pf-vt-duration) var(--pf-vt-ease);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

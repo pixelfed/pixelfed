@@ -1,0 +1,51 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://w3id.org/security/v1"
+  ],
+  "actor": "https://piefed.example/u/wakest",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "cc": [
+    "{{group}}"
+  ],
+  "type": "Create",
+  "id": "https://piefed.example/activities/create/9f2a7c41d0e8",
+  "audience": "{{group}}",
+  "object": {
+    "type": "Page",
+    "id": "https://piefed.example/c/darkroom@pixelfed.example/p/2686875/test-post",
+    "attributedTo": "https://piefed.example/u/wakest",
+    "to": [
+      "{{group}}",
+      "https://www.w3.org/ns/activitystreams#Public"
+    ],
+    "cc": [],
+    "name": "test post from piefed into pixelfed groups",
+    "content": "<p>how <em>does</em> the <strong>body</strong> text look?</p>\n<p>heres a test image:\n<img alt=\"vG6AUcXWreE9ZMO.jpg\" loading=\"lazy\" src=\"https://media.piefed.example/posts/vG/6A/vG6AUcXWreE9ZMO.jpg\"/></p>\n<script>alert(1)</script><p><a href=\"javascript:alert(1)\" onclick=\"steal()\">click</a></p>",
+    "mediaType": "text/html",
+    "source": {
+      "content": "how *does* the **body** text look?\n\nheres a test image:\n![vG6AUcXWreE9ZMO.jpg](https://media.piefed.example/posts/vG/6A/vG6AUcXWreE9ZMO.jpg)",
+      "mediaType": "text/markdown"
+    },
+    "sensitive": false,
+    "nsfl": false,
+    "stickied": false,
+    "published": "2026-12-05T18:20:00.000000+00:00",
+    "language": {
+      "identifier": "en",
+      "name": "English"
+    },
+    "audience": "{{group}}",
+    "tag": [
+      {
+        "type": "Hashtag",
+        "href": "https://piefed.example/tag/film",
+        "name": "#film"
+      }
+    ],
+    "replies": "https://piefed.example/post/2686875/replies",
+    "attachment": []
+  }
+}

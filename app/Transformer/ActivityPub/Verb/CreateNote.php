@@ -5,8 +5,15 @@ namespace App\Transformer\ActivityPub\Verb;
 use App\Models\CustomEmoji;
 use App\Models\Status;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Federation\ThreadCollectionService;
+use App\Services\Groups\GroupMentionService;
+use App\Services\Media\ExifData;
+use App\Services\Media\FocalPoint;
 use App\Services\MediaService;
+use App\Services\PostLanguageService;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
+use App\Services\ReplyApprovalService;
 use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
 use Illuminate\Support\Str;
@@ -53,10 +60,11 @@ class CreateNote extends Fractal\TransformerAbstract
             ];
         })->toArray();
 
-        $emojis = CustomEmoji::scan($status->caption, true) ?? [];
+        $emojis = CustomEmoji::scan(CustomEmoji::statusText($status), true) ?? [];
         $emoji = array_merge($emojis, $mentions);
-        $tags = array_merge($emoji, $hashtags);
-        $content = $status->caption ? nl2br(Autolink::create()->autolink($status->caption)) : '';
+        $tags = array_merge($emoji, $hashtags, GroupMentionService::tags($status));
+        $content = $status->caption ? nl2br(Autolink::create()->federated()->autolink($status->caption)) : '';
+        $content = QuotePostService::fallback($status, $content);
 
         return [
             '@context' => [
@@ -91,8 +99,12 @@ class CreateNote extends Fractal\TransformerAbstract
                     'Emoji' => 'toot:Emoji',
                     'blurhash' => 'toot:blurhash',
                     ...QuoteService::NOTE_CONTEXT_TERMS,
+                    ...QuotePostService::NOTE_CONTEXT_TERMS,
+                    ...ReplyApprovalService::NOTE_CONTEXT_TERMS,
                     ...License::NOTE_CONTEXT_TERMS,
                     ...ContentCredentialService::NOTE_CONTEXT_TERMS,
+                    ...ExifData::NOTE_CONTEXT_TERMS,
+                    ...FocalPoint::NOTE_CONTEXT_TERMS,
                 ],
             ],
             'id' => $status->permalink(),
@@ -106,6 +118,7 @@ class CreateNote extends Fractal\TransformerAbstract
                 'type' => 'Note',
                 'summary' => $status->is_nsfw ? $status->cw_summary : null,
                 'content' => $content,
+                ...PostLanguageService::contentMap($status->language, $content),
                 'inReplyTo' => $status->inReplyToUri(),
                 'published' => $status->created_at->toAtomString(),
                 'url' => $status->url(),
@@ -113,11 +126,14 @@ class CreateNote extends Fractal\TransformerAbstract
                 'to' => $status->scopeToAudience('to'),
                 'cc' => $status->scopeToAudience('cc'),
                 'sensitive' => (bool) $status->is_nsfw,
-                'attachment' => MediaService::activitypub($status->id, true),
+                'attachment' => MediaService::activitypub($status->id, true, $status->profile_id),
                 ...MediaService::noteLicense($status->id),
                 'tag' => $tags,
                 'commentsEnabled' => (bool) ! $status->comments_disabled,
                 'interactionPolicy' => QuoteService::interactionPolicy($status),
+                ...QuotePostService::noteFields($status),
+                ...ReplyApprovalService::noteFields($status),
+                ...ThreadCollectionService::noteFields($status),
                 'capabilities' => [
                     'announce' => 'https://www.w3.org/ns/activitystreams#Public',
                     'like' => 'https://www.w3.org/ns/activitystreams#Public',

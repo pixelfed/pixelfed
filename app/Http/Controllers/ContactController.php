@@ -38,7 +38,7 @@ class ContactController extends Controller
             ->count();
 
         if ($contact >= $max) {
-            return redirect()->back()->with('error', 'You have recently sent a message. Please try again later.');
+            return redirect()->back()->withInput()->with('error', 'You sent a message recently. Try again later.');
         }
 
         $contact = new Contact;
@@ -50,7 +50,7 @@ class ContactController extends Controller
 
         ContactPipeline::dispatch($contact);
 
-        return redirect()->back()->with('status', 'Success - Your message has been sent to admins.');
+        return redirect()->back()->with('status', 'Your message was sent to the admins.');
     }
 
     public function showAdminResponse(Request $request, $id): View
