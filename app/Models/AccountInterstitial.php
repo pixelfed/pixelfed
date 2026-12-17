@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $severity_index
  * @property int|null $thread_id
  * @property string|null $emailed_at
+ * @property-read Status|null $status
  * @property-read User|null $user
  *
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AccountInterstitial newModelQuery()

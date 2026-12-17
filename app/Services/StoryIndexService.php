@@ -174,6 +174,10 @@ class StoryIndexService
         $createdIso = $createdAt->toIso8601String();
         $type = $story->type;
         $path = $story->path;
+        $canReply = $story->can_reply ? '1' : '0';
+        $post = is_array($story->story) && is_array($story->story['post'] ?? null) ? json_encode($story->story['post']) : '';
+        $poll = StoryPollService::stored($story->story);
+        $poll = $poll ? json_encode($poll) : '';
 
         // The author key must live as long as the LONGEST-lived active story,
         // not whichever story is indexed last. rebuildIndex() reindexes an
@@ -199,7 +203,10 @@ class StoryIndexService
             $viewCount,
             $createdIso,
             $type,
-            $path
+            $path,
+            $canReply,
+            $post,
+            $poll
         ) {
             $keyStory = $this->storyKey($sid);
             $keyAuth = $this->authorKey($author);
@@ -212,6 +219,9 @@ class StoryIndexService
             $pipe->hset($keyStory, 'overlays', $overlays);
             $pipe->hset($keyStory, 'created_at', $createdIso);
             $pipe->hset($keyStory, 'view_count', (string) $viewCount);
+            $pipe->hset($keyStory, 'can_reply', $canReply);
+            $pipe->hset($keyStory, 'post', $post);
+            $pipe->hset($keyStory, 'poll', $poll);
             $pipe->expire($keyStory, (int) $ttl);
 
             if (config('database.redis.client') === 'predis') {
@@ -582,6 +592,14 @@ class StoryIndexService
                     'overlays' => json_decode($h['overlays'] ?? '[]', true) ?: [],
                     'duration' => $durationMs,
                     'viewed' => $viewed,
+                    'can_reply' => ! $isAuthor && ($h['can_reply'] ?? '1') !== '0' && StoryService::repliesEnabled(),
+                    'post' => StoryShareService::carouselPost(json_decode($h['post'] ?? '', true)),
+                    'poll' => StoryPollService::forViewer(
+                        StoryPollService::stored(['poll' => json_decode($h['poll'] ?? '', true)]),
+                        (int) $sid,
+                        (int) $pid,
+                        $isAuthor,
+                    ),
                     'created_at' => $h['created_at'],
                     ...($isAuthor ? ['view_count' => (int) ($h['view_count'] ?? 0)] : []),
                 ];
@@ -675,6 +693,14 @@ class StoryIndexService
                     'overlays' => json_decode($story->story ?? '{}', true)['overlays'] ?? [],
                     'duration' => $durationMs,
                     'viewed' => false,
+                    'can_reply' => ! $isAuthor && (bool) $story->can_reply && StoryService::repliesEnabled(),
+                    'post' => StoryShareService::carouselPost(json_decode($story->story ?? '{}', true)['post'] ?? null),
+                    'poll' => StoryPollService::forViewer(
+                        StoryPollService::stored(json_decode($story->story ?? '{}', true)),
+                        (int) $story->id,
+                        $viewerId,
+                        $isAuthor,
+                    ),
                     'created_at' => $story->created_at,
                     ...($isAuthor ? ['view_count' => (int) ($story->view_count ?? 0)] : []),
                 ];
@@ -761,6 +787,16 @@ class StoryIndexService
         $min = '('.(time() - self::STORY_TTL);
 
         return $this->redisInt(fn () => Redis::zcount($this->authorKey($profileId), $min, '+inf'));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function activeStoryIds(int $profileId): array
+    {
+        $min = '('.(time() - self::STORY_TTL);
+
+        return array_values(array_map('strval', $this->redisArray(fn () => Redis::zrangebyscore($this->authorKey($profileId), $min, '+inf'))));
     }
 
     /**

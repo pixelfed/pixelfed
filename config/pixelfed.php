@@ -23,7 +23,7 @@ return [
     | This value is the version of your Pixelfed instance.
     |
     */
-    'version' => '0.15.2',
+    'version' => '0.16.0-beta.1',
 
     /*
     |--------------------------------------------------------------------------
@@ -253,6 +253,22 @@ return [
     ],
 
     'max_collection_length' => (int) env('PF_MAX_COLLECTION_LENGTH', 1000),
+
+    'starter_kits' => [
+        'enabled' => (bool) env('PF_STARTER_KITS_ENABLED', true),
+        'create_mode' => env('PF_STARTER_KITS_CREATE_MODE', 'everyone'),
+        'max_items' => (int) env('PF_STARTER_KIT_MAX_ITEMS', 25),
+        'max_per_account' => (int) env('PF_STARTER_KIT_MAX_PER_ACCOUNT', 10),
+        'picks' => env('PF_STARTER_KITS_PICKS', ''),
+        'remote' => (bool) env('PF_STARTER_KITS_REMOTE', true),
+        'blocked_domains' => env('PF_STARTER_KITS_BLOCKED_DOMAINS', ''),
+    ],
+
+    'discover' => [
+        'remote' => (bool) env('PF_DISCOVER_REMOTE', false),
+        'window_days' => (int) env('PF_DISCOVER_WINDOW_DAYS', 14),
+        'personalize' => (bool) env('PF_DISCOVER_PERSONALIZE', true),
+    ],
 
     'media_types' => env('MEDIA_TYPES', 'image/jpeg,image/jpg,image/png,image/gif'),
 

@@ -5,15 +5,21 @@ namespace App\Services;
 use App\Exceptions\DirectMessageException;
 use App\Federation\ActivityBuilders\DirectMessageActivityBuilder;
 use App\Jobs\Federation\DeliverDirectMessageActivity;
+use App\Jobs\GroupsPipeline\GroupMentionLookupPipeline;
 use App\Jobs\PushNotificationPipeline\MentionPushNotifyPipeline;
+use App\Jobs\StatusPipeline\StatusDelete;
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
+use App\Models\LinkPreviewUsage;
 use App\Models\Media;
 use App\Models\Notification;
 use App\Models\Profile;
+use App\Models\Status;
 use App\Models\User;
+use App\Services\LinkPreviews\LinkPreviewService;
 use App\Util\ActivityPub\Helpers;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,11 +28,16 @@ class DirectMessageService
 {
     public function canUseDirectMessages(User $user): bool
     {
-        if ($user->has_roles && ! UserRoleService::can('can-direct-message', $user->id)) {
+        if ($user->has_roles && MemberRoleService::assignedSlug($user) === null && ! UserRoleService::can('can-direct-message', $user->id)) {
             return false;
         }
 
         return true;
+    }
+
+    public function canSendDirectMessages(User $user): bool
+    {
+        return $this->canUseDirectMessages($user) && ! UserRoleService::denies($user, 'can-direct-message');
     }
 
     /**
@@ -296,7 +307,7 @@ class DirectMessageService
     /**
      * Send a message from a local profile.
      *
-     * @param  array{body?: ?string, type?: ?string, media?: ?Collection, in_reply_to_id?: ?int, is_sensitive?: bool}  $data
+     * @param  array{body?: ?string, type?: ?string, media?: ?Collection, in_reply_to_id?: ?int, is_sensitive?: bool, meta?: ?array, language?: ?string}  $data
      */
     public function sendMessage(DmConversation $conversation, Profile $sender, array $data): DmMessage
     {
@@ -343,9 +354,12 @@ class DirectMessageService
             'media' => $media,
             'in_reply_to_id' => $data['in_reply_to_id'] ?? null,
             'is_sensitive' => (bool) ($data['is_sensitive'] ?? false),
+            'meta' => $data['meta'] ?? null,
+            'language' => $body === '' ? null : ($data['language'] ?? null),
         ]);
 
         $this->federateCreate($message, $conversation, $sender, $others);
+        GroupMentionLookupPipeline::queueFor(GroupMentionLookupPipeline::MESSAGE, (int) $message->id, $body);
 
         return $message;
     }
@@ -385,9 +399,11 @@ class DirectMessageService
      *     meta?: ?array,
      *     entities?: ?array,
      *     ap_object_uri?: ?string,
+     *     ap_type?: ?string,
      *     in_reply_to_id?: ?int,
      *     status_id?: ?int,
      *     is_sensitive?: bool,
+     *     language?: ?string,
      *     notify?: bool,
      *     notification_action?: string,
      * }  $data
@@ -409,9 +425,11 @@ class DirectMessageService
             $message->meta = $meta;
             $message->entities = $data['entities'] ?? null;
             $message->is_sensitive = (bool) ($data['is_sensitive'] ?? false);
+            $message->language = $data['language'] ?? null;
             $message->in_reply_to_id = $data['in_reply_to_id'] ?? null;
             $message->status_id = $data['status_id'] ?? null;
             $message->ap_object_uri = ($data['ap_object_uri'] ?? null) ?: DmMessage::localObjectUri($message->id);
+            $message->ap_type = $data['ap_type'] ?? null;
             $message->save();
 
             $position = 0;
@@ -434,6 +452,8 @@ class DirectMessageService
             'notify' => $data['notify'] ?? true,
             'action' => $data['notification_action'] ?? 'dm',
         ]);
+
+        app(DirectMessageLinkService::class)->queue($message);
 
         return $message;
     }
@@ -572,7 +592,10 @@ class DirectMessageService
      * viewer and the story author. Their federation is handled by the story
      * pipeline, which uses $statusId as the ActivityPub object.
      */
-    public function storeStoryMessage(Profile $sender, Profile $storyAuthor, string $type, ?string $text, array $meta, ?int $statusId = null, ?string $objectUri = null): DmMessage
+    /**
+     * @param  Collection<int, Media>|null  $media
+     */
+    public function storeStoryMessage(Profile $sender, Profile $storyAuthor, string $type, ?string $text, array $meta, ?int $statusId = null, ?string $objectUri = null, ?Collection $media = null): DmMessage
     {
         $conversation = $this->findOrCreateDm($sender, $storyAuthor);
 
@@ -588,6 +611,7 @@ class DirectMessageService
             'meta' => $meta,
             'status_id' => $statusId,
             'ap_object_uri' => $objectUri,
+            'media' => $media ?? collect(),
             'notify' => $storyAuthor->domain === null,
             'notification_action' => $type,
         ]);
@@ -641,7 +665,6 @@ class DirectMessageService
         $conversation = DmConversation::find($message->conversation_id);
         $sender = Profile::find($message->profile_id);
 
-        // Story reactions and replies are federated by the story pipeline
         $isStory = in_array($message->type, [DmMessage::TYPE_STORY_REACT, DmMessage::TYPE_STORY_COMMENT], true);
 
         if ($federate && ! $isStory && $conversation && $sender && $sender->domain === null) {
@@ -667,10 +690,33 @@ class DirectMessageService
                 $notification->forceDelete();
             });
 
+        app(LinkPreviewService::class)->forget(LinkPreviewUsage::DM_MESSAGE, (int) $message->id);
+        app(DirectMessageLikeService::class)->purgeMessage($message);
+
         $message->delete();
 
         if ($conversation) {
             $this->refreshAfterDelete($conversation, $message);
+        }
+
+        if ($federate && $isStory && $sender && $sender->domain === null) {
+            $this->retractStoryStatus($message, $sender);
+        }
+    }
+
+    protected function retractStoryStatus(DmMessage $message, Profile $sender): void
+    {
+        if (! $message->status_id) {
+            return;
+        }
+
+        $status = Status::query()
+            ->where('profile_id', $sender->id)
+            ->whereIn('type', ['story:reply', 'story:reaction'])
+            ->find($message->status_id);
+
+        if ($status) {
+            StatusDelete::dispatch($status)->onQueue('high');
         }
     }
 
@@ -710,6 +756,8 @@ class DirectMessageService
      */
     public function purgeProfile(int $profileId): void
     {
+        app(DirectMessageLikeService::class)->purgeProfile($profileId);
+
         DmMessage::where('profile_id', $profileId)
             ->chunkById(200, function ($messages) {
                 foreach ($messages as $message) {
@@ -743,6 +791,8 @@ class DirectMessageService
 
     public function markRead(DmConversationParticipant $participant, ?int $upToMessageId = null): void
     {
+        $likes = app(DirectMessageLikeService::class)->clearUnread($participant);
+
         $query = DmMessage::where('conversation_id', $participant->conversation_id);
 
         $latestId = $upToMessageId
@@ -754,6 +804,14 @@ class DirectMessageService
         }
 
         if ($participant->last_read_message_id && $participant->last_read_message_id >= $latestId) {
+            if ($likes > 0 && $participant->unread_count > 0) {
+                $participant->unread_count = (clone $query)
+                    ->where('id', '>', $participant->last_read_message_id)
+                    ->where('profile_id', '!=', $participant->profile_id)
+                    ->count();
+                $participant->save();
+            }
+
             return;
         }
 
@@ -811,6 +869,18 @@ class DirectMessageService
             return;
         }
 
+        $partner = app(DirectMessageChatService::class)->partner($conversation, $others);
+
+        if ($partner) {
+            $activity = app(DirectMessageActivityBuilder::class)->buildChatCreate($message, $sender, $partner);
+
+            foreach ($this->remoteInboxes(collect([$partner])) as $inbox) {
+                DeliverDirectMessageActivity::dispatch($sender->id, $inbox, $activity)->onQueue('high');
+            }
+
+            return;
+        }
+
         $activity = app(DirectMessageActivityBuilder::class)->buildCreate($message, $conversation, $sender, $others);
 
         foreach ($inboxes as $inbox) {
@@ -854,5 +924,36 @@ class DirectMessageService
             ->unique()
             ->values()
             ->all();
+    }
+
+    /**
+     * @return Builder<DmConversationParticipant>
+     */
+    public function inboxQuery(int $profileId, string $filter)
+    {
+        $query = DmConversationParticipant::where('profile_id', $profileId)
+            ->whereNotNull('last_activity_at');
+
+        match ($filter) {
+            'requests' => $query->where('state', DmConversationParticipant::STATE_REQUEST)->whereNull('hidden_at'),
+            'hidden' => $query->whereIn('state', [DmConversationParticipant::STATE_ACTIVE, DmConversationParticipant::STATE_REQUEST])->whereNotNull('hidden_at'),
+            default => $query->where('state', DmConversationParticipant::STATE_ACTIVE)->whereNull('hidden_at'),
+        };
+
+        return $query->orderByDesc('last_activity_at')->orderByDesc('id');
+    }
+
+    /**
+     * @return array{primary: int, requests: int}
+     */
+    public function unreadCounts(int $profileId): array
+    {
+        return [
+            'primary' => (int) $this->inboxQuery($profileId, 'primary')
+                ->whereNull('muted_at')
+                ->where('unread_count', '>', 0)
+                ->count(),
+            'requests' => (int) $this->inboxQuery($profileId, 'requests')->count(),
+        ];
     }
 }

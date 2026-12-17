@@ -58,6 +58,8 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $moved_to_profile_id
  * @property int $indexable
  * @property string|null $followers_url
+ * @property array<string, mixed>|null $feature_approval
+ * @property string|null $actor_type
  * @property-read \Illuminate\Database\Eloquent\Collection<int, ProfileAlias> $aliases
  * @property-read int|null $aliases_count
  * @property-read Avatar $avatar
@@ -142,6 +144,8 @@ class Profile extends Model
 {
     use HasFactory, HasSnowflakePrimary, SoftDeletes;
 
+    public const LAYOUTS = ['classic', 'centered', 'banner', 'compact'];
+
     /**
      * Indicates if the IDs are auto-incrementing.
      *
@@ -161,7 +165,13 @@ class Profile extends Model
             'deleted_at' => 'datetime',
             'last_fetched_at' => 'datetime',
             'last_status_at' => 'datetime',
+            'feature_approval' => 'array',
         ];
+    }
+
+    public static function headerLayout(?string $value, bool $local): string
+    {
+        return $local && in_array($value, self::LAYOUTS, true) ? $value : 'classic';
     }
 
     public function user(): BelongsTo

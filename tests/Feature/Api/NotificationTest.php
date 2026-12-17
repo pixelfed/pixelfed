@@ -51,6 +51,26 @@ describe('GET /api/v1/notifications', function () {
             ->assertJsonIsArray();
     });
 
+    it('lists the first notification on a new server', function () {
+        $user = User::factory()->create();
+        $user->refresh();
+        $other = User::factory()->create();
+        $other->refresh();
+
+        Notification::query()->forceCreate([
+            'id' => 1,
+            'profile_id' => $user->profile_id,
+            'actor_id' => $other->profile_id,
+            'action' => 'follow',
+            'item_id' => $other->profile_id,
+            'item_type' => Profile::class,
+        ]);
+
+        Passport::actingAs($user, ['read']);
+
+        expect(collect($this->getJson('/api/v1/notifications')->assertOk()->json())->pluck('id')->all())->toContain('1');
+    });
+
     it('does not return other users notifications', function () {
         $user = User::factory()->create();
         $user->refresh();

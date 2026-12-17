@@ -11,7 +11,11 @@ use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\Account\AccountStatService;
 use App\Services\AdminShadowFilterService;
+use App\Services\Federation\OutboxService;
+use App\Services\Federation\StatusFederationGate;
+use App\Services\Groups\GroupMentionService;
 use App\Services\PublicTimelineService;
+use App\Services\QuotePostService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
 use App\Util\Lexer\Autolink;
@@ -98,6 +102,10 @@ class StatusEntityLexer implements ShouldQueue
 
     public function parseEntities()
     {
+        if (in_array($this->status->scope, ['public', 'unlisted', 'private'], true)) {
+            GroupMentionService::resolveText($this->status->caption);
+        }
+
         $this->extractEntities();
     }
 
@@ -216,10 +224,11 @@ class StatusEntityLexer implements ShouldQueue
         }
 
         Cache::forget('pf:atom:user-feed:by-id:'.$status->profile_id);
+        OutboxService::forget($status->profile_id);
         $hideNsfw = config('instance.hide_nsfw_on_public_feeds');
         if ($status->uri == null &&
             $status->scope == 'public' &&
-            in_array($status->type, $types) &&
+            (in_array($status->type, $types) || QuotePostService::isQuote($status->id)) &&
             $status->in_reply_to_id === null &&
             $status->reblog_of_id === null &&
             ($hideNsfw ? $status->is_nsfw == false : true)
@@ -229,8 +238,8 @@ class StatusEntityLexer implements ShouldQueue
             }
         }
 
-        if ((bool) config_cache('federation.activitypub.enabled') === true && config('app.env') == 'production') {
-            StatusActivityPubDeliver::dispatch($status);
+        if ((bool) config_cache('federation.activitypub.enabled') === true && config('app.env') == 'production' && ! $status->local_only) {
+            StatusFederationGate::deliver($status);
         }
     }
 }

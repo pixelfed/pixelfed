@@ -2,45 +2,28 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\ManagesCachedPages;
-use App\Models\Page;
 use App\Models\Profile;
-use App\Models\User;
-use App\Services\FollowerService;
-use App\Services\StatusService;
+use App\Services\PublicContentService;
+use App\Services\SitePageService;
+use App\Services\WebUiMeta;
+use App\Support\LocalPath;
 use App\Util\ActivityPub\Helpers;
 use App\Util\Localization\Localization;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Str;
+use Illuminate\Http\Response;
+use Illuminate\Support\ViewErrorBag;
 
 class SiteController extends Controller
 {
-    use ManagesCachedPages;
-
-    public function home(Request $request)
+    public function home(Request $request): View
     {
         if ($request->user() !== null) {
-            return $this->homeTimeline($request);
+            return view('webui');
         }
 
-        return $this->homeGuest();
-    }
-
-    public function homeGuest(): View
-    {
-        return view('site.index');
-    }
-
-    public function homeTimeline(Request $request): RedirectResponse|View
-    {
-        if ($request->has('force_old_ui')) {
-            return view('timeline.home', ['layout' => 'feed']);
-        }
-
-        return redirect('/i/web');
+        return view('webui', ['meta' => WebUiMeta::home()]);
     }
 
     public function changeLocale(Request $request, $locale): RedirectResponse
@@ -56,139 +39,116 @@ class SiteController extends Controller
             session()->put('locale', $locale);
         }
 
+        if ($next = LocalPath::from($request->query('next'))) {
+            return redirect($next);
+        }
+
         return redirect(route('site.language'));
     }
 
-    public function about()
+    public function about(): View
     {
-        // Scope the cache key by locale: the rendered view contains many
-        // translated site.* strings, so a single shared key would let one
-        // locale's render be served to visitors of other locales.
-        $cacheKey = 'site.about_v2:'.app()->getLocale();
-
-        return Cache::remember($cacheKey, now()->addMinutes(15), function () {
-            $user_count = number_format(User::count());
-            $post_count = number_format(StatusService::totalLocalStatuses());
-            $rules = config_cache('app.rules') ? json_decode(config_cache('app.rules'), true) : null;
-
-            return view('site.about', ['rules' => $rules, 'user_count' => $user_count, 'post_count' => $post_count])->render();
-        });
+        return view('webui', ['meta' => WebUiMeta::page(__('About'), '/site/about', WebUiMeta::home()->description)]);
     }
 
-    public function language(): View
+    public function communityGuidelines(): View
     {
-        return view('site.language');
+        return view('webui', ['meta' => WebUiMeta::page(__('Community guidelines'), '/site/kb/community-guidelines')]);
     }
 
-    public function communityGuidelines(Request $request)
+    public function privacy(): View
     {
-        // Cache only the page payload and render the view per request, so the
-        // layout/footer (config version/domain, canonical url, csrf token) is
-        // evaluated on every request rather than baked into a cached HTML blob.
-        Cache::remember('site:help:community-guidelines', now()->addDays(120), function () {
-            return $this->cachedPage('/site/kb/community-guidelines');
-        });
-
-        $page = Page::whereSlug('/site/kb/community-guidelines')->whereActive(true)->first();
-
-        return view('site.help.community-guidelines', ['page' => $page])->render();
+        return view('webui', ['meta' => WebUiMeta::page(__('Privacy policy'), '/site/privacy')]);
     }
 
-    public function privacy(Request $request)
+    public function terms(): View
     {
-        $page = Cache::remember('site:privacy', now()->addDays(120), function () {
-            return $this->cachedPage('/site/privacy');
-        });
-
-        return view('site.privacy', ['page' => $page])->render();
-    }
-
-    public function terms(Request $request)
-    {
-        $page = Cache::remember('site:terms', now()->addDays(120), function () {
-            return $this->cachedPage('/site/terms');
-        });
-
-        return view('site.terms', ['page' => $page])->render();
+        return view('webui', ['meta' => WebUiMeta::page(__('Terms of use'), '/site/terms')]);
     }
 
     public function redirectUrl(Request $request): View
     {
         abort_if(! $request->user(), 404);
         $this->validate($request, [
-            'url' => 'required|url',
+            'url' => 'required|url|max:2000',
         ]);
-        $url = request()->input('url');
+        $url = (string) $request->input('url');
         abort_if(Helpers::validateUrl($url) == false, 404);
 
-        return view('site.redirect', ['url' => $url]);
+        return view('site.redirect', [
+            'url' => $url,
+            'host' => (string) parse_url($url, PHP_URL_HOST),
+        ]);
     }
 
-    public function followIntent(Request $request): View
+    public function followIntent(Request $request): RedirectResponse|Response|View
     {
         $this->validate($request, [
-            'user' => 'string|min:1|max:30|exists:users,username',
+            'user' => 'required|string|min:1|max:30',
         ]);
-        $profile = Profile::whereUsername($request->input('user'))->firstOrFail();
-        $user = $request->user();
-        abort_if($user && $profile->id == $user->profile_id, 404);
-        $following = $user != null ? FollowerService::follows($user->profile_id, $profile->id) : false;
 
-        return view('site.intents.follow', ['profile' => $profile, 'user' => $user, 'following' => $following]);
-    }
+        $profile = PublicContentService::localProfile((string) $request->input('user'));
 
-    public function legacyProfileRedirect(Request $request, $username): RedirectResponse
-    {
-        $username = Str::contains($username, '@') ? '@'.$username : $username;
-        if (str_contains($username, '@')) {
-            $profile = Profile::whereUsername($username)
-                ->firstOrFail();
-
-            if ($profile->domain == null) {
-                $url = "/$profile->username";
-            } else {
-                $url = "/i/web/profile/_/{$profile->id}";
-            }
-
-        } else {
-            $profile = Profile::whereUsername($username)
-                ->whereNull('domain')
-                ->firstOrFail();
-            $url = "/$profile->username";
+        if (! $profile || PublicContentService::unavailable($profile, $request->user() === null)) {
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
-        return redirect($url);
-    }
-
-    public function legacyWebfingerRedirect(Request $request, $username, $domain): RedirectResponse
-    {
-        $un = '@'.$username.'@'.$domain;
-        $profile = Profile::whereUsername($un)
-            ->firstOrFail();
-
-        if ($profile->domain == null) {
-            $url = "/$profile->username";
-        } else {
-            $url = $request->user() ? "/i/web/profile/_/{$profile->id}" : $profile->url();
+        if ($request->user() && (int) $request->user()->profile_id === (int) $profile->id) {
+            return redirect('/@'.$profile->username);
         }
 
-        return redirect($url);
+        return view('webui', ['meta' => WebUiMeta::profile($profile)]);
     }
 
-    public function legalNotice(Request $request)
+    public function profile(Request $request, string $username): RedirectResponse|Response|View
     {
-        $page = Cache::remember('site:legal-notice', now()->addDays(120), function () {
-            return $this->cachedPage('/site/legal-notice');
-        });
-        abort_if(! $page, 404);
+        $profile = PublicContentService::localProfile($username);
 
-        return view('site.legal-notice', ['page' => $page])->render();
+        if ($request->wantsJson()) {
+            abort_unless($profile, 404);
+
+            return redirect($profile->url());
+        }
+
+        if (! $profile) {
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
+        }
+
+        if (PublicContentService::unavailable($profile, $request->user() === null)) {
+            return response()->view('webui', ['meta' => WebUiMeta::unavailable()], 404);
+        }
+
+        return view('webui', ['meta' => WebUiMeta::profile($profile)]);
+    }
+
+    public function remoteProfile(Request $request, string $username, string $domain): RedirectResponse|Response|View
+    {
+        if (strtolower($domain) === strtolower((string) config('pixelfed.domain.app'))) {
+            return redirect('/@'.$username);
+        }
+
+        $profile = Profile::query()->where('username', '@'.$username.'@'.$domain)->first();
+
+        if (! $request->user() || $request->wantsJson()) {
+            abort_unless($profile, 404);
+
+            return redirect($profile->url());
+        }
+
+        return $profile ? view('webui') : response()->view('webui', [], 404);
+    }
+
+    public function legalNotice(): View
+    {
+        abort_unless(SitePageService::get('legal-notice'), 404);
+
+        return view('webui', ['meta' => WebUiMeta::page(__('Legal notice'), '/site/legal-notice')]);
     }
 
     public function curatedOnboarding(Request $request): RedirectResponse|View
     {
         if ($request->user()) {
-            return redirect('/i/web');
+            return redirect('/');
         }
 
         $regOpen = (bool) config_cache('pixelfed.open_registration');
@@ -204,6 +164,27 @@ class SiteController extends Controller
             }
         }
 
-        return view('auth.curated-register.index', ['step' => 1]);
+        return view('auth.curated-register.index', ['step' => $this->curatedStep($request)]);
+    }
+
+    protected function curatedStep(Request $request): int
+    {
+        $errors = $request->session()->get('errors');
+
+        if (! $errors instanceof ViewErrorBag) {
+            return 1;
+        }
+
+        $bag = $errors->getBag('default');
+
+        if ($bag->has('dob') || $bag->has('step')) {
+            return 1;
+        }
+
+        return match ((int) $request->session()->get('cur-step')) {
+            1 => 2,
+            2 => 3,
+            default => 1,
+        };
     }
 }

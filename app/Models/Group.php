@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use App\HasSnowflakePrimary;
+use App\Services\Groups\GroupMentionService;
 use App\Services\GroupService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -16,11 +18,18 @@ use Illuminate\Support\Carbon;
  * @property int|null $profile_id
  * @property string|null $status
  * @property string|null $name
+ * @property string|null $slug
+ * @property string|null $public_key
+ * @property string|null $private_key
  * @property string|null $description
  * @property string|null $rules
  * @property bool $local
  * @property string|null $remote_url
  * @property string|null $inbox_url
+ * @property int|null $actor_id
+ * @property string|null $acct
+ * @property string|null $domain
+ * @property Carbon|null $remote_fetched_at
  * @property bool $is_private
  * @property bool $local_only
  * @property array<array-key, mixed>|null $metadata
@@ -34,7 +43,7 @@ use Illuminate\Support\Carbon;
  * @property int $dms
  * @property int $autospam
  * @property int $verified
- * @property string|null $last_active_at
+ * @property Carbon|null $last_active_at
  * @property Carbon|null $deleted_at
  * @property-read Profile|null $admin
  * @property-read Collection<int, GroupMember> $members
@@ -66,6 +75,7 @@ use Illuminate\Support\Carbon;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereRecommended($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereRemoteUrl($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereRules($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereSlug($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereStatus($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereUpdatedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Group whereVerified($value)
@@ -85,11 +95,25 @@ class Group extends Model
      */
     public $incrementing = false;
 
+    protected $hidden = ['private_key'];
+
     protected function casts(): array
     {
         return [
             'metadata' => 'json',
+            'last_active_at' => 'datetime',
+            'remote_fetched_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (Group $group) {
+            if ($group->wasRecentlyCreated || $group->wasChanged(['slug', 'acct', 'status', 'local'])) {
+                GroupMentionService::forget($group);
+                GroupMentionService::forget((new Group)->forceFill($group->getOriginal()));
+            }
+        });
     }
 
     public function url()
@@ -106,6 +130,14 @@ class Group extends Model
         return $this->url().$suffix;
     }
 
+    public function keyId(): string
+    {
+        return $this->permalink('#main-key');
+    }
+
+    /**
+     * @return HasMany<GroupMember, $this>
+     */
     public function members()
     {
         return $this->hasMany(GroupMember::class);
@@ -126,7 +158,7 @@ class Group extends Model
 
     public function getMembershipType(): string
     {
-        return $this->is_private ? 'private' : ($this->local ? 'local' : 'all');
+        return $this->is_private ? 'private' : ($this->local_only ? 'local' : 'all');
     }
 
     public function selfRole($id = false)

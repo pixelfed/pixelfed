@@ -1,51 +1,63 @@
 <?php
 
-use App\Http\Controllers\AdminController;
 use App\Models\ConfigCache;
+use App\Models\User;
 use App\Services\ConfigCacheService;
+use App\Services\LandingContentService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Passport\Passport;
 
 uses(LazilyRefreshDatabase::class);
 
-/*
-|--------------------------------------------------------------------------
-| Directory banner reset stores JSON, not the ConfigCache model
-|--------------------------------------------------------------------------
-|
-| directoryDeleteBannerImage passed the ConfigCache model to
-| ConfigCacheService::put('pixelfed.directory', ...), which serialized the
-| whole row (id/k/v/metadata/...) into the value column and cached the model
-| object for 12h, breaking callers that expect the directory JSON string.
-|
-*/
+beforeEach(function () {
+    Cache::flush();
+    Storage::fake();
+    config(['instance.enable_cc' => true]);
+    $admin = User::factory()->create(['is_admin' => true]);
+    Passport::actingAs($admin, ['admin:read', 'admin:write']);
+});
 
-it('stores the directory JSON string, not the wrapped model row', function () {
-    ConfigCache::create([
-        'k' => 'app.banner_image',
-        'v' => 'https://example.test/storage/headers/custom.jpg',
-    ]);
+it('shows the header visitors see even when the directory listing has none', function () {
+    ConfigCacheService::put('app.banner_image', 'https://example.test/storage/headers/old.jpg');
+
+    $this->getJson('/api/v1.2/admin/directory')
+        ->assertOk()
+        ->assertJsonPath('banner', 'https://example.test/storage/headers/old.jpg');
+});
+
+it('removes an old header that only the server settings know about', function () {
+    Storage::put('public/headers/old.jpg', 'old');
+    Storage::put('public/headers/default.jpg', 'default');
+    ConfigCacheService::put('app.banner_image', url(Storage::url('public/headers/old.jpg')));
+
+    $this->deleteJson('/api/v1.2/admin/directory/banner')
+        ->assertOk()
+        ->assertJsonPath('banner', null);
+
+    $stored = json_decode(ConfigCache::whereK('pixelfed.directory')->value('v'), true);
+
+    expect(LandingContentService::banner())->toBeNull()
+        ->and(config_cache('app.banner_image'))->toEndWith('headers/default.jpg')
+        ->and($stored['banner_image'])->toBe('public/headers/default.jpg')
+        ->and(Storage::exists('public/headers/old.jpg'))->toBeFalse()
+        ->and(Storage::exists('public/headers/default.jpg'))->toBeTrue();
+});
+
+it('stores the directory listing as a JSON string', function () {
     ConfigCache::create([
         'k' => 'pixelfed.directory',
-        'v' => json_encode([
-            'banner_image' => 'public/headers/custom.jpg',
-            'admin' => ['name' => 'Alice'],
-        ]),
+        'v' => json_encode(['banner_image' => 'public/headers/custom.jpg', 'summary' => 'Photos']),
     ]);
 
-    (new AdminController)->directoryDeleteBannerImage(new Request);
+    $this->deleteJson('/api/v1.2/admin/directory/banner')->assertOk();
 
-    // The persisted row must hold the directory JSON, not the wrapped model row.
-    $stored = ConfigCache::whereK('pixelfed.directory')->first()->v;
-    expect($stored)->toBeString();
-    $storedDecoded = json_decode($stored, true);
-    expect($storedDecoded)->toBeArray();
-    expect($storedDecoded)->not->toHaveKeys(['id', 'k', 'metadata']);
-    expect($storedDecoded['banner_image'])->toBe('public/headers/default.jpg');
-
-    // The 12h cache must hold the directory JSON string, not a ConfigCache model.
+    $stored = ConfigCache::whereK('pixelfed.directory')->value('v');
     $cached = Cache::get(ConfigCacheService::CACHE_KEY.'pixelfed.directory');
-    expect($cached)->toBeString();
-    expect(json_decode($cached, true))->not->toHaveKeys(['id', 'k', 'metadata']);
+
+    expect($stored)->toBeString()
+        ->and(json_decode($stored, true))->not->toHaveKeys(['id', 'k', 'metadata'])
+        ->and(json_decode($stored, true)['summary'])->toBe('Photos')
+        ->and($cached)->toBeString();
 });

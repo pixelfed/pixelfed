@@ -4,7 +4,7 @@ namespace App\Jobs\ProfilePipeline;
 
 use App\Models\Profile;
 use App\Services\ActorKeyService;
-use App\Services\InstanceService;
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -63,7 +63,7 @@ class SigningActorDiscoveryPipeline implements ShouldQueue
         if (
             $host === ''
             || Helpers::isLocalDomain($host)
-            || in_array($host, InstanceService::getBannedDomains())
+            || ! FederationPolicy::allows($host)
         ) {
             return;
         }

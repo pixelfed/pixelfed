@@ -54,12 +54,11 @@ full argument and option list.
 
 ## Dev
 
-| Command                 | Description                                             |
-| ----------------------- | ------------------------------------------------------- |
-| `i18n:export`           | Build and export the JS localization files.             |
-| `localization:generate` | Generate JSON files for all available localizations.    |
-| `seed:devusers`         | Seed dev users (admin + regular) with random passwords. |
-| `seed:follows`          | Seed follow relationships for testing.                  |
+| Command         | Description                                                 |
+| --------------- | ----------------------------------------------------------- |
+| `i18n:export`   | Build the available locales manifest (`lang/locales.json`). |
+| `seed:devusers` | Seed dev users (admin + regular) with random passwords.     |
+| `seed:follows`  | Seed follow relationships for testing.                      |
 
 ## FixBugs
 
@@ -96,6 +95,8 @@ These are primarily invoked by the scheduler (see `bootstrap/app.php`) rather th
 | ------------------------------------------ | ------------------------------------------------------- |
 | `app:account-post-count-stat-update`       | Update post counts from recent activity.                |
 | `app:cleanup-expired-app-registrations`    | Delete app registrations older than 90 days.            |
+| `app:collections-prune-remote`             | Remove remote collections nobody opened in 90 days (`--days`), or whose owner or server is gone. |
+| `app:starter-kits-prune-remote`           | Remove starter kits from other servers nobody opened in 30 days (`--days`), or whose owner is gone. Hidden, staff-marked and reported kits are kept. |
 | `federation:block-sync-reconcile`          | FEP-070c: reconcile blocks received from peers.         |
 | `gc:sessions`                              | Garbage-collect database sessions.                      |
 | `gc:failedjobs`                            | Delete failed jobs older than one month.                |

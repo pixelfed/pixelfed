@@ -1,26 +1,34 @@
-@extends('layouts.app')
+@extends('layouts.docs')
+
+@php
+    $current = app()->getLocale();
+    $languages = \App\Util\Localization\Localization::languages();
+@endphp
+
+@section('title', __('site.language'))
+@section('eyebrow', config('pixelfed.domain.app'))
+@section('lead', __('site.selectLocale'))
+@section('description', __('site.selectLocale'))
 
 @section('content')
-@php($current = App::getLocale())
-<div class="container mt-5">  
-  <div class="col-12">
-    <p class="font-weight-bold text-lighter text-uppercase">{{__('site.language')}}</p>
-    <div class="card border shadow-none">
-      <div class="card-body row pl-md-5 ml-md-5">
-        @foreach(App\Util\Localization\Localization::languages() as $lang)
-        <div class="col-12 col-md-4 mb-2">
-          <a href="/i/lang/{{$lang}}" class="{{$current == $lang ? 'font-weight-bold text-primary' : 'text-muted'}} pr-3 b-3">
-            {{locale_get_display_name($lang, $lang)}} 
-            <span class="small text-lighter">({{locale_get_display_name($lang, 'en')}})</span>
-          </a>
-        </div>
-        @endforeach
-      </div>
-    </div>
-  </div>
-</div>
+<ul class="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+    @foreach ($languages as $lang)
+        @php($active = $current === $lang)
+        <li>
+            <a
+                href="/i/lang/{{ $lang }}"
+                lang="{{ $lang }}"
+                @if ($active) aria-current="true" @endif
+                @class([
+                    'flex min-h-14 flex-col justify-center rounded-2xl px-4 py-2',
+                    'bg-tile' => $active,
+                    'hover:bg-tile' => ! $active,
+                ])
+            >
+                <span @class(['text-[15px]', 'font-semibold' => $active])>{{ locale_get_display_name($lang, $lang) }}</span>
+                <span class="text-small text-mute" lang="en">{{ locale_get_display_name($lang, 'en') }}</span>
+            </a>
+        </li>
+    @endforeach
+</ul>
 @endsection
-
-@push('meta')
-<meta property="og:description" content="Change Site Language">
-@endpush

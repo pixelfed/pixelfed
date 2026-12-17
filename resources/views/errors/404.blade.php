@@ -1,10 +1,16 @@
-@extends('layouts.app')
+@extends('errors.layout')
 
-@section('content')
-<div class="container">
-  <div class="error-page py-5 my-5 text-center">
-    <h3 class="font-weight-bold">{!!config('instance.page.404.header')!!}</h3>
-    <p class="lead">{!!config('instance.page.404.body')!!}</p>
-  </div>
-</div>
-@endsection
+@php
+    $header = config('instance.page.404.header');
+    $body = config('instance.page.404.body');
+@endphp
+
+@section('code', '404')
+@section('title', __('Page not found'))
+@section('heading'){!! $header ?: e(__('This page is not available')) !!}@endsection
+@section('message'){!! $body ?: e(__('The link may be broken, or the page may have been removed.')) !!}@endsection
+
+@if (is_string($body) && str_contains($body, '<a'))
+    @section('actions')
+    @endsection
+@endif

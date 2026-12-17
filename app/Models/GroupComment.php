@@ -14,11 +14,13 @@ use Illuminate\Support\Carbon;
  * @property int|null $in_reply_to_id
  * @property string|null $remote_url
  * @property string|null $caption
+ * @property string|null $rendered
  * @property bool $is_nsfw
  * @property string|null $visibility
  * @property int $likes_count
  * @property int $replies_count
  * @property string|null $cw_summary
+ * @property string|null $language
  * @property string|null $media_ids
  * @property string|null $status
  * @property string|null $type
@@ -26,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $edited_at
  * @property-read Profile|null $profile
  *
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GroupComment newModelQuery()
@@ -58,6 +61,13 @@ class GroupComment extends Model
     use HasFactory;
 
     public $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'edited_at' => 'datetime',
+        ];
+    }
 
     public function profile()
     {

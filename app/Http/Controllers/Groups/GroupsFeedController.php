@@ -47,6 +47,7 @@ class GroupsFeedController extends Controller
         return GroupPost::join('group_members', 'group_posts.group_id', 'group_members.group_id')
             ->select('group_posts.*', 'group_members.group_id', 'group_members.profile_id')
             ->where('group_members.profile_id', $pid)
+            ->where('group_members.join_request', false)
             ->whereIn('group_posts.type', ['text', 'photo', 'video'])
             ->orderByDesc('group_posts.id')
             ->limit($limit)
@@ -115,7 +116,8 @@ class GroupsFeedController extends Controller
         $group = Group::findOrFail($id);
         $user = $request->user();
         $pid = $user?->profile_id ?? false;
-        abort_if(! $group->isMember($pid), 404);
+        abort_if($group->status, 404);
+        abort_if($group->is_private && ! $group->isMember($pid), 404);
         $max = $request->input('max_id');
         $limit = $request->limit ?? 3;
         $filtered = $user ? UserFilterService::filters($user->profile_id) : [];
@@ -150,7 +152,7 @@ class GroupsFeedController extends Controller
         //  });
         // return $posts;
 
-        Cache::remember('api:v1:timelines:public:cache_check', 10368000, function () use ($id) {
+        Cache::remember('pf:groups:feed:warm:'.$id, 10368000, function () use ($id) {
             if (GroupFeedService::count($id) == 0) {
                 GroupFeedService::warmCache($id, true, 400);
             }

@@ -9,6 +9,8 @@ use App\Models\CollectionItemRemoval;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Federation\FederationPolicy;
+use App\Services\Media\FocalPoint;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -103,7 +105,7 @@ class CollectionService
     {
         $collection = Cache::remember(self::CACHE_KEY.'get:'.$id, 86400, function () use ($id) {
             $collection = Collection::find($id);
-            if (! $collection) {
+            if (! $collection || $collection->uri !== null) {
                 return false;
             }
             $account = AccountService::get($collection->profile_id);
@@ -196,6 +198,44 @@ class CollectionService
         }
 
         return min($max, self::MAX_ITEMS_CEILING);
+    }
+
+    public static function cleanTitle(?string $value, int $max = 50): string
+    {
+        $text = self::plainText((string) $value);
+        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+
+        return trim(mb_substr($text, 0, $max));
+    }
+
+    public static function cleanDescription(?string $value, int $max = 500): ?string
+    {
+        $text = self::plainText((string) $value);
+        $text = (string) preg_replace('/[^\S\n]+/u', ' ', $text);
+        $text = (string) preg_replace('/ ?\n ?/', "\n", $text);
+        $text = trim((string) preg_replace('/\n{3,}/', "\n\n", $text));
+        $text = trim(mb_substr($text, 0, $max));
+
+        return $text === '' ? null : $text;
+    }
+
+    public static function httpsUrl(mixed $value): ?string
+    {
+        return is_string($value)
+            && strlen($value) <= 1000
+            && str_starts_with(strtolower($value), 'https://')
+            && filter_var($value, FILTER_VALIDATE_URL) !== false
+            ? $value
+            : null;
+    }
+
+    protected static function plainText(string $value): string
+    {
+        $text = mb_scrub($value, 'UTF-8');
+        $text = str_replace(["\r\n", "\r", "\u{2028}", "\u{2029}"], "\n", $text);
+        $text = (string) preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}\x{200B}\x{FEFF}]/u', '', $text);
+
+        return (string) preg_replace('/[^\P{Cc}\n\t]/u', '', $text);
     }
 
     public static function normalizeSort(?string $sort): string
@@ -360,7 +400,7 @@ class CollectionService
                 Collection::whereKey($collection->id)->lockForUpdate()->first();
 
                 if (CollectionItem::whereCollectionId($collection->id)->whereObjectId($status->id)->exists()) {
-                    return false;
+                    return null;
                 }
 
                 $max = self::maxItems();
@@ -371,24 +411,26 @@ class CollectionService
 
                 $last = CollectionItem::whereCollectionId($collection->id)->max('order');
 
-                CollectionItem::create([
+                return CollectionItem::create([
                     'collection_id' => $collection->id,
                     'object_type' => Status::class,
                     'object_id' => $status->id,
                     'order' => $last === null ? 0 : ((int) $last + 1),
                 ]);
-
-                return true;
             });
         } catch (UniqueConstraintViolationException $e) {
             return false;
         }
 
-        if ($added) {
-            self::markUpdated($collection);
+        if (! $added) {
+            return false;
         }
 
-        return $added;
+        self::markUpdated($collection);
+        CollectionFederationService::itemAdded($collection, $status);
+        CollectionNotificationService::notify($added, $status, $collector);
+
+        return true;
     }
 
     public static function addStatusToCollections(Status $status, Profile $collector, array $collectionIds): array
@@ -435,6 +477,7 @@ class CollectionService
             }
 
             $order = $item->order;
+            CollectionNotificationService::forget($item);
             $item->delete();
 
             if ($order !== null) {
@@ -448,6 +491,10 @@ class CollectionService
 
         if ($removed) {
             self::markUpdated($collection);
+
+            if ($collection->uri === null && ($status = Status::query()->find($statusId))) {
+                CollectionFederationService::itemRemoved($collection, $status);
+            }
         }
 
         return $removed;
@@ -466,12 +513,24 @@ class CollectionService
             'profile_id' => $status->profile_id,
         ]);
 
-        return self::removeStatus($collection, (int) $status->id);
+        $removed = self::removeStatus($collection, (int) $status->id);
+
+        if ($collection->uri !== null) {
+            CollectionFederationService::authorRemove($collection, $status);
+        }
+
+        return $removed;
     }
 
     public static function destroy(Collection $collection): void
     {
         $id = $collection->id;
+
+        if (PostCollectionService::federates($collection)) {
+            CollectionFederationService::deleted($collection);
+        }
+
+        CollectionItem::query()->where('collection_id', $id)->get()->each(fn (CollectionItem $item) => CollectionNotificationService::forget($item));
 
         DB::transaction(function () use ($collection) {
             $collection->items()->delete();
@@ -512,6 +571,10 @@ class CollectionService
             return false;
         }
 
+        if ($collection->uri !== null && ! FederationPolicy::allows(self::accountDomain($owner))) {
+            return false;
+        }
+
         if ($viewer && self::blocks($ownerId, (int) $viewer->profile_id)) {
             return false;
         }
@@ -535,6 +598,10 @@ class CollectionService
 
         foreach ($statuses as $status) {
             if (! $status || ! isset($status['account']['id']) || empty($status['media_attachments'])) {
+                continue;
+            }
+
+            if ($viewerId === null && LocalOnlyService::status($status)) {
                 continue;
             }
 
@@ -599,7 +666,12 @@ class CollectionService
             'max_posts' => self::maxItems(),
             'thumbnail' => self::thumbnail($collection),
             'url' => $collection->url(),
+            'remote' => $collection->uri !== null,
+            'remote_url' => $collection->uri !== null ? (self::httpsUrl($collection->remote_url) ?? self::httpsUrl($collection->uri)) : null,
+            'domain' => $collection->uri !== null ? parse_url($collection->uri, PHP_URL_HOST) : null,
+            'total_items' => $collection->uri !== null ? $collection->total_items : null,
             'is_owner' => $isOwner,
+            'pinned' => $isOwner && in_array((string) $collection->id, ProfileDisplayService::forProfile((int) $collection->profile_id)['pinned_collections'], true),
             'account' => $account,
             'published_at' => self::timestamp($collection->published_at),
             'created_at' => self::timestamp($collection->created_at),
@@ -629,30 +701,71 @@ class CollectionService
 
     public static function thumbnail(Collection $collection): ?array
     {
+        return self::covers($collection, 1)[0] ?? null;
+    }
+
+    /**
+     * @return list<array{status_id: string, type: string|null, url: string|null, preview_url: string|null, blurhash: string|null, focus: array{x: float, y: float}|null, sensitive: bool}>
+     */
+    public static function covers(Collection $collection, int $count): array
+    {
         $direction = self::normalizeSort($collection->sort) === Collection::SORT_RECENT ? 'desc' : 'asc';
 
         $statuses = CollectionItem::whereCollectionId($collection->id)
             ->orderBy('order', $direction)
             ->orderBy('id', $direction)
-            ->limit(10)
+            ->limit(max(10, $count * 3))
             ->pluck('object_id')
             ->map(fn ($id) => StatusService::get($id, false));
 
-        $first = self::filterVisible($statuses, (int) $collection->profile_id)[0] ?? null;
+        return array_values(array_map(function (array $status) {
+            $media = $status['media_attachments'][0];
 
-        if (! $first) {
-            return null;
+            return [
+                'status_id' => (string) $status['id'],
+                'type' => $media['type'] ?? null,
+                'url' => $media['url'] ?? null,
+                'preview_url' => $media['preview_url'] ?? null,
+                'blurhash' => $media['blurhash'] ?? null,
+                'focus' => FocalPoint::fromPayload($media),
+                'sensitive' => ! empty($status['sensitive']),
+            ];
+        }, array_slice(self::filterVisible($statuses, (int) $collection->profile_id), 0, $count)));
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return list<array<string, mixed>>
+     */
+    public static function pinnedFor(int $profileId, array $ids, ?int $viewerId = null): array
+    {
+        if ($ids === []) {
+            return [];
         }
 
-        $media = $first['media_attachments'][0];
+        $collections = Collection::query()
+            ->where('profile_id', $profileId)
+            ->whereIn('id', $ids)
+            ->where('visibility', 'public')
+            ->whereNotNull('published_at')
+            ->get()
+            ->keyBy(fn (Collection $collection) => (string) $collection->id);
 
-        return [
-            'status_id' => (string) $first['id'],
-            'type' => $media['type'] ?? null,
-            'url' => $media['url'] ?? null,
-            'preview_url' => $media['preview_url'] ?? null,
-            'blurhash' => $media['blurhash'] ?? null,
-        ];
+        $res = [];
+
+        foreach ($ids as $id) {
+            $collection = $collections->get($id);
+            $item = $collection ? self::toApi($collection, $viewerId) : null;
+
+            if (! $item || ! $item['thumbnail'] || $item['post_count'] < 1) {
+                continue;
+            }
+
+            $item['previews'] = self::covers($collection, 4);
+            $res[] = $item;
+        }
+
+        return $res;
     }
 
     public static function blocks(int $profileId, int $targetId): bool
@@ -665,6 +778,11 @@ class CollectionService
     public static function blocksEither(int $a, int $b): bool
     {
         return self::blocks($a, $b) || self::blocks($b, $a);
+    }
+
+    public static function blocksDomain(int $profileId, ?string $domain): bool
+    {
+        return $domain !== null && in_array(strtolower($domain), self::domainBlocks($profileId), true);
     }
 
     protected static function domainBlocks(int $profileId): array
