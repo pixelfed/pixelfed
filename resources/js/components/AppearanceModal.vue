@@ -5,11 +5,13 @@ import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useAppearance } from '@/composables/useAppearance'
+import { useFeedSpacing } from '@/composables/useFeedSpacing'
 import { useLayout, type LayoutName } from '@/composables/useLayout'
 import { useMediaFit } from '@/composables/useMediaFit'
 import { useMotion } from '@/composables/useMotion'
 import { useNavLabels } from '@/composables/useNavItems'
 import { useStaticHeader } from '@/composables/useStaticHeader'
+import { useSuggestionsVisible } from '@/composables/useSuggestionsVisible'
 import { useTheme, type ThemePreference } from '@/composables/useTheme'
 import { transition } from '@/lib/viewTransition'
 import type { IconName } from '@/utils/ionicons'
@@ -22,8 +24,16 @@ const { fit, setFit } = useMediaFit()
 const { reduceMotion, systemReduced, setReduceMotion } = useMotion()
 const { labels, setLabels } = useNavLabels()
 const { pinned, locked: headerLocked, saved: headerSaved, visit, setStaticHeader } = useStaticHeader()
+const { compact: compactSpacing, setCompactSpacing } = useFeedSpacing()
+const { visible: suggestionsVisible, setSuggestionsVisible } = useSuggestionsVisible()
 
 const hasHeader = computed(() => layout.value !== 'rail' || isCompact.value)
+const hasSpacing = computed(() => layout.value !== 'dock' && !isCompact.value)
+const suggestionsHint = computed(() =>
+  layout.value === 'dock'
+    ? 'Accounts to follow, shown between posts. Saved on this device.'
+    : 'Accounts to follow, beside your feed. When off, your feed gets wider. Saved on this device.',
+)
 const headerHint = computed(() => {
   if (visit.value === 'on') {
     return 'On for this visit because of the link you opened. Change it to save your own choice on this device.'
@@ -149,11 +159,28 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
           @update:model-value="setLabels"
         />
         <SwitchRow
+          v-if="hasSpacing"
+          :model-value="compactSpacing"
+          label="Compact spacing"
+          hint="Less space around your feed, so posts get wider. Saved on this device."
+          @update:model-value="setCompactSpacing"
+        />
+        <SwitchRow
           v-if="hasHeader && !headerLocked"
           :model-value="pinned"
           label="Static header"
           :hint="headerHint"
           @update:model-value="setStaticHeader"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <h3 class="text-small font-semibold text-mute">Home</h3>
+        <SwitchRow
+          :model-value="suggestionsVisible"
+          label="Suggested accounts"
+          :hint="suggestionsHint"
+          @update:model-value="setSuggestionsVisible"
         />
       </div>
 

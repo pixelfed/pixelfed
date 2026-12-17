@@ -124,6 +124,8 @@ const actionable = computed(() => {
   return !!app && app.email_verified && ['waiting', 'replied', 'asked'].includes(app.state)
 })
 
+const approvable = computed(() => actionable.value && !!current.value?.username)
+
 const pending = computed(() => approve.isPending.value || reject.isPending.value || ask.isPending.value)
 
 const tabs = computed(() => {
@@ -241,8 +243,12 @@ function tone(name: string): string {
   return TONES[hash % TONES.length]
 }
 
-function initial(name: string): string {
-  return (name.replace(/[^a-z0-9]/gi, '')[0] ?? '?').toUpperCase()
+function initial(name: string | null): string {
+  return ((name ?? '').replace(/[^a-z0-9]/gi, '')[0] ?? '?').toUpperCase()
+}
+
+function handle(name: string | null, fallback = 'this applicant'): string {
+  return name ? `@${name}` : fallback
 }
 
 function rowLine(row: Application): string {
@@ -288,7 +294,7 @@ function advance(result: ApplicationDetail, next: string | null) {
 
 function runApprove() {
   const app = current.value
-  if (!app || !actionable.value || pending.value) {
+  if (!app || !approvable.value || pending.value) {
     return
   }
   actionError.value = ''
@@ -297,7 +303,7 @@ function runApprove() {
     onSuccess: (result) => {
       tally.value.approved++
       asking.value = false
-      showNotice(`Approved @${result.username}. They got an email saying they can sign in.`)
+      showNotice(`Approved ${handle(result.username)}. They got an email saying they can sign in.`)
       advance(result, next)
     },
     onError: (error) => {
@@ -329,7 +335,7 @@ function runReject() {
         tally.value.rejected++
         rejecting.value = false
         asking.value = false
-        showNotice(`Rejected @${result.username}.`)
+        showNotice(`Rejected ${handle(result.username)}.`)
         advance(result, next)
       },
       onError: (error) => {
@@ -362,7 +368,7 @@ function runAsk() {
       onSuccess: (result) => {
         asking.value = false
         question.value = ''
-        showNotice(`Sent your question to @${result.username}. It waits under Asked until they reply.`)
+        showNotice(`Sent your question to ${handle(result.username)}. It waits under Asked until they reply.`)
         advance(result, next)
       },
       onError: (error) => {
@@ -510,8 +516,9 @@ onBeforeUnmount(() => {
             <h2
               id="onboarding-name"
               class="m-0 font-display text-[34px] leading-none font-extrabold tracking-[-0.05em] break-words sm:text-[48px]"
+              :class="current.username ? '' : 'text-mute'"
             >
-              {{ current.username }}
+              {{ current.username ?? 'No username' }}
             </h2>
             <span class="truncate text-ink-soft">{{ current.email }}</span>
           </div>
@@ -553,7 +560,7 @@ onBeforeUnmount(() => {
               {{
                 entry.from === 'staff'
                   ? `${entry.author ? `@${entry.author}` : 'Staff'} asked`
-                  : `@${current.username} replied`
+                  : `${handle(current.username, 'Applicant')} replied`
               }}
               · {{ timeAgo(entry.created_at) }}
             </span>
@@ -572,7 +579,7 @@ onBeforeUnmount(() => {
         <form v-if="asking" class="flex flex-col gap-2.5" @submit.prevent="runAsk">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label for="onboarding-question" class="text-body font-semibold">
-              Ask @{{ current.username }} a question
+              Ask {{ handle(current.username) }} a question
             </label>
             <DropdownMenu v-if="templates.data.value?.length" label="Message templates" title="Templates" :width="280">
               <template #trigger="{ toggle, expanded }">
@@ -633,7 +640,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="inline-flex h-14 items-center rounded-full bg-ink px-[30px] text-[17px] font-semibold text-bg disabled:opacity-40"
-            :disabled="pending"
+            :disabled="pending || !approvable"
             aria-keyshortcuts="A"
             @click="runApprove"
           >
@@ -658,6 +665,9 @@ onBeforeUnmount(() => {
             Reject
           </button>
         </div>
+        <p v-if="actionable && !current.username" class="-mt-3 text-small text-mute">
+          No username was saved with this application, so it cannot be approved. Reject it and ask them to apply again.
+        </p>
         <p v-if="actionError" class="-mt-3 text-small text-like" role="alert">{{ actionError }}</p>
       </article>
 
@@ -698,7 +708,9 @@ onBeforeUnmount(() => {
                 {{ initial(row.username) }}
               </span>
               <span class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate font-semibold">{{ row.username }}</span>
+                <span class="truncate font-semibold" :class="row.username ? '' : 'text-mute'">
+                  {{ row.username ?? 'No username' }}
+                </span>
                 <span class="truncate text-small text-mute">{{ rowLine(row) }}</span>
               </span>
               <span
@@ -755,7 +767,7 @@ onBeforeUnmount(() => {
 
     <ConfirmModal
       v-if="rejecting && current"
-      :title="`Reject @${current.username}`"
+      :title="`Reject ${handle(current.username)}`"
       body="Their application is closed and no account is created."
       confirm-label="Reject"
       pending-label="Rejecting"

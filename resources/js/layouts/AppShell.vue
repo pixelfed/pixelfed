@@ -20,6 +20,7 @@ import TranslateDownloadDialog from '@/components/TranslateDownloadDialog.vue'
 import { useAppearance } from '@/composables/useAppearance'
 import { useComposeModal } from '@/composables/useCompose'
 import { useFeedSettings } from '@/composables/useFeedSettings'
+import { useFeedSpacing, type FeedSpacing } from '@/composables/useFeedSpacing'
 import { useLayout } from '@/composables/useLayout'
 import { takeSwitchedNotice } from '@/composables/useLinkedAccounts'
 import { useMediaViewer } from '@/composables/useMediaViewer'
@@ -28,6 +29,7 @@ import { useReactionsModal } from '@/composables/useReactions'
 import { useSession } from '@/composables/useSession'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
+import { useSuggestionsVisible } from '@/composables/useSuggestionsVisible'
 import { useToast } from '@/composables/useToast'
 import { downloadPrompt } from '@/composables/useTranslation'
 import { useUnreadBadges } from '@/composables/useUnreadCounts'
@@ -52,6 +54,8 @@ const stories = useStoryViewerState()
 const storyComposer = useStoryComposerState()
 const toast = useToast()
 const install = usePwaInstall()
+const { visible: suggestionsVisible } = useSuggestionsVisible()
+const { compact: compactSpacing } = useFeedSpacing()
 
 onMounted(() => {
   const switched = takeSwitchedNotice()
@@ -89,6 +93,15 @@ const view = computed<RouteLocationNormalizedLoaded | null>(() => {
 })
 const wide = computed(() => !!view.value?.meta.wide)
 const full = computed(() => !!view.value?.meta.full)
+const spacing = computed<FeedSpacing>(() => {
+  if (!view.value?.matched.at(-1)?.components?.aside) {
+    return 'default'
+  }
+  if (compactSpacing.value) {
+    return 'compact'
+  }
+  return suggestionsVisible.value ? 'default' : 'open'
+})
 const showLanding = computed(() => !!view.value?.meta.guestLanding && !user.value)
 const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.value)
 </script>
@@ -100,7 +113,7 @@ const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.val
     <RouterView v-if="view" :route="view" />
   </GuestLayout>
 
-  <RailLayout v-else-if="shell === 'rail'" :wide="wide" :full="full">
+  <RailLayout v-else-if="shell === 'rail'" :wide="wide" :full="full" :spacing="spacing">
     <template #nav>
       <NavRail />
     </template>
@@ -110,7 +123,7 @@ const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.val
     </template>
   </RailLayout>
 
-  <PillLayout v-else-if="shell === 'pill'" :upright="pillUpright" :wide="wide" :full="full">
+  <PillLayout v-else-if="shell === 'pill'" :upright="pillUpright" :wide="wide" :full="full" :spacing="spacing">
     <template #header>
       <DockHeader more />
     </template>

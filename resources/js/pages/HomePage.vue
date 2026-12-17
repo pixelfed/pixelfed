@@ -25,6 +25,7 @@ import { useSiteConfig } from '@/composables/useSiteConfig'
 import { uniqueStatuses } from '@/composables/useStatus'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStatusFilters } from '@/composables/useStatusFilters'
+import { useSuggestionsVisible } from '@/composables/useSuggestionsVisible'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
 import { lastPosted } from '@/composables/useOwnPosts'
 import { useTimeline } from '@/composables/useTimeline'
@@ -51,6 +52,7 @@ const railPosts = computed(() => postStyle.value === 'rail')
 const { feed, tag, setFeed, setTag } = useFeed()
 const { settings } = useFeedSettings()
 const { fit } = useMediaFit()
+const { visible: suggestionsVisible } = useSuggestionsVisible()
 
 const requested = typeof route.query.feed === 'string' ? FEED_QUERY[route.query.feed] : undefined
 if (requested) {
@@ -176,7 +178,12 @@ watch(lastPosted, (posted) => {
               <PostCardDock v-else :status="status" :siblings="posts" :compact="compact" :filter-blur="blur" />
             </template>
           </FilteredPost>
-          <Suggestions v-if="index === 1 && !onTags" variant="card" :limit="3" :class="railPosts ? 'my-6' : ''" />
+          <Suggestions
+            v-if="index === 1 && !onTags && suggestionsVisible"
+            variant="card"
+            :limit="3"
+            :class="railPosts ? 'my-6' : ''"
+          />
         </template>
       </div>
     </div>

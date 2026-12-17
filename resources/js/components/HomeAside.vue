@@ -5,10 +5,12 @@ import MoreMenu from '@/components/MoreMenu.vue'
 import Suggestions from '@/components/Suggestions.vue'
 import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
 import { useSession } from '@/composables/useSession'
+import { useSuggestionsVisible } from '@/composables/useSuggestionsVisible'
 import { appConfig } from '@/lib/config'
 
 const { user } = useSession()
 const { othersUnread } = useLinkedAccounts()
+const { visible } = useSuggestionsVisible()
 const menuOpen = ref(false)
 </script>
 
@@ -39,9 +41,13 @@ const menuOpen = ref(false)
       </div>
     </AccountRow>
 
-    <Suggestions variant="list" :limit="4" />
+    <Suggestions v-if="visible" variant="list" :limit="4" />
 
-    <nav aria-label="Footer" class="mt-2 flex flex-wrap gap-x-3.5 gap-y-1.5 text-caption text-mute">
+    <nav
+      aria-label="Footer"
+      class="flex flex-wrap gap-x-3.5 gap-y-1.5 text-caption text-mute"
+      :class="visible || !user ? 'mt-2' : '-mt-1 pl-14'"
+    >
       <RouterLink :to="{ name: 'about' }">About</RouterLink>
       <RouterLink :to="{ name: 'communityGuidelines' }">Community Guidelines</RouterLink>
       <a href="/site/help">Help</a>

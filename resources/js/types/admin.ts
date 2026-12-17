@@ -850,7 +850,7 @@ export type ApplicationState = 'waiting' | 'replied' | 'asked' | 'approved' | 'r
 
 export interface Application {
   id: string
-  username: string
+  username: string | null
   email: string | null
   answer: string | null
   created_at: string | null
