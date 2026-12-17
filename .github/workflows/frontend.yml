@@ -1,4 +1,4 @@
-name: Frontend
+name: Frontend - npm ci, oxlint, oxfmt, typecheck, build
 permissions:
   contents: read
 on:
