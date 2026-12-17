@@ -14,7 +14,9 @@ import { formatCount } from '@/utils/format'
 
 const props = defineProps<{ landing: Landing }>()
 
-const { domain, canRegister, rules, stats, popular, creators, on, text } = useLandingContent(() => props.landing)
+const { domain, canRegister, rules, stats, popular, creators, banner, dropBanner, on, text } = useLandingContent(
+  () => props.landing,
+)
 
 const runBy = computed(() => props.landing.run_by)
 const chips = computed(() => {
@@ -49,7 +51,7 @@ const showAside = computed(() => showCreators.value || showGuidelines.value)
             data-landing-banner
             class="aspect-[2/1] w-full overflow-hidden rounded-[24px] bg-tile sm:aspect-auto sm:h-[300px] sm:rounded-[32px]"
           >
-            <img v-if="landing.banner" :src="landing.banner" alt="" class="size-full object-cover" />
+            <img v-if="banner" :src="banner" alt="" class="size-full object-cover" @error="dropBanner" />
             <div v-else aria-hidden="true" class="size-full" :style="{ background: LANDING_GRADIENT }" />
           </div>
           <span

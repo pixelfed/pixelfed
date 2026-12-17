@@ -1,4 +1,4 @@
-import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import type { Landing } from '@/api/instance'
 import { useInstance } from '@/composables/useInstance'
 import { appConfig } from '@/lib/config'
@@ -121,7 +121,31 @@ export function useLandingContent(source: MaybeRefOrGetter<Landing>) {
     return copyText(landing.value.layout, landing.value.copy, key, domain.value, description.value)
   }
 
-  return { landing, domain, canRegister, rules, stats, description, popular, featured, creators, on, text }
+  const bannerFailed = ref<string | null>(null)
+  const banner = computed(() => {
+    const url = landing.value.banner
+    return url && url !== bannerFailed.value ? url : null
+  })
+
+  function dropBanner() {
+    bannerFailed.value = landing.value.banner
+  }
+
+  return {
+    landing,
+    domain,
+    canRegister,
+    rules,
+    stats,
+    description,
+    popular,
+    featured,
+    creators,
+    banner,
+    dropBanner,
+    on,
+    text,
+  }
 }
 
 export type LandingContent = ReturnType<typeof useLandingContent>

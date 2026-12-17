@@ -26,11 +26,9 @@ const ROWS = 4
 const SHAPES = ['aspect-[4/5]', 'aspect-square', 'aspect-[3/4]', 'aspect-[5/4]']
 const OFFSETS = ['-mt-[60px]', '-mt-[10px]', '-mt-[90px]', '-mt-[30px]', '-mt-[70px]']
 
-const { domain, canRegister, rules, stats, description, popular, creators, on, text } = useLandingContent(
-  () => props.landing,
-)
+const { domain, canRegister, rules, stats, description, popular, creators, banner, dropBanner, on, text } =
+  useLandingContent(() => props.landing)
 
-const banner = computed(() => props.landing.banner)
 const showCreators = computed(() => on('creators') && creators.value.length > 0)
 const showAbout = computed(() => on('about'))
 const showGuidelines = computed(() => on('guidelines') && rules.value.length > 0)
@@ -99,6 +97,7 @@ const backdrop = computed(() => {
           :src="banner ?? ''"
           alt=""
           class="absolute inset-0 -z-10 size-full object-cover"
+          @error="dropBanner"
         />
         <div
           v-else-if="backdrop === 'gradient'"
