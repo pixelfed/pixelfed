@@ -3,33 +3,33 @@
 return [
 
     'verifyYourEmailAddress' => ' - Verifikasikan Alamat Email Anda',
-    'loginTitle' => 'Masuk ke Akun',
+    'loginTitle' => '',
     'failed' => 'Kredensial ini tidak cocok dengan data kami.',
     'throttle' => 'Terlalu banyak percobaan login. Coba lagi setelah :seconds detik.',
     'password' => 'Kata Sandi',
-    'remember' => 'Ingat Saya',
-    'forgot' => 'Lupa Kata Sandi',
-    'login' => 'Masuk',
+    'remember' => '',
+    'forgot' => '',
+    'login' => '',
 
-    'register' => 'Daftar',
-    'reset' => 'Atur Ulang Kata Sandi',
+    'register' => '',
+    'reset' => '',
 
     'name' => 'Nama',
     'username' => 'Nama Pengguna',
-    'confirm-password' => 'Konfirmasi Kata Sandi',
+    'confirm-password' => '',
 
     'age' => ''.(int) config('pixelfed.min_registration_age', 16).'',
-    'terms' => 'Dengan mendaftar, anda menyetujui <a href="'.route('site.terms').'" class="font-weight-bold text-dark">Ketentuan Pengguna</a> dan <a href="'.route('site.privacy').'" class="font-weight-bold text-dark">Kebijakan Privasi</a>.',
+    'terms' => 'Dengan mendaftar, anda menyetujui <a href="'.route('site.terms').''.route('site.privacy').'',
 
-    'emailAddress' => 'Alamat E-mail',
-    'email' => 'E-mail',
-    'forgotEmail' => 'Lupa E-mail',
+    'emailAddress' => '',
+    'email' => '',
+    'forgotEmail' => '',
 
-    'registerTitle' => 'Mendaftar akun baru',
+    'registerTitle' => '',
 
-    'sendReset' => 'Kirim Tautan Reset Password',
-    'backLogin' => 'Kembali ke Login',
+    'sendReset' => '',
+    'backLogin' => '',
 
-    'signInMastodon' => 'Lanjutkan dengan Mastodon',
+    'signInMastodon' => '',
 
 ];
