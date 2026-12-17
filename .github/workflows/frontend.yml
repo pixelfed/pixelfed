@@ -1,4 +1,4 @@
-name: Frontend
+name: Frontend - npm ci, oxlint, oxfmt, typecheck, test, build
 permissions:
   contents: read
 on:
@@ -53,5 +53,7 @@ jobs:
         run: npm run format:check
       - name: Type check
         run: npm run typecheck
+      - name: Test
+        run: npm test
       - name: Build
         run: npm run build

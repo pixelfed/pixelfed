@@ -65,6 +65,7 @@ Running without Docker works too. See the [documentation](https://docs.pixelfed.
 
 - **PHP 8.5** recommended. PHP 8.4 is supported until 31 Dec 2026. PHP 8.6 is not tested yet.
 - **MySQL 8+** or **MariaDB 11+**. PostgreSQL 14+ works on a best effort basis. Please report any database regressions.
+- **NodeJS 24+** is required.
 - **FFmpeg 9.0+** is required.
 
 ## Documentation

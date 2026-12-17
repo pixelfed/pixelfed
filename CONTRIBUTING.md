@@ -16,10 +16,11 @@ If you want to contribute to this repository, please file your pull request agai
 Pixelfed Beta currently uses the `dev` branch for deployable code. When v1.0 is released, the stable branch will be changed to `master`, with `dev` branch being used for development and testing.
 
 ## Web UI
-The web UI lives in ```resources/js``` and ```resources/css``` and is built with Vite. You need Node.js 22 (see ```.node-version```).
+The web UI lives in ```resources/js``` and ```resources/css``` and is built with Vite. You need Node.js 24 or newer (see ```.node-version```).
 
 - ```npm ci``` installs the exact versions from ```package-lock.json```
 - ```npm run dev``` starts the Vite dev server with hot reload
+- ```npm test``` runs the Vitest unit tests (files named ```*.test.ts``` under ```resources/js/__tests__```)
 - ```npm run build``` type checks and builds into ```public/build```
 
 Build output in ```public/build``` is not committed, so do not add it to your pull request. Commit ```package-lock.json``` whenever you change ```package.json```.
