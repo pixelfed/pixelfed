@@ -74,6 +74,10 @@ class OnboardingController extends AdminApiController
         $actor = $this->staff($request, 'onboarding', true);
         $record = $this->openRecord($id);
 
+        if (blank($record->username) || blank($record->password)) {
+            return $this->json(['message' => 'This application has no username or password saved, so it cannot be approved. Reject it and ask them to apply again.'], 422);
+        }
+
         $taken = User::withTrashed()->where('username', $record->username)->exists()
             || Profile::withTrashed()->whereNull('domain')->where('username', $record->username)->exists();
         $emailUsed = User::withTrashed()->where('email', $record->email)->exists();
