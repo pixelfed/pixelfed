@@ -3,16 +3,16 @@
 return [
 
     'verifyYourEmailAddress' => ' - Verificatz vòstra adreça electronica',
-    'loginTitle' => 'Identificant de connexion',
+    'loginTitle' => '',
     'failed' => 'Aqueles identificants correspondon pas a nòstres enregistraments.',
     'throttle' => 'Tròp d’ensages de connexion. Tornatz ensajar dins :seconds segondas.',
     'password' => 'Senhal',
-    'remember' => 'Se remembrar de ieu',
-    'forgot' => 'Senhal oblidat',
-    'login' => 'Se connectar',
+    'remember' => '',
+    'forgot' => '',
+    'login' => '',
 
-    'register' => 'Se marcar',
-    'reset' => 'Reinicializacion del senhal',
+    'register' => '',
+    'reset' => '',
 
     'name' => 'Nom',
     'username' => 'Nom d’utilizaire',
@@ -21,11 +21,11 @@ return [
     'age' => ''.(int) config('pixelfed.min_registration_age', 16).'',
     'terms' => ''.route('site.terms').''.route('site.privacy').'',
 
-    'emailAddress' => 'Adreça electronica',
-    'email' => 'E-mail',
-    'forgotEmail' => 'E-mail oblidat',
+    'emailAddress' => '',
+    'email' => '',
+    'forgotEmail' => '',
 
-    'registerTitle' => 'Se marcar amb un compte nòu',
+    'registerTitle' => '',
 
     'sendReset' => '',
     'backLogin' => '',
