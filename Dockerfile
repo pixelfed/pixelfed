@@ -166,7 +166,7 @@ RUN echo "/usr/local/vips/lib" > /etc/ld.so.conf.d/vips.conf && ldconfig \
     && /usr/local/vips/bin/vips list | grep -i heif \
     && /usr/local/vips/bin/vips list | grep -i jxl
 
-FROM --platform=$BUILDPLATFORM node:24-slim AS assets
+FROM --platform=$BUILDPLATFORM node:26-slim AS assets
 
 WORKDIR /app
 
