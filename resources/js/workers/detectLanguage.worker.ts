@@ -1,4 +1,5 @@
 import { eld } from 'eld/large'
+declare const self: DedicatedWorkerGlobalScope
 
 interface DetectRequest {
   id: number
@@ -16,5 +17,5 @@ self.addEventListener('message', (event: MessageEvent<DetectRequest>) => {
   } catch {
     language = ''
   }
-  ;(self as unknown as Worker).postMessage({ id, language, reliable })
+  self.postMessage({ id, language, reliable })
 })
