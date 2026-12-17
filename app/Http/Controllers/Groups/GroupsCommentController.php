@@ -81,7 +81,7 @@ class GroupsCommentController extends Controller
         $this->validate($request, [
             'gid' => 'required|exists:groups,id',
             'sid' => 'required|exists:group_posts,id',
-            'cid' => 'sometimes',
+            'cid' => 'sometimes|nullable|integer|min:1',
             'content' => 'required|string|min:1|max:1500',
         ]);
 
