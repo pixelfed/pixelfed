@@ -3,33 +3,33 @@
 return [
 
     'verifyYourEmailAddress' => ' - Ověřte svoji emailovou adresu',
-    'loginTitle' => 'Přihlášení k účtu',
+    'loginTitle' => '',
     'failed' => 'Tyto přihlašovací údaje se neshodují s našemi záznamy.',
     'throttle' => 'Příliš mnoho pokusů o přihlášení. Prosím zkuste to znovu za :seconds sekund.',
     'password' => 'Heslo',
-    'remember' => 'Pamatuj si mě',
-    'forgot' => 'Zapomenuté heslo',
-    'login' => 'Přihlášení',
+    'remember' => '',
+    'forgot' => '',
+    'login' => '',
 
-    'register' => 'Registrovat',
-    'reset' => 'Obnovení hesla',
+    'register' => '',
+    'reset' => '',
 
     'name' => 'Jméno',
     'username' => 'Uživatelské jméno',
-    'confirm-password' => 'Potvrdit heslo',
+    'confirm-password' => '',
 
     'age' => ''.(int) config('pixelfed.min_registration_age', 16).'',
-    'terms' => 'Registrací souhlasíte s našimi <a href="'.route('site.terms').'" class="font-weight-bold text-dark">Podmínkami použití</a> a <a href="'.route('site.privacy').'" class="font-weight-bold text-dark">Zásady ochrany osobních údajů</a>',
+    'terms' => 'Registrací souhlasíte s našimi <a href="'.route('site.terms').''.route('site.privacy').'',
 
-    'emailAddress' => 'E-mailová adresa',
-    'email' => 'E-mail',
-    'forgotEmail' => 'Zapomenutý e-mail',
+    'emailAddress' => '',
+    'email' => '',
+    'forgotEmail' => '',
 
-    'registerTitle' => 'Registrovat nový účet',
+    'registerTitle' => '',
 
-    'sendReset' => 'Poslat odkaz na obnovení hesla',
-    'backLogin' => 'Zpět k přihlášení',
+    'sendReset' => '',
+    'backLogin' => '',
 
-    'signInMastodon' => 'Přihlásit se přes Mastodon',
+    'signInMastodon' => '',
 
 ];
