@@ -21,9 +21,8 @@ interface Tab {
 
 const props = defineProps<{ landing: Landing }>()
 
-const { domain, canRegister, rules, stats, popular, featured, creators, on, text } = useLandingContent(
-  () => props.landing,
-)
+const { domain, canRegister, rules, stats, popular, featured, creators, banner, dropBanner, on, text } =
+  useLandingContent(() => props.landing)
 
 const selected = ref<TabKey>(props.landing.options.open_on ?? 'popular')
 
@@ -181,7 +180,7 @@ async function onTabKey(event: KeyboardEvent) {
           :class="active ? 'max-lg:hidden' : ''"
         >
           <div class="h-[140px]">
-            <img v-if="landing.banner" :src="landing.banner" alt="" class="size-full object-cover" />
+            <img v-if="banner" :src="banner" alt="" class="size-full object-cover" @error="dropBanner" />
             <div v-else aria-hidden="true" class="size-full" :style="{ background: LANDING_GRADIENT }" />
           </div>
           <div class="flex flex-col gap-3 p-6">

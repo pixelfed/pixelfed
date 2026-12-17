@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AccountService;
 use App\Services\Admin\AdminOverviewService;
 use App\Services\ConfigCacheService;
+use App\Services\LandingContentService;
 use App\Services\StatusService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -133,13 +134,11 @@ class DirectoryController extends AdminApiController
     {
         $actor = $this->staff($request, 'directory', true);
 
+        collect(Storage::files('public/headers'))
+            ->reject(fn ($name) => in_array($name, self::PROTECTED_HEADERS, true))
+            ->each(fn ($name) => Storage::delete($name));
+
         $listing = $this->stored();
-        $path = $listing['banner_image'] ?? null;
-
-        if (is_string($path) && $path !== '' && ! in_array($path, self::PROTECTED_HEADERS, true) && Storage::exists($path)) {
-            Storage::delete($path);
-        }
-
         $listing['banner_image'] = 'public/headers/default.jpg';
         $this->store($listing);
 
@@ -328,7 +327,8 @@ class DirectoryController extends AdminApiController
                 'show_registration' => (bool) ($listing['show_registration'] ?? true),
                 'posts' => array_values(array_map('strval', (array) ($listing['favourite_posts'] ?? []))),
             ],
-            'banner' => is_string($banner) && $banner !== '' && $banner !== 'public/headers/default.jpg' ? url(Storage::url($banner)) : null,
+            'banner' => LandingContentService::banner()
+                ?? (is_string($banner) && $banner !== '' && $banner !== 'public/headers/default.jpg' ? url(Storage::url($banner)) : null),
             'posts' => $this->previews(array_map('strval', (array) ($listing['favourite_posts'] ?? []))),
             'testimonials' => $this->testimonials(),
             'options' => [
