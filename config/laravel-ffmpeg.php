@@ -10,7 +10,7 @@ return [
         'binaries' => env('FFPROBE_BINARIES', 'ffprobe'),
     ],
 
-    // ffmpeg and ffprobe must report the same release, 9.0 or later
+    // ffmpeg and ffprobe must report the same release
     'verify_version' => env('FFMPEG_VERIFY_VERSION', true),
 
     'restrict_options' => true,
