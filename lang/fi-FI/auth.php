@@ -3,33 +3,33 @@
 return [
 
     'verifyYourEmailAddress' => ' - Vahvista Sähköpostiosoitteesi',
-    'loginTitle' => 'Kirjautuminen',
+    'loginTitle' => '',
     'failed' => 'Nämä kirjautumistiedot eivät vastaa tallennettuja',
     'throttle' => 'Liian monta kirjautumisyritystä. Yrityä uudelleen :seconds sekuntin kuluttua.',
     'password' => 'Salasana',
-    'remember' => 'Muista minut',
-    'forgot' => 'Unohtunut salasana',
-    'login' => 'Kirjaudu',
+    'remember' => '',
+    'forgot' => '',
+    'login' => '',
 
-    'register' => 'Luo tili',
-    'reset' => 'Salasanan nollaus',
+    'register' => '',
+    'reset' => '',
 
     'name' => 'Nimi',
     'username' => 'Käyttäjätunnus',
-    'confirm-password' => 'Vahvista salasana',
+    'confirm-password' => '',
 
     'age' => 'Olen vähintään '.(int) config('pixelfed.min_registration_age', 16).' vuotta vanha',
-    'terms' => 'Rekisteröitymällä hyväksyt meidän <a href="'.route('site.terms').'" class="font-weight-bold text-dark">Käyttöehdot</a> ja <a href="'.route('site.privacy').'" class="font-weight-bold text-dark">Tietosuojakäytännön</a>.',
+    'terms' => 'Rekisteröitymällä hyväksyt meidän <a href="'.route('site.terms').''.route('site.privacy').'',
 
-    'emailAddress' => 'Sähköpostiosoite',
-    'email' => 'Sähköposti',
-    'forgotEmail' => 'Unohtunut sähköposti',
+    'emailAddress' => '',
+    'email' => '',
+    'forgotEmail' => '',
 
-    'registerTitle' => 'Rekisteröi uusi tili',
+    'registerTitle' => '',
 
-    'sendReset' => 'Lähetä salasanan palautuslinkki',
-    'backLogin' => 'Takaisin kirjautumiseen',
+    'sendReset' => '',
+    'backLogin' => '',
 
-    'signInMastodon' => 'Kirjaudu sisään Mastodonilla',
+    'signInMastodon' => '',
 
 ];
