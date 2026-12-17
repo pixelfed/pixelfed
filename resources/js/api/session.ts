@@ -4,7 +4,7 @@ import { getJson, http } from '@/lib/http'
 import type { Account } from '@/types/pixelfed'
 import { keys } from './keys'
 
-export async function fetchSession(): Promise<Account | null> {
+async function fetchSession(): Promise<Account | null> {
   if (appConfig.guest) {
     return null
   }

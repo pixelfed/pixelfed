@@ -1,12 +1,12 @@
 import { computed, ref } from 'vue'
 import type { IconName } from '@/utils/ionicons'
 
-export interface ToastAction {
+interface ToastAction {
   label: string
   run: () => void
 }
 
-export interface Toast {
+interface Toast {
   id: number
   message: string
   icon?: IconName

@@ -91,7 +91,7 @@ import { SIMILAR_MIN_WORDS, searchWords, type GroupSearchParams } from '@/utils/
 type Pages<T> = InfiniteData<CursorPage<T>, string | null>
 
 const POST_LISTS = ['posts', 'media', 'topic', 'search']
-export const FEED_COMMENT_STEP = 5
+const FEED_COMMENT_STEP = 5
 
 function nextCursor<T>(page: CursorPage<T>): string | null {
   return page.meta.next_cursor
@@ -124,7 +124,7 @@ function mapPages<T extends { id: string }>(data: Pages<T> | undefined, update: 
   }
 }
 
-export function patchGroupPost(
+function patchGroupPost(
   queryClient: QueryClient,
   groupId: string,
   postId: string,

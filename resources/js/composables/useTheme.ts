@@ -1,7 +1,7 @@
 import { computed, readonly, ref, watchEffect } from 'vue'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
-export type ThemeScheme = 'light' | 'dark'
+type ThemeScheme = 'light' | 'dark'
 
 const STORAGE_KEY = 'pf:theme'
 const THEME_COLORS: Record<ThemeScheme, string> = { light: '#ffffff', dark: '#0b0b0c' }

@@ -44,7 +44,7 @@ function fixEncoding(text: string): string {
   return new TextDecoder().decode(bytes)
 }
 
-export function safeImportFilename(path: string): string {
+function safeImportFilename(path: string): string {
   const base = path.split('/').pop() ?? path
   const dot = base.lastIndexOf('.')
   const name = dot > 0 ? base.slice(0, dot) : base

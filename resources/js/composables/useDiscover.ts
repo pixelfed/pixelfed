@@ -80,7 +80,7 @@ export function useDiscoverSettingsUpdate() {
   })
 }
 
-export interface DiscoverDismissal {
+interface DiscoverDismissal {
   kind: DiscoverHideKind
   feed: string
   accountId: string

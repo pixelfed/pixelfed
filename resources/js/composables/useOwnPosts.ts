@@ -63,7 +63,7 @@ function swapPost(data: Pages | undefined, status: Status): Pages | undefined {
   }
 }
 
-export function ownFeeds(status: Status): OwnFeed[] {
+function ownFeeds(status: Status): OwnFeed[] {
   const feedable = FEED_TYPES.includes(status.pf_type ?? '') || !!status.quoted_status_id
   if (status.in_reply_to_id || status.reblog || !feedable) {
     return []

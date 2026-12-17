@@ -26,7 +26,7 @@ function param(route: RouteLocationNormalizedLoaded, key: string): string {
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '')
 }
 
-export function isTabRoute(route: RouteLocationNormalizedLoaded, username: string | null): boolean {
+function isTabRoute(route: RouteLocationNormalizedLoaded, username: string | null): boolean {
   if (typeof route.name === 'string' && TAB_NAMES.has(route.name)) {
     return true
   }
@@ -36,7 +36,7 @@ export function isTabRoute(route: RouteLocationNormalizedLoaded, username: strin
   return route.name === 'profile' && !!username && param(route, 'username').toLowerCase() === username.toLowerCase()
 }
 
-export function backFallback(route: RouteLocationNormalizedLoaded, router: Router): string {
+function backFallback(route: RouteLocationNormalizedLoaded, router: Router): string {
   const name = typeof route.name === 'string' ? route.name : ''
   if (name === 'post' && param(route, 'username')) {
     return `/@${param(route, 'username')}`

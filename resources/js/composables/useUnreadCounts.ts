@@ -29,7 +29,7 @@ export function useUnreadCounts(enabled: MaybeRefOrGetter<boolean> = true, poll 
   })
 }
 
-export function shareCounts(queryClient: QueryClient, counts: UnreadCounts) {
+function shareCounts(queryClient: QueryClient, counts: UnreadCounts) {
   queryClient.setQueryData(keys.counts(), counts)
   sharedChannel()?.postMessage(counts)
 }

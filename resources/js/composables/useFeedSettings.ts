@@ -28,7 +28,7 @@ const CORNER_CLASSES: Record<CornerSurface, Record<FeedCorners, string>> = {
   masonry: { none: 'rounded-none', light: 'rounded-sm', rounded: 'rounded-xl' },
 }
 
-export const FEED_DEFAULTS: FeedSettings = {
+const FEED_DEFAULTS: FeedSettings = {
   density: 'cards',
   corners: 'light',
   stories: true,

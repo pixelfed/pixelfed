@@ -20,7 +20,7 @@ export interface ImportCounts {
   finished_count: number
 }
 
-export interface InstagramMedia {
+interface InstagramMedia {
   uri: string
   title?: string
   creation_timestamp?: number

@@ -39,7 +39,7 @@ export interface LandingPerson {
   more: LandingPhoto[]
 }
 
-export function landingPhoto(status: Status): LandingPhoto | null {
+function landingPhoto(status: Status): LandingPhoto | null {
   const media = status.media_attachments?.find((item) => item.type === 'image')
   if (!media) {
     return null

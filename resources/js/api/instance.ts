@@ -2,7 +2,7 @@ import { getJson, postJson } from '@/lib/http'
 import type { LandingLayoutKey } from '@/lib/landingLayouts'
 import type { Account, Announcement, Instance, Status } from '@/types/pixelfed'
 
-export interface LandingCreator {
+interface LandingCreator {
   account: Account
   cover: Status
   more?: Status[]

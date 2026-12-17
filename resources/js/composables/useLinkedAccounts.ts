@@ -6,7 +6,7 @@ import { useSession } from '@/composables/useSession'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage, getErrorStatus } from '@/lib/http'
 
-export const SWITCHED_KEY = 'pf:switched-account'
+const SWITCHED_KEY = 'pf:switched-account'
 
 const switching = ref<string | null>(null)
 

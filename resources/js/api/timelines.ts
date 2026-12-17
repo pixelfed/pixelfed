@@ -10,7 +10,7 @@ export const FEEDS: Record<FeedType, { label: string; path: string }> = {
   tags: { label: 'Hashtags', path: '/api/v1.2/timelines/tag/{tag}?_pe=1&limit=20' },
 }
 
-export function feedPath(feed: FeedType, tag: string | null = null): string {
+function feedPath(feed: FeedType, tag: string | null = null): string {
   return FEEDS[feed].path.replace('{tag}', encodeURIComponent(tag ?? ''))
 }
 

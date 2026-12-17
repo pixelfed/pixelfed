@@ -31,7 +31,7 @@ import {
 } from '@/lib/videoTools'
 import type { MediaFocus, Place, Status } from '@/types/pixelfed'
 
-export interface ComposeVideo {
+interface ComposeVideo {
   info: VideoInfo | null
   edits: VideoEdits | null
   optimized: { from: number; to: number; label: string } | null
@@ -40,7 +40,7 @@ export interface ComposeVideo {
   estimate: number
 }
 
-export interface ComposePhoto {
+interface ComposePhoto {
   originalUrl: string
   edits: PhotoEdits | null
   exif: Uint8Array | null | undefined

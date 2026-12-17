@@ -3,7 +3,7 @@ import type { MediaAttachment } from '@/types/pixelfed'
 
 export type KlipyType = 'gifs' | 'stickers' | 'memes' | 'clips'
 
-export interface KlipySource {
+interface KlipySource {
   url: string
   mime: string
   width: number

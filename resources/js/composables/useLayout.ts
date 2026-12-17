@@ -1,7 +1,7 @@
 import { computed, readonly, ref, watchEffect } from 'vue'
 
 export type LayoutName = 'rail' | 'dock' | 'pill'
-export type ContentLayout = 'rail' | 'dock'
+type ContentLayout = 'rail' | 'dock'
 
 const STORAGE_KEY = 'pf:layout'
 const DEFAULT_LAYOUT: LayoutName = 'rail'

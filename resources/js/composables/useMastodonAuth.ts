@@ -32,7 +32,7 @@ export function useMastodonRedirect() {
   })
 }
 
-export class MastodonServerError extends Error {
+class MastodonServerError extends Error {
   readonly action: 'incompatible_domain' | 'blocked_domain'
 
   constructor(action: 'incompatible_domain' | 'blocked_domain') {

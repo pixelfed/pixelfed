@@ -5,7 +5,7 @@ import { closeLanguages, localeLanguage, normalizeLanguage } from '@/lib/languag
 
 const QUIET_WAIT = 2500
 
-export function postingLanguage(source: unknown): string {
+function postingLanguage(source: unknown): string {
   return normalizeLanguage(source) ?? localeLanguage(document.documentElement.lang) ?? 'en'
 }
 

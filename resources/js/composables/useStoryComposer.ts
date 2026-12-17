@@ -59,7 +59,7 @@ export function useStoryComposerState() {
   }
 }
 
-export function storyFormData(
+function storyFormData(
   image: Blob,
   stickers: Sticker[],
   post?: StoryPostFields | null,

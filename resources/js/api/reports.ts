@@ -39,7 +39,7 @@ export function createReport(input: ReportInput): Promise<unknown> {
   return postJson('/api/v1.1/report', input)
 }
 
-export type ReportErrorCode =
+type ReportErrorCode =
   | 'ERROR_INVALID_PARAMS'
   | 'ERROR_MESSAGE_TOO_LONG'
   | 'ERROR_INVALID_OBJECT_ID'

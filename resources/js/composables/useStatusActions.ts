@@ -172,7 +172,7 @@ export function useFavourite() {
   )
 }
 
-export function useReblog() {
+function useReblog() {
   return useOptimisticAction(
     (status) => (status.reblogged ? unreblog(status.id) : reblog(status.id)),
     (status) => ({

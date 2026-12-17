@@ -7,7 +7,7 @@ import type { LinksInput, LinksSettings } from '@/types/settings'
 const POLL_MS = 2000
 const POLL_FOR_MS = 60_000
 
-export function checking(data: LinksSettings | undefined): boolean {
+function checking(data: LinksSettings | undefined): boolean {
   return !!data && (data.website.state === 'checking' || data.fields.some((field) => field.state === 'checking'))
 }
 

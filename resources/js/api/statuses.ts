@@ -3,7 +3,7 @@ import { appConfig } from '@/lib/config'
 import { deleteJson, getJson, postJson, putJson } from '@/lib/http'
 import type { Account, BackfillState, QuoteApproval, Status, StatusRevision } from '@/types/pixelfed'
 
-export interface StatusLocation {
+interface StatusLocation {
   id: string | number
   name: string
   country: string | null

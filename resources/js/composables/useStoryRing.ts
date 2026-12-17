@@ -17,7 +17,7 @@ function findNode(data: StoryCarouselResponse | undefined, profileId: string): S
   return data?.nodes?.find((node) => node.profile_id === profileId && node.stories.length > 0) ?? null
 }
 
-export function useCachedStories() {
+function useCachedStories() {
   return useQuery({
     queryKey: keys.stories(),
     queryFn: fetchStoryCarousel,
