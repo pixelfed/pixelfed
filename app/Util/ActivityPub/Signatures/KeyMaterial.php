@@ -9,6 +9,12 @@ final class KeyMaterial
 {
     public const int MAX_MULTIBASE_LENGTH = 8192;
 
+    public const string BASE58BTC = 'z';
+
+    public const string BASE64URL = 'u';
+
+    public const string BASE64URL_PAD = 'U';
+
     public static function pem(string $pem): ?array
     {
         if (! preg_match('/-----BEGIN ([A-Z0-9 ]+)-----(.+?)-----END \1-----/s', $pem, $match)) {
@@ -140,7 +146,7 @@ final class KeyMaterial
         return "-----BEGIN PUBLIC KEY-----\n".chunk_split(base64_encode($der), 64, "\n")."-----END PUBLIC KEY-----\n";
     }
 
-    public static function toMultibase(string $publicPem): ?string
+    public static function toMultibase(string $publicPem, ?string $base = null): ?string
     {
         $type = self::publicKeyType($publicPem);
         $raw = self::rawPublicKey($publicPem);
@@ -155,7 +161,18 @@ final class KeyMaterial
             return null;
         }
 
-        return 'z'.Base58::encode(self::varint($type->multicodec()).$raw);
+        $bytes = self::varint($type->multicodec()).$raw;
+
+        return match ($base ?? self::multibaseFor($type)) {
+            self::BASE64URL => self::BASE64URL.rtrim(strtr(base64_encode($bytes), '+/', '-_'), '='),
+            self::BASE58BTC => self::BASE58BTC.Base58::encode($bytes),
+            default => null,
+        };
+    }
+
+    public static function multibaseFor(KeyType $type): string
+    {
+        return $type->isMlDsa() ? self::BASE64URL : self::BASE58BTC;
     }
 
     public static function fromMultibase(mixed $multibase): ?array
@@ -164,14 +181,13 @@ final class KeyMaterial
             ! is_string($multibase)
             || strlen($multibase) < 2
             || strlen($multibase) > self::MAX_MULTIBASE_LENGTH
-            || $multibase[0] !== 'z'
         ) {
             return null;
         }
 
-        try {
-            $bytes = Base58::decode(substr($multibase, 1));
-        } catch (Throwable) {
+        $bytes = self::decodeMultibase($multibase);
+
+        if ($bytes === null) {
             return null;
         }
 
@@ -214,6 +230,21 @@ final class KeyMaterial
         return [$type, self::spkiPem($type, $raw)];
     }
 
+    public static function decodeMultibase(string $multibase): ?string
+    {
+        $payload = substr($multibase, 1);
+
+        if ($payload === '') {
+            return null;
+        }
+
+        return match ($multibase[0]) {
+            self::BASE58BTC => self::decodeBase58($payload),
+            self::BASE64URL, self::BASE64URL_PAD => self::decodeBase64Url($payload),
+            default => null,
+        };
+    }
+
     public static function varint(int $value): string
     {
         $out = '';
@@ -250,6 +281,32 @@ final class KeyMaterial
         }
 
         return null;
+    }
+
+    private static function decodeBase58(string $payload): ?string
+    {
+        try {
+            return Base58::decode($payload);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private static function decodeBase64Url(string $payload): ?string
+    {
+        if (! preg_match('/^[A-Za-z0-9_-]+={0,2}$/', $payload)) {
+            return null;
+        }
+
+        $payload = rtrim($payload, '=');
+
+        if (strlen($payload) % 4 === 1) {
+            return null;
+        }
+
+        $decoded = base64_decode(str_pad(strtr($payload, '-_', '+/'), (int) ceil(strlen($payload) / 4) * 4, '='), true);
+
+        return $decoded === false || $decoded === '' ? null : $decoded;
     }
 
     private static function spkiType(string $der): ?KeyType

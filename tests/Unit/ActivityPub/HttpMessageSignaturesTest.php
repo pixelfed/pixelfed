@@ -233,6 +233,35 @@ it('encodes and decodes FEP-521a multikeys', function () {
         ->and(KeyMaterial::fromMultibase(str_repeat('z', 9000)))->toBeNull();
 });
 
+it('accepts base58btc and base64url multikeys and keeps base58btc for classical keys', function () {
+    $decoded = KeyMaterial::fromMultibase('z6MkrJVnaZkeFzdQyMZu1cgjg7k1pZZ6pvBQ7XJPt4swbTQ2');
+    $raw = KeyMaterial::rawPublicKey($decoded[1]);
+    $bytes = KeyMaterial::varint(KeyType::Ed25519->multicodec()).$raw;
+    $unpadded = rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+    $padded = strtr(base64_encode($bytes), '+/', '-_');
+
+    expect(KeyMaterial::multibaseFor(KeyType::Ed25519))->toBe('z')
+        ->and(KeyMaterial::multibaseFor(KeyType::Rsa))->toBe('z')
+        ->and(KeyMaterial::multibaseFor(KeyType::EcP256))->toBe('z')
+        ->and(KeyMaterial::multibaseFor(KeyType::MlDsa65))->toBe('u')
+        ->and(KeyMaterial::toMultibase($decoded[1]))->toStartWith('z')
+        ->and(KeyMaterial::toMultibase($decoded[1], 'u'))->toBe('u'.$unpadded);
+
+    foreach (['u'.$unpadded, 'u'.$padded, 'U'.$padded] as $value) {
+        $fromBase64 = KeyMaterial::fromMultibase($value);
+
+        expect($fromBase64[0])->toBe(KeyType::Ed25519)
+            ->and(KeyMaterial::rawPublicKey($fromBase64[1]))->toBe($raw);
+    }
+
+    expect(KeyMaterial::fromMultibase('u'.strtr($unpadded, '-_', '+/').'+'))->toBeNull()
+        ->and(KeyMaterial::fromMultibase('u'.$unpadded.'A'))->toBeNull()
+        ->and(KeyMaterial::fromMultibase('u'.$unpadded.'==='))->toBeNull()
+        ->and(KeyMaterial::fromMultibase('u'))->toBeNull()
+        ->and(KeyMaterial::fromMultibase('m'.base64_encode($bytes)))->toBeNull()
+        ->and(KeyMaterial::toMultibase($decoded[1], 'f'))->toBeNull();
+});
+
 it('round trips base58', function () {
     expect(Base58::encode('hello world'))->toBe('StV1DL6CwTryKyV')
         ->and(Base58::decode('StV1DL6CwTryKyV'))->toBe('hello world')
@@ -271,7 +300,7 @@ it('verifies the C2SP httpsig-pq ml-dsa-44 vector', function () {
     expect(Rfc9421::verify(Rfc9421::inspect($swapped), $key, 'GET', 'https://example.com/foo?param=Value&Pet=dog', $swapped, null, $options))->toBeFalse();
 });
 
-it('signs and verifies with every ML-DSA parameter set', function (SignatureAlgorithm $algorithm, string $seed, string $publicKeyHash) {
+it('signs and verifies with every ML-DSA parameter set', function (SignatureAlgorithm $algorithm, string $seed, string $publicKeyHash, string $prefix) {
     hmsSkipWithoutMlDsa();
 
     $private = hmsMlDsaSeedKey($algorithm, $seed);
@@ -291,11 +320,16 @@ it('signs and verifies with every ML-DSA parameter set', function (SignatureAlgo
 
     $multibase = KeyMaterial::toMultibase($public);
     $decoded = KeyMaterial::fromMultibase($multibase);
+    $fromBase58 = KeyMaterial::fromMultibase(KeyMaterial::toMultibase($public, 'z'));
 
-    expect($decoded[0])->toBe($algorithm->keyType())
+    expect($multibase)->toStartWith($prefix)
+        ->and($multibase)->toBe('u'.rtrim(strtr(base64_encode(KeyMaterial::varint($algorithm->keyType()->multicodec()).KeyMaterial::rawPublicKey($public)), '+/', '-_'), '='))
+        ->and($decoded[0])->toBe($algorithm->keyType())
+        ->and($fromBase58[0])->toBe($algorithm->keyType())
+        ->and(KeyMaterial::rawPublicKey($fromBase58[1]))->toBe(KeyMaterial::rawPublicKey($public))
         ->and(Rfc9421::verify($signature, new VerificationKey($signature->keyId, $decoded[1]), 'POST', $url, $headers, $body))->toBeTrue();
 })->with([
-    'ml-dsa-44' => [SignatureAlgorithm::MlDsa44, 'c80d699b2daa47d54b8697f5a917c696400d7063b30a234d18ad672250ae42d9', '275ee838486da500342c040ef9f0cdf1e69957248e3b4d1bf05d3b1fea2a1c3c'],
-    'ml-dsa-65' => [SignatureAlgorithm::MlDsa65, '40342eccce31032955f04c14256fa8cb6b6269bdc22d6ee62fd00d9338759773', '19028b7d605351042d4d3f9dcd1c1c3a93f543d1c1ce1d817db2464a81dad116'],
-    'ml-dsa-87' => [SignatureAlgorithm::MlDsa87, '0cd2f7cc3f9772ad23031ef37aea63b3825fb46bdb5d5cc4fb620ecccc5e630b', '98a5ae2d3a88b4c07e3a6b6625789f299c31c1e4c53ca275699896258bdaa6bb'],
+    'ml-dsa-44' => [SignatureAlgorithm::MlDsa44, 'c80d699b2daa47d54b8697f5a917c696400d7063b30a234d18ad672250ae42d9', '275ee838486da500342c040ef9f0cdf1e69957248e3b4d1bf05d3b1fea2a1c3c', 'ukC'],
+    'ml-dsa-65' => [SignatureAlgorithm::MlDsa65, '40342eccce31032955f04c14256fa8cb6b6269bdc22d6ee62fd00d9338759773', '19028b7d605351042d4d3f9dcd1c1c3a93f543d1c1ce1d817db2464a81dad116', 'ukS'],
+    'ml-dsa-87' => [SignatureAlgorithm::MlDsa87, '0cd2f7cc3f9772ad23031ef37aea63b3825fb46bdb5d5cc4fb620ecccc5e630b', '98a5ae2d3a88b4c07e3a6b6625789f299c31c1e4c53ca275699896258bdaa6bb', 'uki'],
 ]);

@@ -277,7 +277,7 @@ describe('inbox verification', function () {
         expect(Queue::pushed(ActivityHandler::class))->toBeEmpty();
     });
 
-    it('verifies an ML-DSA signature with a key from the actor assertionMethod', function (SignatureAlgorithm $algorithm) {
+    it('verifies an ML-DSA signature with a key from the actor assertionMethod', function (SignatureAlgorithm $algorithm, string $base) {
         if (! $algorithm->isSupported()) {
             $this->markTestSkipped('ML-DSA needs PHP linked against OpenSSL 3.5 or newer.');
         }
@@ -295,9 +295,11 @@ describe('inbox verification', function () {
                 'id' => $alice['actor'].'#'.$algorithm->keyFragment(),
                 'type' => 'Multikey',
                 'controller' => $alice['actor'],
-                'publicKeyMultibase' => KeyMaterial::toMultibase($public),
+                'publicKeyMultibase' => KeyMaterial::toMultibase($public, $base),
             ]],
         ]);
+
+        expect(ActorKey::where('key_id', $alice['actor'].'#'.$algorithm->keyFragment())->value('public_key_multibase'))->toStartWith($base);
 
         $key = new SigningKey($alice['actor'].'#'.$algorithm->keyFragment(), $private, $algorithm);
         $body = hmsfFollowBody($alice['actor'], $local->permalink());
@@ -310,6 +312,9 @@ describe('inbox verification', function () {
         'ml-dsa-44' => SignatureAlgorithm::MlDsa44,
         'ml-dsa-65' => SignatureAlgorithm::MlDsa65,
         'ml-dsa-87' => SignatureAlgorithm::MlDsa87,
+    ])->with([
+        'base64url' => 'u',
+        'base58btc' => 'z',
     ]);
 
     it('rejects a key the actor has not published yet and refreshes the actor', function () {
@@ -423,10 +428,32 @@ describe('actor keys', function () {
                 'type' => 'Multikey',
                 'controller' => $profile->permalink(),
             ])
+            ->and($actor['assertionMethod'][0]['publicKeyMultibase'])->toStartWith('z')
             ->and(KeyMaterial::fromMultibase($actor['assertionMethod'][0]['publicKeyMultibase'])[0])->toBe(KeyType::Ed25519)
             ->and($actor['@context'])->toContain(ActorKeyService::MULTIKEY_CONTEXT)
             ->and(end($actor['@context']))->toHaveKey('assertionMethod')
             ->and($actor['publicKey']['id'])->toBe($profile->permalink('#main-key'));
+    });
+
+    it('publishes local ML-DSA keys as base64url Multikeys', function () {
+        if (! SignatureAlgorithm::MlDsa65->isSupported()) {
+            $this->markTestSkipped('ML-DSA needs PHP linked against OpenSSL 3.5 or newer.');
+        }
+
+        KeyGenerator::generateUsing(fn (SignatureAlgorithm $algorithm) => KeyGenerator::finalize($algorithm, hmsfMlDsaKey($algorithm)));
+
+        $profile = hmsfLocalProfile();
+        $key = ActorKeyService::generate($profile, SignatureAlgorithm::MlDsa65);
+        KeyGenerator::generateUsing(null);
+        $ed25519 = ActorKeyService::generate($profile, SignatureAlgorithm::Ed25519);
+        $actor = (new Manager)->setSerializer(new ArraySerializer)->createData(new Item($profile, new ProfileTransformer))->toArray();
+        $published = collect($actor['assertionMethod'])->keyBy('id');
+
+        expect($key->public_key_multibase)->toStartWith('ukS')
+            ->and($published[$key->key_id]['publicKeyMultibase'])->toBe($key->public_key_multibase)
+            ->and(KeyMaterial::fromMultibase($published[$key->key_id]['publicKeyMultibase'])[0])->toBe(KeyType::MlDsa65)
+            ->and(KeyMaterial::rawPublicKey(KeyMaterial::fromMultibase($published[$key->key_id]['publicKeyMultibase'])[1]))->toBe(KeyMaterial::rawPublicKey($key->public_key))
+            ->and($published[$ed25519->key_id]['publicKeyMultibase'])->toStartWith('z');
     });
 
     it('rotates a local key to a new key id', function () {
