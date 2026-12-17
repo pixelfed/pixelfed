@@ -2,25 +2,38 @@
 
 namespace App\Http\Controllers\Stories;
 
+use App\Exceptions\DirectMessageException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\StoryView as StoryViewResource;
 use App\Jobs\StoryPipeline\StoryDelete;
 use App\Jobs\StoryPipeline\StoryFanout;
 use App\Jobs\StoryPipeline\StoryReplyDeliver;
 use App\Jobs\StoryPipeline\StoryViewDeliver;
+use App\Models\DmMessage;
 use App\Models\Follower;
+use App\Models\Media;
 use App\Models\Status;
 use App\Models\Story;
+use App\Models\StoryShare;
 use App\Models\StoryView;
 use App\Services\AccountService;
 use App\Services\DirectMessageService;
+use App\Services\Federation\FederationPolicy;
+use App\Services\GroupStoryShareService;
+use App\Services\Klipy\KlipyMedia;
+use App\Services\LocalOnlyService;
 use App\Services\MediaPathService;
 use App\Services\StoryIndexService;
+use App\Services\StoryOverlayService;
+use App\Services\StoryPollService;
 use App\Services\StoryService;
+use App\Services\StoryShareService;
 use App\Services\StoryViewService;
+use App\Services\UserRoleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -70,9 +83,11 @@ class StoryApiV1Controller extends Controller
             });
         }
 
-        $nodes = $s->map(function ($s) use ($pid) {
+        $federates = FederationPolicy::accountGate();
+
+        $nodes = $s->map(function ($s) use ($pid, $federates) {
             $profile = AccountService::get($s->profile_id, true);
-            if (! $profile || ! isset($profile['id'])) {
+            if (! $profile || ! isset($profile['id']) || ! $federates($profile)) {
                 return false;
             }
 
@@ -192,9 +207,11 @@ class StoryApiV1Controller extends Controller
             });
         }
 
-        $nodes = $s->map(function ($s) use ($pid) {
+        $federates = FederationPolicy::accountGate();
+
+        $nodes = $s->map(function ($s) use ($pid, $federates) {
             $profile = AccountService::get($s->profile_id, true);
-            if (! $profile || ! isset($profile['id'])) {
+            if (! $profile || ! isset($profile['id']) || ! $federates($profile)) {
                 return false;
             }
 
@@ -295,16 +312,16 @@ class StoryApiV1Controller extends Controller
 
         $user = $request->user();
 
-        $count = Story::whereProfileId($user->profile_id)
-            ->whereActive(true)
-            ->where('expires_at', '>', now())
-            ->count();
-
-        if ($count >= Story::MAX_PER_DAY) {
+        if (StoryService::reachedDailyLimit((int) $user->profile_id)) {
             abort(418, 'You have reached your limit for new Stories today.');
         }
 
         $photo = $request->file('file');
+
+        if (Str::endsWith((string) $photo->getMimeType(), 'mp4') && StoryService::videoTooLong($photo)) {
+            abort(422, 'Story videos can be up to '.StoryService::maxVideoSeconds().' seconds long.');
+        }
+
         $path = $this->storeMedia($photo, $user);
 
         $story = new Story;
@@ -374,11 +391,13 @@ class StoryApiV1Controller extends Controller
 
         $index = app(StoryIndexService::class);
 
-        $profileHydrator = function (array $ids) {
+        $federates = FederationPolicy::accountGate();
+
+        $profileHydrator = function (array $ids) use ($federates) {
             $out = [];
             foreach ($ids as $id) {
                 $p = AccountService::get($id, true);
-                if ($p && isset($p['id'])) {
+                if ($p && isset($p['id']) && $federates($p)) {
                     $out[(int) $p['id']] = $p;
                 }
             }
@@ -413,33 +432,60 @@ class StoryApiV1Controller extends Controller
                     ->dimensions(Rule::dimensions()->width(1080)->height(1920)),
             ],
             'overlays' => 'nullable|array|min:0|max:4',
+            'can_reply' => 'sometimes|boolean',
+            'can_react' => 'sometimes|boolean',
             'overlays.*.absoluteScale' => 'numeric|min:0.1|max:5',
             'overlays.*.absoluteX' => 'numeric',
             'overlays.*.absoluteY' => 'numeric',
             'overlays.*.color' => 'hex_color',
-            'overlays.*.backgroundColor' => 'string|in:transparent,#FFFFFF,#000000',
+            'overlays.*.backgroundColor' => ['string', 'regex:'.StoryOverlayService::BACKGROUND_PATTERN],
             'overlays.*.content' => 'string|min:1|max:250',
             'overlays.*.fontSize' => 'numeric|min:10|max:180',
             'overlays.*.fontFamily' => 'string|in:default,serif,mono,rounded,bold',
+            'overlays.*.height' => 'nullable|numeric|min:0|max:2',
             'overlays.*.rotation' => 'numeric|min:-360|max:360',
             'overlays.*.scale' => 'numeric|min:0.1|max:5',
             'overlays.*.x' => 'numeric',
             'overlays.*.y' => 'numeric',
             'overlays.*.type' => 'string|in:text,mention,url,hashtag',
+            'overlays.*.width' => 'nullable|numeric|min:0|max:2',
+            'post_id' => 'sometimes|nullable|integer|min:1',
+            'group_post_id' => 'sometimes|nullable|integer|min:1',
+            'post_x' => 'required_with:post_id,group_post_id|numeric|min:0|max:1',
+            'post_y' => 'required_with:post_id,group_post_id|numeric|min:0|max:1',
+            'post_w' => 'required_with:post_id,group_post_id|numeric|min:0.05|max:1',
+            'post_h' => 'required_with:post_id,group_post_id|numeric|min:0.05|max:1',
+            'poll' => 'sometimes|nullable|array',
+            'poll.question' => 'required_with:poll|string|min:1|max:'.StoryPollService::MAX_QUESTION,
+            'poll.options' => 'required_with:poll|array|min:'.StoryPollService::MIN_OPTIONS.'|max:'.StoryPollService::MAX_OPTIONS,
+            'poll.options.*' => 'required|string|min:1|max:'.StoryPollService::MAX_OPTION.'|distinct:ignore_case',
+            'poll.x' => 'required_with:poll|numeric|min:0|max:1',
+            'poll.y' => 'required_with:poll|numeric|min:0|max:1',
+            'poll.w' => 'required_with:poll|numeric|min:0.05|max:1',
+            'poll.h' => 'required_with:poll|numeric|min:0.02|max:1',
+            'poll.rotation' => 'nullable|numeric|min:-180|max:180',
         ]);
 
         $user = $request->user();
         $pid = $user->profile_id;
 
-        $count = Story::whereProfileId($user->profile_id)
-            ->whereActive(true)
-            ->where('expires_at', '>', now())
-            ->count();
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
 
-        if ($count >= Story::MAX_PER_DAY) {
+        abort_if(! empty($validated['post_id']) && ! empty($validated['group_post_id']), 422, 'Add one post at a time.');
+
+        $shared = ! empty($validated['post_id']) ? StoryShareService::shareable($user->profile, $validated['post_id']) : null;
+        $sharedGroup = ! empty($validated['group_post_id']) ? GroupStoryShareService::shareable($user->profile, $validated['group_post_id']) : null;
+        $box = $shared || $sharedGroup ? [
+            'x' => round((float) $validated['post_x'], 4),
+            'y' => round((float) $validated['post_y'], 4),
+            'w' => round((float) $validated['post_w'], 4),
+            'h' => round((float) $validated['post_h'], 4),
+        ] : null;
+
+        if (StoryService::reachedDailyLimit((int) $user->profile_id)) {
             return response()->json([
                 'code' => 418,
-                'error' => 'You’ve reached your daily limit of '.Story::MAX_PER_DAY.' Stories.',
+                'error' => 'You’ve reached your daily limit of '.StoryService::maxPerDay().' Stories.',
             ], 418, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         }
 
@@ -453,11 +499,15 @@ class StoryApiV1Controller extends Controller
                 'absoluteScale',
                 'absoluteX',
                 'absoluteY',
+                'backgroundColor',
                 'color',
                 'content',
+                'fontFamily',
                 'fontSize',
+                'height',
                 'rotation',
                 'scale',
+                'width',
                 'x',
                 'y',
                 'type',
@@ -524,6 +574,13 @@ class StoryApiV1Controller extends Controller
                                         "overlays.{$index}.content" => 'Only HTTPS URLs are allowed.',
                                     ]);
                                 }
+
+                                $linkFollowers = StoryService::linkMinFollowers();
+                                if ((int) $user->profile->followers_count < $linkFollowers) {
+                                    throw ValidationException::withMessages([
+                                        "overlays.{$index}.content" => 'Link stickers unlock at '.number_format($linkFollowers).' followers.',
+                                    ]);
+                                }
                                 break;
 
                             default:
@@ -534,6 +591,17 @@ class StoryApiV1Controller extends Controller
                     }
 
                     $filteredOverlays[] = $filteredOverlay;
+                }
+            }
+
+            $poll = StoryPollService::fromInput($validated['poll'] ?? null);
+            if ($poll) {
+                foreach (['question' => $poll['question'], ...$poll['options']] as $key => $value) {
+                    if ($value === '' || ! preg_match('/^[a-zA-Z0-9\s\p{P}\p{S}]*$/u', $value)) {
+                        throw ValidationException::withMessages([
+                            ($key === 'question' ? 'poll.question' : "poll.options.{$key}") => 'Polls can use letters A to Z, numbers, punctuation and emoji.',
+                        ]);
+                    }
                 }
             }
 
@@ -548,10 +616,28 @@ class StoryApiV1Controller extends Controller
             $story->bearcap_token = Str::random(64);
             $story->expires_at = now()->addDay();
             $story->active = true;
-            $story->story = ['overlays' => $filteredOverlays];
-            $story->can_reply = false;
-            $story->can_react = false;
+            $story->story = $poll ? ['overlays' => $filteredOverlays, 'poll' => $poll] : ['overlays' => $filteredOverlays];
+            $story->can_reply = $request->boolean('can_reply', true);
+            $story->can_react = $request->boolean('can_react', true);
+
+            if ($shared) {
+                StoryShareService::attach($story, $shared['status'], $shared['author'], $box);
+                $story->local_only = LocalOnlyService::inherited($shared['status']);
+            }
+
+            if ($sharedGroup) {
+                GroupStoryShareService::attach($story, $sharedGroup['post'], $sharedGroup['group'], $sharedGroup['author'], $box);
+            }
+
             $story->save();
+
+            if ($shared) {
+                StoryShareService::record($story, $shared['status'], $user->profile);
+            }
+
+            if ($sharedGroup) {
+                GroupStoryShareService::record($story, $sharedGroup['post'], $user->profile);
+            }
 
             StoryService::delLatest($story->profile_id);
             StoryFanout::dispatch($story)->onQueue('story');
@@ -684,16 +770,154 @@ class StoryApiV1Controller extends Controller
             'sid' => 'required',
             'caption' => 'required|string',
         ]);
-        $pid = $request->user()->profile_id;
-        $text = strip_tags($request->input('caption'));
 
-        $story = Story::whereActive(true)->findOrFail($request->input('sid'));
-        abort_if(now()->gt($story->expires_at), 404);
+        $this->sendReply($request, $request->input('sid'), strip_tags($request->input('caption')));
+
+        return [
+            'code' => 200,
+            'msg' => 'Sent!',
+        ];
+    }
+
+    public function shareCard(Request $request, $id): JsonResponse
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+        abort_if(UserRoleService::denies($request->user(), 'can-use-stories'), 403, 'Invalid permissions for this action');
+
+        return response()->json(StoryShareService::card($request->user()->profile, $id));
+    }
+
+    public function shareGroupCard(Request $request, $id): JsonResponse
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+        abort_if(UserRoleService::denies($request->user(), 'can-use-stories'), 403, 'Invalid permissions for this action');
+
+        return response()->json(GroupStoryShareService::card($request->user()->profile, $id));
+    }
+
+    public function shareGroupImage(Request $request, $id)
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+
+        $image = GroupStoryShareService::image($request->user()->profile, $id, $request->input('part') === 'avatar' ? 'avatar' : 'photo');
+        abort_if(! $image, 404, 'This image could not be loaded.');
+
+        return response($image['bytes'], 200, [
+            'Content-Type' => $image['mime'],
+            'Cache-Control' => 'private, max-age=600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function sharedStory(Request $request, $id): JsonResponse
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+        $pid = (int) $request->user()->profile_id;
+
+        $share = StoryShare::query()->find($id);
+        $story = $share ? Story::query()->whereKey($share->story_id)->where('active', true)->first() : null;
+        abort_if(! $share || ! $story || now()->gt($story->expires_at), 404, 'This story has expired.');
+
+        $follows = Follower::whereProfileId($pid)->whereFollowingId($story->profile_id)->exists();
+        abort_unless($share->status_profile_id === $pid || $follows || (int) $story->profile_id === $pid, 403, 'This story is not available.');
+        abort_if(in_array($pid, array_map('intval', $story->profile->blockedIds()->toArray()), true), 403, 'This story is not available.');
+
+        $profile = AccountService::get((int) $story->profile_id, true);
+        abort_if(! $profile, 404, 'This story has expired.');
+
+        $data = is_array($story->story) ? $story->story : [];
+
+        return response()->json([
+            'id' => 'pfs:'.$profile['id'],
+            'username' => $profile['username'],
+            'username_acct' => $profile['acct'],
+            'profile_id' => (string) $profile['id'],
+            'avatar' => $profile['avatar'],
+            'is_author' => (int) $story->profile_id === $pid,
+            'stories' => [[
+                'id' => (string) $story->id,
+                'type' => $story->type,
+                'url' => url(Storage::url($story->path)),
+                'overlays' => is_array($data['overlays'] ?? null) ? $data['overlays'] : [],
+                'duration' => max(((int) $story->duration) * 1000, 10000),
+                'viewed' => false,
+                'can_reply' => $follows && (bool) $story->can_reply && StoryService::repliesEnabled(),
+                'post' => StoryShareService::carouselPost($data['post'] ?? null),
+                'created_at' => $story->created_at?->toIso8601String(),
+            ]],
+            'url' => ! empty($profile['local']) ? url('/stories/'.$profile['username']) : url('/i/rs/'.$profile['id']),
+            'hasViewed' => false,
+        ]);
+    }
+
+    public function shareImage(Request $request, $id)
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+
+        $image = StoryShareService::image($request->user()->profile, $id, $request->input('part') === 'avatar' ? 'avatar' : 'photo');
+        abort_if(! $image, 404, 'This image could not be loaded.');
+
+        return response($image['bytes'], 200, [
+            'Content-Type' => $image['mime'],
+            'Cache-Control' => 'private, max-age=600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function reply(Request $request, $id): JsonResponse
+    {
+        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
+        $this->validate($request, [
+            'text' => 'required_without:media_id|nullable|string|max:'.(int) config('dm.max_message_length'),
+            'media_id' => 'sometimes|nullable|integer|min:1',
+        ]);
+
+        $text = trim(strip_tags((string) $request->input('text', '')));
+        $media = $request->filled('media_id') ? $this->replyMedia($request) : null;
+        abort_if($text === '' && $media === null, 422, 'Write a reply first.');
+
+        $message = $this->sendReply($request, $id, $text, $media);
+
+        return response()->json([
+            'id' => (string) $message->id,
+            'conversation_id' => (string) $message->conversation_id,
+        ]);
+    }
+
+    /**
+     * @return Collection<int, Media>
+     */
+    protected function replyMedia(Request $request): Collection
+    {
+        try {
+            $media = app(DirectMessageService::class)->attachableMedia($request->user(), [(int) $request->input('media_id')]);
+        } catch (DirectMessageException $e) {
+            abort(422, $e->getMessage());
+        }
+
+        abort_unless($media->every(fn (Media $item) => KlipyMedia::is($item)), 422, 'Only GIFs can be sent as a story reply.');
+
+        return $media;
+    }
+
+    /**
+     * @param  Collection<int, Media>|null  $media
+     */
+    protected function sendReply(Request $request, $storyId, string $text, ?Collection $media = null): DmMessage
+    {
+        $user = $request->user();
+        $pid = $user->profile_id;
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
+
+        $story = Story::whereActive(true)->find($storyId);
+        abort_if(! $story || now()->gt($story->expires_at), 404, 'This story has expired.');
+        abort_if((int) $story->profile_id === (int) $pid, 422, 'You cannot reply to your own story.');
 
         $following = Follower::whereProfileId($pid)->whereFollowingId($story->profile_id)->exists();
-        abort_if(! $following, 403, 'Invalid permission');
-        abort_if(in_array($pid, $story->profile->blockedIds()->toArray()), 403); // Reject if the story author has blocked the commenter.
-        abort_if(! $story->can_reply, 422);
+        abort_if(! $following, 403, 'Only people who follow '.$story->profile->username.' can reply.');
+        abort_if(in_array($pid, $story->profile->blockedIds()->toArray()), 403, 'You cannot reply to this story.');
+        abort_if(! StoryService::repliesEnabled(), 422, 'Replies to stories are turned off on this server.');
+        abort_if(! $story->can_reply, 422, $story->profile->username.' turned off replies for this story.');
 
         $status = new Status;
         $status->type = 'story:reply';
@@ -710,29 +934,31 @@ class StoryApiV1Controller extends Controller
 
         // Shows up in the conversation with the story author, who is
         // notified when they are on this server
-        app(DirectMessageService::class)->storeStoryMessage(
-            $request->user()->profile,
+        $message = app(DirectMessageService::class)->storeStoryMessage(
+            $user->profile,
             $story->profile,
-            'story:comment',
+            DmMessage::TYPE_STORY_COMMENT,
             $text,
             [
                 'story_username' => $story->profile->username,
-                'story_actor_username' => $request->user()->username,
+                'story_actor_username' => $user->username,
                 'story_id' => $story->id,
+                'story_profile_id' => (string) $story->profile_id,
                 'story_media_url' => url(Storage::url($story->path)),
+                'story_type' => $story->type,
+                'story_expires_at' => $story->expires_at?->toAtomString(),
                 'caption' => $text,
             ],
-            $status->id
+            $status->id,
+            null,
+            $media
         );
 
         if (! $story->local) {
             StoryReplyDeliver::dispatch($story, $status)->onQueue('story');
         }
 
-        return [
-            'code' => 200,
-            'msg' => 'Sent!',
-        ];
+        return $message;
     }
 
     protected function storeMedia($photo, $user)

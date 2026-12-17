@@ -26,6 +26,9 @@ use App\Models\UserFilter;
 use App\Services\AccountService;
 use App\Services\ActorKeyService;
 use App\Services\DirectMessageService;
+use App\Services\ProfileFieldService;
+use App\Services\RemoteCollectionService;
+use App\Services\StarterKitService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -73,6 +76,8 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
         $profile->save();
 
         AccountService::del($pid);
+        RemoteCollectionService::purgeForProfile($pid);
+        StarterKitService::purgeProfile((int) $pid);
 
         // Delete statuses. chunkById, not chunk: RemoteStatusDelete
         // soft-deletes the rows it is handed, so OFFSET paging would skip rows
@@ -146,6 +151,8 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
 
         // Delete quote approval stamps issued to this actor
         QuoteAuthorization::whereActorId($pid)->delete();
+
+        ProfileFieldService::purge((int) $pid);
 
         // Delete notifications. chunkById, not chunk: the loop force-deletes
         // rows, so OFFSET paging would skip half of them. The profile/actor

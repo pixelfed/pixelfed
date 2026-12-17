@@ -15,6 +15,7 @@ use App\Services\FollowerService;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\MediaStorageService;
+use App\Services\PostLanguageService;
 use App\Services\UserFilterService;
 use App\Services\UserRoleService;
 use App\Services\UserStorageService;
@@ -129,6 +130,7 @@ class DirectMessageController extends Controller
         $message = $this->service->sendMessage($conversation, $profile, [
             'body' => $request->input('message'),
             'type' => $request->input('type'),
+            'language' => PostLanguageService::preferred($user),
         ]);
 
         return response()->json($this->payloads->legacyMessage(
@@ -313,7 +315,7 @@ class DirectMessageController extends Controller
         ]);
 
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-direct-message', $user->id)) {
+        if (UserRoleService::denies($user, 'can-direct-message')) {
             return [];
         }
 
@@ -379,7 +381,7 @@ class DirectMessageController extends Controller
         $user = $request->user();
         $cursor = $validated['cursor'] ?? null;
 
-        if ($user->has_roles && ! UserRoleService::can('can-direct-message', $user->id)) {
+        if (UserRoleService::denies($user, 'can-direct-message')) {
             return [];
         }
 
@@ -454,7 +456,7 @@ class DirectMessageController extends Controller
 
     protected function authorizeSend($user): void
     {
-        abort_if(! $this->service->canUseDirectMessages($user), 403, 'Invalid permissions for this action');
+        abort_if(! $this->service->canSendDirectMessages($user), 403, 'Invalid permissions for this action');
         abort_if(! $this->service->canInitiateConversation($user), 400, 'You need to wait a bit before you can DM another account');
     }
 

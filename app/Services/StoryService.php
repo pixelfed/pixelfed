@@ -2,15 +2,109 @@
 
 namespace App\Services;
 
+use App\Jobs\StoryPipeline\StoryAdminRemove;
 use App\Models\Story;
 use App\Models\StoryView;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use ProtoneMedia\LaravelFFMpeg\Support\FFMpeg;
+use Throwable;
 
 class StoryService
 {
     const STORY_KEY = 'pf:services:stories:v1:';
+
+    public const VIDEO_LIMITS = [15, 30, 60];
+
+    public const REMOVAL_KEY = 'pf:admin:stories:removing:';
+
+    public const REMOVAL_UNDO_SECONDS = 10;
+
+    public static function removeByStaff(Story $story): bool
+    {
+        $key = self::REMOVAL_KEY.$story->id;
+
+        if (Cache::has($key)) {
+            return false;
+        }
+
+        $token = Str::random(24);
+        Cache::put($key, $token, now()->addMinutes(30));
+
+        $story->active = false;
+        $story->save();
+
+        app(StoryIndexService::class)->removeStory($story->id, $story->profile_id);
+        self::delLatest($story->profile_id);
+        self::delById($story->id);
+
+        StoryAdminRemove::dispatch((int) $story->id, $token)
+            ->delay(now()->addSeconds(self::REMOVAL_UNDO_SECONDS))
+            ->onQueue('story');
+
+        return true;
+    }
+
+    public static function maxPerDay(): int
+    {
+        $value = (int) config_cache('instance.stories.max_per_day');
+
+        return $value > 0 ? min($value, 100) : Story::MAX_PER_DAY;
+    }
+
+    public static function maxVideoSeconds(): int
+    {
+        $value = (int) config_cache('instance.stories.max_video_seconds');
+
+        return $value > 0 ? min($value, 60) : 60;
+    }
+
+    public static function federationEnabled(): bool
+    {
+        return (bool) config_cache('instance.stories.federation');
+    }
+
+    public static function repliesEnabled(): bool
+    {
+        return (bool) config_cache('instance.stories.replies');
+    }
+
+    /**
+     * Followers an account needs before it can add a link sticker.
+     */
+    public static function linkMinFollowers(): int
+    {
+        return max(0, (int) config('instance.stories.link_min_followers', 1000));
+    }
+
+    public static function reachedDailyLimit(int $profileId): bool
+    {
+        return Story::whereProfileId($profileId)
+            ->whereActive(true)
+            ->where('expires_at', '>', now())
+            ->count() >= self::maxPerDay();
+    }
+
+    public static function videoSeconds(UploadedFile $file): ?float
+    {
+        try {
+            $duration = FFMpeg::open($file)->probe()->duration();
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_numeric($duration) ? (float) $duration : null;
+    }
+
+    public static function videoTooLong(UploadedFile $file): bool
+    {
+        $seconds = self::videoSeconds($file);
+
+        return $seconds !== null && $seconds > self::maxVideoSeconds() + 0.5;
+    }
 
     public static function get($id)
     {
@@ -69,7 +163,7 @@ class StoryService
                     'created_at' => $s->created_at->toAtomString(),
                     'expires_at' => $s->expires_at->toAtomString(),
                     'media' => url(Storage::url($s->path)),
-                    'can_reply' => (bool) $s->can_reply,
+                    'can_reply' => (bool) $s->can_reply && self::repliesEnabled(),
                     'can_react' => (bool) $s->can_react,
                     'poll' => null,
                 ];

@@ -6,7 +6,10 @@ use App\Models\Story;
 use App\Services\MediaPathService;
 use App\Services\SecureMediaFetchService;
 use App\Services\StoryIndexService;
+use App\Services\StoryOverlayService;
+use App\Services\StoryPollService;
 use App\Services\StoryService;
+use App\Services\StoryShareService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\Validator\StoryValidator;
 use App\Util\Lexer\Bearcap;
@@ -682,7 +685,15 @@ class StoryFetch implements ShouldQueue
             $story->can_react = $payload['can_react'] ?? false;
             $story->created_at = now()->parse($payload['published']);
             $story->expires_at = now()->parse($payload['expiresAt']);
+            $data = ['overlays' => StoryOverlayService::fromRemote($payload['overlays'] ?? null, $profile->domain)];
+            $poll = StoryPollService::fromRemote($payload['poll'] ?? null);
+            if ($poll) {
+                $data['poll'] = $poll;
+            }
+            $story->story = $data;
             $story->save();
+
+            StoryShareService::fromRemote($story, $profile, $payload);
 
             // Index the story
             $index = app(StoryIndexService::class);

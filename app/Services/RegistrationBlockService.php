@@ -89,7 +89,7 @@ class RegistrationBlockService
         $match = self::find($rules, ip: $ip);
 
         if ($match && $record) {
-            self::recordHit($match['id']);
+            self::recordHit($match['id'], $ip, true);
         }
 
         return $match;
@@ -133,7 +133,7 @@ class RegistrationBlockService
         $match = self::find($rules, $ip, $email, $username);
 
         if ($match && $record) {
-            self::recordHit($match['id']);
+            self::recordHit($match['id'], $ip);
         }
 
         return $match;
@@ -505,7 +505,7 @@ class RegistrationBlockService
         return false;
     }
 
-    protected static function recordHit(int $id): void
+    protected static function recordHit(int $id, ?string $ip = null, bool $login = false): void
     {
         try {
             DB::table('registration_blocks')
@@ -514,6 +514,24 @@ class RegistrationBlockService
                     'hits' => DB::raw('hits + 1'),
                     'last_hit_at' => now(),
                 ]);
+        } catch (Throwable) {
+        }
+
+        try {
+            $ip ??= app()->runningInConsole() ? null : request()->ip();
+            $asn = $ip ? (int) (IpDataService::signupNetwork($ip)['asn'] ?? 0) : 0;
+
+            DB::table('registration_block_daily')->upsert(
+                [[
+                    'day' => now()->toDateString(),
+                    'registration_block_id' => $id,
+                    'asn' => $asn,
+                    'is_login' => $login,
+                    'hits' => 1,
+                ]],
+                ['day', 'registration_block_id', 'asn', 'is_login'],
+                ['hits' => DB::raw('registration_block_daily.hits + 1')]
+            );
         } catch (Throwable) {
         }
     }

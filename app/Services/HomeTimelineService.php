@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\Follower;
+use App\Models\RemoteVideo;
 use App\Models\Status;
 use App\Models\UserDomainBlock;
 use App\Services\Concerns\SortedSetTimeline;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -205,8 +207,9 @@ class HomeTimelineService
      */
     protected static function warmCandidates(array $following, int $limit, bool $windowed, bool $includeShares)
     {
-        $types = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'];
+        $types = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album', RemoteVideo::STATUS_TYPE];
         $nullable = ['in_reply_to_id'];
+        $channels = RemoteVideoChannelService::channelIds($following);
 
         if ($includeShares) {
             $types[] = 'share';
@@ -216,13 +219,16 @@ class HomeTimelineService
 
         $minId = SnowflakeService::byDate(now()->subMonths(6));
 
-        $baseQuery = function () use ($following, $windowed, $minId, $types, $nullable) {
+        $baseQuery = function () use ($following, $channels, $windowed, $minId, $types, $nullable) {
             return Status::when($windowed, function ($q) use ($minId) {
                 return $q->where('id', '>', $minId);
             })
-                ->whereIn('profile_id', $following)
+                ->where(function ($query) use ($following, $channels) {
+                    $query->whereIn('profile_id', $following)
+                        ->when($channels !== [], fn ($inner) => $inner->orWhereIn('id', RemoteVideo::query()->whereIn('channel_profile_id', $channels)->select('status_id')));
+                })
                 ->whereNull($nullable)
-                ->whereIn('type', $types)
+                ->where(fn ($query) => QuotePostService::typeOrQuote($query, $types))
                 ->whereIn('visibility', ['public', 'unlisted', 'private']);
         };
 

@@ -68,7 +68,7 @@ class StatusActivityPubDeliver implements ShouldQueue
         //     return;
         // }
 
-        if ($status->local == false || $status->url || $status->uri) {
+        if ($status->local == false || $status->url || $status->uri || $status->local_only) {
             return;
         }
 

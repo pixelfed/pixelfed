@@ -2,8 +2,10 @@
 
 namespace App\Util\ActivityPub;
 
+use App\Federation\Handlers\GroupInboxHandler;
 use App\Util\ActivityPub\Inbox\HandlesAnnouncements;
 use App\Util\ActivityPub\Inbox\HandlesBlocks;
+use App\Util\ActivityPub\Inbox\HandlesCollections;
 use App\Util\ActivityPub\Inbox\HandlesCreates;
 use App\Util\ActivityPub\Inbox\HandlesDeletes;
 use App\Util\ActivityPub\Inbox\HandlesFeatureRequests;
@@ -11,7 +13,10 @@ use App\Util\ActivityPub\Inbox\HandlesFlags;
 use App\Util\ActivityPub\Inbox\HandlesFollows;
 use App\Util\ActivityPub\Inbox\HandlesLikes;
 use App\Util\ActivityPub\Inbox\HandlesMoves;
+use App\Util\ActivityPub\Inbox\HandlesQuoteAnswers;
 use App\Util\ActivityPub\Inbox\HandlesQuoteRequests;
+use App\Util\ActivityPub\Inbox\HandlesReplyApprovals;
+use App\Util\ActivityPub\Inbox\HandlesStarterKits;
 use App\Util\ActivityPub\Inbox\HandlesStories;
 use App\Util\ActivityPub\Inbox\HandlesUndos;
 use App\Util\ActivityPub\Inbox\HandlesUpdates;
@@ -30,6 +35,7 @@ class Inbox
 {
     use HandlesAnnouncements;
     use HandlesBlocks;
+    use HandlesCollections;
     use HandlesCreates;
     use HandlesDeletes;
     use HandlesFeatureRequests;
@@ -37,7 +43,10 @@ class Inbox
     use HandlesFollows;
     use HandlesLikes;
     use HandlesMoves;
+    use HandlesQuoteAnswers;
     use HandlesQuoteRequests;
+    use HandlesReplyApprovals;
+    use HandlesStarterKits;
     use HandlesStories;
     use HandlesUndos;
     use HandlesUpdates;
@@ -67,9 +76,17 @@ class Inbox
     {
         $verb = (string) $this->payload['type'];
 
+        if (GroupInboxHandler::process($this->payload)) {
+            return;
+        }
+
         switch ($verb) {
             case 'Add':
                 $this->handleAddActivity();
+                break;
+
+            case 'Remove':
+                $this->handleRemoveActivity();
                 break;
 
             case 'Block':
@@ -95,6 +112,12 @@ class Inbox
                 break;
 
             case 'Accept':
+                if ($this->handleStarterKitAnswer(true)) {
+                    break;
+                }
+                if ($this->handleQuoteAnswer(true)) {
+                    break;
+                }
                 if (AcceptValidator::validate($this->payload) == false) {
                     return;
                 }
@@ -105,6 +128,10 @@ class Inbox
                 $this->handleDeleteActivity();
                 break;
 
+            case 'ApproveReply':
+                $this->handleApproveReplyActivity();
+                break;
+
             case 'Like':
                 if (LikeValidator::validate($this->payload) == false) {
                     return;
@@ -113,6 +140,12 @@ class Inbox
                 break;
 
             case 'Reject':
+                if ($this->handleStarterKitAnswer(false)) {
+                    break;
+                }
+                if ($this->handleQuoteAnswer(false)) {
+                    break;
+                }
                 if (RejectValidator::validate($this->payload) == false) {
                     return;
                 }
@@ -133,6 +166,14 @@ class Inbox
 
             case 'Story:Reply':
                 $this->handleStoryReplyActivity();
+                break;
+
+            case 'Story:Vote':
+                $this->handleStoryVoteActivity();
+                break;
+
+            case 'Story:PollResults':
+                $this->handleStoryPollResultsActivity();
                 break;
 
             case 'Flag':

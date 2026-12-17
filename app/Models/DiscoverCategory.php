@@ -56,12 +56,12 @@ class DiscoverCategory extends Model
 
     public function url()
     {
-        return url('/discover/c/'.$this->slug);
+        return url('/discover?feed='.rawurlencode((string) $this->slug));
     }
 
     public function editUrl()
     {
-        return url('/i/admin/discover/category/edit/'.$this->id);
+        return url('/i/admin/discover#categories');
     }
 
     public function thumb()

@@ -20,7 +20,6 @@ use App\Services\UserFilterService;
 use App\Services\UserRoleService;
 use App\Util\Media\ImageDriverManager;
 use FFMpeg;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -49,13 +48,8 @@ class StoryComposeController extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
-        $count = Story::whereProfileId($user->profile_id)
-            ->whereActive(true)
-            ->where('expires_at', '>', now())
-            ->count();
-
-        if ($count >= Story::MAX_PER_DAY) {
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
+        if (StoryService::reachedDailyLimit((int) $user->profile_id)) {
             abort(418, 'You have reached your limit for new Stories today.');
         }
 
@@ -90,27 +84,27 @@ class StoryComposeController extends Controller
         if ($story->type === 'video') {
 
             if ($localFs) {
-                $media = FFMpeg::fromDisk('local')->open($path);
+                $media = FFMpeg::disk('local')->open($path);
             } else {
                 $tempName = Str::random(40).'.mp4';
                 $tempPath = sys_get_temp_dir().'/'.$tempName;
                 file_put_contents($tempPath, $disk->get($path));
-                $media = FFMpeg::fromDisk(Storage::build([
+                $media = FFMpeg::disk(Storage::build([
                     'driver' => 'local',
                     'root' => sys_get_temp_dir(),
                 ]))->open($tempName);
             }
 
             try {
-                $duration = $media->getDurationInSeconds();
+                $duration = (int) round($media->probe()->duration() ?? 0);
                 $res['media_duration'] = $duration;
 
-                if ($duration > 500) {
+                if ($duration > StoryService::maxVideoSeconds()) {
                     $disk->delete($story->path);
                     $story->delete();
 
                     return response()->json([
-                        'message' => 'Video duration cannot exceed 60 seconds',
+                        'message' => 'Story videos can be up to '.StoryService::maxVideoSeconds().' seconds long.',
                     ], 422);
                 }
             } finally {
@@ -269,7 +263,7 @@ class StoryComposeController extends Controller
 
         $id = $request->input('media_id');
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
         $story = Story::whereProfileId($user->profile_id)
             ->findOrFail($id);
 
@@ -314,15 +308,6 @@ class StoryComposeController extends Controller
         ];
     }
 
-    public function compose(Request $request): View
-    {
-        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
-        $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
-
-        return view('stories.compose');
-    }
-
     public function publishStoryPoll(Request $request): array
     {
         abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
@@ -335,15 +320,10 @@ class StoryComposeController extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
         $pid = $request->user()->profile_id;
 
-        $count = Story::whereProfileId($pid)
-            ->whereActive(true)
-            ->where('expires_at', '>', now())
-            ->count();
-
-        if ($count >= Story::MAX_PER_DAY) {
+        if (StoryService::reachedDailyLimit((int) $pid)) {
             abort(418, 'You have reached your limit for new Stories today.');
         }
 
@@ -428,7 +408,7 @@ class StoryComposeController extends Controller
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
 
         $pid = $request->user()->profile_id;
         $sid = $request->input('id');
@@ -490,7 +470,7 @@ class StoryComposeController extends Controller
         $pid = $request->user()->profile_id;
         $text = strip_tags($request->input('reaction'));
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
         $story = Story::findOrFail($request->input('sid'));
         abort_if(now()->gt($story->expires_at), 404);
         abort_if(
@@ -532,7 +512,10 @@ class StoryComposeController extends Controller
                 'story_username' => $story->profile->username,
                 'story_actor_username' => $request->user()->username,
                 'story_id' => $story->id,
+                'story_profile_id' => (string) $story->profile_id,
                 'story_media_url' => $mediaUrl,
+                'story_type' => $story->type,
+                'story_expires_at' => $story->expires_at?->toAtomString(),
                 'reaction' => $text,
             ],
             $status->id
@@ -557,7 +540,7 @@ class StoryComposeController extends Controller
         $pid = $request->user()->profile_id;
         $text = strip_tags($request->input('caption'));
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-use-stories'), 403, 'Invalid permissions for this action');
         $story = Story::findOrFail($request->input('sid'));
         abort_if(now()->gt($story->expires_at), 404);
         abort_if(
@@ -597,7 +580,10 @@ class StoryComposeController extends Controller
                 'story_username' => $story->profile->username,
                 'story_actor_username' => $request->user()->username,
                 'story_id' => $story->id,
+                'story_profile_id' => (string) $story->profile_id,
                 'story_media_url' => $mediaUrl,
+                'story_type' => $story->type,
+                'story_expires_at' => $story->expires_at?->toAtomString(),
                 'caption' => $text,
             ],
             $status->id

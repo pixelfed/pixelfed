@@ -38,6 +38,8 @@ return [
 
         'authorized_fetch' => env('AUTHORIZED_FETCH', false),
 
+        'island' => env('AP_ISLAND_MODE', false),
+
         'http_signatures' => [
             'format' => env('AP_HTTP_SIGNATURE_FORMAT', 'cavage'),
             'algorithm' => env('AP_HTTP_SIGNATURE_ALGORITHM', 'rsa-v1_5-sha256'),
@@ -77,6 +79,29 @@ return [
             'max_pages' => env('AP_BLOCK_SYNC_MAX_PAGES', 10),
             'reconcile_limit' => env('AP_BLOCK_SYNC_RECONCILE_LIMIT', 1000),
         ],
+
+        'backfill' => [
+            'enabled' => env('AP_BACKFILL_REPLIES', true),
+            'cooldown' => env('AP_BACKFILL_REPLIES_COOLDOWN', 900),
+            'initial_wait' => env('AP_BACKFILL_REPLIES_INITIAL_WAIT', 300),
+            'max_items' => env('AP_BACKFILL_REPLIES_MAX_ITEMS', 300),
+            'max_pages' => env('AP_BACKFILL_REPLIES_MAX_PAGES', 30),
+            'user_hourly' => env('AP_BACKFILL_REPLIES_USER_HOURLY', 60),
+            'user_daily' => env('AP_BACKFILL_REPLIES_USER_DAILY', 300),
+            'server_hourly' => env('AP_BACKFILL_REPLIES_SERVER_HOURLY', 600),
+            'server_daily' => env('AP_BACKFILL_REPLIES_SERVER_DAILY', 3000),
+        ],
+
+        'profile_backfill' => [
+            'enabled' => env('AP_BACKFILL_PROFILES', true),
+            'cooldown' => env('AP_BACKFILL_PROFILES_COOLDOWN', 21600),
+            'max_items' => env('AP_BACKFILL_PROFILES_MAX_ITEMS', 20),
+            'max_pages' => env('AP_BACKFILL_PROFILES_MAX_PAGES', 4),
+            'user_hourly' => env('AP_BACKFILL_PROFILES_USER_HOURLY', 5),
+            'user_daily' => env('AP_BACKFILL_PROFILES_USER_DAILY', 25),
+            'host_hourly' => env('AP_BACKFILL_PROFILES_HOST_HOURLY', 10),
+            'host_daily' => env('AP_BACKFILL_PROFILES_HOST_DAILY', 100),
+        ],
     ],
 
     'atom' => [
@@ -95,6 +120,10 @@ return [
         'enabled' => env('WEBFINGER', true),
     ],
 
+    'activity_intents' => [
+        'enabled' => env('ACTIVITY_INTENTS', true),
+    ],
+
     'network_timeline' => env('PF_NETWORK_TIMELINE', true),
     'network_timeline_days_falloff' => env('PF_NETWORK_TIMELINE_DAYS_FALLOFF', 90),
 
@@ -103,6 +132,12 @@ return [
 
         // max size in bytes, default is 2mb
         'max_size' => env('CUSTOM_EMOJI_MAX_SIZE', 2000000),
+
+        'limit' => (int) env('CUSTOM_EMOJI_LIMIT', 256000),
+        'shrink' => (bool) env('CUSTOM_EMOJI_SHRINK', true),
+        'shrink_remote' => (bool) env('CUSTOM_EMOJI_SHRINK_REMOTE', true),
+        'shrink_size' => (int) env('CUSTOM_EMOJI_SHRINK_SIZE', 128),
+        'webp_local' => (bool) env('CUSTOM_EMOJI_WEBP_LOCAL', false),
     ],
 
     'migration' => env('PF_ACCT_MIGRATION_ENABLED', true),

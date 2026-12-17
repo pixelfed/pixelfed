@@ -1,47 +1,50 @@
-@extends('site.help.partial.template', ['breadcrumb'=>'Parental Controls'])
+@extends('layouts.docs')
 
-@section('section')
-  <div class="title">
-    <h3 class="font-weight-bold">Parental Controls</h3>
-  </div>
-  <hr>
+@php
+    $enabled = (bool) config('instance.parental_controls.enabled');
+    $max = (int) config('instance.parental_controls.limits.max_children');
+@endphp
 
-  <p>In the digital age, ensuring your children's online safety is paramount. Designed with both fun and safety in mind, this feature allows parents to create child accounts, tailor-made for a worry-free social media experience.</p>
+@section('title', __('Parental controls'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Create an account for your child that you manage, and choose what they can do.')
+@section('description', 'How to create and manage a child account with parental controls.')
 
-  <p class="font-weight-bold text-center">Key Features:</p>
+@section('content')
+<div class="prose-doc">
+    @unless ($enabled)
+        <p><strong>Parental controls are turned off on this server.</strong></p>
+    @endunless
 
-  <ul>
-    <li><strong>Child Account Creation</strong>: Easily set up a child account with just a few clicks. This account is linked to your own, giving you complete oversight.</li>
-    <li><strong>Post Control</strong>: Decide if your child can post content. This allows you to ensure they're only sharing what's appropriate and safe.</li>
-    <li><strong>Comment Management</strong>: Control whether your child can comment on posts. This helps in safeguarding them from unwanted interactions and maintaining a positive online environment.</li>
-    <li><strong>Like & Share Restrictions</strong>: You have the power to enable or disable the ability to like and share posts. This feature helps in controlling the extent of your child's social media engagement.</li>
-    <li><strong>Disable Federation</strong>: For added safety, you can choose to disable federation for your child's account, limiting their interaction to a more controlled environment.</li>
-  </ul>
-  <hr>
+    <p>A child account is linked to yours. You decide whether your child can:</p>
+    <ul>
+        <li>Post, comment, like, share and follow</li>
+        <li>Save bookmarks, post stories and make collections</li>
+        <li>Browse the public feeds and Discover</li>
+        <li>Send and receive direct messages</li>
+        <li>Interact with people on other servers</li>
+    </ul>
+    <p>You can also keep the account private and hide sensitive content. You can change these choices at any time.</p>
 
-  <x-collapse title="How do I create a child account?">
-    <div>
-      @if(config('instance.parental_controls.enabled'))
-      <ol>
-        <li>Click <a href="/settings/parental-controls">here</a> and tap on the <strong>Add Child</strong> button in the bottom left corner</li>
-        <li>Select the Allowed Actions, Enabled features and Preferences</li>
-        <li>Enter your childs email address</li>
-        <li>Press the <strong>Add Child</strong> buttton</li>
-        <li>Open your childs email and tap on the <strong>Accept Invite</strong> button in the email, ensure your parent username is present in the email</li>
-        <li>Fill out the child display name, username and password</li>
-        <li>Press <strong>Register</strong> and your child account will be active!</li>
-      </ol>
-      @else
-      <p>This feature has been disabled by server admins.</p>
-      @endif
-    </div>
-  </x-collapse>
-
-@if(config('instance.parental_controls.enabled'))
-  <x-collapse title="How many child accounts can I create/manage?">
-    <div>
-      You can create and manage up to <strong>{{ config('instance.parental_controls.limits.max_children') }}</strong> child accounts.
-    </div>
-  </x-collapse>
-@endif
+    @if ($enabled)
+        <details>
+            <summary>How do I create a child account?</summary>
+            <ol>
+                <li>Go to <a href="/settings/parental-controls">Parental controls</a> in your settings and select <strong>Add child</strong>.</li>
+                <li>Choose what your child is allowed to do.</li>
+                <li>Enter your child's email address and confirm with your password.</li>
+                <li>Your child opens the invite email, checks that your username is in it and selects <strong>Accept invite</strong>.</li>
+                <li>Your child picks a name, username and password to finish setting up the account.</li>
+            </ol>
+        </details>
+        <details>
+            <summary>How many child accounts can I manage?</summary>
+            <p>Up to <strong>{{ $max }}</strong> on this server.</p>
+        </details>
+        <details>
+            <summary>How do I stop managing an account?</summary>
+            <p>Open the child account in <a href="/settings/parental-controls">Parental controls</a> and select <strong>Stop managing</strong>.</p>
+        </details>
+    @endif
+</div>
 @endsection
