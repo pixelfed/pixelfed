@@ -10,6 +10,7 @@ import { useStartConversation } from '@/composables/useDirect'
 import { useImmersive } from '@/composables/useImmersive'
 import { useLayout } from '@/composables/useLayout'
 import { getErrorMessage } from '@/lib/http'
+import type { Inbox } from '@/types/direct'
 
 const props = withDefaults(
   defineProps<{
@@ -31,9 +32,27 @@ const target = computed(() => {
   const to = route.query.to
   return !props.id && typeof to === 'string' && /^\d+$/.test(to) ? to : ''
 })
+const inbox = computed<Inbox>(() =>
+  route.query.inbox === 'requests' || route.query.inbox === 'hidden' ? route.query.inbox : 'primary',
+)
 const opening = computed(() => !!target.value)
 const openError = computed(() => (start.isError.value ? getErrorMessage(start.error.value) : ''))
 const isDock = computed(() => active.value === 'dock')
+const emptyPane = computed(() =>
+  inbox.value === 'hidden'
+    ? {
+        icon: 'eye-off-outline' as const,
+        title: 'Hidden conversations',
+        body: 'Pick one to read it. It stays hidden until you unhide it or reply.',
+      }
+    : inbox.value === 'requests'
+      ? {
+          icon: 'person-add-outline' as const,
+          title: 'Message requests',
+          body: 'Pick one to read it, then accept, hide or block.',
+        }
+      : null,
+)
 const showList = computed(() => !isCompact.value || (!props.id && !opening.value))
 const showThread = computed(() => !isCompact.value || !!props.id || opening.value)
 
@@ -68,6 +87,7 @@ function onStarted(id: string) {
     <ConversationList
       v-if="showList"
       :active-id="id"
+      :inbox="inbox"
       :variant="isDock ? 'dock' : 'rail'"
       :class="
         isCompact
@@ -106,13 +126,14 @@ function onStarted(id: string) {
         :class="isDock ? 'rounded-tile bg-tile' : ''"
       >
         <span class="flex size-20 items-center justify-center rounded-full border-2 border-ink">
-          <AppIcon name="paper-plane-outline" :size="36" />
+          <AppIcon :name="emptyPane?.icon ?? 'paper-plane-outline'" :size="36" />
         </span>
         <div class="flex flex-col gap-1">
-          <h2 class="font-display text-title">Your messages</h2>
-          <p class="text-mute">Send a message to start a conversation.</p>
+          <h2 class="font-display text-title">{{ emptyPane?.title ?? 'Your messages' }}</h2>
+          <p class="text-mute">{{ emptyPane?.body ?? 'Send a message to start a conversation.' }}</p>
         </div>
         <button
+          v-if="!emptyPane"
           type="button"
           class="inline-flex h-touch items-center justify-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
           @click="composing = true"

@@ -1,11 +1,25 @@
 <script setup lang="ts">
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { keys } from '@/api/keys'
+import { blockAccount } from '@/api/relationships'
 import AppIcon from '@/components/AppIcon.vue'
 import AvatarPair from '@/components/AvatarPair.vue'
+import ConversationMenu from '@/components/ConversationMenu.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import MessageBubble from '@/components/MessageBubble.vue'
 import MessageComposer from '@/components/MessageComposer.vue'
-import { useConversation, useConversationChat, useMarkConversationRead, useMessages } from '@/composables/useDirect'
+import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import {
+  useConversation,
+  useConversationAction,
+  useConversationChat,
+  useMarkConversationRead,
+  useMessages,
+} from '@/composables/useDirect'
+import { useToast } from '@/composables/useToast'
+import { getErrorMessage } from '@/lib/http'
 import type { DirectMessage } from '@/types/direct'
 import { conversationTitle, dayLabel } from '@/utils/direct'
 
@@ -45,6 +59,11 @@ const chatNote = computed(() =>
     : '',
 )
 const markRead = useMarkConversationRead()
+const action = useConversationAction()
+const toast = useToast()
+const router = useRouter()
+const queryClient = useQueryClient()
+const confirmBlock = ref(false)
 
 const ordered = computed(() => (messages.data.value?.pages.flatMap((page) => page.data) ?? []).slice().reverse())
 const newestId = computed(() => ordered.value.at(-1)?.id ?? null)
@@ -71,6 +90,63 @@ const headerClass = computed(() => {
   return props.variant === 'dock' ? 'h-[72px] pr-4 pl-6' : 'h-16 border-b border-line pr-3 pl-6'
 })
 const gutterClass = computed(() => (props.compact ? 'px-3' : 'px-6'))
+const isRequest = computed(() => conversation.data.value?.state === 'request')
+const blockTarget = computed(() => (participants.value.length === 1 ? participants.value[0] : null))
+const block = useMutation({
+  mutationFn: (id: string) => blockAccount(id),
+  onSuccess: (next, id) => {
+    queryClient.setQueryData(keys.relationship(id), next)
+    queryClient.invalidateQueries({ queryKey: keys.profiles() })
+  },
+})
+
+function acceptRequest() {
+  const id = props.conversationId
+  action.mutate(
+    { id, action: 'accept' },
+    {
+      onSuccess: () => {
+        toast.show({ message: 'Moved to Primary' })
+        router.replace({ name: 'messages', params: { id } })
+      },
+      onError: (error) => toast.show({ message: getErrorMessage(error, 'That did not work. Try again.') }),
+    },
+  )
+}
+
+function hideRequest() {
+  const id = props.conversationId
+  action.mutate(
+    { id, action: 'hide' },
+    {
+      onSuccess: () => {
+        toast.show({
+          message: 'Request hidden',
+          icon: 'eye-off-outline',
+          action: { label: 'Undo', run: () => action.mutate({ id, action: 'unhide' }) },
+        })
+        router.push({ name: 'messages', query: { inbox: 'requests' } })
+      },
+      onError: (error) => toast.show({ message: getErrorMessage(error, 'That did not work. Try again.') }),
+    },
+  )
+}
+
+function blockRequest() {
+  const target = blockTarget.value
+  if (!target) {
+    return
+  }
+  const id = props.conversationId
+  block.mutate(target.id, {
+    onSuccess: () => {
+      confirmBlock.value = false
+      action.mutate({ id, action: 'hide' })
+      toast.show({ message: `Blocked ${target.acct}` })
+      router.push({ name: 'messages', query: { inbox: 'requests' } })
+    },
+  })
+}
 
 const rows = computed<Row[]>(() => {
   const out: Row[] = []
@@ -169,6 +245,7 @@ watch(
           <EmojiText :text="subtitle" :emojis="subtitleEmojis" />
         </span>
       </component>
+      <ConversationMenu v-if="conversation.data.value" :conversation="conversation.data.value" trigger="header" />
     </header>
 
     <div
@@ -219,6 +296,49 @@ watch(
       <span>{{ chatNote }}</span>
     </p>
 
+    <div
+      v-if="isRequest"
+      class="flex flex-wrap items-center gap-x-3 gap-y-2"
+      :class="
+        variant === 'dock'
+          ? 'mx-4 mb-3'
+          : compact
+            ? 'mx-3 mb-2 border-t border-line pt-3'
+            : 'mx-6 mb-3 border-t border-line pt-3.5'
+      "
+      data-message-request
+    >
+      <p class="min-w-[200px] flex-1 text-body text-pretty">Accept to move this to Primary. Replying accepts it too.</p>
+      <span class="flex items-center gap-2">
+        <button
+          v-if="blockTarget"
+          type="button"
+          class="h-touch rounded-full px-3 text-small font-semibold"
+          :class="surface === 'bg' ? 'hover:bg-bg' : 'hover:bg-tile'"
+          @click="confirmBlock = true"
+        >
+          Block
+        </button>
+        <button
+          type="button"
+          class="h-touch rounded-full px-[18px] text-small font-semibold hover:bg-hover disabled:opacity-40"
+          :class="surface === 'bg' ? 'bg-bg' : 'bg-tile'"
+          :disabled="action.isPending.value"
+          @click="hideRequest"
+        >
+          Hide
+        </button>
+        <button
+          type="button"
+          class="h-touch rounded-full bg-ink px-[18px] text-small font-semibold text-bg disabled:opacity-40"
+          :disabled="action.isPending.value"
+          @click="acceptRequest"
+        >
+          Accept
+        </button>
+      </span>
+    </div>
+
     <MessageComposer
       :conversation-id="conversationId"
       :surface="surface"
@@ -231,6 +351,19 @@ watch(
             ? 'px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
             : 'px-6 pb-6'
       "
+    />
+
+    <ConfirmModal
+      v-if="confirmBlock && blockTarget"
+      :title="`Block ${blockTarget.acct}?`"
+      body="They will not be able to follow you or see your posts, and you will not see theirs. They will not be told."
+      confirm-label="Block"
+      pending-label="Blocking"
+      tone="danger"
+      :pending="block.isPending.value"
+      :error="block.isError.value ? getErrorMessage(block.error.value) : ''"
+      @confirm="blockRequest"
+      @close="confirmBlock = false"
     />
   </section>
 </template>

@@ -823,6 +823,23 @@ class DirectMessageService
         $participant->save();
     }
 
+    public function markAllRead(int $profileId, string $filter = 'primary'): int
+    {
+        $marked = 0;
+
+        $this->inboxQuery($profileId, $filter)
+            ->where('unread_count', '>', 0)
+            ->reorder()
+            ->chunkById(100, function ($participants) use (&$marked) {
+                foreach ($participants as $participant) {
+                    $this->markRead($participant);
+                    $marked++;
+                }
+            });
+
+        return $marked;
+    }
+
     public function accept(DmConversationParticipant $participant): void
     {
         if ($participant->isRequest()) {

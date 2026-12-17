@@ -59,6 +59,7 @@ export const keys = {
   notificationList: (filter: string) => [...keys.notifications(), filter] as const,
   followRequests: () => [...keys.all, 'follow-requests'] as const,
   conversations: () => [...keys.all, 'conversations'] as const,
+  conversationList: (inbox: string) => [...keys.conversations(), inbox] as const,
   conversation: (id: string) => [...keys.all, 'conversation', id] as const,
   messages: (id: string) => [...keys.all, 'messages', id] as const,
   conversationChat: (id: string) => [...keys.all, 'conversation', id, 'chat'] as const,

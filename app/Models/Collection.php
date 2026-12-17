@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $profile_id
  * @property string|null $title
  * @property string|null $description
- * @property int $is_nsfw
+ * @property bool $is_nsfw
  * @property string $visibility
  * @property string|null $sort
  * @property string|null $uri

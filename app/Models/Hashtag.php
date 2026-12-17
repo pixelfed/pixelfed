@@ -11,8 +11,8 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $name
  * @property string $slug
- * @property int|null $can_trend
- * @property int|null $can_search
+ * @property bool|null $can_trend
+ * @property bool|null $can_search
  * @property int $is_nsfw
  * @property int $is_banned
  * @property Carbon|null $created_at
