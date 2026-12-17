@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 class PortfolioController extends Controller
@@ -142,6 +143,10 @@ class PortfolioController extends Controller
 
     protected function render(Request $request, string $username, ?string $gallery = null, ?string $post = null, bool $cv = false): Response
     {
+        if (PortfolioService::usesSeparateDomain()) {
+            URL::useAssetOrigin(PortfolioService::origin());
+        }
+
         $resolved = PortfolioService::resolve($username);
         $payload = $resolved ? PortfolioService::bootstrap($resolved, $gallery, $post) : null;
 
