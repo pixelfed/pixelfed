@@ -51,6 +51,7 @@ export function useAdminUsers(params: MaybeRefOrGetter<UserListParams>, enabled:
         current.value.network ?? '',
         current.value.country ?? '',
         current.value.sort ?? 'newest',
+        current.value.perPage ?? 25,
       ),
     ),
     queryFn: () => fetchUsers(current.value),

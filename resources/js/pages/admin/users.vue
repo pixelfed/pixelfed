@@ -41,11 +41,24 @@ const FILTERS: { key: UserFilter; label: string }[] = [
   { key: 'unverified', label: 'Unverified email' },
 ]
 
-const BULK_BUTTONS: { key: UserBulkAction; label: string }[] = [
+const BULK_BUTTONS: { key: UserBulkAction; label: string; danger?: boolean }[] = [
   { key: 'verify_email', label: 'Verify email' },
   { key: 'limit', label: 'Limit' },
   { key: 'suspend', label: 'Suspend' },
 ]
+
+const DELETE_BUTTONS: { key: UserBulkAction; label: string; danger?: boolean }[] = [
+  { key: 'delete', label: 'Delete', danger: true },
+  { key: 'block_delete', label: 'Delete and block', danger: true },
+]
+
+const CONFIRMED_BULK: UserBulkAction[] = ['suspend', 'limit', 'delete', 'block_delete']
+
+const BULK_CHUNK = 100
+
+const PER_PAGE_OPTIONS = [25, 50, 100] as const
+
+const PER_PAGE_KEY = 'pf:admin:users:per-page'
 
 const SCOPES: { key: 'local' | 'remote'; label: string }[] = [
   { key: 'local', label: 'On this server' },
@@ -92,6 +105,11 @@ const filter = computed<UserFilter>(() => {
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
+const savedPerPage = ref(readPerPage())
+const perPage = computed(() => {
+  const value = Number(route.query.per_page)
+  return isPerPage(value) ? value : savedPerPage.value
+})
 const sort = computed(() => parseUserSort(route.query.sort))
 const network = computed(() =>
   typeof route.query.network === 'string' && /^\d{1,10}$/.test(route.query.network) ? route.query.network : '',
@@ -107,6 +125,7 @@ const list = useAdminUsers(
     filter: filter.value,
     q: q.value,
     page: page.value,
+    perPage: perPage.value,
     network: network.value,
     country: country.value,
     sort: sort.value,
@@ -122,6 +141,7 @@ const selected = ref<string[]>([])
 const notice = ref('')
 const confirming = ref<{ user: AdminUserRow; action: UserAction } | { bulk: UserBulkAction } | null>(null)
 const confirmError = ref('')
+const bulkRunning = ref(false)
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -129,6 +149,7 @@ const rows = computed(() => list.data.value?.data ?? [])
 const meta = computed(() => list.data.value?.meta ?? null)
 const stats = computed(() => list.data.value?.stats ?? null)
 const canAct = computed(() => can('users.act'))
+const bulkButtons = computed(() => (list.data.value?.can?.delete ? [...BULK_BUTTONS, ...DELETE_BUTTONS] : BULK_BUTTONS))
 const chips = computed<Record<'network' | 'country', string>>(() => {
   const filters = list.data.value?.filters
   const label = filters?.network?.asn === Number(network.value) ? filters.network.label : null
@@ -184,23 +205,75 @@ const confirmCopy = computed(() => {
     return null
   }
   if ('bulk' in target) {
-    const count = selected.value.length
-    const people = pluralize(count, 'account', 'accounts')
-    return target.bulk === 'suspend'
-      ? {
+    const people = pluralize(selected.value.length, 'account', 'accounts')
+    switch (target.bulk) {
+      case 'suspend':
+        return {
           title: `Suspend ${people}`,
           body: "They are signed out of apps and can't post. Their profiles and posts are hidden until you lift the suspension. Nothing is deleted, and they can appeal.",
           confirm: 'Suspend',
+          danger: false,
         }
-      : {
+      case 'delete':
+        return {
+          title: `Delete ${people}`,
+          body: 'Removes them, their posts and all media. Other servers are told to delete their copies. This cannot be undone.',
+          confirm: `Delete ${people}`,
+          danger: true,
+        }
+      case 'block_delete':
+        return {
+          title: `Delete and block ${people}`,
+          body: 'Deletes them and blocks their usernames and the IP addresses they joined from. Accounts with no signup IP on record are deleted without a block. Other servers are told to delete their copies. This cannot be undone.',
+          confirm: `Delete and block ${people}`,
+          danger: true,
+        }
+      default:
+        return {
           title: `Limit ${people}`,
           body: 'They get the Limited member role. You can change what Limited allows on the Roles page.',
           confirm: 'Limit',
+          danger: false,
         }
+    }
   }
   const copy = userActionCopy(target.action, target.user.username)
-  return { title: copy.confirm ?? copy.label, body: copy.body ?? '', confirm: copy.confirm ?? copy.label }
+  return {
+    title: copy.confirm ?? copy.label,
+    body: copy.body ?? '',
+    confirm: copy.confirm ?? copy.label,
+    danger: false,
+  }
 })
+
+function isPerPage(value: number): value is (typeof PER_PAGE_OPTIONS)[number] {
+  return (PER_PAGE_OPTIONS as readonly number[]).includes(value)
+}
+
+function readPerPage(): number {
+  try {
+    const value = Number(localStorage.getItem(PER_PAGE_KEY))
+    return isPerPage(value) ? value : PER_PAGE_OPTIONS[0]
+  } catch {
+    return PER_PAGE_OPTIONS[0]
+  }
+}
+
+function pickPerPage(value: number) {
+  if (value === perPage.value) {
+    return
+  }
+  const next = Math.floor(((page.value - 1) * perPage.value) / value) + 1
+  savedPerPage.value = value
+  try {
+    if (value === PER_PAGE_OPTIONS[0]) {
+      localStorage.removeItem(PER_PAGE_KEY)
+    } else {
+      localStorage.setItem(PER_PAGE_KEY, String(value))
+    }
+  } catch {}
+  update({ per_page: value === PER_PAGE_OPTIONS[0] ? null : String(value), page: next > 1 ? String(next) : null })
+}
 
 function update(patch: Record<string, string | null>) {
   const query: Record<string, string> = {}
@@ -256,36 +329,66 @@ function showNotice(message: string) {
 }
 
 function runBulk(action: UserBulkAction) {
-  if (action === 'suspend' || action === 'limit') {
+  if (CONFIRMED_BULK.includes(action)) {
     confirmError.value = ''
     confirming.value = { bulk: action }
     return
   }
-  performBulk(action)
+  void performBulk(action)
 }
 
-function performBulk(action: UserBulkAction) {
-  bulk.mutate(
-    { ids: selected.value, action },
-    {
-      onSuccess: (result) => {
-        confirming.value = null
-        selected.value = []
-        const skipped = result.skipped.length
-          ? ` ${pluralize(result.skipped.length, 'account was', 'accounts were')} skipped.`
-          : ''
-        showNotice(`Updated ${pluralize(result.done, 'account', 'accounts')}.${skipped}`)
-      },
-      onError: (error) => {
-        const message = getErrorMessage(error, 'That did not work. Try again.')
-        if (confirming.value) {
-          confirmError.value = message
-        } else {
-          showNotice(message)
-        }
-      },
-    },
-  )
+function bulkSummary(action: UserBulkAction, done: number, skipped: number, unblocked: number): string {
+  const deleting = action === 'delete' || action === 'block_delete'
+  const parts = [
+    deleting
+      ? `Deleting ${pluralize(done, 'account', 'accounts')}.`
+      : `Updated ${pluralize(done, 'account', 'accounts')}.`,
+  ]
+  if (unblocked) {
+    parts.push(
+      `${pluralize(unblocked, 'account had no signup IP and was', 'accounts had no signup IP and were')} deleted without a block.`,
+    )
+  }
+  if (skipped) {
+    parts.push(`${pluralize(skipped, 'account was', 'accounts were')} skipped.`)
+  }
+  return parts.join(' ')
+}
+
+async function performBulk(action: UserBulkAction) {
+  if (bulkRunning.value) {
+    return
+  }
+  const ids = [...selected.value]
+  const processed = new Set<string>()
+  let done = 0
+  let skipped = 0
+  let unblocked = 0
+  bulkRunning.value = true
+  try {
+    for (let start = 0; start < ids.length; start += BULK_CHUNK) {
+      const chunk = ids.slice(start, start + BULK_CHUNK)
+      const result = await bulk.mutateAsync({ ids: chunk, action })
+      chunk.forEach((id) => processed.add(id))
+      done += result.done
+      skipped += result.skipped.length
+      unblocked += result.unblocked ?? 0
+    }
+    confirming.value = null
+    selected.value = []
+    showNotice(bulkSummary(action, done, skipped, unblocked))
+  } catch (error) {
+    selected.value = selected.value.filter((id) => !processed.has(id))
+    const message = getErrorMessage(error, 'That did not work. Try again.')
+    const full = processed.size ? `${bulkSummary(action, done, skipped, unblocked)} ${message}` : message
+    if (confirming.value) {
+      confirmError.value = full
+    } else {
+      showNotice(full)
+    }
+  } finally {
+    bulkRunning.value = false
+  }
 }
 
 function rowAction(row: AdminUserRow, action: UserAction) {
@@ -506,11 +609,12 @@ onBeforeUnmount(() => {
       >
         <span class="flex-1 font-semibold">{{ formatCount(selected.length) }} selected</span>
         <button
-          v-for="action in BULK_BUTTONS"
+          v-for="action in bulkButtons"
           :key="action.key"
           type="button"
-          class="h-10 rounded-full bg-white/15 px-[18px] text-body font-semibold disabled:opacity-40"
-          :disabled="bulk.isPending.value"
+          class="h-10 rounded-full px-[18px] text-body font-semibold disabled:opacity-40"
+          :class="action.danger ? 'bg-like text-white' : 'bg-white/15'"
+          :disabled="bulkRunning"
           @click="runBulk(action.key)"
         >
           {{ action.label }}
@@ -695,6 +799,20 @@ onBeforeUnmount(() => {
 
       <div class="flex flex-wrap items-center gap-2.5">
         <span class="flex-1 text-small text-mute">{{ footer }}</span>
+        <div role="group" aria-label="Accounts per page" class="flex items-center gap-1.5">
+          <span class="mr-1 text-small text-mute">Show</span>
+          <button
+            v-for="size in PER_PAGE_OPTIONS"
+            :key="size"
+            type="button"
+            :aria-pressed="perPage === size"
+            class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold tabular-nums"
+            :class="perPage === size ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+            @click="pickPerPage(size)"
+          >
+            {{ size }}
+          </button>
+        </div>
         <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="goPage(page - 1)">Previous</button>
         <button type="button" :class="secondaryButton" :disabled="!meta?.has_more" @click="goPage(page + 1)">
           Next
@@ -707,8 +825,9 @@ onBeforeUnmount(() => {
       :title="confirmCopy.title"
       :body="confirmCopy.body"
       :confirm-label="confirmCopy.confirm"
+      :tone="confirmCopy.danger ? 'danger' : 'default'"
       pending-label="Working"
-      :pending="bulk.isPending.value || act.isPending.value"
+      :pending="bulkRunning || act.isPending.value"
       :error="confirmError"
       @confirm="confirmRun"
       @close="confirming = null"
