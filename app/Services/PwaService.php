@@ -26,7 +26,6 @@ class PwaService
             'scope' => '/',
             'display' => 'standalone',
             'background_color' => self::BACKGROUND,
-            'theme_color' => self::BACKGROUND,
             'categories' => ['social', 'photo'],
             'prefer_related_applications' => false,
             'icons' => [

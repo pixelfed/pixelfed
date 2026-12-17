@@ -112,6 +112,7 @@
   }
 
   body {
+    background-color: var(--color-bg);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
   }
