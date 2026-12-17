@@ -791,7 +791,7 @@ class DirectMessageService
 
     public function markRead(DmConversationParticipant $participant, ?int $upToMessageId = null): void
     {
-        $likes = app(DirectMessageLikeService::class)->clearUnread($participant);
+        app(DirectMessageLikeService::class)->clearUnread($participant);
 
         $query = DmMessage::where('conversation_id', $participant->conversation_id);
 
@@ -800,11 +800,16 @@ class DirectMessageService
             : (clone $query)->max('id');
 
         if (! $latestId) {
+            if ($participant->unread_count > 0 && ! (clone $query)->exists()) {
+                $participant->unread_count = 0;
+                $participant->save();
+            }
+
             return;
         }
 
         if ($participant->last_read_message_id && $participant->last_read_message_id >= $latestId) {
-            if ($likes > 0 && $participant->unread_count > 0) {
+            if ($participant->unread_count > 0) {
                 $participant->unread_count = (clone $query)
                     ->where('id', '>', $participant->last_read_message_id)
                     ->where('profile_id', '!=', $participant->profile_id)

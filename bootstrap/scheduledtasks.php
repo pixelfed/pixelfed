@@ -20,6 +20,7 @@ $schedule->command('media:optimize')->hourlyAt(40)->onOneServer();
 $schedule->command('media:gc')->hourlyAt(5)->onOneServer();
 $schedule->command('horizon:snapshot')->everyFiveMinutes()->onOneServer();
 $schedule->command('story:gc')->everyFiveMinutes()->onOneServer();
+$schedule->command('story:repair-index')->everyTenMinutes()->onOneServer()->withoutOverlapping(10);
 $schedule->command('gc:failedjobs')->dailyAt(3)->onOneServer();
 $schedule->command('gc:passwordreset')->dailyAt('09:41')->onOneServer();
 $schedule->command('gc:sessions')->twiceDaily(13, 23)->onOneServer();

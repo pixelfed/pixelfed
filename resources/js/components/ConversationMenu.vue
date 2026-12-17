@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { keys } from '@/api/keys'
+import { blockAccount, unblockAccount } from '@/api/relationships'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useConversationAction, useMarkConversationRead } from '@/composables/useDirect'
+import { useRelationship } from '@/composables/useFollow'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { Conversation, ConversationAction } from '@/types/direct'
@@ -33,11 +37,37 @@ const action = useConversationAction()
 const markRead = useMarkConversationRead()
 
 const leaving = ref(false)
+const opened = ref(false)
+const confirmBlock = ref(false)
+const queryClient = useQueryClient()
 
 const title = computed(() => conversationTitle(props.conversation))
 const isGroup = computed(() => props.conversation.participants.length > 1)
 const isRequest = computed(() => props.conversation.state === 'request')
 const isOpen = computed(() => route.name === 'messages' && route.params.id === props.conversation.id)
+const partner = computed(() =>
+  props.conversation.participants.length === 1 ? props.conversation.participants[0] : null,
+)
+const profile = computed(() => (partner.value ? { name: 'profile', params: { username: partner.value.acct } } : null))
+const relationship = useRelationship(() => partner.value?.id, opened)
+const blocking = computed(() => !!relationship.data.value?.blocking)
+const block = useMutation({
+  mutationFn: (id: string) => (blocking.value ? unblockAccount(id) : blockAccount(id)),
+  onSuccess: (next, id) => {
+    queryClient.setQueryData(keys.relationship(id), next)
+    queryClient.invalidateQueries({ queryKey: keys.profiles() })
+    queryClient.invalidateQueries({ queryKey: keys.messages(props.conversation.id) })
+    queryClient.invalidateQueries({ queryKey: keys.conversations() })
+    confirmBlock.value = false
+    const acct = partner.value?.acct ?? ''
+    toast.show({ message: next.blocking ? `Blocked ${acct}` : `Unblocked ${acct}` })
+  },
+  onError: (error) => {
+    if (!confirmBlock.value) {
+      toast.show({ message: getErrorMessage(error, 'That did not work. Try again.') })
+    }
+  },
+})
 
 function run(next: ConversationAction, done?: () => void) {
   const id = props.conversation.id
@@ -85,6 +115,24 @@ function accept() {
   run('accept', () => toast.show({ message: 'Moved to Primary' }))
 }
 
+function onOpen() {
+  opened.value = true
+  emit('open')
+}
+
+function onBlock() {
+  const target = partner.value
+  if (!target) {
+    return
+  }
+  if (blocking.value) {
+    block.mutate(target.id)
+  } else {
+    block.reset()
+    confirmBlock.value = true
+  }
+}
+
 function leave() {
   run('leave', () => {
     leaving.value = false
@@ -97,7 +145,7 @@ function leave() {
 </script>
 
 <template>
-  <DropdownMenu label="Conversation options" :title="title" @open="emit('open')" @close="emit('close')">
+  <DropdownMenu label="Conversation options" :title="title" @open="onOpen" @close="emit('close')">
     <template #trigger="{ toggle, expanded }">
       <button
         v-if="trigger === 'row'"
@@ -136,6 +184,17 @@ function leave() {
     </DropdownItem>
     <DropdownItem v-if="conversation.hidden" icon="eye-outline" @select="unhide">Unhide</DropdownItem>
     <DropdownItem v-else icon="eye-off-outline" @select="hide">Hide</DropdownItem>
+    <template v-if="partner">
+      <DropdownItem icon="person-outline" divided :to="profile">View profile</DropdownItem>
+      <DropdownItem
+        icon="ban-outline"
+        tone="danger"
+        :disabled="block.isPending.value || relationship.isPending.value"
+        @select="onBlock"
+      >
+        {{ blocking ? 'Unblock' : 'Block' }}
+      </DropdownItem>
+    </template>
     <DropdownItem v-if="isGroup && !isRequest" icon="exit-outline" tone="danger" divided @select="leaving = true">
       Leave group
     </DropdownItem>
@@ -152,5 +211,18 @@ function leave() {
     :error="action.isError.value ? getErrorMessage(action.error.value) : ''"
     @confirm="leave"
     @close="leaving = false"
+  />
+
+  <ConfirmModal
+    v-if="confirmBlock && partner"
+    :title="`Block ${partner.acct}?`"
+    body="They will not be able to follow you or see your posts, and you will not see theirs. They will not be told."
+    confirm-label="Block"
+    pending-label="Blocking"
+    tone="danger"
+    :pending="block.isPending.value"
+    :error="block.isError.value ? getErrorMessage(block.error.value) : ''"
+    @confirm="block.mutate(partner.id)"
+    @close="confirmBlock = false"
   />
 </template>

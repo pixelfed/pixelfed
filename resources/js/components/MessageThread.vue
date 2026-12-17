@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import { blockAccount } from '@/api/relationships'
 import AppIcon from '@/components/AppIcon.vue'
+import Avatar from '@/components/Avatar.vue'
 import AvatarPair from '@/components/AvatarPair.vue'
 import ConversationMenu from '@/components/ConversationMenu.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -21,6 +22,7 @@ import {
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { DirectMessage } from '@/types/direct'
+import type { Account } from '@/types/pixelfed'
 import { conversationTitle, dayLabel } from '@/utils/direct'
 
 const props = withDefaults(
@@ -42,6 +44,7 @@ interface Row {
   stamp?: string
   message?: DirectMessage
   spaced?: boolean
+  sender?: Account
 }
 
 const scroller = ref<HTMLElement | null>(null)
@@ -69,6 +72,8 @@ const ordered = computed(() => (messages.data.value?.pages.flatMap((page) => pag
 const newestId = computed(() => ordered.value.at(-1)?.id ?? null)
 const title = computed(() => (conversation.data.value ? conversationTitle(conversation.data.value) : ''))
 const participants = computed(() => conversation.data.value?.participants ?? [])
+const senders = computed(() => new Map(participants.value.map((account) => [account.id, account])))
+const isGroup = computed(() => participants.value.length > 1)
 const profile = computed(() =>
   participants.value.length === 1 ? { name: 'profile', params: { username: participants.value[0].acct } } : null,
 )
@@ -152,6 +157,7 @@ const rows = computed<Row[]>(() => {
   const out: Row[] = []
   let lastDay = ''
   let lastAuthor: boolean | null = null
+  let lastSender: string | null = null
 
   for (const message of ordered.value) {
     const day = dayLabel(message.created_at)
@@ -159,9 +165,15 @@ const rows = computed<Row[]>(() => {
       out.push({ key: `day-${message.id}`, stamp: day })
       lastDay = day
       lastAuthor = null
+      lastSender = null
     }
-    out.push({ key: message.id, message, spaced: lastAuthor !== null && lastAuthor !== message.is_author })
+    const sender =
+      isGroup.value && !message.is_author && message.sender_id !== lastSender
+        ? senders.value.get(message.sender_id)
+        : undefined
+    out.push({ key: message.id, message, spaced: lastAuthor !== null && lastAuthor !== message.is_author, sender })
     lastAuthor = message.is_author
+    lastSender = message.sender_id
   }
 
   return out
@@ -222,6 +234,20 @@ watch(
   },
   { immediate: true },
 )
+
+watch(
+  () =>
+    [
+      props.conversationId,
+      messages.isSuccess.value && ordered.value.length === 0 && (conversation.data.value?.unread_count ?? 0) > 0,
+    ] as const,
+  ([id, stuck]) => {
+    if (id && stuck) {
+      markRead.mutate(id)
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -236,13 +262,26 @@ watch(
       >
         <AppIcon name="chevron-back" :size="24" />
       </RouterLink>
-      <AvatarPair v-if="participants.length > 0" :accounts="participants" :size="variant === 'dock' ? 40 : 36" />
-      <component :is="profile ? 'RouterLink' : 'div'" :to="profile ?? undefined" class="flex min-w-0 flex-1 flex-col">
-        <span class="truncate font-semibold" :class="variant === 'dock' ? 'text-body-lg' : 'text-[15px]'">
-          {{ title }}
-        </span>
-        <span v-if="subtitle" class="truncate text-caption text-mute">
-          <EmojiText :text="subtitle" :emojis="subtitleEmojis" />
+      <component
+        :is="profile ? 'RouterLink' : 'div'"
+        :to="profile ?? undefined"
+        class="group/profile flex min-w-0 flex-1 items-center gap-3"
+        data-message-thread-profile
+      >
+        <AvatarPair v-if="participants.length > 0" :accounts="participants" :size="variant === 'dock' ? 40 : 36" />
+        <span class="flex min-w-0 flex-col">
+          <span
+            class="truncate font-semibold underline-offset-2"
+            :class="[
+              variant === 'dock' ? 'text-body-lg' : 'text-[15px]',
+              profile ? 'group-hover/profile:underline' : '',
+            ]"
+          >
+            {{ title }}
+          </span>
+          <span v-if="subtitle" class="truncate text-caption text-mute">
+            <EmojiText :text="subtitle" :emojis="subtitleEmojis" />
+          </span>
         </span>
       </component>
       <ConversationMenu v-if="conversation.data.value" :conversation="conversation.data.value" trigger="header" />
@@ -275,13 +314,25 @@ watch(
 
         <template v-for="row in rows" :key="row.key">
           <p v-if="row.stamp" class="self-center pt-3 pb-2 text-caption text-mute">{{ row.stamp }}</p>
-          <MessageBubble
-            v-else-if="row.message"
-            :message="row.message"
-            :surface="surface"
-            :participants="participants"
-            :class="row.spaced ? 'mt-2' : ''"
-          />
+          <template v-else-if="row.message">
+            <RouterLink
+              v-if="row.sender"
+              :to="{ name: 'profile', params: { username: row.sender.acct } }"
+              class="mt-2 flex max-w-full min-w-0 items-center gap-1.5 self-start rounded-full pr-1 text-caption font-semibold text-mute underline-offset-2 hover:text-ink hover:underline"
+              data-message-sender
+            >
+              <Avatar :src="row.sender.avatar" :name="row.sender.username" :size="20" />
+              <span class="truncate">
+                <EmojiText :text="row.sender.display_name || row.sender.username" :emojis="row.sender.emojis ?? null" />
+              </span>
+            </RouterLink>
+            <MessageBubble
+              :message="row.message"
+              :surface="surface"
+              :participants="participants"
+              :class="row.spaced && !row.sender ? 'mt-2' : ''"
+            />
+          </template>
         </template>
       </div>
     </div>

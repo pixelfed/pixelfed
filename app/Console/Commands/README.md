@@ -113,6 +113,7 @@ These are primarily invoked by the scheduler (see `bootstrap/app.php`) rather th
 | `app:push-gateway-refresh`                 | Refresh push-notification gateway support.              |
 | `app:software-update-refresh`              | Refresh latest software version data.                   |
 | `story:gc`                                 | Clear expired stories.                                  |
+| `story:repair-index`                       | Re-add live stories missing from the Redis story index (every 10 minutes). `--full` rebuilds the whole index. |
 | `app:transform-imports`                    | Transform completed imports into statuses.              |
 | `app:weekly-instance-scan`                 | Scan instance nodeinfo weekly.                          |
 
