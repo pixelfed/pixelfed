@@ -47,7 +47,6 @@
         "spatie/laravel-image-optimizer": "^1.8.3",
         "stevebauman/purify": "^6.3.2",
         "symfony/http-client": "^8.2",
-        "symfony/http-foundation": "^8.2.0",
         "symfony/mailgun-mailer": "^8.2"
     },
     "require-dev": {
