@@ -23,7 +23,7 @@ return [
     | This value is the version of your Pixelfed instance.
     |
     */
-    'version' => '0.16.0-55933dc0e',
+    'version' => '0.16.0-beta.1',
 
     /*
     |--------------------------------------------------------------------------
