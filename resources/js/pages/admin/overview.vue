@@ -8,7 +8,7 @@ import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { AdminCountKey, RegistrationMode } from '@/types/admin'
 import { COUNT_LABELS, compactNumber, resolveNav, RULE_TYPE_LABELS } from '@/utils/admin'
-import { formatBytes, formatCount } from '@/utils/format'
+import { formatBytes, formatCount, timeAgo } from '@/utils/format'
 
 const { session } = useAdminSession()
 const overview = useAdminOverview()
@@ -72,6 +72,17 @@ const barsLabel = computed(() => {
   return `${formatCount(total)} signups in the last 30 days. The busiest day had ${formatCount(peak.count)}.`
 })
 
+const firstRun = computed(() => !!data.value && !data.value.updated_at)
+const freshness = computed(() => {
+  const value = data.value
+  if (!value || !value.updated_at) {
+    return ''
+  }
+  return value.refreshing
+    ? `Updating numbers from ${timeAgo(value.updated_at)}`
+    : `Updated ${timeAgo(value.updated_at)}`
+})
+
 const storageTotal = computed(() => {
   const storage = data.value?.storage
   return storage ? (storage.local ?? 0) + (storage.remote ?? 0) : 0
@@ -116,7 +127,10 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
       <h1 class="flex-1 font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
         Overview
       </h1>
-      <span class="text-body text-mute">{{ today }}</span>
+      <span class="text-body text-mute">
+        {{ today }}
+        <template v-if="freshness">· {{ freshness }}</template>
+      </span>
     </div>
 
     <div v-if="overview.isError.value && !data" class="rounded-[32px] bg-tile p-8">
@@ -140,6 +154,18 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
     </div>
 
     <div v-else class="grid grid-flow-dense grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4">
+      <section
+        v-if="firstRun"
+        role="status"
+        class="flex flex-col gap-1 rounded-[32px] bg-tile p-[26px] md:col-span-2 xl:col-span-4"
+      >
+        <span class="text-body-lg font-semibold">Working out the numbers</span>
+        <span class="text-body text-mute">
+          They are counted in the background so this page never waits on big tables. It fills in on its own, usually
+          within a minute.
+        </span>
+      </section>
+
       <section
         v-if="data.people"
         aria-label="People"
@@ -260,7 +286,7 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
         :sub="
           data.queues.per_minute === null
             ? 'Horizon is not reporting'
-            : `jobs a minute · ${formatCount(data.queues.failed)} failed this hour`
+            : `jobs a minute · ${formatCount(data.queues.failed)}${data.queues.failed_capped ? '+' : ''} failed this hour`
         "
       >
         <RouterLink :to="{ name: 'adminQueues' }" class="mt-auto pt-3 text-small font-semibold text-accent">
@@ -281,7 +307,16 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
           {{ formatBytes(data.storage.local ?? 0) }} from people here · {{ formatBytes(data.storage.remote ?? 0) }} from
           other servers
         </span>
+        <span v-if="data.storage.updated_at" class="text-small text-mute">
+          Counted {{ timeAgo(data.storage.updated_at) }}
+        </span>
       </AdminStatTile>
+      <AdminStatTile
+        v-else-if="data.storage === null"
+        label="Media storage"
+        value="Counting"
+        sub="Adding up media sizes in the background. This takes a few minutes on big servers and refreshes twice a week."
+      />
 
       <section
         v-if="data.signups"

@@ -46,37 +46,41 @@ export interface AdminSession {
 
 export interface AdminOverview {
   counts: AdminCounts
+  updated_at?: string | null
+  refreshing?: boolean
   people?: {
     total: number
     today: number
     week: number
     active: number
     series: { date: string; count: number }[]
-  }
+  } | null
   posts?: {
     total: number
     today: number
-  }
+  } | null
   servers?: {
     known: number
     paused: number
-  }
+  } | null
   networks?: {
     total: number
     items: { asn: number; label: string | null; count: number; share: number }[]
-  }
+  } | null
   signups?: {
     stopped: number
     rules: { id: string; type: string; match_type: string; pattern: string; hits: number }[]
-  }
+  } | null
   queues?: {
     per_minute: number | null
     failed: number
-  }
+    failed_capped?: boolean
+  } | null
   storage?: {
-    local: number | null
-    remote: number | null
-  }
+    local: number
+    remote: number
+    updated_at: string | null
+  } | null
   server?: {
     version: string
     registration: RegistrationMode
