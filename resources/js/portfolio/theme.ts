@@ -10,7 +10,7 @@ import type {
   PortfolioTheme,
 } from './types'
 
-export const FONT_STACKS: Record<PortfolioFont, { family: string; weight: string; tracking: string }> = {
+const FONT_STACKS: Record<PortfolioFont, { family: string; weight: string; tracking: string }> = {
   sans: {
     family: "'Inter Tight Variable', 'Inter Tight', 'Inter Variable', system-ui, sans-serif",
     weight: '700',
@@ -201,7 +201,7 @@ export function themeStyle(settings: Pick<PortfolioDisplaySettings, 'colors' | '
   }
 }
 
-export function isDark(hex: string): boolean {
+function isDark(hex: string): boolean {
   const value = hex.replace('#', '')
   if (value.length !== 6) {
     return false

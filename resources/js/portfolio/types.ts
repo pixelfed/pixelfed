@@ -120,7 +120,7 @@ export interface PortfolioPostDetail {
   next_id: string | null
 }
 
-export interface PortfolioFeedPage {
+interface PortfolioFeedPage {
   gallery: string | null
   data: PortfolioPost[]
   next_cursor: string | null

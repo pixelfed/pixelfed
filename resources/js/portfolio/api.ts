@@ -1,6 +1,6 @@
 import type { PortfolioPost, PortfolioPostDetail } from './types'
 
-export class PortfolioRequestError extends Error {
+class PortfolioRequestError extends Error {
   constructor(public status: number) {
     super(`Request failed with status ${status}`)
   }

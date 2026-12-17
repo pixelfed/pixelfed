@@ -51,13 +51,13 @@ export function displayStatement(model: Pick<PortfolioViewModel, 'settings' | 'g
   return model.galleryId ? null : model.settings.statement
 }
 
-export const CV_LABEL = 'CV'
+const CV_LABEL = 'CV'
 
 export function cvLabel(settings: Pick<PortfolioDisplaySettings, 'cv_label'>): string {
   return settings.cv_label?.trim() || CV_LABEL
 }
 
-export function profileHandle(model: Pick<PortfolioViewModel, 'account' | 'urls'>): string | null {
+function profileHandle(model: Pick<PortfolioViewModel, 'account' | 'urls'>): string | null {
   if (model.account.handle) {
     return model.account.handle
   }
