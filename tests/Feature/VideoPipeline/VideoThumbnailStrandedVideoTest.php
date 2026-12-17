@@ -6,7 +6,9 @@ use App\Models\Media;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Storage;
 use ProtoneMedia\LaravelFFMpeg\Support\FFMpeg;
+use ProtoneMedia\LaravelFFMpeg\Testing\FakeMedia;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -29,40 +31,44 @@ function strandedVideoMedia(): Media
     ]);
 }
 
-// Fakes the opened media: probe() reports $duration, and frame(at:) records the
-// requested second before handing back an exporter whose save() runs $save.
-function fakeThumbnailMedia(?float $duration, ?int &$requested, ?Closure $save = null): void
+// Stores the clip and describes its probe result ($duration null means the
+// probe reports none). Thumbnail saves fail when $failSave is set.
+function fakeThumbnailMedia(Media $media, ?float $duration, bool $failSave = false): void
 {
-    $exporter = Mockery::mock();
-    $exporter->shouldReceive('toDisk')->with('local')->andReturnSelf();
-    $exporter->shouldReceive('save')->andReturnUsing($save ?? fn () => 'saved');
+    Storage::fake('local');
+    Storage::disk('local')->put($media->media_path, 'FAKE-MP4-BYTES');
 
-    $probe = Mockery::mock();
-    $probe->shouldReceive('duration')->andReturn($duration);
+    $described = match (true) {
+        $duration === null => FFMpeg::metadata(FakeMedia::document([FakeMedia::stream('video')], null, 'mp4')),
+        default => FFMpeg::video(duration: $duration),
+    };
 
-    $opened = Mockery::mock();
-    $opened->shouldReceive('probe')->andReturn($probe);
-    $opened->shouldReceive('frame')->andReturnUsing(function (...$args) use (&$requested, $exporter) {
-        $requested = (int) ($args['at'] ?? $args[0]);
+    $fake = FFMpeg::fake([$media->media_path => $described]);
 
-        return $exporter;
-    });
+    if ($failSave) {
+        $fake->failSaving('*_thumb.jpeg');
+    }
+}
 
-    $spy = Mockery::mock();
-    $spy->shouldReceive('open')->andReturn($opened);
-    FFMpeg::swap($spy);
+// The second the saved frame was taken at, read from the compiled command.
+function thumbnailSeekSeconds(string $path): int
+{
+    $command = FFMpeg::saved($path)->sole()->command;
+    $index = array_search('-ss', $command, true);
+
+    return $index === false ? 0 : (int) $command[$index + 1];
 }
 
 it('generates a frame-0 thumbnail for a sub-1s video and dispatches storage', function () {
     Bus::fake();
     $media = strandedVideoMedia();
-    $requestedSeconds = null;
 
-    fakeThumbnailMedia(0.4, $requestedSeconds);
+    fakeThumbnailMedia($media, 0.4);
 
     (new VideoThumbnail($media))->handle();
 
-    expect($requestedSeconds)->toBe(0);
+    FFMpeg::assertSaved('public/m/_v2/1/aa/bb/clip_thumb.jpeg');
+    expect(thumbnailSeekSeconds('public/m/_v2/1/aa/bb/clip_thumb.jpeg'))->toBe(0);
     expect($media->fresh()->thumbnail_path)->toBe('public/m/_v2/1/aa/bb/clip_thumb.jpeg');
     Bus::assertDispatched(MediaStoragePipeline::class);
 });
@@ -70,37 +76,36 @@ it('generates a frame-0 thumbnail for a sub-1s video and dispatches storage', fu
 it('grabs the frame at one second for a longer video', function () {
     Bus::fake();
     $media = strandedVideoMedia();
-    $requestedSeconds = null;
 
-    fakeThumbnailMedia(5.0, $requestedSeconds);
+    fakeThumbnailMedia($media, 5.0);
 
     (new VideoThumbnail($media))->handle();
 
-    expect($requestedSeconds)->toBe(1);
+    expect(thumbnailSeekSeconds('public/m/_v2/1/aa/bb/clip_thumb.jpeg'))->toBe(1);
     expect($media->fresh()->thumbnail_path)->toBe('public/m/_v2/1/aa/bb/clip_thumb.jpeg');
 });
 
 it('falls back to frame 0 when the duration is unknown', function () {
     Bus::fake();
     $media = strandedVideoMedia();
-    $requestedSeconds = null;
 
-    fakeThumbnailMedia(null, $requestedSeconds);
+    fakeThumbnailMedia($media, null);
 
     (new VideoThumbnail($media))->handle();
 
-    expect($requestedSeconds)->toBe(0);
+    FFMpeg::assertSaved('public/m/_v2/1/aa/bb/clip_thumb.jpeg');
+    expect(thumbnailSeekSeconds('public/m/_v2/1/aa/bb/clip_thumb.jpeg'))->toBe(0);
 });
 
 it('does not strand the video when thumbnail extraction fails', function () {
     Bus::fake();
     $media = strandedVideoMedia();
-    $requestedSeconds = null;
 
-    fakeThumbnailMedia(0.4, $requestedSeconds, fn () => throw new RuntimeException('seek past EOF'));
+    fakeThumbnailMedia($media, 0.4, failSave: true);
 
     (new VideoThumbnail($media))->handle();
 
+    FFMpeg::assertNothingSaved();
     expect($media->fresh()->thumbnail_path)->toBeNull();
     Bus::assertDispatched(MediaStoragePipeline::class);
 });
