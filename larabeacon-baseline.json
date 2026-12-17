@@ -5474,18 +5474,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "e5affb20b48f1e1d060c39a22e541069b7ccb0a816693d52f119940dc398a534",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4221,
-                "details": "Property App\\Models\\Status::$place_id (int|null) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "cc515e70f3d2cc0afd1a8d06b406e03b0ba29b329f3495468083938488af287e",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
             "location": {
@@ -7106,18 +7094,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "6f226e9121988613e6921dc5ee192c22c38c1a173c8cfc65357be2566e7dec29",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Stories/StoryApiV1Controller.php",
-                "lineNumber": 311,
-                "details": "Property App\\Models\\Story::$duration (int) does not accept array<int|string, string>|string|null.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "ac4b89016534b5317123eb5bb890a29018b9895b6709bc0caaa3313f54dda0a6",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
             "location": {
@@ -7256,18 +7232,6 @@
                 "path": "app/Http/Controllers/StoryComposeController.php",
                 "lineNumber": 375,
                 "details": "Property App\\Models\\Story::$active (int|null) does not accept true.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "0141cc2f2809ebc509b16d3723bb5d76539ab63ea82a3b0b970fba9dd0aa9cca",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryComposeController.php",
-                "lineNumber": 409,
-                "details": "Property App\\Models\\PollVote::$choice (int) does not accept array<int|string, string>|string|null.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
