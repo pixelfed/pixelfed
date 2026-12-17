@@ -7598,6 +7598,354 @@
             },
             "reason": "Redis facade docblock mirrors the phpredis extension; Laravel's connection accepts pipeline(callable) and set() with EX/TTL",
             "expires_at": null
+        },
+        {
+            "fingerprint": "b5f2e995d1f63bce58086f22674631dcb8614d566d734e392725cd00a2c28928",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Federation/Handlers/GroupContentHandler.php",
+                "lineNumber": 455,
+                "details": "Property App\\Models\\GroupComment::$is_nsfw (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "a125d0bdf396a0fee72e335818f1fa2502e2dded830e22a7dee084fa83253a13",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Federation/Handlers/GroupContentHandler.php",
+                "lineNumber": 458,
+                "details": "Property App\\Models\\GroupComment::$local (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "3c9e283e893159b6d6ad1f57863735bfa91624d96db9af09d47533c75dcd38ac",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Federation/Handlers/GroupContentHandler.php",
+                "lineNumber": 601,
+                "details": "Property App\\Models\\GroupComment::$is_nsfw (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "cf765bdfd1020daba243a0d3a32bcb0343ef9762e9f701954b87a868828e4da3",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Federation/Handlers/GroupInboxHandler.php",
+                "lineNumber": 199,
+                "details": "Property App\\Models\\GroupMember::$local_group (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "f5431822df4c61a0472256d6c511f7901d58c0125e25c41dcb0a15b2da21c118",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Federation/Handlers/GroupInboxHandler.php",
+                "lineNumber": 200,
+                "details": "Property App\\Models\\GroupMember::$local_profile (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "688c1d07e55c73d1304e20a823f83ba52b4ba14b58eee10f64882999e356a056",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Federation/Handlers/GroupInboxHandler.php",
+                "lineNumber": 201,
+                "details": "Property App\\Models\\GroupMember::$join_request (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "eb3ac9c62595d80ba0940483ac20fd072bcef7b2a8bde4c0b325139a3ab26364",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Federation/Handlers/GroupModerationHandler.php",
+                "lineNumber": 256,
+                "details": "Property App\\Models\\GroupReport::$open (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "2b13c8e858ae50da5d4f9ec6027e5af66e305798ea2f5189e66af1f9026b9be0",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Federation/Handlers/GroupRemoteHandler.php",
+                "lineNumber": 134,
+                "details": "Property App\\Models\\GroupMember::$join_request (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "248fa3e57b40e46d755f9e2c6fa944c5b03f1d01ca57b77241f8a3468c261daa",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Federation/Handlers/GroupRemoteHandler.php",
+                "lineNumber": 386,
+                "details": "Property App\\Models\\GroupBlock::$is_user (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "59069685889f45e7694bf958f674b42a64f269d251d9eb498c5a49028fdd0d55",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Federation/Handlers/GroupRemoteHandler.php",
+                "lineNumber": 387,
+                "details": "Property App\\Models\\GroupBlock::$moderated (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "93a885016d82fe0289d23cb2e832acef78dfd78be68434ac7aab659fae79dd54",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/V1Dot2/Admin/BlockedMediaController.php",
+                "lineNumber": 146,
+                "details": "Property App\\Models\\MediaBlocklist::$active (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "83e7d389401fdb1a017982098e05ff129234d51ad6cc8c0c54b943d5220ceac4",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/V1Dot2/Groups/GroupAdminController.php",
+                "lineNumber": 153,
+                "details": "Property App\\Models\\Group::$is_private (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "b42fe812212df4eca767b7a6be2a549a77449de8c1fe0cb5903e90a474082286",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/V1Dot2/Groups/GroupAdminController.php",
+                "lineNumber": 154,
+                "details": "Property App\\Models\\Group::$local_only (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "c8e3333f7e2906736b8a111f930d60bc96855207277df198b107d355b77ce196",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/V1Dot2/Groups/GroupAdminController.php",
+                "lineNumber": 156,
+                "details": "Property App\\Models\\Group::$activitypub (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "7b1396345cd92cc3c9330482dce5e60777dc9dfaa6c0fa62221ccd1156dcee5f",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/V1Dot2/Groups/GroupAdminController.php",
+                "lineNumber": 158,
+                "details": "Property App\\Models\\Group::$activitypub (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "5f6585be753f99643fecda9380905356d76ab8f8c6708cba1ce2165e3417978e",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/V1Dot2/Groups/GroupAdminController.php",
+                "lineNumber": 167,
+                "details": "Property App\\Models\\Group::$activitypub (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "35b90dc221cac11fdcc47e7cf397ffd3b9283183464cc37bacc6a832bda0e2db",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/V1Dot2/Groups/GroupCommentsController.php",
+                "lineNumber": 127,
+                "details": "Property App\\Models\\GroupComment::$is_nsfw (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "1a45e080c538b886d9b5363623a10a496a8968ed7938fb9a1feb05503c9deb31",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/V1Dot2/Groups/GroupCommentsController.php",
+                "lineNumber": 256,
+                "details": "Property App\\Models\\GroupComment::$is_nsfw (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "ec224859d183723d6b6a68d9346ab7b019bee015d7454b5fa0d5301ba941f099",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/V1Dot2/Groups/GroupsController.php",
+                "lineNumber": 274,
+                "details": "Property App\\Models\\Group::$activitypub (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "dbbd6c4de17960189cca713c8ac3f06c9f6c84ef9209671628db9879123ff309",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Groups/GroupModerationService.php",
+                "lineNumber": 140,
+                "details": "Property App\\Models\\GroupBlock::$is_user (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "9dbb37e206f5ba39264fc767b22ee6f0093194961fd8086f9a59da637f2a0ac3",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Groups/GroupModerationService.php",
+                "lineNumber": 141,
+                "details": "Property App\\Models\\GroupBlock::$moderated (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "1720d0ccc033fa62af49de8f19acc5e66a0234d18d558f71baf14278a66ccf02",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Groups/GroupRemoteService.php",
+                "lineNumber": 221,
+                "details": "Property App\\Models\\Group::$local (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "d774006400704fc6c5d0f647bff3f8a6052c712f54a92b237891afe5efbcc365",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Groups/GroupRemoteService.php",
+                "lineNumber": 229,
+                "details": "Property App\\Models\\Group::$is_private (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "6ca4ac0f555a75bcdd7a195f2a6090c6ee32cdabd68d36bf1a59b2294928bffd",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Groups/GroupRemoteService.php",
+                "lineNumber": 230,
+                "details": "Property App\\Models\\Group::$local_only (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "a29ed284d7b2f1779b5691f7c1a59ee44572ff48a9afef7199612c9d84356869",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Groups/GroupRemoteService.php",
+                "lineNumber": 231,
+                "details": "Property App\\Models\\Group::$activitypub (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "1ae0e8de5c729ba367c38a9f99cd7cec669744f0050098fdd7a43e0a65ed4e89",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Groups/GroupRemoteService.php",
+                "lineNumber": 582,
+                "details": "Property App\\Models\\GroupMember::$local_group (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "846dda02ab800c91d7f6e5606bb8e99a7c105429ef04385e920f5a5bb5263076",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Groups/GroupRemoteService.php",
+                "lineNumber": 583,
+                "details": "Property App\\Models\\GroupMember::$local_profile (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "10dd2f12dc4163ac005636321cc8fc3d893f9cb80eb49206d7441cdbfb276a53",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Groups/GroupRemoteService.php",
+                "lineNumber": 584,
+                "details": "Property App\\Models\\GroupMember::$join_request (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "64c119a3277600eef1428e6faf021eb96bf3bb2f50b5ee1add6316fc883e46ac",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/RemoteCollectionService.php",
+                "lineNumber": 212,
+                "details": "Property App\\Models\\Collection::$is_nsfw (bool) does not accept int.",
+                "evidenceKey": null
+            },
+            "reason": "Integer written to a column documented as bool after the model docblock update; stored value is identical, no behavior change",
+            "expires_at": null
         }
     ]
 }
