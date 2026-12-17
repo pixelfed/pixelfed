@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "resources/js/main.ts",
+    "resources/js/auth.ts",
+    "resources/js/portfolio/main.ts",
+    "resources/js/workers/*.ts",
+    "vite.config.ts"
+  ],
+  "project": ["resources/js/**/*.{ts,vue}"],
+  "ignoreDependencies": ["@fontsource-variable/inter", "@fontsource-variable/inter-tight"]
+}
