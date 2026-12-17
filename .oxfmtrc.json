@@ -15,9 +15,7 @@
   },
   "overrides": [
     {
-      "files": [
-        "*.css"
-      ],
+      "files": ["*.css"],
       "options": {
         "singleQuote": false
       }
@@ -30,6 +28,7 @@
     "node_modules/**",
     "bootstrap/cache/**",
     "package-lock.json",
-    "composer.lock"
+    "composer.lock",
+    "resources/js/assets/**"
   ]
 }

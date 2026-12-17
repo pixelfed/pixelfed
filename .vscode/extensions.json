@@ -9,6 +9,8 @@
         "github.vscode-github-actions",
         "bmewburn.vscode-intelephense-client",
         "redhat.vscode-yaml",
-        "ms-azuretools.vscode-docker"
+        "ms-azuretools.vscode-docker",
+        "oxc.oxc-vscode",
+        "vue.volar"
     ]
 }
