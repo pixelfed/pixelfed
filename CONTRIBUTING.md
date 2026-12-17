@@ -20,6 +20,7 @@ The web UI lives in ```resources/js``` and ```resources/css``` and is built with
 
 - ```npm ci``` installs the exact versions from ```package-lock.json```
 - ```npm run dev``` starts the Vite dev server with hot reload
+- ```npm test``` runs the Vitest unit tests (files named ```*.test.ts``` under ```resources/js/__tests__```)
 - ```npm run build``` type checks and builds into ```public/build```
 
 Build output in ```public/build``` is not committed, so do not add it to your pull request. Commit ```package-lock.json``` whenever you change ```package.json```.
