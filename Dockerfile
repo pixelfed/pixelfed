@@ -173,7 +173,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-COPY tsconfig.json vite.config.ts ./
+COPY tsconfig.json tsconfig.node.json tsconfig.worker.json vite.config.ts vitest.config.ts ./
 COPY resources ./resources
 
 RUN npm run build
