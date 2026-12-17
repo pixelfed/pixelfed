@@ -16,7 +16,11 @@ function act() {
 <template>
   <div
     class="pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4"
-    :class="update.visible.value ? 'bottom-[84px] dock:bottom-[172px]' : 'bottom-6 dock:bottom-28'"
+    :class="
+      update.visible.value
+        ? 'bottom-[calc(84px+env(safe-area-inset-bottom))] dock:bottom-[calc(172px+env(safe-area-inset-bottom))]'
+        : 'bottom-[calc(1.5rem+env(safe-area-inset-bottom))] dock:bottom-[calc(7rem+env(safe-area-inset-bottom))]'
+    "
     role="status"
     aria-live="polite"
   >

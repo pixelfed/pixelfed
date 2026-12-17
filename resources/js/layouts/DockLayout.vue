@@ -48,7 +48,12 @@ const immersive = useImmersiveState()
       <slot />
     </main>
 
-    <nav v-if="!immersive" aria-label="Main" data-vt-nav class="sticky bottom-6 z-10 mb-6 shrink-0 self-center">
+    <nav
+      v-if="!immersive"
+      aria-label="Main"
+      data-vt-nav
+      class="sticky bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-10 mb-[calc(1.5rem+env(safe-area-inset-bottom))] shrink-0 self-center"
+    >
       <slot name="nav" />
     </nav>
   </div>

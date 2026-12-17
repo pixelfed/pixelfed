@@ -39,6 +39,7 @@
 @foreach ($meta->links as $link)
     <link rel="{{ $link['rel'] }}"{!! isset($link['type']) ? ' type="'.e($link['type']).'"' : '' !!} href="{{ $link['href'] }}"{!! isset($link['title']) ? ' title="'.e($link['title']).'"' : '' !!}>
 @endforeach
+    <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
     <x-app-icons :manifest="true" />
@@ -59,6 +60,7 @@
                     meta.setAttribute('content', dark ? '#0b0b0c' : '#ffffff');
                     meta.removeAttribute('media');
                 });
+                document.querySelector('meta[name="color-scheme"]').setAttribute('content', theme);
             }
         })();
     </script>

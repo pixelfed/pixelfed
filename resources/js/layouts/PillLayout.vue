@@ -78,10 +78,15 @@ const immersive = useImmersiveState()
       v-if="!full"
       aria-hidden="true"
       data-pill-fade
-      class="pointer-events-none fixed inset-x-0 bottom-0 z-[9] h-24 bg-linear-to-t from-bg to-transparent"
+      class="pointer-events-none fixed inset-x-0 bottom-0 z-[9] h-[calc(6rem+env(safe-area-inset-bottom))] bg-linear-to-t from-bg to-transparent"
     />
 
-    <nav v-if="!immersive" aria-label="Main" data-vt-nav class="sticky bottom-5 z-10 mb-5 shrink-0 self-center">
+    <nav
+      v-if="!immersive"
+      aria-label="Main"
+      data-vt-nav
+      class="sticky bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-10 mb-[calc(1.25rem+env(safe-area-inset-bottom))] shrink-0 self-center"
+    >
       <slot name="nav" />
     </nav>
   </div>

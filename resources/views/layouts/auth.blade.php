@@ -11,6 +11,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex">
     <title>{{ View::hasSection('title') ? trim(View::yieldContent('title')).' · ' : '' }}{{ $siteName }}</title>
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
     <x-app-icons :manifest="true" />
     <script>
         (function () {
@@ -20,6 +23,13 @@
             } catch (e) {}
             var dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
             document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            if (theme === 'light' || theme === 'dark') {
+                document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+                    meta.setAttribute('content', dark ? '#0b0b0c' : '#ffffff');
+                    meta.removeAttribute('media');
+                });
+                document.querySelector('meta[name="color-scheme"]').setAttribute('content', theme);
+            }
         })();
     </script>
     @vite(['resources/css/auth.css', 'resources/js/auth.ts'])

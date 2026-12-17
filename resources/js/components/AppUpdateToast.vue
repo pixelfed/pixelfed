@@ -7,7 +7,7 @@ const update = useAppUpdate()
 
 <template>
   <div
-    class="pointer-events-none fixed inset-x-0 bottom-6 z-[69] flex justify-center px-4 dock:bottom-28"
+    class="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-[69] flex justify-center px-4 dock:bottom-[calc(7rem+env(safe-area-inset-bottom))]"
     role="status"
     aria-live="polite"
   >

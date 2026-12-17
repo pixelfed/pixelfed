@@ -67,7 +67,7 @@ watch(
     </div>
 
     <div
-      class="fixed inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-bg from-60% to-transparent px-4 pt-8 pb-6"
+      class="fixed inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-bg from-60% to-transparent px-4 pt-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
     >
       <div class="flex w-full max-w-[560px] flex-col items-center gap-2.5">
         <button
