@@ -9,7 +9,7 @@ interface Detector {
   detect(text: string): { language: string; isReliable(): boolean }
 }
 
-export const MIN_DETECT_LENGTH = 20
+const MIN_DETECT_LENGTH = 20
 
 const IDLE_UNLOAD = 120_000
 const MEMO_LIMIT = 300
@@ -101,7 +101,7 @@ function chineseScript(text: string): string {
   return traditional > simplified ? 'zh-TW' : 'zh'
 }
 
-export function detectableText(text: string): string {
+function detectableText(text: string): string {
   return text
     .replace(/https?:\/\/\S+/g, ' ')
     .replace(/(^|\s)@[\w.-]+(@[\w.-]+)?/g, ' ')
@@ -112,7 +112,7 @@ export function detectableText(text: string): string {
     .trim()
 }
 
-export function detectableLength(text: string): number {
+function detectableLength(text: string): number {
   return text.length + (text.match(WIDE)?.length ?? 0) * 2
 }
 

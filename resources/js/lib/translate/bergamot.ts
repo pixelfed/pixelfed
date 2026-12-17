@@ -9,7 +9,7 @@ const IDLE_MS = 90_000
 const UNKEPT_IDLE_MS = 600_000
 const WORKER_URL = '/bergamot/engine-worker.js'
 
-export const MODEL_CACHE = 'pixelfed-translation-models-v1'
+const MODEL_CACHE = 'pixelfed-translation-models-v1'
 
 export type TranslationSource = 'server' | 'mozilla'
 export type TranslationErrorCode = 'download' | 'storage' | 'engine'
@@ -39,7 +39,7 @@ interface RemoteRecord {
   attachment: { hash: string; size: number; filename: string; location: string }
 }
 
-export interface ModelFile {
+interface ModelFile {
   name: string
   fileType: string
   urls: string[]
@@ -67,7 +67,7 @@ export interface Progress {
   host: string | null
 }
 
-export function bergamotLanguage(code: string): string {
+function bergamotLanguage(code: string): string {
   const [primary, sub = ''] = code.split('-')
   const base = primary.toLowerCase()
   if (base === 'zh') {
@@ -82,7 +82,7 @@ export function bergamotLanguage(code: string): string {
   return base
 }
 
-export function fromBergamot(code: string): string {
+function fromBergamot(code: string): string {
   if (code === 'zh-Hans') {
     return 'zh'
   }
@@ -202,7 +202,7 @@ export function setTranslationSource(next: TranslationSource): void {
   }
 }
 
-export function loadCatalog(): Promise<Catalog> {
+function loadCatalog(): Promise<Catalog> {
   catalog ??= (async () => {
     if (source === 'server') {
       const fromServer = await http

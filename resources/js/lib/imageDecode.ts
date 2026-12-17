@@ -10,7 +10,7 @@ export interface WorkingPhoto {
   height: number
 }
 
-export function isHeic(file: File): boolean {
+function isHeic(file: File): boolean {
   return HEIC_TYPES.includes(file.type.toLowerCase()) || /\.(heic|heif)$/i.test(file.name)
 }
 

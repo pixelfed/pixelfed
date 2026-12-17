@@ -1,7 +1,7 @@
 import { appConfig } from './config'
 import { openRemoteInteraction, type RemoteRequest } from './remoteInteraction'
 
-export function appPath(fullPath: string): string {
+function appPath(fullPath: string): string {
   const base = appConfig.base.replace(/\/+$/, '')
   return `${base}${fullPath.startsWith('/') ? fullPath : `/${fullPath}`}`
 }

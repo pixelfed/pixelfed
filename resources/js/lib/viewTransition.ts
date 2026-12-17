@@ -2,7 +2,7 @@ import { nextTick } from 'vue'
 import type { Router } from 'vue-router'
 import { motionReduced } from '@/composables/useMotion'
 
-export type TransitionKind = 'page' | 'back' | 'open' | 'close' | 'swap' | 'next' | 'prev' | 'theme' | 'layout'
+type TransitionKind = 'page' | 'back' | 'open' | 'close' | 'swap' | 'next' | 'prev' | 'theme' | 'layout'
 
 export interface TransitionOptions {
   kind: TransitionKind
@@ -45,7 +45,7 @@ async function settle(): Promise<void> {
   await nextTick()
 }
 
-export function transitionsEnabled(): boolean {
+function transitionsEnabled(): boolean {
   return (
     typeof document.startViewTransition === 'function' && !motionReduced() && document.visibilityState === 'visible'
   )

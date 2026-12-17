@@ -23,7 +23,7 @@ export interface LandingLayoutDef {
   copy: LandingCopyDef[]
 }
 
-export interface LandingLayoutConfig {
+interface LandingLayoutConfig {
   sections: Record<string, boolean>
   options: Record<string, string | number | null>
   copy: Record<string, string>

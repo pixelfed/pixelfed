@@ -59,7 +59,7 @@ function readIfd(view: DataView, at: number, little: boolean, wanted: number[]):
   return { entries, exif }
 }
 
-export function cameraTiff(tiff: Uint8Array): Uint8Array | null {
+function cameraTiff(tiff: Uint8Array): Uint8Array | null {
   if (tiff.length < 8) {
     return null
   }

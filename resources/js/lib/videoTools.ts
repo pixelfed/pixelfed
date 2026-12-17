@@ -22,7 +22,7 @@ export interface VideoEdits {
   quality: VideoQuality
 }
 
-export interface VideoCrop {
+interface VideoCrop {
   left: number
   top: number
   width: number
@@ -46,7 +46,7 @@ export class VideoTooLargeError extends Error {}
 
 export const CONVERTIBLE_VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska', 'video/x-m4v']
 
-export const ASPECT_RATIOS: Record<Exclude<VideoAspect, 'original'>, number> = {
+const ASPECT_RATIOS: Record<Exclude<VideoAspect, 'original'>, number> = {
   square: 1,
   portrait: 4 / 5,
   landscape: 16 / 9,
@@ -66,7 +66,7 @@ function load() {
   return import('mediabunny')
 }
 
-export function canUseWebCodecs(): boolean {
+function canUseWebCodecs(): boolean {
   return typeof window !== 'undefined' && 'VideoEncoder' in window && 'VideoDecoder' in window
 }
 
@@ -88,7 +88,7 @@ export function canOptimizeVideo(): Promise<boolean> {
   return encoderCheck
 }
 
-export function playsEverywhere(codec: string | null, parameters: string | null, audioCodec: string | null): boolean {
+function playsEverywhere(codec: string | null, parameters: string | null, audioCodec: string | null): boolean {
   if (codec !== 'avc') {
     return false
   }

@@ -22,7 +22,7 @@ export function setSudoHandler(handler: () => void) {
   onSudoRequired = handler
 }
 
-export function refreshCsrf(): Promise<void> {
+function refreshCsrf(): Promise<void> {
   csrfRefresh ??= axios
     .get('/sanctum/csrf-cookie', { withCredentials: true })
     .then(() => undefined)

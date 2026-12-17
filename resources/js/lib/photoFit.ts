@@ -22,7 +22,7 @@ export interface FittedPhoto {
   fullSize: boolean
 }
 
-export class PhotoFitError extends Error {}
+class PhotoFitError extends Error {}
 
 const LOSSY_QUALITY = [0.92, 0.86, 0.8]
 const SEARCH_QUALITY = 0.86

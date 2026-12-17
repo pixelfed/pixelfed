@@ -27,7 +27,7 @@ let snoozeTimer: ReturnType<typeof setTimeout> | undefined
 const updateReady = ref(false)
 const snoozed = ref(false)
 
-export function isChunkError(error: unknown): boolean {
+function isChunkError(error: unknown): boolean {
   if (!(error instanceof Error)) {
     return false
   }
@@ -47,7 +47,7 @@ function markStale() {
 /**
  * Asks the server which web UI build is live, and flags an update once it differs from the one this page loaded.
  */
-export function pollBuild(loaded: string = appConfig.build): Promise<void> {
+function pollBuild(loaded: string = appConfig.build): Promise<void> {
   if (!loaded || updateReady.value) {
     return Promise.resolve()
   }
@@ -101,7 +101,7 @@ function readGuard(): { href: string; at: number } | null {
   }
 }
 
-export function hardNavigate(href: string): boolean {
+function hardNavigate(href: string): boolean {
   const guard = readGuard()
   if (guard && guard.href === href && Date.now() - guard.at < RELOAD_GUARD) {
     return false
@@ -115,7 +115,7 @@ export function hardNavigate(href: string): boolean {
   return true
 }
 
-export function checkBuild(url: string = import.meta.url): Promise<boolean> {
+function checkBuild(url: string = import.meta.url): Promise<boolean> {
   if (stale) {
     return Promise.resolve(true)
   }

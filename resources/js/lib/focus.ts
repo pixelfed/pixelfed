@@ -24,7 +24,7 @@ const round = (value: number) => {
   return rounded === 0 ? 0 : rounded
 }
 
-export function readFocus(value: unknown): MediaFocus | null {
+function readFocus(value: unknown): MediaFocus | null {
   if (!value || typeof value !== 'object') {
     return null
   }

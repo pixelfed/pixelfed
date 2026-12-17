@@ -100,7 +100,7 @@ export function stripTone(emoji: string): string {
   return emoji.replace(TONE_RE, '')
 }
 
-export function haystack(...parts: string[]): string {
+function haystack(...parts: string[]): string {
   return ` ${parts.join(' ').toLowerCase().split(SPLIT_RE).join(' ')} `
 }
 

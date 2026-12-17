@@ -45,7 +45,7 @@ function settle(id: string, field: CountField, value: number): number {
   return Math.max(0, value + entry.delta)
 }
 
-export function settleAccount<T extends Account>(account: T): T {
+function settleAccount<T extends Account>(account: T): T {
   const followers = settle(account.id, 'followers_count', account.followers_count)
   const following = settle(account.id, 'following_count', account.following_count)
   if (followers === account.followers_count && following === account.following_count) {

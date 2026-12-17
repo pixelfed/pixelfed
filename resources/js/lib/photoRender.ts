@@ -9,7 +9,7 @@ import {
   type FilterOverlay,
 } from '@/lib/photoFilters'
 
-export interface RenderOptions {
+interface RenderOptions {
   width: number
   height: number
   full?: boolean
@@ -178,7 +178,7 @@ void main() {
 
 const SHAPES = { solid: 1, radial: 2, linear: 3 } as const
 const CANVAS_MAX = 3072
-export const EXPORT_MAX = 4096
+const EXPORT_MAX = 4096
 const JPEG_QUALITY = [0.92, 0.86, 0.8]
 
 function params(edits: PhotoEdits, source: Size, options: RenderOptions): Params {
@@ -543,7 +543,7 @@ export function createRenderer(canvas: HTMLCanvasElement, source: PhotoSource, k
   return createWebGl(canvas, source, keep) ?? createCanvas2d(canvas, source)
 }
 
-export function webglMaxSize(): number {
+function webglMaxSize(): number {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl') as WebGLRenderingContext | null
   if (!gl) {
@@ -602,7 +602,7 @@ function renamed(name: string, type: string): string {
   return `${base}.${type === 'image/jpeg' ? 'jpg' : type.split('/')[1]}`
 }
 
-export class PhotoTooLargeError extends Error {}
+class PhotoTooLargeError extends Error {}
 
 export async function exportPhoto(
   file: File,

@@ -1,7 +1,7 @@
-export type FilterOpName = 'sepia' | 'saturate' | 'hue' | 'brightness' | 'contrast' | 'grayscale'
+type FilterOpName = 'sepia' | 'saturate' | 'hue' | 'brightness' | 'contrast' | 'grayscale'
 export type FilterOp = [FilterOpName, number]
 export type BlendMode = 'multiply' | 'overlay' | 'lighten' | 'darken' | 'soft-light' | 'screen'
-export type Rgba = [number, number, number, number]
+type Rgba = [number, number, number, number]
 
 export interface FilterOverlay {
   shape: 'solid' | 'radial' | 'linear'

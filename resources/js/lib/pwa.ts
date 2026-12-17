@@ -21,10 +21,7 @@ function displayStandalone(): boolean {
   )
 }
 
-export function installGuide(
-  agent = navigator.userAgent,
-  touchPoints = navigator.maxTouchPoints ?? 0,
-): InstallGuide | null {
+function installGuide(agent = navigator.userAgent, touchPoints = navigator.maxTouchPoints ?? 0): InstallGuide | null {
   const ios = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && touchPoints > 1)
   if (ios) {
     return 'ios'
