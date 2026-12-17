@@ -15,6 +15,8 @@ class StoryIndexService
 
     private const int REBUILD_LOCK_TTL = 300;
 
+    private const int REPAIR_THROTTLE = 60;
+
     private function authorKey($authorId)
     {
         return "story:by_author:{$authorId}";
@@ -338,20 +340,7 @@ class StoryIndexService
                 ->chunkById(500, function ($stories) use (&$stats) {
                     foreach ($stories as $story) {
                         try {
-                            $storyObj = (object) [
-                                'id' => $story->id,
-                                'profile_id' => $story->profile_id,
-                                'active' => $story->active,
-                                'created_at' => now()->parse($story->created_at),
-                                'expires_at' => now()->parse($story->expires_at),
-                                'duration' => $story->duration,
-                                'story' => $story->story ? json_decode($story->story, true) : null,
-                                'view_count' => $story->view_count ?? 0,
-                                'type' => $story->type,
-                                'path' => $story->path,
-                            ];
-
-                            $this->indexStory($storyObj);
+                            $this->indexStory($this->fromRow($story));
                             $stats['indexed']++;
                         } catch (\Throwable $e) {
                             $stats['errors']++;
@@ -484,7 +473,6 @@ class StoryIndexService
         }
 
         $pid = (string) $viewerId;
-        $opt = $this->withScoresOpt();
 
         if (! Redis::exists("following:{$pid}")) {
             $this->hydrateFollowingFromSql($viewerId);
@@ -518,7 +506,10 @@ class StoryIndexService
             $authorIds = $this->redisArray(fn () => Redis::sinter("following:{$pid}", 'story:active_authors'));
         }
 
-        if ($this->redisInt(fn () => Redis::zcard($this->authorKey($pid))) > 0) {
+        if (
+            $this->redisInt(fn () => Redis::zcard($this->authorKey($pid))) > 0
+            || $this->redisBool(fn () => Redis::sismember('story:active_authors', $pid))
+        ) {
             array_unshift($authorIds, $pid);
             $authorIds = array_values(array_unique($authorIds));
         }
@@ -527,34 +518,12 @@ class StoryIndexService
             return [];
         }
 
-        $responses = $this->redisArray(fn () => Redis::pipeline(function ($pipe) use ($authorIds, $opt) {
-            foreach ($authorIds as $aid) {
-                $pipe->zrevrange("story:by_author:{$aid}", 0, -1, $opt);
-            }
-        }));
+        [$authorToStoryIds, $authorLatestTs, $storyMap, $storyScores] = $this->readAuthors($authorIds);
 
-        $authorToStoryIds = [];
-        $authorLatestTs = [];
-        foreach ($authorIds as $i => $aid) {
-            $withScores = $responses[$i] ?? [];
-            // Ensure withScores is also an array
-            $withScores = $this->redisToArray($withScores);
-            $authorToStoryIds[$aid] = array_keys($withScores);
-            $authorLatestTs[$aid] = $withScores ? (float) array_values($withScores)[0] : 0.0;
-        }
+        $broken = $this->brokenAuthors($authorToStoryIds, $storyMap, $storyScores);
 
-        $allStoryIds = [];
-        foreach ($authorToStoryIds as $list) {
-            $allStoryIds = array_merge($allStoryIds, $list);
-        }
-        $allStoryIds = array_values(array_unique($allStoryIds));
-
-        $storyMap = [];
-        foreach ($allStoryIds as $sid) {
-            $h = $this->redisArray(fn () => Redis::hgetall($this->storyKey($sid)));
-            if (! empty($h)) {
-                $storyMap[$sid] = $h;
-            }
+        if ($broken !== [] && $this->repairAuthors($broken) > 0) {
+            [$authorToStoryIds, $authorLatestTs, $storyMap] = $this->readAuthors($authorIds);
         }
 
         $seenCache = [];
@@ -746,6 +715,222 @@ class StoryIndexService
         return $nodes;
     }
 
+    public function repairAuthors(array $profileIds, bool $throttle = true): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $profileIds))));
+
+        if ($throttle) {
+            $ids = array_values(array_filter($ids, fn (int $id): bool => $this->claimRepair($id)));
+        }
+
+        $indexed = 0;
+
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $live = [];
+
+            $rows = DB::table('stories')
+                ->whereIn('profile_id', $chunk)
+                ->where('active', true)
+                ->where('expires_at', '>', now())
+                ->get();
+
+            foreach ($rows as $row) {
+                try {
+                    $this->indexStory($this->fromRow($row));
+                    $live[(int) $row->profile_id][] = (string) $row->id;
+                    $indexed++;
+                } catch (\Throwable $e) {
+                    Log::warning('StoryIndexService: could not repair story '.$row->id.': '.$e->getMessage());
+                }
+            }
+
+            $this->prune($chunk, $live);
+        }
+
+        return $indexed;
+    }
+
+    public function reconcile(): array
+    {
+        $stats = ['checked' => 0, 'authors' => 0, 'indexed' => 0, 'cleared' => 0];
+        $broken = [];
+        $liveAuthors = [];
+
+        DB::table('stories')
+            ->select('id', 'profile_id', 'can_reply')
+            ->where('active', true)
+            ->where('expires_at', '>', now())
+            ->orderBy('id')
+            ->chunkById(500, function ($rows) use (&$stats, &$broken, &$liveAuthors) {
+                $rows = $rows->values();
+
+                $results = $this->redisArray(fn () => Redis::pipeline(function ($pipe) use ($rows) {
+                    foreach ($rows as $row) {
+                        $pipe->hget($this->storyKey($row->id), 'can_reply');
+                        $pipe->zscore($this->authorKey($row->profile_id), (string) $row->id);
+                        $pipe->sismember('story:active_authors', (string) $row->profile_id);
+                    }
+                }));
+
+                foreach ($rows as $i => $row) {
+                    $stats['checked']++;
+                    $author = (int) $row->profile_id;
+                    $liveAuthors[$author] = true;
+
+                    $reply = $results[$i * 3] ?? null;
+                    $score = $results[$i * 3 + 1] ?? null;
+                    $member = $this->redisToBool($results[$i * 3 + 2] ?? false);
+                    $expected = $row->can_reply ? '1' : '0';
+
+                    if (! is_string($reply) || $reply !== $expected || $score === null || $score === false || ! $member) {
+                        $broken[$author] = true;
+                    }
+                }
+            });
+
+        $stats['authors'] = count($broken);
+        $stats['indexed'] = $this->repairAuthors(array_keys($broken), false);
+
+        $listed = array_map('intval', $this->redisArray(fn () => Redis::smembers('story:active_authors')));
+        $stale = array_values(array_filter($listed, fn (int $id): bool => $id > 0 && ! isset($liveAuthors[$id])));
+
+        if ($stale !== []) {
+            $this->repairAuthors($stale, false);
+            $stats['cleared'] = count($stale);
+        }
+
+        return $stats;
+    }
+
+    private function heal(int $profileId): void
+    {
+        $state = $this->redisArray(fn () => Redis::pipeline(function ($pipe) use ($profileId) {
+            $pipe->exists($this->authorKey($profileId));
+            $pipe->sismember('story:active_authors', (string) $profileId);
+        }));
+
+        if (! $this->redisToBool($state[0] ?? false) && $this->redisToBool($state[1] ?? false)) {
+            $this->repairAuthors([$profileId]);
+        }
+    }
+
+    private function claimRepair(int $profileId): bool
+    {
+        $key = "story:repair:{$profileId}";
+
+        if (! $this->redisBool(fn () => Redis::setnx($key, '1'))) {
+            return false;
+        }
+
+        Redis::expire($key, self::REPAIR_THROTTLE);
+
+        return true;
+    }
+
+    private function prune(array $profileIds, array $live): void
+    {
+        foreach ($profileIds as $id) {
+            if (! isset($live[$id])) {
+                Redis::del($this->authorKey($id));
+                Redis::srem('story:active_authors', (string) $id);
+
+                continue;
+            }
+
+            $indexed = array_map('strval', $this->redisArray(fn () => Redis::zrange($this->authorKey($id), 0, -1)));
+            $stale = array_values(array_diff($indexed, $live[$id]));
+
+            if ($stale !== []) {
+                Redis::zrem($this->authorKey($id), ...$stale);
+            }
+        }
+    }
+
+    private function readAuthors(array $authorIds): array
+    {
+        $authorIds = array_values($authorIds);
+        $opt = $this->withScoresOpt();
+
+        $responses = $this->redisArray(fn () => Redis::pipeline(function ($pipe) use ($authorIds, $opt) {
+            foreach ($authorIds as $aid) {
+                $pipe->zrevrange($this->authorKey($aid), 0, -1, $opt);
+            }
+        }));
+
+        $authorToStoryIds = [];
+        $authorLatestTs = [];
+        $storyScores = [];
+
+        foreach ($authorIds as $i => $aid) {
+            $withScores = $this->redisToArray($responses[$i] ?? []);
+            $authorToStoryIds[$aid] = array_keys($withScores);
+            $authorLatestTs[$aid] = $withScores ? (float) array_values($withScores)[0] : 0.0;
+
+            foreach ($withScores as $sid => $score) {
+                $storyScores[$sid] = (float) $score;
+            }
+        }
+
+        $storyMap = [];
+
+        foreach (array_keys($storyScores) as $sid) {
+            $h = $this->redisArray(fn () => Redis::hgetall($this->storyKey($sid)));
+
+            if (! empty($h)) {
+                $storyMap[$sid] = $h;
+            }
+        }
+
+        return [$authorToStoryIds, $authorLatestTs, $storyMap, $storyScores];
+    }
+
+    private function brokenAuthors(array $authorToStoryIds, array $storyMap, array $storyScores): array
+    {
+        $cutoff = time() - self::STORY_TTL;
+        $broken = [];
+
+        foreach ($authorToStoryIds as $aid => $ids) {
+            if ($ids === []) {
+                $broken[] = (int) $aid;
+
+                continue;
+            }
+
+            foreach ($ids as $sid) {
+                if (! isset($storyMap[$sid]) && ($storyScores[$sid] ?? 0) > $cutoff) {
+                    $broken[] = (int) $aid;
+
+                    break;
+                }
+            }
+        }
+
+        return $broken;
+    }
+
+    private function fromRow(object $row): object
+    {
+        $story = $row->story ?? null;
+
+        if (is_string($story)) {
+            $story = json_decode($story, true);
+        }
+
+        return (object) [
+            'id' => $row->id,
+            'profile_id' => $row->profile_id,
+            'active' => $row->active,
+            'created_at' => Carbon::parse($row->created_at),
+            'expires_at' => Carbon::parse($row->expires_at),
+            'duration' => $row->duration ?? 0,
+            'story' => is_array($story) ? $story : null,
+            'view_count' => $row->view_count ?? 0,
+            'type' => $row->type,
+            'path' => $row->path,
+            'can_reply' => (bool) ($row->can_reply ?? true),
+        ];
+    }
+
     private function hydrateFollowingFromSql(int $viewerId): void
     {
         $followingKey = "following:{$viewerId}";
@@ -784,6 +969,8 @@ class StoryIndexService
 
     public function activeStoryCount(int $profileId): int
     {
+        $this->heal($profileId);
+
         $min = '('.(time() - self::STORY_TTL);
 
         return $this->redisInt(fn () => Redis::zcount($this->authorKey($profileId), $min, '+inf'));
@@ -794,6 +981,8 @@ class StoryIndexService
      */
     public function activeStoryIds(int $profileId): array
     {
+        $this->heal($profileId);
+
         $min = '('.(time() - self::STORY_TTL);
 
         return array_values(array_map('strval', $this->redisArray(fn () => Redis::zrangebyscore($this->authorKey($profileId), $min, '+inf'))));
@@ -804,6 +993,8 @@ class StoryIndexService
      */
     public function latestStoryId(int $profileId): ?int
     {
+        $this->heal($profileId);
+
         $min = '('.(time() - self::STORY_TTL);
 
         $ids = $this->redisArray(fn () => Redis::zrevrangebyscore(
