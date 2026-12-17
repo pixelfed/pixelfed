@@ -16,7 +16,7 @@ class ActivityIntentsController extends Controller
     public function lookup(Request $request, ActivityIntentService $intents): JsonResponse
     {
         abort_unless(ActivityIntentService::enabled(), 404);
-        abort_if(PublicContentService::restricted() && ! Auth::check() && ! Auth::guard('api')->check(), 403, 'This server requires an account');
+        abort_if(PublicContentService::restricted() && $request->user() === null && ! Auth::guard('api')->check(), 403, 'This server requires an account');
 
         $request->validate([
             'handle' => 'required|string|max:320',

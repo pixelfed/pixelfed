@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
 
 /**
  * @property int $id
+ * @property bool $local_only
  * @property string|null $uri
  * @property string|null $caption
  * @property string|null $rendered
