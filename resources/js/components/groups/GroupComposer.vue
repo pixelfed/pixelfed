@@ -14,6 +14,7 @@ import KlipyPicker from '@/components/KlipyPicker.vue'
 import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
 import { useDropTarget } from '@/composables/useFileDrop'
 import { useCreateGroupPost } from '@/composables/useGroups'
+import { useReorder } from '@/composables/useReorder'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { readCameraExif } from '@/lib/exif'
@@ -316,6 +317,18 @@ async function fitDraft(key: number, file: File) {
   }
 }
 
+function moveDraft(from: number, to: number) {
+  const list = [...drafts.value]
+  if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) {
+    return
+  }
+  const [draft] = list.splice(from, 1)
+  list.splice(to, 0, draft)
+  drafts.value = list
+}
+
+const reorder = useReorder(moveDraft, () => drafts.value.length)
+
 function removeDraft(key: number) {
   fitting.get(key)?.abort()
   const draft = drafts.value.find((item) => item.key === key)
@@ -547,11 +560,20 @@ const roundPressed = `${roundShape} bg-ink text-bg`
 
       <ul v-if="drafts.length" class="grid grid-cols-4 gap-2 @md:pl-[50px]" aria-label="Photos">
         <li
-          v-for="draft in drafts"
+          v-for="(draft, index) in drafts"
           :key="draft.key"
+          v-bind="reorder.bind(index)"
+          :tabindex="drafts.length > 1 ? 0 : undefined"
+          :aria-label="drafts.length > 1 ? `Photo ${index + 1} of ${drafts.length}` : undefined"
           class="relative aspect-square overflow-hidden rounded-xl bg-screen"
+          :class="[
+            reorder.over.value === index && reorder.from.value !== index
+              ? 'shadow-[0_0_0_2px_var(--color-accent)]'
+              : '',
+            reorder.from.value === index ? 'opacity-40' : '',
+          ]"
         >
-          <img :src="draft.preview" :alt="draft.alt" class="size-full object-cover" />
+          <img :src="draft.preview" :alt="draft.alt" draggable="false" class="size-full object-cover" />
           <span
             v-if="draft.optimizing"
             class="absolute inset-0 flex items-center justify-center bg-black/45 text-white"
@@ -581,6 +603,10 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           </button>
         </li>
       </ul>
+      <p v-if="drafts.length > 1" class="text-caption text-mute @md:pl-[50px]">
+        <span class="pointer-coarse:hidden">Drag the photos to change the order.</span>
+        <span class="hidden pointer-coarse:inline">Press and hold a photo to drag it.</span>
+      </p>
 
       <div v-if="gif" class="flex flex-col gap-2 @md:pl-[50px]">
         <div

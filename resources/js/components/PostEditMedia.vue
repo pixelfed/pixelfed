@@ -5,6 +5,7 @@ import FocusPreviews from '@/components/FocusPreviews.vue'
 import FocusStage from '@/components/FocusStage.vue'
 import { useAltRequired } from '@/composables/useAltRequired'
 import type { EditableMedia, MediaListEditor } from '@/composables/usePostEditor'
+import { useReorder } from '@/composables/useReorder'
 import { fromPoint, pointPosition, toPoint, type FocusPoint } from '@/lib/focus'
 
 const props = withDefaults(
@@ -24,8 +25,7 @@ const slots = useSlots()
 const { media, removed, selected, selectedId, selectedIndex, move, moveTo, remove, restore } = props.editor
 const altRequired = useAltRequired()
 
-const dragFrom = ref<number | null>(null)
-const dragOver = ref<number | null>(null)
+const reorder = useReorder(moveTo, () => media.value.length)
 const focusing = ref<string | null>(null)
 
 const focusItem = computed(() =>
@@ -57,26 +57,6 @@ const removedLabel = computed(() => {
 })
 
 const listed = computed(() => media.value.length > 1 || (!!slots.default && media.value.length > 0))
-
-function onDragStart(event: DragEvent, index: number) {
-  dragFrom.value = index
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', media.value[index]?.id ?? '')
-  }
-}
-
-function onDrop(index: number) {
-  if (dragFrom.value !== null) {
-    moveTo(dragFrom.value, index)
-  }
-  onDragEnd()
-}
-
-function onDragEnd() {
-  dragFrom.value = null
-  dragOver.value = null
-}
 
 const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-white disabled:opacity-40'
 </script>
@@ -204,21 +184,18 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
           :key="item.id"
           type="button"
           role="listitem"
-          draggable="true"
+          v-bind="reorder.bind(index)"
           :aria-label="`${item.kind === 'video' ? 'Video' : 'Photo'} ${index + 1}${item.id === selectedId ? ', selected' : ''}`"
           :aria-current="item.id === selectedId ? 'true' : undefined"
           class="relative block rounded-[10px] p-0.5"
           :class="[
             item.id === selectedId ? 'shadow-[0_0_0_2px_var(--color-ink)]' : '',
-            dragOver === index && dragFrom !== index ? 'shadow-[0_0_0_2px_var(--color-accent)]' : '',
-            dragFrom === index ? 'opacity-40' : '',
+            reorder.over.value === index && reorder.from.value !== index
+              ? 'shadow-[0_0_0_2px_var(--color-accent)]'
+              : '',
+            reorder.from.value === index ? 'opacity-40' : '',
           ]"
           @click="selectedId = item.id"
-          @dragstart="onDragStart($event, index)"
-          @dragenter.prevent="dragOver = index"
-          @dragover.prevent
-          @drop.prevent="onDrop(index)"
-          @dragend="onDragEnd"
         >
           <img
             :src="thumbPosition(item) ? item.url : item.previewUrl"
@@ -265,7 +242,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
     </p>
     <p v-else-if="media.length > 1" class="text-caption text-mute">
       <span class="pointer-coarse:hidden">Drag the thumbnails or use the arrows to change the order.</span>
-      <span class="hidden pointer-coarse:inline">Use the arrows to change the order.</span>
+      <span class="hidden pointer-coarse:inline">Press and hold a thumbnail to drag it, or use the arrows.</span>
     </p>
   </div>
 </template>

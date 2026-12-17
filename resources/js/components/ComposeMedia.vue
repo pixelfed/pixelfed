@@ -7,6 +7,7 @@ import PhotoEditor from '@/components/PhotoEditor.vue'
 import VideoEditor from '@/components/VideoEditor.vue'
 import { useAltRequired } from '@/composables/useAltRequired'
 import { useCompose, type ComposeItem } from '@/composables/useCompose'
+import { useReorder } from '@/composables/useReorder'
 import { fromPoint, pointPosition, toPoint, type FocusPoint } from '@/lib/focus'
 import type { PhotoEdits } from '@/lib/photoEdits'
 import { defaultEdits, formatBytes, formatClock, resolutionLabel, type VideoEdits } from '@/lib/videoTools'
@@ -38,6 +39,7 @@ const {
   selectedIndex,
   selectedKey,
   sharing,
+  moveItem,
   removeItem,
   retry,
   applyVideoEdits,
@@ -48,6 +50,12 @@ const {
 } = useCompose()
 
 const altRequired = useAltRequired()
+const reorder = useReorder(moveItem, () => items.value.length)
+
+function move(key: string, offset: number) {
+  const index = items.value.findIndex((item) => item.key === key)
+  moveItem(index, index + offset)
+}
 
 function needsAlt(item: ComposeItem): boolean {
   return altRequired.value && item.kind === 'image' && item.state !== 'error' && !item.alt.trim()
@@ -417,7 +425,34 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         <AppIcon name="trash-outline" :size="20" />
       </button>
 
-      <div v-if="!focusItem" class="pointer-events-none absolute bottom-5 left-5 flex flex-wrap items-center gap-2">
+      <div v-if="items.length > 1 && !focusItem" class="absolute right-4 bottom-4 flex gap-2">
+        <button
+          type="button"
+          aria-label="Move earlier"
+          class="size-touch disabled:opacity-40"
+          :class="overlay"
+          :disabled="selectedIndex <= 0"
+          @click="move(selected.key, -1)"
+        >
+          <AppIcon name="chevron-back" :size="20" />
+        </button>
+        <button
+          type="button"
+          aria-label="Move later"
+          class="size-touch disabled:opacity-40"
+          :class="overlay"
+          :disabled="selectedIndex >= items.length - 1"
+          @click="move(selected.key, 1)"
+        >
+          <AppIcon name="chevron-forward" :size="20" />
+        </button>
+      </div>
+
+      <div
+        v-if="!focusItem"
+        class="pointer-events-none absolute bottom-5 left-5 flex flex-wrap items-center gap-2"
+        :class="items.length > 1 ? 'right-28' : 'right-5'"
+      >
         <span v-if="items.length > 1" class="h-8 px-3 text-small font-semibold" :class="overlay">
           {{ selectedIndex + 1 }} / {{ items.length }}
         </span>
@@ -460,12 +495,15 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         :key="item.key"
         type="button"
         role="listitem"
+        v-bind="reorder.bind(index)"
         :aria-label="`File ${index + 1}${item.key === selectedKey ? ', selected' : ''}${needsAlt(item) ? ', needs alt text' : ''}`"
         :aria-current="item.key === selectedKey ? 'true' : undefined"
         class="relative block p-0.5"
         :class="[
           variant === 'dock' ? 'rounded-md' : 'rounded-[10px]',
           item.key === selectedKey ? 'shadow-[0_0_0_2px_var(--color-ink)]' : '',
+          reorder.over.value === index && reorder.from.value !== index ? 'shadow-[0_0_0_2px_var(--color-accent)]' : '',
+          reorder.from.value === index ? 'opacity-40' : '',
         ]"
         @click="selectedKey = item.key"
       >
@@ -475,6 +513,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
           muted
           playsinline
           preload="metadata"
+          draggable="false"
           class="block size-16 bg-tile object-cover"
           :class="variant === 'dock' ? 'rounded-sm' : 'rounded-lg'"
         />
@@ -482,6 +521,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
           v-else
           :src="item.previewUrl"
           alt=""
+          draggable="false"
           class="block size-16 bg-tile object-cover"
           :class="variant === 'dock' ? 'rounded-sm' : 'rounded-lg'"
           :style="photoPosition(item)"
@@ -550,6 +590,11 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
       <span class="ml-1 text-caption text-mute">{{ items.length }} of {{ limit }}</span>
       <FocusPreviews v-if="focusItem" :src="focusItem.previewUrl" :point="focusPoint" size="sm" class="ml-auto" />
     </div>
+
+    <p v-if="items.length > 1 && !focusItem" class="text-caption text-mute">
+      <span class="pointer-coarse:hidden">Drag the thumbnails or use the arrows to change the order.</span>
+      <span class="hidden pointer-coarse:inline">Press and hold a thumbnail to drag it, or use the arrows.</span>
+    </p>
 
     <VideoEditor v-if="editorProps" v-bind="editorProps" @close="editing = null" @apply="applyEdits" />
     <PhotoEditor

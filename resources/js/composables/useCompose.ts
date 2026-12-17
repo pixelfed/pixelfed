@@ -516,6 +516,16 @@ function retry(key: string) {
   }
 }
 
+function moveItem(from: number, to: number) {
+  const list = [...items.value]
+  if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) {
+    return
+  }
+  const [item] = list.splice(from, 1)
+  list.splice(to, 0, item)
+  items.value = list
+}
+
 function removeItem(key: string) {
   const index = items.value.findIndex((item) => item.key === key)
   if (index < 0) {
@@ -686,6 +696,7 @@ export function useCompose() {
     hasFailed,
     maxCollections: MAX_COLLECTIONS,
     addFiles,
+    moveItem,
     removeItem,
     retry,
     applyVideoEdits,
