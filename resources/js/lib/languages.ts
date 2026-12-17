@@ -113,7 +113,7 @@ function knownLanguages() {
     known = CODES.flatMap((code) => {
       const name = nameOf(code)
       return name ? [{ code, name, native: nativeNameOf(code) }] : []
-    }).sort((a, b) => a.name.localeCompare(b.name, 'en'))
+    }).toSorted((a, b) => a.name.localeCompare(b.name, 'en'))
   }
   return known
 }

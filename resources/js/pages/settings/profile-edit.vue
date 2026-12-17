@@ -257,9 +257,9 @@ async function save() {
     }
     if (extrasDirty.value) {
       const current = settings.value
-      await account.mutation.mutateAsync({
-        ...(extras.pronouns.join(',') !== current?.pronouns.join(',') ? { pronouns: [...extras.pronouns] } : {}),
-      })
+      await account.mutation.mutateAsync(
+        extras.pronouns.join(',') !== current?.pronouns.join(',') ? { pronouns: [...extras.pronouns] } : {},
+      )
     }
     saved.value = true
   } catch {

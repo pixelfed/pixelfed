@@ -84,7 +84,7 @@ const reasons = computed(() => {
   }
   const sorted = (Object.keys(REASONS) as DeliveryReason[])
     .filter((key) => key !== 'other' && h.reasons[key] > 0)
-    .sort((a, b) => h.reasons[b] - h.reasons[a])
+    .toSorted((a, b) => h.reasons[b] - h.reasons[a])
   const top = sorted.slice(0, 4)
   const rest = h.failed - top.reduce((sum, key) => sum + h.reasons[key], 0)
   const rows = top.map((key) => ({ label: REASONS[key], count: h.reasons[key] }))

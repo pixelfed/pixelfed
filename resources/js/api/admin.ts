@@ -372,7 +372,7 @@ export function actOnUser(
   return postJson<AdminUserDetail>(`${BASE}/users/${id}/action`, {
     action,
     ...(reason ? { reason } : {}),
-    ...(suspend ?? {}),
+    ...suspend,
   })
 }
 

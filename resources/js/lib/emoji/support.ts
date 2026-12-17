@@ -36,7 +36,7 @@ function probes(rows: [emoji: string, version: number][]): [version: number, emo
       byVersion.set(version, emoji)
     }
   }
-  return [...byVersion.entries()].sort((a, b) => b[0] - a[0])
+  return [...byVersion.entries()].toSorted((a, b) => b[0] - a[0])
 }
 
 export function detectSupport(rows: [emoji: string, version: number][]): EmojiSupport {

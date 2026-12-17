@@ -130,7 +130,7 @@ export function useAutocomplete(
       .filter((group): group is Group => !!group && !seen.has(group.id) && !!seen.add(group.id))
       .map((group) => ({ group, value: group.remote ? group.acct : group.handle }))
       .filter((entry): entry is { group: Group; value: string } => !!entry.value)
-      .sort((a, b) => Number(!!b.group.self?.is_member) - Number(!!a.group.self?.is_member))
+      .toSorted((a, b) => Number(!!b.group.self?.is_member) - Number(!!a.group.self?.is_member))
       .slice(0, 8)
       .map(({ group, value }) => ({
         key: group.id,

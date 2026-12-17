@@ -150,7 +150,7 @@ function toFile(record: RemoteRecord, server: boolean): ModelFile {
 function buildCatalog(wasmRecords: RemoteRecord[], modelRecords: RemoteRecord[], server: boolean): Catalog {
   const wasm = wasmRecords
     .filter((r) => r.name === 'bergamot-translator' && major(r.version) === WASM_MAJOR && applies(r.filter_expression))
-    .sort((a, b) => compareVersions(b.version, a.version))[0]
+    .toSorted((a, b) => compareVersions(b.version, a.version))[0]
   if (!wasm) {
     throw new TranslationError('No compatible translation engine is published', 'download')
   }
@@ -169,7 +169,7 @@ function buildCatalog(wasmRecords: RemoteRecord[], modelRecords: RemoteRecord[],
 
   const pairs = new Map<string, PairModel>()
   for (const [key, records] of groups) {
-    const model = records.filter((r) => r.fileType === 'model').sort((a, b) => compareVersions(b.version, a.version))[0]
+    const model = records.filter((r) => r.fileType === 'model').toSorted((a, b) => compareVersions(b.version, a.version))[0]
     if (model?.sourceLanguage && model.targetLanguage) {
       pairs.set(key, {
         from: model.sourceLanguage,
@@ -427,7 +427,7 @@ export async function listDownloads(): Promise<DownloadedModel[]> {
     }
     groups.set(owner.key, group)
   }
-  return [...groups.values()].sort((a, b) =>
+  return [...groups.values()].toSorted((a, b) =>
     a.key === 'engine' ? 1 : b.key === 'engine' ? -1 : a.key.localeCompare(b.key),
   )
 }
