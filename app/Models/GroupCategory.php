@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $name
  * @property string $slug
- * @property int $active
+ * @property bool $active
  * @property int|null $order
  * @property string|null $metadata
  * @property Carbon|null $created_at

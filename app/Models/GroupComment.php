@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $remote_url
  * @property string|null $caption
  * @property string|null $rendered
- * @property int $is_nsfw
+ * @property bool $is_nsfw
  * @property string|null $visibility
  * @property int $likes_count
  * @property int $replies_count
@@ -24,7 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $media_ids
  * @property string|null $status
  * @property string|null $type
- * @property int $local
+ * @property bool $local
  * @property string|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

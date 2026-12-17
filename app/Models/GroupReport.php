@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $item_type
  * @property string|null $item_id
  * @property string|null $metadata
- * @property int $open
+ * @property bool $open
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *

@@ -16,9 +16,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $type
  * @property string|null $message
  * @property Carbon|null $admin_seen
- * @property int $not_interested
+ * @property bool $not_interested
  * @property int $spam
- * @property int $nsfw
+ * @property bool $nsfw
  * @property int $abusive
  * @property string|null $meta
  * @property Carbon|null $created_at

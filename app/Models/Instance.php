@@ -14,9 +14,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $name
  * @property string|null $admin_url
  * @property string|null $limit_reason
- * @property int $unlisted
+ * @property bool $unlisted
  * @property int $auto_cw
- * @property int $banned
+ * @property bool $banned
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property string|null $software
@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_crawled_at
  * @property Carbon|null $actors_last_synced_at
  * @property array<array-key, mixed>|null $notes
- * @property int $manually_added
+ * @property bool $manually_added
  * @property string|null $base_domain
  * @property int|null $ban_subdomains
  * @property string|null $ip_address
