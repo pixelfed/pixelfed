@@ -55,11 +55,11 @@ Reference: https://www.php.net/supported-versions.php
 -   MariaDB 11+ is officially supported (Strict mode is default).
 -   PostgreSQL 14+ is best effort _as of writing_ (Not recommended).
 
+Notice: We need to improve the ecosystem to test/validate the codebase to be database agnostic, but this will require considerable engineering effort. Thank you for your understanding.
+
 ## FFMpeg Support
 
 -   FFmpeg 9.0+ (Required)
-
-Notice: We need to improve the ecosystem to test/validate the codebase to be database agnostic, but this will require considerable engineering effort. Thank you for your understanding.
 
 ## Official Documentation
 
