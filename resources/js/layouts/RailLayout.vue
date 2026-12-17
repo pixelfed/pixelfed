@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import { FEED_GUTTERS, FEED_WIDTHS, type FeedSpacing } from '@/composables/useFeedSpacing'
 import { useNavLabels } from '@/composables/useNavItems'
 
 withDefaults(
   defineProps<{
     wide?: boolean
     full?: boolean
+    spacing?: FeedSpacing
   }>(),
   {
     wide: false,
     full: false,
+    spacing: 'default',
   },
 )
 
@@ -30,8 +33,12 @@ const { labels } = useNavLabels()
       <slot />
     </main>
 
-    <main v-else class="flex min-w-0 flex-1 justify-center gap-16 px-6 pb-16">
-      <div class="w-full" :class="wide ? 'max-w-[936px]' : 'max-w-feed-rail'">
+    <main
+      v-else
+      class="flex min-w-0 flex-1 justify-center pb-16"
+      :class="wide ? FEED_GUTTERS.default : FEED_GUTTERS[spacing]"
+    >
+      <div class="w-full min-w-0" :class="wide ? 'max-w-[936px]' : FEED_WIDTHS[spacing]">
         <slot />
       </div>
 

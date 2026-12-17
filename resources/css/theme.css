@@ -71,6 +71,8 @@
   --spacing-nav-tile-max: 104px;
   --spacing-nav-item: 52px;
   --spacing-feed-rail: 40dvw;
+  --spacing-feed-open: max(40dvw, min(60dvw, 960px));
+  --spacing-feed-max: max(40dvw, 1080px);
   --spacing-feed-dock: 680px;
   --spacing-aside: 260px;
 }
