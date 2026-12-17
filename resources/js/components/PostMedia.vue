@@ -248,6 +248,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             decoding="async"
             class="absolute inset-0 size-full scale-125 object-cover blur-2xl saturate-[1.15]"
           />
+          <span v-if="mode === 'fill'" aria-hidden="true" class="absolute inset-0 bg-black/20" />
         </template>
         <GifPlayer
           v-if="isGif(item)"
