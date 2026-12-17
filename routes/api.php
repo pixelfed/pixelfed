@@ -195,8 +195,6 @@ Route::prefix('api/v0/groups')->middleware($middleware)->group(function () {
     Route::post('members/request', [GroupsMemberController::class, 'handleGroupMemberJoinRequest']);
     Route::get('members/get', [GroupsMemberController::class, 'getGroupMember']);
     Route::get('member/intersect/common', [GroupsMemberController::class, 'getGroupMemberCommonIntersections']);
-    Route::get('status', [GroupsPostController::class, 'getStatus']);
-    Route::post('like', [GroupController::class, 'likePost']);
     Route::post('comment/like', [GroupsCommentController::class, 'likePost']);
     Route::post('comment/unlike', [GroupsCommentController::class, 'unlikePost']);
     Route::get('self/feed', [GroupsFeedController::class, 'getSelfFeed']);
