@@ -183,7 +183,7 @@ function zoomIn() {
 }
 
 function zoomOut() {
-  zoomAt([...STEPS].reverse().find((step) => step < scale.value - 0.01) ?? 1)
+  zoomAt(STEPS.toReversed().find((step) => step < scale.value - 0.01) ?? 1)
 }
 
 function resetZoom() {

@@ -28,7 +28,7 @@ const series = computed(() => data.value?.series ?? [])
 const failed = computed(() => data.value?.failed.data ?? [])
 const failedQueues = computed(() =>
   Object.entries(data.value?.failed_queues ?? {})
-    .sort((a, b) => b[1] - a[1])
+    .toSorted((a, b) => b[1] - a[1])
     .map(([name, count]) => ({ name, count })),
 )
 const busy = computed(() => retryOne.isPending.value || retryAll.isPending.value || clearAll.isPending.value)

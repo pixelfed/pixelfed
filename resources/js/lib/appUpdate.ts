@@ -177,7 +177,7 @@ export function watchAppUpdates(router: Router) {
     if (!stale || from.matched.length === 0) {
       return true
     }
-    return hardNavigate(router.resolve(to).href) ? false : true
+    return !hardNavigate(router.resolve(to).href)
   })
 
   router.onError((error, to) => {

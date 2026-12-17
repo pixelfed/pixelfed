@@ -68,7 +68,7 @@ const router = useRouter()
 const queryClient = useQueryClient()
 const confirmBlock = ref(false)
 
-const ordered = computed(() => (messages.data.value?.pages.flatMap((page) => page.data) ?? []).slice().reverse())
+const ordered = computed(() => (messages.data.value?.pages.flatMap((page) => page.data) ?? []).toReversed())
 const newestId = computed(() => ordered.value.at(-1)?.id ?? null)
 const title = computed(() => (conversation.data.value ? conversationTitle(conversation.data.value) : ''))
 const participants = computed(() => conversation.data.value?.participants ?? [])

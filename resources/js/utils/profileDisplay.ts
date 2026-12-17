@@ -34,7 +34,7 @@ export const POST_STYLES: { key: ProfilePostStyle; label: string; hint: string; 
 ]
 
 export function withDisplay(value: Partial<ProfileDisplay> | null | undefined): ProfileDisplay {
-  return { ...DEFAULT_DISPLAY, ...(value ?? {}) }
+  return { ...DEFAULT_DISPLAY, ...value }
 }
 
 export function visibleColumns(display: ProfileDisplay, compact: boolean): number {

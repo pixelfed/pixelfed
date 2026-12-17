@@ -92,7 +92,7 @@ function matcher(terms: string[]): RegExp | null {
     return null
   }
   const parts = [...terms]
-    .sort((a, b) => b.length - a.length)
+    .toSorted((a, b) => b.length - a.length)
     .map((term) => (WIDE.test(term) ? escape(term) : `(?<![\\p{L}\\p{N}])${escape(term)}[\\p{L}\\p{N}]*`))
   return new RegExp(parts.join('|'), 'giu')
 }

@@ -63,7 +63,7 @@ function toggle(index: number) {
   }
   picked.value = picked.value.includes(index)
     ? picked.value.filter((item) => item !== index)
-    : [...picked.value, index].sort((a, b) => a - b)
+    : [...picked.value, index].toSorted((a, b) => a - b)
 }
 
 function submit() {

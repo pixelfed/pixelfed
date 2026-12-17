@@ -115,7 +115,14 @@ export function groupPostUrl(groupId: string, postId: string): string {
 }
 
 export type GroupSettingsSection =
-  'general' | 'membership' | 'members' | 'reports' | 'blocked' | 'limits' | 'activity' | 'delete'
+  | 'general'
+  | 'membership'
+  | 'members'
+  | 'reports'
+  | 'blocked'
+  | 'limits'
+  | 'activity'
+  | 'delete'
 
 export const REPORT_REASONS: { value: GroupReportReason; label: string; hint: string }[] = [
   { value: 'spam', label: 'Spam', hint: 'Ads, scams or repetitive posts' },

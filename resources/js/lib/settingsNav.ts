@@ -367,7 +367,7 @@ export function searchSettings(
   return entries(settings)
     .map((entry, index) => ({ entry, index, score: rank(entry, normalized, words) }))
     .filter((item): item is { entry: SearchEntry; index: number; score: number } => item.score !== null)
-    .sort((a, b) => a.score - b.score || a.entry.label.length - b.entry.label.length || a.index - b.index)
+    .toSorted((a, b) => a.score - b.score || a.entry.label.length - b.entry.label.length || a.index - b.index)
     .slice(0, limit)
     .map(({ entry }) => ({
       id: `${entry.page}:${entry.label}`,

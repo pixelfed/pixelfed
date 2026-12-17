@@ -11,7 +11,8 @@ const FLAG = '\u{1F1E8}\u{1F1E6}'
 function cached(latest: number): EmojiSupport | null {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as
-      (EmojiSupport & { agent: string; latest: number }) | null
+      | (EmojiSupport & { agent: string; latest: number })
+      | null
     return stored && stored.agent === navigator.userAgent && stored.latest === latest
       ? { version: stored.version, flags: stored.flags }
       : null
@@ -36,7 +37,7 @@ function probes(rows: [emoji: string, version: number][]): [version: number, emo
       byVersion.set(version, emoji)
     }
   }
-  return [...byVersion.entries()].sort((a, b) => b[0] - a[0])
+  return [...byVersion.entries()].toSorted((a, b) => b[0] - a[0])
 }
 
 export function detectSupport(rows: [emoji: string, version: number][]): EmojiSupport {

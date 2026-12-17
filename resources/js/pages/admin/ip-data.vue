@@ -80,6 +80,7 @@ async function sendChunk(file: File, id: string, offset: number, size: number, a
       if (size <= (data.value?.chunk_min ?? 262144)) {
         throw new Error(
           'The server rejected even small pieces. Raise the web server upload limit or use php artisan app:ip-data import.',
+          { cause: failure },
         )
       }
       return sendChunk(file, id, offset, Math.floor(size / 2), 0)
@@ -91,7 +92,7 @@ async function sendChunk(file: File, id: string, offset: number, size: number, a
     if ((status === null || status >= 500) && attempt < 3) {
       return sendChunk(file, id, offset, size, attempt + 1)
     }
-    throw new Error(getErrorMessage(failure, 'The upload failed.'))
+    throw new Error(getErrorMessage(failure, 'The upload failed.'), { cause: failure })
   }
 }
 

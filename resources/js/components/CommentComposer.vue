@@ -71,7 +71,7 @@ const VISIBILITY: Record<Visibility, { label: string; short: string; hint: strin
 }
 
 const uid = `composer-${Math.random().toString(36).slice(2, 8)}`
-const form = ref<HTMLFormElement | null>(null)
+const formEl = ref<HTMLFormElement | null>(null)
 const picker = ref<HTMLInputElement | null>(null)
 const focused = ref(false)
 const menuOpen = ref(false)
@@ -123,7 +123,7 @@ function onKeydown(event: KeyboardEvent) {
 
 function onFocusOut(event: FocusEvent) {
   const next = event.relatedTarget
-  if (next instanceof Node && form.value?.contains(next)) {
+  if (next instanceof Node && formEl.value?.contains(next)) {
     return
   }
   focused.value = false
@@ -154,7 +154,7 @@ function onPaste(event: ClipboardEvent) {
 }
 
 useDropTarget(
-  () => form.value,
+  () => formEl.value,
   (files) => {
     const choice = onePhotoChoice(files, imageTypes.value, 'Comments')
     return [
@@ -204,7 +204,7 @@ function setInput(el: unknown) {
 
 <template>
   <form
-    ref="form"
+    ref="formEl"
     class="relative flex flex-col py-2.5"
     @submit.prevent="submit"
     @focusin="focused = true"

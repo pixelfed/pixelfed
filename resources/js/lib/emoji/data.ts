@@ -187,7 +187,7 @@ export function customPickerEmoji(list: readonly CustomEmoji[] | null | undefine
       category: item.category || 'Custom',
       search: `${haystack(item.shortcode, item.category ?? '')}${item.shortcode.toLowerCase()} `,
     }))
-    .sort((a, b) => rank(a).localeCompare(rank(b)) || a.shortcode.localeCompare(b.shortcode))
+    .toSorted((a, b) => rank(a).localeCompare(rank(b)) || a.shortcode.localeCompare(b.shortcode))
 }
 
 export function searchEmoji(items: readonly PickerEmoji[], query: string, limit = 240): PickerEmoji[] {
