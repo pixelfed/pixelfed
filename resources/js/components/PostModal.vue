@@ -14,7 +14,7 @@ import { videoAspect } from '@/utils/remoteVideo'
 
 const SIDEBAR_WIDTH = 420
 const MAX_WIDTH = 1180
-const MIN_HEIGHT = 420
+const MIN_HEIGHT = 720
 const MIN_MEDIA_WIDTH = 400
 const GUTTER_X = 176
 const GUTTER_Y = 96
