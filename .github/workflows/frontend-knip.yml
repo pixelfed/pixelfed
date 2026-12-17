@@ -1,0 +1,52 @@
+name: Frontend - knip (informational)
+permissions:
+  contents: read
+on:
+  pull_request:
+    branches: [staging, dev]
+    paths:
+      - 'resources/js/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'knip.json'
+      - 'vite.config.ts'
+      - '.github/workflows/frontend-knip.yml'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  knip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run knip
+        run: |
+          npx knip --reporter symbols --reporter sarif --output-file sarif=knip.sarif | tee knip.txt || true
+          {
+            echo '### knip'
+            echo '```'
+            cat knip.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload annotations
+        if: always() && hashFiles('knip.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: knip.sarif
+          category: knip
