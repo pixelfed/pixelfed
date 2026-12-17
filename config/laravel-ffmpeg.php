@@ -10,7 +10,7 @@ return [
         'binaries' => env('FFPROBE_BINARIES', 'ffprobe'),
     ],
 
-    // ffmpeg and ffprobe must report the same release
+    // ffmpeg and ffprobe must report the same release as 9.0+
     'verify_version' => env('FFMPEG_VERIFY_VERSION', true),
 
     'restrict_options' => true,
@@ -33,5 +33,5 @@ return [
 
     'temporary_files_root' => env('FFMPEG_TEMPORARY_FILES_ROOT', sys_get_temp_dir()),
 
-    'min_hls_version' => env('FFMPEG_MIN_HLS_VERSION', '8.0.4'),
+    'min_hls_version' => env('FFMPEG_MIN_HLS_VERSION', '9.0.0'),
 ];
