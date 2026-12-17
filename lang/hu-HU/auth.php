@@ -3,33 +3,33 @@
 return [
 
     'verifyYourEmailAddress' => ' - E-mail-cím megerősítése',
-    'loginTitle' => 'Bejelentkezés',
+    'loginTitle' => '',
     'failed' => 'Ezek a hitelesítő adatok nem egyeznek a rögzítettekkel.',
     'throttle' => 'Túl sok bejelentkezési kísérlet. Próbálja meg újra :seconds másodperc múlva.',
     'password' => 'Jelszó',
-    'remember' => 'Emlékezzen rám',
-    'forgot' => 'Elfelejtett jelszó',
-    'login' => 'Bejelentkezés',
+    'remember' => '',
+    'forgot' => '',
+    'login' => '',
 
-    'register' => 'Regisztráció',
-    'reset' => 'Jelszó visszaállítása',
+    'register' => '',
+    'reset' => '',
 
     'name' => 'Név',
     'username' => 'Felhasználónév',
-    'confirm-password' => 'Jelszó megerősítése',
+    'confirm-password' => '',
 
     'age' => 'Legalább'.(int) config('pixelfed.min_registration_age', 16).'éves vagyok',
-    'terms' => 'A regisztrációval elfogadja a következőket: <a href="'.route('site.terms').'" class="font-weight-bold text-dark">Felhasználási feltételek</a> and <a href="'.route('site.privacy').'" class="font-weight-bold text-dark">Adatvédelmi szabályzat</a>.',
+    'terms' => 'A regisztrációval elfogadja a következőket: <a href="'.route('site.terms').''.route('site.privacy').'',
 
-    'emailAddress' => 'E-mail-cím',
-    'email' => 'E-mail',
-    'forgotEmail' => 'Elfelejtett e-mail',
+    'emailAddress' => '',
+    'email' => '',
+    'forgotEmail' => '',
 
-    'registerTitle' => 'Új fiók regisztrációja',
+    'registerTitle' => '',
 
-    'sendReset' => 'Jelszó-visszaállító hivatkozás küldése',
-    'backLogin' => 'Vissza a bejelentkezéshez',
+    'sendReset' => '',
+    'backLogin' => '',
 
-    'signInMastodon' => 'Bejelentkezés Mastodon-fiókkal',
+    'signInMastodon' => '',
 
 ];
