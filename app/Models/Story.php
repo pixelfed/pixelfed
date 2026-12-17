@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
+ * @property bool $local_only
  * @property int $profile_id
  * @property string|null $type
  * @property int|null $size
