@@ -11,6 +11,7 @@ use App\Services\AccountService;
 use App\Services\HashtagFollowService;
 use App\Services\HashtagRelatedService;
 use App\Services\HashtagService;
+use App\Services\WebUiUrls;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -104,7 +105,7 @@ class TagsController extends Controller
         if (! $follows) {
             return [
                 'name' => $tag->name,
-                'url' => config('app.url').'/i/web/hashtag/'.$tag->slug,
+                'url' => config('app.url').WebUiUrls::tag($tag->slug),
                 'history' => [],
                 'following' => false,
             ];
@@ -141,7 +142,7 @@ class TagsController extends Controller
         if (! $tag) {
             return [
                 'name' => $id,
-                'url' => config('app.url').'/i/web/hashtag/'.$id,
+                'url' => config('app.url').WebUiUrls::tag($id),
                 'history' => [],
                 'following' => false,
             ];
@@ -149,7 +150,7 @@ class TagsController extends Controller
 
         $res = [
             'name' => $tag->name,
-            'url' => config('app.url').'/i/web/hashtag/'.$tag->slug,
+            'url' => config('app.url').WebUiUrls::tag($tag->slug),
             'history' => [],
             'following' => HashtagService::isFollowing($pid, $tag->id),
         ];

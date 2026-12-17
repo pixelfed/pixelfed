@@ -2,6 +2,7 @@
 
 namespace App\Util\ActivityPub;
 
+use App\Models\Group;
 use App\Models\InstanceActor;
 use App\Models\Profile;
 use App\Services\ActorKeyService;
@@ -69,11 +70,12 @@ class HttpSignature
      * @throws JsonException
      */
     public static function sign(
-        Profile $profile,
+        Profile|Group $profile,
         string $url,
         mixed $body = false,
         array $addlHeaders = [],
-        ?SignatureFormat $format = null
+        ?SignatureFormat $format = null,
+        ?SigningKey $key = null
     ): array {
         if (empty($profile->private_key)) {
             return [];
@@ -82,7 +84,7 @@ class HttpSignature
         $format ??= SignatureNegotiator::preferred($url);
 
         try {
-            $key = ActorKeyService::signingKey($profile, $format);
+            $key ??= ActorKeyService::signingKey($profile, $format);
 
             if ($key === null) {
                 return [];
@@ -104,7 +106,7 @@ class HttpSignature
     }
 
     public static function signWithDigest(
-        Profile $profile,
+        Profile|Group $profile,
         string $url,
         string $digest,
         array $addlHeaders = [],

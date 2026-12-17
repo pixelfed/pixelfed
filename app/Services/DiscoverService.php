@@ -25,6 +25,7 @@ class DiscoverService
             ->whereIsNsfw(false)
             ->whereVisibility('public')
             ->where('id', '>', $min_id)
+            ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'statuses.profile_id'))
             ->groupBy('profile_id')
             ->inRandomOrder()
             ->take(300)

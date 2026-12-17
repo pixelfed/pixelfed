@@ -92,7 +92,7 @@ class PublicTimelineService
                 ->when($hideNsfw, function ($q, $hideNsfw) {
                     return $q->where('is_nsfw', false);
                 })
-                ->whereIn('type', ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'])
+                ->where(fn ($query) => QuotePostService::typeOrQuote($query, QuotePostService::FEED_TYPES))
                 ->whereScope('public')
                 ->orderByDesc('id')
                 ->limit($limit)

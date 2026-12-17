@@ -20,7 +20,7 @@ class RefreshRemoteProfile implements ShouldBeUnique, ShouldQueue
 
     public $uniqueFor = 3600;
 
-    public function __construct(public int $profileId) {}
+    public function __construct(public int $profileId, public bool $force = false) {}
 
     public function uniqueId(): string
     {
@@ -35,7 +35,7 @@ class RefreshRemoteProfile implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        if (! Helpers::needsFetch($profile)) {
+        if (! $this->force && ! Helpers::needsFetch($profile)) {
             return;
         }
 

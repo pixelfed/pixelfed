@@ -2,7 +2,7 @@
 
 namespace App\Services\Internal;
 
-use App\Services\InstanceService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\StatusService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\Client\ConnectionException;
@@ -93,14 +93,10 @@ class BeagleService
             return [];
         }
 
-        return Cache::remember(self::DISCOVER_POSTS_CACHE_KEY, now()->addHours(1), function () {
+        $posts = Cache::remember(self::DISCOVER_POSTS_CACHE_KEY, now()->addHours(1), function () {
+            $allowed = FederationPolicy::urlGate();
             $posts = collect(self::getDiscover())
-                ->filter(function ($post) {
-                    $bannedInstances = InstanceService::getBannedDomains();
-                    $domain = parse_url($post['id'], PHP_URL_HOST);
-
-                    return ! in_array($domain, $bannedInstances);
-                })
+                ->filter(fn ($post) => $allowed($post['id'] ?? null))
                 ->map(function ($post) {
                     $domain = parse_url($post['id'], PHP_URL_HOST);
                     if ($domain === config_cache('pixelfed.domain.app')) {
@@ -124,5 +120,7 @@ class BeagleService
 
             return $posts;
         });
+
+        return array_values(array_filter((array) $posts, FederationPolicy::statusGate()));
     }
 }

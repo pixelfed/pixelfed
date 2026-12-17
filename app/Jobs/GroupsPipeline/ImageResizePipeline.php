@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Encoders\JpegEncoder;
 use Intervention\Image\Encoders\PngEncoder;
+use Intervention\Image\Encoders\WebpEncoder;
 
 class ImageResizePipeline implements ShouldQueue
 {
@@ -79,6 +80,10 @@ class ImageResizePipeline implements ShouldQueue
 
             $img = $imageManager->decodePath($file);
 
+            if ($img->isAnimated()) {
+                return;
+            }
+
             $width = $img->width();
             $height = $img->height();
             $aspect = $width / $height;
@@ -87,12 +92,11 @@ class ImageResizePipeline implements ShouldQueue
 
             $img = $img->scaleDown($ratio['width'], $ratio['height']);
 
-            $extension = pathinfo($file, PATHINFO_EXTENSION);
-            if (in_array(strtolower($extension), ['jpg', 'jpeg'])) {
-                $encoder = new JpegEncoder($quality);
-            } else {
-                $encoder = new PngEncoder;
-            }
+            $encoder = match (strtolower(pathinfo($file, PATHINFO_EXTENSION))) {
+                'jpg', 'jpeg' => new JpegEncoder($quality),
+                'webp' => new WebpEncoder($quality),
+                default => new PngEncoder,
+            };
 
             $encoded = $img->encode($encoder);
             file_put_contents($file, $encoded->toString());

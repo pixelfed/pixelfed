@@ -4,11 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Status\StoreStatusEditRequest;
 use App\Jobs\StatusPipeline\StatusLocalUpdateActivityPubDeliverPipeline;
+use App\Models\Media;
 use App\Models\Status;
 use App\Models\StatusEdit;
+use App\Services\FollowerService;
+use App\Services\Media\AltTextPolicy;
+use App\Services\MemberRoleService;
 use App\Services\QuoteService;
 use App\Services\Status\UpdateStatusService;
 use App\Services\StatusService;
+use App\Services\UserRoleService;
 use App\Util\Lexer\Autolink;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -26,6 +31,8 @@ class StatusEditController extends Controller
 
         $status = Status::findOrFail($id);
         abort_if(StatusEdit::whereStatusId($status->id)->count() >= 10, 400, 'You cannot edit your post more than 10 times.');
+        abort_if(UserRoleService::denies($request->user(), 'can-post-links') && MemberRoleService::hasLinks($validated['status'] ?? null), 422, MemberRoleService::LINKS_MESSAGE);
+        abort_if(AltTextPolicy::missingForMedia($request->user(), (array) ($validated['media_ids'] ?? Media::whereStatusId($status->id)->pluck('id')->all())), 422, AltTextPolicy::MESSAGE);
         $res = UpdateStatusService::call($status, $validated);
 
         $status = Status::findOrFail($id);
@@ -71,7 +78,11 @@ class StatusEditController extends Controller
     {
         abort_if(! $request->user(), 403);
         $status = Status::whereNull('reblog_of_id')->findOrFail($id);
-        abort_if(! in_array($status->scope, ['public', 'unlisted']), 403);
+        $pid = (string) $request->user()->profile_id;
+        $canView = in_array($status->scope, ['public', 'unlisted'])
+            || (string) $status->profile_id === $pid
+            || ($status->scope === 'private' && FollowerService::follows($pid, (string) $status->profile_id));
+        abort_unless($canView, 403);
         if (! $status->edits()->count()) {
             return [];
         }

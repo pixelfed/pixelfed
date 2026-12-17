@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\ProfilePipeline\SigningActorDiscoveryPipeline;
 use App\Models\ActorKey;
+use App\Models\Group;
 use App\Models\InstanceActor;
 use App\Models\Profile;
 use App\Util\ActivityPub\HttpSignature;
@@ -25,6 +26,8 @@ class ActorKeyService
 {
     const LOCAL_CACHE_KEY = 'pf:services:actor-keys:local:';
 
+    const GROUP_CACHE_KEY = 'pf:services:actor-keys:group:';
+
     const INSTANCE_CACHE_KEY = 'pf:services:actor-keys:instance';
 
     const GENERATION_BACKOFF_KEY = 'pf:services:actor-keys:generation-failed:';
@@ -35,9 +38,9 @@ class ActorKeyService
 
     const MAX_REMOTE_KEYS = 8;
 
-    public static function signingKey(Profile $profile, SignatureFormat $format, ?SignatureAlgorithm $algorithm = null): ?SigningKey
+    public static function signingKey(Profile|Group $profile, SignatureFormat $format, ?SignatureAlgorithm $algorithm = null): ?SigningKey
     {
-        if ($profile->domain !== null || empty($profile->private_key)) {
+        if (self::isRemote($profile) || empty($profile->private_key)) {
             return null;
         }
 
@@ -85,7 +88,7 @@ class ActorKeyService
         return $key?->signingKey() ?? $main;
     }
 
-    public static function localKey(?Profile $profile, SignatureAlgorithm $algorithm): ?ActorKey
+    public static function localKey(Profile|Group|null $profile, SignatureAlgorithm $algorithm): ?ActorKey
     {
         return self::ownerQuery($profile)
             ->where('algorithm', $algorithm->value)
@@ -95,9 +98,9 @@ class ActorKeyService
             ->first();
     }
 
-    public static function generate(?Profile $profile, SignatureAlgorithm $algorithm, bool $rotate = false): ActorKey
+    public static function generate(Profile|Group|null $profile, SignatureAlgorithm $algorithm, bool $rotate = false): ActorKey
     {
-        if ($profile !== null && ($profile->domain !== null || empty($profile->private_key))) {
+        if ($profile !== null && (self::isRemote($profile) || empty($profile->private_key))) {
             throw new InvalidArgumentException('Signing keys can only be generated for local accounts.');
         }
 
@@ -117,7 +120,8 @@ class ActorKeyService
         $controller = self::controllerId($profile);
 
         $key = ActorKey::create([
-            'profile_id' => $profile?->id,
+            'profile_id' => $profile instanceof Profile ? $profile->id : null,
+            'group_id' => $profile instanceof Group ? $profile->id : null,
             'instance_actor' => $profile === null,
             'key_id' => $controller.$fragment,
             'algorithm' => $algorithm->value,
@@ -135,7 +139,7 @@ class ActorKeyService
         return $key;
     }
 
-    public static function revoke(?Profile $profile, ?SignatureAlgorithm $algorithm = null): int
+    public static function revoke(Profile|Group|null $profile, ?SignatureAlgorithm $algorithm = null): int
     {
         $query = self::ownerQuery($profile)->whereNotNull('private_key');
 
@@ -149,9 +153,9 @@ class ActorKeyService
         return (int) $count;
     }
 
-    public static function publishedKeys(?Profile $profile): array
+    public static function publishedKeys(Profile|Group|null $profile): array
     {
-        $key = $profile === null ? self::INSTANCE_CACHE_KEY : self::LOCAL_CACHE_KEY.$profile->id;
+        $key = self::cacheKey($profile);
 
         return Cache::remember($key, 86400, function () use ($profile) {
             return self::ownerQuery($profile)
@@ -170,7 +174,7 @@ class ActorKeyService
         });
     }
 
-    public static function decorateActor(array $actor, ?Profile $profile): array
+    public static function decorateActor(array $actor, Profile|Group|null $profile): array
     {
         try {
             $keys = self::publishedKeys($profile);
@@ -368,11 +372,17 @@ class ActorKeyService
         ActorKey::where('profile_id', $profileId)->whereNull('private_key')->delete();
     }
 
-    public static function flushLocal(?Profile $profile): void
+    public static function flushLocal(Profile|Group|null $profile): void
     {
         if ($profile === null) {
             Cache::forget(self::INSTANCE_CACHE_KEY);
             Cache::forget(InstanceActor::PROFILE_KEY);
+
+            return;
+        }
+
+        if ($profile instanceof Group) {
+            Cache::forget(self::GROUP_CACHE_KEY.$profile->id);
 
             return;
         }
@@ -428,7 +438,7 @@ class ActorKeyService
             ->delete();
     }
 
-    protected static function generateOnDemand(?Profile $profile, SignatureAlgorithm $algorithm): ?ActorKey
+    protected static function generateOnDemand(Profile|Group|null $profile, SignatureAlgorithm $algorithm): ?ActorKey
     {
         if (! (bool) config('federation.activitypub.http_signatures.generate_keys', true) || ! $algorithm->isGeneratable()) {
             return null;
@@ -446,7 +456,8 @@ class ActorKeyService
             Cache::put($backoff, 1, 3600);
 
             Log::warning('ActorKeyService: unable to generate signing key, using RSA', [
-                'profile_id' => $profile?->id,
+                'profile_id' => $profile instanceof Profile ? $profile->id : null,
+                'group_id' => $profile instanceof Group ? $profile->id : null,
                 'algorithm' => $algorithm->value,
                 'exception' => $e::class,
                 'error' => $e->getMessage(),
@@ -456,15 +467,33 @@ class ActorKeyService
         }
     }
 
-    protected static function ownerQuery(?Profile $profile)
+    protected static function ownerQuery(Profile|Group|null $profile)
     {
+        if ($profile instanceof Group) {
+            return ActorKey::query()->where('group_id', $profile->id)->whereNull('profile_id');
+        }
+
         return $profile === null
             ? ActorKey::where('instance_actor', true)->whereNull('profile_id')
             : ActorKey::where('profile_id', $profile->id);
     }
 
-    protected static function controllerId(?Profile $profile): string
+    protected static function controllerId(Profile|Group|null $profile): string
     {
-        return $profile === null ? (new InstanceActor)->permalink() : $profile->permalink();
+        return $profile === null ? (new InstanceActor)->permalink() : (string) $profile->permalink();
+    }
+
+    protected static function cacheKey(Profile|Group|null $profile): string
+    {
+        if ($profile instanceof Group) {
+            return self::GROUP_CACHE_KEY.$profile->id;
+        }
+
+        return $profile === null ? self::INSTANCE_CACHE_KEY : self::LOCAL_CACHE_KEY.$profile->id;
+    }
+
+    protected static function isRemote(Profile|Group $actor): bool
+    {
+        return $actor instanceof Group ? ! $actor->local : $actor->domain !== null;
     }
 }

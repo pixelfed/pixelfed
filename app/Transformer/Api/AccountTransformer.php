@@ -2,10 +2,12 @@
 
 namespace App\Transformer\Api;
 
+use App\Models\CustomEmoji;
 use App\Models\Profile;
 use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\PronounService;
+use App\Services\StarterKitConsentService;
 use App\Services\StoryIndexService;
 use Illuminate\Support\Facades\Cache;
 use League\Fractal;
@@ -65,6 +67,7 @@ class AccountTransformer extends Fractal\TransformerAbstract
             'statuses_count' => (int) $profile->status_count,
             'note' => $profile->bio ?? '',
             'note_text' => $profile->bio ? strip_tags($profile->bio) : null,
+            'emojis' => CustomEmoji::forProfile($profile),
             'url' => $profile->url(),
             'avatar' => $profile->avatarUrl(),
             'website' => $profile->website,
@@ -76,6 +79,7 @@ class AccountTransformer extends Fractal\TransformerAbstract
             'pronouns' => PronounService::get($profile->id),
             'location' => $profile->location,
             'has_story' => app(StoryIndexService::class)->hasActiveStory($profile->id),
+            'feature_approval' => StarterKitConsentService::featureApproval($profile),
         ];
 
         $moved = $this->resolveMoved($profile);
