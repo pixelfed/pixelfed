@@ -21,18 +21,18 @@ class RetryFailedJobs implements ShouldBeUnique, ShouldQueue
 
     public $uniqueFor = 1800;
 
-    public function __construct(public int $maxId, public ?string $queue = null) {}
+    public function __construct(public int $maxId, public ?string $queueFilter = null) {}
 
     public function uniqueId(): string
     {
-        return $this->maxId.':'.($this->queue ?? '*');
+        return $this->maxId.':'.($this->queueFilter ?? '*');
     }
 
     public function handle(): void
     {
         DB::table('failed_jobs')
             ->where('id', '<=', $this->maxId)
-            ->when($this->queue, fn ($query) => $query->where('queue', $this->queue))
+            ->when($this->queueFilter, fn ($query) => $query->where('queue', $this->queueFilter))
             ->whereNotNull('uuid')
             ->select(['id', 'uuid'])
             ->chunkById(200, function ($jobs) {
