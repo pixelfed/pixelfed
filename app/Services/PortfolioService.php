@@ -90,11 +90,16 @@ class PortfolioService
         return $path === '' ? '' : '/'.$path;
     }
 
-    public static function baseUrl(): string
+    public static function origin(): string
     {
         $scheme = parse_url((string) config('app.url'), PHP_URL_SCHEME) ?: 'https';
 
-        return $scheme.'://'.config('portfolio.domain').self::basePath();
+        return $scheme.'://'.config('portfolio.domain');
+    }
+
+    public static function baseUrl(): string
+    {
+        return self::origin().self::basePath();
     }
 
     public static function url(string $username, string $suffix = ''): string
