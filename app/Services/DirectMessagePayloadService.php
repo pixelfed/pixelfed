@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\CustomEmoji;
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
+use App\Services\Federation\FederationPolicy;
+use App\Services\Groups\GroupMentionService;
 use App\Transformer\Api\MediaTransformer;
 use App\Util\Lexer\Autolink;
 use Illuminate\Support\Collection;
@@ -40,6 +43,7 @@ class DirectMessagePayloadService
             ->keyBy('id');
 
         $blocked = $this->blockedIds($viewerId);
+        $participants = FederationPolicy::participantsGate();
 
         return $rows
             ->filter(fn ($row) => $row->conversation !== null)
@@ -58,6 +62,7 @@ class DirectMessagePayloadService
                     $viewerId
                 );
             })
+            ->filter(fn (array $conversation) => $participants($conversation['participants']))
             ->values()
             ->all();
     }
@@ -115,6 +120,8 @@ class DirectMessagePayloadService
             'is_author' => (int) $message->profile_id === $viewerId,
             'type' => $message->type,
             'text' => $message->body,
+            'emojis' => CustomEmoji::scan($message->body, false, CustomEmoji::domainFor($message->profile_id)),
+            'groups' => $this->groups($message->body),
             'media' => $this->media($message),
             'meta' => $message->meta,
             'sensitive' => (bool) $message->is_sensitive,
@@ -122,6 +129,19 @@ class DirectMessagePayloadService
             'edited_at' => $this->timestamp($message->edited_at),
             'created_at' => $this->timestamp($message->created_at),
         ];
+    }
+
+    /**
+     * @return list<array{text: string, id: string, acct: string, name: string}>
+     */
+    public function groups(?string $body): array
+    {
+        return array_map(fn (array $item) => [
+            'text' => $item['text'],
+            'id' => (string) $item['group']->id,
+            'acct' => (string) ($item['group']->local ? $item['group']->slug : $item['group']->acct),
+            'name' => (string) $item['group']->name,
+        ], GroupMentionService::groups($body));
     }
 
     /**
@@ -164,6 +184,7 @@ class DirectMessagePayloadService
             'isAuthor' => $isAuthor,
             'type' => $message->type,
             'text' => $message->body,
+            'emojis' => CustomEmoji::scan($message->body, false, CustomEmoji::domainFor($message->profile_id)),
             'media' => $media[0]['url'] ?? null,
             'carousel' => $media,
             'created_at' => $message->created_at->format('c'),
@@ -268,7 +289,13 @@ class DirectMessagePayloadService
         $ancestors = $query()->where('id', '<', $message->id)->orderByDesc('id')->limit($limit)->get()->reverse();
         $descendants = $query()->where('id', '>', $message->id)->orderBy('id')->limit($limit)->get();
 
-        $toStatus = fn (DmMessage $m) => $this->mastodonStatus($m, $participants, $viewerId);
+        $likes = app(DirectMessageLikeService::class)->summaries(
+            $ancestors->concat($descendants)->pluck('id')->all(),
+            $viewerId,
+            $this->blockedIds($viewerId)
+        );
+
+        $toStatus = fn (DmMessage $m) => $this->mastodonStatus($m, $participants, $viewerId, $likes[(int) $m->id] ?? null);
 
         return [
             'ancestors' => $ancestors->map($toStatus)->values()->all(),
@@ -301,8 +328,10 @@ class DirectMessagePayloadService
      * @param  array<int, array<string, mixed>>  $participants  Everyone in the conversation, as account entities
      * @return array<string, mixed>
      */
-    public function mastodonStatus(DmMessage $message, array $participants, int $viewerId): array
+    public function mastodonStatus(DmMessage $message, array $participants, int $viewerId, ?array $likes = null): array
     {
+        $likes ??= app(DirectMessageLikeService::class)->summary($message, $viewerId, $this->blockedIds($viewerId));
+
         $media = collect($this->media($message))->map(function (array $item) {
             $mime = $item['mime'] ?? null;
 
@@ -317,7 +346,7 @@ class DirectMessagePayloadService
                 $item['hls_manifest']
             );
 
-            $item['type'] = $mime ? strtolower(explode('/', $mime)[0]) : 'unknown';
+            $item['type'] = ($item['type'] ?? null) === 'gifv' ? 'gifv' : ($mime ? strtolower(explode('/', $mime)[0]) : 'unknown');
 
             return $item;
         })->values()->all();
@@ -335,19 +364,19 @@ class DirectMessagePayloadService
             'content_text' => $message->body,
             'created_at' => $this->timestamp($message->created_at),
             'edited_at' => $this->timestamp($message->edited_at),
-            'emojis' => [],
+            'emojis' => CustomEmoji::scan($message->body, false, CustomEmoji::domainFor($message->profile_id)),
             'replies_count' => 0,
             'reblogs_count' => 0,
-            'favourites_count' => 0,
+            'favourites_count' => (int) $likes['likes_count'],
             'reblogged' => false,
-            'favourited' => false,
+            'favourited' => (bool) $likes['liked'],
             'muted' => false,
             'bookmarked' => false,
             'sensitive' => (bool) $message->is_sensitive,
             'spoiler_text' => '',
             'visibility' => 'direct',
             'application' => null,
-            'language' => null,
+            'language' => $message->language,
             'mentions' => collect($participants)
                 ->filter(fn ($account) => (string) $account['id'] !== (string) $message->profile_id)
                 ->map(fn ($account) => [
@@ -377,7 +406,7 @@ class DirectMessagePayloadService
      * Bodies are stored as plain text. Escape first, then link, so nothing a
      * person typed can turn into markup here or on a remote server.
      */
-    public static function renderHtml(?string $body): string
+    public static function renderHtml(?string $body, bool $federated = false): string
     {
         if ($body === null || $body === '') {
             return '';
@@ -385,7 +414,7 @@ class DirectMessagePayloadService
 
         $escaped = htmlspecialchars($body, ENT_NOQUOTES, 'UTF-8');
 
-        return '<p>'.nl2br(Autolink::create()->autolink($escaped), false).'</p>';
+        return '<p>'.nl2br(Autolink::create()->federated($federated)->autolink($escaped), false).'</p>';
     }
 
     /**

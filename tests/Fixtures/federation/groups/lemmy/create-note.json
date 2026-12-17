@@ -1,0 +1,53 @@
+{
+  "@context": [
+    "https://join-lemmy.org/context.json",
+    "https://www.w3.org/ns/activitystreams"
+  ],
+  "actor": "https://lemmy.example/u/ana",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "object": {
+    "type": "Note",
+    "id": "https://lemmy.example/comment/9001",
+    "attributedTo": "https://lemmy.example/u/ana",
+    "to": [
+      "https://www.w3.org/ns/activitystreams#Public"
+    ],
+    "cc": [
+      "{{group}}",
+      "{{author}}"
+    ],
+    "content": "<p>Which lab did you use?</p>\n",
+    "inReplyTo": "{{post}}",
+    "mediaType": "text/html",
+    "source": {
+      "content": "Which lab did you use?",
+      "mediaType": "text/markdown"
+    },
+    "published": "2026-12-01T11:00:00.000000Z",
+    "tag": [
+      {
+        "href": "{{author}}",
+        "name": "@you@pixelfed.test",
+        "type": "Mention"
+      }
+    ],
+    "distinguished": false,
+    "audience": "{{group}}"
+  },
+  "cc": [
+    "{{group}}",
+    "{{author}}"
+  ],
+  "tag": [
+    {
+      "href": "{{author}}",
+      "name": "@you@pixelfed.test",
+      "type": "Mention"
+    }
+  ],
+  "type": "Create",
+  "id": "https://lemmy.example/activities/create/5a1e9c3d-2f7b-4e88-8c10-d4b2a6e0f321",
+  "audience": "{{group}}"
+}

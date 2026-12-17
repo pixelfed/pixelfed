@@ -3,9 +3,10 @@
 namespace App\Jobs\StoryPipeline;
 
 use App\Models\Story;
-use App\Services\ActivityPubDeliveryService;
+use App\Services\ActivityPubFanoutService;
 use App\Services\FollowerService;
 use App\Services\StoryService;
+use App\Services\StoryShareService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -66,6 +67,7 @@ class StoryDelete implements ShouldQueue
         }
 
         $story->views()->delete();
+        StoryShareService::forgetStory((int) $story->id);
 
         $profile = $story->profile;
 
@@ -82,8 +84,8 @@ class StoryDelete implements ShouldQueue
 
         $audience = FollowerService::softwareAudience($profile->id, 'pixelfed');
 
-        if (! empty($audience)) {
-            ActivityPubDeliveryService::pool($profile, $audience, $activity);
+        if (! empty($audience) && ! $story->local_only) {
+            ActivityPubFanoutService::dispatch($profile, $activity, $audience);
         }
 
         $story->delete();
