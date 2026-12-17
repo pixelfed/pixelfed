@@ -255,10 +255,6 @@ class SettingsController extends AdminApiController
         return $this->json(['sent_to' => $actor->email]);
     }
 
-    /**
-     * @param  array<string, mixed>  $general
-     * @return array<string, mixed>
-     */
     public function banner(Request $request): JsonResponse
     {
         $actor = $this->staff($request, 'settings', true);
