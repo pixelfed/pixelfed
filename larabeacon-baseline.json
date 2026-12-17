@@ -9050,6 +9050,102 @@
             "location": null,
             "reason": "Existing findings at adoption",
             "expires_at": null
+        },
+        {
+            "fingerprint": "9d62b596466c50ef5e46ee089e50b47587ca19cc1c1cb70eb32f977c84949767",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
+            "location": {
+                "path": "app/Services/NotificationService.php",
+                "lineNumber": 517,
+                "details": "Static method Redis::pipeline() invoked with 1 parameter, 0 required.",
+                "evidenceKey": null
+            },
+            "reason": "Redis facade docblock mirrors the phpredis extension; Laravel's connection accepts pipeline(callable) and set() with EX/TTL",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "40ff90e2545f32149dc95ade132f9f37f7140a4c3f062ca6d490b486a763f1cc",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
+            "location": {
+                "path": "app/Services/NotificationService.php",
+                "lineNumber": 556,
+                "details": "Parameter #3 $options of static method Redis::set() expects array|int|null, string given.",
+                "evidenceKey": null
+            },
+            "reason": "Redis facade docblock mirrors the phpredis extension; Laravel's connection accepts pipeline(callable) and set() with EX/TTL",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "b5a96bd5c5e74f1b260356561512a4793efb7b7b40312bf9994102841714c36f",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
+            "location": {
+                "path": "app/Services/NotificationService.php",
+                "lineNumber": 556,
+                "details": "Static method Redis::set() invoked with 4 parameters, 2-3 required.",
+                "evidenceKey": null
+            },
+            "reason": "Redis facade docblock mirrors the phpredis extension; Laravel's connection accepts pipeline(callable) and set() with EX/TTL",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "729c0c128aabcf29df4ee61a9bd1069d60ad7d7a84692b10658b9e6e9172d8c9",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
+            "location": {
+                "path": "app/Services/StoryIndexService.php",
+                "lineNumber": 195,
+                "details": "Static method Redis::pipeline() invoked with 1 parameter, 0 required.",
+                "evidenceKey": null
+            },
+            "reason": "Redis facade docblock mirrors the phpredis extension; Laravel's connection accepts pipeline(callable) and set() with EX/TTL",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "78ae2197aa023008930e0578f7933fee5aa8aaf25bd2c5c9744190612d22569a",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
+            "location": {
+                "path": "app/Services/StoryIndexService.php",
+                "lineNumber": 242,
+                "details": "Static method Redis::pipeline() invoked with 1 parameter, 0 required.",
+                "evidenceKey": null
+            },
+            "reason": "Redis facade docblock mirrors the phpredis extension; Laravel's connection accepts pipeline(callable) and set() with EX/TTL",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "e979769365269175a61d5e87839422014179f3efc6530d8c375b123dadf7894a",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
+            "location": {
+                "path": "app/Services/StoryIndexService.php",
+                "lineNumber": 501,
+                "details": "Static method Redis::pipeline() invoked with 1 parameter, 0 required.",
+                "evidenceKey": null
+            },
+            "reason": "Redis facade docblock mirrors the phpredis extension; Laravel's connection accepts pipeline(callable) and set() with EX/TTL",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "63f4cb96104ffeffe5d4789a25380d993104e787ff673ad1f4ebe71e1cc5704b",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
+            "location": {
+                "path": "app/Services/StoryIndexService.php",
+                "lineNumber": 530,
+                "details": "Static method Redis::pipeline() invoked with 1 parameter, 0 required.",
+                "evidenceKey": null
+            },
+            "reason": "Redis facade docblock mirrors the phpredis extension; Laravel's connection accepts pipeline(callable) and set() with EX/TTL",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "5a93f77aaf3dd50446de8d95f586d027886e20a5a77bcdf391e94ae9935b0b8c",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
+            "location": {
+                "path": "app/Services/StoryIndexService.php",
+                "lineNumber": 766,
+                "details": "Static method Redis::pipeline() invoked with 1 parameter, 0 required.",
+                "evidenceKey": null
+            },
+            "reason": "Redis facade docblock mirrors the phpredis extension; Laravel's connection accepts pipeline(callable) and set() with EX/TTL",
+            "expires_at": null
         }
     ]
 }
