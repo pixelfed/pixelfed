@@ -160,6 +160,7 @@ import type {
   SuspendInput,
   UserAction,
   UserBulkAction,
+  UserBulkResult,
   UserDetailsInput,
   UserListParams,
   UserSort,
@@ -320,12 +321,13 @@ export function fetchUsers(params: UserListParams): Promise<UsersPage> {
     params: {
       ...userListQuery(params),
       ...(params.sort && params.sort !== 'newest' ? { sort: params.sort } : {}),
+      ...(params.perPage && params.perPage !== 25 ? { per_page: params.perPage } : {}),
       page: params.page,
     },
   })
 }
 
-export function usersExportUrl(params: Omit<UserListParams, 'page'>): string {
+export function usersExportUrl(params: Omit<UserListParams, 'page' | 'perPage'>): string {
   return `${BASE}/users/export?${new URLSearchParams(userListQuery(params)).toString()}`
 }
 
@@ -353,10 +355,7 @@ export function fetchNetwork(asn: string): Promise<AdminNetworkDetail> {
   return getJson<AdminNetworkDetail>(`${BASE}/networks/${encodeURIComponent(asn)}`)
 }
 
-export function bulkUsers(
-  ids: string[],
-  action: UserBulkAction,
-): Promise<{ done: number; skipped: { id: string; username: string; reason: string }[] }> {
+export function bulkUsers(ids: string[], action: UserBulkAction): Promise<UserBulkResult> {
   return postJson(`${BASE}/users/bulk`, { ids, action })
 }
 

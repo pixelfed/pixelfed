@@ -626,7 +626,13 @@ export type UserAction =
   | 'delete'
   | 'block_delete'
 
-export type UserBulkAction = 'verify_email' | 'limit' | 'unlimit' | 'suspend' | 'unsuspend'
+export type UserBulkAction = 'verify_email' | 'limit' | 'unlimit' | 'suspend' | 'unsuspend' | 'delete' | 'block_delete'
+
+export interface UserBulkResult {
+  done: number
+  skipped: { id: string; username: string; reason: string }[]
+  unblocked?: number
+}
 
 export interface SuspendInput {
   reason?: string
@@ -663,6 +669,7 @@ export interface UserListParams {
   filter: UserFilter
   q: string
   page: number
+  perPage?: number
   network?: string
   country?: string
   sort?: UserSort
@@ -735,6 +742,7 @@ export interface UsersPage {
   data: AdminUserRow[]
   meta: AdminPageMeta & { total: number }
   filters?: UserNetworkFilters
+  can?: { delete: boolean }
   stats: {
     total: number
     new_today: number

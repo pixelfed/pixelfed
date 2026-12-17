@@ -144,8 +144,8 @@ export const keys = {
   adminMessageList: (status: string) => [...keys.adminMessages(), 'list', status] as const,
   adminMessage: (id: string) => [...keys.adminMessages(), 'detail', id] as const,
   adminUsers: () => [...keys.admin(), 'users'] as const,
-  adminUserList: (filter: string, q: string, page: number, network = '', country = '', sort = 'newest') =>
-    [...keys.adminUsers(), 'list', filter, q, page, network, country, sort] as const,
+  adminUserList: (filter: string, q: string, page: number, network = '', country = '', sort = 'newest', perPage = 25) =>
+    [...keys.adminUsers(), 'list', filter, q, page, network, country, sort, perPage] as const,
   adminNetworks: () => [...keys.admin(), 'networks'] as const,
   adminNetworkList: (range: string, q: string, page: number, limit: number) =>
     [...keys.adminNetworks(), 'list', range, q, page, limit] as const,

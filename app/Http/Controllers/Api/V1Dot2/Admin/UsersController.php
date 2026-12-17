@@ -69,11 +69,11 @@ class UsersController extends AdminApiController
         'block_delete',
     ];
 
-    public const BULK_ACTIONS = ['verify_email', 'limit', 'unlimit', 'suspend', 'unsuspend'];
+    public const BULK_ACTIONS = ['verify_email', 'limit', 'unlimit', 'suspend', 'unsuspend', 'delete', 'block_delete'];
+
+    public const PER_PAGE = [25, 50, 100];
 
     public const PROTECTED = 'Only admins can act on staff accounts.';
-
-    private const PER_PAGE = 25;
 
     private const BULK_MAX = 100;
 
@@ -90,27 +90,32 @@ class UsersController extends AdminApiController
             'country' => 'sometimes|nullable|string|size:2|alpha',
             'sort' => ['sometimes', Rule::in(self::SORTS)],
             'page' => 'sometimes|integer|min:1|max:4000',
+            'per_page' => ['sometimes', 'integer', Rule::in(self::PER_PAGE)],
         ]);
 
         $page = (int) ($data['page'] ?? 1);
+        $perPage = (int) ($data['per_page'] ?? self::PER_PAGE[0]);
         $query = $this->filtered($data['filter'] ?? 'all', trim((string) ($data['q'] ?? '')), $data);
         $total = (clone $query)->count();
 
         $users = $this->sorted($query, $data['sort'] ?? 'newest')
-            ->offset(($page - 1) * self::PER_PAGE)
-            ->limit(self::PER_PAGE)
+            ->offset(($page - 1) * $perPage)
+            ->limit($perPage)
             ->get();
 
         return $this->json([
             'data' => $this->rows($users, $actor),
             'meta' => [
                 'page' => $page,
-                'per_page' => self::PER_PAGE,
+                'per_page' => $perPage,
                 'total' => $total,
-                'has_more' => $page * self::PER_PAGE < $total,
+                'has_more' => $page * $perPage < $total,
             ],
             'stats' => $this->stats($actor),
             'filters' => $this->networkFilters($data),
+            'can' => [
+                'delete' => StaffService::can($actor, 'users.act') && (bool) config('pixelfed.account_deletion'),
+            ],
         ]);
     }
 
@@ -192,14 +197,23 @@ class UsersController extends AdminApiController
 
         $done = [];
         $skipped = [];
+        $unblocked = [];
 
         foreach (User::query()->whereIn('id', array_unique($data['ids']))->get() as $user) {
-            $error = $this->protectedError($user, $actor) ?? $this->apply($user, $data['action'], $actor, []);
+            $action = $data['action'] === 'block_delete' && RegistrationBlockService::signupIp($user) === null
+                ? 'delete'
+                : $data['action'];
+
+            $error = $this->protectedError($user, $actor) ?? $this->apply($user, $action, $actor, []);
 
             if ($error) {
                 $skipped[] = ['id' => (string) $user->id, 'username' => $user->username, 'reason' => $error];
             } else {
                 $done[] = (string) $user->id;
+
+                if ($action !== $data['action']) {
+                    $unblocked[] = (string) $user->id;
+                }
             }
         }
 
@@ -207,14 +221,16 @@ class UsersController extends AdminApiController
             AdminOverviewService::forgetCounts();
             Cache::forget($this->statsKey());
 
-            $this->audit($actor, 'user.bulk.'.$data['action'], 'user', null, [
+            $this->audit($actor, 'user.bulk.'.$data['action'], 'user', null, array_filter([
                 'ids' => $done,
-            ]);
+                'without_block' => $unblocked,
+            ]));
         }
 
         return $this->json([
             'done' => count($done),
             'skipped' => $skipped,
+            'unblocked' => count($unblocked),
         ]);
     }
 
