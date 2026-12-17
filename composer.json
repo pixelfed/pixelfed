@@ -28,7 +28,6 @@
         "laravel/sanctum": "^4.5",
         "laravel/scout": "^11.11",
         "laravel/tinker": "^3.2",
-        "laravel/ui": "^4.6",
         "league/flysystem-aws-s3-v3": "^3.35",
         "league/iso3166": "^2.1|^4.0",
         "league/oauth2-client": "^2.10",

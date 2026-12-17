@@ -12,8 +12,10 @@ use App\Services\PendingLoginService;
 use App\Services\RegistrationBlockService;
 use App\Support\LocalPath;
 use Closure;
+use Illuminate\Auth\Events\Lockout;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\View\View;
-use Illuminate\Foundation\Auth\AuthenticatesUsers;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,18 +40,93 @@ class LoginController extends Controller
     |
     */
 
-    use AuthenticatesUsers;
-
-    /**
-     * Where to redirect users after login.
-     *
-     * @var string
-     */
-    protected $redirectTo = '/';
-
     protected $maxAttempts = 5;
 
     protected $decayMinutes = 60;
+
+    protected function guard()
+    {
+        return Auth::guard();
+    }
+
+    public function username(): string
+    {
+        return 'email';
+    }
+
+    protected function credentials(Request $request): array
+    {
+        return $request->only($this->username(), 'password');
+    }
+
+    protected function limiter(): RateLimiter
+    {
+        return app(RateLimiter::class);
+    }
+
+    protected function hasTooManyLoginAttempts(Request $request): bool
+    {
+        return $this->limiter()->tooManyAttempts(
+            $this->throttleKey($request), $this->maxAttempts
+        );
+    }
+
+    protected function incrementLoginAttempts(Request $request): void
+    {
+        $this->limiter()->hit(
+            $this->throttleKey($request), $this->decayMinutes * 60
+        );
+    }
+
+    protected function clearLoginAttempts(Request $request): void
+    {
+        $this->limiter()->clear($this->throttleKey($request));
+    }
+
+    protected function fireLockoutEvent(Request $request): void
+    {
+        event(new Lockout($request));
+    }
+
+    protected function sendLockoutResponse(Request $request): never
+    {
+        $seconds = $this->limiter()->availableIn(
+            $this->throttleKey($request)
+        );
+
+        throw ValidationException::withMessages([
+            $this->username() => [trans('auth.throttle', [
+                'seconds' => $seconds,
+                'minutes' => ceil($seconds / 60),
+            ])],
+        ])->status(Response::HTTP_TOO_MANY_REQUESTS);
+    }
+
+    protected function sendLoginResponse(Request $request): JsonResponse|RedirectResponse
+    {
+        $request->session()->regenerate();
+
+        $this->clearLoginAttempts($request);
+
+        $this->authenticated($request, $this->guard()->user());
+
+        return $request->wantsJson()
+            ? new JsonResponse([], 204)
+            : redirect()->intended('/');
+    }
+
+    public function logout(Request $request): JsonResponse|RedirectResponse
+    {
+        $this->guard()->logout();
+
+        $request->session()->invalidate();
+
+        $request->session()->regenerateToken();
+
+        return $request->wantsJson()
+            ? new JsonResponse([], 204)
+            : redirect('/');
+    }
 
     public function __construct()
     {
@@ -380,7 +457,7 @@ class LoginController extends Controller
 
         if (! $user instanceof User) {
             if ($request->user() !== null) {
-                return redirect($this->redirectPath());
+                return redirect('/');
             }
 
             return redirect()
@@ -398,7 +475,7 @@ class LoginController extends Controller
         );
 
         if ($request->user() !== null) {
-            return redirect($this->redirectPath());
+            return redirect('/');
         }
 
         $pending = PendingLoginService::user($request);
