@@ -83,7 +83,6 @@ FROM serversideup/php:8.5-frankenphp AS vips
 # renovate: datasource=github-releases depName=libvips packageName=libvips/libvips
 ARG VIPS_VERSION=8.19.0
 ARG VIPS_URL=https://github.com/libvips/libvips/releases/download
-ARG VIPS_SHA256=5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94
 
 USER root
 SHELL ["/bin/bash", "-o", "pipefail", "-o", "errexit", "-c"]
@@ -112,7 +111,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /usr/local/vips/src
 RUN wget -q "${VIPS_URL}/v${VIPS_VERSION}/vips-${VIPS_VERSION}.tar.xz" \
-    && echo "${VIPS_SHA256}  vips-${VIPS_VERSION}.tar.xz" | sha256sum -c - \
+        "${VIPS_URL}/v${VIPS_VERSION}/vips-${VIPS_VERSION}.tar.xz.sha256sum" \
+    && sha256sum -c "vips-${VIPS_VERSION}.tar.xz.sha256sum" \
     && tar xf "vips-${VIPS_VERSION}.tar.xz"
 
 WORKDIR /usr/local/vips/src/vips-${VIPS_VERSION}
@@ -158,7 +158,7 @@ RUN meson setup build \
         -Dradiance=false \
     && meson compile -C build \
     && meson install -C build \
-    && strip --strip-unneeded /usr/local/vips/lib/libvips.so.* || true
+    && { strip --strip-unneeded /usr/local/vips/lib/libvips.so.* || true; }
 
 # Smoke Test
 RUN echo "/usr/local/vips/lib" > /etc/ld.so.conf.d/vips.conf && ldconfig \
