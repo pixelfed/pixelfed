@@ -385,7 +385,7 @@ class AppRegisterController extends Controller
     protected function legacyOnboardingResponse(User $user): JsonResponse
     {
         $token = $user->createToken('Pixelfed App', self::DEFAULT_SCOPES);
-        $tokenModel = $token->token;
+        $tokenModel = $token->getToken();
         $clientId = $tokenModel->client_id;
         $clientSecret = DB::table('oauth_clients')->where('id', $clientId)->value('secret');
         $refreshToken = RefreshToken::create([
