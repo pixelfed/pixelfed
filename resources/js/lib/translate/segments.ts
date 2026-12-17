@@ -64,7 +64,7 @@ function place<T>(keep: Keep<T>[], translated: string): { parts: (string | T)[];
   const hits: { at: number; end: number; value: T }[] = []
   const taken: [number, number][] = []
   const missing: T[] = []
-  for (const k of [...keep].sort((a, b) => b.token.length - a.token.length)) {
+  for (const k of [...keep].toSorted((a, b) => b.token.length - a.token.length)) {
     let at = -1
     if (k.token) {
       let from = 0

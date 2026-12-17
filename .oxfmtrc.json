@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "singleQuote": true,
+  "printWidth": 120,
+  "tabWidth": 2,
+  "useTabs": false,
+  "trailingComma": "all",
+  "endOfLine": "lf",
+  "htmlWhitespaceSensitivity": "ignore",
+  "vueIndentScriptAndStyle": false,
+  "sortPackageJson": false,
+  "sortTailwindcss": {
+    "stylesheet": "./resources/css/app.css"
+  },
+  "overrides": [
+    {
+      "files": ["*.css"],
+      "options": {
+        "singleQuote": false
+      }
+    }
+  ],
+  "ignorePatterns": [
+    "public/**",
+    "vendor/**",
+    "storage/**",
+    "node_modules/**",
+    "bootstrap/cache/**",
+    "package-lock.json",
+    "composer.lock",
+    "resources/js/assets/**"
+  ]
+}

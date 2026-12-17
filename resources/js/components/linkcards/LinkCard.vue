@@ -56,6 +56,8 @@ const label = computed(() => {
       return `Starter kit ${card.data.name}`
     case 'account':
       return `Profile of ${card.data.acct}`
+    default:
+      return ''
   }
 })
 

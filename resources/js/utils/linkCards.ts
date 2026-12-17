@@ -82,7 +82,9 @@ export function splitGroups<T extends { text: string }>(
   text: string,
   groups: T[],
 ): ({ type: 'text'; text: string } | { type: 'group'; text: string; group: T })[] {
-  const known = [...groups].filter((group) => group.text.startsWith('!')).sort((a, b) => b.text.length - a.text.length)
+  const known = [...groups]
+    .filter((group) => group.text.startsWith('!'))
+    .toSorted((a, b) => b.text.length - a.text.length)
   if (!known.length || !text.includes('!')) {
     return [{ type: 'text', text }]
   }

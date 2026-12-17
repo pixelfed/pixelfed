@@ -32,10 +32,6 @@
     schedule: ["before 6am on sunday"],
   },
 
-  // ---- Node.js disabled for now ----
-  npm: { enabled: false },
-  nvm: { enabled: false },
-  nodenv: { enabled: false },
 
   packageRules: [
     {
@@ -46,9 +42,16 @@
     },
 
     {
-      matchPackageNames: ["node", "**/node"],
-      matchDatasources: ["docker", "node-version"],
-      enabled: false,
+      groupName: "npm dev dependencies",
+      matchManagers: ["npm"],
+      matchDepTypes: ["devDependencies"],
+      matchUpdateTypes: ["minor", "patch"],
+    },
+    {
+      groupName: "npm dependencies",
+      matchManagers: ["npm"],
+      matchDepTypes: ["dependencies"],
+      matchUpdateTypes: ["minor", "patch"],
     },
 
     {
@@ -84,6 +87,17 @@
       dependencyDashboardApproval: true,
     },
 
+    {
+      matchManagers: ["npm"],
+      matchUpdateTypes: ["major"],
+      dependencyDashboardApproval: true,
+    },
+    {
+      matchDatasources: ["docker", "node-version"],
+      matchPackageNames: ["node", "**/node"],
+      matchUpdateTypes: ["major"],
+      enabled: false,
+    },
     {
       matchDatasources: ["docker"],
       matchPackageNames: ["php", "**/php"],

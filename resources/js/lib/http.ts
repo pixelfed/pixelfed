@@ -1,10 +1,10 @@
-import axios, { AxiosHeaders, isAxiosError, type AxiosRequestConfig } from 'axios'
+import axios, { AxiosHeaders, create as createAxios, isAxiosError, type AxiosRequestConfig } from 'axios'
 
 let onUnauthorized: (() => void) | null = null
 let onSudoRequired: (() => void) | null = null
 let csrfRefresh: Promise<void> | null = null
 
-export const http = axios.create({
+export const http = createAxios({
   timeout: 30_000,
   withCredentials: true,
   withXSRFToken: true,

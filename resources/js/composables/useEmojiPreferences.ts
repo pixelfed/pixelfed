@@ -67,7 +67,7 @@ function bump(map: Map<string, Entry>, key: string, count: number, now: number) 
 function ranked(map: ReadonlyMap<string, Entry>, now = Date.now()): [string, number][] {
   return [...map]
     .map(([key, entry]): [string, number] => [key, decayed(entry, now)])
-    .sort((a, b) => b[1] - a[1])
+    .toSorted((a, b) => b[1] - a[1])
     .slice(0, LIMIT)
 }
 

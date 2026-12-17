@@ -98,6 +98,8 @@ const text = computed(() => {
       }
     case 'account':
       return { title: card.data.display_name || card.data.username, sub: `@${card.data.acct}` }
+    default:
+      return { title: '', sub: '' }
   }
 })
 const label = computed(() => (props.card.data ? `${text.value.title}, ${text.value.sub}` : text.value.title))

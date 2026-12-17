@@ -20,13 +20,7 @@ const style = computed(() => themeStyle(props.settings))
 
 <style>
 .pf-root {
-  font-family:
-    'Inter Variable',
-    Inter,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
+  font-family: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 15px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;

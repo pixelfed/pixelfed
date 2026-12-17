@@ -29,7 +29,7 @@ const list = computed(() => yours.data.value?.pages.flatMap((page) => page.data)
 const fresh = computed(() =>
   list.value
     .filter((group) => group.activity.new_posts > 0)
-    .sort((a, b) => (b.activity.last_post_at ?? '').localeCompare(a.activity.last_post_at ?? '')),
+    .toSorted((a, b) => (b.activity.last_post_at ?? '').localeCompare(a.activity.last_post_at ?? '')),
 )
 const quiet = computed(() => list.value.filter((group) => group.activity.new_posts === 0))
 const avatar = computed(() => (isCompact.value ? 48 : 56))

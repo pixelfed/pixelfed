@@ -140,7 +140,7 @@ function poll(queryClient: QueryClient, id: string, attempt: number) {
     if (!entry) {
       return
     }
-    for (const feed of [...entry.feeds]) {
+    for (const feed of entry.feeds) {
       if (!queryClient.getQueryData<Pages>(keys.timeline(feed))) {
         continue
       }

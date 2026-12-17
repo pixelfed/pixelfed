@@ -98,7 +98,7 @@ function cachedPosts(): Status[] {
       .getQueryCache()
       .findAll({ queryKey: keys.timelines() })
       .filter((query) => (query.state.data as InfiniteData<Paginated<Status>> | undefined)?.pages?.length)
-      .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+      .toSorted((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
       .map((query) => (query.state.data as InfiniteData<Paginated<Status>>).pages)[0] ??
     []
   return uniqueStatuses(pages.flatMap((page) => page.data)).slice(0, 9)

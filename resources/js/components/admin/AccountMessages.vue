@@ -80,7 +80,7 @@ const opened = computed(() => pages.value[0]?.opened ?? [])
 const openRow = computed(
   () => conversation.data.value?.pages[0]?.conversation ?? rows.value.find((row) => row.id === openId.value) ?? null,
 )
-const messages = computed(() => [...(conversation.data.value?.pages ?? [])].reverse().flatMap((page) => page.messages))
+const messages = computed(() => (conversation.data.value?.pages ?? []).toReversed().flatMap((page) => page.messages))
 const unlockedUntil = computed(() => conversation.data.value?.pages[0]?.unlocked_until ?? null)
 const minutesLeft = computed(() => {
   if (!unlockedUntil.value) {

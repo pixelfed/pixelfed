@@ -5,7 +5,8 @@ import type { Account, Status } from '@/types/pixelfed'
 export type RemoteKind = 'follow' | 'like' | 'share' | 'reply'
 
 export type RemoteRequest =
-  { kind: 'follow'; account: Account } | { kind: Exclude<RemoteKind, 'follow'>; status: Status }
+  | { kind: 'follow'; account: Account }
+  | { kind: Exclude<RemoteKind, 'follow'>; status: Status }
 
 export const remoteRequest = shallowRef<RemoteRequest | null>(null)
 
