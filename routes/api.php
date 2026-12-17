@@ -762,6 +762,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('settings', [AdminSettingsV1Dot2Controller::class, 'index']);
             Route::put('settings', [AdminSettingsV1Dot2Controller::class, 'update'])->middleware('throttle:30,1');
             Route::post('settings/test-email', [AdminSettingsV1Dot2Controller::class, 'testEmail'])->middleware('throttle:5,1');
+            Route::post('settings/banner', [AdminSettingsV1Dot2Controller::class, 'banner'])->middleware('throttle:20,1');
+            Route::delete('settings/banner', [AdminSettingsV1Dot2Controller::class, 'removeBanner'])->middleware('throttle:20,1');
             Route::get('settings/translation', [AdminTranslationModelsV1Dot2Controller::class, 'show']);
             Route::delete('settings/translation', [AdminTranslationModelsV1Dot2Controller::class, 'destroy'])->middleware('throttle:10,1');
             Route::get('landing/creators', [AdminLandingV1Dot2Controller::class, 'creators']);
@@ -773,8 +775,6 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('delivery/{domain}/retry', [AdminDeliveryV1Dot2Controller::class, 'retry'])->where('domain', '[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+');
             Route::get('directory', [AdminDirectoryV1Dot2Controller::class, 'index']);
             Route::put('directory', [AdminDirectoryV1Dot2Controller::class, 'update']);
-            Route::post('directory/banner', [AdminDirectoryV1Dot2Controller::class, 'banner'])->middleware('throttle:20,1');
-            Route::delete('directory/banner', [AdminDirectoryV1Dot2Controller::class, 'removeBanner']);
             Route::get('directory/posts', [AdminDirectoryV1Dot2Controller::class, 'posts']);
             Route::post('directory/testimonials', [AdminDirectoryV1Dot2Controller::class, 'storeTestimonial']);
             Route::patch('directory/testimonials/{profileId}', [AdminDirectoryV1Dot2Controller::class, 'updateTestimonial'])->whereNumber('profileId');

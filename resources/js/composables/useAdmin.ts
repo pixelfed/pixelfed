@@ -66,7 +66,7 @@ export function useAdminOverview() {
     queryKey: keys.adminOverview(),
     queryFn: fetchAdminOverview,
     staleTime: 60_000,
-    refetchInterval: overviewInterval,
+    refetchInterval: (query) => (query.state.data?.refreshing ? 5_000 : overviewInterval.value),
     refetchIntervalInBackground: false,
   })
 }

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminSwitch from '@/components/admin/AdminSwitch.vue'
 import DirectoryPostsModal from '@/components/admin/DirectoryPostsModal.vue'
 import TestimonialModal from '@/components/admin/TestimonialModal.vue'
+import { useAdminSession } from '@/composables/useAdmin'
 import {
   useDirectory,
-  useDirectoryBanner,
-  useRemoveDirectoryBanner,
   useRemoveFromDirectory,
   useSaveDirectory,
   useSubmitDirectory,
@@ -24,7 +24,7 @@ import type {
   DirectoryTestimonial,
 } from '@/types/admin'
 import { inputClass, primaryButton, secondaryButton, selectClass, textareaClass, textButton } from '@/utils/form'
-import { formatBytes, formatCount, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 
 const STATES: Record<DirectoryState, { label: string; dot: string }> = {
   not_listed: { label: 'Not listed', dot: 'bg-faint' },
@@ -50,14 +50,11 @@ const PLEDGE = [
   'At least 6 months notice before shutting down',
 ]
 
-const BANNER_MAX = 5_000_000
-
 const directory = useDirectory()
 const save = useSaveDirectory()
 const submit = useSubmitDirectory()
 const remove = useRemoveFromDirectory()
-const banner = useDirectoryBanner()
-const removeBanner = useRemoveDirectoryBanner()
+const { can } = useAdminSession()
 
 const empty: DirectoryListing = {
   summary: '',
@@ -76,17 +73,19 @@ const form = ref<DirectoryListing>({ ...empty })
 const posts = ref<DirectoryPost[]>([])
 const notice = ref('')
 const saveError = ref('')
-const bannerError = ref('')
+const brokenBanner = ref<string | null>(null)
 const choosingPosts = ref(false)
 const confirmingRemove = ref(false)
 const removeError = ref('')
 const testimonial = ref<DirectoryTestimonial | null>(null)
 const addingTestimonial = ref(false)
-const bannerEl = ref<HTMLInputElement | null>(null)
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
 const data = computed(() => directory.data.value ?? null)
 const options = computed(() => data.value?.options ?? null)
+const banner = computed(() =>
+  data.value?.banner && data.value.banner !== brokenBanner.value ? data.value.banner : null,
+)
 const state = computed(() => (data.value ? STATES[data.value.status.state] : null))
 const signups = computed(() => (data.value ? SIGNUPS[data.value.facts.signups] : null))
 
@@ -235,36 +234,6 @@ function leave() {
   })
 }
 
-function pickBanner(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) {
-    return
-  }
-  bannerError.value = ''
-  if (file.size > BANNER_MAX) {
-    bannerError.value = `That image is ${formatBytes(file.size)}. The limit is ${formatBytes(BANNER_MAX)}.`
-    return
-  }
-  banner.mutate(file, {
-    onSuccess: () => showNotice('Banner updated.'),
-    onError: (error) => {
-      bannerError.value = getErrorMessage(error, 'The banner could not be uploaded.')
-    },
-  })
-}
-
-function dropBanner() {
-  bannerError.value = ''
-  removeBanner.mutate(undefined, {
-    onSuccess: () => showNotice('Banner removed.'),
-    onError: (error) => {
-      bannerError.value = getErrorMessage(error, 'The banner could not be removed.')
-    },
-  })
-}
-
 function testimonialSaved(message: string) {
   testimonial.value = null
   addingTestimonial.value = false
@@ -351,7 +320,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           aria-label="Directory listing preview"
           class="overflow-hidden rounded-[32px] border border-line bg-surface"
         >
-          <img v-if="data.banner" :src="data.banner" alt="" class="h-[150px] w-full object-cover" />
+          <img
+            v-if="banner"
+            :src="banner"
+            alt=""
+            class="h-[150px] w-full object-cover"
+            @error="brokenBanner = banner"
+          />
           <div v-else class="h-[150px] bg-[#9fb4c7]" />
           <div class="flex flex-col gap-3 px-6 pb-6">
             <span
@@ -554,37 +529,27 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 
             <div class="flex flex-wrap items-center gap-3.5 rounded-[18px] bg-surface px-[18px] py-3.5">
               <img
-                v-if="data.banner"
-                :src="data.banner"
+                v-if="banner"
+                :src="banner"
                 alt=""
                 class="h-12 w-[88px] shrink-0 rounded-[10px] object-cover"
+                @error="brokenBanner = banner"
               />
               <span v-else class="h-12 w-[88px] shrink-0 rounded-[10px] bg-[#9fb4c7]" aria-hidden="true" />
               <span class="flex min-w-[180px] flex-1 flex-col">
                 <span class="font-semibold">Banner</span>
                 <span class="text-small text-mute">
-                  At least 1500 by 500, JPEG or PNG. Also your server's header image.
+                  {{ data.banner ? "Your server's banner image." : 'No banner image yet.' }} Change it in Settings under
+                  Appearance.
                 </span>
-                <span v-if="bannerError" class="text-small text-like" role="alert">{{ bannerError }}</span>
               </span>
-              <input ref="bannerEl" type="file" accept="image/jpeg,image/png" class="sr-only" @change="pickBanner" />
-              <button
-                v-if="data.banner"
-                type="button"
-                :class="textButton"
-                :disabled="removeBanner.isPending.value || banner.isPending.value"
-                @click="dropBanner"
+              <RouterLink
+                v-if="can('settings')"
+                :to="{ name: 'adminSettings', query: { section: 'appearance' } }"
+                class="inline-flex h-10 items-center rounded-full bg-tile px-4 text-small font-semibold"
               >
-                Remove
-              </button>
-              <button
-                type="button"
-                class="inline-flex h-10 items-center rounded-full bg-tile px-4 text-small font-semibold disabled:opacity-40"
-                :disabled="banner.isPending.value"
-                @click="bannerEl?.click()"
-              >
-                {{ banner.isPending.value ? 'Uploading' : 'Change' }}
-              </button>
+                Open settings
+              </RouterLink>
             </div>
 
             <div class="flex flex-wrap items-center gap-3.5 rounded-[18px] bg-surface px-[18px] py-3.5">

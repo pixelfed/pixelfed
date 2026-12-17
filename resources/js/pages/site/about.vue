@@ -54,9 +54,10 @@ const description = computed(() => {
 })
 const descriptionIsHtml = computed(() => /<[a-z][^>]*>/i.test(description.value))
 
+const brokenBanner = ref<string | null>(null)
 const banner = computed(() => {
   const url = info.value?.thumbnail
-  return url && !url.endsWith('headers/default.jpg') ? url : null
+  return url && !url.endsWith('headers/default.jpg') && url !== brokenBanner.value ? url : null
 })
 
 const version = computed(() => info.value?.version?.match(/Pixelfed ([^)\s]+)/)?.[1] ?? '')
@@ -262,7 +263,7 @@ const heading = 'font-display text-[22px] leading-[1.12] font-bold tracking-[-0.
           class="flex min-w-0 flex-col overflow-hidden rounded-[28px] bg-tile @4xl:col-start-2 @4xl:row-span-4 @4xl:row-start-1 @4xl:self-start"
         >
           <div class="h-[90px] @4xl:h-[110px]">
-            <img v-if="banner" :src="banner" alt="" class="size-full object-cover" />
+            <img v-if="banner" :src="banner" alt="" class="size-full object-cover" @error="brokenBanner = banner" />
             <div v-else aria-hidden="true" class="size-full" :style="{ background: LANDING_GRADIENT }" />
           </div>
           <div class="flex flex-col px-[22px] pb-[22px]">

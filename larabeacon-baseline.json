@@ -1814,18 +1814,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "b90b8be180cb7b45d32018b6a16321f295690d474a6104e4d17c6cb68ba5e30c",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 598,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "e870cde1a2316a75366e05412393f54bdb5bd1412d093ee815a6f7f1af420b53",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
@@ -1859,18 +1847,6 @@
                 "evidenceKey": null
             },
             "reason": "Existing findings after newui merge",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "b3b5f11012a3926ab1b04d6868132108740d95b817727df8f90fb0fe736ae7a1",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 712,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
             "expires_at": null
         },
         {
@@ -1910,42 +1886,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "6c87e581b407c0f2aeaa9d28587c12e63047815f2e14cfea0a018ca00e711738",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 1594,
-                "details": "Parameter #2 $blocked_id of static method App\\Services\\UserFilterService::unblock() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "3f418579c1537c5ad2f95c20e0110f1b5bd26c5316156b71f9afbad0dce39131",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 1736,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "7835631438cae6348b4833ec5e311444f187d31c8fe911308b5a00ddf13c4b64",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 1832,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "e2cc8ae12cd8b56836fcb404a20184c56efbb618ececf5098ca45f9e0169d371",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
@@ -1958,240 +1898,12 @@
             "expires_at": null
         },
         {
-            "fingerprint": "76c0d60057ea9ef93a5a7747c5817e23c092dfe392af19f195c643211b54b08c",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 2668,
-                "details": "Parameter #2 $muted_id of static method App\\Services\\UserFilterService::unmute() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "e7aab40281f4d0c877e161d5900524407296d1db79eff46020b563cc11351148",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 3646,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "25e76750f5ff0fe98b6af2ec053453e4f846859d38defc27aa8fa5e8960ede37",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 3844,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "b89e96aec43da13ecec1b74c7ad772693736b97f299fa1832135bd5703050f3c",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 3844,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "db21cfdae1b6eb6c24e95d1cadd6e5151f21d2489b2bcf4aa939532cb749f112",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
                 "path": "app/Http/Controllers/Api/ApiV1Controller.php",
                 "lineNumber": 3856,
                 "details": "Parameter #1 $perPage of method Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Status>::cursorPaginate() expects int|null, array<int|string, string>|string|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "1328597c2fead57815085ebf8b4f7ac95c95b35930b9c1a65fbc1008c5bbc3d1",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 3892,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "42e44f8176adb136094b234545b2029ca92ebeccd26a13a973d396b9c5495a2a",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 3892,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "9706ba803ba528465f65b10f84f6bc4ea58aa5a73e90badb6b8fd5d6fbc08a41",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 3944,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "afaf01f640820084b4145e3047ea303369ef7d605fe6cbc583baf459c6a1b366",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 3944,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "3f8180f67a1d6d6bfa797885505ec521d9651332903f7d5782405fa9ec675b2d",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 3994,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "38a1d361473242e9a75f96eaf223359857b6a91821bc9470450c4e2bc9f416c1",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 3994,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "0aef2e0747ee1138ccdd8a5abd5346abaf1cbff163e760565a5e05411ff2697a",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4358,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "4e249425c2e1c3943873e023cfcc3329bd88ae78be1f5073c162e22776bcf36c",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4358,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "220217a6b2e7072ba3f350aab557e95590f0c9a9fea0d1dd02c88375bc111d36",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4416,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "f57f1ef97ed8517ffd27b8629a665628ef43066a979508d3ca091b237f1f2e3c",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4416,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "78a5560319551b7f2bd0f3228f90d640121b59e50e5c89d36bad7be33c7281b9",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4573,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "a9585e68a14c779118ce7a20becc2a7587d270fe8e43eb139e41adcbf125241f",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4749,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "74ca98469b2c239104dc85fee67933f61e57fb0c69aebd6ea6834da5ded8fa40",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4749,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "0e0d6f865a244744d0f5dd7feb078b5c9012e3c0da4243e6fd4900376403fda0",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4793,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "4163aee355c303363e0dda17e4f0a298782f16823c9e39d07a77bbca2c499d8b",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4793,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
@@ -3122,42 +2834,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "6cd5b50265b056aefe31edb9346b1808489c229c4617f3898d0cf2e87de65f48",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/CollectionController.php",
-                "lineNumber": 42,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "61a23429d399feeaca6a2b9a8243a64719f4327c221ecfc81e47ff7d82cdfc41",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/CollectionController.php",
-                "lineNumber": 185,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "7a5841811f2c431942f415e1af75c2e6fe88d9e4f8090b3a2f3412b61142114b",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/CollectionController.php",
-                "lineNumber": 245,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int<min, -1>|int<1, max> given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "413922f80abfe9d10870b66a3e228730846bda4959db0bde0853a3da88f04b68",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
@@ -3212,18 +2888,6 @@
                 "path": "app/Http/Controllers/DirectMessageController.php",
                 "lineNumber": 203,
                 "details": "Parameter #2 $syntax of method Carbon\\Carbon::diffForHumans() expects array|int|null, true given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "79a84c9c09e7373c055d2af52844a3792998cd85a6f82852eabd055401ec6fba",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/DiscoverController.php",
-                "lineNumber": 414,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
@@ -3818,30 +3482,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "c3e78ad9ca022ddd391141b81eb6708601ae881469df01626bad6098e9978e02",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Groups/GroupsMemberController.php",
-                "lineNumber": 44,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "14b10cc3b380082646c6bf919966d89906c89912dddcd1867b33a45e0faa0f7d",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/Groups/GroupsMemberController.php",
-                "lineNumber": 127,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "c09a75f1634d9739e60b7a8d3a7f16252faa6131b0e32f964c979d9e1d39a91e",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
@@ -3962,30 +3602,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "0fc73f3e8eed38312f857cf2e14026d562c78fb696dfc9252c040f33af6c2819",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/InternalApiController.php",
-                "lineNumber": 109,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "ce0455ff14d4725ff78b1c40340c3207798028196d7a35d91d6149406236387e",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/InternalApiController.php",
-                "lineNumber": 109,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "ede68222881bbe9eca2f52d8888af8bd0cb2e738a6615181c31dc846b498b566",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
@@ -4016,102 +3632,6 @@
                 "path": "app/Http/Controllers/OAuth/OobAuthorizationController.php",
                 "lineNumber": 25,
                 "details": "Parameter #1 $authRequest of method App\\Http\\Controllers\\OAuth\\OobAuthorizationController::isOutOfBandRequest() expects League\\OAuth2\\Server\\RequestTypes\\AuthorizationRequest, League\\OAuth2\\Server\\RequestTypes\\AuthorizationRequestInterface given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "baf7abd695a3ddc986137382936f1085ddfb4df9b66201bf63c55c5b276fec30",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/PollController.php",
-                "lineNumber": 23,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "a316dc66aa2b82a01d5330fab981a570b8c5423c6b4df13df1e7060549f642c4",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/PollController.php",
-                "lineNumber": 23,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "9e92a43eb738e924fce34d1d60ff3e60c268da1a2006aad5b768f95c00fc40af",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/PollController.php",
-                "lineNumber": 62,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "16d1fbcebd2923d8fab24a13ec3d039da764d900bbb86ca1abbbb5ff019257be",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/PollController.php",
-                "lineNumber": 62,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "e408f87faba1a47e90a36dae5dc305eb8283a6644ced91d142e67540dd9dd2db",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/PublicApiController.php",
-                "lineNumber": 88,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "013d4482fc019330dd9876932a27c6f8d8d219fd6064b66e5c6134101e60d2bc",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/PublicApiController.php",
-                "lineNumber": 88,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "2ebd6884aa8f7be5851567d5b26293d11fe914a931157f56664460b5da5e32b0",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/PublicApiController.php",
-                "lineNumber": 242,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "76ecbe1df6b43f86425a0bb32f29a02892c4dcecc5795d78779c9140a4133653",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/PublicApiController.php",
-                "lineNumber": 242,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
@@ -4166,132 +3686,12 @@
             "expires_at": null
         },
         {
-            "fingerprint": "e7836d80735e991c0d5cf55063f24ffb5338e0bc2dd6b99b961cdca65aff3d52",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryComposeController.php",
-                "lineNumber": 400,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "ef3ee286114a6c729ff061f5339980ec201130ac164d7a041f06fae21a0d6213",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryComposeController.php",
-                "lineNumber": 400,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "519fa0d5bc189b4b0d4bf33505e6d43b25cf639a374140bba235030707193aea",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryComposeController.php",
-                "lineNumber": 456,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "68b27382189ee9d36d411ef52e54f05074ad462e5f6aa0d6c4bc827fa4ed099d",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryComposeController.php",
-                "lineNumber": 456,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "71bb3ce021dd805b7fe8267411af1c4a9e9fd9adc56eb51dd9d20c4a8ecbf5e8",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryComposeController.php",
-                "lineNumber": 497,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "ce6bd30f5d1994c90e4087c4572e5f6695927a63ddb57d4974cf638ec73a8d14",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryComposeController.php",
-                "lineNumber": 497,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "0bade2ad290f4281568241770dd0b67b1ee0a2649f908400aab512076ec3faa4",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryComposeController.php",
-                "lineNumber": 564,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "9d3013ca39d3c47a5024d70942d33ea623c08c588cf0348e9b426169d85ffa55",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryComposeController.php",
-                "lineNumber": 564,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "cc8809ed6fcdc5f244187e5d16a6f8020e3844788c2eb0f0aec6513ff57a2a2e",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
                 "path": "app/Http/Controllers/StoryController.php",
                 "lineNumber": 77,
                 "details": "Parameter #1 $value of method Illuminate\\Support\\Collection<int,App\\Models\\Story>::prepend() expects App\\Models\\Story, stdClass|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "35cac7eb0009abe8964c18ecd05751ed1116ea5eb5cce73690c63b3b7265cf6b",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryController.php",
-                "lineNumber": 125,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "3e81206e7eb55980ca7da43267a26387f1b8248f2e9f712710487aa560560e76",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Http/Controllers/StoryController.php",
-                "lineNumber": 125,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
@@ -4412,30 +3812,6 @@
                 "path": "app/Models/IpDataset.php",
                 "lineNumber": 125,
                 "details": "Cannot call method toIso8601String() on string.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "d356eb9abfe5e0ab17a99891c58f0ec8d50b86fbd661d4fbb9dfc6f17dd82cd9",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Observers/UserFilterObserver.php",
-                "lineNumber": 114,
-                "details": "Parameter #2 $muted_id of static method App\\Services\\UserFilterService::unmute() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "af74d90b1c4eb5ffca27109c8beeeb5161b5c2f49b9f4064afeda2c209351ef7",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Observers/UserFilterObserver.php",
-                "lineNumber": 119,
-                "details": "Parameter #2 $blocked_id of static method App\\Services\\UserFilterService::unblock() expects string, int given.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
@@ -4658,30 +4034,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "2419b5cca58e9a3eb06f125498ee928d61f47e8aaea507152c7d0e735925d650",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Services/FeaturedCollectionService.php",
-                "lineNumber": 139,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "76671f9e536f1a86233a7aeaf2d76b4a7e98cc738118d5db79730379e4a39eb0",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Services/FeaturedCollectionService.php",
-                "lineNumber": 139,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "675c78c561714581e49a8838a7a5c78b39f157d317ee3221664c81a759a2baf9",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
@@ -4886,54 +4238,6 @@
             "expires_at": null
         },
         {
-            "fingerprint": "3f57ffe9ea339bed317c6a06d2f9e3c3a44df1f52eb4c94d6334e732ef5908ee",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Services/QuoteService.php",
-                "lineNumber": 390,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "263257cc60e82f316821334f46f02539a3a96f47f2c8a52334fed703137c9046",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Services/QuoteService.php",
-                "lineNumber": 390,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "552a39c94bc8c2190c5b36eaa39a63205619d652830f29b6dea82d9a57f7a5a6",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Services/QuoteService.php",
-                "lineNumber": 394,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "0b15527f0d80efa0133b463961d631a9a6779633885a65589ce083af37499440",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Services/QuoteService.php",
-                "lineNumber": 394,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "8f0cfd4d94be34e7f05e373d0f5732078b3777f0d52307b1966d649feba81636",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
@@ -4958,108 +4262,12 @@
             "expires_at": null
         },
         {
-            "fingerprint": "4b4955d4b9f0c122361e0c0b18cf617694250f8a523a60e4b6dfa5e50df7b8e0",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Services/StatusService.php",
-                "lineNumber": 226,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "f020d4e8b2778a4d9f4d7aa3ecef54e282aca59754760704cee2d8bb2da6ad96",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Services/StatusService.php",
-                "lineNumber": 227,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
             "fingerprint": "aa134838e298f995153a60ce6f2ff523a745d3dbeac8fb9d9a6ccb0974e05f94",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
             "location": {
                 "path": "app/Transformer/Api/MediaTransformer.php",
                 "lineNumber": 31,
                 "details": "Parameter #1 $c of static method App\\Services\\ContentCredentials\\ContentCredentialService::forApi() expects App\\Models\\MediaContentCredential|null, Illuminate\\Database\\Eloquent\\Model|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "3f91e0eb51ea7cc35a54fabacf5f0d279675f7d4fa74e4625fb31526ce64e092",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Util/ActivityPub/Inbox/HandlesLikes.php (in context of class App\\Util\\ActivityPub\\Inbox)",
-                "lineNumber": 43,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "1d8fcf10f8f08698554920525dd34b4cc8a668bcfe75e84d8be909c1977b1b79",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Util/ActivityPub/Inbox/HandlesLikes.php (in context of class App\\Util\\ActivityPub\\Inbox)",
-                "lineNumber": 43,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "43a744f97f32511e4b4a2216e4356ca871bbef471456562238ad8d65c162fea5",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Util/ActivityPub/Inbox/HandlesStories.php (in context of class App\\Util\\ActivityPub\\Inbox)",
-                "lineNumber": 80,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "4dda174301b37fb894b40ef80a07ab373d3bf24463db7b3592f962663457d0b8",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Util/ActivityPub/Inbox/HandlesStories.php (in context of class App\\Util\\ActivityPub\\Inbox)",
-                "lineNumber": 80,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "9fb30153a82f3fae3ae1ab3c24d94c8807baeb4fa9f52848a1f1161022172063",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Util/ActivityPub/Inbox/HandlesStories.php (in context of class App\\Util\\ActivityPub\\Inbox)",
-                "lineNumber": 163,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int given.",
-                "evidenceKey": null
-            },
-            "reason": "Existing findings at adoption",
-            "expires_at": null
-        },
-        {
-            "fingerprint": "de01effc0b2ebdbe2b56971da827ac4cb054d658cf3c834547962e5c545b6f71",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
-            "location": {
-                "path": "app/Util/ActivityPub/Inbox/HandlesStories.php (in context of class App\\Util\\ActivityPub\\Inbox)",
-                "lineNumber": 163,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int given.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
@@ -5126,24 +4334,60 @@
             "expires_at": null
         },
         {
-            "fingerprint": "ac2dc8ecde114c06a75cb71c3e9cc162a6cba20fc8d214b4cd00d238063af2e1",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
+            "fingerprint": "e8d2d3e88f6d50e5e4ed0826aa341211ddd56beaf20c549d544e18092666dc45",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
             "location": {
-                "path": "database/migrations/2023_01_19_141156_fix_bookmark_visibility.php",
-                "lineNumber": 36,
-                "details": "Parameter #1 $actor of static method App\\Services\\FollowerService::follows() expects string, int given.",
+                "path": "app/Console/Commands/Admin/ImportEmojis.php",
+                "lineNumber": 84,
+                "details": "Property App\\Models\\CustomEmoji::$disabled (int) does not accept bool.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
             "expires_at": null
         },
         {
-            "fingerprint": "cb2265815a5499ea9ba1b11cbdfea44f2e27f8141dc4e8731a7dc4a32a14b954",
-            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidMethodCallAnalyzer",
+            "fingerprint": "6ad63d7de9f88662d8ef3a5446312f1e66d3870afac5251a844971867b0971c1",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
             "location": {
-                "path": "database/migrations/2023_01_19_141156_fix_bookmark_visibility.php",
-                "lineNumber": 36,
-                "details": "Parameter #2 $target of static method App\\Services\\FollowerService::follows() expects string, int|null given.",
+                "path": "app/Console/Commands/Admin/InstanceManager.php",
+                "lineNumber": 128,
+                "details": "Property App\\Models\\Instance::$unlisted (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "86c73cefeca2a93a26ba0ec0b7422da54790dc8f1aac8e12af8ca88aa351367a",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Console/Commands/Admin/InstanceManager.php",
+                "lineNumber": 168,
+                "details": "Property App\\Models\\Instance::$unlisted (int) does not accept false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "c210cfc6320964c4abca9bd029d29c530f6c58ed44c4170f2b75d79d2e59612e",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Console/Commands/Admin/InstanceManager.php",
+                "lineNumber": 208,
+                "details": "Property App\\Models\\Instance::$banned (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "f9b811f6234682859db4eaafbbd0d517848ea399a38d88a7a0943da248c4b8f2",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Console/Commands/Admin/InstanceManager.php",
+                "lineNumber": 248,
+                "details": "Property App\\Models\\Instance::$banned (int) does not accept false.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
@@ -5186,12 +4430,84 @@
             "expires_at": null
         },
         {
-            "fingerprint": "e5affb20b48f1e1d060c39a22e541069b7ccb0a816693d52f119940dc398a534",
+            "fingerprint": "e167d295e745edbb84fdae5180abe2b208e16591e1f51621848ec7a1a7ef129c",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/AdminApiController.php",
+                "lineNumber": 228,
+                "details": "Property App\\Models\\AccountInterstitial::$is_spam (int|null) does not accept false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "70526f52805ec77491a1a7c3ab5371625ff1e5ab16c0917e0237199d10bcb5b5",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/AdminApiController.php",
+                "lineNumber": 650,
+                "details": "Property App\\Models\\Profile::$unlisted (int) does not accept bool.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "08c6467ff28dd301cb219a4a7ab47080f576263e5b5c8d1bd55f2ae6733f0d45",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/AdminApiController.php",
+                "lineNumber": 665,
+                "details": "Property App\\Models\\Profile::$cw (int) does not accept bool.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "037a90536f0560bd75b21e9d9ea825c4641e230ba425f0e639a6f3a6dcd6fd83",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/AdminApiController.php",
+                "lineNumber": 680,
+                "details": "Property App\\Models\\Profile::$no_autolink (int) does not accept bool.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "f0825caace13f36f05bf047748cc7b84e9608353a1d82128502cb01d225cb61d",
             "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
             "location": {
                 "path": "app/Http/Controllers/Api/ApiV1Controller.php",
-                "lineNumber": 4221,
-                "details": "Property App\\Models\\Status::$place_id (int|null) does not accept array<int|string, string>|string|null.",
+                "lineNumber": 4190,
+                "details": "Property App\\Models\\Status::$is_nsfw (int) does not accept bool.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "e72c727fff0fba2541a211bb4a1d91413b63bbeebee6cf382a1b101f9bb1c8ae",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
+                "lineNumber": 4216,
+                "details": "Property App\\Models\\Status::$is_nsfw (int) does not accept bool.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "cc515e70f3d2cc0afd1a8d06b406e03b0ba29b329f3495468083938488af287e",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Api/ApiV1Controller.php",
+                "lineNumber": 4249,
+                "details": "Property App\\Models\\Status::$comments_disabled (int) does not accept true.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",
@@ -6548,6 +5864,486 @@
                 "path": "app/Jobs/ImportPipeline/ImportInstagram.php",
                 "lineNumber": 128,
                 "details": "Property App\\Models\\Status::$created_at (Illuminate\\Support\\Carbon|null) does not accept Carbon\\Carbon.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "514838b09f1dd93bbdd50a47f43e77d4d031bf6af777644869ecc1a8905306ff",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Models/FailedJob.php",
+                "lineNumber": 36,
+                "details": "Property App\\Models\\FailedJob::$timestamps (bool) does not accept default value of type string.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "b26548c253f834efd7e595120b7d2924a844c0e39f81dda7811453936a6b47fe",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Models/UserDevice.php",
+                "lineNumber": 42,
+                "details": "Property App\\Models\\UserDevice::$timestamps (bool) does not accept default value of type array<int, string>.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "1e6f42aa5bca218a1998cf3f53b342e45585585ec8877105f0552af2dfe4f14d",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Admin/ModerationService.php",
+                "lineNumber": 203,
+                "details": "Property App\\Models\\Status::$is_nsfw (int) does not accept bool.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "0026c2caefe9fce0b9095a5ac95489373977d67afcc1236588dd2685db222552",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Admin/ModerationService.php",
+                "lineNumber": 257,
+                "details": "Property App\\Models\\Profile::$cw (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "03edd0eff5257ee79a7e2539465338867abf628c50045e52fabfef2866ba54d2",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Admin/ModerationService.php",
+                "lineNumber": 271,
+                "details": "Property App\\Models\\Status::$is_nsfw (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "ac1a5301742419c71ff171fafdb2edbb7faf3fb0acead75624bea3b21aca46ec",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Admin/ModerationService.php",
+                "lineNumber": 308,
+                "details": "Property App\\Models\\Profile::$unlisted (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "2aa33b84dd233d86752647a812c471fe4fee47d5f4020ce852aba8a79ed4237d",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Admin/ModerationService.php",
+                "lineNumber": 359,
+                "details": "Property App\\Models\\Profile::$unlisted (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "cd0bd2b914c88f4f849c52ac09a893778d7c37c7959af944d17cc4ca8d321708",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Admin/ModerationService.php",
+                "lineNumber": 438,
+                "details": "Property App\\Models\\Story::$active (int|null) does not accept false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "6d1fe355a166907453ffdea43ef4605b7ead3d41be7c91c0cdbfb7916da6288d",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Admin/ModerationService.php",
+                "lineNumber": 743,
+                "details": "Property App\\Models\\Status::$is_nsfw (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "6b412d9b3ca2f076d84d86d2367b9977c956a40e3a757f67e38b4fae6f1c9428",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Admin/ModerationService.php",
+                "lineNumber": 758,
+                "details": "Property App\\Models\\Status::$is_nsfw (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "86aa6328af835dfa3840eaf1c471256a86c4739cc2134dcd88240ef6175fd53b",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Admin/ModerationService.php",
+                "lineNumber": 887,
+                "details": "Property App\\Models\\AccountInterstitial::$is_spam (int|null) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "b4cb357a328dd2b687ae234b18b835572be64e3c354011842f98036d354da737",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Services/Admin/ModerationService.php",
+                "lineNumber": 900,
+                "details": "Property App\\Models\\AccountInterstitial::$is_spam (int|null) does not accept false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "cbd4f3f018797c6df7d8936a063c95d518d995c36c11396b3f9e0d908bad43ec",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/ImportPostController.php",
+                "lineNumber": 185,
+                "details": "Property App\\Models\\ImportPost::$creation_year (int|null) does not accept string.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "f8661f03440a6468cb82dc27c7cbecbfadfde35c95acb071b141f4a130eb9c20",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/ImportPostController.php",
+                "lineNumber": 186,
+                "details": "Property App\\Models\\ImportPost::$creation_month (int|null) does not accept string.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "7d21f1070d137a44630af60675680ee0486deae3715d45593a6a7ecef1a29bbb",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/ImportPostController.php",
+                "lineNumber": 187,
+                "details": "Property App\\Models\\ImportPost::$creation_day (int|null) does not accept string.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "a019fde59b00054e159421537660a282c30143137c4cce544ccbf98302594e58",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/ParentalControlsController.php",
+                "lineNumber": 148,
+                "details": "Property App\\Models\\User::$has_roles (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "ba7d86ac52ba0882f7a5b3263fb4ac154c1cf45505c88046f43b181f476120d9",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/PollController.php",
+                "lineNumber": 77,
+                "details": "Property App\\Models\\PollVote::$choice (int) does not accept string.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "ac4b89016534b5317123eb5bb890a29018b9895b6709bc0caaa3313f54dda0a6",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Stories/StoryApiV1Controller.php",
+                "lineNumber": 316,
+                "details": "Property App\\Models\\Story::$local (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "d3ddb2c545dcb7af62c7dda36278d52b3e0c299851fad83298366fb68361fa7d",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Stories/StoryApiV1Controller.php",
+                "lineNumber": 546,
+                "details": "Property App\\Models\\Story::$local (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "54da3edd5c52a17091a4ef267a50ffd1008f5dc81ec9400c7759a3b0ef5eedf2",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Stories/StoryApiV1Controller.php",
+                "lineNumber": 550,
+                "details": "Property App\\Models\\Story::$active (int|null) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "c9879c7b28aafefa6f24e4cdd76b7209c6d0e29dad40d26f13f1d63468450a18",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Stories/StoryApiV1Controller.php",
+                "lineNumber": 620,
+                "details": "Property App\\Models\\Story::$can_reply (int) does not accept bool.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "c8f74cd283f3b24d1705d12549300deccf88f243196bf6707eaa06a446341cd0",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/Stories/StoryApiV1Controller.php",
+                "lineNumber": 621,
+                "details": "Property App\\Models\\Story::$can_react (int) does not accept bool.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings after newui merge",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "20842af90d53353bdb56d68ca8c79e9e7b77a6d69af1854d80335a706d3febda",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/StoryComposeController.php",
+                "lineNumber": 74,
+                "details": "Property App\\Models\\Story::$local (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "21be4483927d079fa51399db96aa1117a0eb1b09e2b53782fd752694a2056788",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/StoryComposeController.php",
+                "lineNumber": 352,
+                "details": "Property App\\Models\\Story::$story (array<mixed>|null) does not accept string|false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "8e1e73f27e287d26e6716fff2de599c66f1e6283a5de65a0f515e7e5603bcece",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/StoryComposeController.php",
+                "lineNumber": 356,
+                "details": "Property App\\Models\\Story::$public (int) does not accept false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "909ac3fcd53d3b3985f4600e3e75a3c4747007031c0643ebe3ba09dd2f745091",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/StoryComposeController.php",
+                "lineNumber": 357,
+                "details": "Property App\\Models\\Story::$local (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "ba0ea3dc4854edb217cdbdf8ee84c1ef5887b7d1ba8106efac428c6c79b1375f",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/StoryComposeController.php",
+                "lineNumber": 361,
+                "details": "Property App\\Models\\Story::$can_reply (int) does not accept false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "c9c580b967855e9758c69e8af047d42fd53196dd26a87b4fd9883a1eee9eafbf",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/StoryComposeController.php",
+                "lineNumber": 362,
+                "details": "Property App\\Models\\Story::$can_react (int) does not accept false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "26381142505474ed0e7c51289d5defd40a220fd269f79361de6bc8bd8bcaba6f",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Http/Controllers/StoryComposeController.php",
+                "lineNumber": 375,
+                "details": "Property App\\Models\\Story::$active (int|null) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "7b536d80a54042eaf92b9ca192d73acf525064850281b64e80d6d00319c32416",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Jobs/AvatarPipeline/RemoteAvatarFetch.php",
+                "lineNumber": 76,
+                "details": "Property App\\Models\\Avatar::$is_remote (int|null) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "ea0a3b1463c6c602c72de6f01a28576331761dbf0dca402dda518e17c56c7f35",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Jobs/AvatarPipeline/RemoteAvatarFetchFromUrl.php",
+                "lineNumber": 82,
+                "details": "Property App\\Models\\Avatar::$is_remote (int|null) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "8fc55b28b0f786a2d414c1a19b3f094f1339f85068d5377fdf39f194778cc452",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Jobs/AvatarPipeline/RemoteAvatarFetchFromUrl.php",
+                "lineNumber": 87,
+                "details": "Property App\\Models\\Avatar::$is_remote (int|null) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "8736a24bc25eedc83e47c80bbe3dc90850149e0c7a2befa4f509c9c1cf2af1ef",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Jobs/ImportPipeline/ImportInstagram.php",
+                "lineNumber": 124,
+                "details": "Property App\\Models\\Status::$is_nsfw (int) does not accept false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "6bcbc6334e3cd2d5845f7dce4a3c4feac184668cd9846afffc10d48e4cb81ecb",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Jobs/ImportPipeline/ImportInstagram.php",
+                "lineNumber": 128,
+                "details": "Property App\\Models\\Status::$created_at (Illuminate\\Support\\Carbon|null) does not accept Carbon\\Carbon.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "ac5f9b4745f7d8b37f7cc2b2b4fc90fbd1db452c46423eb5d2c7ac3722b5763a",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Jobs/ModPipeline/HandleSpammerPipeline.php",
+                "lineNumber": 40,
+                "details": "Property App\\Models\\Status::$is_nsfw (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "73da84f61037b8e1f08d81fedda81f124f5b0d3604f68ca50d5f464864704b1c",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Jobs/StatusPipeline/StatusRemoteUpdatePipeline.php",
+                "lineNumber": 170,
+                "details": "Property App\\Models\\Media::$remote_media (int) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "a1266232cec966ce83dc96474e25d7df3c0b57424e5420de05020931ae76bbaf",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Jobs/StoryPipeline/StoryFetch.php",
+                "lineNumber": 676,
+                "details": "Property App\\Models\\Story::$public (int) does not accept false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "8ac8d62ce28b229a2325aba7ebe98201c7e6f706b38a1903eba030f0129241cc",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Jobs/StoryPipeline/StoryFetch.php",
+                "lineNumber": 677,
+                "details": "Property App\\Models\\Story::$local (int) does not accept false.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "424217e9a611b2570d61b0877b2193ec4ac95f0d335c44bf5c85d5c2a91bc924",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Jobs/StoryPipeline/StoryFetch.php",
+                "lineNumber": 678,
+                "details": "Property App\\Models\\Story::$active (int|null) does not accept true.",
+                "evidenceKey": null
+            },
+            "reason": "Existing findings at adoption",
+            "expires_at": null
+        },
+        {
+            "fingerprint": "a9e6e95a0b2091286766680e7a32a345857ec00892f7ddfd4cef41a8fd519977",
+            "analyzer": "BaerSoftware\\LaraBeacon\\Analyzers\\Reliability\\InvalidOffsetAnalyzer",
+            "location": {
+                "path": "app/Models/AccountInterstitial.php",
+                "lineNumber": 111,
+                "details": "Property App\\Models\\AccountInterstitial::$has_media (int|null) does not accept bool.",
                 "evidenceKey": null
             },
             "reason": "Existing findings at adoption",

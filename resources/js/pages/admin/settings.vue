@@ -4,6 +4,7 @@ import { onBeforeRouteLeave, RouterLink, useRoute, useRouter, type RouteLocation
 import FormField from '@/components/FormField.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminSwitchRow from '@/components/admin/AdminSwitchRow.vue'
+import SettingsBanner from '@/components/admin/SettingsBanner.vue'
 import SettingsLanding from '@/components/admin/SettingsLanding.vue'
 import SettingsRules from '@/components/admin/SettingsRules.vue'
 import SettingsTranslation from '@/components/admin/SettingsTranslation.vue'
@@ -22,7 +23,7 @@ import type {
 } from '@/types/admin'
 import { inputClass, primaryButton, secondaryButton, selectClass, textareaClass, textButton } from '@/utils/form'
 
-type Form = Omit<AdminSettings, 'options' | 'email' | 'changed'>
+type Form = Omit<AdminSettings, 'banner' | 'options' | 'email' | 'changed'>
 
 const SECTIONS: { key: SettingsSection; label: string }[] = [
   { key: 'general', label: 'General' },
@@ -612,6 +613,7 @@ onBeforeUnmount(() => {
             <h2 id="st-appearance" class="text-title">Appearance</h2>
             <p class="text-small text-mute">How {{ options.domain }} looks before people pick their own settings</p>
           </div>
+          <SettingsBanner :banner="data?.banner ?? null" @notice="showNotice" />
           <div class="flex flex-col">
             <AdminSwitchRow
               v-model="form.appearance.static_header"

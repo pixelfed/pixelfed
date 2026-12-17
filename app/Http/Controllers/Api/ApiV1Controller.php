@@ -4476,8 +4476,8 @@ class ApiV1Controller extends Controller
                 $status->language = $language;
                 $status->local_only = $localOnly;
                 if ($request->has('place_id')) {
-                    $status->place_id = $request->input('place_id');
-                    PlaceService::clearStatusesByPlaceId($request->input('place_id'));
+                    $status->place_id = $request->integer('place_id');
+                    PlaceService::clearStatusesByPlaceId($request->integer('place_id'));
                 }
                 $status->save();
             }
