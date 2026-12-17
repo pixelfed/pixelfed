@@ -100,6 +100,7 @@ class Story extends Model
             'story' => 'json',
             'expires_at' => 'datetime',
             'view_count' => 'integer',
+            'local_only' => 'boolean',
         ];
     }
 
@@ -108,9 +109,21 @@ class Story extends Model
         return $this->belongsTo(Profile::class);
     }
 
+    protected static function booted(): void
+    {
+        static::deleted(function (Story $story) {
+            StoryPollVote::where('story_id', $story->id)->delete();
+        });
+    }
+
     public function views()
     {
         return $this->hasMany(StoryView::class);
+    }
+
+    public function pollVotes()
+    {
+        return $this->hasMany(StoryPollVote::class);
     }
 
     public function seen($pid = false)

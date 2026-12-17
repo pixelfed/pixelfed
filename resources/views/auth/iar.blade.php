@@ -1,142 +1,35 @@
-@extends('layouts.blank')
+@extends('layouts.auth')
+
+@section('title', __('Join :name', ['name' => config('app.name', 'Pixelfed')]))
 
 @section('content')
-<div class="container">
-    <div class="row min-vh-100 align-items-center justify-content-center">
-        <div class="col-12 col-md-6 col-lg-5">
-            <div class="text-center mb-5">
-                <img src="/img/pixelfed-icon-white.svg" width="90">
-            </div>
+    <x-auth.heading :title="__('Join :name', ['name' => config('app.name', 'Pixelfed')])">
+        {{ __("Enter your email and we'll send you a code to continue signing up in the app.") }}
+    </x-auth.heading>
 
-            <div class="card shadow-sm">
-                <div class="card-body p-4">
-                    <h2 class="text-center">Join Pixelfed</h2>
-                    <p class="lead text-center mb-4">Enter Your Email</p>
+    <x-auth.errors :except="['email']" />
 
-                    <form method="POST">
-                        @csrf
-                        <input type="hidden" name="redirect_uri" value="{{ old('redirect_uri', $redirectUri) }}">
+    <form method="POST" action="/i/app-email-verify" class="flex flex-col gap-5">
+        @csrf
+        <input type="hidden" name="redirect_uri" value="{{ old('redirect_uri', $redirectUri) }}">
 
-                        <div class="form-group">
-                            <label for="email">Email address</label>
-                            <input type="email"
-                                class="form-control @error('email') is-invalid @enderror"
-                                id="email"
-                                name="email"
-                                value="{{ old('email') }}"
-                                placeholder="Enter your email address here"
-                                required
-                                autocomplete="email">
-                            @error('email')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
+        <x-auth.input
+            name="email"
+            type="email"
+            :label="__('auth.emailAddress')"
+            autocomplete="email"
+            required
+            autofocus
+        />
 
-                        <x-captcha surface="register" wrapperClass="form-group text-center" />
+        <x-captcha surface="register" wrapperClass="flex justify-center" />
 
-                        <button type="submit" class="btn btn-primary btn-block">
-                            Send Verification Code
-                        </button>
-                    </form>
+        <x-auth.button>{{ __('Send verification code') }}</x-auth.button>
+    </form>
 
-                    @if ($errors->any())
-                    <div class="mt-4">
-                        <p class="text-center">If you need to resend the email verification, click <a href="{{ $resendUrl }}">here</a>.</p>
-                    </div>
-                    @endif
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+    @if ($errors->any())
+        <p class="mt-5 text-center text-small text-mute">
+            {{ __('Already asked for a code?') }} <a href="{{ $resendUrl }}" class="font-semibold text-accent hover:underline">{{ __('Resend it') }}</a>
+        </p>
+    @endif
 @endsection
-
-@push('styles')
-<style>
-    :root {
-        --bg-color: #111827;
-        --card-bg: #1f2937;
-        --text-color: #f3f4f6;
-        --text-muted: #9ca3af;
-        --input-bg: #374151;
-        --input-border: #4b5563;
-        --input-focus: #3b82f6;
-        --card-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.3);
-    }
-
-    body {
-        background-color: var(--bg-color);
-        color: var(--text-color);
-        transition: background-color 0.3s, color 0.3s;
-        min-height: 100vh;
-        display: flex;
-        align-items: center;
-    }
-
-    .card {
-        background-color: var(--card-bg);
-        border: none;
-        border-radius: 1rem;
-        box-shadow: var(--card-shadow);
-    }
-
-    .benefits-list {
-        color: var(--text-muted);
-    }
-
-    .benefits-list i {
-        color: #3b82f6;
-        margin-right: 0.5rem;
-    }
-
-    .form-control {
-        background-color: var(--input-bg);
-        border-color: var(--input-border);
-        color: var(--text-color);
-        border-radius: 0.5rem;
-        padding: 0.75rem 1rem;
-        transition: all 0.2s;
-    }
-
-    .form-control:focus {
-        background-color: var(--input-bg);
-        border-color: var(--input-focus);
-        color: var(--text-color);
-        box-shadow: 0 0 0 0.2rem rgba(59, 130, 246, 0.25);
-    }
-
-    .btn-primary {
-        padding: 0.75rem 1.5rem;
-        border-radius: 0.5rem;
-        font-weight: 500;
-        transition: transform 0.2s;
-        background-color: #3b82f6;
-        border-color: #3b82f6;
-    }
-
-    .btn-primary:hover {
-        transform: translateY(-1px);
-        background-color: #2563eb;
-        border-color: #2563eb;
-    }
-
-    .form-group label {
-        font-weight: 500;
-        margin-bottom: 0.5rem;
-    }
-
-    @media (prefers-color-scheme: dark) {
-        a {
-            color: #60a5fa;
-        }
-
-        a:hover {
-            color: #93c5fd;
-        }
-
-        .card {
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-    }
-</style>
-@endpush

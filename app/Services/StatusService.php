@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Like;
 use App\Models\Status;
+use App\Services\Media\RemoteVideoPoster;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Transformer\Api\StatusStatelessTransformer;
 use Illuminate\Support\Facades\Cache;
 use League\Fractal;
@@ -69,6 +71,8 @@ class StatusService
             return null;
         }
 
+        RemoteVideoPoster::retryMissing($res);
+
         if ($viewerProfileId !== null) {
             $ownerProfileId = $res['_pid'] ?? null;
             $visibility = $res['visibility'] ?? null;
@@ -94,6 +98,8 @@ class StatusService
 
             unset($res['_pid']);
         }
+
+        $res = CameraService::apply($res, $mastodonMode !== true);
 
         // Legacy _pe clients that don't resolve `reblog` would render a boost
         // as an empty card, so lift the shared content up. Never touch
@@ -131,6 +137,7 @@ class StatusService
         }
 
         $status['replies_count'] = $status['reply_count'];
+        $status = RemoteVideoService::mastodon($status);
 
         if (config('exp.emc') == false) {
             return $status;
@@ -179,7 +186,7 @@ class StatusService
 
         $status['account']['avatar_static'] = $status['account']['avatar'];
         $status['account']['bot'] = false;
-        $status['account']['emojis'] = [];
+        $status['account']['emojis'] = $status['account']['emojis'] ?? [];
         $status['account']['fields'] = [];
         $status['account']['header'] = url('/storage/headers/missing.png');
         $status['account']['header_static'] = url('/storage/headers/missing.png');
@@ -357,6 +364,7 @@ class StatusService
         }
 
         Cache::forget(self::key($id, false));
+        CameraService::forget($id);
 
         return Cache::forget(self::key($id));
     }

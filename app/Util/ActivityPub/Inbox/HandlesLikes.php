@@ -2,6 +2,7 @@
 
 namespace App\Util\ActivityPub\Inbox;
 
+use App\Federation\Handlers\DirectMessageHandler;
 use App\Jobs\LikePipeline\LikePipeline;
 use App\Models\Like;
 use App\Services\FollowerService;
@@ -24,9 +25,15 @@ trait HandlesLikes
             return;
         }
 
+        $activityId = is_string($this->payload['id'] ?? null) ? $this->payload['id'] : null;
+
+        if ($profile && app(DirectMessageHandler::class)->handleLike($profile, $obj, $activityId)) {
+            return;
+        }
+
         $status = Helpers::statusFirstOrFetch($obj);
 
-        if (! $status || ! $profile) {
+        if (! $status || ! $profile || $status->local_only) {
             return;
         }
 

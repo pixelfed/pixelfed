@@ -81,7 +81,7 @@ FROM serversideup/php:8.5-frankenphp AS vips
 
 # libvips version to compile, change with [--build-arg VIPS_VERSION="8.18.6"]
 # renovate: datasource=github-releases depName=libvips packageName=libvips/libvips
-ARG VIPS_VERSION=8.18.8
+ARG VIPS_VERSION=8.19.0
 ARG VIPS_URL=https://github.com/libvips/libvips/releases/download
 ARG VIPS_SHA256=5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94
 
@@ -166,6 +166,18 @@ RUN echo "/usr/local/vips/lib" > /etc/ld.so.conf.d/vips.conf && ldconfig \
     && /usr/local/vips/bin/vips list | grep -i heif \
     && /usr/local/vips/bin/vips list | grep -i jxl
 
+FROM --platform=$BUILDPLATFORM node:22-slim AS assets
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY tsconfig.json vite.config.ts ./
+COPY resources ./resources
+
+RUN npm run build
+
 # PHP base image — FrankenPHP (includes Caddy built-in)
 FROM serversideup/php:8.5-frankenphp
 
@@ -248,6 +260,7 @@ RUN ldconfig \
     && /usr/bin/ffprobe -version
 
 COPY --chown=www-data:www-data . /var/www/html
+COPY --from=assets --chown=www-data:www-data /app/public/build /var/www/html/public/build
 
 RUN chown -R www-data:www-data /var/www/html \
     && find /var/www/html -type f -exec chmod 644 {} \; \

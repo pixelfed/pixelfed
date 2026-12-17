@@ -5,6 +5,8 @@ namespace App\Models;
 use App\HasSnowflakePrimary;
 use App\Http\Controllers\StatusController;
 use App\Services\AccountService;
+use App\Services\Federation\BackfillIds;
+use App\Services\Groups\GroupMentionService;
 use App\Services\StatusService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -140,12 +142,18 @@ class Status extends Model
         'reply_count' => 0,
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(fn (Status $status) => BackfillIds::assign($status));
+    }
+
     protected function casts(): array
     {
         return [
             'deleted_at' => 'datetime',
             'edited_at' => 'datetime',
             'quote_policy' => 'integer',
+            'local_only' => 'boolean',
         ];
     }
 
@@ -163,6 +171,7 @@ class Status extends Model
         'story:reaction',
         'story:live',
         'loop',
+        'video:remote',
     ];
 
     const MAX_MENTIONS = 20;
@@ -200,7 +209,7 @@ class Status extends Model
         if (in_array($this->type, self::STATUS_TYPES)) {
             return $this->type;
         }
-        $mimes = $this->media->pluck('mime')->toArray();
+        $mimes = $this->media->map(fn (Media $media) => $media->statusMime())->all();
         $type = StatusController::mimeTypeCheck($mimes);
         if ($type) {
             $this->type = $type;
@@ -482,16 +491,18 @@ class Status extends Model
             }
         }
 
+        $groups = GroupMentionService::audience($this);
+
         switch ($scope) {
             case 'public':
                 $res['to'] = [
                     'https://www.w3.org/ns/activitystreams#Public',
                 ];
-                $res['cc'] = array_merge([$this->profile->permalink('/followers')], $mentions);
+                $res['cc'] = array_merge([$this->profile->permalink('/followers')], $mentions, $groups);
                 break;
 
             case 'unlisted':
-                $res['to'] = array_merge([$this->profile->permalink('/followers')], $mentions);
+                $res['to'] = array_merge([$this->profile->permalink('/followers')], $mentions, $groups);
                 $res['cc'] = [
                     'https://www.w3.org/ns/activitystreams#Public',
                 ];

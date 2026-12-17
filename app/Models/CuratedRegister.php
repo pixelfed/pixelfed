@@ -115,6 +115,6 @@ class CuratedRegister extends Model
 
     public function adminReviewUrl()
     {
-        return url('/i/admin/curated-onboarding/show/'.$this->id);
+        return url('/i/admin/onboarding?id='.$this->id);
     }
 }

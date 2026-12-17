@@ -5,6 +5,7 @@ namespace App\Util\ActivityPub\Inbox;
 use App\Models\Status;
 use App\Services\NotificationService;
 use App\Services\ReblogService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Facades\Log;
 
@@ -34,7 +35,11 @@ trait HandlesAnnouncements
             return;
         }
 
-        if (! $parent) {
+        if (! $parent || $parent->local_only) {
+            return;
+        }
+
+        if (RemoteVideoService::announcedByItsChannel($parent, $actor)) {
             return;
         }
 

@@ -14,13 +14,14 @@ use App\Services\FollowerService;
 use App\Services\HashtagService;
 use App\Services\Internal\BeagleService;
 use App\Services\LikeService;
+use App\Services\MemberRoleService;
 use App\Services\ReblogService;
 use App\Services\SnowflakeService;
 use App\Services\StatusHashtagService;
 use App\Services\StatusService;
 use App\Services\TrendingHashtagService;
 use App\Services\UserFilterService;
-use Illuminate\Contracts\View\View;
+use App\Services\WebUiUrls;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,27 +30,9 @@ use Illuminate\Support\Facades\DB;
 
 class DiscoverController extends Controller
 {
-    public function home(Request $request): View
+    public function showTags(Request $request, $hashtag): RedirectResponse
     {
-        abort_if(! $request->user() && config('instance.discover.public') == false, 403);
-
-        return view('discover.home');
-    }
-
-    public function showTags(Request $request, $hashtag): RedirectResponse|View
-    {
-        if ($request->user()) {
-            return redirect('/i/web/hashtag/'.$hashtag.'?src=pd');
-        }
-        abort_if(! config('instance.discover.tags.is_public') && ! $request->user(), 403);
-
-        $tag = Hashtag::whereName($hashtag)
-            ->orWhere('slug', $hashtag)
-            ->where('is_banned', '!=', true)
-            ->firstOrFail();
-        $tagCount = $tag->cached_count ?? 0;
-
-        return view('discover.tags.show', ['tag' => $tag, 'tagCount' => $tagCount]);
+        return redirect(WebUiUrls::tag($hashtag), 301);
     }
 
     public function getHashtags(Request $request)
@@ -132,11 +115,6 @@ class DiscoverController extends Controller
         return $res;
     }
 
-    public function profilesDirectory(Request $request): RedirectResponse
-    {
-        return redirect('/')->with('statusRedirect', 'The Profile Directory is unavailable at this time.');
-    }
-
     public function profilesDirectoryApi(Request $request): array
     {
         return ['error' => 'Temporarily unavailable.'];
@@ -144,7 +122,7 @@ class DiscoverController extends Controller
 
     public function trendingApi(Request $request): JsonResponse
     {
-        abort_if(config('instance.discover.public') == false && ! $request->user(), 403);
+        abort_if(! config_cache('instance.discover.public') && ! $request->user(), 403);
 
         $this->validate($request, [
             'range' => 'nullable|string|in:daily,monthly,yearly',
@@ -180,6 +158,7 @@ class DiscoverController extends Controller
                     'video',
                 ])
                 ->whereIsNsfw(false)
+                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'trending', 'statuses.profile_id'))
                 ->orderBy('likes_count', 'desc')
                 ->take(30)
                 ->pluck('id');
@@ -395,6 +374,7 @@ class DiscoverController extends Controller
             return DB::table('profiles')
                 ->where('is_private', false)
                 ->whereNull('status')
+                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'))
                 ->orderByDesc('profiles.followers_count')
                 ->limit(30)
                 ->get();

@@ -1,117 +1,80 @@
-<h2><span style="opacity:0.5;">Let's begin setting up your account on</span> <strong style="opacity: 1">{{ config('pixelfed.domain.app') }}</strong></h2>
-<form method="post">
+@php
+    $domain = config('pixelfed.domain.app');
+    $minPassword = 8;
+@endphp
+
+<x-auth.heading :title="__('Your details')">
+    {{ __('Moderators review every application to :domain. Tell them a little about yourself.', ['domain' => $domain]) }}
+</x-auth.heading>
+
+<x-auth.errors :except="['username', 'email', 'password', 'password_confirmation', 'reason', 'agree']" />
+
+<form method="POST" action="/auth/sign_up" class="flex flex-col gap-5">
     @csrf
     <input type="hidden" name="step" value="2">
-    <div class="my-5 details-form">
-        <div class="details-form-field">
-            <label class="text-muted small font-weight-bold mb-0">Username</label>
-            <div class="input-group">
-                <input
-                    type="text"
-                    class="form-control form-control-lg bg-dark border-dark text-white"
-                    placeholder="username"
-                    aria-label="Your username"
-                    aria-describedby="username-addon"
-                    maxlength="30"
-                    required
-                    name="username"
-                    value="{{ request()->session()->get('cur-reg.form-username') }}">
-                <div class="input-group-append">
-                    <span class="input-group-text bg-dark border-dark text-muted font-weight-bold" id="username-addon">&commat;{{ config('pixelfed.domain.app') }}</span>
-                </div>
-            </div>
-            <p class="help-text small text-muted mb-0">You can use letters, numbers, and underscores with a max length of 30 chars.</p>
-        </div>
 
-        <div class="details-form-field">
-            <label class="text-muted small font-weight-bold mb-0">Email</label>
-            <input
-                type="text"
-                class="form-control form-control-lg bg-dark border-dark text-white"
-                placeholder="Your email address"
-                name="email"
-                value="{{ request()->session()->get('cur-reg.form-email') }}"
-                required>
-        </div>
+    <x-auth.input
+        name="username"
+        :label="__('auth.username')"
+        :value="old('username', session('cur-reg.form-username'))"
+        :suffix="'@'.$domain"
+        :hint="__('Letters and numbers, plus one dash, period or underscore.')"
+        autocomplete="username"
+        autocapitalize="off"
+        spellcheck="false"
+        minlength="2"
+        maxlength="30"
+        required
+        autofocus
+    />
 
-        <div class="details-form-field">
-            <label class="text-muted small font-weight-bold mb-0">Password</label>
-            <input
-                type="password"
-                autocomplete="new-password"
-                minlength="6"
-                class="form-control form-control-lg bg-dark border-dark text-white"
-                placeholder="Password"
-                name="password"
-                required>
-        </div>
+    <x-auth.input
+        name="email"
+        type="email"
+        :label="__('auth.emailAddress')"
+        :value="old('email', session('cur-reg.form-email'))"
+        autocomplete="email"
+        required
+    />
 
-        <div class="details-form-field">
-            <label class="text-muted small font-weight-bold mb-0">Password Confirm</label>
-            <input
-                type="password"
-                autocomplete="new-password"
-                minlength="6"
-                class="form-control form-control-lg bg-dark border-dark text-white"
-                placeholder="Confirm Password"
-                name="password_confirmation"
-                required>
-        </div>
-        <div class="border-top border-dark mt-3 pt-4">
-            <p class="lead">
-                Our moderators manually review sign-ups. To assist in the processing of your registration, please provide some information about yourself and explain why you wish to create an account on {{ config('pixelfed.domain.app') }}.
-            </p>
-        </div>
-        <div class="details-form-field">
-            <label class="text-muted small font-weight-bold mb-0">About yourself and why you'd like to join</label>
-            <textarea
-                class="form-control form-control-lg bg-dark text-white border-dark"
-                rows="4"
-                name="reason"
-                maxlength="1000"
-                id="reason"
-                placeholder="Briefly explain why you'd like to join and optionally provide links to other accounts to help admins process your request"
-                required>{{ request()->session()->get('cur-reg.form-reason') }}</textarea>
-            <div class="help-text small text-muted float-right mt-1 font-weight-bold">
-                <span id="charCount" class="text-white">0</span>/<span>1000</span>
-            </div>
-        </div>
-        <div class="border-top border-dark mt-3 pt-4">
-            <div class="details-form-field">
-                <div class="custom-control custom-checkbox">
-                    <input type="checkbox" class="custom-control-input" id="agree" name="agree" required>
-                    <label class="custom-control-label text-muted" for="agree">I have read and agreed to our <a href="/site/terms" target="_blank" class="text-white">Terms of Use</a> and <a href="/site/privacy" target="_blank" class="text-white">Privacy Policy</a>.</label>
-                </div>
-            </div>
-        </div>
-        <div class="mt-3 pt-4">
-            <button class="btn btn-primary rounded-pill font-weight-bold btn-block">Proceed</button>
-        </div>
+    <x-auth.password
+        :label="__('auth.password')"
+        :hint="__('At least :count characters.', ['count' => $minPassword])"
+        autocomplete="new-password"
+        minlength="{{ $minPassword }}"
+        required
+    />
+
+    <x-auth.password
+        name="password_confirmation"
+        id="password-confirm"
+        :label="__('auth.confirm-password')"
+        autocomplete="new-password"
+        required
+    />
+
+    <x-auth.textarea
+        name="reason"
+        :label="__('Why do you want to join?')"
+        :value="old('reason', session('cur-reg.form-reason'))"
+        :hint="__('At least 20 characters. Links to your other accounts help.')"
+        :max="1000"
+        rows="5"
+        minlength="20"
+        required
+    />
+
+    <div class="flex flex-col gap-1.5">
+        <x-auth.checkbox name="agree" value="1" :checked="old('agree')" required>
+            {{ __('I have read and agree to the') }}
+            <a href="{{ route('site.terms') }}" target="_blank" class="font-semibold underline underline-offset-2">{{ __('Terms of Use') }}</a>
+            {{ __('and') }}
+            <a href="{{ route('site.privacy') }}" target="_blank" class="font-semibold underline underline-offset-2">{{ __('Privacy Policy') }}</a>.
+        </x-auth.checkbox>
+        @error('agree')
+            <p class="text-caption text-like">{{ $message }}</p>
+        @enderror
     </div>
+
+    <x-auth.button>{{ __('Continue') }}</x-auth.button>
 </form>
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var textInput = document.getElementById('reason');
-    var charCount = document.getElementById('charCount');
-    var currentLength = textInput.value.length;
-    charCount.textContent = currentLength;
-
-    textInput.addEventListener('input', function () {
-        var currentLength = textInput.value.length;
-        charCount.textContent = currentLength;
-    });
-});
-</script>
-@endpush
-
-@push('styles')
-<style type="text/css">
-.details-form {
-    display: flex;
-    gap: 1rem;
-    flex-direction: column;
-}
-</style>
-@endpush
