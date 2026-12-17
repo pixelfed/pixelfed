@@ -8,7 +8,6 @@ import {
   fetchDelivery,
   fetchDirectory,
   fetchDirectoryPosts,
-  removeDirectoryBanner,
   removeFromDirectory,
   retryAllDelivery,
   retryDelivery,
@@ -16,7 +15,6 @@ import {
   updateDeliverySettings,
   updateDirectory,
   updateTestimonial,
-  uploadDirectoryBanner,
   deleteModeratedProfile,
   fetchModeratedProfiles,
   fetchIsland,
@@ -323,14 +321,6 @@ function directoryMutation<T>(fn: (input: T) => Promise<DirectoryPage>) {
 
 export function useSaveDirectory() {
   return directoryMutation(updateDirectory)
-}
-
-export function useDirectoryBanner() {
-  return directoryMutation(uploadDirectoryBanner)
-}
-
-export function useRemoveDirectoryBanner() {
-  return directoryMutation((_input: void) => removeDirectoryBanner())
 }
 
 export function useCreateTestimonial() {

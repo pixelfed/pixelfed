@@ -9,14 +9,13 @@ use App\Models\User;
 use App\Services\AccountService;
 use App\Services\Admin\AdminOverviewService;
 use App\Services\ConfigCacheService;
-use App\Services\LandingContentService;
+use App\Services\ServerBannerService;
 use App\Services\StatusService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use League\ISO3166\ISO3166;
@@ -43,12 +42,6 @@ class DirectoryController extends AdminApiController
     private const PEOPLE_KEY = 'pf:admin:directory:people:v1';
 
     private const POPULAR_KEY = 'pf:admin:directory:popular:v1';
-
-    private const PROTECTED_HEADERS = [
-        'public/headers/.gitignore',
-        'public/headers/default.jpg',
-        'public/headers/missing.png',
-    ];
 
     public function index(Request $request): JsonResponse
     {
@@ -98,54 +91,6 @@ class DirectoryController extends AdminApiController
         $this->audit($actor, 'directory.update', null, null, [
             'fields' => array_keys($data),
         ]);
-
-        return $this->json($this->payload());
-    }
-
-    public function banner(Request $request): JsonResponse
-    {
-        $actor = $this->staff($request, 'directory', true);
-
-        $request->validate([
-            'banner' => 'required|file|mimes:jpg,jpeg,png|max:5000|dimensions:min_width=1500,min_height=500',
-        ]);
-
-        collect(Storage::files('public/headers'))
-            ->reject(fn ($name) => in_array($name, self::PROTECTED_HEADERS, true))
-            ->each(fn ($name) => Storage::delete($name));
-
-        $path = $request->file('banner')->storePublicly('public/headers');
-
-        abort_unless(is_string($path), 500, 'The banner could not be saved.');
-
-        $listing = $this->stored();
-        $listing['banner_image'] = $path;
-        $this->store($listing);
-
-        ConfigCacheService::put('app.banner_image', url(Storage::url($path)));
-        Cache::forget('api:v1:instance-data-response-v1');
-
-        $this->audit($actor, 'directory.banner', null, null, []);
-
-        return $this->json($this->payload());
-    }
-
-    public function removeBanner(Request $request): JsonResponse
-    {
-        $actor = $this->staff($request, 'directory', true);
-
-        collect(Storage::files('public/headers'))
-            ->reject(fn ($name) => in_array($name, self::PROTECTED_HEADERS, true))
-            ->each(fn ($name) => Storage::delete($name));
-
-        $listing = $this->stored();
-        $listing['banner_image'] = 'public/headers/default.jpg';
-        $this->store($listing);
-
-        ConfigCacheService::put('app.banner_image', url(Storage::url('public/headers/default.jpg')));
-        Cache::forget('api:v1:instance-data-response-v1');
-
-        $this->audit($actor, 'directory.banner_removed', null, null, []);
 
         return $this->json($this->payload());
     }
@@ -309,7 +254,6 @@ class DirectoryController extends AdminApiController
     {
         $listing = $this->stored();
         $checks = $this->checks($listing);
-        $banner = $listing['banner_image'] ?? null;
         $defaultLanguage = $this->defaultLanguage();
 
         return [
@@ -327,8 +271,7 @@ class DirectoryController extends AdminApiController
                 'show_registration' => (bool) ($listing['show_registration'] ?? true),
                 'posts' => array_values(array_map('strval', (array) ($listing['favourite_posts'] ?? []))),
             ],
-            'banner' => LandingContentService::banner()
-                ?? (is_string($banner) && $banner !== '' && $banner !== 'public/headers/default.jpg' ? url(Storage::url($banner)) : null),
+            'banner' => ServerBannerService::url(),
             'posts' => $this->previews(array_map('strval', (array) ($listing['favourite_posts'] ?? []))),
             'testimonials' => $this->testimonials(),
             'options' => [

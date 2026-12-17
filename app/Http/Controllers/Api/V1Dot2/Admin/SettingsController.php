@@ -14,6 +14,7 @@ use App\Services\LandingContentService;
 use App\Services\LandingLayoutService;
 use App\Services\Media\CameraDetails;
 use App\Services\PublicContentService;
+use App\Services\ServerBannerService;
 use App\Services\Translation\TranslationModelService;
 use App\Util\Site\Config;
 use Illuminate\Http\JsonResponse;
@@ -258,6 +259,36 @@ class SettingsController extends AdminApiController
      * @param  array<string, mixed>  $general
      * @return array<string, mixed>
      */
+    public function banner(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'settings', true);
+
+        $request->validate([
+            'banner' => ServerBannerService::rules(),
+        ], [
+            'banner.dimensions' => 'The banner must be at least '.ServerBannerService::MIN_WIDTH.' by '.ServerBannerService::MIN_HEIGHT.' pixels.',
+            'banner.max' => 'The banner must be 5 MB or smaller.',
+            'banner.mimes' => 'The banner must be a JPEG or PNG.',
+        ]);
+
+        ServerBannerService::store($request->file('banner'));
+
+        $this->audit($actor, 'settings.banner', null, null, []);
+
+        return $this->json(['banner' => ServerBannerService::url()]);
+    }
+
+    public function removeBanner(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'settings', true);
+
+        ServerBannerService::remove();
+
+        $this->audit($actor, 'settings.banner_removed', null, null, []);
+
+        return $this->json(['banner' => null]);
+    }
+
     private function generalPuts(array $general): array
     {
         $puts = $this->map($general, [
@@ -585,6 +616,7 @@ class SettingsController extends AdminApiController
                 'restricted' => PublicContentService::restricted(),
                 'rules' => is_array($rules) ? array_values(array_map('strval', $rules)) : [],
             ],
+            'banner' => ServerBannerService::url(),
             'appearance' => [
                 'static_header' => (bool) config_cache('instance.static_header.default'),
                 'static_header_locked' => (bool) config_cache('instance.static_header.locked'),
