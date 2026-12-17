@@ -2,7 +2,6 @@
 
 namespace App\Services\Groups;
 
-use App\Jobs\GroupsPipeline\ImageResizePipeline;
 use App\Models\GroupMedia;
 use App\Services\HashidService;
 use App\Services\Klipy\KlipyMedia;
@@ -38,7 +37,9 @@ class GroupMediaService
             return;
         }
 
-        ImageResizePipeline::dispatchSync($media);
+        if (GroupPhotoService::optimize($media)) {
+            return;
+        }
 
         $local = Storage::path($media->media_path);
         $size = is_file($local) ? @getimagesize($local) : false;
