@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import GifLoop from '@/components/GifLoop.vue'
+import GridCounts from '@/components/GridCounts.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
 import VideoStill from '@/components/VideoStill.vue'
@@ -30,7 +31,7 @@ const hovered = ref(false)
     :status="tile.item"
     :siblings="siblings"
     :data-hero="`post:${(tile.item.reblog ?? tile.item).id}`"
-    class="relative block overflow-hidden bg-tile"
+    class="group/tile relative block overflow-hidden bg-tile"
     :style="{ aspectRatio: String(aspect) }"
     @pointerenter="hovered = $event.pointerType === 'mouse'"
     @pointerleave="hovered = false"
@@ -55,6 +56,7 @@ const hovered = ref(false)
         :style="tile.position ? { objectPosition: tile.position } : undefined"
       />
       <GifLoop v-if="tile.gif" :src="tile.gif" :hovered="hovered" :position="tile.position" :chip="!tile.album" />
+      <GridCounts :status="tile.item" />
     </template>
     <template v-else>
       <img v-if="tile.cover" :src="tile.cover" alt="" class="absolute inset-0 size-full object-cover" />
