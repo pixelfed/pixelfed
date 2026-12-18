@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios'
+import { applyAccountLocale } from '@/i18n'
 import { appConfig } from '@/lib/config'
 import { getJson, http } from '@/lib/http'
 import type { Account } from '@/types/pixelfed'
@@ -9,7 +10,9 @@ export async function fetchSession(): Promise<Account | null> {
     return null
   }
   try {
-    return await getJson<Account>('/api/v1/accounts/verify_credentials?_pe=1', { skipAuthRedirect: true })
+    const account = await getJson<Account>('/api/v1/accounts/verify_credentials?_pe=1', { skipAuthRedirect: true })
+    void applyAccountLocale(account)
+    return account
   } catch (error) {
     if (isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0)) {
       return null

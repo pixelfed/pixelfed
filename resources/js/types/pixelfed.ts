@@ -26,6 +26,7 @@ export interface Account {
   location?: string | null
   is_admin?: boolean
   is_staff?: boolean
+  language?: string | null
   created_at?: string
   moved?: MovedAccount | null
   [key: string]: any

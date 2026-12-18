@@ -1,8 +1,10 @@
 import { fileURLToPath, URL } from 'node:url'
+import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import laravel from 'laravel-vite-plugin'
 import { defineConfig } from 'vite'
+import { dropEmptyMessages } from './build/dropEmptyMessages.ts'
 
 export default defineConfig({
   plugins: [
@@ -28,6 +30,13 @@ export default defineConfig({
         'resources/views/site/**',
         'resources/views/mobile/**',
       ],
+    }),
+    dropEmptyMessages(),
+    VueI18nPlugin({
+      include: [fileURLToPath(new URL('./lang/*/frontend.json', import.meta.url))],
+      runtimeOnly: true,
+      compositionOnly: true,
+      fullInstall: false,
     }),
     vue({
       template: {

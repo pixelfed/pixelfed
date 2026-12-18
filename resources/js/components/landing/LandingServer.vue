@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { I18nT } from 'vue-i18n'
 import type { Landing } from '@/api/instance'
 import markUrl from '@/assets/pixelfed-mark.png'
 import GuestHeader from '@/components/GuestHeader.vue'
@@ -9,10 +10,12 @@ import LandingPhotoTile from '@/components/landing/LandingPhotoTile.vue'
 import LandingSideCreators from '@/components/landing/LandingSideCreators.vue'
 import LandingSideGuidelines from '@/components/landing/LandingSideGuidelines.vue'
 import { useLandingContent } from '@/composables/useLandingContent'
+import { useI18n } from '@/i18n'
 import { LANDING_GRADIENT } from '@/lib/landingLayouts'
 import { formatCount } from '@/utils/format'
 
 const props = defineProps<{ landing: Landing }>()
+const { t } = useI18n()
 
 const { domain, canRegister, rules, stats, popular, creators, banner, dropBanner, on, text } = useLandingContent(
   () => props.landing,
@@ -23,13 +26,13 @@ const chips = computed(() => {
   if (!on('details')) {
     return []
   }
-  const list: { key: string; value: string; label: string }[] = []
+  const list: { key: 'members' | 'posts' | 'since'; value: string }[] = []
   if (stats.value) {
-    list.push({ key: 'members', value: formatCount(stats.value.user_count), label: 'members' })
-    list.push({ key: 'posts', value: formatCount(stats.value.status_count), label: 'posts' })
+    list.push({ key: 'members', value: formatCount(stats.value.user_count) })
+    list.push({ key: 'posts', value: formatCount(stats.value.status_count) })
   }
   if (props.landing.since) {
-    list.push({ key: 'since', value: '', label: `Since ${props.landing.since}` })
+    list.push({ key: 'since', value: props.landing.since })
   }
   return list
 })
@@ -74,14 +77,23 @@ const showAside = computed(() => showCreators.value || showGuidelines.value)
         <p class="mt-4 max-w-[46rem] text-[16px] leading-[1.5] text-pretty text-ink-soft sm:text-[18px]">
           {{ text('tagline') }}
         </p>
-        <ul v-if="chips.length || runBy" aria-label="About this server" class="mt-4 flex flex-wrap gap-2">
+        <ul v-if="chips.length || runBy" :aria-label="t('landing.server.aboutLabel')" class="mt-4 flex flex-wrap gap-2">
           <li
             v-for="chip in chips"
             :key="chip.key"
             class="inline-flex h-9 items-center gap-1.5 rounded-full bg-tile px-3.5 text-[14px] tabular-nums"
           >
-            <strong v-if="chip.value" class="font-semibold">{{ chip.value }}</strong>
-            {{ chip.label }}
+            <i18n-t v-if="chip.key === 'members'" scope="global" keypath="landing.stats.members" tag="span">
+              <template #count>
+                <strong class="font-semibold">{{ chip.value }}</strong>
+              </template>
+            </i18n-t>
+            <i18n-t v-else-if="chip.key === 'posts'" scope="global" keypath="landing.stats.posts" tag="span">
+              <template #count>
+                <strong class="font-semibold">{{ chip.value }}</strong>
+              </template>
+            </i18n-t>
+            <template v-else>{{ t('landing.server.since', { date: chip.value }) }}</template>
           </li>
           <li v-if="runBy">
             <RouterLink
@@ -90,10 +102,11 @@ const showAside = computed(() => showCreators.value || showGuidelines.value)
               class="inline-flex h-9 items-center gap-2 rounded-full bg-tile pr-3.5 pl-1.5 text-[14px]"
             >
               <img :src="runBy.avatar" alt="" class="size-6 rounded-full bg-bg object-cover" />
-              <span>
-                Run by
-                <strong class="font-semibold">@{{ runBy.acct }}</strong>
-              </span>
+              <i18n-t scope="global" keypath="landing.server.runBy" tag="span">
+                <template #acct>
+                  <strong class="font-semibold">@{{ runBy.acct }}</strong>
+                </template>
+              </i18n-t>
             </RouterLink>
           </li>
         </ul>
@@ -113,7 +126,9 @@ const showAside = computed(() => showCreators.value || showGuidelines.value)
             >
               {{ text('popular_title') }}
             </h2>
-            <p class="text-small text-mute">Public photos with {{ formatCount(landing.min_likes) }} or more likes</p>
+            <p class="text-small text-mute">
+              {{ t('landing.server.popularNote', { count: formatCount(landing.min_likes) }) }}
+            </p>
           </div>
           <ul class="grid grid-cols-3 gap-1.5 sm:gap-2">
             <li v-for="photo in grid" :key="photo.key">
@@ -121,7 +136,7 @@ const showAside = computed(() => showCreators.value || showGuidelines.value)
             </li>
           </ul>
         </section>
-        <aside v-if="showAside" aria-label="More about this server" class="flex flex-col gap-4">
+        <aside v-if="showAside" :aria-label="t('landing.server.moreAboutLabel')" class="flex flex-col gap-4">
           <LandingSideCreators v-if="showCreators" :title="text('creators_title')" :creators="creators" />
           <LandingSideGuidelines v-if="showGuidelines" :title="text('guidelines_title')" :rules="rules" />
         </aside>

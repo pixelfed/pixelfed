@@ -114,6 +114,39 @@ describe('file parity with en-US', function () {
     });
 });
 
+describe('frontend.json parity', function () {
+    function frontendKeys(string $code): array
+    {
+        $data = json_decode(file_get_contents(lang_path($code.'/frontend.json')), true, 512, JSON_THROW_ON_ERROR);
+        $keys = array_keys($data);
+        sort($keys);
+
+        return $keys;
+    }
+
+    it('exists for every manifest code and nowhere else', function () {
+        $withFile = array_values(array_filter(langFolders(), fn ($code) => is_file(lang_path($code.'/frontend.json'))));
+        $codes = manifestCodes();
+        sort($codes);
+        expect($withFile)->toBe($codes);
+    });
+
+    it('has exactly the en-US keys in every locale', function () {
+        $source = frontendKeys('en-US');
+        $drift = [];
+        foreach (manifestCodes() as $code) {
+            $actual = frontendKeys($code);
+            foreach (array_diff($source, $actual) as $key) {
+                $drift[] = $code.' missing '.$key;
+            }
+            foreach (array_diff($actual, $source) as $key) {
+                $drift[] = $code.' extra '.$key;
+            }
+        }
+        expect($drift)->toBe([]);
+    });
+});
+
 describe('manifest shape', function () {
     it('has complete, unique and sorted entries', function () {
         $entries = manifestEntries();

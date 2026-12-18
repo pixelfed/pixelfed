@@ -13,33 +13,33 @@
 
 @section('title')
     @if ($step === '2fa')
-        {{ __('Two-factor authentication') }}
+        {{ __('frontend.auth.login.twoFactor.title') }}
     @elseif ($step === 'verify')
-        {{ __('Verify your email') }}
+        {{ __('frontend.auth.login.verify.title') }}
     @elseif ($adding)
-        {{ __('Add an account') }}
+        {{ __('frontend.auth.login.add.title') }}
     @else
-        {{ __('auth.loginTitle') }}
+        {{ __('frontend.auth.login.title') }}
     @endif
 @endsection
 
 @section('content')
     @if ($step === '2fa')
-        <x-auth.heading :title="__('Two-factor authentication')">
-            {{ $backup ? __('Enter one of your backup codes.') : __('Enter the 6-digit code from your authenticator app.') }}
+        <x-auth.heading :title="__('frontend.auth.login.twoFactor.title')">
+            {{ $backup ? __('frontend.auth.login.twoFactor.backupIntro') : __('frontend.auth.login.twoFactor.totpIntro') }}
         </x-auth.heading>
     @elseif ($step === 'verify')
-        <x-auth.heading :title="__('Verify your email')">
-            {{ __('We sent a verification link to') }} <span class="font-semibold text-ink">{{ $pendingUser->email }}</span>. {{ __('Open it to finish signing in.') }}
+        <x-auth.heading :title="__('frontend.auth.login.verify.title')">
+            {{ __('frontend.auth.login.verify.sentTo') }} <span class="font-semibold text-ink">{{ $pendingUser->email }}</span>. {{ __('frontend.auth.login.verify.openIt') }}
         </x-auth.heading>
     @elseif ($adding)
-        <x-auth.heading :title="__('Add an account')">
-            {{ __('You are signed in as') }} <span class="font-semibold text-ink">{{ '@'.$currentUser?->username }}</span>. {{ __('Sign in to another account on :domain to switch between them.', ['domain' => config('pixelfed.domain.app')]) }}
+        <x-auth.heading :title="__('frontend.auth.login.add.title')">
+            {{ __('frontend.auth.login.add.signedInAs') }} <span class="font-semibold text-ink">{{ '@'.$currentUser?->username }}</span>. {{ __('frontend.auth.login.add.switchHint', ['domain' => config('pixelfed.domain.app')]) }}
         </x-auth.heading>
     @else
-        <x-auth.heading :title="__('auth.loginTitle')">
+        <x-auth.heading :title="__('frontend.auth.login.title')">
             @if ($returnTo)
-                {{ __('Continue to') }} <span class="font-semibold text-ink">{{ $returnTo }}</span>
+                {{ __('frontend.auth.login.continueTo') }} <span class="font-semibold text-ink">{{ $returnTo }}</span>
             @endif
         </x-auth.heading>
     @endif
@@ -62,7 +62,7 @@
             @if ($backup)
                 <x-auth.input
                     name="code"
-                    :label="__('Backup code')"
+                    :label="__('frontend.auth.login.twoFactor.backupCode')"
                     :value="''"
                     autocomplete="off"
                     autocapitalize="off"
@@ -74,7 +74,7 @@
             @else
                 <x-auth.input
                     name="code"
-                    :label="__('Authentication code')"
+                    :label="__('frontend.auth.login.twoFactor.authCode')"
                     :value="''"
                     data-otp
                     inputmode="numeric"
@@ -88,23 +88,23 @@
                 />
             @endif
 
-            <x-auth.button>{{ __('Verify') }}</x-auth.button>
+            <x-auth.button>{{ __('frontend.auth.login.twoFactor.verify') }}</x-auth.button>
         </form>
 
         <p class="mt-5 text-center text-small">
             @if ($backup)
-                <a href="{{ route('login', ['step' => '2fa']) }}" class="font-semibold text-accent hover:underline">{{ __('Use your authenticator app instead') }}</a>
+                <a href="{{ route('login', ['step' => '2fa']) }}" class="font-semibold text-accent hover:underline">{{ __('frontend.auth.login.twoFactor.useApp') }}</a>
             @else
-                <a href="{{ route('login', ['step' => '2fa', 'mode' => 'backup']) }}" class="font-semibold text-accent hover:underline">{{ __('Use a backup code instead') }}</a>
+                <a href="{{ route('login', ['step' => '2fa', 'mode' => 'backup']) }}" class="font-semibold text-accent hover:underline">{{ __('frontend.auth.login.twoFactor.useBackup') }}</a>
             @endif
         </p>
     @elseif ($step === 'verify')
         <div class="flex flex-col gap-3">
-            <x-auth.button :href="route('login.verify.continue')">{{ __('I have verified my email') }}</x-auth.button>
+            <x-auth.button :href="route('login.verify.continue')">{{ __('frontend.auth.login.verify.done') }}</x-auth.button>
 
             <form method="POST" action="{{ route('login.verify.resend') }}">
                 @csrf
-                <x-auth.button variant="secondary">{{ __('Resend email') }}</x-auth.button>
+                <x-auth.button variant="secondary">{{ __('frontend.auth.login.verify.resend') }}</x-auth.button>
             </form>
         </div>
 
@@ -115,24 +115,24 @@
                     name="email"
                     type="email"
                     id="newEmail"
-                    :label="__('New email address')"
+                    :label="__('frontend.auth.login.verify.newEmail')"
                     autocomplete="email"
                     required
                     autofocus
                 />
                 <div class="flex items-center gap-3">
-                    <x-auth.button class="flex-1">{{ __('Update') }}</x-auth.button>
-                    <a href="{{ route('login', ['step' => 'verify']) }}" class="px-4 text-small font-semibold text-mute hover:text-ink">{{ __('Cancel') }}</a>
+                    <x-auth.button class="flex-1">{{ __('frontend.auth.login.verify.update') }}</x-auth.button>
+                    <a href="{{ route('login', ['step' => 'verify']) }}" class="px-4 text-small font-semibold text-mute hover:text-ink">{{ __('frontend.auth.login.cancel') }}</a>
                 </div>
             </form>
         @else
             <p class="mt-5 text-center text-small">
-                <a href="{{ route('login', ['step' => 'verify', 'change' => 1]) }}" class="font-semibold text-accent hover:underline">{{ __('Wrong email address?') }}</a>
+                <a href="{{ route('login', ['step' => 'verify', 'change' => 1]) }}" class="font-semibold text-accent hover:underline">{{ __('frontend.auth.login.verify.wrongEmail') }}</a>
             </p>
         @endif
     @elseif ($adding && ($addingFull ?? false))
-        <x-auth.alert tone="error">{{ __('You can sign in to up to :count accounts at once. Log out of one to add another.', ['count' => \App\Services\Auth\LinkedAccountService::MAX]) }}</x-auth.alert>
-        <x-auth.button href="/" variant="secondary">{{ __('Back') }}</x-auth.button>
+        <x-auth.alert tone="error">{{ __('frontend.auth.login.add.limit', ['count' => \App\Services\Auth\LinkedAccountService::MAX]) }}</x-auth.alert>
+        <x-auth.button href="/" variant="secondary">{{ __('frontend.auth.login.add.back') }}</x-auth.button>
     @else
         <form method="POST" action="{{ route('login') }}" class="flex flex-col gap-5">
             @csrf
@@ -140,7 +140,7 @@
             <x-auth.input
                 name="email"
                 type="email"
-                :label="__('auth.emailAddress')"
+                :label="__('frontend.auth.login.email')"
                 :value="old('email', $prefillEmail ?? null)"
                 data-prefill-email
                 autocomplete="username"
@@ -149,41 +149,41 @@
             >
                 @if (config('security.forgot-email.enabled'))
                     <x-slot:aside>
-                        <a href="{{ route('email.forgot') }}" class="text-small font-semibold text-accent hover:underline">{{ __('auth.forgotEmail') }}</a>
+                        <a href="{{ route('email.forgot') }}" class="text-small font-semibold text-accent hover:underline">{{ __('frontend.auth.login.forgotEmail') }}</a>
                     </x-slot:aside>
                 @endif
             </x-auth.input>
 
-            <x-auth.password :label="__('auth.password')" autocomplete="current-password" required>
+            <x-auth.password :label="__('frontend.auth.login.password')" autocomplete="current-password" required>
                 <x-slot:aside>
-                    <a href="{{ route('password.request') }}" class="text-small font-semibold text-accent hover:underline">{{ __('auth.forgot') }}</a>
+                    <a href="{{ route('password.request') }}" class="text-small font-semibold text-accent hover:underline">{{ __('frontend.auth.login.forgotPassword') }}</a>
                 </x-slot:aside>
             </x-auth.password>
 
-            <x-auth.checkbox name="remember" :checked="old('remember')">{{ __('auth.remember') }}</x-auth.checkbox>
+            <x-auth.checkbox name="remember" :checked="old('remember')">{{ __('frontend.auth.login.remember') }}</x-auth.checkbox>
 
             <x-captcha surface="login" wrapperClass="flex justify-center" />
 
-            <x-auth.button>{{ $adding ? __('Sign in and add') : __('auth.login') }}</x-auth.button>
+            <x-auth.button>{{ $adding ? __('frontend.auth.login.add.submit') : __('frontend.auth.login.submit') }}</x-auth.button>
         </form>
 
         @if ($adding)
             <p class="mt-5 text-center text-small">
-                <a href="/" class="font-semibold text-accent hover:underline" data-add-account-cancel>{{ __('Cancel') }}</a>
+                <a href="/" class="font-semibold text-accent hover:underline" data-add-account-cancel>{{ __('frontend.auth.login.cancel') }}</a>
             </p>
         @elseif ($mastodon || $oidc)
-            <x-auth.divider>{{ __('or') }}</x-auth.divider>
+            <x-auth.divider>{{ __('frontend.auth.login.or') }}</x-auth.divider>
 
             <div class="flex flex-col gap-3">
                 @if ($mastodon)
                     <x-auth.button variant="mastodon" href="/auth/mastodon/start">
                         <x-auth.icon name="logo-mastodon" class="size-5" />
-                        {{ __('auth.signInMastodon') }}
+                        {{ __('frontend.auth.login.mastodon') }}
                     </x-auth.button>
                 @endif
 
                 @if ($oidc)
-                    <x-auth.button variant="quiet" href="/auth/oidc/start">{{ __('Continue with single sign-on') }}</x-auth.button>
+                    <x-auth.button variant="quiet" href="/auth/oidc/start">{{ __('frontend.auth.login.sso') }}</x-auth.button>
                 @endif
             </div>
         @endif
@@ -191,14 +191,14 @@
 
     @if ($pendingUser)
         <div class="mt-7 flex items-center justify-between gap-3 border-t border-line pt-5 text-small">
-            <span class="min-w-0 truncate text-mute">{{ __('Signing in as') }} <span class="font-semibold text-ink">{{ '@'.$pendingUser->username }}</span></span>
-            <a href="{{ route('login.cancel') }}" class="shrink-0 font-semibold text-accent hover:underline">{{ __('Use a different account') }}</a>
+            <span class="min-w-0 truncate text-mute">{{ __('frontend.auth.login.signingInAs') }} <span class="font-semibold text-ink">{{ '@'.$pendingUser->username }}</span></span>
+            <a href="{{ route('login.cancel') }}" class="shrink-0 font-semibold text-accent hover:underline">{{ __('frontend.auth.login.useDifferentAccount') }}</a>
         </div>
     @endif
 @endsection
 
 @if ($step === 'credentials' && $canRegister && ! $adding)
     @section('after')
-        {{ __('New here?') }} <a href="/register" class="font-semibold text-ink hover:underline">{{ __('auth.register') }}</a>
+        {{ __('frontend.auth.login.newHere') }} <a href="/register" class="font-semibold text-ink hover:underline">{{ __('frontend.auth.login.createAccount') }}</a>
     @endsection
 @endif

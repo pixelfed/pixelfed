@@ -8,6 +8,7 @@ import { initStaticHeader } from './composables/useStaticHeader'
 import { initTheme } from './composables/useTheme'
 import { watchAppUpdates } from './lib/appUpdate'
 import { redirectToLogin, redirectToSudo } from './lib/auth'
+import { applyAccountLocale, setupI18n } from './i18n'
 import { setSudoHandler, setUnauthorizedHandler } from './lib/http'
 import { initPwa } from './lib/pwa'
 import { queryClient } from './lib/queryClient'
@@ -32,4 +33,7 @@ setUnauthorizedHandler(() => {
 
 setSudoHandler(redirectToSudo)
 
-createApp(App).use(VueQueryPlugin, { queryClient }).use(router).mount('#app')
+const app = createApp(App).use(VueQueryPlugin, { queryClient }).use(router)
+setupI18n(app)
+await applyAccountLocale()
+app.mount('#app')

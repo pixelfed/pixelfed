@@ -7,6 +7,7 @@ import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SettingsLoadError from '@/components/Settings/SettingsLoadError.vue'
 import { useSettingsResource } from '@/composables/useSettings'
+import { setLocale } from '@/i18n'
 import { getValidationErrors } from '@/lib/http'
 import { languageName, languageOptions, localeLanguage } from '@/lib/languages'
 
@@ -15,6 +16,9 @@ const account = useSettingsResource({
   fetch: fetchAccountSettings,
   update: updateAccountSettings,
   invalidateSession: true,
+  onSaved: (data) => {
+    if (data.language) void setLocale(data.language)
+  },
 })
 
 const language = ref('')

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from '@/i18n'
 import type { InstanceRule } from '@/types/pixelfed'
 
 defineProps<{ rules: InstanceRule[] }>()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -12,6 +14,6 @@ defineProps<{ rules: InstanceRule[] }>()
     </li>
   </ol>
   <RouterLink :to="{ name: 'communityGuidelines' }" class="self-start text-[15px] font-semibold text-accent">
-    Read all guidelines
+    {{ t('landing.rules.readAll') }}
   </RouterLink>
 </template>

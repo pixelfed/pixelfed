@@ -211,20 +211,6 @@ export function copyDef(layout: string, key: string): LandingCopyDef | undefined
   return layoutDef(layout).copy.find((item) => item.key === key)
 }
 
-export function copyText(
-  layout: string,
-  copy: Record<string, string> | undefined,
-  key: string,
-  domain: string,
-  description = '',
-): string {
-  const custom = copy?.[key]?.trim()
-  if (custom) {
-    return custom
-  }
-  return copyDef(layout, key)?.fallback(domain, description) ?? ''
-}
-
 export interface LandingDraft {
   layout: LandingLayoutKey
   layouts: LandingLayouts

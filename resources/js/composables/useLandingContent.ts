@@ -1,9 +1,10 @@
 import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import type { Landing } from '@/api/instance'
 import { useInstance } from '@/composables/useInstance'
+import { useI18n } from '@/i18n'
 import { appConfig } from '@/lib/config'
 import { cropSrc, focusPosition, hasFocus } from '@/lib/focus'
-import { copyText } from '@/lib/landingLayouts'
+import { copyDef } from '@/lib/landingLayouts'
 import type { Account, CustomEmoji, Status } from '@/types/pixelfed'
 import { plainText } from '@/utils/statuses'
 
@@ -92,6 +93,7 @@ function person(account: Account, cover: Status, more: Status[] = []): LandingPe
 }
 
 export function useLandingContent(source: MaybeRefOrGetter<Landing>) {
+  const { t } = useI18n()
   const instance = useInstance()
   const landing = computed(() => toValue(source))
 
@@ -117,8 +119,64 @@ export function useLandingContent(source: MaybeRefOrGetter<Landing>) {
     return landing.value.sections[key] === true
   }
 
+  function fallbackText(layout: string, key: string): string {
+    const domainValue = { domain: domain.value }
+    switch (`${layout}.${key}`) {
+      case 'spotlight.headline':
+        return t('landing.copy.spotlightHeadline')
+      case 'spotlight.tagline':
+        return t('landing.copy.spotlightTagline', domainValue)
+      case 'spotlight.popular_title':
+      case 'server.popular_title':
+        return t('landing.copy.popularThisWeek')
+      case 'spotlight.creators_title':
+        return t('landing.copy.moreCreators')
+      case 'spotlight.join_title':
+        return t('landing.copy.join', domainValue)
+      case 'spotlight.why_1_title':
+        return t('landing.copy.why1Title')
+      case 'spotlight.why_1_text':
+        return t('landing.copy.why1Text')
+      case 'spotlight.why_2_title':
+        return t('landing.copy.why2Title')
+      case 'spotlight.why_2_text':
+        return t('landing.copy.why2Text')
+      case 'spotlight.why_3_title':
+        return t('landing.copy.why3Title')
+      case 'spotlight.why_3_text':
+        return t('landing.copy.why3Text')
+      case 'gallery.popular_title':
+        return t('landing.copy.galleryPopular', domainValue)
+      case 'gallery.about_title':
+        return t('landing.copy.about', domainValue)
+      case 'gallery.tagline':
+      case 'server.tagline':
+      case 'feed.tagline':
+        return t('landing.copy.tagline')
+      default:
+        break
+    }
+    if (key === 'creators_title') return t('landing.copy.creators')
+    if (key === 'guidelines_title') return t('landing.copy.guidelines')
+    return ''
+  }
+
   function text(key: string): string {
-    return copyText(landing.value.layout, landing.value.copy, key, domain.value, description.value)
+    const custom = landing.value.copy?.[key]?.trim()
+    if (custom) {
+      return custom
+    }
+    const layout = landing.value.layout
+    if (!copyDef(layout, key)) {
+      return ''
+    }
+    if (key === 'headline' && layout !== 'spotlight') {
+      return domain.value
+    }
+    if (key === 'tagline' && layout !== 'spotlight' && description.value) {
+      return description.value
+    }
+    return fallbackText(layout, key)
   }
 
   const bannerFailed = ref<string | null>(null)

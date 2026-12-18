@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from '@/i18n'
 
 const props = withDefaults(
   defineProps<{
@@ -15,6 +16,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const base = computed(() => [
   'flex items-center justify-center rounded-full font-semibold transition-transform hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none',
   props.size === 'lg' ? 'h-[52px] px-7 text-[17px]' : 'h-12 px-6 text-[16px]',
@@ -28,7 +30,7 @@ const secondary = computed(() =>
 
 <template>
   <div class="flex gap-2.5" :class="stack ? 'w-full flex-col' : 'flex-wrap items-center'">
-    <a v-if="canRegister" href="/register" :class="[base, primary]">Create account</a>
-    <a href="/login" :class="[base, canRegister ? secondary : primary]">Log in</a>
+    <a v-if="canRegister" href="/register" :class="[base, primary]">{{ t('landing.actions.createAccount') }}</a>
+    <a href="/login" :class="[base, canRegister ? secondary : primary]">{{ t('landing.actions.logIn') }}</a>
   </div>
 </template>

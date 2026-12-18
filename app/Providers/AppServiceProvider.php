@@ -43,6 +43,7 @@ use App\Services\OauthAppService;
 use App\Services\QueueMetricsService;
 use App\Services\RemoteActorRefresher;
 use App\Services\UserOidcService;
+use App\Translation\FrontendJsonLoader;
 use App\Util\Localization\EmptyStrippingFileLoader;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -292,6 +293,10 @@ class AppServiceProvider extends ServiceProvider
                 $app['files'],
                 $app['path.lang']
             );
+        });
+
+        $this->app->extend('translation.loader', function ($loader, $app) {
+            return new FrontendJsonLoader($loader, $app['files'], $app['path.lang']);
         });
     }
 }

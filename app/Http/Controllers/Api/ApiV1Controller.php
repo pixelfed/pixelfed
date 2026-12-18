@@ -270,6 +270,7 @@ class ApiV1Controller extends Controller
 
         if ($request->has(self::PF_API_ENTITY_KEY)) {
             $res['settings'] = AccountService::getAccountSettings($user->profile_id);
+            $res['language'] = $user->language ?: config('app.locale');
             $res['is_staff'] = StaffService::isStaff($user);
         }
 

@@ -175,6 +175,7 @@ RUN npm ci --no-audit --no-fund
 
 COPY tsconfig.json tsconfig.node.json tsconfig.worker.json vite.config.ts vitest.config.ts ./
 COPY resources ./resources
+COPY lang ./lang
 
 RUN npm run build
 
