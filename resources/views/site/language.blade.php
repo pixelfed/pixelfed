@@ -25,8 +25,8 @@
                     'hover:bg-tile' => ! $active,
                 ])
             >
-                <span @class(['text-[15px]', 'font-semibold' => $active])>{{ locale_get_display_name($lang, $lang) }}</span>
-                <span class="text-small text-mute" lang="en">{{ locale_get_display_name($lang, 'en') }}</span>
+                <span @class(['text-[15px]', 'font-semibold' => $active]) lang="en">{{ locale_get_display_name($lang, 'en') }}</span>
+                <span class="text-small text-mute">{{ locale_get_display_name($lang, $lang) }}</span>
             </a>
         </li>
     @endforeach
