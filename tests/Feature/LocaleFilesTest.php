@@ -120,7 +120,7 @@ describe('manifest shape', function () {
         foreach ($entries as $entry) {
             expect(array_keys($entry))->toBe(['code', 'name', 'nativeName']);
             foreach ($entry as $value) {
-                expect($value)->toBeString()->not->toBe('');
+                expect(is_string($value) && $value !== '')->toBeTrue();
             }
         }
         $codes = array_column($entries, 'code');
