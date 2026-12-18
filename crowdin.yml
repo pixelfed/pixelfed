@@ -16,8 +16,8 @@ files:
       locale:
         la-LA: la
         me: cnr
-        sr: sr-Cyrl
-        sr-CS: sr-Latn
+        sr: sr-Latn
+        sr-CS: sr-Cyrl
         eo: eo
         bo-BT: bo
         'no': nb-NO
