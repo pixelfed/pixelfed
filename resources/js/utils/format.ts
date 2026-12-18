@@ -75,6 +75,26 @@ export function formatDate(input: string | number | Date | null | undefined): st
   return Number.isFinite(date.getTime()) ? dateFormat.format(date) : ''
 }
 
+const longDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' })
+
+export function formatLongDate(input: string | number | Date | null | undefined): string {
+  if (input == null) {
+    return ''
+  }
+  const date = input instanceof Date ? input : new Date(input)
+  return Number.isFinite(date.getTime()) ? longDateFormat.format(date) : ''
+}
+
+const monthYearFormat = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
+
+export function formatMonthYear(input: string | number | Date | null | undefined): string {
+  if (input == null) {
+    return ''
+  }
+  const date = input instanceof Date ? input : new Date(input)
+  return Number.isFinite(date.getTime()) ? monthYearFormat.format(date) : ''
+}
+
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function formatDateTime(input: string | number | Date | null | undefined): string {

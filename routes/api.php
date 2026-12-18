@@ -571,6 +571,8 @@ Route::prefix('api')->group(function () use ($middleware) {
         });
         Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+')->middleware(QuotesApi::class);
         Route::get('profiles/{acct}/backfill', [ProfilePageController::class, 'backfillState'])->where('acct', '[^/]+');
+        Route::get('profiles/{acct}/card', [ProfilePageController::class, 'card'])->where('acct', '[^/]+');
+        Route::get('profiles/{acct}/details', [ProfilePageController::class, 'details'])->where('acct', '[^/]+');
         Route::get('webui/build', [WebUiBuildController::class, 'show']);
         Route::get('direct/conversations', [DirectMessagesV1Dot2Controller::class, 'conversations'])->middleware($middleware);
         Route::post('direct/conversations/read', [DirectMessagesV1Dot2Controller::class, 'readAll'])->middleware($middleware)->middleware('throttle:20,1');

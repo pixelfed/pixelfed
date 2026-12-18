@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { badgeLabel, formatBadge, formatBytes, pluralize, timeAgo } from '@/utils/format'
+import {
+  badgeLabel,
+  formatBadge,
+  formatBytes,
+  formatLongDate,
+  formatMonthYear,
+  pluralize,
+  timeAgo,
+} from '@/utils/format'
 
 describe('timeAgo', () => {
   const now = Date.UTC(2025, 0, 1, 12, 0, 0)
@@ -67,5 +75,18 @@ describe('formatBytes', () => {
 
   it('stops at terabytes', () => {
     expect(formatBytes(2048 * 1024 ** 4)).toBe('2048 TB')
+  })
+})
+
+describe('account dates', () => {
+  it('formats month and year for join dates', () => {
+    expect(formatMonthYear('2019-03-14T12:00:00Z')).toBe('March 2019')
+    expect(formatMonthYear(null)).toBe('')
+    expect(formatMonthYear('soon')).toBe('')
+  })
+
+  it('formats a long date for account details', () => {
+    expect(formatLongDate('2019-03-14T12:00:00Z')).toBe('March 14, 2019')
+    expect(formatLongDate(undefined)).toBe('')
   })
 })

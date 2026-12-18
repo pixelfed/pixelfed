@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, h, ref, type FunctionalComponent, type VNodeChild } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import AccountMention from '@/components/AccountMention.vue'
 import GroupMention from '@/components/groups/GroupMention.vue'
 import { useReadMore } from '@/composables/useReadMore'
 import { useRichText } from '@/composables/useRichText'
@@ -29,6 +30,7 @@ const props = withDefaults(
     tag?: string
     tagRoute?: ((name: string) => RouteLocationRaw) | null
     blocks?: boolean
+    hoverCards?: boolean
   }>(),
   {
     html: null,
@@ -43,6 +45,7 @@ const props = withDefaults(
     tag: 'p',
     tagRoute: null,
     blocks: false,
+    hoverCards: true,
   },
 )
 
@@ -97,7 +100,7 @@ const showMore = computed(() => isClamped.value && isTruncated.value && Number.i
 const showLess = computed(() => !!props.lessLabel && props.maxLines > 0 && expanded.value && isTruncated.value)
 const clampStyle = computed(() => (isClamped.value ? { maxHeight: `calc(${props.maxLines} * 1lh)` } : undefined))
 
-function render(list: RichNode[], linkClass: string): VNodeChild[] {
+function render(list: RichNode[], linkClass: string, hover: boolean): VNodeChild[] {
   return list.map((node, index) => {
     if (node.type === 'text') {
       return node.text
@@ -120,16 +123,16 @@ function render(list: RichNode[], linkClass: string): VNodeChild[] {
     }
     if (node.type === 'block') {
       const [element, className] = BLOCK_TAGS[node.block]
-      return h(element, { key: index, class: className }, render(node.children, linkClass))
+      return h(element, { key: index, class: className }, render(node.children, linkClass, hover))
     }
     if (node.type === 'mark') {
       return h(
         MARK_TAGS[node.mark],
         { key: index, class: MARK_CLASSES[node.mark], 'data-issue': node.mark === 'issue' ? '' : undefined },
-        render(node.children, linkClass),
+        render(node.children, linkClass, hover),
       )
     }
-    if (node.kind === 'group' && node.group && node.to) {
+    if (hover && node.kind === 'group' && node.group && node.to) {
       return h(GroupMention, {
         key: index,
         text: node.text,
@@ -138,6 +141,9 @@ function render(list: RichNode[], linkClass: string): VNodeChild[] {
         groupId: node.group.id,
         linkClass,
       })
+    }
+    if (hover && node.kind === 'mention' && node.acct && node.to) {
+      return h(AccountMention, { key: index, text: node.text, to: node.to, acct: node.acct, linkClass })
     }
     if (node.to) {
       return h(RouterLink, { key: index, to: node.to, class: linkClass }, () => node.text)
@@ -150,10 +156,10 @@ function render(list: RichNode[], linkClass: string): VNodeChild[] {
   })
 }
 
-const RichNodes: FunctionalComponent<{ nodes: RichNode[]; linkClass: string }> = (input) =>
-  render(input.nodes, input.linkClass)
+const RichNodes: FunctionalComponent<{ nodes: RichNode[]; linkClass: string; hover: boolean }> = (input) =>
+  render(input.nodes, input.linkClass, input.hover)
 
-RichNodes.props = ['nodes', 'linkClass']
+RichNodes.props = ['nodes', 'linkClass', 'hover']
 
 const toggle = 'ml-1 font-semibold text-mute hover:text-ink'
 </script>
@@ -171,7 +177,7 @@ const toggle = 'ml-1 font-semibold text-mute hover:text-ink'
       <slot name="prefix" />
       {{ ' ' }}
     </template>
-    <span ref="content"><RichNodes :nodes="visible" :link-class="linkClass" /></span>
+    <span ref="content"><RichNodes :nodes="visible" :link-class="linkClass" :hover="hoverCards" /></span>
     <template v-if="showMore">
       <span aria-hidden="true">…</span>
       <button type="button" :class="toggle" aria-expanded="false" @click="expand">{{ moreLabel }}</button>

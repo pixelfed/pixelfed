@@ -299,6 +299,26 @@ export interface ProfilePage {
   posts_backfill?: BackfillState | null
 }
 
+export interface ProfileCard {
+  account: Account
+  relationship: Relationship | null
+  mutuals: ProfileMutuals | null
+  stats: ProfileStatsVisibility | null
+  software: string | null
+}
+
+export interface AccountDetails {
+  local: boolean
+  admin: boolean
+  joined_at: string | null
+  first_seen_at: string | null
+  server: { domain: string; software: string | null }
+  verified_links: { name: string; value: string; url: string }[]
+  last_post_at: string | null
+  moved_from: string[]
+  handle: string
+}
+
 export interface BackfillState {
   state: 'checking' | 'done'
   host: string

@@ -32,6 +32,7 @@ export interface RichLink {
   to?: RouteLocationRaw
   href?: string
   group?: RichGroupRef
+  acct?: string
 }
 
 export interface RichBlock {
@@ -362,7 +363,7 @@ function linkFromAnchor(anchor: Element, source: RichSource): Draft[] {
     (text.startsWith('@') && classes.contains('u-url'))
   if (isMention) {
     const acct = resolveAcct(text, url, mentions)
-    return acct ? [{ type: 'link', kind: 'mention', text, to: profileRoute(acct) }] : [{ type: 'text', text }]
+    return acct ? [{ type: 'link', kind: 'mention', text, to: profileRoute(acct), acct }] : [{ type: 'text', text }]
   }
 
   const route = isLocal(url.host) ? localRoute(url) : null
@@ -570,12 +571,8 @@ function linkifyLine(line: string, out: Draft[], source: RichSource) {
       token = `@${handle}`
       const [username, host] = handle.split('@')
       if (username) {
-        node = {
-          type: 'link',
-          kind: 'mention',
-          text: token,
-          to: profileRoute(host ? localAcct(username, host) : username),
-        }
+        const acct = host ? localAcct(username, host) : username
+        node = { type: 'link', kind: 'mention', text: token, to: profileRoute(acct), acct }
       }
     } else if (match[3] && !/^\d+$/.test(match[3])) {
       node = { type: 'link', kind: 'hashtag', text: token, to: (source.tagRoute ?? tagRoute)(match[3]) }
