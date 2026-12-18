@@ -28,7 +28,6 @@ class SiteController extends Controller
 
     public function changeLocale(Request $request, $locale): RedirectResponse
     {
-        $locale = Localization::normalizeLocale($locale);
         $locales = Localization::languages();
         if (in_array($locale, $locales)) {
             if ($request->user()) {

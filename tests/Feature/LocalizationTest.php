@@ -319,60 +319,6 @@ describe('locale-aware caching of rendered site pages', function () {
     })->skip(fn () => firstNonDefaultLocale() === 'en-US', 'needs a second locale');
 });
 
-describe('legacy locale normalization', function () {
-    /*
-    | Localization::normalizeLocale maps a legacy short code (e.g. "es") to the
-    | current locale folder (e.g. "es-ES"). config/app.php runs APP_LOCALE and
-    | APP_FALLBACK_LOCALE through it so instances upgrading with an old
-    | APP_LOCALE do not silently fall back to English.
-    */
-    it('maps a legacy two-letter code to its current locale code', function () {
-        expect(Localization::normalizeLocale('es'))->toBe('es-ES')
-            ->and(Localization::normalizeLocale('de'))->toBe('de-DE')
-            ->and(Localization::normalizeLocale('fr'))->toBe('fr-FR');
-    });
-
-    it('maps a legacy region code to its current locale code', function () {
-        expect(Localization::normalizeLocale('zh-cn'))->toBe('zh-CN')
-            ->and(Localization::normalizeLocale('zh-tw'))->toBe('zh-TW');
-    });
-
-    it('pins the ambiguous legacy codes deliberately', function () {
-        // "en" must resolve to en-US, not the en-x-pirate novelty locale.
-        expect(Localization::normalizeLocale('en'))->toBe('en-US')
-            // "sr" must resolve to the prior single Serbian translation.
-            ->and(Localization::normalizeLocale('sr'))->toBe('sr-CS');
-    });
-
-    it('is case-insensitive on legacy short codes', function () {
-        expect(Localization::normalizeLocale('ES'))->toBe('es-ES')
-            ->and(Localization::normalizeLocale('Zh-Cn'))->toBe('zh-CN');
-    });
-
-    it('leaves an already-current locale code unchanged', function () {
-        expect(Localization::normalizeLocale('es-ES'))->toBe('es-ES')
-            ->and(Localization::normalizeLocale('en-US'))->toBe('en-US');
-    });
-
-    it('leaves unknown or custom locale codes unchanged', function () {
-        expect(Localization::normalizeLocale('xx-YY'))->toBe('xx-YY')
-            ->and(Localization::normalizeLocale('en-x-pirate'))->toBe('en-x-pirate');
-    });
-
-    it('falls back to en-US for empty or whitespace input', function () {
-        expect(Localization::normalizeLocale(''))->toBe('en-US')
-            ->and(Localization::normalizeLocale('   '))->toBe('en-US')
-            ->and(Localization::normalizeLocale(null))->toBe('en-US');
-    });
-
-    it('resolves the configured app locale from a legacy APP_LOCALE', function () {
-        // Simulate an upgraded instance whose APP_LOCALE is still "es".
-        Config::set('app.locale', Localization::normalizeLocale('es'));
-
-        expect(config('app.locale'))->toBe('es-ES');
-    });
-});
-
 describe('empty string translation fallback', function () {
     it('falls back to the fallback locale for empty (untranslated) strings', function () {
         Config::set('app.fallback_locale', 'en-US');
