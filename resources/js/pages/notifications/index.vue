@@ -114,11 +114,13 @@ function closeRequests() {
   }
 }
 
-useInfiniteScroll(sentinel, () => {
+const { recheck } = useInfiniteScroll(sentinel, () => {
   if (notifications.hasNextPage.value && !notifications.isFetchingNextPage.value) {
     notifications.fetchNextPage()
   }
 })
+
+watch(() => notifications.data.value?.pages.length ?? 0, recheck, { flush: 'post' })
 </script>
 
 <template>
