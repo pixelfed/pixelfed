@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' -Verifica la teva adreça d\'Email',
-    'loginTitle' => 'Inicia sessió al compte',
     'failed' => 'Aquestes dades d\'accés no coincideixen amb els nostres registres.',
     'throttle' => 'Massa intents d\'iniciar sessió. Si us plau, torneu-ho a provar d\'aquí a :seconds segons.',
     'password' => 'Contrasenya',
-    'remember' => 'Recorda\'m',
     'forgot' => 'Contrasenya oblidada',
     'login' => 'Iniciar Sessió',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Envia\'m enllaç per restablir la contrasenya',
     'backLogin' => 'Tornar a l\'inici de sessió',
 
-    'signInMastodon' => 'Inicia sessió amb Mastodon',
 
 ];

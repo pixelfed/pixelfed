@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - Verifica tu dirección de correo',
-    'loginTitle' => 'Iniciar Sesión',
     'failed' => 'Los datos introducidos no son válidos.',
     'throttle' => 'Demasiados intentos de iniciar sesión. Por favor, inténtalo de nuevo en :seconds segundos.',
     'password' => 'Contraseña',
-    'remember' => 'Recordarme',
     'forgot' => 'Olvidé mi contraseña',
     'login' => 'Iniciar Sesión',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Enviar enlace para reestablecer la contraseña',
     'backLogin' => 'Volver a inicio de sesión',
 
-    'signInMastodon' => 'Registrarse con Mastodon',
 
 ];

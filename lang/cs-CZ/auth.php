@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - Ověřte svoji emailovou adresu',
-    'loginTitle' => 'Přihlášení k účtu',
     'failed' => 'Tyto přihlašovací údaje se neshodují s našemi záznamy.',
     'throttle' => 'Příliš mnoho pokusů o přihlášení. Prosím zkuste to znovu za :seconds sekund.',
     'password' => 'Heslo',
-    'remember' => 'Pamatuj si mě',
     'forgot' => 'Zapomenuté heslo',
     'login' => 'Přihlášení',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Poslat odkaz na obnovení hesla',
     'backLogin' => 'Zpět k přihlášení',
 
-    'signInMastodon' => 'Přihlásit se přes Mastodon',
 
 ];

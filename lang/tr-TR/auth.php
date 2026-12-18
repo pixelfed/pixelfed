@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => '',
-    'loginTitle' => '',
     'failed' => 'Kayıtlarımızda böyle bir kimlik bilgisi yok',
     'throttle' => 'Çok fazla giriş denemesinde bulundunuz. Lütfen :seconds saniye sonra tekrar deneyiniz.',
     'password' => '',
-    'remember' => '',
     'forgot' => '',
     'login' => '',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => '',
     'backLogin' => '',
 
-    'signInMastodon' => '',
 
 ];

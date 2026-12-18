@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - Vahvista Sähköpostiosoitteesi',
-    'loginTitle' => 'Kirjautuminen',
     'failed' => 'Nämä kirjautumistiedot eivät vastaa tallennettuja',
     'throttle' => 'Liian monta kirjautumisyritystä. Yrityä uudelleen :seconds sekuntin kuluttua.',
     'password' => 'Salasana',
-    'remember' => 'Muista minut',
     'forgot' => 'Unohtunut salasana',
     'login' => 'Kirjaudu',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Lähetä salasanan palautuslinkki',
     'backLogin' => 'Takaisin kirjautumiseen',
 
-    'signInMastodon' => 'Kirjaudu sisään Mastodonilla',
 
 ];

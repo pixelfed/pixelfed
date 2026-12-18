@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => '',
-    'loginTitle' => '',
     'failed' => 'Wprowadzone dane logowania nie są zgodne z naszą bazą danych.',
     'throttle' => 'Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za :seconds sekund.',
     'password' => '',
-    'remember' => '',
     'forgot' => '',
     'login' => '',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => '',
     'backLogin' => '',
 
-    'signInMastodon' => '',
 
 ];

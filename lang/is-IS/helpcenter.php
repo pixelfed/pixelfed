@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'Hjálparmiðstöð',
-    'whatsnew' => 'Nýtt á döfinni',
 
     'gettingStarted' => 'Til að komast í gang',
     'sharingMedia' => 'Deiling myndefnis',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'Útilokun aðganga',
     'safetyTips' => 'Öryggisráðleggingar',
     'reportSomething' => 'Tilkynna eitthvað',
-    'dataPolicy' => 'Stefna varðandi gögn',
 
     'taggingPeople' => 'Merkingar á fólki',
 

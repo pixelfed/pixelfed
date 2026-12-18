@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => '帮助中心',
-    'whatsnew' => '有什么新发现',
 
     'gettingStarted' => '开始',
     'sharingMedia' => '共享媒体',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => '封锁账户',
     'safetyTips' => '安全提示',
     'reportSomething' => '报告某事',
-    'dataPolicy' => '数据政策',
 
     'taggingPeople' => '标签人物',
 

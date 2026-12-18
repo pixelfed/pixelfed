@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - Konfirmu Vian Retpoŝtadreson',
-    'loginTitle' => 'Ensaluto al Konto',
     'failed' => '',
     'throttle' => '',
     'password' => '',
-    'remember' => '',
     'forgot' => '',
     'login' => '',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => '',
     'backLogin' => '',
 
-    'signInMastodon' => '',
 
 ];

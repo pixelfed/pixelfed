@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'Súgóközpont',
-    'whatsnew' => 'Újdonságok',
 
     'gettingStarted' => 'Első lépések',
     'sharingMedia' => 'Médiatartalmak megosztása',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'Fiókok tiltása',
     'safetyTips' => 'Biztonsági tippek',
     'reportSomething' => 'Visszaélés bejelentése',
-    'dataPolicy' => 'Adatkezelési szabályzat',
 
     'taggingPeople' => 'Személyek megjelölése',
 

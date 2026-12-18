@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => '',
-    'loginTitle' => '',
     'failed' => 'Sartutako datuek ez dute balio.',
     'throttle' => 'Saiakera gehiegi. Mesedez, saitu zaitez :seconds segundo barru.',
     'password' => '',
-    'remember' => '',
     'forgot' => '',
     'login' => '',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => '',
     'backLogin' => '',
 
-    'signInMastodon' => '',
 
 ];

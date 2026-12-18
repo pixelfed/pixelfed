@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - E-mail-cím megerősítése',
-    'loginTitle' => 'Bejelentkezés',
     'failed' => 'Ezek a hitelesítő adatok nem egyeznek a rögzítettekkel.',
     'throttle' => 'Túl sok bejelentkezési kísérlet. Próbálja meg újra :seconds másodperc múlva.',
     'password' => 'Jelszó',
-    'remember' => 'Emlékezzen rám',
     'forgot' => 'Elfelejtett jelszó',
     'login' => 'Bejelentkezés',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Jelszó-visszaállító hivatkozás küldése',
     'backLogin' => 'Vissza a bejelentkezéshez',
 
-    'signInMastodon' => 'Bejelentkezés Mastodon-fiókkal',
 
 ];

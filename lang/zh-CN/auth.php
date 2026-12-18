@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => '',
-    'loginTitle' => '',
     'failed' => '这些凭证与我们的记录不符。',
     'throttle' => '您尝试得错误次数过多，请在 :seconds 秒后重试。',
     'password' => '',
-    'remember' => '',
     'forgot' => '',
     'login' => '',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => '',
     'backLogin' => '',
 
-    'signInMastodon' => '',
 
 ];

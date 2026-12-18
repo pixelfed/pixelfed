@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - Verifica il tuo indirizzo email',
-    'loginTitle' => 'Accesso all\'account',
     'failed' => 'Credenziali non corrette.',
     'throttle' => 'Troppi tentativi di accesso. Per favore riprova ancora tra :seconds secondi.',
     'password' => 'Password',
-    'remember' => 'Ricordami',
     'forgot' => 'Password dimenticata',
     'login' => 'Accedi',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Invia il link per reimpostare la password',
     'backLogin' => 'Torna all\'accesso',
 
-    'signInMastodon' => 'Accedi con Mastodon',
 
 ];

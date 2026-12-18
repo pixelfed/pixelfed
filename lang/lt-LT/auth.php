@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => '',
-    'loginTitle' => 'Paskyros prisijungimas',
     'failed' => '',
     'throttle' => '',
     'password' => 'Slaptažodis',
-    'remember' => 'Prisiminti mane',
     'forgot' => 'Pamiršau slaptažodį',
     'login' => 'Prisijungti',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => '',
     'backLogin' => 'Grįžti į prisijungimą',
 
-    'signInMastodon' => 'Prisijungti su „Mastodon“',
 
 ];

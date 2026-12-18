@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - Verifikasikan Alamat Email Anda',
-    'loginTitle' => 'Masuk ke Akun',
     'failed' => 'Kredensial ini tidak cocok dengan data kami.',
     'throttle' => 'Terlalu banyak percobaan login. Coba lagi setelah :seconds detik.',
     'password' => 'Kata Sandi',
-    'remember' => 'Ingat Saya',
     'forgot' => 'Lupa Kata Sandi',
     'login' => 'Masuk',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Kirim Tautan Reset Password',
     'backLogin' => 'Kembali ke Login',
 
-    'signInMastodon' => 'Lanjutkan dengan Mastodon',
 
 ];

@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - Sannreyndu tölvupóstfangið þitt',
-    'loginTitle' => 'Innskráning á aðgang',
     'failed' => 'Þessi auðkenni samsvara ekki skráningunni hjá okkur.',
     'throttle' => 'Of margar tilraunir til innskráningar. Reyndu aftur eftir :seconds sekúndur.',
     'password' => 'Lykilorð',
-    'remember' => 'Muna eftir mér',
     'forgot' => 'Gleymt lykilorð',
     'login' => 'Innskráning',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Senda tengil fyrir endurstillingu lykilorðs',
     'backLogin' => 'Til baka í innskráningu',
 
-    'signInMastodon' => 'Skrá inn með Mastodon',
 
 ];

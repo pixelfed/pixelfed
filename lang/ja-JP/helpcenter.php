@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'ヘルプセンター',
-    'whatsnew' => 'What\'s New',
 
     'gettingStarted' => 'はじめに',
     'sharingMedia' => 'メディアを共有する',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'ブロックしたアカウント',
     'safetyTips' => '安全のためのヒント',
     'reportSomething' => '報告する',
-    'dataPolicy' => 'データポリシー',
 
     'taggingPeople' => 'タグ付けされた人物',
 

@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => '',
-    'loginTitle' => '',
     'failed' => 'اطلاعات ورود صحیح نیست.',
     'throttle' => 'شما درخواست تکراری زیادی فرستادید. لطفا مجددا در  :seconds ثانیه دیگر تلاش کنید.',
     'password' => '',
-    'remember' => '',
     'forgot' => '',
     'login' => '',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => '',
     'backLogin' => '',
 
-    'signInMastodon' => '',
 
 ];

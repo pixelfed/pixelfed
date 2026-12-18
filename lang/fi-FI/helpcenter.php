@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'Ohjekeskus',
-    'whatsnew' => 'Mitä uutta',
 
     'gettingStarted' => 'Kuinka päästä alkuun',
     'sharingMedia' => 'Median jako',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'Tilien estäminen',
     'safetyTips' => 'Turvallisuusvinkkejä',
     'reportSomething' => 'Ilmoittaminen',
-    'dataPolicy' => 'Tietokäytäntö',
 
     'taggingPeople' => 'Henkilöiden merkitseminen',
 

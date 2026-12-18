@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - Vérifiez votre adresse de courrier électronique',
-    'loginTitle' => 'Connexion à mon compte',
     'failed' => 'Ces informations d’identification ne correspondent à aucune se trouvant dans notre base de données.',
     'throttle' => 'Trop de tentatives de connexion ont été effectuées. Veuillez réessayer dans :seconds secondes.',
     'password' => 'Mot de passe',
-    'remember' => 'Se souvenir de moi',
     'forgot' => 'Mot de passe oublié',
     'login' => 'Se connecter',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Envoyer le lien de réinitialisation de mot de passe',
     'backLogin' => 'Retour à l’identification',
 
-    'signInMastodon' => 'S’inscrire avec Mastodon',
 
 ];

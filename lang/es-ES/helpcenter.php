@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'Centro de ayuda',
-    'whatsnew' => 'Qué hay nuevo',
 
     'gettingStarted' => 'Empezando',
     'sharingMedia' => 'Compartir medios',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'Bloqueo de cuentas',
     'safetyTips' => 'Consejos de seguridad',
     'reportSomething' => 'Reportar Algo',
-    'dataPolicy' => 'Política de datos',
 
     'taggingPeople' => 'Etiquetar personas',
 

@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - Verifiziere deine E-Mail-Adresse',
-    'loginTitle' => 'Kontoanmeldung',
     'failed' => 'Diese Anmeldeinformationen stimmen nicht mit unseren Daten überein.',
     'throttle' => 'Zu viele Anmeldeversuche. Versuche es in :seconds Sekunden erneut.',
     'password' => 'Passwort',
-    'remember' => 'Erinnere mich',
     'forgot' => 'Passwort vergessen',
     'login' => 'Login',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Zurücksetzungslink für das Passwort senden',
     'backLogin' => 'Zurück zur Anmeldung',
 
-    'signInMastodon' => 'Sign-in mit Mastodon',
 
 ];

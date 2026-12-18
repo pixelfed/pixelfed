@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - Verifique seu endereço de e-mail',
-    'loginTitle' => 'Acessar conta',
     'failed' => 'As credenciais introduzidas não correspondem aos nossos registos.',
     'throttle' => 'Varias tentativas de login. Tente novamente em :seconds segundos.',
     'password' => 'Senha',
-    'remember' => 'Lembrar-Me',
     'forgot' => 'Esqueceu a senha? ',
     'login' => 'Entrar',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Enviar Link de Recuperação de Senha',
     'backLogin' => 'Back to Login',
 
-    'signInMastodon' => 'Entrar com Mastodon',
 
 ];

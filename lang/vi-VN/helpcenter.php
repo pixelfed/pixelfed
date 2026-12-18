@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'Trung tâm hỗ trợ',
-    'whatsnew' => 'Có gì mới',
 
     'gettingStarted' => 'Bắt đầu thôi!',
     'sharingMedia' => 'Chia sẻ media',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'Tài khoản bị chặn',
     'safetyTips' => 'Cẩm nang an toàn',
     'reportSomething' => 'Báo cáo',
-    'dataPolicy' => 'Chính sách dữ liệu',
 
     'taggingPeople' => 'Người được nhắc tới',
 

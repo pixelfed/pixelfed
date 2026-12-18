@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => ' - メールアドレス認証',
-    'loginTitle' => 'アカウントのログイン',
     'failed' => 'これらの認証情報は正しくありません。',
     'throttle' => 'ログイン試行回数が多すぎます。 :seconds 秒後にもう一度お試しください。',
     'password' => 'パスワード',
-    'remember' => 'ログイン状態を保存する',
     'forgot' => 'パスワードを忘れた場合',
     'login' => 'ログイン',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'パスワードリセット用のリンクを送信する',
     'backLogin' => 'ログイン画面に戻る',
 
-    'signInMastodon' => 'Mastodonでログインする',
 
 ];

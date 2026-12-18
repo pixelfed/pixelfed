@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => '',
-    'whatsnew' => '',
 
     'gettingStarted' => '',
     'sharingMedia' => '',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => '',
     'safetyTips' => '',
     'reportSomething' => '',
-    'dataPolicy' => '',
 
     'taggingPeople' => '',
 

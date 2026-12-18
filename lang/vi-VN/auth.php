@@ -3,11 +3,9 @@
 return [
 
     'verifyYourEmailAddress' => 'Xác minh địa chỉ email',
-    'loginTitle' => 'Đăng nhập tài khoản',
     'failed' => 'Thông tin xác thực chưa khớp với đăng ký của bạn.',
     'throttle' => 'Đừng manh động, từ từ thôi. Thử lại sau :seconds nha.',
     'password' => 'Mật khẩu',
-    'remember' => 'Ghi nhớ đăng nhập',
     'forgot' => 'Quên mật khẩu',
     'login' => 'Đăng nhập',
 
@@ -30,6 +28,5 @@ return [
     'sendReset' => 'Gởi liên kết đặt lại mật khẩu',
     'backLogin' => 'Trở lại Đăng nhập',
 
-    'signInMastodon' => 'Đăng nhập bằng Mastodon',
 
 ];
