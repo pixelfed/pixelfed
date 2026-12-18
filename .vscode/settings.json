@@ -38,6 +38,11 @@
     "yaml.schemas": {
         "https://json.schemastore.org/composer": "https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json"
     },
+    "i18n-ally.localesPaths": ["lang"],
+    "i18n-ally.pathMatcher": "{locale}/frontend.json",
+    "i18n-ally.keystyle": "flat",
+    "i18n-ally.sourceLanguage": "en-US",
+    "i18n-ally.enabledFrameworks": ["vue"],
     "files.associations": {
         ".env": "shellscript",
         ".env.*": "shellscript"
