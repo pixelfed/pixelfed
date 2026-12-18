@@ -196,7 +196,7 @@ it('deletes the status even when fanout delivery throws for an inactive sender',
     expect(Status::find($status->id))->toBeNull();
 });
 
-it('decrements status_count once when fanout delivery throws for an inactive sender', function () {
+it('leaves status_count alone for an account being deleted when fanout delivery throws', function () {
     config(['federation.activitypub.enabled' => true]);
 
     $owner = User::factory()->create();
@@ -224,5 +224,5 @@ it('decrements status_count once when fanout delivery throws for an inactive sen
     (new StatusDelete($status))->handle();
 
     expect(Status::find($status->id))->toBeNull();
-    expect((int) $profile->fresh()->status_count)->toBe(4);
+    expect((int) $profile->fresh()->status_count)->toBe(5);
 });

@@ -25,7 +25,7 @@ class StatusFederationWaitPipeline implements ShouldQueue
         protected int $check = 0,
     ) {}
 
-    public static function delay(int $check): int
+    public static function delayFor(int $check): int
     {
         return self::DELAYS[min($check, count(self::DELAYS) - 1)];
     }
@@ -66,6 +66,6 @@ class StatusFederationWaitPipeline implements ShouldQueue
 
         self::dispatch($this->statusId, $this->startedAt, $this->check + 1)
             ->onQueue($this->queue)
-            ->delay(now()->addSeconds(self::delay($this->check + 1)));
+            ->delay(now()->addSeconds(self::delayFor($this->check + 1)));
     }
 }

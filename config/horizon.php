@@ -110,6 +110,7 @@ return [
         'redis:mmo' => 30,
         'redis:media-store' => 30,
         'redis:intbg' => 30,
+        'redis:recount' => 0,
         'redis:adelete' => 30,
         'redis:groups' => 30,
         'redis:move' => 30,
@@ -299,6 +300,18 @@ return [
             'nice' => env('HORIZON_SUPERVISOR_NICE', 0),
             'timeout' => env('HORIZON_SUPERVISOR_TIMEOUT', 300),
         ],
+
+        'supervisor-maintenance' => [
+            'connection' => 'redis',
+            'queue' => ['recount'],
+            'balance' => false,
+            'minProcesses' => 1,
+            'maxProcesses' => env('HORIZON_MAINTENANCE_MAX_PROCESSES', 1),
+            'memory' => env('HORIZON_SUPERVISOR_MEMORY', 64),
+            'tries' => env('HORIZON_SUPERVISOR_TRIES', 3),
+            'nice' => env('HORIZON_SUPERVISOR_NICE', 0),
+            'timeout' => env('HORIZON_SUPERVISOR_TIMEOUT', 300),
+        ],
     ],
 
     'environments' => [
@@ -313,6 +326,7 @@ return [
             'supervisor-media' => ['maxProcesses' => 2],
             'supervisor-media-store' => ['maxProcesses' => 2],
             'supervisor-background' => ['maxProcesses' => 2],
+            'supervisor-maintenance' => ['maxProcesses' => 1],
         ],
     ],
 

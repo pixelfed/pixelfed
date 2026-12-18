@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Status;
 use App\Models\StatusArchived;
+use App\Services\Account\AccountStatService;
 use App\Transformer\Api\StatusStatelessTransformer;
 use Illuminate\Support\Facades\Cache;
 use League\Fractal;
@@ -120,6 +121,6 @@ class StatusArchiveService
         Cache::forget('_api:statuses:recent_9:'.$status->profile_id);
         Cache::forget('profile:status_count:'.$status->profile_id);
         Cache::forget('profile:embed:'.$status->profile_id);
-        AccountService::syncPostCount($status->profile_id);
+        AccountStatService::queueStatusCount($status->profile_id);
     }
 }

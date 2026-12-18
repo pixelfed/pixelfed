@@ -89,8 +89,7 @@ class StatusEntityLexer implements ShouldQueue
         }
 
         if (in_array($status->type, AccountStatService::COUNTABLE_STATUS_TYPES)) {
-            $profile->status_count = $profile->status_count + 1;
-            $profile->save();
+            AccountStatService::queueStatusCount($profile->id);
         }
 
         if ($profile->no_autolink == false) {

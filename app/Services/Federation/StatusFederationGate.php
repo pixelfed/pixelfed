@@ -39,7 +39,7 @@ class StatusFederationGate
         }
 
         StatusFederationWaitPipeline::dispatch($id, now()->timestamp)
-            ->delay(now()->addSeconds(StatusFederationWaitPipeline::delay(0)));
+            ->delay(now()->addSeconds(StatusFederationWaitPipeline::delayFor(0)));
     }
 
     public static function waiting(int|string|null $statusId): bool
