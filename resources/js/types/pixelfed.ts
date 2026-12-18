@@ -573,6 +573,10 @@ export interface SiteConfig {
     starter_kits?: boolean
     remote_starter_kits?: boolean
     gifs?: boolean
+    embeds?: {
+      post?: boolean
+      profile?: boolean
+    }
     mobile_apis?: boolean
     import?: {
       instagram?: boolean

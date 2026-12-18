@@ -6,6 +6,7 @@ import { keys } from '@/api/keys'
 import { blockAccount, muteAccount, unblockAccount, unmuteAccount } from '@/api/relationships'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import EmbedModal from '@/components/EmbedModal.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AccountDetailsModal from '@/components/profile/AccountDetailsModal.vue'
 import IconButton from '@/components/IconButton.vue'
@@ -23,6 +24,7 @@ import { useTextPosts } from '@/composables/useTextPosts'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { Account, Relationship, StarterKit } from '@/types/pixelfed'
+import type { EmbedTarget } from '@/utils/embed'
 import { remoteOrigin } from '@/utils/origin'
 import { KIT_PICKER_REASONS } from '@/utils/starterKits'
 
@@ -54,6 +56,7 @@ const selfOpen = ref(false)
 const reporting = ref(false)
 const confirmBlock = ref(false)
 const details = ref(false)
+const embedding = ref(false)
 const kitPicking = ref(false)
 const kitCreating = ref(false)
 const kitWanted = ref(false)
@@ -82,6 +85,15 @@ const kitItem = computed(() => {
   }
   return { reason: data?.reason ? KIT_PICKER_REASONS[data.reason] : '' }
 })
+const embeddable = computed(
+  () =>
+    config.value?.features?.embeds?.profile !== false &&
+    !origin.value &&
+    !props.account.locked &&
+    !props.account.moved &&
+    typeof props.account.url === 'string',
+)
+const embedTarget = computed<EmbedTarget>(() => ({ kind: 'profile', url: props.account.url, acct: props.account.acct }))
 const kitSeed = computed(() => ({ account: props.account, decision: kitPicker.data.value?.decision ?? null }))
 
 function wantKits() {
@@ -141,6 +153,11 @@ function openDetails() {
   details.value = true
 }
 
+function openEmbed() {
+  closeMenus()
+  embedding.value = true
+}
+
 function openKits() {
   closeMenus()
   kitPicking.value = true
@@ -195,6 +212,10 @@ function onBlock() {
           <AppIcon name="link-outline" :size="22" />
           {{ copied ? 'Link copied' : 'Copy link' }}
         </button>
+        <button v-if="embeddable" type="button" role="menuitem" :class="item" @click="openEmbed">
+          <AppIcon name="code-slash-outline" :size="22" />
+          Embed profile
+        </button>
         <p role="presentation" class="px-3 pt-2 pb-1 text-caption font-semibold text-mute">Always show text posts</p>
         <button
           type="button"
@@ -247,6 +268,7 @@ function onBlock() {
       {{ copied ? 'Link copied' : 'Copy link' }}
     </DropdownItem>
     <DropdownItem v-if="canShare" icon="share-outline" @select="share">Share profile</DropdownItem>
+    <DropdownItem v-if="embeddable" icon="code-slash-outline" @select="openEmbed">Embed profile</DropdownItem>
     <DropdownItem v-if="origin" icon="earth-outline" :href="origin.url" :sub="origin.host" external>
       View original profile
     </DropdownItem>
@@ -289,6 +311,8 @@ function onBlock() {
   />
 
   <AccountDetailsModal v-if="details" :account="account" @close="details = false" />
+
+  <EmbedModal v-if="embedding" :target="embedTarget" :own="isSelf" @close="embedding = false" />
 
   <KitPickerModal v-if="kitPicking" :account="account" @close="kitPicking = false" @create="startKit" />
 

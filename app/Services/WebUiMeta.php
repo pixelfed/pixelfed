@@ -154,6 +154,10 @@ class WebUiMeta
             $links[] = ['rel' => 'me', 'type' => 'text/html', 'href' => $link];
         }
 
+        if (EmbedService::profileById((int) $profile->id)) {
+            $links[] = ['rel' => 'alternate', 'type' => 'application/json+oembed', 'href' => EmbedService::oembedUrl(url('/@'.$profile->username)), 'title' => $title];
+        }
+
         return new PageMeta(
             title: self::title($title),
             siteName: self::siteName(),
@@ -232,6 +236,12 @@ class WebUiMeta
             properties: $properties,
             links: [
                 ['rel' => 'alternate', 'type' => 'application/activity+json', 'href' => (string) $status['url']],
+                ...(EmbedService::post($status['id'] ?? null) ? [[
+                    'rel' => 'alternate',
+                    'type' => 'application/json+oembed',
+                    'href' => EmbedService::oembedUrl(url('/p/'.$account['username'].'/'.$status['id'])),
+                    'title' => self::postTitle($status),
+                ]] : []),
             ],
         );
     }

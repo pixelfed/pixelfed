@@ -182,45 +182,4 @@ class ProfileController extends Controller
 
         return redirect($request->user()->url());
     }
-
-    public function embed(Request $request, $username): Response
-    {
-        $res = view('profile.embed-removed');
-
-        if (! (bool) config_cache('instance.embed.profile')) {
-            return response($res)->withHeaders(['X-Frame-Options' => 'ALLOWALL']);
-        }
-
-        if (strlen($username) > 30 || strlen($username) < 2) {
-            return response($res)->withHeaders(['X-Frame-Options' => 'ALLOWALL']);
-        }
-
-        $profile = $this->getCachedUser($username);
-
-        if (! $profile || $profile->is_private) {
-            return response($res)->withHeaders(['X-Frame-Options' => 'ALLOWALL']);
-        }
-
-        $aiCheck = Cache::remember('profile:ai-check:spam-login:'.$profile->id, 3600, function () use ($profile) {
-            $exists = AccountInterstitial::whereUserId($profile->user_id)->where('is_spam', 1)->count();
-            if ($exists) {
-                return true;
-            }
-
-            return false;
-        });
-
-        if ($aiCheck) {
-            return response($res)->withHeaders(['X-Frame-Options' => 'ALLOWALL']);
-        }
-
-        if (AccountService::canEmbed($profile->id) == false) {
-            return response($res)->withHeaders(['X-Frame-Options' => 'ALLOWALL']);
-        }
-
-        $profile = AccountService::get($profile->id);
-        $res = view('profile.embed', ['profile' => $profile]);
-
-        return response($res)->withHeaders(['X-Frame-Options' => 'ALLOWALL']);
-    }
 }

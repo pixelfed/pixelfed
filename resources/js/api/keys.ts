@@ -69,6 +69,7 @@ export const keys = {
   conversationChat: (id: string) => [...keys.all, 'conversation', id, 'chat'] as const,
   linkPreview: (url: string) => [...keys.all, 'link-preview', url] as const,
   siteConfig: () => [...keys.all, 'site-config'] as const,
+  oembed: (url: string) => [...keys.all, 'oembed', url] as const,
   sitePage: (page: string) => [...keys.all, 'site-page', page] as const,
   newsroom: () => [...keys.all, 'newsroom'] as const,
   newsroomPost: (path: string) => [...keys.all, 'newsroom', 'post', path] as const,

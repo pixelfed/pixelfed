@@ -17,7 +17,9 @@ class FrameGuard
     {
         $response = $next($request);
 
-        if (! $response->headers->has('X-Frame-Options')) {
+        $policy = (string) $response->headers->get('Content-Security-Policy', '');
+
+        if (! $response->headers->has('X-Frame-Options') && ! str_contains($policy, 'frame-ancestors')) {
             $response->headers->set('X-Frame-Options', 'SAMEORIGIN', false);
         }
 
