@@ -24,7 +24,6 @@ use App\Models\StatusEdit;
 use App\Models\StatusHashtag;
 use App\Models\StatusView;
 use App\Services\Account\AccountStatService;
-use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
 use App\Services\Federation\OutboxService;
@@ -115,9 +114,12 @@ class StatusDelete implements ShouldQueue
             )->onQueue('high');
         }
 
-        if (in_array($status->type, AccountStatService::COUNTABLE_STATUS_TYPES)) {
-            Profile::withTrashed()->whereKey($profile->id)->decrement('status_count');
-            AccountService::del($profile->id);
+        if (
+            in_array($status->type, AccountStatService::COUNTABLE_STATUS_TYPES)
+            && ! $profile->trashed()
+            && ! in_array($profile->status, AccountStatService::SKIP_RECOUNT_STATUSES, true)
+        ) {
+            AccountStatService::queueStatusCount($profile->id);
         }
 
         Cache::forget('pf:atom:user-feed:by-id:'.$status->profile_id);
