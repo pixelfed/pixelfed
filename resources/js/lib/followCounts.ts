@@ -1,4 +1,4 @@
-import type { Account, ProfilePage } from '@/types/pixelfed'
+import type { Account } from '@/types/pixelfed'
 
 export type CountField = 'followers_count' | 'following_count'
 
@@ -54,7 +54,7 @@ export function settleAccount<T extends Account>(account: T): T {
   return { ...account, followers_count: followers, following_count: following }
 }
 
-export function settleProfile(page: ProfilePage): ProfilePage {
+export function settleProfile<T extends { account: Account }>(page: T): T {
   const account = settleAccount(page.account)
   return account === page.account ? page : { ...page, account }
 }

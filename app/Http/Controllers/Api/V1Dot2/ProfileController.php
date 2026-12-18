@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1Dot2;
 use App\Http\Controllers\Api\V1Dot2\Concerns\ViewsStatuses;
 use App\Http\Controllers\Controller;
 use App\Models\Profile;
+use App\Models\ProfileAlias;
 use App\Models\RemoteVideo;
 use App\Models\StarterKit;
 use App\Services\AccountService;
@@ -12,6 +13,7 @@ use App\Services\CollectionService;
 use App\Services\Federation\ProfileBackfillService;
 use App\Services\FollowerService;
 use App\Services\Groups\GroupSearchService;
+use App\Services\InstanceService;
 use App\Services\Media\FocalPoint;
 use App\Services\PortfolioService;
 use App\Services\ProfileDisplayService;
@@ -26,6 +28,7 @@ use App\Services\StatusService;
 use App\Services\StoryIndexService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -110,6 +113,125 @@ class ProfileController extends Controller
             'video_channel' => $videoChannel,
             'posts_backfill' => $remote && ! $group ? $this->backfill($remote, $viewerId) : null,
         ]);
+    }
+
+    public function card(Request $request, string $acct): JsonResponse
+    {
+        $view = $this->view($request, $acct);
+        $pid = (int) $view['account']['id'];
+        $userId = (int) $view['profile']->user_id;
+
+        return $this->json([
+            'account' => $view['account'],
+            'relationship' => $view['relationship'],
+            'mutuals' => $view['other'] && $view['can_view'] && ! ($view['local'] && $this->hidesFollowers($pid, $userId))
+                ? $this->mutuals((int) $view['viewer_id'], $pid)
+                : null,
+            'stats' => $view['local'] ? $this->stats($pid, $userId, $view['is_owner']) : null,
+            'software' => $view['local'] ? null : InstanceService::software($view['profile']->domain),
+        ]);
+    }
+
+    public function details(Request $request, string $acct): JsonResponse
+    {
+        $view = $this->view($request, $acct);
+        $account = $view['account'];
+        $pid = (int) $account['id'];
+        $local = $view['local'];
+        $host = (string) (config('pixelfed.domain.app') ?: parse_url((string) config('app.url'), PHP_URL_HOST));
+        $seen = $account['created_at'] ?? null;
+
+        return $this->json([
+            'local' => $local,
+            'admin' => $local && (bool) ($account['is_admin'] ?? false),
+            'joined_at' => $local ? $seen : null,
+            'first_seen_at' => $local ? null : $seen,
+            'server' => [
+                'domain' => $local ? $host : $view['profile']->domain,
+                'software' => $local ? 'pixelfed' : InstanceService::software($view['profile']->domain),
+            ],
+            'verified_links' => array_values(array_map(
+                fn (array $link) => ['name' => $link['name'], 'value' => $link['value'], 'url' => $link['url']],
+                array_filter(ProfileFieldService::links($pid), fn (array $link) => $link['verified_at'] !== null && $link['url'] !== null)
+            )),
+            'last_post_at' => $view['can_view'] ? $this->lastPostAt($pid, $view['is_owner'] || $view['following']) : null,
+            'moved_from' => $local ? $this->movedFrom($pid, $host) : [],
+            'handle' => $local ? $account['username'].'@'.$host : $account['acct'],
+        ]);
+    }
+
+    private function view(Request $request, string $acct): array
+    {
+        $viewer = $this->optionalViewer($request);
+
+        abort_if(! $viewer && PublicContentService::restricted(), 403, 'This server requires an account');
+
+        $profile = $this->resolve($acct);
+
+        abort_if($profile === null, 404, 'Record not found');
+
+        $account = $viewer ? AccountService::get($profile->id, true) : PublicContentService::account($profile->id);
+
+        if (! is_array($account) || ! isset($account['id']) || PublicContentService::bannedUrl($account['url'] ?? null)) {
+            abort(404, 'Record not found');
+        }
+
+        $pid = (int) $account['id'];
+        $viewerId = $viewer ? (int) $viewer->profile_id : null;
+        $isOwner = $viewerId === $pid;
+        $other = $viewerId !== null && ! $isOwner;
+        $relationship = $other ? RelationshipService::get($viewerId, $pid) : null;
+        $following = $other && (bool) ($relationship['following'] ?? false);
+        $moved = data_get($account, 'moved.id') !== null;
+
+        return [
+            'profile' => $profile,
+            'account' => $account,
+            'local' => $profile->domain === null && $profile->user_id !== null,
+            'viewer_id' => $viewerId,
+            'is_owner' => $isOwner,
+            'other' => $other,
+            'relationship' => $relationship,
+            'following' => $following,
+            'can_view' => ! $moved && ($isOwner || ! ($account['locked'] ?? false) || $following),
+        ];
+    }
+
+    private function lastPostAt(int $pid, bool $includePrivate): ?string
+    {
+        $at = DB::table('statuses')
+            ->where('profile_id', $pid)
+            ->whereNull('deleted_at')
+            ->whereIn('scope', $includePrivate ? ['public', 'unlisted', 'private'] : ['public', 'unlisted'])
+            ->whereNull('reblog_of_id')
+            ->whereNull('in_reply_to_id')
+            ->orderByDesc('id')
+            ->value('created_at');
+
+        return $at ? Carbon::parse($at)->toJSON() : null;
+    }
+
+    private function movedFrom(int $pid, string $host): array
+    {
+        $out = [];
+
+        foreach (ProfileAlias::query()->where('profile_id', $pid)->orderBy('id')->pluck('acct') as $acct) {
+            $acct = ltrim((string) $acct, '@');
+            [$name, $domain] = array_pad(explode('@', $acct, 2), 2, null);
+
+            if (! $name) {
+                continue;
+            }
+
+            $username = $domain === null || strtolower($domain) === strtolower($host) ? $name : '@'.$acct;
+            $target = DB::table('profiles')->where('username', $username)->whereNull('deleted_at')->value('moved_to_profile_id');
+
+            if ((int) $target === $pid) {
+                $out[] = $acct;
+            }
+        }
+
+        return $out;
     }
 
     public function backfillState(Request $request, string $acct): JsonResponse

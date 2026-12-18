@@ -21,13 +21,20 @@ describe('parseText', () => {
   it('links mentions, remote mentions and hashtags', () => {
     expect(parseText('hi @alice and @bob@remote.test #pixels')).toEqual([
       { type: 'text', text: 'hi ' },
-      { type: 'link', kind: 'mention', text: '@alice', to: { name: 'profile', params: { username: 'alice' } } },
+      {
+        type: 'link',
+        kind: 'mention',
+        text: '@alice',
+        to: { name: 'profile', params: { username: 'alice' } },
+        acct: 'alice',
+      },
       { type: 'text', text: ' and ' },
       {
         type: 'link',
         kind: 'mention',
         text: '@bob@remote.test',
         to: { name: 'profile', params: { username: 'bob@remote.test' } },
+        acct: 'bob@remote.test',
       },
       { type: 'text', text: ' ' },
       { type: 'link', kind: 'hashtag', text: '#pixels', to: { name: 'tag', params: { name: 'pixels' } } },
@@ -132,6 +139,7 @@ describe('parseHtml', () => {
         kind: 'mention',
         text: '@bob',
         to: { name: 'profile', params: { username: 'bob@remote.test' } },
+        acct: 'bob@remote.test',
       },
     ])
   })

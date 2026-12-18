@@ -9,9 +9,13 @@ const props = withDefaults(
     account: Account
     mutuals: ProfileMutuals | null
     center?: boolean
+    ring?: 'bg' | 'surface'
+    plain?: boolean
   }>(),
   {
     center: false,
+    ring: 'bg',
+    plain: false,
   },
 )
 
@@ -32,8 +36,8 @@ const avatars = computed(() => (props.mutuals?.accounts ?? []).slice(0, 3))
       <span
         v-for="(item, index) in avatars"
         :key="item.id"
-        class="relative block rounded-full ring-2 ring-bg"
-        :class="index > 0 ? '-ml-1.5' : ''"
+        class="relative block rounded-full ring-2"
+        :class="[ring === 'surface' ? 'ring-surface' : 'ring-bg', index > 0 ? '-ml-1.5' : '']"
         :style="{ zIndex: avatars.length - index }"
       >
         <Avatar :src="item.avatar" :name="item.username ?? item.acct" :size="20" />
@@ -49,7 +53,8 @@ const avatars = computed(() => (props.mutuals?.accounts ?? []).slice(0, 3))
       </template>
       <template v-if="others > 0">
         and
-        <button type="button" class="font-semibold text-ink hover:underline" @click="open = true">
+        <span v-if="plain">{{ others === 1 ? '1 other' : `${others} others` }}</span>
+        <button v-else type="button" class="font-semibold text-ink hover:underline" @click="open = true">
           {{ others === 1 ? '1 other' : `${others} others` }}
         </button>
       </template>

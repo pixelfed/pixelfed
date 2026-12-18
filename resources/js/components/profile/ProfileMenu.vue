@@ -6,6 +6,7 @@ import { blockAccount, muteAccount, unblockAccount, unmuteAccount } from '@/api/
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AccountDetailsModal from '@/components/profile/AccountDetailsModal.vue'
 import IconButton from '@/components/IconButton.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import ReportModal from '@/components/ReportModal.vue'
@@ -44,6 +45,7 @@ const copied = ref(false)
 const selfOpen = ref(false)
 const reporting = ref(false)
 const confirmBlock = ref(false)
+const details = ref(false)
 
 const textPosts = useTextPosts()
 const signedIn = computed(() => !!user.value)
@@ -106,6 +108,11 @@ async function share() {
   } catch {}
 }
 
+function openDetails() {
+  closeMenus()
+  details.value = true
+}
+
 function onBlock() {
   if (blocking.value) {
     block.mutate()
@@ -129,6 +136,10 @@ function onBlock() {
     />
     <MoreMenu v-if="selfOpen" :placement="placement" :accounts="false" @close="selfOpen = false">
       <template #top="{ item, close }">
+        <button type="button" role="menuitem" :class="item" @click="openDetails">
+          <AppIcon name="information-circle-outline" :size="22" />
+          Account details
+        </button>
         <RouterLink :to="{ name: 'settingsProfileLayout' }" role="menuitem" :class="item" @click="close">
           <AppIcon name="grid-outline" :size="22" />
           Change layout
@@ -178,6 +189,7 @@ function onBlock() {
       />
     </template>
 
+    <DropdownItem icon="information-circle-outline" @select="openDetails">Account details</DropdownItem>
     <DropdownItem v-if="portfolio" icon="images-outline" :href="portfolio">Portfolio</DropdownItem>
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}
@@ -223,6 +235,8 @@ function onBlock() {
     @confirm="block.mutate()"
     @close="confirmBlock = false"
   />
+
+  <AccountDetailsModal v-if="details" :account="account" @close="details = false" />
 
   <ReportModal
     v-if="reporting"
