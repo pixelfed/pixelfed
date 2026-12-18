@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AccountInterstitial;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\StatusView;
@@ -11,7 +10,6 @@ use App\Services\ActivityPubSignedFetchService;
 use App\Services\Federation\SignedFetchPolicy;
 use App\Services\Federation\ThreadCollectionService;
 use App\Services\HashidService;
-use App\Services\LocalOnlyService;
 use App\Services\PublicContentService;
 use App\Services\Status\StatusFetcherService;
 use App\Services\StatusService;
@@ -90,57 +88,6 @@ class StatusController extends Controller
         abort_if(! $hid, 404);
 
         return redirect('/i/web/post/'.$hid);
-    }
-
-    public function showEmbed(Request $request, string $username, string $id): Response
-    {
-        if (! (bool) config_cache('instance.embed.post')) {
-            return $this->embedRemoved();
-        }
-
-        $status = StatusService::get($id);
-
-        if (
-            ! $status ||
-            ! isset($status['account']['id'], $status['account']['username'], $status['local']) ||
-            ! $status['local'] ||
-            strtolower($status['account']['username']) !== strtolower($username) ||
-            isset($status['account']['moved']['id'])
-        ) {
-            return $this->embedRemoved(404);
-        }
-
-        $profile = AccountService::get($status['account']['id'], true);
-
-        if (
-            ! $profile ||
-            $profile['locked'] ||
-            ! $profile['local'] ||
-            ! AccountService::canEmbed($profile['id'])
-        ) {
-            return $this->embedRemoved();
-        }
-
-        if ($this->profileFlaggedAsSpam($profile['id'])) {
-            return $this->embedRemoved();
-        }
-
-        if (
-            intval($status['account']['id']) !== intval($profile['id']) ||
-            $status['sensitive'] ||
-            $status['visibility'] !== 'public' ||
-            ! in_array($status['pf_type'], ['photo', 'photo:album', 'video']) ||
-            LocalOnlyService::status($status)
-        ) {
-            return $this->embedRemoved();
-        }
-
-        $showLikes = $request->boolean('likes');
-        $showCaption = $request->boolean('caption');
-        $layout = $request->input('layout') === 'compact' ? 'compact' : 'full';
-
-        return response(view('status.embed', ['status' => $status, 'showLikes' => $showLikes, 'showCaption' => $showCaption, 'layout' => $layout]))
-            ->header('X-Frame-Options', 'ALLOWALL');
     }
 
     public function showObject(Request $request, string $username, string $id): View|JsonResponse
@@ -422,27 +369,6 @@ class StatusController extends Controller
         Cache::put($key, $data, 3600);
 
         return $data;
-    }
-
-    protected function profileFlaggedAsSpam(int|string $profileId): bool
-    {
-        return (bool) Cache::remember('profile:ai-check:spam-login:'.$profileId, 3600, function () use ($profileId) {
-            $profile = Profile::find($profileId);
-
-            if (! $profile) {
-                return true;
-            }
-
-            return AccountInterstitial::whereUserId($profile->user_id)
-                ->where('is_spam', 1)
-                ->exists();
-        });
-    }
-
-    protected function embedRemoved(int $code = 200): Response
-    {
-        return response(view('status.embed-removed'), $code)
-            ->header('X-Frame-Options', 'ALLOWALL');
     }
 
     protected function authCheck(): void

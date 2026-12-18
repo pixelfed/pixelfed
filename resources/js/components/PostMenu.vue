@@ -9,6 +9,7 @@ import CameraDetailsModal from '@/components/camera/CameraDetailsModal.vue'
 import CollectedByModal from '@/components/CollectedByModal.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
+import EmbedModal from '@/components/EmbedModal.vue'
 import IconButton from '@/components/IconButton.vue'
 import PostEditModal from '@/components/PostEditModal.vue'
 import PostModerationItems from '@/components/PostModerationItems.vue'
@@ -28,6 +29,7 @@ import type { AdminPostDetail } from '@/types/admin'
 import type { Status } from '@/types/pixelfed'
 import { hasCamera } from '@/utils/camera'
 import { canCollect } from '@/utils/collections'
+import type { EmbedTarget } from '@/utils/embed'
 import { posterUrl } from '@/utils/media'
 import { remoteOrigin } from '@/utils/origin'
 import { canArchive, canEdit, isArchived } from '@/utils/statuses'
@@ -66,6 +68,7 @@ const editing = ref(false)
 const confirming = ref(false)
 const archiving = ref(false)
 const cameraOpen = ref(false)
+const embedding = ref(false)
 const moderating = ref(false)
 const adminRemoving = ref<{ local: boolean; server: string | null } | null>(null)
 const { style: cameraStyle } = useCameraView()
@@ -110,6 +113,23 @@ const storyShareable = computed(
     ),
 )
 const pinnable = computed(() => isSelf.value && post.value.visibility === 'public' && !props.status.reblog)
+const embeddable = computed(
+  () =>
+    config.value?.features?.embeds?.post !== false &&
+    !origin.value &&
+    !archived.value &&
+    typeof post.value.url === 'string' &&
+    post.value.visibility === 'public' &&
+    !post.value.sensitive &&
+    !post.value.local_only &&
+    ['photo', 'photo:album', 'video'].includes(post.value.pf_type ?? ''),
+)
+const embedTarget = computed<EmbedTarget>(() => ({
+  kind: 'post',
+  url: post.value.url,
+  acct: post.value.account.acct,
+  video: post.value.pf_type === 'video',
+}))
 const pinnedNow = ref<boolean | null>(null)
 const isPinned = computed(() => pinnedNow.value ?? !!post.value.pinned)
 
@@ -240,6 +260,7 @@ async function copyLink() {
       <DropdownItem icon="link-outline" keep-open @select="copyLink">
         {{ copied ? 'Link copied' : 'Copy link' }}
       </DropdownItem>
+      <DropdownItem v-if="embeddable" icon="code-slash-outline" @select="embedding = true">Embed</DropdownItem>
       <DropdownItem v-if="storyShareable" icon="add-circle-outline" @select="storyComposer.openWithPost(post.id)">
         Add to your story
       </DropdownItem>
@@ -286,6 +307,7 @@ async function copyLink() {
 
   <PostEditModal v-if="editing" :status="post" @close="editing = false" />
   <CameraDetailsModal v-if="cameraOpen" :status="post" @close="cameraOpen = false" />
+  <EmbedModal v-if="embedding" :target="embedTarget" :own="isSelf" @close="embedding = false" />
   <ConfirmModal
     v-if="confirming"
     title="Delete post"

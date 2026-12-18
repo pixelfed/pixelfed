@@ -112,6 +112,7 @@ use App\Http\Controllers\CustomFilterController;
 use App\Http\Controllers\DirectConversationController;
 use App\Http\Controllers\DirectMessageController;
 use App\Http\Controllers\DiscoverController;
+use App\Http\Controllers\EmbedController;
 use App\Http\Controllers\FederationController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\Groups\CreateGroupsController;
@@ -156,6 +157,7 @@ Route::get('.well-known/nodeinfo', [FederationController::class, 'nodeinfoWellKn
 Route::get('.well-known/host-meta', [FederationController::class, 'hostMeta'])->name('well-known.hostMeta');
 Route::redirect('.well-known/change-password', '/settings/password');
 Route::get('api/nodeinfo/2.0.json', [FederationController::class, 'nodeinfo']);
+Route::get('api/oembed', [EmbedController::class, 'oembed']);
 Route::get('api/service/health-check', [HealthCheckController::class, 'get']);
 Route::post('api/auth/app-code-verify', [AppRegisterController::class, 'verifyCode'])->middleware('throttle:app-code-verify');
 Route::post('api/auth/onboarding', [AppRegisterController::class, 'onboarding'])->middleware(['throttle:app-code-verify', 'registration.ip']);
