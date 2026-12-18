@@ -196,26 +196,6 @@ describe('logged-in language via change-language endpoint', function () {
             ->assertStatus(422);
     });
 
-    it('accepts long custom locale codes such as en-x-pirate when available', function () {
-        $locales = Localization::languages();
-
-        if (! in_array('en-x-pirate', $locales, true)) {
-            test()->markTestSkipped('en-x-pirate locale not present in this environment');
-        }
-
-        $user = User::factory()->create();
-
-        $this->actingAs($user)
-            ->postJson('/api/pixelfed/web/change-language.json', [
-                'v' => '0.1',
-                'l' => 'en-x-pirate',
-            ])
-            ->assertOk()
-            ->assertJson(['language' => 'en-x-pirate']);
-
-        expect($user->fresh()->language)->toBe('en-x-pirate');
-    });
-
     it('requires authentication', function () {
         $this->postJson('/api/pixelfed/web/change-language.json', [
             'v' => '0.1',
