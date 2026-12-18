@@ -5,20 +5,22 @@ preserve_hierarchy: true
 commit_message: "Localization update"
 append_commit_message: false # Disable "ci skip".
 
-# Map Crowdin's non-standard locale codes to clean folder names. Avoids the
-# en-PT ↔ English (Portugal) BCP-47 collision and the fake tlh-AA region.
-# Applied per file entry below via the *locale_mapping anchor.
-#   en-PT (Pirate English) -> en-x-pirate  (BCP-47 private-use subtag)
-#   tlh-AA (Klingon)        -> tlh          (tlh is valid BCP-47; AA is a fake region)
-
+# Map Crowdin language ids to real BCP-47 folder names. Crowdin's %locale%
+# placeholder yields codes such as la-LA, me-ME or sr-SP that are not real
+# locales. Applied per file entry below via the *locale_mapping anchor.
 files:
   - source: /lang/en-US/auth.php
     translation: /lang/%locale%/auth.php
     skip_untranslated_strings: true
     languages_mapping: &locale_mapping
       locale:
-        en-PT: en-x-pirate
-        tlh-AA: tlh
+        la-LA: la
+        me: cnr
+        sr: sr-Cyrl
+        sr-CS: sr-Latn
+        eo: eo
+        bo-BT: bo
+        no: nb-NO
 
   - source: /lang/en-US/exception.php
     translation: /lang/%locale%/exception.php
