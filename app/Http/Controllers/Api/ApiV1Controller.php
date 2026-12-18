@@ -5279,17 +5279,18 @@ class ApiV1Controller extends Controller
         $limit = max(1, min((int) $request->input('limit', 16), 40));
 
         $cursor = Cursor::fromEncoded($request->input('cursor'));
-        if ($cursor && ! isset($cursor->toArray()['followers_count'], $cursor->toArray()['id'])) {
+        if ($cursor && ! isset($cursor->toArray()['tier'], $cursor->toArray()['followers_count'], $cursor->toArray()['id'])) {
             $cursor = null;
         }
 
         $candidates = collect(PopularAccountsService::candidates((int) $request->user()->profile_id));
 
         if ($cursor) {
-            [$afterCount, $afterId] = array_map('intval', $cursor->parameters(['followers_count', 'id']));
+            [$afterTier, $afterCount, $afterId] = array_map('intval', $cursor->parameters(['tier', 'followers_count', 'id']));
             $candidates = $candidates->filter(
-                fn ($p): bool => $p['followers_count'] < $afterCount
-                    || ($p['followers_count'] === $afterCount && $p['id'] < $afterId)
+                fn ($p): bool => $p['tier'] > $afterTier
+                    || ($p['tier'] === $afterTier && ($p['followers_count'] < $afterCount
+                        || ($p['followers_count'] === $afterCount && $p['id'] < $afterId)))
             );
         }
 
@@ -5297,7 +5298,7 @@ class ApiV1Controller extends Controller
             $candidates->take($limit + 1)->values(),
             $limit,
             $cursor,
-            ['path' => $request->url(), 'parameters' => ['followers_count', 'id']]
+            ['path' => $request->url(), 'parameters' => ['tier', 'followers_count', 'id']]
         ))->withQueryString();
 
         $accounts = collect($paginator->items())

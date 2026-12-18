@@ -72,7 +72,7 @@ export function useDiscoverSettingsUpdate() {
     },
     onSuccess: (settings, patch) => {
       queryClient.setQueryData(keys.settings('discover'), settings)
-      if ('personalized' in patch) {
+      if ('personalized' in patch || 'show_own_posts' in patch) {
         queryClient.invalidateQueries({ queryKey: keys.discoverHome() })
         queryClient.resetQueries({ queryKey: keys.discoverFeeds() })
       }

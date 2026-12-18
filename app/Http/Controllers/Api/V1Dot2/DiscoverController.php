@@ -81,11 +81,13 @@ class DiscoverController extends Controller
 
         $this->validate($request, [
             'personalized' => 'sometimes|boolean',
+            'show_own_posts' => 'sometimes|boolean',
             'intro_seen' => 'sometimes|accepted',
         ]);
 
         $setting = DiscoverFeedService::update((int) $user->profile_id, [
             ...($request->has('personalized') ? ['personalized' => $request->boolean('personalized')] : []),
+            ...($request->has('show_own_posts') ? ['show_own_posts' => $request->boolean('show_own_posts')] : []),
             ...($request->boolean('intro_seen') ? ['intro_seen' => true] : []),
         ]);
 

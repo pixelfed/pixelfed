@@ -35,7 +35,8 @@ class DiscoverFeedService
     public static function page(?int $viewerId, string $feed, ?string $cursor, int $limit = self::PAGE_SIZE): ?array
     {
         $lists = DiscoverRankingService::lists();
-        $personal = $feed === self::FEED_FOR_YOU && $viewerId && self::personalizes(self::settings($viewerId))
+        $setting = $viewerId ? self::settings($viewerId) : null;
+        $personal = $feed === self::FEED_FOR_YOU && $setting && self::personalizes($setting)
             ? DiscoverPersonalService::forYou($viewerId)
             : null;
         $ids = $personal['ids'] ?? self::source($lists, $feed);
@@ -44,7 +45,7 @@ class DiscoverFeedService
             return null;
         }
 
-        $skip = $viewerId ? self::excluded($viewerId) : ['posts' => [], 'authors' => []];
+        $skip = $viewerId ? self::excluded($viewerId, self::showsOwn($setting)) : ['posts' => [], 'authors' => []];
         $removed = DiscoverRemovalService::sets();
         $authors = ($skip['authors'] ? array_flip($skip['authors']) : []) + $removed['accounts'];
         $posts = ($skip['posts'] ? array_flip($skip['posts']) : []) + $removed['posts'];
@@ -111,6 +112,11 @@ class DiscoverFeedService
         return (bool) $setting->personalized && self::available();
     }
 
+    public static function showsOwn(?DiscoverSetting $setting): bool
+    {
+        return (bool) ($setting?->show_own_posts ?? true);
+    }
+
     public static function markPersonal(int $profileId): void
     {
         $setting = self::settings($profileId);
@@ -125,23 +131,24 @@ class DiscoverFeedService
 
     public static function settings(int $profileId): DiscoverSetting
     {
-        return DiscoverSetting::query()->firstOrNew(['profile_id' => $profileId], ['personalized' => true]);
+        return DiscoverSetting::query()->firstOrNew(['profile_id' => $profileId], ['personalized' => true, 'show_own_posts' => true]);
     }
 
     /**
-     * @return array{personalized: bool, intro_seen: bool, available: bool}
+     * @return array{personalized: bool, show_own_posts: bool, intro_seen: bool, available: bool}
      */
     public static function present(DiscoverSetting $setting): array
     {
         return [
             'personalized' => (bool) ($setting->personalized ?? true),
+            'show_own_posts' => self::showsOwn($setting),
             'intro_seen' => $setting->intro_seen_at !== null,
             'available' => self::available(),
         ];
     }
 
     /**
-     * @param  array{personalized?: bool, intro_seen?: bool}  $changes
+     * @param  array{personalized?: bool, show_own_posts?: bool, intro_seen?: bool}  $changes
      */
     public static function update(int $profileId, array $changes): DiscoverSetting
     {
@@ -149,6 +156,10 @@ class DiscoverFeedService
 
         if (array_key_exists('personalized', $changes)) {
             $setting->personalized = (bool) $changes['personalized'];
+        }
+
+        if (array_key_exists('show_own_posts', $changes)) {
+            $setting->show_own_posts = (bool) $changes['show_own_posts'];
         }
 
         if (! empty($changes['intro_seen']) && ! $setting->intro_seen_at) {
@@ -227,7 +238,7 @@ class DiscoverFeedService
     /**
      * @return array{posts: list<int>, authors: list<int>}
      */
-    public static function excluded(int $viewerId): array
+    public static function excluded(int $viewerId, bool $withOwn = false): array
     {
         $feedback = DiscoverFeedback::query()->where('profile_id', $viewerId)->get(['kind', 'target_id']);
         $authors = array_map('intval', [
@@ -236,7 +247,9 @@ class DiscoverFeedService
             ...self::blockedBy($viewerId),
             ...$feedback->where('kind', DiscoverFeedback::KIND_AUTHOR)->pluck('target_id')->all(),
         ]);
-        $authors[] = $viewerId;
+        if (! $withOwn) {
+            $authors[] = $viewerId;
+        }
 
         return [
             'posts' => $feedback->where('kind', DiscoverFeedback::KIND_POST)->pluck('target_id')->map(fn ($id) => (int) $id)->values()->all(),

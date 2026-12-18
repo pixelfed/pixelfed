@@ -168,8 +168,9 @@ describe('ranking', function () {
 });
 
 describe('the feed', function () {
-    it('leaves out people you follow, mute, block or who block you, and your own posts', function () {
+    it('leaves out people you follow, mute, block or who block you, and your own posts when that is off', function () {
         $viewer = dvUser();
+        DiscoverSetting::query()->create(['profile_id' => $viewer->profile_id, 'personalized' => true, 'show_own_posts' => false]);
         $followed = dvUser();
         $muted = dvUser();
         $blocked = dvUser();
@@ -192,6 +193,22 @@ describe('the feed', function () {
             ->and($res->json('meta.feed'))->toBe('for_you')
             ->and($res->json('meta.state'))->toBe('learning')
             ->and($res->json('meta.next_cursor'))->toBeNull();
+    });
+
+    it('shows your own posts by default', function () {
+        $viewer = dvUser();
+        $own = dvPost($viewer, ['likes_count' => 4]);
+        $stranger = dvPost(dvUser(), ['likes_count' => 4]);
+
+        Passport::actingAs($viewer, ['read']);
+
+        $ids = dvIds($this->getJson('/api/v1.2/discover/posts')->assertOk()->json('data'));
+        sort($ids);
+        $expected = [(string) $own->id, (string) $stranger->id];
+        sort($expected);
+
+        expect($ids)->toBe($expected)
+            ->and(dvIds($this->getJson('/api/v1.2/discover/posts?feed=trending')->assertOk()->json('data')))->toContain((string) $own->id);
     });
 
     it('pages through the list with a cursor', function () {
@@ -249,7 +266,7 @@ describe('the feed', function () {
         $this->getJson('/api/v1.2/discover')->assertOk()
             ->assertJsonPath('feeds', ['for_you', 'trending'])
             ->assertJsonPath('categories', [['slug' => 'film', 'name' => 'Film']])
-            ->assertJsonPath('settings', ['personalized' => true, 'intro_seen' => false, 'available' => true]);
+            ->assertJsonPath('settings', ['personalized' => true, 'show_own_posts' => true, 'intro_seen' => false, 'available' => true]);
     });
 
     it('keeps guests out unless Discover is public', function () {
@@ -274,12 +291,29 @@ describe('settings', function () {
 
         Passport::actingAs($viewer, ['read', 'write']);
 
-        $this->getJson('/api/v1.2/discover/settings')->assertOk()->assertExactJson(['personalized' => true, 'intro_seen' => false, 'available' => true]);
+        $this->getJson('/api/v1.2/discover/settings')->assertOk()->assertExactJson(['personalized' => true, 'show_own_posts' => true, 'intro_seen' => false, 'available' => true]);
         $this->patchJson('/api/v1.2/discover/settings', ['intro_seen' => true])->assertOk()->assertJsonPath('intro_seen', true);
-        $this->patchJson('/api/v1.2/discover/settings', ['personalized' => false])->assertOk()->assertExactJson(['personalized' => false, 'intro_seen' => true, 'available' => true]);
+        $this->patchJson('/api/v1.2/discover/settings', ['personalized' => false])->assertOk()->assertExactJson(['personalized' => false, 'show_own_posts' => true, 'intro_seen' => true, 'available' => true]);
 
         expect(DiscoverSetting::query()->where('profile_id', $viewer->profile_id)->first()->intro_seen_at)->not->toBeNull()
             ->and($this->getJson('/api/v1.2/discover/posts')->json('meta.state'))->toBe('off');
+    });
+
+    it('hides your own posts when you turn them off', function () {
+        $viewer = dvUser();
+        $own = dvPost($viewer, ['likes_count' => 4]);
+        $stranger = dvPost(dvUser(), ['likes_count' => 4]);
+
+        Passport::actingAs($viewer, ['read', 'write']);
+
+        $this->patchJson('/api/v1.2/discover/settings', ['show_own_posts' => false])->assertOk()->assertJsonPath('show_own_posts', false);
+
+        expect(dvIds($this->getJson('/api/v1.2/discover/posts')->assertOk()->json('data')))->toBe([(string) $stranger->id])
+            ->and(dvIds($this->getJson('/api/v1.2/discover/posts?feed=trending')->assertOk()->json('data')))->not->toContain((string) $own->id);
+
+        $this->patchJson('/api/v1.2/discover/settings', ['show_own_posts' => true])->assertOk()->assertJsonPath('show_own_posts', true);
+
+        expect(dvIds($this->getJson('/api/v1.2/discover/posts')->assertOk()->json('data')))->toContain((string) $own->id);
     });
 
     it('starts over by forgetting hides', function () {
