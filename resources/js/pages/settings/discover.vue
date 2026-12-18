@@ -70,6 +70,12 @@ function ask() {
           "
           @update:model-value="(value) => discover.save({ personalized: value })"
         />
+        <SwitchRow
+          :model-value="settings.show_own_posts ?? true"
+          label="Show my posts"
+          hint="Your own posts can show up in Discover when they're popular."
+          @update:model-value="(value) => discover.save({ show_own_posts: value })"
+        />
         <div class="flex min-h-[72px] items-center gap-3 py-2">
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="text-[15px] font-semibold">Start over</span>

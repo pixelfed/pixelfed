@@ -28,6 +28,9 @@ beforeEach(function () {
     $local->refresh();
     $local->profile->forceFill(['followers_count' => 300])->save();
 
+    Instance::query()->forceCreate(['domain' => 'blocked.example', 'software' => 'pixelfed']);
+    Instance::query()->forceCreate(['domain' => 'other.example', 'software' => 'pixelfed']);
+
     $this->blocked = popularAccountsRemote('blocked.example', 'blockedpop', 200);
     $this->other = popularAccountsRemote('other.example', 'otherpop', 100);
 });
@@ -108,7 +111,7 @@ it('drops accounts on a server an admin blocks after the pool was cached', funct
 it('drops blocked server accounts from a pool cached before the block', function () {
     popularAccountsIds($this, $this->viewer);
 
-    Instance::query()->forceCreate(['domain' => 'blocked.example', 'banned' => true]);
+    Instance::query()->where('domain', 'blocked.example')->update(['banned' => true]);
     Cache::forget(InstanceService::CACHE_KEY_BANNED_DOMAINS);
 
     expect(collect(PopularAccountsService::pool())->pluck('id'))->toContain((int) $this->blocked->id);
@@ -129,4 +132,50 @@ it('brings accounts back when the server is unblocked', function () {
 
     popularAccountsRestrict('blocked.example', ['banned' => false]);
     expect(popularAccountsIds($this, $this->viewer))->toContain((string) $this->blocked->id);
+});
+
+it('lists local accounts before accounts on other Pixelfed servers', function () {
+    Instance::query()->forceCreate(['domain' => 'big.example', 'software' => 'pixelfed']);
+    $big = popularAccountsRemote('big.example', 'bigpop', 50000);
+    $local = (string) User::where('username', 'localpop')->first()->profile_id;
+
+    $ids = popularAccountsIds($this, $this->viewer);
+
+    expect($ids)->toContain((string) $big->id)
+        ->and(array_search($local, $ids, true))->toBeLessThan(array_search((string) $big->id, $ids, true))
+        ->and(array_search((string) $this->other->id, $ids, true))->toBeGreaterThan(array_search((string) $big->id, $ids, true));
+});
+
+it('leaves out accounts on servers that are not Pixelfed', function () {
+    Instance::query()->forceCreate(['domain' => 'mastodon.example', 'software' => 'mastodon']);
+    $mastodon = popularAccountsRemote('mastodon.example', 'mastopop', 90000);
+    $unknown = popularAccountsRemote('unknown.example', 'unknownpop', 80000);
+
+    foreach (['v1.1', 'v1.2'] as $version) {
+        expect(popularAccountsIds($this, $this->viewer, $version))
+            ->not->toContain((string) $mastodon->id)
+            ->not->toContain((string) $unknown->id)
+            ->toContain((string) $this->other->id);
+    }
+});
+
+it('pages through local and then Pixelfed accounts with the v2 cursor', function () {
+    Passport::actingAs($this->viewer, ['read']);
+
+    $expected = collect(PopularAccountsService::candidates((int) $this->viewer->profile_id))
+        ->pluck('id')
+        ->map(fn ($id) => (string) $id)
+        ->all();
+
+    $seen = [];
+    $url = '/api/v2/discover/accounts/popular?limit=1';
+
+    for ($page = 0; $url !== null && $page < 20; $page++) {
+        $res = $this->getJson($url)->assertOk();
+        $seen = [...$seen, ...collect($res->json())->pluck('id')->map(fn ($id) => (string) $id)->all()];
+        $url = preg_match('/<([^>]+)>; rel="next"/', (string) $res->headers->get('Link'), $m) ? $m[1] : null;
+    }
+
+    expect($seen)->toBe($expected)
+        ->and(array_search((string) $this->blocked->id, $seen, true))->toBeGreaterThan(array_search((string) User::where('username', 'localpop')->first()->profile_id, $seen, true));
 });

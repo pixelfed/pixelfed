@@ -704,6 +704,7 @@ export interface DiscoverCategory {
 
 export interface DiscoverSettings {
   personalized: boolean
+  show_own_posts: boolean
   intro_seen: boolean
   available: boolean
 }
