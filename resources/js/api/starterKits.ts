@@ -10,6 +10,7 @@ import type {
   StarterKitItemRef,
   StarterKitLayout,
   StarterKitLinkResult,
+  StarterKitPicker,
   StarterKitScope,
   StarterKitSort,
   StarterKitSummary,
@@ -122,6 +123,10 @@ export function fetchAccountStarterKits(accountId: string): Promise<AccountStart
 export async function searchKitPeople(q: string, kitId: string | null): Promise<StarterKitCandidate[]> {
   const page = await getJson<{ data: StarterKitCandidate[] }>(`${V12}/people${search({ q, kit_id: kitId })}`)
   return page.data
+}
+
+export function fetchKitPicker(accountId: string): Promise<StarterKitPicker> {
+  return getJson<StarterKitPicker>(`${V12}/picker${search({ account_id: accountId })}`)
 }
 
 export async function fetchKitSuggestions(kitId: string | null): Promise<StarterKitCandidate[]> {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import { blockAccount, muteAccount, unblockAccount, unmuteAccount } from '@/api/relationships'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -8,17 +9,22 @@ import DropdownMenu from '@/components/DropdownMenu.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AccountDetailsModal from '@/components/profile/AccountDetailsModal.vue'
 import IconButton from '@/components/IconButton.vue'
+import KitPickerModal from '@/components/KitPickerModal.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import StarterKitEditor from '@/components/StarterKitEditor.vue'
 import { accountName } from '@/composables/useDocumentTitle'
 import { useRelationship } from '@/composables/useFollow'
 import { useSession } from '@/composables/useSession'
+import { useSiteConfig } from '@/composables/useSiteConfig'
+import { useKitPicker } from '@/composables/useStarterKits'
 import { useTextPosts } from '@/composables/useTextPosts'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
-import type { Account, Relationship } from '@/types/pixelfed'
+import type { Account, Relationship, StarterKit } from '@/types/pixelfed'
 import { remoteOrigin } from '@/utils/origin'
+import { KIT_PICKER_REASONS } from '@/utils/starterKits'
 
 const props = withDefaults(
   defineProps<{
@@ -37,7 +43,9 @@ const props = withDefaults(
 )
 
 const queryClient = useQueryClient()
+const router = useRouter()
 const { user } = useSession()
+const { config } = useSiteConfig()
 const toast = useToast()
 
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
@@ -46,6 +54,9 @@ const selfOpen = ref(false)
 const reporting = ref(false)
 const confirmBlock = ref(false)
 const details = ref(false)
+const kitPicking = ref(false)
+const kitCreating = ref(false)
+const kitWanted = ref(false)
 
 const textPosts = useTextPosts()
 const signedIn = computed(() => !!user.value)
@@ -59,6 +70,23 @@ const blocking = computed(() => !!relationship.data.value?.blocking)
 const textAll = computed(() => textPosts.settings.value.all)
 const textHere = computed(() => textPosts.showFor(props.account.id))
 const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+const kitsOn = computed(() => signedIn.value && !props.isSelf && config.value?.features?.starter_kits !== false)
+const kitPicker = useKitPicker(
+  () => props.account.id,
+  () => kitsOn.value && kitWanted.value,
+)
+const kitItem = computed(() => {
+  const data = kitPicker.data.value
+  if (!kitsOn.value || blocking.value || data?.available === false) {
+    return null
+  }
+  return { reason: data?.reason ? KIT_PICKER_REASONS[data.reason] : '' }
+})
+const kitSeed = computed(() => ({ account: props.account, decision: kitPicker.data.value?.decision ?? null }))
+
+function wantKits() {
+  kitWanted.value = true
+}
 
 function saveRelationship(next: Relationship) {
   queryClient.setQueryData(keys.relationship(props.account.id), next)
@@ -111,6 +139,25 @@ async function share() {
 function openDetails() {
   closeMenus()
   details.value = true
+}
+
+function openKits() {
+  closeMenus()
+  kitPicking.value = true
+}
+
+function startKit() {
+  kitPicking.value = false
+  kitCreating.value = true
+}
+
+function onKitCreated(kit: StarterKit) {
+  kitCreating.value = false
+  toast.show({
+    message: `Created ${kit.name}`,
+    icon: 'checkmark',
+    action: { label: 'View kit', run: () => router.push({ name: 'starterKit', params: { id: kit.id } }) },
+  })
 }
 
 function onBlock() {
@@ -176,7 +223,7 @@ function onBlock() {
     </MoreMenu>
   </div>
 
-  <DropdownMenu v-else ref="dropdown" label="Profile options" :title="account.acct">
+  <DropdownMenu v-else ref="dropdown" label="Profile options" :title="account.acct" @open="wantKits">
     <template #trigger="{ toggle, expanded }">
       <IconButton
         icon="ellipsis-horizontal"
@@ -185,11 +232,16 @@ function onBlock() {
         aria-haspopup="menu"
         :aria-expanded="expanded"
         :class="bordered ? 'border-[1.5px] border-ink' : ''"
+        @pointerenter="wantKits"
+        @focus="wantKits"
         @click="toggle"
       />
     </template>
 
     <DropdownItem icon="information-circle-outline" @select="openDetails">Account details</DropdownItem>
+    <DropdownItem v-if="kitItem" icon="person-add-outline" :reason="kitItem.reason" @select="openKits">
+      Add to starter kit
+    </DropdownItem>
     <DropdownItem v-if="portfolio" icon="images-outline" :href="portfolio">Portfolio</DropdownItem>
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
       {{ copied ? 'Link copied' : 'Copy link' }}
@@ -237,6 +289,16 @@ function onBlock() {
   />
 
   <AccountDetailsModal v-if="details" :account="account" @close="details = false" />
+
+  <KitPickerModal v-if="kitPicking" :account="account" @close="kitPicking = false" @create="startKit" />
+
+  <StarterKitEditor
+    v-if="kitCreating"
+    :max-items="kitPicker.data.value?.max_items"
+    :seed="kitSeed"
+    @close="kitCreating = false"
+    @saved="onKitCreated"
+  />
 
   <ReportModal
     v-if="reporting"

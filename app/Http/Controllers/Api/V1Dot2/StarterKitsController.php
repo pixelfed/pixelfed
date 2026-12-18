@@ -204,6 +204,115 @@ class StarterKitsController extends Controller
         return response()->json($result);
     }
 
+    public function picker(Request $request): JsonResponse
+    {
+        $user = $this->authorizeRequest($request, 'read');
+        $this->validate($request, [
+            'account_id' => 'required|numeric',
+        ]);
+
+        $curator = $user->profile;
+        $target = Profile::query()->whereNull('status')->find((int) $request->input('account_id'));
+
+        abort_unless($curator && $target, 404, 'Record not found');
+
+        if (! StarterKitService::enabled()) {
+            return response()->json(['available' => false]);
+        }
+
+        $target = app(RemoteActorRefresher::class)->withFeaturePolicy($target);
+        $decision = StarterKitConsentService::decision($curator, $target);
+        $consent = StarterKitConsentService::reason($curator, $target, $decision);
+
+        if ($consent === StarterKitConsentService::REASON_HIDDEN) {
+            return response()->json(['available' => false]);
+        }
+
+        $kits = StarterKit::query()
+            ->where('profile_id', $curator->id)
+            ->orderByDesc('id')
+            ->limit(max(StarterKitService::maxPerAccount(), 40))
+            ->get();
+        $kitIds = $kits->pluck('id')->all();
+        $active = [StarterKitItem::STATE_PENDING, StarterKitItem::STATE_ACCEPTED];
+
+        $items = $kitIds
+            ? StarterKitItem::query()->whereIn('starter_kit_id', $kitIds)->where('profile_id', $target->id)->get()->keyBy('starter_kit_id')
+            : collect();
+        $counts = $kitIds
+            ? StarterKitItem::query()
+                ->whereIn('starter_kit_id', $kitIds)
+                ->whereIn('state', $active)
+                ->groupBy('starter_kit_id')
+                ->selectRaw('starter_kit_id, count(*) as total')
+                ->pluck('total', 'starter_kit_id')
+            : collect();
+        $faces = $kitIds
+            ? StarterKitItem::query()
+                ->whereIn('starter_kit_id', $kitIds)
+                ->where('state', StarterKitItem::STATE_ACCEPTED)
+                ->orderBy('position')
+                ->get(['starter_kit_id', 'profile_id'])
+                ->groupBy('starter_kit_id')
+            : collect();
+
+        $max = StarterKitService::maxItems();
+        $createNote = StarterKitService::createBlock($user);
+        $canCreate = $createNote === null && $kits->count() < StarterKitService::maxPerAccount();
+
+        $rows = $kits->map(function (StarterKit $kit) use ($items, $counts, $faces) {
+            $item = $items->get($kit->id);
+
+            return [
+                'id' => (string) $kit->id,
+                'name' => $kit->name,
+                'url' => $kit->url(),
+                'item_count' => (int) ($counts[$kit->id] ?? 0),
+                'faces' => collect($faces->get($kit->id, []))
+                    ->map(fn (StarterKitItem $face) => AccountService::get($face->profile_id, true))
+                    ->filter()
+                    ->take(4)
+                    ->map(fn (array $a) => ['id' => (string) $a['id'], 'acct' => $a['acct'] ?? null, 'avatar' => $a['avatar'] ?? null])
+                    ->values()
+                    ->all(),
+                'item' => $item ? ['id' => (string) $item->id, 'state' => $item->stateName()] : null,
+            ];
+        })->values()->all();
+
+        $inAny = $items->contains(fn (StarterKitItem $item) => in_array($item->state, $active, true));
+        $fresh = $kits->reject(fn (StarterKit $kit) => $items->has($kit->id));
+        $open = $fresh->contains(fn (StarterKit $kit) => (int) ($counts[$kit->id] ?? 0) < $max);
+        $reason = null;
+
+        if (! $inAny) {
+            if ($consent !== null) {
+                $reason = $consent;
+            } elseif ($kits->isEmpty() && $createNote !== null) {
+                $reason = match (StarterKitService::createMode()) {
+                    'established' => 'new_account',
+                    'staff' => 'staff',
+                    default => null,
+                };
+
+                if ($reason === null) {
+                    return response()->json(['available' => false]);
+                }
+            } elseif ($fresh->isNotEmpty() && ! $open && ! $canCreate) {
+                $reason = 'full';
+            }
+        }
+
+        return response()->json([
+            'available' => true,
+            'decision' => $decision,
+            'consent' => $consent,
+            'reason' => $reason,
+            'can_create' => $canCreate,
+            'max_items' => $max,
+            'kits' => $rows,
+        ]);
+    }
+
     public function people(Request $request): JsonResponse
     {
         $user = $this->authorizeRequest($request, 'read');
@@ -456,10 +565,12 @@ class StarterKitsController extends Controller
             }
 
             $item = $states->get($profile->id);
+            $decision = StarterKitConsentService::decision($curator, $profile);
 
             $rows[] = [
                 'account' => $account,
-                'decision' => StarterKitConsentService::decision($curator, $profile),
+                'decision' => $decision,
+                'reason' => StarterKitConsentService::reason($curator, $profile, $decision),
                 'item' => $item ? ['id' => (string) $item->id, 'state' => $item->stateName()] : null,
             ];
         }

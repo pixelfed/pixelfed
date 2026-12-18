@@ -7,6 +7,7 @@ import {
   createStarterKit,
   deleteStarterKit,
   fetchAccountStarterKits,
+  fetchKitPicker,
   fetchKitSuggestions,
   fetchStarterKit,
   fetchStarterKitBrowse,
@@ -27,7 +28,10 @@ import type {
   Relationship,
   StarterKit,
   StarterKitDecision,
+  StarterKitItemRef,
   StarterKitItemState,
+  StarterKitPicker,
+  StarterKitPickerKit,
   StarterKitScope,
 } from '@/types/pixelfed'
 
@@ -169,6 +173,58 @@ export function useSaveStarterKit() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: keys.starterKits() })
       queryClient.invalidateQueries({ queryKey: keys.profiles() })
+    },
+  })
+}
+
+export function useKitPicker(accountId: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: computed(() => keys.kitPicker(toValue(accountId))),
+    queryFn: () => fetchKitPicker(toValue(accountId)),
+    enabled: computed(() => !!toValue(accountId) && toValue(enabled)),
+    staleTime: 30_000,
+    retry: false,
+  })
+}
+
+const ACTIVE_ITEM: StarterKitItemState[] = ['pending', 'accepted']
+
+export function useKitPickerChange(accountId: MaybeRefOrGetter<string>) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ kit, add }: { kit: StarterKitPickerKit; add: boolean }): Promise<StarterKitItemRef | null> => {
+      if (add) {
+        return addStarterKitAccount(kit.id, toValue(accountId))
+      }
+      if (kit.item) {
+        await removeStarterKitItem(kit.id, kit.item.id)
+      }
+      return null
+    },
+    onSuccess: (item, { kit }) => {
+      const was = kit.item && ACTIVE_ITEM.includes(kit.item.state) ? 1 : 0
+      const now = item && ACTIVE_ITEM.includes(item.state) ? 1 : 0
+      queryClient.setQueryData<StarterKitPicker>(keys.kitPicker(toValue(accountId)), (current) =>
+        current?.kits
+          ? {
+              ...current,
+              kits: current.kits.map((entry) =>
+                entry.id === kit.id
+                  ? {
+                      ...entry,
+                      item: item ? { id: item.id, state: item.state } : null,
+                      item_count: Math.max(0, entry.item_count + now - was),
+                    }
+                  : entry,
+              ),
+            }
+          : current,
+      )
+      queryClient.invalidateQueries({
+        queryKey: keys.starterKits(),
+        predicate: (query) => !query.queryKey.includes('picker'),
+      })
     },
   })
 }
