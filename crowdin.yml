@@ -20,7 +20,7 @@ files:
         sr-CS: sr-Latn
         eo: eo
         bo-BT: bo
-        no: nb-NO
+        'no': nb-NO
 
   - source: /lang/en-US/exception.php
     translation: /lang/%locale%/exception.php
