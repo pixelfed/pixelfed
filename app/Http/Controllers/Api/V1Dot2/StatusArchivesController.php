@@ -112,7 +112,7 @@ class StatusArchivesController extends Controller
             ->whereNull('in_reply_to_id')
             ->find($id);
 
-        abort_unless($status, 404, 'Record not found');
+        abort_unless($status !== null, 404, 'Record not found');
 
         return $status;
     }
