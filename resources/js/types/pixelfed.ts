@@ -82,6 +82,7 @@ export interface Status {
   reblogs_count: number
   bookmarked?: boolean
   pinned?: boolean
+  archived_at?: string | null
   reply_count?: number
   sensitive?: boolean
   spoiler_text?: string

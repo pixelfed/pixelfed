@@ -14,6 +14,7 @@ import PostEditModal from '@/components/PostEditModal.vue'
 import PostModerationItems from '@/components/PostModerationItems.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { useArchiveActions } from '@/composables/useArchive'
 import { useCameraView } from '@/composables/useCameraView'
 import { usePostModal } from '@/composables/usePostModal'
 import { prefetchModerationPost, useModeratePost, type ModerationAction } from '@/composables/usePostModeration'
@@ -29,7 +30,7 @@ import { hasCamera } from '@/utils/camera'
 import { canCollect } from '@/utils/collections'
 import { posterUrl } from '@/utils/media'
 import { remoteOrigin } from '@/utils/origin'
-import { canEdit } from '@/utils/statuses'
+import { canArchive, canEdit, isArchived } from '@/utils/statuses'
 
 const props = withDefaults(
   defineProps<{
@@ -54,6 +55,7 @@ const postModal = usePostModal()
 const remove = useDeleteStatus()
 const moderate = useModeratePost()
 const adminRemove = useModeratePost()
+const archiveActions = useArchiveActions()
 
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const copied = ref(false)
@@ -62,6 +64,7 @@ const collecting = ref(false)
 const collectedBy = ref(false)
 const editing = ref(false)
 const confirming = ref(false)
+const archiving = ref(false)
 const cameraOpen = ref(false)
 const moderating = ref(false)
 const adminRemoving = ref<{ local: boolean; server: string | null } | null>(null)
@@ -71,6 +74,8 @@ const post = computed(() => props.status.reblog ?? props.status)
 const isSelf = computed(() => user.value?.id === post.value.account.id)
 const collectable = computed(() => canCollect(post.value, user.value?.id))
 const editable = computed(() => canEdit(post.value, user.value?.id))
+const archivable = computed(() => canArchive(post.value, user.value?.id))
+const archived = computed(() => isSelf.value && isArchived(post.value))
 const canModerate = computed(() => !!user.value?.is_admin && !isSelf.value)
 const menuTitle = computed(() =>
   moderating.value ? `Moderate @${post.value.account.acct}` : `Post by ${post.value.account.acct}`,
@@ -135,6 +140,14 @@ function onDelete() {
     onSuccess: () => {
       confirming.value = false
       leavePost(target, fallback)
+    },
+  })
+}
+
+function onArchive() {
+  archiveActions.archive.mutate(post.value, {
+    onSuccess: () => {
+      archiving.value = false
     },
   })
 }
@@ -235,6 +248,17 @@ async function copyLink() {
       <DropdownItem v-if="pinnable" icon="pin-outline" :disabled="pin.isPending.value" @select="pin.mutate()">
         {{ isPinned ? 'Unpin from profile' : 'Pin to profile' }}
       </DropdownItem>
+      <DropdownItem v-if="archivable" icon="archive-outline" sub="Only you will see it" @select="archiving = true">
+        Archive
+      </DropdownItem>
+      <DropdownItem
+        v-if="archived"
+        icon="unarchive-outline"
+        :disabled="archiveActions.unarchive.isPending.value"
+        @select="archiveActions.unarchive.mutate(post)"
+      >
+        Unarchive
+      </DropdownItem>
       <DropdownItem v-if="collectable" icon="albums-outline" @select="collecting = true">
         Add to collection
       </DropdownItem>
@@ -273,6 +297,16 @@ async function copyLink() {
     :error="remove.isError.value ? getErrorMessage(remove.error.value) : ''"
     @confirm="onDelete"
     @close="confirming = false"
+  />
+  <ConfirmModal
+    v-if="archiving"
+    title="Archive post"
+    body="Only you will see this post. It leaves your profile and feeds, and keeps its likes and comments. You can unarchive it any time from your archive."
+    confirm-label="Archive"
+    pending-label="Archiving"
+    :pending="archiveActions.archive.isPending.value"
+    @confirm="onArchive"
+    @close="archiving = false"
   />
   <ConfirmModal
     v-if="adminRemoving"

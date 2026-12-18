@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import GifLoop from '@/components/GifLoop.vue'
+import GridCounts from '@/components/GridCounts.vue'
 import PostGridTile from '@/components/PostGridTile.vue'
 import PostLink from '@/components/PostLink.vue'
 import PostTextTile from '@/components/PostTextTile.vue'
@@ -196,7 +197,7 @@ const stacks = computed(() => {
       :status="tile.item"
       :siblings="statuses"
       :data-hero="`post:${(tile.item.reblog ?? tile.item).id}`"
-      class="relative block overflow-hidden bg-tile has-[img[data-loaded]]:bg-transparent"
+      class="group/tile relative block overflow-hidden bg-tile has-[img[data-loaded]]:bg-transparent"
       :class="[
         featured && index === 0 ? 'col-span-2 row-span-2' : portrait ? 'aspect-[4/5]' : 'aspect-square',
         tileCorner('tile'),
@@ -250,6 +251,7 @@ const stacks = computed(() => {
           :position="!contain ? tile.position : undefined"
           :chip="!tile.album"
         />
+        <GridCounts :status="tile.item" />
       </template>
       <template v-else>
         <img v-if="tile.cover" :src="tile.cover" alt="" class="absolute inset-0 size-full object-cover" />

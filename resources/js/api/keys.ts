@@ -10,6 +10,7 @@ export const keys = {
   accountStatuses: (id: string) => [...keys.account(id), 'statuses'] as const,
   statuses: () => [...keys.all, 'status'] as const,
   status: (id: string) => [...keys.statuses(), id] as const,
+  archives: () => [...keys.all, 'archives'] as const,
   stories: () => [...keys.all, 'stories'] as const,
   storyViewers: (id: string) => [...keys.all, 'story-viewers', id] as const,
   storyPollVoters: (id: string) => [...keys.all, 'story-poll-voters', id] as const,

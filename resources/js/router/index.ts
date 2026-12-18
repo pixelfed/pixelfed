@@ -215,6 +215,12 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, wide: true, title: '' },
       },
       {
+        path: 'i/archive',
+        name: 'archive',
+        component: () => import('@/pages/archive/index.vue'),
+        meta: { requiresAuth: true, wide: true, title: 'Archive' },
+      },
+      {
         path: 'notifications',
         name: 'notifications',
         component: () => import('@/pages/notifications/index.vue'),

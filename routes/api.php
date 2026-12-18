@@ -95,6 +95,7 @@ use App\Http\Controllers\Api\V1Dot2\Settings\PrivacyController as SettingsPrivac
 use App\Http\Controllers\Api\V1Dot2\Settings\SecurityController as SettingsSecurityController;
 use App\Http\Controllers\Api\V1Dot2\SitePagesController;
 use App\Http\Controllers\Api\V1Dot2\StarterKitsController as StarterKitsV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\StatusArchivesController;
 use App\Http\Controllers\Api\V1Dot2\StatusCommentsController;
 use App\Http\Controllers\Api\V1Dot2\StatusesController;
 use App\Http\Controllers\Api\V1Dot2\StatusLikesController;
@@ -581,6 +582,9 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::delete('direct/conversations/{id}/messages/{messageId}/like', [DirectMessagesV1Dot2Controller::class, 'unlike'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber(['id', 'messageId']);
         Route::get('direct/link-preview', [DirectMessagesV1Dot2Controller::class, 'preview'])->middleware($middleware)->middleware('throttle:30,1');
         Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
+        Route::get('archives', [StatusArchivesController::class, 'index'])->middleware($middleware);
+        Route::post('statuses/{id}/archive', [StatusArchivesController::class, 'store'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
+        Route::post('statuses/{id}/unarchive', [StatusArchivesController::class, 'destroy'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
         Route::get('statuses/{id}/comments', [StatusCommentsController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/comments/backfill', [StatusCommentsController::class, 'backfillState'])->whereNumber('id');
         Route::get('statuses/{id}/likes', [StatusLikesController::class, 'index'])->whereNumber('id');

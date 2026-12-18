@@ -47,6 +47,12 @@ export function formatCount(value: number | null | undefined): string {
   return countFormat.format(value ?? 0)
 }
 
+const shortCountFormat = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
+
+export function formatShortCount(value: number | null | undefined): string {
+  return shortCountFormat.format(value ?? 0)
+}
+
 export function formatBadge(value: number): string {
   return value > 99 ? '99+' : String(value)
 }

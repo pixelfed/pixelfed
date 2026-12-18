@@ -214,6 +214,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
 
         Route::get('results', [WebUiController::class, 'searchResults']);
         Route::get('welcome', [WebUiController::class, 'show'])->middleware('auth');
+        Route::get('archive', [WebUiController::class, 'show'])->middleware('auth');
 
         Route::prefix('report')->group(function () {
             Route::get('/', [ReportController::class, 'showForm'])->name('report.form');

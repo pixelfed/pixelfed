@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchProfileBackfill } from '@/api/accounts'
 import AppIcon from '@/components/AppIcon.vue'
+import ArchiveList from '@/components/ArchiveList.vue'
 import BackfillLine from '@/components/BackfillLine.vue'
 import CollectionList from '@/components/CollectionList.vue'
 import ProfileHeaderSkeleton from '@/components/profile/ProfileHeaderSkeleton.vue'
@@ -46,7 +47,8 @@ const router = useRouter()
 const reporting = ref(false)
 
 function queryTab(): ProfileTab | null {
-  return route.query.tab === 'collections' || route.query.tab === 'kits' ? route.query.tab : null
+  const value = route.query.tab
+  return value === 'collections' || value === 'kits' || value === 'archived' ? value : null
 }
 
 const tab = ref<ProfileTab>(queryTab() ?? 'posts')
@@ -110,7 +112,7 @@ const showKits = computed(
 )
 const textPosts = useTextPosts()
 const showText = computed(() => textPosts.showFor(accountId.value))
-const listTab = computed(() => tab.value === 'collections' || tab.value === 'kits')
+const listTab = computed(() => tab.value === 'collections' || tab.value === 'kits' || tab.value === 'archived')
 const feed = computed(() => (tab.value === 'shares' ? 'shares' : showText.value ? 'all' : 'posts'))
 
 const relationship = useRelationship(
@@ -191,15 +193,15 @@ watch(
 )
 
 watch(
-  () => [account.value?.id, display.value.start, display.value.shares, showKits.value] as const,
-  ([id, start, shares, kits]) => {
+  () => [account.value?.id, display.value.start, display.value.shares, showKits.value, isSelf.value] as const,
+  ([id, start, shares, kits, self]) => {
     if (!id) {
       return
     }
     if (!tabPicked.value) {
       tab.value = start
     }
-    if ((!shares && tab.value === 'shares') || (!kits && tab.value === 'kits')) {
+    if ((!shares && tab.value === 'shares') || (!kits && tab.value === 'kits') || (!self && tab.value === 'archived')) {
       tab.value = 'posts'
     }
   },
@@ -312,7 +314,13 @@ useInfiniteScroll(sentinel, () => {
         @see-all="showCollections"
       />
       <div class="relative flex flex-col" :class="active === 'dock' ? 'gap-3' : ''">
-        <ProfileTabs v-model="tab" :shares="display.shares" :kits="showKits" @update:model-value="pickTab" />
+        <ProfileTabs
+          v-model="tab"
+          :shares="display.shares"
+          :kits="showKits"
+          :archived="isSelf"
+          @update:model-value="pickTab"
+        />
         <ProfileViewSwitch
           v-if="display.switch && !listTab"
           v-model="chosenView"
@@ -325,6 +333,8 @@ useInfiniteScroll(sentinel, () => {
       <CollectionList v-if="tab === 'collections'" :account-id="account.id" :variant="active" :is-self="isSelf" />
 
       <StarterKitList v-else-if="tab === 'kits'" :account-id="account.id" :variant="active" :is-self="isSelf" />
+
+      <ArchiveList v-else-if="tab === 'archived'" note />
 
       <template v-else>
         <BackfillLine

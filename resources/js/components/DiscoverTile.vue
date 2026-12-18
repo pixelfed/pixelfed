@@ -158,7 +158,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         <span
           v-if="!compact"
           aria-hidden="true"
-          class="pointer-events-none absolute inset-0 hidden items-center justify-center gap-5 bg-black/30 text-[15px] font-bold text-white group-hover:flex"
+          class="pointer-events-none absolute inset-0 hidden items-center justify-center gap-5 bg-black/40 text-[15px] font-bold text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.35)] group-hover:flex"
           data-discover-counts
         >
           <span class="flex items-center gap-1.5">

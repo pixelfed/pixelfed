@@ -8,6 +8,24 @@ export const EDITABLE_VISIBILITIES = ['public', 'unlisted', 'private']
 
 export const SPOILER_LIMIT = 140
 
+export const ARCHIVABLE_VISIBILITIES = ['public', 'unlisted', 'private']
+
+export function isArchived(status: Pick<Status, 'visibility'>): boolean {
+  return status.visibility === 'archived'
+}
+
+export function canArchive(status: Status, viewerId: string | null | undefined): boolean {
+  return (
+    !!viewerId &&
+    !status.reblog &&
+    !status.in_reply_to_id &&
+    status.local !== false &&
+    status.account.id === viewerId &&
+    !!status.visibility &&
+    ARCHIVABLE_VISIBILITIES.includes(status.visibility)
+  )
+}
+
 export function canEdit(status: Status, viewerId: string | null | undefined): boolean {
   if (!viewerId || status.reblog || status.account.id !== viewerId || status.local === false) {
     return false

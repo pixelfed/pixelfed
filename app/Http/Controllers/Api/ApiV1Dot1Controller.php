@@ -24,7 +24,6 @@ use App\Models\Place;
 use App\Models\Profile;
 use App\Models\Report;
 use App\Models\Status;
-use App\Models\StatusArchived;
 use App\Models\Story;
 use App\Models\User;
 use App\Models\UserSetting;
@@ -46,6 +45,7 @@ use App\Services\ProfileStatusService;
 use App\Services\PublicTimelineService;
 use App\Services\PushNotificationService;
 use App\Services\SanitizeService;
+use App\Services\StatusArchiveService;
 use App\Services\StatusService;
 use App\Services\UserAgentService;
 use App\Services\UserRoleService;
@@ -845,21 +845,7 @@ class ApiV1Dot1Controller extends Controller
             ->whereProfileId($request->user()->profile_id)
             ->findOrFail($id);
 
-        if ($status->scope === 'archived') {
-            return [200];
-        }
-
-        $archive = new StatusArchived;
-        $archive->status_id = $status->id;
-        $archive->profile_id = $status->profile_id;
-        $archive->original_scope = $status->scope;
-        $archive->save();
-
-        $status->scope = 'archived';
-        $status->visibility = 'draft';
-        $status->save();
-        StatusService::del($status->id, true);
-        AccountService::syncPostCount($status->profile_id);
+        StatusArchiveService::archive($status);
 
         return [200];
     }
@@ -878,20 +864,7 @@ class ApiV1Dot1Controller extends Controller
             ->whereProfileId($request->user()->profile_id)
             ->findOrFail($id);
 
-        if ($status->scope !== 'archived') {
-            return [200];
-        }
-
-        $archive = StatusArchived::whereStatusId($status->id)
-            ->whereProfileId($status->profile_id)
-            ->firstOrFail();
-
-        $status->scope = $archive->original_scope;
-        $status->visibility = $archive->original_scope;
-        $status->save();
-        $archive->delete();
-        StatusService::del($status->id, true);
-        AccountService::syncPostCount($status->profile_id);
+        StatusArchiveService::unarchive($status);
 
         return [200];
     }
