@@ -69,7 +69,7 @@ const blocked = computed(() => [home.error.value, posts.error.value].some(isForb
 const loading = computed(() => posts.isPending.value && !blocked.value)
 
 const chips = computed<{ value: string; label: string; icon?: IconName }[]>(() => [
-  { value: FOR_YOU, label: user.value ? 'For you' : 'Popular', icon: 'sparkles-outline' },
+  { value: FOR_YOU, label: user.value ? 'Discover' : 'Popular', icon: 'sparkles-outline' },
   { value: TRENDING, label: 'Trending', icon: 'flame-outline' },
   ...categories.value.map((item) => ({ value: item.slug, label: item.name })),
 ])

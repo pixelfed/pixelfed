@@ -33,7 +33,24 @@ class RemoteVideoChannelService
             return false;
         }
 
-        return array_key_exists('playlists', $actor) || VideoObjectParser::contextMentions($actor['@context'] ?? null, 'joinpeertube.org');
+        if (array_key_exists('playlists', $actor)) {
+            return true;
+        }
+
+        return ! self::isCommunity($actor) && VideoObjectParser::contextMentions($actor['@context'] ?? null, 'joinpeertube.org');
+    }
+
+    public static function isCommunity(array $actor): bool
+    {
+        foreach (['moderators', 'wall', 'sm:wall'] as $key) {
+            if (array_key_exists($key, $actor)) {
+                return true;
+            }
+        }
+
+        $owner = $actor['attributedTo'] ?? null;
+
+        return is_string($owner) && str_ends_with(rtrim($owner, '/'), '/moderators');
     }
 
     public static function ownerUrl(array $actor): ?string
@@ -50,7 +67,15 @@ class RemoteVideoChannelService
 
     public static function sync(Profile $profile, array $actor): void
     {
-        if ($profile->domain === null || ! self::looksLikeChannel($actor)) {
+        if ($profile->domain === null) {
+            return;
+        }
+
+        if (! self::looksLikeChannel($actor)) {
+            if (self::isCommunity($actor) && RemoteVideoChannel::query()->where('profile_id', $profile->id)->delete() > 0) {
+                self::forget($profile->id);
+            }
+
             return;
         }
 
