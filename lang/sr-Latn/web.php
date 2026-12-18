@@ -18,7 +18,7 @@ return [
         'cancel' => 'Otkaži',
         'copyLink' => 'Kopiraj vezu',
         'delete' => 'Obriši',
-        'error' => 'Grеška',
+        'error' => 'Greška',
         'errorMsg' => 'Nešto nije u redu. Pokušaj ponovo kasnije.',
         'oops' => 'Ups!',
         'other' => 'Ostalo',
