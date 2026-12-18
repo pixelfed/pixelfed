@@ -114,9 +114,7 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
             // \Throwable, not \Exception: a memory_limit exhaustion surfaces as
             // \Error, and catching only \Exception here would let it strand the
             // video by skipping the storage dispatch below (pixelfed#2652).
-            if (config('app.dev_log')) {
-                Log::error('Video thumbnail generation failed: '.$e->getMessage());
-            }
+            Log::warning('Video thumbnail generation failed', ['media_id' => $media->id, 'error' => $e->getMessage()]);
         }
 
         try {

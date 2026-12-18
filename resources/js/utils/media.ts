@@ -69,10 +69,17 @@ export function isGif(media?: MediaAttachment | null): boolean {
 }
 
 const MISSING_POSTER = /\/no-preview\.png(?:[?#].*)?$/
+const VIDEO_FILE = /\.(?:mp4|m4v|mov|webm|ogv|m3u8)(?:[?#].*)?$/i
 
 export function posterUrl(media?: MediaAttachment | null): string | undefined {
   const preview = media?.preview_url
-  return preview && !MISSING_POSTER.test(preview) ? preview : undefined
+  if (!preview || MISSING_POSTER.test(preview) || VIDEO_FILE.test(preview)) {
+    return undefined
+  }
+  if (isVideo(media) && (preview === media?.url || preview === media?.remote_url)) {
+    return undefined
+  }
+  return preview
 }
 
 export function needsFrame(media?: MediaAttachment | null): boolean {

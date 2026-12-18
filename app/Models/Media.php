@@ -175,7 +175,7 @@ class Media extends Model
             return url(Storage::url($this->thumbnail_path));
         }
 
-        if (! $this->thumbnail_path && $this->cdn_url) {
+        if (! $this->thumbnail_path && $this->cdn_url && $this->mimeType() !== 'video') {
             return $this->cdn_url;
         }
 
