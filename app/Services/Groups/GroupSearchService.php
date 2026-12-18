@@ -9,6 +9,7 @@ use App\Models\GroupComment;
 use App\Models\GroupMember;
 use App\Models\GroupPost;
 use App\Models\Profile;
+use App\Services\ActorTypeService;
 use App\Services\GroupService;
 use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Util\ActivityPub\Helpers;
@@ -265,6 +266,10 @@ class GroupSearchService
     {
         if ($profile->domain === null || ! GroupService::enabled()) {
             return null;
+        }
+
+        if ($resolve) {
+            $profile = ActorTypeService::ensure($profile);
         }
 
         $group = Group::query()->where('local', false)->whereNull('status')
