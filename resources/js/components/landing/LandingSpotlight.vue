@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Landing } from '@/api/instance'
 import AppIcon from '@/components/AppIcon.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -12,6 +13,8 @@ import { WHY_CARDS } from '@/lib/landingLayouts'
 import { formatCount } from '@/utils/format'
 
 const props = defineProps<{ landing: Landing }>()
+
+const { t } = useI18n()
 
 const { domain, canRegister, stats, popular, creators, on, text } = useLandingContent(() => props.landing)
 
@@ -72,7 +75,7 @@ const cards = computed(() =>
             <span class="flex min-w-0 flex-col">
               <span class="flex items-center gap-1.5 text-[12px] text-white/80">
                 <AppIcon name="sparkles-outline" :size="13" />
-                Featured Creator
+                {{ t('webui.landing.featured_creator') }}
               </span>
               <span class="truncate text-[16px] font-semibold">
                 <EmojiText :text="star.name" :emojis="star.emojis" />
@@ -107,7 +110,7 @@ const cards = computed(() =>
       </section>
 
       <section v-if="on('why')" aria-labelledby="landing-why" class="grid gap-3 md:grid-cols-3">
-        <h2 id="landing-why" class="sr-only">Why {{ domain }}</h2>
+        <h2 id="landing-why" class="sr-only">{{ t('webui.landing.why_domain', { domain }) }}</h2>
         <div v-for="card in cards" :key="card.icon" class="flex flex-col gap-2 rounded-[24px] bg-tile p-6">
           <AppIcon :name="card.icon" :size="22" />
           <h3 class="mt-2 text-[18px] leading-tight font-semibold">{{ card.title }}</h3>
@@ -175,9 +178,11 @@ const cards = computed(() =>
             {{ text('join_title') }}
           </h2>
           <p class="text-[15px] text-white/75">
-            <template v-if="stats">{{ formatCount(stats.user_count) }} members ·</template>
+            <template v-if="stats">
+              {{ t('webui.landing.members', { count: formatCount(stats.user_count) }, stats.user_count) }} ·
+            </template>
             <RouterLink :to="{ name: 'communityGuidelines' }" class="underline underline-offset-2">
-              Community Guidelines
+              {{ t('helpcenter.communityGuidelines') }}
             </RouterLink>
           </p>
         </div>

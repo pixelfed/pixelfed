@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import EmojiText from '@/components/EmojiText.vue'
 import type { LandingPerson } from '@/composables/useLandingContent'
 
 defineProps<{ title: string; creators: LandingPerson[] }>()
+
+const { t } = useI18n()
 </script>
 
 <template>
@@ -21,7 +24,9 @@ defineProps<{ title: string; creators: LandingPerson[] }>()
             </span>
             <span class="truncate text-small text-mute">@{{ creator.acct }}</span>
           </span>
-          <span aria-hidden="true" class="text-[15px] font-semibold text-accent group-hover:underline">View</span>
+          <span aria-hidden="true" class="text-[15px] font-semibold text-accent group-hover:underline">
+            {{ t('webui.landing.view') }}
+          </span>
         </RouterLink>
       </li>
     </ul>

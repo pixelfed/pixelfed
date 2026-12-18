@@ -79,3 +79,8 @@ files:
     translation: /lang/%locale%/web.php
     skip_untranslated_strings: true
     languages_mapping: *locale_mapping
+
+  - source: /lang/en-US/webui.php
+    translation: /lang/%locale%/webui.php
+    skip_untranslated_strings: true
+    languages_mapping: *locale_mapping

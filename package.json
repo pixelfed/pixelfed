@@ -29,6 +29,7 @@
     "libheif-js": "^1.23.7",
     "mediabunny": "^1.66.8",
     "vue": "^3.5.47",
+    "vue-i18n": "^11.5.2",
     "vue-router": "^5.7.1"
   },
   "devDependencies": {

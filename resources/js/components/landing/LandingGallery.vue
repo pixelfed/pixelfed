@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Landing } from '@/api/instance'
 import markUrl from '@/assets/pixelfed-mark.png'
 import EmojiText from '@/components/EmojiText.vue'
 import GuestHeader from '@/components/GuestHeader.vue'
 import LandingActions from '@/components/landing/LandingActions.vue'
+import LandingCount from '@/components/landing/LandingCount.vue'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
 import LandingRules from '@/components/landing/LandingRules.vue'
 import { useLandingContent } from '@/composables/useLandingContent'
@@ -19,6 +21,8 @@ interface Tile {
 }
 
 const props = defineProps<{ landing: Landing; ready: boolean }>()
+
+const { t } = useI18n()
 
 const MOSAIC_MINIMUM = 8
 const COLUMNS = 5
@@ -129,7 +133,8 @@ const backdrop = computed(() => {
           </p>
           <LandingActions :can-register="canRegister" size="lg" stack />
           <p v-if="stats" class="text-small text-mute max-sm:hidden">
-            {{ formatCount(stats.user_count) }} members · {{ formatCount(stats.status_count) }} posts
+            {{ t('webui.landing.members', { count: formatCount(stats.user_count) }, stats.user_count) }} ·
+            {{ t('webui.landing.posts', { count: formatCount(stats.status_count) }, stats.status_count) }}
           </p>
         </div>
       </div>
@@ -190,14 +195,8 @@ const backdrop = computed(() => {
           <h2 class="font-display text-[28px] leading-[1.1] font-bold tracking-[-0.04em]">{{ text('about_title') }}</h2>
           <p v-if="description" class="text-body-lg text-pretty text-ink-soft">{{ description }}</p>
           <p v-if="stats" class="flex flex-wrap gap-x-7 gap-y-1 text-[15px]">
-            <span>
-              <strong class="font-semibold">{{ formatCount(stats.user_count) }}</strong>
-              members
-            </span>
-            <span>
-              <strong class="font-semibold">{{ formatCount(stats.status_count) }}</strong>
-              posts
-            </span>
+            <LandingCount keypath="webui.landing.members" :count="stats.user_count" />
+            <LandingCount keypath="webui.landing.posts" :count="stats.status_count" />
           </p>
         </section>
         <section v-if="showGuidelines" class="flex flex-col gap-3.5">

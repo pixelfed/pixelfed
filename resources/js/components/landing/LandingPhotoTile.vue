@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import type { LandingPhoto } from '@/composables/useLandingContent'
 import { formatCount } from '@/utils/format'
 
 defineProps<{ photo: LandingPhoto }>()
+
+const { t } = useI18n()
 </script>
 
 <template>
   <RouterLink
     :to="{ name: 'post', params: { username: photo.acct, id: photo.id } }"
-    :aria-label="`Photo by ${photo.name}, ${formatCount(photo.likes)} likes`"
+    :aria-label="t('webui.landing.photo_label', { name: photo.name, count: formatCount(photo.likes) }, photo.likes)"
     class="group relative block aspect-square overflow-hidden rounded-[14px] bg-tile sm:rounded-[18px]"
   >
     <img
