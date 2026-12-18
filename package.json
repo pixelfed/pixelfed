@@ -56,5 +56,8 @@
     "vue-eslint-parser": "^10.5.1",
     "vue-tsc": "^3.4.2",
     "yaml-eslint-parser": "^2.1.0"
+  },
+  "allowScripts": {
+    "vue-demi@0.14.10": true
   }
 }

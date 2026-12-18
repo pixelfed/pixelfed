@@ -3,41 +3,66 @@
 namespace App\Services;
 
 use App\Services\Federation\FederationPolicy;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class PopularAccountsService
 {
-    public const POOL_KEY = 'pf:services:popular-accounts:pool:v1';
+    public const POOL_KEY = 'pf:services:popular-accounts:pool:v2';
 
     public const POOL_TTL = 14400;
 
     public const POOL_SIZE = 200;
+
+    public const REMOTE_POOL_SIZE = 100;
+
+    public const REMOTE_SOFTWARE = 'pixelfed';
 
     public static function pool(): array
     {
         return Cache::remember(self::POOL_KEY, self::POOL_TTL, function (): array {
             $unlisted = self::unlistedDomains();
 
-            $query = DB::table('profiles')
-                ->select('id', 'domain', 'followers_count')
-                ->where('is_private', false)
-                ->whereNull('status')
-                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'))
-                ->when($unlisted !== [], fn ($q) => $q->where(fn ($w) => $w->whereNull('domain')->orWhereNotIn('domain', $unlisted)));
-
-            return FederationPolicy::scope($query, 'domain')
+            $local = self::base()
+                ->whereNull('domain')
                 ->orderByDesc('followers_count')
                 ->orderByDesc('id')
                 ->limit(self::POOL_SIZE)
-                ->get()
-                ->map(fn ($profile): array => [
-                    'id' => (int) $profile->id,
-                    'domain' => $profile->domain === null ? null : FederationPolicy::normalize($profile->domain),
-                    'followers_count' => (int) $profile->followers_count,
-                ])
-                ->all();
+                ->get();
+
+            $remote = FederationPolicy::scope(self::base(), 'domain')
+                ->whereIn('domain', DB::table('instances')->where('software', self::REMOTE_SOFTWARE)->select('domain'))
+                ->when($unlisted !== [], fn ($q) => $q->whereNotIn('domain', $unlisted))
+                ->orderByDesc('followers_count')
+                ->orderByDesc('id')
+                ->limit(self::REMOTE_POOL_SIZE)
+                ->get();
+
+            return [
+                ...$local->map(fn ($profile): array => self::entry($profile, 0))->all(),
+                ...$remote->map(fn ($profile): array => self::entry($profile, 1))->all(),
+            ];
         });
+    }
+
+    protected static function base(): Builder
+    {
+        return DB::table('profiles')
+            ->select('id', 'domain', 'followers_count')
+            ->where('is_private', false)
+            ->whereNull('status')
+            ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'));
+    }
+
+    protected static function entry(object $profile, int $tier): array
+    {
+        return [
+            'id' => (int) $profile->id,
+            'domain' => $profile->domain === null ? null : FederationPolicy::normalize($profile->domain),
+            'followers_count' => (int) $profile->followers_count,
+            'tier' => $tier,
+        ];
     }
 
     public static function candidates(int $profileId): array

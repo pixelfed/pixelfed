@@ -23,6 +23,7 @@ class DiscoverSetting extends Model
     {
         return [
             'personalized' => 'boolean',
+            'show_own_posts' => 'boolean',
             'intro_seen_at' => 'datetime',
             'reset_at' => 'datetime',
             'personal_at' => 'datetime',

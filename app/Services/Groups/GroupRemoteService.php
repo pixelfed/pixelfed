@@ -178,6 +178,11 @@ class GroupRemoteService
         }
 
         $profile = Helpers::profileFetch($id);
+
+        if ($profile) {
+            RemoteVideoChannelService::sync($profile, $actor);
+        }
+
         $group = Group::query()->where('remote_url', $id)->first() ?? new Group;
         $created = ! $group->exists;
         $metadata = is_array($group->metadata) ? $group->metadata : [];

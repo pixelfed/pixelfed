@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupPost;
 use App\Models\Profile;
+use App\Services\ActorTypeService;
 use App\Services\CollectionSearchService;
 use App\Services\Federation\FederationPolicy;
 use App\Services\Groups\GroupApiService;
@@ -111,6 +112,10 @@ class SearchController extends Controller
                 fn ($status) => is_array($status) ? RemoteVideoService::decorate($status) : $status,
                 $res['statuses']
             );
+        }
+
+        if ($withGroups && $request->boolean('resolve') && ($isHandle || $isLink)) {
+            ActorTypeService::ensureMany(array_map(fn ($account) => $account['id'] ?? null, $res['accounts']));
         }
 
         if ($withGroups) {
