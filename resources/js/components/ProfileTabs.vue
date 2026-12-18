@@ -3,16 +3,18 @@ import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import type { IconName } from '@/utils/ionicons'
 
-export type ProfileTab = 'posts' | 'collections' | 'shares' | 'kits'
+export type ProfileTab = 'posts' | 'collections' | 'shares' | 'kits' | 'archived'
 
 const props = withDefaults(
   defineProps<{
     shares?: boolean
     kits?: boolean
+    archived?: boolean
   }>(),
   {
     shares: true,
     kits: false,
+    archived: false,
   },
 )
 
@@ -23,12 +25,19 @@ const ALL: { key: ProfileTab; label: string; icon: IconName }[] = [
   { key: 'collections', label: 'Collections', icon: 'albums-outline' },
   { key: 'shares', label: 'Shares', icon: 'sync' },
   { key: 'kits', label: 'Starter kits', icon: 'people-outline' },
+  { key: 'archived', label: 'Archived', icon: 'lock-closed-outline' },
 ]
 
 const tabs = computed(() =>
-  ALL.filter((tab) => (tab.key !== 'shares' || props.shares) && (tab.key !== 'kits' || props.kits)),
+  ALL.filter(
+    (tab) =>
+      (tab.key !== 'shares' || props.shares) &&
+      (tab.key !== 'kits' || props.kits) &&
+      (tab.key !== 'archived' || props.archived),
+  ),
 )
 const crowded = computed(() => tabs.value.length > 3)
+const dense = computed(() => tabs.value.length > 4)
 </script>
 
 <template>
@@ -36,7 +45,7 @@ const crowded = computed(() => tabs.value.length > 3)
     role="tablist"
     aria-label="Profile sections"
     class="flex justify-center border-t border-line"
-    :class="crowded ? 'gap-6 sm:gap-12' : 'gap-12'"
+    :class="dense ? 'gap-10 sm:gap-12' : crowded ? 'gap-6 sm:gap-12' : 'gap-12'"
   >
     <button
       v-for="tab in tabs"
@@ -48,8 +57,8 @@ const crowded = computed(() => tabs.value.length > 3)
       :class="model === tab.key ? 'border-ink' : 'border-transparent text-mute'"
       @click="model = tab.key"
     >
-      <AppIcon :name="tab.icon" :size="16" :class="crowded ? 'max-sm:hidden' : ''" />
-      {{ tab.label }}
+      <AppIcon :name="tab.icon" :size="16" :class="crowded && !dense ? 'max-sm:hidden' : ''" />
+      <span :class="dense ? 'max-sm:sr-only' : ''">{{ tab.label }}</span>
     </button>
   </div>
 </template>

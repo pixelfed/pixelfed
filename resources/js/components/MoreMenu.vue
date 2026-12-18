@@ -87,6 +87,10 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
       <AppIcon name="bookmark-outline" :size="22" />
       Bookmarks
     </RouterLink>
+    <RouterLink to="/i/archive" role="menuitem" :class="item" @click="emit('close')">
+      <AppIcon name="archive-outline" :size="22" />
+      Archive
+    </RouterLink>
     <button
       v-if="install.available.value"
       type="button"

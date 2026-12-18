@@ -92,6 +92,7 @@ use App\Services\RemoteVideos\RemoteVideoService;
 use App\Services\SanitizeService;
 use App\Services\SnowflakeService;
 use App\Services\StarterKitConsentService;
+use App\Services\StatusArchiveService;
 use App\Services\StatusService;
 use App\Services\StoryIndexService;
 use App\Services\UserFilterService;
@@ -3843,6 +3844,12 @@ class ApiV1Controller extends Controller
 
         $res = $request->has(self::PF_API_ENTITY_KEY) ? StatusService::get($id, false) : StatusService::getMastodon($id, false);
         if (! $res || ! isset($res['visibility'])) {
+            $archived = $request->has(self::PF_API_ENTITY_KEY) ? StatusArchiveService::forOwner($id, (int) $pid) : null;
+
+            if ($archived) {
+                return $this->json($archived);
+            }
+
             // Direct messages are no longer statuses, but clients still take
             // the id they got from /api/v1/conversations to this endpoint
             $direct = app(DirectMessagePayloadService::class)->mastodonStatusById($id, $pid);
@@ -4421,6 +4428,7 @@ class ApiV1Controller extends Controller
                 ),
                 404
             );
+            abort_if($parent->scope === 'archived', 422, 'Unarchive this post to comment on it.');
             if ($parent->comments_disabled) {
                 return $this->json('Comments have been disabled on this post', 422);
             }

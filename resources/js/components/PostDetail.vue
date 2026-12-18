@@ -17,6 +17,7 @@ import RichText from '@/components/RichText.vue'
 import StoryAvatar from '@/components/StoryAvatar.vue'
 import TranslateLine from '@/components/TranslateLine.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
+import { useArchiveActions } from '@/composables/useArchive'
 import { useInlineCamera } from '@/composables/useCameraView'
 import { provideCommentThreads } from '@/composables/useCommentThreads'
 import { useReplyForm } from '@/composables/useReplyForm'
@@ -27,7 +28,7 @@ import { appConfig } from '@/lib/config'
 import type { Status } from '@/types/pixelfed'
 import { timeAgo } from '@/utils/format'
 import { channelLabel, durationLabel, viewsLabel } from '@/utils/remoteVideo'
-import { placeRoute } from '@/utils/statuses'
+import { isArchived, placeRoute } from '@/utils/statuses'
 
 const props = withDefaults(
   defineProps<{
@@ -72,6 +73,8 @@ const place = computed(() =>
 )
 const placeLink = computed(() => placeRoute(props.status.place))
 const isSelf = computed(() => user.value?.id === props.status.account.id)
+const archived = computed(() => isSelf.value && isArchived(props.status))
+const { unarchive } = useArchiveActions()
 const { photo, camera } = useInlineCamera(() => props.status)
 const tr = useStatusTranslation(() => props.status)
 
@@ -143,6 +146,27 @@ defineExpose({ focusComposer })
       </header>
 
       <div
+        v-if="archived"
+        class="flex shrink-0 items-center gap-3 rounded-2xl bg-tile py-3 pr-3 pl-3.5"
+        :class="variant === 'split' ? 'mx-3 mt-3' : 'mt-3'"
+        data-archived-banner
+      >
+        <AppIcon name="archive-outline" :size="22" class="shrink-0" />
+        <span class="flex min-w-0 flex-1 flex-col leading-snug">
+          <span class="text-small font-semibold">Archived</span>
+          <span class="text-caption text-mute">Only you can see this post.</span>
+        </span>
+        <button
+          type="button"
+          class="h-9 shrink-0 rounded-full bg-ink px-3.5 text-small font-semibold text-bg disabled:opacity-60"
+          :disabled="unarchive.isPending.value"
+          @click="unarchive.mutate(status)"
+        >
+          Unarchive
+        </button>
+      </div>
+
+      <div
         ref="scroller"
         class="flex min-h-0 flex-1 flex-col gap-5 py-4"
         :class="variant === 'split' ? 'overflow-x-hidden overflow-y-auto px-4' : ''"
@@ -189,14 +213,14 @@ defineExpose({ focusComposer })
 
         <CommentList
           :status="status"
-          :can-interact="!!user"
+          :can-interact="!!user && !archived"
           :scroll-root="variant === 'split' ? scroller : null"
           @reply="focusComposer"
         />
       </div>
 
       <div class="flex shrink-0 flex-col border-t border-line pt-1 pb-3" :class="variant === 'split' ? 'px-4' : ''">
-        <ActionBar :status="status" variant="rail" detail @comment="focusComposer()" />
+        <ActionBar v-if="!archived" :status="status" variant="rail" detail @comment="focusComposer()" />
         <LikesLine :status="status" />
         <p class="mt-1 flex flex-wrap items-center gap-1.5 text-micro text-mute uppercase">
           <time :datetime="status.created_at">{{ timeAgo(status.created_at, 'long') }}</time>
@@ -207,7 +231,16 @@ defineExpose({ focusComposer })
       </div>
 
       <p
-        v-if="commentsOff"
+        v-if="archived"
+        class="flex h-[60px] shrink-0 items-center border-t border-line text-[15px] text-mute"
+        :class="variant === 'split' ? 'px-4' : ''"
+        data-archived-comments
+      >
+        Unarchive this post to add comments.
+      </p>
+
+      <p
+        v-else-if="commentsOff"
         class="flex h-[60px] shrink-0 items-center border-t border-line text-[15px] text-mute"
         :class="variant === 'split' ? 'px-4' : ''"
       >

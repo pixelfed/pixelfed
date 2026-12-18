@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Federation\FederationPolicy;
 use App\Services\FollowerService;
 use App\Services\PublicContentService;
+use App\Services\StatusArchiveService;
 use App\Services\StatusService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -37,10 +38,14 @@ trait ViewsStatuses
             return null;
         }
 
-        $status = StatusService::get($id, false);
+        $status = StatusService::get($id, false) ?? StatusArchiveService::forOwner($id, $pid);
 
         if (! is_array($status) || ! isset($status['id'], $status['account']['id'], $status['visibility']) || ! empty($status['reblog'])) {
             return null;
+        }
+
+        if ($status['visibility'] === 'archived') {
+            return (int) $status['account']['id'] === $pid ? $status : null;
         }
 
         $host = parse_url((string) ($status['account']['url'] ?? ''), PHP_URL_HOST);
