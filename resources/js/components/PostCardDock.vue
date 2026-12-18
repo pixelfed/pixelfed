@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AccountHover from '@/components/AccountHover.vue'
 import ActionBar from '@/components/ActionBar.vue'
 import CameraInline from '@/components/camera/CameraInline.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
@@ -74,9 +75,14 @@ const tr = useStatusTranslation(() => post.value)
           :size="compact ? 24 : 32"
           :to="profile"
         />
-        <RouterLink :to="profile" class="truncate" :class="compact ? 'font-semibold' : 'font-display text-title-sm'">
-          {{ post.account.acct }}
-        </RouterLink>
+        <AccountHover
+          :to="profile"
+          :acct="post.account.acct"
+          :account="post.account"
+          :text="post.account.acct"
+          :long-press="false"
+          :link-class="compact ? 'truncate font-semibold' : 'truncate font-display text-title-sm'"
+        />
         <PostLink :status="status" :siblings="siblings" class="shrink-0 text-small text-mute">
           <time :datetime="post.created_at">{{ timeAgo(post.created_at, 'short') }}</time>
         </PostLink>

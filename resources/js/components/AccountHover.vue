@@ -6,16 +6,25 @@ import { fetchProfileCard } from '@/api/accounts'
 import { keys } from '@/api/keys'
 import ModalShell from '@/components/ModalShell.vue'
 import AccountCard from '@/components/profile/AccountCard.vue'
-import { seedFollowState } from '@/composables/useFollow'
 import { useHoverCard } from '@/composables/useHoverCard'
 import { settleProfile } from '@/lib/followCounts'
+import type { Account, ProfileCard } from '@/types/pixelfed'
 
-const props = defineProps<{
-  text: string
-  to: RouteLocationRaw
-  acct: string
-  linkClass: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    text: string
+    to: RouteLocationRaw
+    acct: string
+    account?: Account | null
+    linkClass?: string
+    longPress?: boolean
+  }>(),
+  {
+    account: null,
+    linkClass: '',
+    longPress: true,
+  },
+)
 
 const route = useRoute()
 
@@ -37,29 +46,23 @@ const {
   onPressEnd,
   onClick,
   onContextMenu,
-} = useHoverCard({ width: 320, height: 360 })
+} = useHoverCard({ width: 320, height: 340 }, () => props.longPress)
 
 const query = useQuery({
   queryKey: computed(() => keys.profileCard(props.acct)),
   queryFn: () => fetchProfileCard(props.acct).then(settleProfile),
   enabled: wanted,
-  staleTime: 60_000,
+  staleTime: 5 * 60_000,
+  gcTime: 15 * 60_000,
   retry: false,
+  placeholderData: (): ProfileCard | undefined =>
+    props.account ? { account: props.account, mutuals: null, stats: null } : undefined,
 })
 
 const profile = computed(() => query.data.value ?? null)
+const partial = computed(() => query.isPlaceholderData.value)
 const name = computed(() => profile.value?.account.display_name?.trim() || profile.value?.account.username || '')
 const label = computed(() => (name.value ? `${props.text}, ${name.value}` : props.text))
-
-watch(
-  () => query.data.value,
-  (data) => {
-    if (data) {
-      seedFollowState(data.account.id, data.relationship)
-    }
-  },
-  { immediate: true },
-)
 
 watch(
   () => query.isError.value,
@@ -81,11 +84,10 @@ watch(
     <a
       ref="anchor"
       :href="href"
-      :class="linkClass"
-      class="[-webkit-touch-callout:none]"
+      :class="[linkClass, longPress ? '[-webkit-touch-callout:none]' : '']"
       :aria-label="label"
       :aria-expanded="open"
-      data-account-mention
+      data-account-hover
       :data-acct="acct"
       @click="onClick($event, navigate)"
       @pointerenter="onEnter"
@@ -96,7 +98,7 @@ watch(
       @pointercancel="onPressEnd"
       @contextmenu="onContextMenu"
     >
-      {{ text }}
+      <slot>{{ text }}</slot>
     </a>
   </RouterLink>
 
@@ -110,7 +112,7 @@ watch(
       @pointerenter="keepOpen"
       @pointerleave="scheduleClose"
     >
-      <AccountCard v-if="profile" :card="profile" />
+      <AccountCard v-if="profile" :card="profile" :partial="partial" />
       <div
         v-else
         class="flex w-[320px] flex-col gap-3 rounded-[20px] border border-line bg-surface p-4 shadow-dock"
@@ -133,7 +135,7 @@ watch(
   <ModalShell v-if="sheet && profile" :label="name || acct" padding="p-0" panel="w-full self-end" @close="close">
     <div class="w-full rounded-t-[28px] bg-surface px-5 pt-3 pb-8">
       <span aria-hidden="true" class="mx-auto mb-4 block h-[5px] w-10 rounded-full bg-edge" />
-      <AccountCard :card="profile" sheet />
+      <AccountCard :card="profile" :partial="partial" sheet />
     </div>
   </ModalShell>
 </template>

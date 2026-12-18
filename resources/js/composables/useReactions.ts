@@ -1,9 +1,9 @@
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/vue-query'
+import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, shallowRef, toValue, type MaybeRefOrGetter } from 'vue'
 import { fetchRelationships } from '@/api/follows'
 import { keys } from '@/api/keys'
 import { fetchQuotes, fetchReactions, type ReactionKind } from '@/api/statuses'
-import { seedFollowState } from '@/composables/useFollow'
+import { rememberRelationships } from '@/composables/useFollow'
 import { useSession } from '@/composables/useSession'
 import type { Status } from '@/types/pixelfed'
 
@@ -44,6 +44,7 @@ export function useReactions(
   query: MaybeRefOrGetter<string>,
 ) {
   const { user } = useSession()
+  const queryClient = useQueryClient()
 
   return useInfiniteQuery({
     queryKey: computed(() => keys.reactionList(toValue(statusId), toValue(which), toValue(query))),
@@ -53,7 +54,7 @@ export function useReactions(
       if (user.value) {
         const ids = page.data.map((account) => account.id).filter((id) => id !== user.value?.id)
         const relationships = await fetchRelationships(ids).catch(() => [])
-        relationships.forEach((relationship) => seedFollowState(relationship.id, relationship))
+        rememberRelationships(queryClient, relationships)
       }
 
       return page

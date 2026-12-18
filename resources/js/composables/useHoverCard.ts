@@ -9,7 +9,7 @@ const GAP = 8
 const SCROLL_GRACE = 200
 const MOVE_SLOP = 10
 
-export function useHoverCard(size: { width: number; height: number }) {
+export function useHoverCard(size: { width: number; height: number }, press: () => boolean = () => true) {
   const { isCompact } = useLayout()
 
   const anchor = ref<HTMLElement | null>(null)
@@ -94,7 +94,7 @@ export function useHoverCard(size: { width: number; height: number }) {
   }
 
   function onPressStart(event: PointerEvent) {
-    if (event.pointerType === 'mouse' || !isCompact.value) {
+    if (event.pointerType === 'mouse' || !isCompact.value || !press()) {
       return
     }
     pressed = false
@@ -129,7 +129,7 @@ export function useHoverCard(size: { width: number; height: number }) {
   }
 
   function onContextMenu(event: Event) {
-    if (isCompact.value) {
+    if (isCompact.value && press()) {
       event.preventDefault()
     }
   }

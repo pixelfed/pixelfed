@@ -6,58 +6,62 @@ import EmojiText from '@/components/EmojiText.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import ProfileMutuals from '@/components/profile/ProfileMutuals.vue'
 import RichText from '@/components/RichText.vue'
+import { useRelationship } from '@/composables/useFollow'
 import { useSession } from '@/composables/useSession'
 import type { ProfileCard } from '@/types/pixelfed'
-import { softwareLabel } from '@/utils/admin'
-import { formatCount, formatMonthYear } from '@/utils/format'
+import { formatMonthYear, formatShortCount } from '@/utils/format'
 
 const props = withDefaults(
   defineProps<{
     card: ProfileCard
     sheet?: boolean
+    partial?: boolean
   }>(),
   {
     sheet: false,
+    partial: false,
   },
 )
 
-const { user } = useSession()
+const { user, isAuthenticated } = useSession()
 
 const account = computed(() => props.card.account)
 const profileRoute = computed(() => ({ name: 'profile', params: { username: account.value.acct } }))
 const name = computed(() => account.value.display_name?.trim() || account.value.username)
 const pronouns = computed(() => (account.value.pronouns ?? []).join(', '))
-const host = computed(() => account.value.acct.split('@')[1] ?? '')
-const remote = computed(() => host.value !== '')
 const canFollow = computed(() => user.value?.id !== account.value.id && !account.value.moved)
+const checks = computed(() => isAuthenticated.value && canFollow.value)
+
+const relationship = useRelationship(() => account.value.id, checks)
+const pending = computed(() => checks.value && relationship.data.value === undefined && !relationship.isError.value)
 
 const since = computed(() => {
   const date = formatMonthYear(account.value.created_at)
   if (!date) {
     return ''
   }
-  return remote.value ? `First seen here ${date}` : `Joined ${date}`
+  return account.value.acct.includes('@') ? `First seen here ${date}` : `Joined ${date}`
 })
 
-const server = computed(() =>
-  remote.value
-    ? [props.card.software ? softwareLabel(props.card.software) : null, host.value].filter(Boolean).join(' · ')
-    : '',
-)
+function shown(hidden: boolean | undefined, count: number): boolean {
+  return !hidden && !(props.partial && count === 0)
+}
 
 const stats = computed(() => {
   const value = account.value
   const hidden = props.card.stats
   return [
     { key: 'posts', count: value.statuses_count, label: value.statuses_count === 1 ? 'post' : 'posts' },
-    hidden?.followers.hidden
-      ? null
-      : {
+    shown(hidden?.followers.hidden, value.followers_count)
+      ? {
           key: 'followers',
           count: value.followers_count,
           label: value.followers_count === 1 ? 'follower' : 'followers',
-        },
-    hidden?.following.hidden ? null : { key: 'following', count: value.following_count, label: 'following' },
+        }
+      : null,
+    shown(hidden?.following.hidden, value.following_count)
+      ? { key: 'following', count: value.following_count, label: 'following' }
+      : null,
   ].filter((stat) => stat !== null)
 })
 </script>
@@ -89,7 +93,16 @@ const stats = computed(() => {
         <RouterLink :to="profileRoute" class="shrink-0 rounded-full" :aria-label="`View ${account.acct}`">
           <Avatar :src="account.avatar" :name="account.username" :size="56" />
         </RouterLink>
-        <FollowButton v-if="canFollow && !sheet" :account="account" variant="small" />
+        <template v-if="canFollow && !sheet">
+          <span
+            v-if="pending"
+            class="h-[34px] w-[76px] shrink-0 rounded-full bg-tile"
+            aria-busy="true"
+            aria-label="Loading follow status"
+            data-follow-pending
+          />
+          <FollowButton v-else :account="account" variant="small" />
+        </template>
       </div>
 
       <div class="flex min-w-0 flex-col gap-0.5">
@@ -106,7 +119,7 @@ const stats = computed(() => {
             <template v-if="pronouns">· {{ pronouns }}</template>
           </span>
           <span
-            v-if="card.relationship?.followed_by"
+            v-if="relationship.data.value?.followed_by"
             class="inline-flex h-5 items-center rounded-md bg-tile px-1.5 text-caption font-semibold text-ink-soft"
           >
             Follows you
@@ -119,32 +132,35 @@ const stats = computed(() => {
         :html="account.note"
         :emojis="account.emojis"
         :hover-cards="false"
-        class="line-clamp-3 text-[14px] leading-[1.45]"
+        class="line-clamp-2 text-[14px] leading-[1.45]"
       />
 
       <p class="flex flex-wrap gap-x-3.5 gap-y-1 text-small" data-account-card-stats>
         <span v-for="stat in stats" :key="stat.key" :data-stat="stat.key">
-          <b class="font-semibold">{{ formatCount(stat.count) }}</b>
+          <b class="font-semibold">{{ formatShortCount(stat.count) }}</b>
           {{ ' ' }}
           <span class="text-mute">{{ stat.label }}</span>
         </span>
       </p>
 
-      <div v-if="since || server" class="flex flex-col gap-1.5 text-small text-mute">
-        <span v-if="since" class="flex items-center gap-1.5" data-account-card-since>
-          <AppIcon name="calendar-outline" :size="14" />
-          {{ since }}
-        </span>
-        <span v-if="server" class="flex items-center gap-1.5" data-account-card-server>
-          <AppIcon name="globe-outline" :size="14" />
-          {{ server }}
-        </span>
-      </div>
+      <span v-if="since" class="flex items-center gap-1.5 text-small text-mute" data-account-card-since>
+        <AppIcon name="calendar-outline" :size="14" />
+        {{ since }}
+      </span>
 
       <ProfileMutuals :account="account" :mutuals="card.mutuals" ring="surface" plain />
 
       <div v-if="sheet" class="flex gap-2 pt-1">
-        <FollowButton v-if="canFollow" :account="account" variant="pill" class="flex-1" />
+        <template v-if="canFollow">
+          <span
+            v-if="pending"
+            class="h-touch flex-1 rounded-full bg-tile"
+            aria-busy="true"
+            aria-label="Loading follow status"
+            data-follow-pending
+          />
+          <FollowButton v-else :account="account" variant="pill" class="flex-1" />
+        </template>
         <RouterLink
           :to="profileRoute"
           class="inline-flex h-touch flex-1 items-center justify-center rounded-full bg-tile text-[15px] font-semibold"

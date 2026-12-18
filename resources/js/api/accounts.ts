@@ -1,3 +1,4 @@
+import { loadRelationship } from '@/api/follows'
 import { appConfig } from '@/lib/config'
 import { getJson, postJson } from '@/lib/http'
 import { getPaginated, type Paginated } from '@/lib/pagination'
@@ -66,9 +67,8 @@ export function fetchAccountStatuses(id: string, feed: AccountFeed, maxId: strin
   })
 }
 
-export async function fetchRelationship(id: string): Promise<Relationship | null> {
-  const list = await getJson<Relationship[]>(`/api/v1/accounts/relationships?id[]=${id}`)
-  return list[0] ?? null
+export function fetchRelationship(id: string): Promise<Relationship | null> {
+  return loadRelationship(id)
 }
 
 export function followAccount(id: string): Promise<Relationship> {

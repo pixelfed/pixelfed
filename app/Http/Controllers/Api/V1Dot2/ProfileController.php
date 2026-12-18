@@ -117,18 +117,18 @@ class ProfileController extends Controller
 
     public function card(Request $request, string $acct): JsonResponse
     {
-        $view = $this->view($request, $acct);
-        $pid = (int) $view['account']['id'];
+        $view = $this->view($request, $acct, false);
+        $account = $view['account'];
+        $pid = (int) $account['id'];
         $userId = (int) $view['profile']->user_id;
+        $open = ! ($account['locked'] ?? false) && data_get($account, 'moved.id') === null;
 
         return $this->json([
-            'account' => $view['account'],
-            'relationship' => $view['relationship'],
-            'mutuals' => $view['other'] && $view['can_view'] && ! ($view['local'] && $this->hidesFollowers($pid, $userId))
+            'account' => $account,
+            'mutuals' => $view['other'] && $open && ! ($view['local'] && $this->hidesFollowers($pid, $userId))
                 ? $this->mutuals((int) $view['viewer_id'], $pid)
                 : null,
             'stats' => $view['local'] ? $this->stats($pid, $userId, $view['is_owner']) : null,
-            'software' => $view['local'] ? null : InstanceService::software($view['profile']->domain),
         ]);
     }
 
@@ -160,7 +160,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    private function view(Request $request, string $acct): array
+    private function view(Request $request, string $acct, bool $withRelationship = true): array
     {
         $viewer = $this->optionalViewer($request);
 
@@ -180,7 +180,7 @@ class ProfileController extends Controller
         $viewerId = $viewer ? (int) $viewer->profile_id : null;
         $isOwner = $viewerId === $pid;
         $other = $viewerId !== null && ! $isOwner;
-        $relationship = $other ? RelationshipService::get($viewerId, $pid) : null;
+        $relationship = $other && $withRelationship ? RelationshipService::get($viewerId, $pid) : null;
         $following = $other && (bool) ($relationship['following'] ?? false);
         $moved = data_get($account, 'moved.id') !== null;
 

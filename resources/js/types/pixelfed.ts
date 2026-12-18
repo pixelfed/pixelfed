@@ -301,10 +301,8 @@ export interface ProfilePage {
 
 export interface ProfileCard {
   account: Account
-  relationship: Relationship | null
   mutuals: ProfileMutuals | null
   stats: ProfileStatsVisibility | null
-  software: string | null
 }
 
 export interface AccountDetails {
