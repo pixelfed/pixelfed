@@ -13,6 +13,7 @@ const props = withDefaults(
     href?: string
     external?: boolean
     sub?: string
+    reason?: string
     checked?: boolean | null
     disabled?: boolean
     keepOpen?: boolean
@@ -26,6 +27,7 @@ const props = withDefaults(
     href: '',
     external: false,
     sub: '',
+    reason: '',
     checked: null,
     disabled: false,
     keepOpen: false,
@@ -49,13 +51,14 @@ const attrs = computed(() => {
   if (props.href) {
     return props.external ? { href: props.href, target: '_blank', rel: 'noopener noreferrer' } : { href: props.href }
   }
+  const inert = props.reason ? { 'aria-disabled': 'true' } : {}
   return props.checked === null
-    ? { type: 'button', disabled: props.disabled }
-    : { type: 'button', disabled: props.disabled, 'aria-checked': props.checked }
+    ? { type: 'button', disabled: props.disabled, ...inert }
+    : { type: 'button', disabled: props.disabled, 'aria-checked': props.checked, ...inert }
 })
 
 function onClick(event: MouseEvent) {
-  if (props.disabled) {
+  if (props.disabled || props.reason) {
     event.preventDefault()
     return
   }
@@ -73,16 +76,22 @@ function onClick(event: MouseEvent) {
     v-bind="attrs"
     :role="checked === null ? 'menuitem' : 'menuitemcheckbox'"
     :aria-haspopup="submenu ? 'menu' : undefined"
-    class="flex w-full shrink-0 items-center gap-3 text-left outline-none hover:bg-tile focus-visible:bg-tile disabled:opacity-40"
+    class="flex w-full shrink-0 gap-3 text-left outline-none focus-visible:bg-tile disabled:opacity-40"
     :class="[
       isModal ? 'min-h-14 rounded-2xl px-4 text-[16px]' : 'min-h-12 rounded-xl px-3 text-[15px]',
+      reason ? 'cursor-default items-start py-2.5 text-mute' : 'items-center hover:bg-tile',
       sub ? 'py-1.5' : '',
       tone === 'danger' ? 'font-semibold text-like' : '',
     ]"
+    :data-reason="reason || undefined"
     @click="onClick"
   >
-    <AppIcon v-if="icon" :name="icon" :size="22" />
-    <span v-if="sub" class="flex min-w-0 flex-1 flex-col leading-[1.3]">
+    <AppIcon v-if="icon" :name="icon" :size="22" :class="reason ? 'shrink-0' : ''" />
+    <span v-if="reason" class="flex min-w-0 flex-1 flex-col gap-0.5 leading-[1.3]">
+      <span class="truncate"><slot /></span>
+      <span class="text-caption text-pretty">{{ reason }}</span>
+    </span>
+    <span v-else-if="sub" class="flex min-w-0 flex-1 flex-col leading-[1.3]">
       <span class="truncate"><slot /></span>
       <span class="truncate text-caption text-mute">{{ sub }}</span>
     </span>

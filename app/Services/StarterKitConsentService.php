@@ -25,6 +25,10 @@ class StarterKitConsentService
 
     public const string KEY_UNSUPPORTED = 'unsupported_policy';
 
+    public const string REASON_HIDDEN = 'hidden';
+
+    public const string REASON_NOBODY = 'nobody';
+
     public const array KEYS = [self::KEY_PUBLIC, self::KEY_FOLLOWERS, self::KEY_FOLLOWING, self::KEY_UNSUPPORTED];
 
     private const array PUBLIC_URIS = ['https://www.w3.org/ns/activitystreams#Public', 'as:Public', 'Public'];
@@ -117,21 +121,8 @@ class StarterKitConsentService
 
     public static function decision(Profile $curator, Profile $target): string
     {
-        if ($curator->id === $target->id || $curator->status !== null || $target->status !== null || $target->deleted_at) {
+        if (self::excluded($curator, $target)) {
             return self::DENIED;
-        }
-
-        if (CollectionService::blocksEither((int) $curator->id, (int) $target->id)) {
-            return self::DENIED;
-        }
-
-        if ($target->domain !== null) {
-            $domain = strtolower($target->domain);
-
-            if (! FederationPolicy::allows($domain)
-                || CollectionService::blocksDomain((int) $curator->id, $domain)) {
-                return self::DENIED;
-            }
         }
 
         $policy = self::policyFor($target);
@@ -158,6 +149,53 @@ class StarterKitConsentService
     public static function addable(string $decision): bool
     {
         return in_array($decision, [self::AUTOMATIC, self::MANUAL], true);
+    }
+
+    public static function reason(Profile $curator, Profile $target, ?string $decision = null): ?string
+    {
+        $decision ??= self::decision($curator, $target);
+
+        if (self::addable($decision)) {
+            return null;
+        }
+
+        if ($decision === self::MISSING || $decision === self::UNKNOWN) {
+            return $decision;
+        }
+
+        if (self::excluded($curator, $target)) {
+            return self::REASON_HIDDEN;
+        }
+
+        $policy = self::policyFor($target);
+        $keys = [...($policy['automatic'] ?? []), ...($policy['manual'] ?? [])];
+
+        foreach ([self::KEY_FOLLOWERS, self::KEY_FOLLOWING] as $key) {
+            if (in_array($key, $keys, true)) {
+                return $key;
+            }
+        }
+
+        return self::REASON_NOBODY;
+    }
+
+    protected static function excluded(Profile $curator, Profile $target): bool
+    {
+        if ($curator->id === $target->id || $curator->status !== null || $target->status !== null || $target->deleted_at) {
+            return true;
+        }
+
+        if (CollectionService::blocksEither((int) $curator->id, (int) $target->id)) {
+            return true;
+        }
+
+        if ($target->domain === null) {
+            return false;
+        }
+
+        $domain = strtolower($target->domain);
+
+        return ! FederationPolicy::allows($domain) || CollectionService::blocksDomain((int) $curator->id, $domain);
     }
 
     /**

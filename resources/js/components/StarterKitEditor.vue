@@ -22,7 +22,14 @@ import {
 } from '@/composables/useStarterKits'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
-import type { StarterKit, StarterKitCandidate, StarterKitDetail, StarterKitLayout } from '@/types/pixelfed'
+import type {
+  Account,
+  StarterKit,
+  StarterKitCandidate,
+  StarterKitDecision,
+  StarterKitDetail,
+  StarterKitLayout,
+} from '@/types/pixelfed'
 import { pluralize } from '@/utils/format'
 import { inputClass, primaryButton, secondaryButton, selectClass, textareaClass } from '@/utils/form'
 import {
@@ -42,10 +49,12 @@ const props = withDefaults(
   defineProps<{
     kit?: StarterKitDetail | null
     maxItems?: number
+    seed?: { account: Account; decision: StarterKitDecision | null } | null
   }>(),
   {
     kit: null,
     maxItems: KIT_DEFAULT_MAX_ITEMS,
+    seed: null,
   },
 )
 
@@ -65,7 +74,11 @@ const search = ref<HTMLInputElement | null>(null)
 const initial: KitPick[] = (props.kit?.members ?? [])
   .filter((member) => member.state === 'accepted' || member.state === 'pending')
   .map((member) => ({ account: member.account, decision: null, itemId: member.item_id, state: member.state }))
-const picks = ref<KitPick[]>([...initial])
+const picks = ref<KitPick[]>(
+  !editing && props.seed
+    ? [{ account: props.seed.account, decision: props.seed.decision, itemId: null, state: null }]
+    : [...initial],
+)
 const pickedIds = computed(() => new Set(picks.value.map((pick) => pick.account.id)))
 const full = computed(() => picks.value.length >= props.maxItems)
 

@@ -554,6 +554,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('starter-kits/welcome', [StarterKitsV1Dot2Controller::class, 'welcome'])->middleware($middleware);
         Route::post('starter-kits/welcome/seen', [StarterKitsV1Dot2Controller::class, 'welcomeSeen'])->middleware($middleware);
         Route::get('starter-kits/resolve', [StarterKitsV1Dot2Controller::class, 'resolve'])->middleware($middleware);
+        Route::get('starter-kits/picker', [StarterKitsV1Dot2Controller::class, 'picker'])->middleware($middleware);
         Route::get('starter-kits/{id}', [StarterKitsV1Dot2Controller::class, 'show'])->whereNumber('id');
         Route::post('starter-kits/{id}/follow-all', [StarterKitsV1Dot2Controller::class, 'followAll'])->middleware($middleware)->whereNumber('id');
         Route::post('starter-kits/{id}/unfollow', [StarterKitsV1Dot2Controller::class, 'unfollow'])->middleware($middleware)->whereNumber('id');

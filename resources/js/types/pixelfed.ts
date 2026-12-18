@@ -704,10 +704,34 @@ export interface StarterKitLinkResult extends StarterKitSummary {
   sync: StarterKitSync | null
 }
 
+export type StarterKitConsentReason = 'nobody' | 'followers' | 'following' | 'missing' | 'unknown' | 'hidden'
+
+export type StarterKitPickerReason = Exclude<StarterKitConsentReason, 'hidden'> | 'new_account' | 'staff' | 'full'
+
 export interface StarterKitCandidate {
   account: Account
   decision: StarterKitDecision
+  reason?: StarterKitConsentReason | null
   item: { id: string; state: StarterKitItemState } | null
+}
+
+export interface StarterKitPickerKit {
+  id: string
+  name: string
+  url: string
+  item_count: number
+  faces: { id: string; acct: string | null; avatar: string | null }[]
+  item: { id: string; state: StarterKitItemState } | null
+}
+
+export interface StarterKitPicker {
+  available: boolean
+  decision?: StarterKitDecision
+  consent?: StarterKitConsentReason | null
+  reason?: StarterKitPickerReason | null
+  can_create?: boolean
+  max_items?: number
+  kits?: StarterKitPickerKit[]
 }
 
 export type DiscoverState = 'popular' | 'learning' | 'personal' | 'off'

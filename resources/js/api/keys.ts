@@ -55,6 +55,7 @@ export const keys = {
   accountStarterKits: (id: string) => [...keys.starterKits(), 'account', id] as const,
   kitPeople: (q: string, kitId: string) => [...keys.starterKits(), 'people', q, kitId] as const,
   kitSuggestions: (kitId: string) => [...keys.starterKits(), 'suggested', kitId] as const,
+  kitPicker: (accountId: string) => [...keys.starterKits(), 'picker', accountId] as const,
   kitExplore: (scope: string, languages: string) => [...keys.starterKits(), 'explore', scope, languages] as const,
   kitBrowse: (params: object) => [...keys.starterKits(), 'browse', params] as const,
   counts: () => [...keys.all, 'counts'] as const,
