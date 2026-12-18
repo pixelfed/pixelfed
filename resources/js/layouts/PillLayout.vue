@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { FEED_GUTTERS, FEED_WIDTHS, type FeedSpacing } from '@/composables/useFeedSpacing'
-import { useImmersiveState } from '@/composables/useImmersive'
+import { useHiddenNavState, useImmersiveState } from '@/composables/useImmersive'
 import { usePinnedHeader } from '@/composables/useStaticHeader'
 
 const props = withDefaults(
@@ -19,6 +19,7 @@ const props = withDefaults(
 
 const pin = usePinnedHeader(() => !props.upright && !props.full)
 const immersive = useImmersiveState()
+const navHidden = useHiddenNavState()
 </script>
 
 <template>
@@ -75,21 +76,21 @@ const immersive = useImmersiveState()
 
     <main
       v-else
-      class="mx-auto flex w-full flex-1 flex-col px-4 pt-2 pb-14 sm:px-6"
-      :class="wide ? 'max-w-[984px]' : 'max-w-[728px]'"
+      class="mx-auto flex w-full flex-1 flex-col px-4 pt-2 sm:px-6"
+      :class="[wide ? 'max-w-[984px]' : 'max-w-[728px]', navHidden ? 'pb-0' : 'pb-14']"
     >
       <slot />
     </main>
 
     <div
-      v-if="!full"
+      v-if="!full && !navHidden"
       aria-hidden="true"
       data-pill-fade
       class="pointer-events-none fixed inset-x-0 bottom-0 z-[9] h-[calc(6rem+env(safe-area-inset-bottom))] bg-linear-to-t from-bg to-transparent"
     />
 
     <nav
-      v-if="!immersive"
+      v-if="!immersive && !navHidden"
       aria-label="Main"
       data-vt-nav
       class="sticky bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-10 mb-[calc(1.25rem+env(safe-area-inset-bottom))] shrink-0 self-center"
