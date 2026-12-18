@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Invia il link per reimpostare la password',
     'backLogin' => 'Torna all\'accesso',
 
-
 ];

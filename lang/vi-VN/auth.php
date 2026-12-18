@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Gởi liên kết đặt lại mật khẩu',
     'backLogin' => 'Trở lại Đăng nhập',
 
-
 ];

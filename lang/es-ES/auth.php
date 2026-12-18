@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Enviar enlace para reestablecer la contraseña',
     'backLogin' => 'Volver a inicio de sesión',
 
-
 ];

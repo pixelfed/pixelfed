@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Cuir ceangal ath-shuidheachadh an fhachail-fhaire',
     'backLogin' => 'Air ais dhan chlàradh a-steach',
 
-
 ];

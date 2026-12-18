@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Zurücksetzungslink für das Passwort senden',
     'backLogin' => 'Zurück zur Anmeldung',
 
-
 ];

@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Envoyer le lien de réinitialisation de mot de passe',
     'backLogin' => 'Retour à l’identification',
 
-
 ];

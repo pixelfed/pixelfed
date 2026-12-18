@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Poslat odkaz na obnovení hesla',
     'backLogin' => 'Zpět k přihlášení',
 
-
 ];

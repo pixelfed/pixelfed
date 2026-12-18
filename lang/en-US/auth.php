@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Send reset link',
     'backLogin' => 'Back to log in',
 
-
 ];

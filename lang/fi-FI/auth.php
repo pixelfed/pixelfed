@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Lähetä salasanan palautuslinkki',
     'backLogin' => 'Takaisin kirjautumiseen',
 
-
 ];

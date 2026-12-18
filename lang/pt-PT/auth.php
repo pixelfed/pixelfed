@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Enviar Link de Recuperação de Senha',
     'backLogin' => 'Back to Login',
 
-
 ];

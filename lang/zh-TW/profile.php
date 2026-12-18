@@ -2,7 +2,6 @@
 
 return [
 
-
     'block.domain.max' => '',
 
 ];

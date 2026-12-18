@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Kirim Tautan Reset Password',
     'backLogin' => 'Kembali ke Login',
 
-
 ];

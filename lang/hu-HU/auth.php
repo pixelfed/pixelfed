@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Jelszó-visszaállító hivatkozás küldése',
     'backLogin' => 'Vissza a bejelentkezéshez',
 
-
 ];

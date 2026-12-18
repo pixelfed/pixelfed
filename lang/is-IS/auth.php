@@ -28,5 +28,4 @@ return [
     'sendReset' => 'Senda tengil fyrir endurstillingu lykilorðs',
     'backLogin' => 'Til baka í innskráningu',
 
-
 ];
