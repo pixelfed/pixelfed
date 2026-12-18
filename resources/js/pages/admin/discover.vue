@@ -311,7 +311,7 @@ onBeforeUnmount(() => {
           </div>
           <dl class="m-0 flex flex-col">
             <div class="flex items-baseline justify-between gap-3 border-t border-bg/15 py-2.5">
-              <dt class="text-[17px] font-semibold">For you</dt>
+              <dt class="text-[17px] font-semibold">Discover</dt>
               <dd class="m-0 text-small opacity-70">{{ pluralize(lists.for_you, 'post', 'posts') }}</dd>
             </div>
             <div class="flex items-baseline justify-between gap-3 border-t border-bg/15 py-2.5">
