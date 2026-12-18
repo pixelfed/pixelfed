@@ -1,0 +1,78 @@
+name: PHP - Locales
+permissions:
+  contents: read
+on:
+  push:
+    branches: [dev, unstable]
+    paths:
+      - 'lang/**'
+      - 'crowdin.yml'
+      - 'app/Console/Commands/Dev/ExportLanguages.php'
+      - 'app/Util/Localization/**'
+      - 'tests/Feature/LocaleFilesTest.php'
+      - 'tests/Feature/LocaleListTest.php'
+      - '.github/workflows/php-locales.yml'
+  pull_request:
+    branches: [staging, dev]
+    paths:
+      - 'lang/**'
+      - 'crowdin.yml'
+      - 'app/Console/Commands/Dev/ExportLanguages.php'
+      - 'app/Util/Localization/**'
+      - 'tests/Feature/LocaleFilesTest.php'
+      - 'tests/Feature/LocaleListTest.php'
+      - '.github/workflows/php-locales.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  locales:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.5'
+          extensions: dom, curl, libxml, mbstring, zip, pdo, sqlite, pdo_sqlite, bcmath, intl, iconv
+          coverage: none
+      - name: Get Composer cache dir
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - name: Cache Composer dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-8.5-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-8.5-
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Prepare environment
+        run: |
+          cp .env.testing .env
+          php artisan key:generate
+      - name: Check every lang folder is in the manifest
+        run: |
+          missing=0
+          for dir in lang/*/; do
+            code="$(basename "$dir")"
+            [ "$code" = "vendor" ] && continue
+            if ! php -r 'exit(in_array($argv[1], array_column(json_decode(file_get_contents("lang/locales.json"), true), "code"), true) ? 0 : 1);' "$code"; then
+              echo "::error file=lang/locales.json::lang/$code is not listed in lang/locales.json"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Check lang/locales.json is up to date
+        run: |
+          php artisan i18n:export --force
+          if ! git diff --exit-code -- lang/locales.json; then
+            echo "::error file=lang/locales.json::lang/locales.json is outdated. Run php artisan i18n:export and commit the result."
+            exit 1
+          fi
+      - name: Run locale tests
+        run: vendor/bin/pest --compact tests/Feature/LocaleFilesTest.php tests/Feature/LocaleListTest.php
