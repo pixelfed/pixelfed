@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands\Dev;
 
+use App\Util\Localization\FrontendMessages;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 
 class ExportLanguages extends Command
 {
@@ -18,7 +20,7 @@ class ExportLanguages extends Command
      *
      * @var string
      */
-    protected $description = 'Build the available locales manifest (lang/locales.json).';
+    protected $description = 'Build the available locales manifest (lang/locales.json) and the web app message files.';
 
     /**
      * Display-name overrides for locale codes that ICU cannot resolve
@@ -68,7 +70,33 @@ class ExportLanguages extends Command
 
         $this->info('Wrote '.count($langs).' locales to lang/locales.json');
 
+        $this->writeFrontendMessages($langs);
+
         return Command::SUCCESS;
+    }
+
+    protected function writeFrontendMessages(array $langs): void
+    {
+        $dir = resource_path(FrontendMessages::OUTPUT);
+        File::ensureDirectoryExists($dir);
+
+        foreach (File::glob($dir.'/*.json') as $file) {
+            if (! in_array(pathinfo($file, PATHINFO_FILENAME), $langs, true)) {
+                File::delete($file);
+            }
+        }
+
+        $warnings = [];
+
+        foreach ($langs as $locale) {
+            File::put(FrontendMessages::path($locale), FrontendMessages::encode(FrontendMessages::forLocale($locale, $warnings)));
+        }
+
+        foreach ($warnings as $key) {
+            $this->warn('Skipped '.$key.': its plural form cannot be converted for the web app.');
+        }
+
+        $this->info('Wrote '.count($langs).' web app message files to resources/'.FrontendMessages::OUTPUT);
     }
 
     /**

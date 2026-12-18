@@ -6,6 +6,7 @@ import { initLayout } from './composables/useLayout'
 import { initMotion } from './composables/useMotion'
 import { initStaticHeader } from './composables/useStaticHeader'
 import { initTheme } from './composables/useTheme'
+import { i18n, setLocale } from './i18n'
 import { watchAppUpdates } from './lib/appUpdate'
 import { redirectToLogin, redirectToSudo } from './lib/auth'
 import { setSudoHandler, setUnauthorizedHandler } from './lib/http'
@@ -32,4 +33,6 @@ setUnauthorizedHandler(() => {
 
 setSudoHandler(redirectToSudo)
 
-createApp(App).use(VueQueryPlugin, { queryClient }).use(router).mount('#app')
+setLocale(document.documentElement.lang).finally(() => {
+  createApp(App).use(VueQueryPlugin, { queryClient }).use(router).use(i18n).mount('#app')
+})

@@ -54,11 +54,11 @@ full argument and option list.
 
 ## Dev
 
-| Command         | Description                                                 |
-| --------------- | ----------------------------------------------------------- |
-| `i18n:export`   | Build the available locales manifest (`lang/locales.json`). |
-| `seed:devusers` | Seed dev users (admin + regular) with random passwords.     |
-| `seed:follows`  | Seed follow relationships for testing.                      |
+| Command         | Description                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| `i18n:export`   | Build the locales manifest (`lang/locales.json`) and the web app messages (`resources/js/i18n/locales/*.json`). |
+| `seed:devusers` | Seed dev users (admin + regular) with random passwords.                                                         |
+| `seed:follows`  | Seed follow relationships for testing.                                                                          |
 
 ## FixBugs
 

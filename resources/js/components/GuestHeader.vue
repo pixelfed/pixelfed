@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import { useInstance } from '@/composables/useInstance'
@@ -9,6 +10,7 @@ import { loginUrl } from '@/lib/auth'
 const props = withDefaults(defineProps<{ tone?: 'default' | 'light' }>(), { tone: 'default' })
 
 const route = useRoute()
+const { t } = useI18n()
 const instance = useInstance()
 const pin = usePinnedHeader(() => props.tone !== 'light', 88)
 
@@ -30,19 +32,19 @@ const small = 'inline-flex h-touch items-center justify-center rounded-full px-[
         <img :src="markUrl" alt="" class="size-7" :class="tone === 'light' ? 'invert' : 'dark:invert'" />
         <span class="max-[420px]:sr-only">Pixelfed</span>
       </RouterLink>
-      <nav aria-label="Account" class="flex items-center gap-2">
+      <nav :aria-label="t('webui.landing.account_links')" class="flex items-center gap-2">
         <a
           :href="loginUrl(route.fullPath)"
           :class="[small, tone === 'light' ? 'border-[1.5px] border-white text-white' : 'border-[1.5px] border-ink']"
         >
-          Log in
+          {{ t('webui.landing.log_in') }}
         </a>
         <a
           v-if="canRegister"
           href="/register"
           :class="[small, tone === 'light' ? 'bg-white text-[#111113]' : 'bg-ink text-bg']"
         >
-          Create account
+          {{ t('web.landing.create_account') }}
         </a>
       </nav>
     </div>

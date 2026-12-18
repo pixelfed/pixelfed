@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import type { Landing } from '@/api/instance'
 import markUrl from '@/assets/pixelfed-mark.png'
 import GuestHeader from '@/components/GuestHeader.vue'
 import LandingActions from '@/components/landing/LandingActions.vue'
+import LandingCount from '@/components/landing/LandingCount.vue'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
 import LandingPhotoTile from '@/components/landing/LandingPhotoTile.vue'
 import LandingSideCreators from '@/components/landing/LandingSideCreators.vue'
@@ -14,6 +16,8 @@ import { formatCount } from '@/utils/format'
 
 const props = defineProps<{ landing: Landing }>()
 
+const { t } = useI18n()
+
 const { domain, canRegister, rules, stats, popular, creators, banner, dropBanner, on, text } = useLandingContent(
   () => props.landing,
 )
@@ -23,13 +27,18 @@ const chips = computed(() => {
   if (!on('details')) {
     return []
   }
-  const list: { key: string; value: string; label: string }[] = []
+  const list: { key: string; keypath: string; count: number | null; label: string }[] = []
   if (stats.value) {
-    list.push({ key: 'members', value: formatCount(stats.value.user_count), label: 'members' })
-    list.push({ key: 'posts', value: formatCount(stats.value.status_count), label: 'posts' })
+    list.push({ key: 'members', keypath: 'webui.landing.members', count: stats.value.user_count, label: '' })
+    list.push({ key: 'posts', keypath: 'webui.landing.posts', count: stats.value.status_count, label: '' })
   }
   if (props.landing.since) {
-    list.push({ key: 'since', value: '', label: `Since ${props.landing.since}` })
+    list.push({
+      key: 'since',
+      keypath: '',
+      count: null,
+      label: t('webui.landing.since', { year: props.landing.since }),
+    })
   }
   return list
 })
@@ -74,14 +83,18 @@ const showAside = computed(() => showCreators.value || showGuidelines.value)
         <p class="mt-4 max-w-[46rem] text-[16px] leading-[1.5] text-pretty text-ink-soft sm:text-[18px]">
           {{ text('tagline') }}
         </p>
-        <ul v-if="chips.length || runBy" aria-label="About this server" class="mt-4 flex flex-wrap gap-2">
+        <ul
+          v-if="chips.length || runBy"
+          :aria-label="t('webui.landing.about_server')"
+          class="mt-4 flex flex-wrap gap-2"
+        >
           <li
             v-for="chip in chips"
             :key="chip.key"
             class="inline-flex h-9 items-center gap-1.5 rounded-full bg-tile px-3.5 text-[14px] tabular-nums"
           >
-            <strong v-if="chip.value" class="font-semibold">{{ chip.value }}</strong>
-            {{ chip.label }}
+            <LandingCount v-if="chip.count !== null" :keypath="chip.keypath" :count="chip.count" />
+            <template v-else>{{ chip.label }}</template>
           </li>
           <li v-if="runBy">
             <RouterLink
@@ -90,10 +103,11 @@ const showAside = computed(() => showCreators.value || showGuidelines.value)
               class="inline-flex h-9 items-center gap-2 rounded-full bg-tile pr-3.5 pl-1.5 text-[14px]"
             >
               <img :src="runBy.avatar" alt="" class="size-6 rounded-full bg-bg object-cover" />
-              <span>
-                Run by
-                <strong class="font-semibold">@{{ runBy.acct }}</strong>
-              </span>
+              <I18nT keypath="webui.landing.run_by" tag="span" scope="global">
+                <template #account>
+                  <strong class="font-semibold">@{{ runBy.acct }}</strong>
+                </template>
+              </I18nT>
             </RouterLink>
           </li>
         </ul>
@@ -113,7 +127,9 @@ const showAside = computed(() => showCreators.value || showGuidelines.value)
             >
               {{ text('popular_title') }}
             </h2>
-            <p class="text-small text-mute">Public photos with {{ formatCount(landing.min_likes) }} or more likes</p>
+            <p class="text-small text-mute">
+              {{ t('webui.landing.popular_min_likes', { count: formatCount(landing.min_likes) }, landing.min_likes) }}
+            </p>
           </div>
           <ul class="grid grid-cols-3 gap-1.5 sm:gap-2">
             <li v-for="photo in grid" :key="photo.key">
@@ -121,7 +137,7 @@ const showAside = computed(() => showCreators.value || showGuidelines.value)
             </li>
           </ul>
         </section>
-        <aside v-if="showAside" aria-label="More about this server" class="flex flex-col gap-4">
+        <aside v-if="showAside" :aria-label="t('webui.landing.more_about_server')" class="flex flex-col gap-4">
           <LandingSideCreators v-if="showCreators" :title="text('creators_title')" :creators="creators" />
           <LandingSideGuidelines v-if="showGuidelines" :title="text('guidelines_title')" :rules="rules" />
         </aside>

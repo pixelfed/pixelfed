@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Landing } from '@/api/instance'
 import EmojiText from '@/components/EmojiText.vue'
 import GuestHeader from '@/components/GuestHeader.vue'
 import LandingActions from '@/components/landing/LandingActions.vue'
+import LandingCount from '@/components/landing/LandingCount.vue'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
 import LandingSideCreators from '@/components/landing/LandingSideCreators.vue'
 import LandingSideGuidelines from '@/components/landing/LandingSideGuidelines.vue'
@@ -21,6 +23,8 @@ interface Tab {
 
 const props = defineProps<{ landing: Landing }>()
 
+const { t } = useI18n()
+
 const { domain, canRegister, rules, stats, popular, featured, creators, banner, dropBanner, on, text } =
   useLandingContent(() => props.landing)
 
@@ -34,10 +38,10 @@ watch(
 const tabs = computed<Tab[]>(() => {
   const list: Tab[] = []
   if (on('popular') && popular.value.length) {
-    list.push({ key: 'popular', label: 'Popular', items: popular.value })
+    list.push({ key: 'popular', label: t('webui.landing.tab_popular'), items: popular.value })
   }
   if (on('featured') && featured.value.length) {
-    list.push({ key: 'featured', label: 'Featured', items: featured.value })
+    list.push({ key: 'featured', label: t('webui.landing.tab_featured'), items: featured.value })
   }
   return list
 })
@@ -52,7 +56,7 @@ function ratio(aspect: number | null): number {
 }
 
 function likes(count: number): string {
-  return count === 1 ? '1 like' : `${formatCount(count)} likes`
+  return t('webui.landing.likes', { count: formatCount(count) }, count)
 }
 
 async function onTabKey(event: KeyboardEvent) {
@@ -98,8 +102,14 @@ async function onTabKey(event: KeyboardEvent) {
         <LandingActions :can-register="canRegister" class="mt-2" />
       </section>
 
-      <section v-if="active" aria-label="Posts" class="flex min-w-0 flex-col gap-6">
-        <div v-if="tabs.length > 1" role="tablist" aria-label="Posts" class="flex gap-2" @keydown="onTabKey">
+      <section v-if="active" :aria-label="t('web.landing.posts')" class="flex min-w-0 flex-col gap-6">
+        <div
+          v-if="tabs.length > 1"
+          role="tablist"
+          :aria-label="t('web.landing.posts')"
+          class="flex gap-2"
+          @keydown="onTabKey"
+        >
           <button
             v-for="tab in tabs"
             :id="`landing-tab-${tab.key}`"
@@ -165,13 +175,15 @@ async function onTabKey(event: KeyboardEvent) {
           </article>
 
           <div class="flex flex-col items-start gap-4 rounded-[24px] bg-tile p-6">
-            <p class="font-display text-[22px] leading-tight font-bold tracking-[-0.03em]">See more on {{ domain }}</p>
+            <p class="font-display text-[22px] leading-tight font-bold tracking-[-0.03em]">
+              {{ t('webui.landing.see_more', { domain }) }}
+            </p>
             <LandingActions :can-register="canRegister" />
           </div>
         </div>
       </section>
 
-      <aside v-if="showAside" aria-label="About this server" class="flex flex-col gap-4">
+      <aside v-if="showAside" :aria-label="t('webui.landing.about_server')" class="flex flex-col gap-4">
         <section
           v-if="showServer"
           aria-labelledby="landing-headline"
@@ -194,14 +206,8 @@ async function onTabKey(event: KeyboardEvent) {
               {{ text('tagline') }}
             </p>
             <p v-if="stats" class="flex flex-wrap gap-x-6 gap-y-1 text-[15px] tabular-nums">
-              <span>
-                <strong class="font-semibold">{{ formatCount(stats.user_count) }}</strong>
-                members
-              </span>
-              <span>
-                <strong class="font-semibold">{{ formatCount(stats.status_count) }}</strong>
-                posts
-              </span>
+              <LandingCount keypath="webui.landing.members" :count="stats.user_count" />
+              <LandingCount keypath="webui.landing.posts" :count="stats.status_count" />
             </p>
             <LandingActions :can-register="canRegister" stack class="mt-1" />
           </div>

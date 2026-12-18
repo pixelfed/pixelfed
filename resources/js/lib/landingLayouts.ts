@@ -13,6 +13,7 @@ export interface LandingCopyDef {
   max: number
   fallback: (domain: string, description: string) => string
   long?: boolean
+  i18n?: string
 }
 
 export interface LandingLayoutDef {
@@ -93,11 +94,24 @@ export const LANDING_LAYOUTS: LandingLayoutDef[] = [
         max: 300,
         fallback: (_domain, description) => description || TAGLINE,
         long: true,
+        i18n: 'tagline',
       },
-      { key: 'popular_title', label: 'Caption', max: 80, fallback: (domain) => `Popular on ${domain} this week` },
-      { key: 'creators_title', label: 'Heading', max: 60, fallback: () => 'Featured Creators' },
-      { key: 'about_title', label: 'Heading', max: 60, fallback: (domain) => `About ${domain}.` },
-      { key: 'guidelines_title', label: 'Heading', max: 60, fallback: () => 'Community Guidelines' },
+      {
+        key: 'popular_title',
+        label: 'Caption',
+        max: 80,
+        fallback: (domain) => `Popular on ${domain} this week`,
+        i18n: 'popular_on_domain',
+      },
+      { key: 'creators_title', label: 'Heading', max: 60, fallback: () => 'Featured Creators', i18n: 'creators' },
+      { key: 'about_title', label: 'Heading', max: 60, fallback: (domain) => `About ${domain}.`, i18n: 'about' },
+      {
+        key: 'guidelines_title',
+        label: 'Heading',
+        max: 60,
+        fallback: () => 'Community Guidelines',
+        i18n: 'guidelines',
+      },
     ],
   },
   {
@@ -130,10 +144,17 @@ export const LANDING_LAYOUTS: LandingLayoutDef[] = [
         max: 300,
         fallback: (_domain, description) => description || TAGLINE,
         long: true,
+        i18n: 'tagline',
       },
-      { key: 'popular_title', label: 'Heading', max: 60, fallback: () => 'Popular this week' },
-      { key: 'creators_title', label: 'Heading', max: 60, fallback: () => 'Featured Creators' },
-      { key: 'guidelines_title', label: 'Heading', max: 60, fallback: () => 'Community Guidelines' },
+      { key: 'popular_title', label: 'Heading', max: 60, fallback: () => 'Popular this week', i18n: 'popular' },
+      { key: 'creators_title', label: 'Heading', max: 60, fallback: () => 'Featured Creators', i18n: 'creators' },
+      {
+        key: 'guidelines_title',
+        label: 'Heading',
+        max: 60,
+        fallback: () => 'Community Guidelines',
+        i18n: 'guidelines',
+      },
     ],
   },
   {
@@ -160,9 +181,16 @@ export const LANDING_LAYOUTS: LandingLayoutDef[] = [
         max: 300,
         fallback: (_domain, description) => description || TAGLINE,
         long: true,
+        i18n: 'tagline',
       },
-      { key: 'creators_title', label: 'Heading', max: 60, fallback: () => 'Featured Creators' },
-      { key: 'guidelines_title', label: 'Heading', max: 60, fallback: () => 'Community Guidelines' },
+      { key: 'creators_title', label: 'Heading', max: 60, fallback: () => 'Featured Creators', i18n: 'creators' },
+      {
+        key: 'guidelines_title',
+        label: 'Heading',
+        max: 60,
+        fallback: () => 'Community Guidelines',
+        i18n: 'guidelines',
+      },
     ],
   },
   {
@@ -182,6 +210,7 @@ export const LANDING_LAYOUTS: LandingLayoutDef[] = [
         label: 'Headline',
         max: 120,
         fallback: () => 'Share your photography with a community that values creativity, authenticity, and privacy.',
+        i18n: 'tagline',
       },
       {
         key: 'tagline',
@@ -189,14 +218,33 @@ export const LANDING_LAYOUTS: LandingLayoutDef[] = [
         max: 300,
         fallback: (domain) => `No ads, no third-party tracking. ${domain} is one of many Pixelfed servers.`,
         long: true,
+        i18n: 'spotlight_tagline',
       },
-      { key: 'popular_title', label: 'Heading', max: 60, fallback: () => 'Popular this week' },
+      { key: 'popular_title', label: 'Heading', max: 60, fallback: () => 'Popular this week', i18n: 'popular' },
       ...WHY_CARDS.flatMap((card, index) => [
-        { key: `why_${index + 1}_title`, label: `Card ${index + 1} title`, max: 60, fallback: () => card.title },
-        { key: `why_${index + 1}_text`, label: `Card ${index + 1} text`, max: 200, fallback: () => card.text },
+        {
+          key: `why_${index + 1}_title`,
+          label: `Card ${index + 1} title`,
+          max: 60,
+          fallback: () => card.title,
+          i18n: `why_${index + 1}_title`,
+        },
+        {
+          key: `why_${index + 1}_text`,
+          label: `Card ${index + 1} text`,
+          max: 200,
+          fallback: () => card.text,
+          i18n: `why_${index + 1}_text`,
+        },
       ]),
-      { key: 'creators_title', label: 'Heading', max: 60, fallback: () => 'More Featured Creators' },
-      { key: 'join_title', label: 'Heading', max: 80, fallback: (domain) => `Join ${domain}.` },
+      {
+        key: 'creators_title',
+        label: 'Heading',
+        max: 60,
+        fallback: () => 'More Featured Creators',
+        i18n: 'more_creators',
+      },
+      { key: 'join_title', label: 'Heading', max: 80, fallback: (domain) => `Join ${domain}.`, i18n: 'join' },
     ],
   },
 ]
@@ -211,18 +259,29 @@ export function copyDef(layout: string, key: string): LandingCopyDef | undefined
   return layoutDef(layout).copy.find((item) => item.key === key)
 }
 
+export type CopyTranslator = (key: string, values: { domain: string }) => string
+
 export function copyText(
   layout: string,
   copy: Record<string, string> | undefined,
   key: string,
   domain: string,
   description = '',
+  translate?: CopyTranslator,
 ): string {
   const custom = copy?.[key]?.trim()
   if (custom) {
     return custom
   }
-  return copyDef(layout, key)?.fallback(domain, description) ?? ''
+  const def = copyDef(layout, key)
+  if (!def) {
+    return ''
+  }
+  const fallback = def.fallback(domain, description)
+  if (!def.i18n || !translate || fallback !== def.fallback(domain, '')) {
+    return fallback
+  }
+  return translate(def.i18n, { domain })
 }
 
 export interface LandingDraft {
