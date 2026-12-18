@@ -13,10 +13,15 @@ use App\Services\ActorTypeService;
 use App\Services\GroupService;
 use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Util\ActivityPub\Helpers;
+use Illuminate\Support\Facades\Cache;
 
 class GroupSearchService
 {
     const MAX_HOPS = 8;
+
+    const CHANNEL_RECHECK_KEY = 'pf:groups:channel-recheck:';
+
+    const CHANNEL_RECHECK_TTL = 86400;
 
     const HANDLE = '/^!([a-z0-9_.-]{1,64})@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,63})$/i';
 
@@ -280,7 +285,7 @@ class GroupSearchService
             return $group;
         }
 
-        if (RemoteVideoChannelService::isChannel($profile->id)) {
+        if (RemoteVideoChannelService::isChannel($profile->id) && ! Cache::add(self::CHANNEL_RECHECK_KEY.$profile->id, 1, self::CHANNEL_RECHECK_TTL)) {
             return null;
         }
 
