@@ -21,7 +21,7 @@ export function createPluralRule(code: string): PluralizationRule {
   }
 }
 
-export function createPluralRules(codes: readonly string[]): PluralizationRules {
+function createPluralRules(codes: readonly string[]): PluralizationRules {
   const result: PluralizationRules = {}
   for (const code of codes) {
     try {
