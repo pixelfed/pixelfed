@@ -45,7 +45,7 @@ function cardRemote(string $name = 'mono'): Profile
     ]);
 }
 
-it('returns the account, relationship and stats for a hover card', function () {
+it('returns the account and stats for a hover card without the relationship', function () {
     $author = cardUser();
     $viewer = cardUser();
 
@@ -54,11 +54,24 @@ it('returns the account, relationship and stats for a hover card', function () {
     $this->getJson('/api/v1.2/profiles/'.$author->username.'/card')
         ->assertOk()
         ->assertJsonPath('account.id', (string) $author->profile_id)
-        ->assertJsonPath('relationship.following', false)
         ->assertJsonPath('stats.followers.hidden', false)
         ->assertJsonPath('mutuals.count', 0)
-        ->assertJsonPath('software', null)
+        ->assertJsonMissingPath('relationship')
+        ->assertJsonMissingPath('software')
         ->assertJsonMissingPath('posts');
+});
+
+it('leaves mutuals off the card for a private account', function () {
+    $author = cardUser();
+    Profile::whereKey($author->profile_id)->update(['is_private' => true]);
+    AccountService::del($author->profile_id);
+
+    Passport::actingAs(cardUser(), ['read']);
+
+    $this->getJson('/api/v1.2/profiles/'.$author->username.'/card')
+        ->assertOk()
+        ->assertJsonPath('account.locked', true)
+        ->assertJsonPath('mutuals', null);
 });
 
 it('hides followers and mutuals on the card when the author hides their follower count', function () {
@@ -161,5 +174,6 @@ it('says when a remote account was first seen instead of when it joined', functi
     $this->getJson('/api/v1.2/profiles/mono@remote.test/card')
         ->assertOk()
         ->assertJsonPath('account.id', (string) $remote->id)
-        ->assertJsonPath('stats', null);
+        ->assertJsonPath('stats', null)
+        ->assertJsonMissingPath('software');
 });

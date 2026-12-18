@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import AccountHover from '@/components/AccountHover.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import CommentEditor from '@/components/CommentEditor.vue'
@@ -159,7 +160,14 @@ function jumpToParent(event: MouseEvent) {
           <CommentEditor :comment="comment" @done="editing = false" />
         </template>
         <p v-else-if="hidden">
-          <RouterLink :to="profile" class="font-semibold">{{ comment.account.acct }}</RouterLink>
+          <AccountHover
+            :to="profile"
+            :acct="comment.account.acct"
+            :account="comment.account"
+            :text="comment.account.acct"
+            :long-press="false"
+            link-class="font-semibold"
+          />
         </p>
         <ContentWarning v-if="!editing" v-model:shown="shown" :status="comment">
           <RichText
@@ -173,7 +181,14 @@ function jumpToParent(event: MouseEvent) {
             class="leading-[1.45]"
           >
             <template #prefix>
-              <RouterLink :to="profile" class="font-semibold">{{ comment.account.acct }}</RouterLink>
+              <AccountHover
+                :to="profile"
+                :acct="comment.account.acct"
+                :account="comment.account"
+                :text="comment.account.acct"
+                :long-press="false"
+                link-class="font-semibold"
+              />
             </template>
           </RichText>
           <TranslateLine :t="tr" size="sm" class="mt-0.5" />

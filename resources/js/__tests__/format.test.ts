@@ -5,6 +5,7 @@ import {
   formatBytes,
   formatLongDate,
   formatMonthYear,
+  formatShortCount,
   pluralize,
   timeAgo,
 } from '@/utils/format'
@@ -88,5 +89,21 @@ describe('account dates', () => {
   it('formats a long date for account details', () => {
     expect(formatLongDate('2019-03-14T12:00:00Z')).toBe('March 14, 2019')
     expect(formatLongDate(undefined)).toBe('')
+  })
+})
+
+describe('formatShortCount', () => {
+  it('keeps small counts whole', () => {
+    expect(formatShortCount(0)).toBe('0')
+    expect(formatShortCount(312)).toBe('312')
+    expect(formatShortCount(null)).toBe('0')
+  })
+
+  it('compacts large counts without rounding up', () => {
+    expect(formatShortCount(1204)).toBe('1.2K')
+    expect(formatShortCount(12450)).toBe('12.4K')
+    expect(formatShortCount(1999)).toBe('1.9K')
+    expect(formatShortCount(999_999)).toBe('999.9K')
+    expect(formatShortCount(1_250_000)).toBe('1.2M')
   })
 })

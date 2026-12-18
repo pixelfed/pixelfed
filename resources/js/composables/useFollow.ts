@@ -30,6 +30,14 @@ export function seedFollowState(id: string, relationship: Relationship | null | 
   }
 }
 
+export function rememberRelationships(queryClient: QueryClient, relationships: Relationship[]) {
+  relationships.forEach((relationship) => {
+    const id = String(relationship.id)
+    seedFollowState(id, relationship)
+    queryClient.setQueryData(keys.relationship(id), relationship)
+  })
+}
+
 export function setFollowState(id: string, relationship: Pick<Relationship, 'following' | 'requested'>) {
   states.set(id, stateFrom(relationship as Relationship))
 }
@@ -179,6 +187,8 @@ export function useRelationship(id: MaybeRefOrGetter<string | undefined>, enable
     queryKey: computed(() => keys.relationship(toValue(id) ?? '')),
     queryFn: () => fetchRelationship(toValue(id) ?? ''),
     enabled: computed(() => !!toValue(id) && toValue(enabled)),
+    staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
   })
 
   watch(

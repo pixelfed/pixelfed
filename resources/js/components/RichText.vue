@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, h, ref, type FunctionalComponent, type VNodeChild } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
-import AccountMention from '@/components/AccountMention.vue'
+import AccountHover from '@/components/AccountHover.vue'
 import GroupMention from '@/components/groups/GroupMention.vue'
 import { useReadMore } from '@/composables/useReadMore'
 import { useRichText } from '@/composables/useRichText'
@@ -143,7 +143,7 @@ function render(list: RichNode[], linkClass: string, hover: boolean): VNodeChild
       })
     }
     if (hover && node.kind === 'mention' && node.acct && node.to) {
-      return h(AccountMention, { key: index, text: node.text, to: node.to, acct: node.acct, linkClass })
+      return h(AccountHover, { key: index, text: node.text, to: node.to, acct: node.acct, linkClass })
     }
     if (node.to) {
       return h(RouterLink, { key: index, to: node.to, class: linkClass }, () => node.text)

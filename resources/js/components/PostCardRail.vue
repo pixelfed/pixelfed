@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AccountHover from '@/components/AccountHover.vue'
 import ActionBar from '@/components/ActionBar.vue'
 import CameraInline from '@/components/camera/CameraInline.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
@@ -72,7 +73,14 @@ const tr = useStatusTranslation(() => post.value)
         :to="profile"
       />
       <div class="flex min-w-0 flex-1 flex-col justify-center">
-        <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ post.account.acct }}</RouterLink>
+        <AccountHover
+          :to="profile"
+          :acct="post.account.acct"
+          :account="post.account"
+          :text="post.account.acct"
+          :long-press="false"
+          link-class="truncate leading-[18px] font-semibold"
+        />
         <span v-if="video && !compact" class="truncate text-caption text-mute" data-remote-video-source>
           <template v-if="channel">
             on
@@ -146,7 +154,14 @@ const tr = useStatusTranslation(() => post.value)
       class="mt-1"
     >
       <template v-if="!video" #prefix>
-        <RouterLink :to="profile" class="font-semibold">{{ post.account.acct }}</RouterLink>
+        <AccountHover
+          :to="profile"
+          :acct="post.account.acct"
+          :account="post.account"
+          :text="post.account.acct"
+          :long-press="false"
+          link-class="font-semibold"
+        />
       </template>
     </RichText>
     <TranslateLine v-if="!textOnly && (post.content || post.content_text)" :t="tr" class="mt-1" />

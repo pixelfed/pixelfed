@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AccountHover from '@/components/AccountHover.vue'
 import ActionBar from '@/components/ActionBar.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -122,7 +123,14 @@ defineExpose({ focusComposer })
           :to="profile"
         />
         <div class="flex min-w-0 flex-1 flex-col">
-          <RouterLink :to="profile" class="truncate leading-[18px] font-semibold">{{ status.account.acct }}</RouterLink>
+          <AccountHover
+            :to="profile"
+            :acct="status.account.acct"
+            :account="status.account"
+            :text="status.account.acct"
+            :long-press="false"
+            link-class="truncate leading-[18px] font-semibold"
+          />
           <span v-if="video" class="truncate text-caption text-mute" data-remote-video-source>
             <template v-if="channel">
               on
@@ -200,7 +208,14 @@ defineExpose({ focusComposer })
               class="leading-[1.45]"
             >
               <template #prefix>
-                <RouterLink :to="profile" class="font-semibold">{{ status.account.acct }}</RouterLink>
+                <AccountHover
+                  :to="profile"
+                  :acct="status.account.acct"
+                  :account="status.account"
+                  :text="status.account.acct"
+                  :long-press="false"
+                  link-class="font-semibold"
+                />
               </template>
             </RichText>
             <TranslateLine :t="tr" size="sm" />

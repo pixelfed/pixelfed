@@ -1,13 +1,14 @@
-import { useInfiniteQuery } from '@tanstack/vue-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { fetchFollowList, fetchRelationships, type FollowListKind } from '@/api/follows'
 import { keys } from '@/api/keys'
-import { seedFollowState } from '@/composables/useFollow'
+import { rememberRelationships } from '@/composables/useFollow'
 import { useSession } from '@/composables/useSession'
 import { keepPe } from '@/lib/pagination'
 
 export function useFollowList(accountId: MaybeRefOrGetter<string>, kind: MaybeRefOrGetter<FollowListKind>) {
   const { user } = useSession()
+  const queryClient = useQueryClient()
 
   return useInfiniteQuery({
     queryKey: computed(() => [...keys.account(toValue(accountId)), 'follow-list', toValue(kind)] as const),
@@ -17,7 +18,7 @@ export function useFollowList(accountId: MaybeRefOrGetter<string>, kind: MaybeRe
       if (user.value) {
         const ids = page.data.map((account) => account.id).filter((id) => id !== user.value?.id)
         const relationships = await fetchRelationships(ids).catch(() => [])
-        relationships.forEach((relationship) => seedFollowState(relationship.id, relationship))
+        rememberRelationships(queryClient, relationships)
       }
 
       return page
