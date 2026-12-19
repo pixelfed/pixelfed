@@ -53,6 +53,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\StarterKitsController as AdminStarterK
 use App\Http\Controllers\Api\V1Dot2\Admin\StoriesController as AdminStoriesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\TranslationModelsController as AdminTranslationModelsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\UsersController as AdminUsersV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\AnnouncementsController;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
 use App\Http\Controllers\Api\V1Dot2\ComposeHashtagsController;
 use App\Http\Controllers\Api\V1Dot2\CountsController;
@@ -562,6 +563,9 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::post('starter-kits/{id}/unfollow', [StarterKitsV1Dot2Controller::class, 'unfollow'])->middleware($middleware)->whereNumber('id');
         Route::post('starter-kits/{id}/followed', [StarterKitsV1Dot2Controller::class, 'followed'])->middleware($middleware)->whereNumber('id');
         Route::post('starter-kits/{id}/report', [StarterKitsV1Dot2Controller::class, 'report'])->middleware($middleware)->whereNumber('id');
+
+        Route::get('announcements/next', [AnnouncementsController::class, 'next'])->middleware($middleware);
+        Route::post('announcements/{id}/respond', [AnnouncementsController::class, 'respond'])->middleware($middleware)->whereNumber('id');
 
         Route::prefix('discover')->group(function () use ($middleware) {
             Route::get('/', [DiscoverV1Dot2Controller::class, 'index']);

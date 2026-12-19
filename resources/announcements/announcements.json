@@ -1,0 +1,19 @@
+{
+  "announcements": [
+    {
+      "key": "discover-in-search",
+      "title": "Trending now lives in Search",
+      "body": "Some of you told us you'd rather find what's popular in **Search**, so Discover is leaving the navigation.\n\n Want to keep it? You can change this any time in Settings.",
+      "image": "2026-12-discover-in-search.webp",
+      "image_dark": "2026-12-discover-in-search-dark.webp",
+      "image_alt": "The Search page with a grid of trending posts",
+      "accounts_created_before": "2026-12-20T00:00:00Z",
+      "starts_at": null,
+      "ends_at": null,
+      "buttons": [
+          { "label": "Remove Discover", "action": "dismiss" },
+          { "label": "Keep Discover", "action": "discover.show" }
+      ]
+    }
+  ]
+}

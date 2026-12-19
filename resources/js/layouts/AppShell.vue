@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef, watch } from 'vue'
 import { loadRouteLocation, RouterView, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
+import AnnouncementModal from '@/components/AnnouncementModal.vue'
 import AppearanceModal from '@/components/AppearanceModal.vue'
 import AppToast from '@/components/AppToast.vue'
 import ComposeModal from '@/components/ComposeModal.vue'
@@ -157,5 +158,6 @@ const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.val
   <InstallAppModal v-if="install.guideOpen.value" />
   <TranslateDownloadDialog v-if="downloadPrompt.open" />
   <FileDropLayer v-if="user" />
+  <AnnouncementModal v-if="user" />
   <AppToast />
 </template>

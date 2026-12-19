@@ -55,6 +55,7 @@ use App\Services\CustomEmojiService;
 use App\Services\DirectMessageLikeService;
 use App\Services\DirectMessagePayloadService;
 use App\Services\DirectMessageService;
+use App\Services\DiscoverFeedService;
 use App\Services\DiscoverService;
 use App\Services\Federation\FederationPolicy;
 use App\Services\Federation\ProfileBackfillService;
@@ -272,6 +273,7 @@ class ApiV1Controller extends Controller
         if ($request->has(self::PF_API_ENTITY_KEY)) {
             $res['settings'] = AccountService::getAccountSettings($user->profile_id);
             $res['is_staff'] = StaffService::isStaff($user);
+            $res['discover_in_nav'] = DiscoverFeedService::inNavigation((int) $user->profile_id);
         }
 
         return $this->json($res);

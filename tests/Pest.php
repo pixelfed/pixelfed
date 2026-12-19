@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+use Laravel\Passport\Passport;
 use Tests\TestCase;
 
 /*
@@ -15,3 +17,12 @@ use Tests\TestCase;
 */
 
 pest()->extend(TestCase::class)->in('Feature');
+
+function actingAsAdminApi(?User $user = null): User
+{
+    $user ??= User::factory()->admin()->create();
+    $user->refresh();
+    Passport::actingAs($user, ['admin:read', 'admin:write']);
+
+    return $user;
+}

@@ -26,6 +26,7 @@ export interface Account {
   location?: string | null
   is_admin?: boolean
   is_staff?: boolean
+  discover_in_nav?: boolean
   created_at?: string
   moved?: MovedAccount | null
   [key: string]: any
@@ -752,8 +753,33 @@ export interface DiscoverCategory {
 export interface DiscoverSettings {
   personalized: boolean
   show_own_posts: boolean
+  in_navigation: boolean
   intro_seen: boolean
   available: boolean
+}
+
+export type SiteAnnouncementAction = 'dismiss' | 'discover.show' | 'discover.hide' | 'link'
+
+export interface SiteAnnouncementButton {
+  label: string
+  action: SiteAnnouncementAction
+  url: string | null
+  style: 'primary' | 'plain'
+}
+
+export interface SiteAnnouncement {
+  id: string
+  key: string
+  title: string
+  body: string
+  image: { url: string; dark_url: string | null; alt: string } | null
+  buttons: SiteAnnouncementButton[]
+}
+
+export interface SiteAnnouncementResult {
+  action: SiteAnnouncementAction
+  url: string | null
+  discover_in_nav: boolean
 }
 
 export interface DiscoverHome {

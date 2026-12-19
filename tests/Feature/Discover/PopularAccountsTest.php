@@ -168,7 +168,7 @@ it('pages through local and then Pixelfed accounts with the v2 cursor', function
         ->all();
 
     $seen = [];
-    $url = '/api/v2/discover/accounts/popular?limit=1';
+    $url = '/api/v1.2/discover/accounts/popular?limit=1';
 
     for ($page = 0; $url !== null && $page < 20; $page++) {
         $res = $this->getJson($url)->assertOk();

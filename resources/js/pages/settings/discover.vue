@@ -10,6 +10,7 @@ import SettingsSection from '@/components/Settings/SettingsSection.vue'
 import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { clearDiscoverDismissals } from '@/composables/useDiscover'
+import { setDiscoverInNav } from '@/composables/useNavItems'
 import { useSettingsResource } from '@/composables/useSettings'
 import { useToast } from '@/composables/useToast'
 import { appConfig } from '@/lib/config'
@@ -29,7 +30,10 @@ const discover = useSettingsResource({
   section: 'discover',
   fetch: fetchDiscoverSettings,
   update: updateDiscoverSettings,
-  onSaved: refreshDiscover,
+  onSaved: (saved) => {
+    setDiscoverInNav(queryClient, saved.in_navigation)
+    refreshDiscover()
+  },
 })
 
 const reset = useMutation({
@@ -58,6 +62,15 @@ function ask() {
     <SettingsLoadError v-else-if="discover.query.isError.value" @retry="discover.query.refetch()" />
 
     <template v-else-if="settings">
+      <SettingsSection title="Navigation">
+        <SwitchRow
+          :model-value="settings.in_navigation ?? false"
+          label="Show Discover in the navigation"
+          hint="Puts Discover next to Search. Trending posts are always in Search."
+          data-discover-nav
+          @update:model-value="(value) => discover.save({ in_navigation: value })"
+        />
+      </SettingsSection>
       <SettingsSection :footer="`What Discover learns is only used for Discover and stays on ${server}.`">
         <SwitchRow
           :model-value="settings.personalized && settings.available"

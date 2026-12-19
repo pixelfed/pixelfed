@@ -10,7 +10,7 @@ import NavTip from '@/components/NavTip.vue'
 import StoryRing from '@/components/StoryRing.vue'
 import { useComposeModal } from '@/composables/useCompose'
 import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
-import { useNavItems } from '@/composables/useNavItems'
+import { useDiscoverInNav, useNavItems } from '@/composables/useNavItems'
 import { useSession } from '@/composables/useSession'
 import { useOwnStory } from '@/composables/useStoryRing'
 import { loginUrl } from '@/lib/auth'
@@ -26,10 +26,13 @@ const composer = useComposeModal()
 const menuOpen = ref(false)
 const { othersUnread } = useLinkedAccounts()
 const { items } = useNavItems()
+const discover = useDiscoverInNav()
 
 const lead = computed(() =>
   items.value.filter(
-    (entry) => ['home', 'discover', 'groups'].includes(entry.key) || (props.upright && entry.key === 'search'),
+    (entry) =>
+      ['home', 'discover', 'groups'].includes(entry.key) ||
+      ((props.upright || !discover.value) && entry.key === 'search'),
   ),
 )
 const trail = computed(() => items.value.filter((entry) => entry.key === 'messages' || entry.key === 'notifications'))

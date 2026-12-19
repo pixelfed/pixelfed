@@ -1,11 +1,27 @@
+import type { QueryClient } from '@tanstack/vue-query'
 import { computed, readonly, ref } from 'vue'
+import { keys } from '@/api/keys'
+import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useUnreadCounts } from '@/composables/useUnreadCounts'
 import { NAV_LABELS, NAV_ROUTES, type NavItem, type NavKey } from '@/lib/navigation'
+import type { Account } from '@/types/pixelfed'
+
+export function useDiscoverInNav() {
+  const { user } = useSession()
+  return computed(() => user.value?.discover_in_nav === true)
+}
+
+export function setDiscoverInNav(queryClient: QueryClient, value: boolean) {
+  queryClient.setQueryData<Account | null>(keys.session(), (current) =>
+    current ? { ...current, discover_in_nav: value } : current,
+  )
+}
 
 export function useNavItems() {
   const { config } = useSiteConfig()
   const counts = useUnreadCounts()
+  const discover = useDiscoverInNav()
 
   const items = computed<NavItem[]>(() => {
     const unread = counts.data.value
@@ -17,7 +33,7 @@ export function useNavItems() {
     const keys: NavKey[] = [
       'home',
       'search',
-      'discover',
+      ...(discover.value ? (['discover'] as NavKey[]) : []),
       ...(config.value?.features?.groups ? (['groups'] as NavKey[]) : []),
       'messages',
       'notifications',
