@@ -3,14 +3,14 @@
 @php
     $current = app()->getLocale();
     $manifest = collect(\App\Util\Localization\Localization::locales())->keyBy('code');
-    $collator = new \Collator('root');
+    $collator = new \Collator('en');
     $languages = collect(\App\Util\Localization\Localization::languages())
         ->map(fn ($code) => [
             'code' => $code,
             'name' => $manifest[$code]['name'] ?? locale_get_display_name($code, 'en'),
             'nativeName' => $manifest[$code]['nativeName'] ?? locale_get_display_name($code, $code),
         ])
-        ->sort(fn ($a, $b) => $collator->compare($a['nativeName'], $b['nativeName']))
+        ->sort(fn ($a, $b) => $collator->compare($a['name'], $b['name']))
         ->values();
 @endphp
 
@@ -35,8 +35,10 @@
                     'hover:bg-tile' => ! $active,
                 ])
             >
-                <span @class(['text-[15px]', 'font-semibold' => $active])>{{ $language['nativeName'] }}</span>
-                <span class="text-small text-mute" lang="en">{{ $language['name'] }}</span>
+                <span @class(['text-[15px]', 'font-semibold' => $active]) lang="en">{{ $language['name'] }}</span>
+                @if ($language['nativeName'] !== $language['name'])
+                    <span class="text-small text-mute">{{ $language['nativeName'] }}</span>
+                @endif
             </a>
         </li>
     @endforeach
