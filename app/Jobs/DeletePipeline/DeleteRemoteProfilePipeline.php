@@ -174,7 +174,8 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
         // Delete profile
         ActorKeyService::forgetRemote($pid);
 
-        Profile::findOrFail($profile->id)->delete();
+        // Another Delete for the same actor may have removed the row already.
+        Profile::find($profile->id)?->delete();
 
         return 1;
     }
