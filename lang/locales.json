@@ -85,6 +85,11 @@
         "nativeName": "Nederlands (Nederland)"
     },
     {
+        "code": "en-GB",
+        "name": "English (United Kingdom)",
+        "nativeName": "English (United Kingdom)"
+    },
+    {
         "code": "en-US",
         "name": "English (United States)",
         "nativeName": "English (United States)"
