@@ -90,9 +90,9 @@
         "nativeName": "English (United States)"
     },
     {
-        "code": "eo-UY",
-        "name": "Esperanto (Uruguay)",
-        "nativeName": "Esperanto (Urugvajo)"
+        "code": "eo",
+        "name": "Esperanto",
+        "nativeName": "Esperanto"
     },
     {
         "code": "fil-PH",
@@ -185,9 +185,9 @@
         "nativeName": "ລາວ (ລາວ)"
     },
     {
-        "code": "la-LA",
-        "name": "Latin (Laos)",
-        "nativeName": "Latin (Laos)"
+        "code": "la",
+        "name": "Latin",
+        "nativeName": "Latin"
     },
     {
         "code": "lv-LV",
@@ -215,14 +215,14 @@
         "nativeName": "Melayu (Malaysia)"
     },
     {
-        "code": "me-ME",
-        "name": "me (Montenegro)",
-        "nativeName": "me (Montenegro)"
-    },
-    {
         "code": "mn-MN",
         "name": "Mongolian (Mongolia)",
         "nativeName": "монгол (Монгол)"
+    },
+    {
+        "code": "cnr",
+        "name": "Montenegrin",
+        "nativeName": "Montenegrin"
     },
     {
         "code": "ne-NP",
@@ -230,9 +230,9 @@
         "nativeName": "नेपाली (नेपाल)"
     },
     {
-        "code": "no-NO",
-        "name": "Norwegian (Norway)",
-        "nativeName": "norsk (Norge)"
+        "code": "nb-NO",
+        "name": "Norwegian Bokmål (Norway)",
+        "nativeName": "norsk bokmål (Norge)"
     },
     {
         "code": "oc-FR",
@@ -295,14 +295,14 @@
         "nativeName": "Gàidhlig (An Rìoghachd Aonaichte)"
     },
     {
-        "code": "sr-CS",
-        "name": "Serbian (Serbia)",
-        "nativeName": "српски (Србија)"
+        "code": "sr-Cyrl",
+        "name": "Serbian (Cyrillic)",
+        "nativeName": "српски (ћирилица)"
     },
     {
-        "code": "sr-SP",
-        "name": "Serbian (SP)",
-        "nativeName": "српски (SP)"
+        "code": "sr-Latn",
+        "name": "Serbian (Latin)",
+        "nativeName": "srpski (latinica)"
     },
     {
         "code": "sk-SK",
@@ -335,9 +335,9 @@
         "nativeName": "ไทย (ไทย)"
     },
     {
-        "code": "bo-BT",
-        "name": "Tibetan (Bhutan)",
-        "nativeName": "བོད་སྐད་ (BT)"
+        "code": "bo",
+        "name": "Tibetan",
+        "nativeName": "བོད་སྐད་"
     },
     {
         "code": "tr-TR",
