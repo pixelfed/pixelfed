@@ -27,15 +27,8 @@ async function decodeNative(file: Blob): Promise<Decoded> {
 }
 
 async function decodeHeic(file: Blob): Promise<Decoded> {
-  const { default: factory } = await import('libheif-js/libheif-wasm/libheif-bundle.mjs')
-  const lib = await factory()
-  const images = new lib.HeifDecoder().decode(new Uint8Array(await file.arrayBuffer()))
-  const image = images[0]
-  if (!image) {
-    throw new Error('empty')
-  }
-  const width = image.get_width()
-  const height = image.get_height()
+  const { decode } = await import('heifer-js')
+  const { width, height, data } = await decode(new Uint8Array(await file.arrayBuffer()))
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -43,12 +36,7 @@ async function decodeHeic(file: Blob): Promise<Decoded> {
   if (!context) {
     throw new Error('canvas')
   }
-  const data = context.createImageData(width, height)
-  await new Promise<void>((resolve, reject) =>
-    image.display(data, (result) => (result ? resolve() : reject(new Error('display')))),
-  )
-  context.putImageData(data, 0, 0)
-  images.forEach((item) => item.free?.())
+  context.putImageData(new ImageData(data, width, height), 0, 0)
   return {
     source: canvas,
     width,
