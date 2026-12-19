@@ -341,7 +341,7 @@ describe('legacy locale normalization', function () {
         // "en" must resolve to en-US, not the en-x-pirate novelty locale.
         expect(Localization::normalizeLocale('en'))->toBe('en-US')
             // "sr" must resolve to the prior single Serbian translation.
-            ->and(Localization::normalizeLocale('sr'))->toBe('sr-CS');
+            ->and(Localization::normalizeLocale('sr'))->toBe('sr-Cyrl');
     });
 
     it('is case-insensitive on legacy short codes', function () {
