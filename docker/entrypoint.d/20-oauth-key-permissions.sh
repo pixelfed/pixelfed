@@ -13,9 +13,9 @@ for key in "$STORAGE_DIR/oauth-private.key" "$STORAGE_DIR/oauth-public.key"; do
         600|660) continue ;;
     esac
 
-    if chmod 600 "$key" 2>/dev/null; then
-        echo "Set $key permissions to 600 (was $mode)."
+    if chmod 660 "$key" 2>/dev/null; then
+        echo "Set $key permissions to 660 (was $mode)."
     else
-        echo "Could not change $key permissions from $mode to 600; the file is owned by $(stat -c '%U' "$key"). Run: chmod 600 $key"
+        echo "Could not change $key permissions from $mode to 660; the file is owned by $(stat -c '%U' "$key"). Run: chmod 660 $key"
     fi
 done
