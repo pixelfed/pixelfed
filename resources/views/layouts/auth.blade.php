@@ -68,7 +68,7 @@
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.75 5.6 3.75 9S14.5 18.4 12 21c-2.5-2.6-3.75-5.6-3.75-9S9.5 5.6 12 3Z"/></svg>
                     <select data-locale class="cursor-pointer appearance-none bg-transparent pr-1 text-small outline-none">
                         @foreach ($locales as $locale)
-                            <option value="{{ $locale['code'] }}" @selected($locale['code'] === $currentLocale)>{{ $locale['nativeName'] ?? $locale['name'] }}</option>
+                            <option value="{{ $locale['code'] }}" @selected($locale['code'] === $currentLocale)>{{ ! empty($locale['nativeName']) && $locale['nativeName'] !== $locale['name'] ? $locale['name'].' · '.$locale['nativeName'] : $locale['name'] }}</option>
                         @endforeach
                     </select>
                 </label>

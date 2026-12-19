@@ -2,7 +2,16 @@
 
 @php
     $current = app()->getLocale();
-    $languages = \App\Util\Localization\Localization::languages();
+    $manifest = collect(\App\Util\Localization\Localization::locales())->keyBy('code');
+    $collator = new \Collator('root');
+    $languages = collect(\App\Util\Localization\Localization::languages())
+        ->map(fn ($code) => [
+            'code' => $code,
+            'name' => $manifest[$code]['name'] ?? locale_get_display_name($code, 'en'),
+            'nativeName' => $manifest[$code]['nativeName'] ?? locale_get_display_name($code, $code),
+        ])
+        ->sort(fn ($a, $b) => $collator->compare($a['nativeName'], $b['nativeName']))
+        ->values();
 @endphp
 
 @section('title', __('site.language'))
@@ -12,7 +21,8 @@
 
 @section('content')
 <ul class="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
-    @foreach ($languages as $lang)
+    @foreach ($languages as $language)
+        @php($lang = $language['code'])
         @php($active = $current === $lang)
         <li>
             <a
@@ -25,8 +35,8 @@
                     'hover:bg-tile' => ! $active,
                 ])
             >
-                <span @class(['text-[15px]', 'font-semibold' => $active])>{{ locale_get_display_name($lang, $lang) }}</span>
-                <span class="text-small text-mute" lang="en">{{ locale_get_display_name($lang, 'en') }}</span>
+                <span @class(['text-[15px]', 'font-semibold' => $active])>{{ $language['nativeName'] }}</span>
+                <span class="text-small text-mute" lang="en">{{ $language['name'] }}</span>
             </a>
         </li>
     @endforeach
