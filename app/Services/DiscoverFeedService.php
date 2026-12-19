@@ -135,20 +135,21 @@ class DiscoverFeedService
     }
 
     /**
-     * @return array{personalized: bool, show_own_posts: bool, intro_seen: bool, available: bool}
+     * @return array{personalized: bool, show_own_posts: bool, in_navigation: bool, intro_seen: bool, available: bool}
      */
     public static function present(DiscoverSetting $setting): array
     {
         return [
             'personalized' => (bool) ($setting->personalized ?? true),
             'show_own_posts' => self::showsOwn($setting),
+            'in_navigation' => (bool) ($setting->in_navigation ?? false),
             'intro_seen' => $setting->intro_seen_at !== null,
             'available' => self::available(),
         ];
     }
 
     /**
-     * @param  array{personalized?: bool, show_own_posts?: bool, intro_seen?: bool}  $changes
+     * @param  array{personalized?: bool, show_own_posts?: bool, in_navigation?: bool, intro_seen?: bool}  $changes
      */
     public static function update(int $profileId, array $changes): DiscoverSetting
     {
@@ -162,6 +163,10 @@ class DiscoverFeedService
             $setting->show_own_posts = (bool) $changes['show_own_posts'];
         }
 
+        if (array_key_exists('in_navigation', $changes)) {
+            $setting->in_navigation = (bool) $changes['in_navigation'];
+        }
+
         if (! empty($changes['intro_seen']) && ! $setting->intro_seen_at) {
             $setting->intro_seen_at = Carbon::now();
         }
@@ -173,6 +178,11 @@ class DiscoverFeedService
         }
 
         return $setting;
+    }
+
+    public static function inNavigation(int $profileId): bool
+    {
+        return (bool) DiscoverSetting::query()->where('profile_id', $profileId)->value('in_navigation');
     }
 
     public static function reset(int $profileId): DiscoverSetting
@@ -247,13 +257,15 @@ class DiscoverFeedService
             ...self::blockedBy($viewerId),
             ...$feedback->where('kind', DiscoverFeedback::KIND_AUTHOR)->pluck('target_id')->all(),
         ]);
-        if (! $withOwn) {
-            $authors[] = $viewerId;
+        $authors = array_unique([...$authors, $viewerId]);
+
+        if ($withOwn) {
+            $authors = array_diff($authors, [$viewerId]);
         }
 
         return [
             'posts' => $feedback->where('kind', DiscoverFeedback::KIND_POST)->pluck('target_id')->map(fn ($id) => (int) $id)->values()->all(),
-            'authors' => array_values(array_unique($authors)),
+            'authors' => array_values($authors),
         ];
     }
 

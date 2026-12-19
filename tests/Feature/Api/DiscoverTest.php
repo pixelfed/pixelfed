@@ -266,7 +266,7 @@ describe('the feed', function () {
         $this->getJson('/api/v1.2/discover')->assertOk()
             ->assertJsonPath('feeds', ['for_you', 'trending'])
             ->assertJsonPath('categories', [['slug' => 'film', 'name' => 'Film']])
-            ->assertJsonPath('settings', ['personalized' => true, 'show_own_posts' => true, 'intro_seen' => false, 'available' => true]);
+            ->assertJsonPath('settings', ['personalized' => true, 'show_own_posts' => true, 'in_navigation' => false, 'intro_seen' => false, 'available' => true]);
     });
 
     it('keeps guests out unless Discover is public', function () {
@@ -291,9 +291,9 @@ describe('settings', function () {
 
         Passport::actingAs($viewer, ['read', 'write']);
 
-        $this->getJson('/api/v1.2/discover/settings')->assertOk()->assertExactJson(['personalized' => true, 'show_own_posts' => true, 'intro_seen' => false, 'available' => true]);
+        $this->getJson('/api/v1.2/discover/settings')->assertOk()->assertExactJson(['personalized' => true, 'show_own_posts' => true, 'in_navigation' => false, 'intro_seen' => false, 'available' => true]);
         $this->patchJson('/api/v1.2/discover/settings', ['intro_seen' => true])->assertOk()->assertJsonPath('intro_seen', true);
-        $this->patchJson('/api/v1.2/discover/settings', ['personalized' => false])->assertOk()->assertExactJson(['personalized' => false, 'show_own_posts' => true, 'intro_seen' => true, 'available' => true]);
+        $this->patchJson('/api/v1.2/discover/settings', ['personalized' => false])->assertOk()->assertExactJson(['personalized' => false, 'show_own_posts' => true, 'in_navigation' => false, 'intro_seen' => true, 'available' => true]);
 
         expect(DiscoverSetting::query()->where('profile_id', $viewer->profile_id)->first()->intro_seen_at)->not->toBeNull()
             ->and($this->getJson('/api/v1.2/discover/posts')->json('meta.state'))->toBe('off');

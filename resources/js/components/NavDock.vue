@@ -5,11 +5,12 @@ import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import CountBadge from '@/components/CountBadge.vue'
 import StoryRing from '@/components/StoryRing.vue'
+import { useDiscoverInNav } from '@/composables/useNavItems'
 import { useSession } from '@/composables/useSession'
 import { useOwnStory } from '@/composables/useStoryRing'
 import { useUnreadCounts } from '@/composables/useUnreadCounts'
 import { loginUrl } from '@/lib/auth'
-import { NAV_LABELS } from '@/lib/navigation'
+import { NAV_LABELS, NAV_ROUTES } from '@/lib/navigation'
 import { badgeLabel } from '@/utils/format'
 
 const route = useRoute()
@@ -17,6 +18,11 @@ const { user } = useSession()
 const counts = useUnreadCounts()
 const ownStory = useOwnStory()
 const unread = computed(() => counts.data.value?.notifications ?? 0)
+const discover = useDiscoverInNav()
+const second = computed(() => {
+  const key = discover.value ? 'discover' : 'search'
+  return { ...NAV_ROUTES[key], label: NAV_LABELS[key] }
+})
 
 const profilePath = computed(() => (user.value ? `/@${user.value.username}` : ''))
 
@@ -33,12 +39,12 @@ const item = 'flex size-nav-item items-center justify-center rounded-full hover:
       <AppIcon :name="isActive('/') ? 'home' : 'home-outline'" :size="26" />
     </RouterLink>
     <RouterLink
-      to="/discover"
-      :aria-label="NAV_LABELS.discover"
-      :aria-current="isActive('/discover') ? 'page' : undefined"
+      :to="second.to"
+      :aria-label="second.label"
+      :aria-current="isActive(second.to) ? 'page' : undefined"
       :class="item"
     >
-      <AppIcon :name="isActive('/discover') ? 'compass' : 'compass-outline'" :size="26" />
+      <AppIcon :name="isActive(second.to) ? second.activeIcon : second.icon" :size="26" />
     </RouterLink>
     <RouterLink
       to="/compose"
