@@ -29,7 +29,7 @@ class AnnouncementsController extends Controller
         ]);
 
         $announcement = Announcement::query()->find($id);
-        abort_unless($announcement, 404);
+        abort_unless($announcement !== null, 404);
 
         $index = (int) $request->input('button');
         abort_unless(isset($announcement->buttons[$index]), 422, 'That button does not exist.');

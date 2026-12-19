@@ -15,7 +15,11 @@ class PollService
         $key = self::CACHE_KEY.$id;
 
         $res = Cache::remember($key, 1800, function () use ($id) {
-            $poll = Poll::whereStatusId($id)->firstOrFail();
+            $poll = Poll::whereStatusId($id)->first();
+
+            if (! $poll) {
+                return null;
+            }
 
             return [
                 'id' => (string) $poll->id,
@@ -37,6 +41,10 @@ class PollService
                 'emojis' => [],
             ];
         });
+
+        if ($res === null) {
+            return null;
+        }
 
         if ($profileId) {
             $res['voted'] = self::voted($id, $profileId);

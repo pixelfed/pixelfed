@@ -269,6 +269,8 @@ RUN chown -R www-data:www-data /var/www/html \
 
 RUN composer install --no-ansi --no-interaction --optimize-autoloader
 
+COPY --chmod=755 docker/entrypoint.d/ /etc/entrypoint.d/
+
 # Smoke check 2
 RUN php -r '\
         require "vendor/autoload.php"; \
