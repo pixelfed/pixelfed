@@ -43,6 +43,11 @@ jobs:
             cat knip.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Report findings as notes
+        if: always() && hashFiles('knip.sarif') != ''
+        run: |
+          jq '(.runs[].results[]?.level) = "note" | (.runs[].tool.driver.rules[]?.defaultConfiguration.level) = "note"' knip.sarif > knip.notes.sarif
+          mv knip.notes.sarif knip.sarif
       - name: Upload annotations
         if: always() && hashFiles('knip.sarif') != ''
         continue-on-error: true
