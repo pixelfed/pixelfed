@@ -56,7 +56,7 @@ class PlaceService
         });
     }
 
-    public static function search(string $query): array
+    public static function search(string $query, ?int $viewerId = null): array
     {
         $query = trim($query);
         $within = null;
@@ -74,6 +74,10 @@ class PlaceService
 
         $like = db_is_pgsql() ? 'ilike' : 'like';
         $places = Place::query()
+            ->where(function ($q) use ($viewerId) {
+                $q->whereIn('status', [Place::APPROVED, Place::MERGED])
+                    ->when($viewerId, fn ($own) => $own->orWhere(fn ($pending) => $pending->where('status', Place::PENDING)->where('created_by', $viewerId)));
+            })
             ->where(function ($q) use ($key, $name, $like) {
                 $q->where('search_name', 'like', $key.'%')
                     ->orWhere(fn ($legacy) => $legacy->whereNull('search_name')->where('name', $like, $name.'%'));
@@ -94,6 +98,7 @@ class PlaceService
             ->get();
 
         $popular = self::popular();
+        $places = self::followMerged($places);
 
         return $places
             ->sortBy([
@@ -116,6 +121,56 @@ class PlaceService
             'country' => $place->country,
             'country_code' => $place->country_code,
             'url' => $place->url(),
+            'community' => $place->isCommunity(),
+            'pending' => $place->status === Place::PENDING,
         ];
+    }
+
+    public static function usableId(mixed $id, ?int $keep = null): ?int
+    {
+        if (! is_numeric($id) || (int) $id < 1) {
+            return null;
+        }
+
+        $id = (int) $id;
+
+        if ($keep !== null && $id === $keep) {
+            return $id;
+        }
+
+        for ($hops = 0; $hops < 4; $hops++) {
+            $place = Place::query()->select(['id', 'status', 'merged_into'])->find($id);
+
+            if (! $place) {
+                return null;
+            }
+
+            if ($place->status === Place::MERGED && $place->merged_into) {
+                $id = (int) $place->merged_into;
+
+                continue;
+            }
+
+            return in_array($place->status, [Place::APPROVED, Place::PENDING, null], true) ? $id : null;
+        }
+
+        return null;
+    }
+
+    protected static function followMerged($places)
+    {
+        $targets = $places->where('status', Place::MERGED)->pluck('merged_into')->filter()->unique()->values();
+
+        if ($targets->isEmpty()) {
+            return $places;
+        }
+
+        $found = Place::query()->whereIn('id', $targets)->where('status', Place::APPROVED)->get()->keyBy('id');
+
+        return $places
+            ->map(fn (Place $place) => $place->status === Place::MERGED ? $found->get($place->merged_into) : $place)
+            ->filter()
+            ->unique('id')
+            ->values();
     }
 }

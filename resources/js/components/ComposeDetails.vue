@@ -8,6 +8,7 @@ import CameraFields from '@/components/camera/CameraFields.vue'
 import ComposeRecentTags from '@/components/ComposeRecentTags.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import FormField from '@/components/FormField.vue'
+import PlaceResults from '@/components/PlaceResults.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import SwitchTrack from '@/components/SwitchTrack.vue'
@@ -16,7 +17,6 @@ import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCameraView } from '@/composables/useCameraView'
 import { useSelfCollections } from '@/composables/useCollections'
 import { useCompose } from '@/composables/useCompose'
-import { usePlaces } from '@/composables/usePlaces'
 import { useDetectedLanguage, usePostingLanguage } from '@/composables/usePostLanguage'
 import { useSession } from '@/composables/useSession'
 import { appConfig } from '@/lib/config'
@@ -24,7 +24,7 @@ import { prepareLanguageDetection } from '@/lib/detectLanguage'
 import { languageName, languageOptions } from '@/lib/languages'
 import type { Quote } from '@/types/pixelfed'
 import { inputClass, textareaClass } from '@/utils/form'
-import { placeArea } from '@/utils/places'
+import { placeLabel as formatPlace } from '@/utils/places'
 import { SPOILER_LIMIT } from '@/utils/statuses'
 
 withDefaults(
@@ -57,7 +57,6 @@ const placeOpen = ref(false)
 const placeQuery = ref('')
 const collectionsOpen = ref(false)
 
-const places = usePlaces(placeQuery)
 const collections = useSelfCollections()
 
 const posting = usePostingLanguage()
@@ -87,9 +86,7 @@ const localHint = computed(() =>
     : "People on other servers can't see it, reply to it or share it.",
 )
 
-const placeLabel = computed(() =>
-  draft.place ? [draft.place.name, placeArea(draft.place)].filter(Boolean).join(', ') : 'Add location',
-)
+const placeLabel = computed(() => (draft.place ? formatPlace(draft.place) : 'Add location'))
 const ownCollections = computed(() => collections.data.value ?? [])
 const collectionLabel = computed(() => {
   const count = draft.collectionIds.length
@@ -280,21 +277,7 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         >
           Remove location
         </button>
-        <p v-if="placeQuery.trim().length >= 2 && places.data.value?.length === 0" class="py-2 text-small text-mute">
-          No places found.
-        </p>
-        <ul v-else-if="placeQuery.trim().length >= 2" class="flex max-h-44 flex-col overflow-y-auto">
-          <li v-for="place in (places.data.value ?? []).slice(0, 20)" :key="place.id">
-            <button
-              type="button"
-              class="flex min-h-touch w-full flex-col justify-center rounded-xl px-3 py-1.5 text-left hover:bg-tile"
-              @click="choosePlace(place)"
-            >
-              <span class="truncate font-semibold">{{ place.name }}</span>
-              <span v-if="placeArea(place)" class="truncate text-caption text-mute">{{ placeArea(place) }}</span>
-            </button>
-          </li>
-        </ul>
+        <PlaceResults :query="placeQuery" @choose="choosePlace" />
       </div>
 
       <label :class="row">

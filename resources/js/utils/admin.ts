@@ -117,6 +117,14 @@ export const ADMIN_NAV: AdminNavSection[] = [
         area: 'hashtags',
         route: 'adminHashtags',
       },
+      {
+        key: 'places',
+        label: 'Places',
+        icon: 'location-outline',
+        area: 'places',
+        route: 'adminPlaces',
+        count: 'places',
+      },
       { key: 'discover', label: 'Discover', icon: 'sparkles-outline', area: 'discover', route: 'adminDiscover' },
       {
         key: 'emoji',
@@ -210,6 +218,7 @@ export const STAFF_AREA_GROUPS: { label: string; areas: AreaOption[] }[] = [
       { key: 'groups', label: 'Groups', hint: 'Hide or suspend groups, group settings' },
       { key: 'kits', label: 'Starter kits', hint: 'Hide, mark or remove kits, kit settings' },
       { key: 'hashtags', label: 'Hashtags', hint: 'Trending, search and warnings' },
+      { key: 'places', label: 'Places', hint: 'Review, merge and hide places' },
       { key: 'discover', label: 'Discover', hint: 'Categories, settings and removals' },
       { key: 'emoji', label: 'Custom emoji', hint: 'Upload, edit and import' },
     ],
@@ -243,6 +252,7 @@ export const COUNT_LABELS: Record<AdminCountKey, string> = {
   email: 'Email checks',
   messages: 'Messages',
   apps: 'Apps to review',
+  places: 'Places to review',
 }
 
 export const RULE_TYPE_LABELS: Record<string, string> = {

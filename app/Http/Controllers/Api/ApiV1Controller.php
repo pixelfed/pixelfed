@@ -45,6 +45,7 @@ use App\Models\StatusHashtag;
 use App\Models\User;
 use App\Models\UserFilter;
 use App\Models\UserSetting;
+use App\Rules\UsablePlace;
 use App\Services\AccountService;
 use App\Services\Admin\StaffService;
 use App\Services\AdminShadowFilterService;
@@ -4265,7 +4266,7 @@ class ApiV1Controller extends Controller
             'sensitive' => 'nullable',
             'visibility' => 'string|in:private,unlisted,public,direct',
             'spoiler_text' => 'sometimes|max:140',
-            'place_id' => 'sometimes|integer|min:1|exists:places,id',
+            'place_id' => ['sometimes', 'integer', 'min:1', new UsablePlace],
             'collection_ids' => 'sometimes|array|max:'.CollectionService::MAX_COLLECTIONS_PER_POST,
             'collection_ids.*' => 'integer|min:1',
             'comments_disabled' => 'sometimes|boolean',
@@ -4330,7 +4331,7 @@ class ApiV1Controller extends Controller
             'sensitive' => 'nullable',
             'visibility' => 'string|in:private,unlisted,public,direct',
             'spoiler_text' => 'sometimes|max:140',
-            'place_id' => 'sometimes|integer|min:1|exists:places,id',
+            'place_id' => ['sometimes', 'integer', 'min:1', new UsablePlace],
             'collection_ids' => 'sometimes|array|max:'.CollectionService::MAX_COLLECTIONS_PER_POST,
             'collection_ids.*' => 'integer|min:1',
             'comments_disabled' => 'sometimes|boolean',
@@ -4487,8 +4488,9 @@ class ApiV1Controller extends Controller
                 $status->language = $language;
                 $status->local_only = $localOnly;
                 if ($request->has('place_id')) {
-                    $status->place_id = $request->integer('place_id');
-                    PlaceService::clearStatusesByPlaceId($request->integer('place_id'));
+                    $placeId = PlaceService::usableId($request->input('place_id'));
+                    $status->place_id = $placeId;
+                    PlaceService::clearStatusesByPlaceId($placeId);
                 }
                 $status->save();
             }

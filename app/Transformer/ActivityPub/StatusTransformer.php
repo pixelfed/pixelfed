@@ -54,13 +54,13 @@ class StatusTransformer extends Fractal\TransformerAbstract
             'attachment' => MediaService::activitypub($status->id, false, $status->profile_id),
             ...MediaService::noteLicense($status->id),
             'tag' => [],
-            'location' => $status->place_id ? [
+            'location' => $status->place_id && $status->place ? array_filter([
                 'type' => 'Place',
                 'name' => $status->place->name,
-                'longitude' => $status->place->long,
-                'latitude' => $status->place->lat,
+                'longitude' => $status->place->approximate ? null : $status->place->long,
+                'latitude' => $status->place->approximate ? null : $status->place->lat,
                 'country' => $status->place->country,
-            ] : null,
+            ], fn ($value) => $value !== null) : null,
         ];
     }
 }

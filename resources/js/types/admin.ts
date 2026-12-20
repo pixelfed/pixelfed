@@ -22,6 +22,7 @@ export type StaffArea =
   | 'groups'
   | 'kits'
   | 'hashtags'
+  | 'places'
   | 'discover'
   | 'emoji'
   | 'servers'
@@ -34,7 +35,7 @@ export type StaffArea =
 
 export type AdminArea = StaffArea | 'settings' | 'roles' | 'diagnostics'
 
-export type AdminCountKey = 'reports' | 'autospam' | 'appeals' | 'messages' | 'onboarding' | 'email' | 'apps'
+export type AdminCountKey = 'reports' | 'autospam' | 'appeals' | 'messages' | 'onboarding' | 'email' | 'apps' | 'places'
 
 export type AdminCounts = Partial<Record<AdminCountKey, number>>
 
@@ -2353,4 +2354,76 @@ export interface AdminDiscoverPreview {
   data: Status[]
   meta: { next_cursor: string | null; feed: string }
   categories: { slug: string; name: string }[]
+}
+
+export type AdminPlaceTab = 'review' | 'community' | 'official' | 'all' | 'suggestions'
+
+export type AdminPlaceStatus = 'approved' | 'pending' | 'hidden' | 'merged'
+
+export interface AdminPlaceMini {
+  id: string
+  name: string
+  state: string | null
+  country: string
+  source: 'official' | 'community'
+  status: AdminPlaceStatus
+}
+
+export interface AdminPlace extends AdminPlaceMini {
+  country_code: string | null
+  admin1_code: string | null
+  approximate: boolean
+  lat: number | null
+  lng: number | null
+  url: string
+  created_by: AdminAccount | null
+  posts: number
+  created_at: string | null
+  looks_like: AdminPlaceMini | null
+}
+
+export interface AdminPlaceDetail extends AdminPlace {
+  aliases: string[]
+  lookalikes: AdminPlaceMini[]
+  suggestions: number
+  reviewed_at: string | null
+}
+
+export interface AdminPlaceSuggestion {
+  id: string
+  place: AdminPlaceMini | null
+  by: AdminAccount | null
+  name: string | null
+  country_code: string | null
+  country: string | null
+  admin1_code: string | null
+  state: string | null
+  note: string | null
+  created_at: string | null
+}
+
+export interface AdminPlaceCounts {
+  review: number
+  community: number
+  suggestions: number
+}
+
+export interface AdminPlacesPage {
+  data: AdminPlace[]
+  meta: AdminPageMeta
+  counts: AdminPlaceCounts
+}
+
+export interface AdminPlaceSuggestionsPage {
+  data: AdminPlaceSuggestion[]
+  meta: AdminPageMeta
+  counts: AdminPlaceCounts
+}
+
+export interface AdminPlaceChanges {
+  name?: string
+  country_code?: string
+  admin1_code?: string | null
+  lat?: number | null
+  lng?: number | null
 }

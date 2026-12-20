@@ -39,6 +39,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\NewsroomController as AdminNewsroomV1D
 use App\Http\Controllers\Api\V1Dot2\Admin\OnboardingController as AdminOnboardingV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\OverviewController as AdminOverviewV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\PagesController as AdminPagesV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\PlacesController as AdminPlacesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\PostsController as AdminPostsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\QueuesController as AdminQueuesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\RemoteAccountsController as AdminRemoteAccountsV1Dot2Controller;
@@ -513,8 +514,12 @@ Route::prefix('api')->group(function () use ($middleware) {
         });
 
         Route::prefix('places')->group(function () use ($middleware) {
+            Route::get('countries', [PlaceApiController::class, 'countries'])->middleware($middleware);
+            Route::get('countries/{code}/regions', [PlaceApiController::class, 'regions'])->middleware($middleware);
+            Route::post('/', [PlaceApiController::class, 'store'])->middleware(array_merge($middleware, ['throttle:20,60']));
             Route::get('{id}', [PlaceApiController::class, 'show'])->whereNumber('id')->middleware($middleware);
             Route::get('{id}/statuses', [PlaceApiController::class, 'statuses'])->whereNumber('id')->middleware($middleware);
+            Route::post('{id}/suggestions', [PlaceApiController::class, 'suggest'])->whereNumber('id')->middleware(array_merge($middleware, ['throttle:20,60']));
         });
 
         Route::prefix('stories')->group(function () use ($middleware) {
@@ -689,6 +694,14 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('signups/import', [AdminSignupRulesV1Dot2Controller::class, 'import'])->middleware('throttle:20,1');
             Route::patch('signups/{id}', [AdminSignupRulesV1Dot2Controller::class, 'update'])->whereNumber('id');
             Route::delete('signups/{id}', [AdminSignupRulesV1Dot2Controller::class, 'destroy'])->whereNumber('id');
+            Route::get('places', [AdminPlacesV1Dot2Controller::class, 'index']);
+            Route::get('places/{id}', [AdminPlacesV1Dot2Controller::class, 'show'])->whereNumber('id');
+            Route::patch('places/{id}', [AdminPlacesV1Dot2Controller::class, 'update'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::post('places/{id}/approve', [AdminPlacesV1Dot2Controller::class, 'approve'])->whereNumber('id')->middleware('throttle:120,1');
+            Route::post('places/{id}/hide', [AdminPlacesV1Dot2Controller::class, 'hide'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::post('places/{id}/merge', [AdminPlacesV1Dot2Controller::class, 'merge'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::post('places/suggestions/{id}/accept', [AdminPlacesV1Dot2Controller::class, 'acceptSuggestion'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::post('places/suggestions/{id}/dismiss', [AdminPlacesV1Dot2Controller::class, 'dismissSuggestion'])->whereNumber('id')->middleware('throttle:60,1');
             Route::get('posts', [AdminPostsV1Dot2Controller::class, 'index']);
             Route::get('posts/{id}', [AdminPostsV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::post('posts/{id}/action', [AdminPostsV1Dot2Controller::class, 'action'])->whereNumber('id');

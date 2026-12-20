@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import PostGridSkeleton from '@/components/PostGridSkeleton.vue'
 import PostViews from '@/components/PostViews.vue'
+import SuggestPlaceModal from '@/components/SuggestPlaceModal.vue'
 import ViewSwitcher from '@/components/ViewSwitcher.vue'
 import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
@@ -18,7 +20,10 @@ const props = defineProps<{
 }>()
 
 const { active } = useLayout()
+const router = useRouter()
 const sentinel = ref<HTMLElement | null>(null)
+const suggesting = ref(false)
+const notice = ref('')
 
 const place = usePlace(() => props.id)
 const timeline = usePlaceStatuses(() => props.id)
@@ -31,13 +36,40 @@ const cover = computed(() => (coverMedia.value ? cropSrc(coverMedia.value) || nu
 const notFound = computed(
   () => isAxiosError(place.error.value) && [404, 410].includes(place.error.value.response?.status ?? 0),
 )
+const approximate = computed(() => place.data.value?.approximate === true)
 const mapUrl = computed(() => {
   const value = place.data.value
   if (value?.lat == null || value?.long == null) {
     return null
   }
+  if (value.approximate) {
+    return `https://www.openstreetmap.org/#map=7/${value.lat}/${value.long}`
+  }
   return `https://www.openstreetmap.org/?mlat=${value.lat}&mlon=${value.long}#map=12/${value.lat}/${value.long}`
 })
+const mapLabel = computed(() => (approximate.value ? 'View the area on a map' : 'View on a map'))
+const status = computed(() => {
+  const value = place.data.value
+  if (value?.pending) {
+    return 'Added by the community and waiting for a moderator to check it.'
+  }
+  return value?.community ? 'Added by the community.' : ''
+})
+
+watch(
+  () => place.data.value?.merged_into,
+  (target) => {
+    if (target?.id && target.slug) {
+      void router.replace({ name: 'place', params: { id: String(target.id), slug: target.slug } })
+    }
+  },
+  { immediate: true },
+)
+
+function sent() {
+  suggesting.value = false
+  notice.value = 'Thanks. A moderator will look at your suggestion.'
+}
 
 useDocumentTitle(() =>
   place.data.value ? [name.value, area.value].filter(Boolean).join(', ') : notFound.value ? 'Not found' : null,
@@ -69,16 +101,29 @@ useInfiniteScroll(sentinel, () => {
           <span v-else class="inline-block h-9 w-48 animate-pulse rounded-md bg-tile motion-reduce:animate-none" />
         </h1>
         <p v-if="area" class="text-[15px] text-mute">{{ area }}</p>
-        <a
-          v-if="mapUrl"
-          :href="mapUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 text-small font-semibold text-accent"
-        >
-          View on a map
-          <AppIcon name="open-outline" :size="16" />
-        </a>
+        <p v-if="status" class="text-small text-mute" data-place-status>{{ status }}</p>
+        <div class="flex flex-wrap items-center justify-center gap-x-5">
+          <a
+            v-if="mapUrl"
+            :href="mapUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex min-h-touch items-center gap-1.5 text-small font-semibold text-accent"
+          >
+            {{ mapLabel }}
+            <AppIcon name="open-outline" :size="16" />
+          </a>
+          <button
+            v-if="place.data.value"
+            type="button"
+            class="inline-flex min-h-touch items-center text-small font-semibold text-accent"
+            data-place-suggest
+            @click="suggesting = true"
+          >
+            Suggest an edit
+          </button>
+        </div>
+        <p v-if="notice" role="status" class="text-small font-semibold">{{ notice }}</p>
       </div>
     </header>
 
@@ -104,16 +149,29 @@ useInfiniteScroll(sentinel, () => {
           <span v-else class="inline-block h-8 w-56 animate-pulse rounded-md bg-tile motion-reduce:animate-none" />
         </h1>
         <p v-if="area" class="text-[15px] text-mute">{{ area }}</p>
-        <a
-          v-if="mapUrl"
-          :href="mapUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 self-start text-small font-semibold text-accent"
-        >
-          View on a map
-          <AppIcon name="open-outline" :size="16" />
-        </a>
+        <p v-if="status" class="text-small text-mute" data-place-status>{{ status }}</p>
+        <div class="flex flex-wrap items-center gap-x-5">
+          <a
+            v-if="mapUrl"
+            :href="mapUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex min-h-touch items-center gap-1.5 text-small font-semibold text-accent"
+          >
+            {{ mapLabel }}
+            <AppIcon name="open-outline" :size="16" />
+          </a>
+          <button
+            v-if="place.data.value"
+            type="button"
+            class="inline-flex min-h-touch items-center text-small font-semibold text-accent"
+            data-place-suggest
+            @click="suggesting = true"
+          >
+            Suggest an edit
+          </button>
+        </div>
+        <p v-if="notice" role="status" class="text-small font-semibold">{{ notice }}</p>
       </div>
     </header>
 
@@ -132,5 +190,12 @@ useInfiniteScroll(sentinel, () => {
     </div>
 
     <div ref="sentinel" class="h-px" />
+
+    <SuggestPlaceModal
+      v-if="suggesting && place.data.value"
+      :place="place.data.value"
+      @close="suggesting = false"
+      @sent="sent"
+    />
   </div>
 </template>

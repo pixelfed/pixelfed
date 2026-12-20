@@ -133,13 +133,13 @@ class Note extends Fractal\TransformerAbstract
                 'like' => 'https://www.w3.org/ns/activitystreams#Public',
                 'reply' => $status->comments_disabled == true ? [] : 'https://www.w3.org/ns/activitystreams#Public',
             ],
-            'location' => $status->place_id ? [
+            'location' => $status->place_id && $status->place ? array_filter([
                 'type' => 'Place',
                 'name' => $status->place->name,
-                'longitude' => $status->place->long,
-                'latitude' => $status->place->lat,
+                'longitude' => $status->place->approximate ? null : $status->place->long,
+                'latitude' => $status->place->approximate ? null : $status->place->lat,
                 'country' => $status->place->country,
-            ] : null,
+            ], fn ($value) => $value !== null) : null,
         ];
     }
 }

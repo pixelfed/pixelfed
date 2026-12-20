@@ -46,7 +46,37 @@ use Illuminate\Support\Carbon;
  */
 class Place extends Model
 {
+    public const OFFICIAL = 'official';
+
+    public const COMMUNITY = 'community';
+
+    public const APPROVED = 'approved';
+
+    public const PENDING = 'pending';
+
+    public const HIDDEN = 'hidden';
+
+    public const MERGED = 'merged';
+
+    public const COMMUNITY_START_ID = 1000000;
+
     protected $visible = ['id', 'name', 'state', 'country', 'slug'];
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'aliases' => 'array',
+            'approximate' => 'boolean',
+            'reviewed_at' => 'datetime',
+        ];
+    }
+
+    public function isCommunity(): bool
+    {
+        return $this->source === self::COMMUNITY;
+    }
 
     public function url()
     {
