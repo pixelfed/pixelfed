@@ -1,21 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
-import { usePlaces } from '@/composables/usePlaces'
+import PlaceResults from '@/components/PlaceResults.vue'
 import type { Place } from '@/types/pixelfed'
-import { placeArea } from '@/utils/places'
+import { placeLabel } from '@/utils/places'
 
 const model = defineModel<Place | null>({ required: true })
 
 const open = ref(false)
 const query = ref('')
-const places = usePlaces(query)
 
-const label = computed(() =>
-  model.value ? [model.value.name, placeArea(model.value)].filter(Boolean).join(', ') : 'Add location',
-)
-const searching = computed(() => query.value.trim().length >= 2)
-const results = computed(() => (places.data.value ?? []).slice(0, 20))
+const label = computed(() => (model.value ? placeLabel(model.value) : 'Add location'))
 
 function choose(place: Place | null) {
   model.value = place
@@ -55,19 +50,7 @@ function choose(place: Place | null) {
       >
         Remove location
       </button>
-      <p v-if="searching && places.data.value?.length === 0" class="py-2 text-small text-mute">No places found.</p>
-      <ul v-else-if="searching" class="flex max-h-44 flex-col overflow-y-auto">
-        <li v-for="place in results" :key="place.id">
-          <button
-            type="button"
-            class="flex min-h-touch w-full flex-col justify-center rounded-xl px-3 py-1.5 text-left hover:bg-tile"
-            @click="choose(place)"
-          >
-            <span class="truncate font-semibold">{{ place.name }}</span>
-            <span v-if="placeArea(place)" class="truncate text-caption text-mute">{{ placeArea(place) }}</span>
-          </button>
-        </li>
-      </ul>
+      <PlaceResults :query="query" @choose="choose" />
     </div>
   </div>
 </template>

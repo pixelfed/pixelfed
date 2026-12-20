@@ -214,9 +214,39 @@ export interface Place {
   state?: string | null
   country?: string | null
   country_code?: string | null
+  admin1_code?: string | null
   url?: string
   lat?: number | null
   long?: number | null
+  community?: boolean
+  pending?: boolean
+  approximate?: boolean
+  merged_into?: Place | null
+}
+
+export interface PlaceCountry {
+  code: string
+  name: string
+}
+
+export interface PlaceRegion {
+  code: string
+  name: string
+}
+
+export interface PlaceInput {
+  name: string
+  country_code: string
+  admin1_code: string | null
+  lat?: number | null
+  lng?: number | null
+}
+
+export interface PlaceSuggestionInput {
+  name?: string | null
+  country_code?: string | null
+  admin1_code?: string | null
+  note?: string | null
 }
 
 export interface Relationship {

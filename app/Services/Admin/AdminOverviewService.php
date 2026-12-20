@@ -11,6 +11,8 @@ use App\Models\CuratedRegister;
 use App\Models\FailedJob;
 use App\Models\Instance;
 use App\Models\OauthApp;
+use App\Models\Place;
+use App\Models\PlaceSuggestion;
 use App\Models\RegistrationBlock;
 use App\Models\Report;
 use App\Models\Status;
@@ -37,6 +39,7 @@ class AdminOverviewService
         'onboarding' => 'onboarding',
         'email' => 'users.act',
         'apps' => 'apps',
+        'places' => 'places',
     ];
 
     public const SECTION_AREAS = [
@@ -89,10 +92,21 @@ class AdminOverviewService
             'onboarding' => self::onboardingCount(),
             'email' => self::emailCount(),
             'apps' => self::appsCount(),
+            'places' => self::placesCount(),
         ]);
 
         return array_filter($all, fn ($value, $key) => in_array(self::COUNT_AREAS[$key], $areas, true)
             && ($key !== 'apps' || $value > 0 || OauthAppService::review()), ARRAY_FILTER_USE_BOTH);
+    }
+
+    protected static function placesCount(): int
+    {
+        try {
+            return Place::query()->where('source', Place::COMMUNITY)->where('status', Place::PENDING)->count()
+                + PlaceSuggestion::query()->where('status', PlaceSuggestion::OPEN)->count();
+        } catch (Throwable) {
+            return 0;
+        }
     }
 
     protected static function appsCount(): int

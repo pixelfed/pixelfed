@@ -318,7 +318,7 @@ class ComposeController extends Controller
         $pid = $request->user()->profile_id;
         abort_if(! $pid, 400);
 
-        return PlaceService::search((string) $request->input('q'));
+        return PlaceService::search((string) $request->input('q'), (int) $pid);
     }
 
     public function searchMentionAutocomplete(Request $request)
@@ -510,8 +510,10 @@ class ComposeController extends Controller
         }
 
         if ($place && is_array($place) && isset($place['id'])) {
-            $status->place_id = $place['id'];
-            PlaceService::clearStatusesByPlaceId($place['id']);
+            $placeId = PlaceService::usableId($place['id']);
+            abort_unless($placeId, 422, 'That place is not available.');
+            $status->place_id = $placeId;
+            PlaceService::clearStatusesByPlaceId($placeId);
         }
 
         if ($request->filled('comments_disabled')) {
@@ -621,7 +623,9 @@ class ComposeController extends Controller
         $defaultCaption = '';
 
         if ($place && is_array($place) && isset($place['id'])) {
-            $status->place_id = $place['id'];
+            $placeId = PlaceService::usableId($place['id']);
+            abort_unless($placeId, 422, 'That place is not available.');
+            $status->place_id = $placeId;
         }
 
         if ($request->filled('comments_disabled')) {

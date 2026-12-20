@@ -4,6 +4,7 @@ namespace App\Http\Requests\Status;
 
 use App\Models\Media;
 use App\Models\Status;
+use App\Rules\UsablePlace;
 use App\Services\PostLanguageService;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -38,6 +39,13 @@ class StoreStatusEditRequest extends FormRequest
         return $status && $this->user()->profile_id === $status->profile_id;
     }
 
+    protected function currentPlaceId(): ?int
+    {
+        $placeId = Status::query()->whereKey($this->route('id'))->value('place_id');
+
+        return $placeId ? (int) $placeId : null;
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -66,7 +74,7 @@ class StoreStatusEditRequest extends FormRequest
                 },
             ],
             'location' => 'sometimes|nullable',
-            'location.id' => 'sometimes|integer|min:1|exists:places,id',
+            'location.id' => ['sometimes', 'integer', 'min:1', new UsablePlace($this->currentPlaceId())],
             'location.country' => 'required_with:location.id',
             'location.name' => 'required_with:location.id',
         ];

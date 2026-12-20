@@ -23,6 +23,7 @@ class StaffService
         'groups',
         'kits',
         'hashtags',
+        'places',
         'discover',
         'emoji',
         'servers',

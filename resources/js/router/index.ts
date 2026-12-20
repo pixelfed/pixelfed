@@ -782,6 +782,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Hashtags', adminArea: 'hashtags' },
       },
       {
+        path: 'places',
+        name: 'adminPlaces',
+        component: () => import('@/pages/admin/places.vue'),
+        meta: { title: 'Places', adminArea: 'places' },
+      },
+      {
         path: 'discover',
         name: 'adminDiscover',
         component: () => import('@/pages/admin/discover.vue'),

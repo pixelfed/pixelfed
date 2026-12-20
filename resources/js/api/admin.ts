@@ -31,6 +31,11 @@ import type {
   AdminInvitesPage,
   AdminNetworkDetail,
   AdminOverview,
+  AdminPlaceChanges,
+  AdminPlaceDetail,
+  AdminPlaceSuggestionsPage,
+  AdminPlaceTab,
+  AdminPlacesPage,
   AdminPostDetail,
   AdminQueuesPage,
   AdminSearchResults,
@@ -475,6 +480,50 @@ export function fetchPost(id: string): Promise<AdminPostDetail> {
 
 export function actOnPost(id: string, action: PostAction): Promise<AdminPostDetail | { deleted: true; id: string }> {
   return postJson(`${BASE}/posts/${id}/action`, { action })
+}
+
+export function fetchAdminPlaces(
+  tab: AdminPlaceTab,
+  q: string,
+  page: number,
+): Promise<AdminPlacesPage | AdminPlaceSuggestionsPage> {
+  return getJson<AdminPlacesPage | AdminPlaceSuggestionsPage>(`${BASE}/places`, {
+    params: { tab, ...(q ? { q } : {}), ...(page > 1 ? { page } : {}) },
+  })
+}
+
+export function fetchAdminPlace(id: string): Promise<AdminPlaceDetail> {
+  return getJson<AdminPlaceDetail>(`${BASE}/places/${id}`)
+}
+
+export function updateAdminPlace(id: string, changes: AdminPlaceChanges): Promise<AdminPlaceDetail> {
+  return patchJson<AdminPlaceDetail>(`${BASE}/places/${id}`, changes)
+}
+
+export function approveAdminPlace(id: string): Promise<AdminPlaceDetail> {
+  return postJson<AdminPlaceDetail>(`${BASE}/places/${id}/approve`)
+}
+
+export function hideAdminPlace(id: string): Promise<{ hidden: boolean; id: string; posts: number }> {
+  return postJson<{ hidden: boolean; id: string; posts: number }>(`${BASE}/places/${id}/hide`)
+}
+
+export function mergeAdminPlace(
+  id: string,
+  into: string,
+): Promise<{ merged: boolean; id: string; into: AdminPlaceDetail; posts: number }> {
+  return postJson<{ merged: boolean; id: string; into: AdminPlaceDetail; posts: number }>(
+    `${BASE}/places/${id}/merge`,
+    { into: Number(into) },
+  )
+}
+
+export function acceptPlaceSuggestion(id: string): Promise<{ accepted: boolean; place: AdminPlaceDetail }> {
+  return postJson<{ accepted: boolean; place: AdminPlaceDetail }>(`${BASE}/places/suggestions/${id}/accept`)
+}
+
+export function dismissPlaceSuggestion(id: string): Promise<{ dismissed: boolean; id: string }> {
+  return postJson<{ dismissed: boolean; id: string }>(`${BASE}/places/suggestions/${id}/dismiss`)
 }
 
 export function fetchHashtags(
