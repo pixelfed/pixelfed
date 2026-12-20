@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'Довідка',
-    'whatsnew' => 'Що нового',
 
     'gettingStarted' => 'Як розпочати',
     'sharingMedia' => 'Поширення медіа',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'Блокування облікових записів',
     'safetyTips' => 'Поради безпеки',
     'reportSomething' => 'Скарга на щось',
-    'dataPolicy' => 'Політика даних',
 
     'taggingPeople' => 'Позначення людей',
 

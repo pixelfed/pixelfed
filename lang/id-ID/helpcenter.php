@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'Pusat Bantuan',
-    'whatsnew' => 'Apa yang Baru',
 
     'gettingStarted' => 'Mari Memulai',
     'sharingMedia' => 'Media Sharing',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'Memblokir Akun',
     'safetyTips' => 'Tips Keamanan',
     'reportSomething' => 'Melaporkan Sesuatu',
-    'dataPolicy' => 'Kebijakan Data',
 
     'taggingPeople' => 'Menandai Seseorang',
 

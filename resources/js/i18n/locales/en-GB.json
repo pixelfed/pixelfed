@@ -2,28 +2,7 @@
   "helpcenter": {
     "helpcenter": "Help Centre"
   },
-  "settings": {
-    "media.default_license": "Default Licence",
-    "media.set_a_default_license_for_new_posts": "Set a default licence for new posts.",
-    "media.sync_licenses": "Sync Licences",
-    "media.update_existing_posts_with_your_new_default_etc": "Update existing posts with your new default licence. You can sync twice every 24 hours.",
-    "media.license_changes_may_not_be_reflected_on_remote_servers": "Licence changes may not be reflected on remote servers."
-  },
   "site": {
-    "l10nWip": "We’re still working on localisation support",
-    "pixelfed_is_an_image_sharing_platform_etc": "Pixelfed is an image sharing platform, an ethical alternative to centralised platforms.",
-    "organize_and_share_collections_of_multiple_posts": "Organise and share collections of multiple posts",
     "is_a_portmanteau_of_federation_and_universe_etc": "is a portmanteau of “federation” and “universe”. It is a common, informal name for a federation of social network servers, specialising in different types of media."
-  },
-  "web": {
-    "settings": {
-      "filters": {
-        "customize_your_experience": "Customise your experience with powerful content filters that screen for specific words or phrases throughout your entire account - including home and public timelines, and hashtag feeds.",
-        "learn_more_help_center": "Learn more in our <a href=\"/site/help\">Help Centre</a>."
-      }
-    },
-    "landing": {
-      "decentralized_by_pixelfed": "Decentralised photo sharing social media powered by <a href=\"https://pixelfed.org\" target=\"_blank\">Pixelfed</a>"
-    }
   }
 }

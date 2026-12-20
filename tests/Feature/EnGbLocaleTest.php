@@ -14,8 +14,7 @@ it('uses British spelling where it differs', function () {
     app()->setLocale('en-GB');
 
     expect(__('helpcenter.helpcenter'))->toBe('Help Centre')
-        ->and(__('settings.media.default_license'))->toBe('Default Licence')
-        ->and(__('site.organize_and_share_collections_of_multiple_posts'))->toBe('Organise and share collections of multiple posts')
+        ->and(__('site.is_a_portmanteau_of_federation_and_universe_etc'))->toContain('specialising')
         ->and(__('validation.hex_color', ['attribute' => 'colour']))->toBe('The colour field must be a valid hexadecimal colour.');
 });
 
@@ -24,7 +23,7 @@ it('falls back to en-US for every other string', function () {
 
     expect(__('site.about'))->toBe(trans('site.about', [], 'en-US'))
         ->and(__('auth.failed'))->toBe(trans('auth.failed', [], 'en-US'))
-        ->and(__('web.common.comment'))->toBe(trans('web.common.comment', [], 'en-US'));
+        ->and(__('web.navmenu.about'))->toBe(trans('web.navmenu.about', [], 'en-US'));
 });
 
 it('only overrides keys that exist in en-US', function () {

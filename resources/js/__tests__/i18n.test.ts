@@ -63,7 +63,7 @@ describe('locales', () => {
 
     expect(await setLocale('en-GB')).toBe('en-GB')
     expect(i18n.global.t('helpcenter.helpcenter')).toBe('Help Centre')
-    expect(i18n.global.t('web.common.comment')).toBe('Comment')
+    expect(i18n.global.t('web.navmenu.about')).toBe('About')
 
     await setLocale('en-US')
   })
@@ -71,8 +71,8 @@ describe('locales', () => {
   it('loads a locale and falls back to English for missing keys', async () => {
     expect(await setLocale('de-DE')).toBe('de-DE')
     expect(i18n.global.locale.value).toBe('de-DE')
-    expect(i18n.global.t('web.common.cancel')).not.toBe('')
-    expect(i18n.global.te('web.common.cancel', 'en-US')).toBe(true)
+    expect(i18n.global.t('web.landing.create_account')).toBe('Create account')
+    expect(i18n.global.te('web.landing.create_account', 'en-US')).toBe(true)
     await setLocale('en-US')
   })
 

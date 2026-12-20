@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'Κέντρο βοήθειας',
-    'whatsnew' => 'Τι νέο υπάρχει',
 
     'gettingStarted' => 'Ας Ξεκινήσουμε',
     'sharingMedia' => 'Κοινή Χρήση Πολυμέσων',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'Αποκλεισμός Λογαριασμών',
     'safetyTips' => 'Συμβουλές Ασφαλείας',
     'reportSomething' => 'Ανέφερε Κάτι',
-    'dataPolicy' => 'Πολιτική Δεδομένων',
 
     'taggingPeople' => 'Επισήμανε Άτομα',
 

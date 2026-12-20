@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'Pagalbos centras',
-    'whatsnew' => 'Kas naujo',
 
     'gettingStarted' => '',
     'sharingMedia' => '',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => '',
     'safetyTips' => 'Saugumo patarimai',
     'reportSomething' => '',
-    'dataPolicy' => 'Duomenų politika',
 
     'taggingPeople' => '',
 

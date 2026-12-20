@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'Centrum nápovědy',
-    'whatsnew' => 'Co je nového',
 
     'gettingStarted' => 'Začínáme',
     'sharingMedia' => 'Sdílení médií',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'Blokování účtů',
     'safetyTips' => 'Tipy pro bezpečnost',
     'reportSomething' => 'Nahlašování',
-    'dataPolicy' => 'Politika dat',
 
     'taggingPeople' => 'Označování lidí',
 

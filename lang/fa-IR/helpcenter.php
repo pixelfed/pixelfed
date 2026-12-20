@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => 'مرکز راهنما',
-    'whatsnew' => 'چه خبر',
 
     'gettingStarted' => 'شروع به کار',
     'sharingMedia' => 'انتشار محتوا',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'حساب‌های مسدودشده',
     'safetyTips' => 'نکات امنیتی',
     'reportSomething' => 'گزارش چیزی',
-    'dataPolicy' => 'خط مشی داده',
 
     'taggingPeople' => 'برچسب زدن افراد',
 

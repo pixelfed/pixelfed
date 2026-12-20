@@ -3,7 +3,6 @@
 return [
 
     'helpcenter' => ' مَركَزُ المُسَاعَدَة',
-    'whatsnew' => 'مَا الجَدِيد',
 
     'gettingStarted' => 'اِبدَأ',
     'sharingMedia' => 'مُشَارَكَةُ الوَسَائِط',
@@ -21,7 +20,6 @@ return [
     'blockingAccounts' => 'حَظرُ الحِسَابَات',
     'safetyTips' => 'نَصَائِحٌ أمنِيَّة',
     'reportSomething' => 'الإبلاَغُ عَن شَيءٍ مَا',
-    'dataPolicy' => 'سِياسَةُ البَيَانَات',
 
     'taggingPeople' => 'وَسمُ الأشخَاص',
 

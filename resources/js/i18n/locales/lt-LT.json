@@ -8,50 +8,13 @@
   },
   "helpcenter": {
     "helpcenter": "Pagalbos centras",
-    "whatsnew": "Kas naujo",
     "directMessages": "Asmeninės žinutės",
     "timelines": "Laiko juostos",
     "communityGuidelines": "Bendruomenės gairės",
-    "safetyTips": "Saugumo patarimai",
-    "dataPolicy": "Duomenų politika"
-  },
-  "navmenu": {
-    "search": "Paieška",
-    "home": "Pagrindinis",
-    "local": "Vietinis",
-    "network": "Tinklas",
-    "discover": "Atrasti",
-    "viewMyProfile": "Peržiūrėti mano profilį",
-    "myProfile": "Mano profilis",
-    "settings": "Nustatymai",
-    "admin": "Administratorius",
-    "logout": "Atsijungti",
-    "directMessages": "Asmeninės žinutės",
-    "composePost": "Kurti įrašą"
-  },
-  "notification": {
-    "likedPhoto": "patiko jūsų įrašas.",
-    "likedComment": "patiko jūsų komentaras.",
-    "startedFollowingYou": "pradėjo sekti jus.",
-    "commented": "pakomentavo ant jūsų įrašo.",
-    "mentionedYou": "paminėjo jus.",
-    "shared": "pasidalino jūsų įrašu."
+    "safetyTips": "Saugumo patarimai"
   },
   "profile": {
-    "emptyTimeline": "Šis naudotojas dar neturi įrašų.",
-    "emptyFollowers": "Šis naudotojas dar neturi sekėjų.",
-    "emptyFollowing": "Šis naudotojas dar neseka nė vieno.",
-    "emptySaved": "Dar neišsaugojote nė vieno įrašo.",
-    "savedWarning": "Tik jūs galite matyti, ką išsaugojote.",
-    "privateProfileWarning": "Ši paskyra privati",
-    "alreadyFollow": "Jau sekate {username}?",
-    "loginToSeeProfile": "norint peržiūrėti jų nuotraukas ir vaizdo įrašus.",
-    "status.disabled.header": "Profilis nepasiekiamas",
-    "status.disabled.body": "Atsiprašome, šis profilis šiuo metu nepasiekiamas. Bandykite dar kartą po kurio laiko.",
-    "block.domain.max": "Pasiekta didžiausias domeno blokavimų riba! Vienu metu galite užblokuoti tik {max} domenų. Paprašykite savo administratoriaus pakoreguoti šį ribą.",
-    "mutedAccounts": "Nutildytos paskyros",
-    "blockedAccounts": "Užblokuotos paskyros",
-    "blockedDomains": "Užblokuoti domenai"
+    "block.domain.max": "Pasiekta didžiausias domeno blokavimų riba! Vienu metu galite užblokuoti tik {max} domenų. Paprašykite savo administratoriaus pakoreguoti šį ribą."
   },
   "settings": {
     "filters": "Filtrai"
@@ -63,69 +26,11 @@
     "fediverse": "Fediversas",
     "opensource": "Atviro kodo",
     "terms": "Sąlygos",
-    "privacy": "Privatumas",
-    "photo_filters": "Nuotraukų filtrai"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "Jūsų laiko juosta yra tuščia."
+    "privacy": "Privatumas"
   },
   "web": {
-    "story": {
-      "cancel": "Atšaukti",
-      "viewedBy": "Peržiūrėjo"
-    },
-    "settings": {
-      "filters": {
-        "title": "Filtrai",
-        "manage_your_custom_filters": "Tvarkykite savo pasirinktinius filtrus.",
-        "customize_your_experience": "Tinkinkite savo patirtį galingais turinio filtrais, kurie visame jūsų paskyroje – įskaitant pagrindinę ir viešąją laiko juostas bei grotažymių srautus – tikrina konkrečius žodžius ar frazes.",
-        "add_new_filter": "Pridėti naują filtrą",
-        "no_filters": "Dar neturite jokių turinio filtrų.",
-        "no_filters_message": "Filtrai padeda paslėpti turinį, kuriame yra tam tikrų žodžių ar frazių, iš jūsų laiko juostų.",
-        "create_first_filter": "Kurti pirmąjį filtrą",
-        "simple_mode": "Paprastas režimas",
-        "hide_media_blur": "Slėpti mediją už suliejimo",
-        "hashtags": "Grotažymė",
-        "conversations": "Pokalbiai",
-        "duration": "Trukmė",
-        "forever": "Amžinai",
-        "save_changes": "Išsaugoti pakeitimus",
-        "create_filter": "Kurti filtrą",
-        "choose_filter_action_description": "Kaip norėtumėte tvarkyti turinį, atitinkantį jūsų filtrą?",
-        "hide_completely": "Visiškai paslėpti turinį, kuris atitinka",
-        "choose_where_to_apply": "Pasirinkite, kur taikyti",
-        "choose_where_to_apply_description": "Pasirinkite, kuriose programos dalyse turėtų būti naudojamas šis filtras.",
-        "review_your_filter_description": "Štai jūsų sukurto filtro apžvalga.",
-        "never_expires": "Niekada nesibaigia",
-        "enter_filter_title": "Įveskite filtro pavadinimą"
-      }
-    },
-    "powered_by_pixelfed": "Veikiama su „Pixelfed“",
     "landing": {
-      "login": "Prisijungti",
-      "signup": "Registruotis",
-      "about": "Apie",
-      "directory": "Katalogas",
-      "explore": "Naršyti",
-      "decentralized_by_pixelfed": "Decentralizuota nuotraukų bendrinimo socialinė medija, veikianti su <a href=\"https://pixelfed.org\" target=\"_blank\">„Pixelfed“</a>.",
-      "posts": "Įrašai",
-      "active_users": "Aktyvūs naudotojai",
-      "total_users": "Iš viso naudotojų",
-      "managed_by": "Valdo",
-      "server_rules": "Serverio taisyklės",
-      "features": {
-        "collections": "Rinkiniai",
-        "comments": "Komentarai",
-        "hashtags": "Grotažymės",
-        "likes": "Patiktukai",
-        "notifications": "Pranešimai",
-        "shares": "Pasidalinimai",
-        "federation": "Federacija",
-        "mobile_app": "Mobilios programos palaikymas",
-        "stories": "Istorijos",
-        "videos": "Vaizdo įrašai"
-      },
-      "nothing_to_show": "Dar nėra ką parodyti! Patikrinkite vėliau."
+      "posts": "Įrašai"
     }
   }
 }
