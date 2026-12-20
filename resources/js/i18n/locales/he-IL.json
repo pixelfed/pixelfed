@@ -1,47 +1,4 @@
 {
-  "navmenu": {
-    "viewMyProfile": "צפה בפרופיל שלי",
-    "myTimeline": "ציר הזמן שלי",
-    "publicTimeline": "ציר הזמן הציבורי",
-    "remoteFollow": "עקיבה מרחוק",
-    "settings": "הגדרות",
-    "admin": "מנהל",
-    "logout": "התנתק",
-    "directMessages": "הודעות ישירות"
-  },
-  "notification": {
-    "likedPhoto": "אהבו את התמונה שלך.",
-    "startedFollowingYou": "התחיל לעקוב אחריך.",
-    "commented": "הגיב על הפוסט שלך.",
-    "mentionedYou": "הזכיר אותך."
-  },
-  "profile": {
-    "emptyTimeline": "למשתמש זה עדיין אין פוסטים!",
-    "emptyFollowers": "למשתמש זה עדיין אין עוקבים!",
-    "emptyFollowing": "משתמש זה עדיין אינו עוקב אחרי אף אחד!",
-    "emptySaved": "עדיין לא שמרת שום פוסט!",
-    "savedWarning": "רק אתם יכולים לראות את מה ששמרתם",
-    "privateProfileWarning": "חשבון זה פרטי",
-    "alreadyFollow": "כבר עוקב {username}?",
-    "loginToSeeProfile": "על מנת לראות את התמונות והסרטונים שלהם.",
-    "status.disabled.header": "פרופיל לא זמין",
-    "status.disabled.body": "מצטערים, פרופיל זה אינו זמין כרגע. אנא נסו שוב בקרוב."
-  },
-  "site": {
-    "about": "אודות",
-    "help": "עזרה",
-    "language": "שפה",
-    "fediverse": "פדיוורס",
-    "opensource": "קוד פתוח",
-    "terms": "תנאים",
-    "privacy": "פרטיות",
-    "l10nWip": "אנחנו עדיין עובדים על תמיכה לאיזור הנוכחי",
-    "currentLocale": "איזור נוכחי",
-    "selectLocale": "בחרו מאחת השפות הנתמכות"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "ציר הזמן שלך ריק."
-  },
   "web": {
     "common": {
       "comment": "תגובה",

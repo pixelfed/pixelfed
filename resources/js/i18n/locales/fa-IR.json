@@ -1,11 +1,4 @@
 {
-  "exception": {
-    "compose": {
-      "invalid": {
-        "album": "باید حداقل شامل یک عکس یا ویدئو باشد."
-      }
-    }
-  },
   "helpcenter": {
     "helpcenter": "مرکز راهنما",
     "whatsnew": "چه خبر",
@@ -26,62 +19,6 @@
     "reportSomething": "گزارش چیزی",
     "dataPolicy": "خط مشی داده",
     "taggingPeople": "برچسب زدن افراد"
-  },
-  "navmenu": {
-    "search": "جستجو",
-    "home": "خانه",
-    "local": "محلی",
-    "network": "شبکه",
-    "discover": "کشف ‌کردن",
-    "viewMyProfile": "مشاهده نمایه من",
-    "myProfile": "نمایه من",
-    "myTimeline": "خط‌زمانی من",
-    "publicTimeline": "خط‌زمانی عمومی",
-    "remoteFollow": "پیگیری راه دور",
-    "settings": "تنظیمات",
-    "admin": "مدیر",
-    "logout": "خروج",
-    "directMessages": "پیام مستقیم",
-    "composePost": "ایجاد فرسته"
-  },
-  "notification": {
-    "likedPhoto": "فرستهٔ شما را پسندید.",
-    "likedComment": "دیدگاه شما را پسندید.",
-    "startedFollowingYou": "شما را دنبال می‌کند.",
-    "commented": "دیدگاهی روی فرستهٔ شما نوشت.",
-    "mentionedYou": "شما را صدا کرد.",
-    "shared": "فرسته‌ای منتشر کرد."
-  },
-  "profile": {
-    "emptyTimeline": "این کاربر هنوز چیزی منتشر نکرده است!",
-    "emptyFollowers": "این کاربر هنوز دنبال‌کننده‌ای ندارد!",
-    "emptyFollowing": "این کاربر هنوز کسی را دنبال نمی‌کند!",
-    "emptySaved": "شما هنوز هیچ فرسته‌ای را ذخیره نکرده‌اید!",
-    "savedWarning": "فقط شما می‌توانید آنچه که ذخیره کرده‌اید را ببینید.",
-    "privateProfileWarning": "این حساب خصوصی است.",
-    "alreadyFollow": "الان {username} را دنبال می‌کنید؟",
-    "loginToSeeProfile": "برای دیدن عکس‌ها و فیلم‌ها",
-    "status.disabled.header": "نمایه غیرقابل دسترس",
-    "status.disabled.body": "عذر می‌خوایم! نمایه الان در دسترس نیست. لطفا چند دقیقه دیگر مجدد بررسی فرمایید."
-  },
-  "site": {
-    "about": "درباره",
-    "help": "راهنما",
-    "language": "زبان‌ها",
-    "fediverse": "فدیورس",
-    "opensource": "آزاد/متن‌باز",
-    "terms": "قوانین",
-    "privacy": "حریم خصوصی",
-    "l10nWip": "ما هنوز روی محلی‌سازی کار می‌کنیم.",
-    "currentLocale": "زبان فعلی",
-    "selectLocale": "لطفا یک زبان را انتخاب کنید.",
-    "contact": "تماس",
-    "contact-us": "تماس با ما",
-    "places": "محل‌ها",
-    "profiles": "نمایه‌ها"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "خط‌زمانی شما خالی است."
   },
   "web": {
     "common": {

@@ -1,11 +1,4 @@
 {
-  "exception": {
-    "compose": {
-      "invalid": {
-        "album": "Harus berisi setidaknya satu foto atau video atau lebih banyak foto."
-      }
-    }
-  },
   "helpcenter": {
     "helpcenter": "Pusat Bantuan",
     "whatsnew": "Apa yang Baru",
@@ -26,49 +19,6 @@
     "reportSomething": "Melaporkan Sesuatu",
     "dataPolicy": "Kebijakan Data",
     "taggingPeople": "Menandai Seseorang"
-  },
-  "navmenu": {
-    "viewMyProfile": "Lihat profil saya",
-    "myTimeline": "Linimasa Saya",
-    "publicTimeline": "Linimasa Publik",
-    "remoteFollow": "Ikuti Jarak Jauh",
-    "settings": "Pengaturan",
-    "admin": "Admin",
-    "logout": "Keluar",
-    "directMessages": "Pesan Langsung"
-  },
-  "notification": {
-    "likedPhoto": "menyukai foto kamu.",
-    "startedFollowingYou": "mulai mengikuti kamu.",
-    "commented": "mengomentari posting kamu.",
-    "mentionedYou": "menyebut nama kamu."
-  },
-  "profile": {
-    "emptyTimeline": "User ini belum memiliki posting!",
-    "emptyFollowers": "User ini belum punya pengikut!",
-    "emptyFollowing": "User ini belum mengikuti siapapun!",
-    "emptySaved": "Kamu belum membuat posting!",
-    "savedWarning": "Hanya kamu yang bisa melihat posting kamu sendiri",
-    "privateProfileWarning": "Akun ini Privat",
-    "alreadyFollow": "Sudah mengikuti {username}?",
-    "loginToSeeProfile": "untuk melihat foro dan videonya.",
-    "status.disabled.header": "Profil Tidak Tersedia",
-    "status.disabled.body": "Maaf, profil ini sedang tidak tersedia. Silakan coba lagi kemudian."
-  },
-  "site": {
-    "about": "Tentang",
-    "help": "Bantuan",
-    "language": "Bahasa",
-    "fediverse": "Fediverse",
-    "opensource": "Open Source",
-    "terms": "Syarat",
-    "privacy": "Privasi",
-    "l10nWip": "Kami masih mengusahakan fitur multi bahasa ini",
-    "currentLocale": "Locale sekarang",
-    "selectLocale": "Pilih salah satu bahasa yang tersedia"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "Linimasa kamu kosong."
   },
   "web": {
     "common": {

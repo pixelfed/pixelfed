@@ -1,11 +1,4 @@
 {
-  "exception": {
-    "compose": {
-      "invalid": {
-        "album": "ต้องมีอย่างรูปหรือวีดิโอเป็นอย่างน้อย"
-      }
-    }
-  },
   "helpcenter": {
     "helpcenter": "Help Center",
     "whatsnew": "What's New",
@@ -25,62 +18,6 @@
     "safetyTips": "Safety Tips",
     "reportSomething": "Report Something",
     "dataPolicy": "Data Policy"
-  },
-  "navmenu": {
-    "search": "ค้นหา",
-    "home": "หน้าหลัก",
-    "local": "Local",
-    "network": "Network",
-    "discover": "Discover",
-    "viewMyProfile": "ดูโพรไฟล์",
-    "myProfile": "โพรไฟล์ของฉัน",
-    "myTimeline": "ทามไลน์ของฉัน",
-    "publicTimeline": "ทามไลน์สาธารณะ",
-    "remoteFollow": "Remote Follow",
-    "settings": "ตั้งค่า",
-    "admin": "ผู้ดูแล",
-    "logout": "ออกจากระบบ",
-    "directMessages": "ส่งข้อความ",
-    "composePost": "สร้างโพสต์"
-  },
-  "notification": {
-    "likedPhoto": "ถูกใจโพสต์ของคุณ",
-    "likedComment": "ถูกใจความเห็นของคุณ",
-    "startedFollowingYou": "ได้ติดตามคุณแล้ว",
-    "commented": "ได้แสดงความเห็นโพสต์ของคุณ",
-    "mentionedYou": "พูดถึงคุณ",
-    "shared": "แชร์โพสต์ของคุณ"
-  },
-  "profile": {
-    "emptyTimeline": "ผู้ใช้นี้ยังไม่มีโพสต์อะไร!",
-    "emptyFollowers": "ผู้ใช้นี้ยังไม่มีผู้ติดตาม!",
-    "emptyFollowing": "ผู้ใช้นี้ยังไม่ได้ติดตามใครเลย!",
-    "emptySaved": "คุณยังไม่ได้บันทึกโพสต์ใด ๆ!",
-    "savedWarning": "คุณเท่านั้นที่สามารถดูโพสต์นี้ได้",
-    "privateProfileWarning": "บัญชีนี้เป็นบัญชีส่วนบุคคล",
-    "alreadyFollow": "{username} ได้ติดตาม",
-    "loginToSeeProfile": "ดูรูปและวีดิโอ",
-    "status.disabled.header": "บัญชีไม่สามารถใช้งานได้",
-    "status.disabled.body": "เสียใจด้วยนะ บัญชีนี้ไม่สามารถใช้งานได้ โปรดลองใหม่อีกครั้ง"
-  },
-  "site": {
-    "about": "เกี่ยวกับ",
-    "help": "ช่วยเหลือ",
-    "language": "ภาษา",
-    "fediverse": "Fediverse",
-    "opensource": "Open Source",
-    "terms": "ข้อกำหนด",
-    "privacy": "ความเป็นส่วนตัว",
-    "l10nWip": "เรากำลังอยู่ดำเนินการแปลเป็นภาษาของคุณ",
-    "currentLocale": "สถานที่ปัจจุบัน",
-    "selectLocale": "เลือกภาษาที่ได้รับการสนับสนุน",
-    "contact": "ติดต่อ",
-    "contact-us": "ติดต่อเรา",
-    "places": "สถานที่",
-    "profiles": "โพรไฟล์"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "ทามไลน์ของคุณยังไม่มีอะไร!"
   },
   "web": {
     "common": {

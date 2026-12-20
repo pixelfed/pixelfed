@@ -1,11 +1,4 @@
 {
-  "exception": {
-    "compose": {
-      "invalid": {
-        "album": "Turi būti viena nuotrauka arba vaizdo įrašas, arba kelios nuotraukos."
-      }
-    }
-  },
   "helpcenter": {
     "helpcenter": "Pagalbos centras",
     "whatsnew": "Kas naujo",
@@ -14,60 +7,6 @@
     "communityGuidelines": "Bendruomenės gairės",
     "safetyTips": "Saugumo patarimai",
     "dataPolicy": "Duomenų politika"
-  },
-  "navmenu": {
-    "search": "Paieška",
-    "home": "Pagrindinis",
-    "local": "Vietinis",
-    "network": "Tinklas",
-    "discover": "Atrasti",
-    "viewMyProfile": "Peržiūrėti mano profilį",
-    "myProfile": "Mano profilis",
-    "settings": "Nustatymai",
-    "admin": "Administratorius",
-    "logout": "Atsijungti",
-    "directMessages": "Asmeninės žinutės",
-    "composePost": "Kurti įrašą"
-  },
-  "notification": {
-    "likedPhoto": "patiko jūsų įrašas.",
-    "likedComment": "patiko jūsų komentaras.",
-    "startedFollowingYou": "pradėjo sekti jus.",
-    "commented": "pakomentavo ant jūsų įrašo.",
-    "mentionedYou": "paminėjo jus.",
-    "shared": "pasidalino jūsų įrašu."
-  },
-  "profile": {
-    "emptyTimeline": "Šis naudotojas dar neturi įrašų.",
-    "emptyFollowers": "Šis naudotojas dar neturi sekėjų.",
-    "emptyFollowing": "Šis naudotojas dar neseka nė vieno.",
-    "emptySaved": "Dar neišsaugojote nė vieno įrašo.",
-    "savedWarning": "Tik jūs galite matyti, ką išsaugojote.",
-    "privateProfileWarning": "Ši paskyra privati",
-    "alreadyFollow": "Jau sekate {username}?",
-    "loginToSeeProfile": "norint peržiūrėti jų nuotraukas ir vaizdo įrašus.",
-    "status.disabled.header": "Profilis nepasiekiamas",
-    "status.disabled.body": "Atsiprašome, šis profilis šiuo metu nepasiekiamas. Bandykite dar kartą po kurio laiko.",
-    "block.domain.max": "Pasiekta didžiausias domeno blokavimų riba! Vienu metu galite užblokuoti tik {max} domenų. Paprašykite savo administratoriaus pakoreguoti šį ribą.",
-    "mutedAccounts": "Nutildytos paskyros",
-    "blockedAccounts": "Užblokuotos paskyros",
-    "blockedDomains": "Užblokuoti domenai"
-  },
-  "settings": {
-    "filters": "Filtrai"
-  },
-  "site": {
-    "about": "Apie",
-    "help": "Pagalba",
-    "language": "Kalba",
-    "fediverse": "Fediversas",
-    "opensource": "Atviro kodo",
-    "terms": "Sąlygos",
-    "privacy": "Privatumas",
-    "photo_filters": "Nuotraukų filtrai"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "Jūsų laiko juosta yra tuščia."
   },
   "web": {
     "story": {

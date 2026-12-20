@@ -6,7 +6,11 @@ use Illuminate\Support\Facades\File;
 
 class FrontendMessages
 {
-    public const SERVER_ONLY = ['auth', 'pagination', 'passwords', 'validation'];
+    /**
+     * Translation groups the web app reads. Everything else stays on the
+     * server, so the web app bundle only carries strings it can show.
+     */
+    public const WEB_APP = ['helpcenter', 'web', 'webui'];
 
     public const OUTPUT = 'js/i18n/locales';
 
@@ -17,7 +21,7 @@ class FrontendMessages
         foreach (File::glob(lang_path($locale.'/*.php')) as $file) {
             $group = pathinfo($file, PATHINFO_FILENAME);
 
-            if (! in_array($group, self::SERVER_ONLY, true)) {
+            if (in_array($group, self::WEB_APP, true)) {
                 $groups[] = $group;
             }
         }

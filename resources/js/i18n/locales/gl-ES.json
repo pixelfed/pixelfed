@@ -1,11 +1,4 @@
 {
-  "exception": {
-    "compose": {
-      "invalid": {
-        "album": "Debe conter unha soa foto ou vídeo ou varias fotos."
-      }
-    }
-  },
   "helpcenter": {
     "helpcenter": "Centro de Axuda",
     "whatsnew": "Novidades",
@@ -26,62 +19,6 @@
     "reportSomething": "Denunicas",
     "dataPolicy": "Política de datos",
     "taggingPeople": "Etiquetar persoas"
-  },
-  "navmenu": {
-    "search": "Buscar",
-    "home": "Inicio",
-    "local": "Local",
-    "network": "Rede",
-    "discover": "Descubrir",
-    "viewMyProfile": "Ver perfil",
-    "myProfile": "O meu perfil",
-    "myTimeline": "Cronoloxía",
-    "publicTimeline": "Cronoloxía pública",
-    "remoteFollow": "Seguimento remoto",
-    "settings": "Axustes",
-    "admin": "Admin",
-    "logout": "Desconectar",
-    "directMessages": "Mensaxes directas",
-    "composePost": "Publicar"
-  },
-  "notification": {
-    "likedPhoto": "gustoulle a túa publicación.",
-    "likedComment": "gustoulle o teu comentario.",
-    "startedFollowingYou": "comezou a seguirte.",
-    "commented": "comentou na túa publicación.",
-    "mentionedYou": "mencionoute.",
-    "shared": "compartiu a túa publicación."
-  },
-  "profile": {
-    "emptyTimeline": "Esta usuaria aínda non publicou!",
-    "emptyFollowers": "Esta usuaria aínda non ten seguidoras!",
-    "emptyFollowing": "Esta usuaria aínda non segue a ninguén!",
-    "emptySaved": "Aínda non gardaches ningunha publicación!",
-    "savedWarning": "Só podes ver o que gardaches",
-    "privateProfileWarning": "Esta conta é Privada",
-    "alreadyFollow": "Xa segues {username}?",
-    "loginToSeeProfile": "para ver as súas fotos e vídeos.",
-    "status.disabled.header": "Perfil non dispoñible",
-    "status.disabled.body": "O perfil non está dipoñible neste intre, inténtao dentro dun anaco."
-  },
-  "site": {
-    "about": "Acerca de",
-    "help": "Axuda",
-    "language": "Idioma",
-    "fediverse": "Fediverso",
-    "opensource": "Código aberto",
-    "terms": "Termos",
-    "privacy": "Privacidade",
-    "l10nWip": "Estamos a traballar no sistema de tradución",
-    "currentLocale": "Idioma actual",
-    "selectLocale": "Elixe un dos idiomas incluídos",
-    "contact": "Contacto",
-    "contact-us": "Contacta con nós",
-    "places": "Lugares",
-    "profiles": "Perfís"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "A cronoloxía está baleira."
   },
   "web": {
     "common": {

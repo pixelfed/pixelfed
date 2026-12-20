@@ -19,59 +19,6 @@
     "reportSomething": "Riportio Rhywbeth",
     "dataPolicy": "Polisi Data"
   },
-  "navmenu": {
-    "search": "Chwilio",
-    "home": "Hafan",
-    "local": "Lleol",
-    "network": "Rhwydwaith",
-    "discover": "Darganfod",
-    "viewMyProfile": "Gweld fy mhroffil",
-    "myProfile": "Fy Mhroffil",
-    "myTimeline": "Fy Llinell Amser",
-    "publicTimeline": "Llinell Amser Gyhoeddus",
-    "remoteFollow": "Dilyn o Bell",
-    "settings": "Gosodiadau",
-    "admin": "Admin",
-    "logout": "Allgofnodi",
-    "directMessages": "Negeseuon Uniongyrchol"
-  },
-  "notification": {
-    "likedPhoto": "wedi hoffi eich post.",
-    "likedComment": "wedi hoffi eich sylw.",
-    "startedFollowingYou": "wedi dechrau eich dilyn .",
-    "commented": "gwnaeth sylwadau ar eich swydd.",
-    "mentionedYou": "soniodd amdanoch chi.",
-    "shared": "wedi rhannu eich post."
-  },
-  "profile": {
-    "emptyTimeline": "Nid oes gan y defnyddiwr hwn swyddi eto!",
-    "emptyFollowers": "Nid oes gan y defnyddiwr hwn ddilynwyr eto!",
-    "emptyFollowing": "Nid yw'r defnyddiwr hwn yn dilyn unrhyw un eto!",
-    "emptySaved": "Nid ydych wedi arbed unrhyw bostiadau eto!",
-    "savedWarning": "Dim ond chi sy'n gallu gweld beth rydych chi wedi'i arbed",
-    "privateProfileWarning": "Mae'r Cyfrif hwn yn Breifat",
-    "alreadyFollow": "Eisoes yn dilyn {username}?",
-    "loginToSeeProfile": "i weld eu lluniau a'u fideos.",
-    "status.disabled.header": "Proffil Ddim ar Gael",
-    "status.disabled.body": "Mae'n ddrwg gennym, nid yw'r proffil hwn ar gael ar hyn o bryd. Rhowch gynnig arall arni cyn bo hir."
-  },
-  "site": {
-    "about": "Amdamon",
-    "help": "Help",
-    "language": "Iaith",
-    "fediverse": "Ffedirasiwn",
-    "opensource": "Ffynhonnell Agor",
-    "terms": "Termau",
-    "privacy": "Preifatrwydd",
-    "l10nWip": "Rydym yn dal i weithio ar gymorth lleoleiddio",
-    "currentLocale": "Locale Cyfredol",
-    "selectLocale": "Dewiswch un o'r ieithoedd a gefnogir",
-    "contact": "Cysylltu",
-    "contact-us": "Cysylltu â Ni"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "Mae eich llinell amser yn wag."
-  },
   "web": {
     "common": {
       "comment": "Gwneud Sylw",

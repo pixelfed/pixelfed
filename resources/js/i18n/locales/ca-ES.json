@@ -1,11 +1,4 @@
 {
-  "exception": {
-    "compose": {
-      "invalid": {
-        "album": "Cal que afegiu una foto, un vídeo o diverses fotos."
-      }
-    }
-  },
   "helpcenter": {
     "helpcenter": "Centre de suport",
     "whatsnew": "El més nou",
@@ -25,62 +18,6 @@
     "safetyTips": "Apunts de Seguretat",
     "reportSomething": "Reportar alguna cosa",
     "dataPolicy": "Política de dades"
-  },
-  "navmenu": {
-    "search": "Cerca",
-    "home": "Inici",
-    "local": "Local",
-    "network": "Xarxa",
-    "discover": "Descobrir",
-    "viewMyProfile": "Veure el meu perfil",
-    "myProfile": "El meu perfil",
-    "myTimeline": "La meva Línia temporal",
-    "publicTimeline": "Línia temporal Pública",
-    "remoteFollow": "Seguiment Remot",
-    "settings": "Ajustatges",
-    "admin": "Admin",
-    "logout": "Tanca la sessió",
-    "directMessages": "Missatges Directes",
-    "composePost": "Compon una publicació"
-  },
-  "notification": {
-    "likedPhoto": "li ha agradat la vostra publicació.",
-    "likedComment": "li ha agradat el vostre comentari.",
-    "startedFollowingYou": "ha començat a seguir-vos.",
-    "commented": "ha comentat la vostra publicació.",
-    "mentionedYou": "us ha esmentat.",
-    "shared": "ha compartit la vostra publicació."
-  },
-  "profile": {
-    "emptyTimeline": "Aquest compte encara no ha publicat res!",
-    "emptyFollowers": "A aquest compte encara no el segueix ningú!",
-    "emptyFollowing": "Aquest compte encara no segueix ningú!",
-    "emptySaved": "Encara no heu desat cap publicació!",
-    "savedWarning": "Ningú més pot veure el que heu desat",
-    "privateProfileWarning": "Aquest compte és privat",
-    "alreadyFollow": "Ja seguiu a {username}?",
-    "loginToSeeProfile": "per veure les seves fotos i vídeos.",
-    "status.disabled.header": "Perfil no disponible",
-    "status.disabled.body": "Perdoneu, aquest perfil no està disponible en aquest moment. Proveu d'accedir-hi d'aquí a una estona."
-  },
-  "site": {
-    "about": "Sobre... ",
-    "help": "Suport",
-    "language": "Llengua",
-    "fediverse": "Fediverse",
-    "opensource": "Codi Obert",
-    "terms": "Condicions",
-    "privacy": "Privacitat",
-    "l10nWip": "Estem treballant en el suport local",
-    "currentLocale": "Configuració local actual",
-    "selectLocale": "Seleccioneu una de les llengües disponibles",
-    "contact": "Contacta",
-    "contact-us": "Contacteu-nos",
-    "places": "Llocs",
-    "profiles": "Perfils"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "La vostra línia temporal és buida."
   },
   "web": {
     "common": {

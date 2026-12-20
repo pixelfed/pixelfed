@@ -1,11 +1,4 @@
 {
-  "exception": {
-    "compose": {
-      "invalid": {
-        "album": "Musi zawierać jedno zdjęcie lub film, lub wiele zdjęć."
-      }
-    }
-  },
   "helpcenter": {
     "helpcenter": "Centrum pomocy",
     "whatsnew": "Co nowego",
@@ -26,62 +19,6 @@
     "reportSomething": "Zgłaszanie treści",
     "dataPolicy": "Polityka przechowywania danych",
     "taggingPeople": "Tagowanie ludzi"
-  },
-  "navmenu": {
-    "search": "Szukaj",
-    "home": "Strona główna",
-    "local": "Lokalne",
-    "network": "Sieć",
-    "discover": "Odkrywaj",
-    "viewMyProfile": "Pokaż mój profil",
-    "myProfile": "Mój profil",
-    "myTimeline": "Moja oś czasu",
-    "publicTimeline": "Publiczna oś czasu",
-    "remoteFollow": "Zdalne śledzenie",
-    "settings": "Ustawienia",
-    "admin": "Administracja",
-    "logout": "Wyloguj się",
-    "directMessages": "Wiadomości bezpośrednie",
-    "composePost": "Uwtórz wpis"
-  },
-  "notification": {
-    "likedPhoto": "polubił(a) Twoje zdjęcie.",
-    "likedComment": "polubił(a) Twój komentarz.",
-    "startedFollowingYou": "zaczął(-ęła) Cię obserwować.",
-    "commented": "skomentował(a) Twój wpis",
-    "mentionedYou": "wspomniał(a) o Tobie.",
-    "shared": "udostępnił(a) Twój wpis."
-  },
-  "profile": {
-    "emptyTimeline": "Ten użytkownik nie opublikował jeszcze niczego!",
-    "emptyFollowers": "Nikt nie obserwuje tego użytkownika!",
-    "emptyFollowing": "Ten użytkownik nie obserwuje nikogo!",
-    "emptySaved": "Nie zapisałeś(-aś) jeszcze niczego!",
-    "savedWarning": "Tylko Ty widzisz to, co zapisałeś(-aś)",
-    "privateProfileWarning": "To konto jest prywatne",
-    "alreadyFollow": "Już obserwujesz {username}?",
-    "loginToSeeProfile": "aby zobaczyć zdjęcia i filmy tego użytkownika.",
-    "status.disabled.header": "Profil jest niedostępny",
-    "status.disabled.body": "Przepraszamy, ten profil nie jest obecnie dostępny. Spróbuj ponownie za jakiś czas."
-  },
-  "site": {
-    "about": "O nas",
-    "help": "Pomoc",
-    "language": "Język",
-    "fediverse": "Fediwersum",
-    "opensource": "Otwarte źródło",
-    "terms": "Zasady",
-    "privacy": "Prywatność",
-    "l10nWip": "Wciąż pracujemy nad obsługą wielu języków",
-    "currentLocale": "Obecny język",
-    "selectLocale": "Wybierz jeden z dostępnych języków",
-    "contact": "Kontakt",
-    "contact-us": "Skontaktuj się z nami",
-    "places": "Miejsca",
-    "profiles": "Profile"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "Twoja oś czasu jest pusta."
   },
   "web": {
     "common": {

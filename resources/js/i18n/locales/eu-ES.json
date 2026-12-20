@@ -1,43 +1,4 @@
 {
-  "navmenu": {
-    "search": "Bilatu",
-    "home": "Sarrera",
-    "local": "Lokala",
-    "discover": "Esploratu",
-    "viewMyProfile": "Ikusi nire profila",
-    "myTimeline": "Nire denboralerroa",
-    "publicTimeline": "Denboralerro publikoa",
-    "remoteFollow": "Urruneko Jarraipena",
-    "settings": "Ezarpenak",
-    "admin": "Admin",
-    "logout": "Irten",
-    "directMessages": "Mezu zuzenak"
-  },
-  "notification": {
-    "likedPhoto": "-(e)k argazkia gustuko du.",
-    "startedFollowingYou": "jarraitzen hasi zaizu."
-  },
-  "profile": {
-    "emptyTimeline": "Erabiltzaile honek oraindik ez du ezer bidali!",
-    "emptyFollowers": "Erabiltzaile honek ez du jarraitzailerik!",
-    "emptyFollowing": "Erabiltzaile honek oraindik ez du inor jarraitzen",
-    "savedWarning": "Gordetakoa zuk bakarrik ikusi dezakezu"
-  },
-  "site": {
-    "about": "Honi buruz",
-    "help": "Laguntza",
-    "language": "Hizkuntza",
-    "fediverse": "Fedibertsoa",
-    "opensource": "Kode irekia",
-    "terms": "Baldintzak",
-    "privacy": "Pribatutasuna",
-    "l10nWip": "Oraindik lokalizazioen sustenguan lanean ari gara",
-    "currentLocale": "Uneko lokalizazioa",
-    "selectLocale": "Aukeratu onartutako hizkuntzetako bat"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "Zure denbora lerroa hutsik dago."
-  },
   "web": {
     "common": {
       "comment": "Iruzkindu",

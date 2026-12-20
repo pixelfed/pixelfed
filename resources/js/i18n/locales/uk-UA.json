@@ -1,11 +1,4 @@
 {
-  "exception": {
-    "compose": {
-      "invalid": {
-        "album": "Мусить містити знімок, відеозапис чи декілька знімків."
-      }
-    }
-  },
   "helpcenter": {
     "helpcenter": "Довідка",
     "whatsnew": "Що нового",
@@ -26,62 +19,6 @@
     "reportSomething": "Скарга на щось",
     "dataPolicy": "Політика даних",
     "taggingPeople": "Позначення людей"
-  },
-  "navmenu": {
-    "search": "Пошук",
-    "home": "Дім",
-    "local": "Поруч",
-    "network": "Мережа",
-    "discover": "Цікаве",
-    "viewMyProfile": "Переглянути свій профіль",
-    "myProfile": "Мій профіль",
-    "myTimeline": "Моя стрічка",
-    "publicTimeline": "Загальнодоступна стрічка",
-    "remoteFollow": "Стеження ззовні",
-    "settings": "Параметри",
-    "admin": "Адміністрування",
-    "logout": "Вийти",
-    "directMessages": "Прямі листи",
-    "composePost": "Написати допис"
-  },
-  "notification": {
-    "likedPhoto": "ставить уподобання під ваш допис.",
-    "likedComment": "ставить уподобання під ваш коментар.",
-    "startedFollowingYou": "починає за вами стежити.",
-    "commented": "коментує ваш допис.",
-    "mentionedYou": "згадує вам.",
-    "shared": "поширює ваш допис."
-  },
-  "profile": {
-    "emptyTimeline": "Дописів іще нема.",
-    "emptyFollowers": "Ніхто ще не стежить.",
-    "emptyFollowing": "Ще ні за ким не стежить.",
-    "emptySaved": "Ви ще не зберігали дописів.",
-    "savedWarning": "Лише ви можете переглянути, що зберегли",
-    "privateProfileWarning": "Обліковий запис приватний",
-    "alreadyFollow": "Уже стежите за {username}?",
-    "loginToSeeProfile": "для перегляду їхніх фото й відео.",
-    "status.disabled.header": "Профіль недоступний",
-    "status.disabled.body": "На жаль, профіль зараз недоступний. Будь ласка, повторіть спробу згодом."
-  },
-  "site": {
-    "about": "Про застосунок",
-    "help": "Довідка",
-    "language": "Мова",
-    "fediverse": "Федіверс",
-    "opensource": "Вільне ПЗ",
-    "terms": "Умови",
-    "privacy": "Приватність",
-    "l10nWip": "Переклад іще в роботі",
-    "currentLocale": "Поточна мова",
-    "selectLocale": "Оберіть підтримувану мову",
-    "contact": "Сконтактувати",
-    "contact-us": "Напишіть нам",
-    "places": "Місця",
-    "profiles": "Профілі"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "Ваша стрічка порожня."
   },
   "web": {
     "common": {

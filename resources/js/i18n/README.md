@@ -6,7 +6,7 @@ The web app uses [vue-i18n](https://vue-i18n.intlify.dev/) with the same strings
 
 - English source: `lang/en-US/*.php`. New web app strings go in `lang/en-US/webui.php`, grouped by page (`webui.landing.*`).
 - Other languages: `lang/<locale>/*.php`, written by Crowdin. Missing keys fall back to `en-US`.
-- `auth`, `pagination`, `passwords` and `validation` stay on the server and are not exported.
+- Only the groups listed in `FrontendMessages::WEB_APP` (`helpcenter`, `web`, `webui`) are exported. Everything else stays on the server. If a component needs a key from another group, add the group there; a test fails when the web app looks up a group that isn't exported.
 - `locales/<locale>.json` is generated. Don't edit it by hand.
 
 After changing anything in `lang/`, run:

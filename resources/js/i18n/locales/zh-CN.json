@@ -1,11 +1,4 @@
 {
-  "exception": {
-    "compose": {
-      "invalid": {
-        "album": "必须包含一张照片，视频或多张照片。"
-      }
-    }
-  },
   "helpcenter": {
     "helpcenter": "帮助中心",
     "whatsnew": "有什么新发现",
@@ -26,62 +19,6 @@
     "reportSomething": "报告某事",
     "dataPolicy": "数据政策",
     "taggingPeople": "标签人物"
-  },
-  "navmenu": {
-    "search": "搜索",
-    "home": "首页",
-    "local": "本地",
-    "network": "网络",
-    "discover": "发现",
-    "viewMyProfile": "浏览我的主页",
-    "myProfile": "我的主页",
-    "myTimeline": "我的时间线",
-    "publicTimeline": "公开的时间线",
-    "remoteFollow": "远程关注",
-    "settings": "设置",
-    "admin": "管理",
-    "logout": "退出",
-    "directMessages": "直接信息",
-    "composePost": "发表文字"
-  },
-  "notification": {
-    "likedPhoto": "喜欢你的帖子",
-    "likedComment": "喜欢你的评论",
-    "startedFollowingYou": "开始关注你",
-    "commented": "评论了你的帖子",
-    "mentionedYou": "提到你",
-    "shared": "分享了你的贴子"
-  },
-  "profile": {
-    "emptyTimeline": "这个用户还没发表任何帖子",
-    "emptyFollowers": "这个用户还没有任何关注者",
-    "emptyFollowing": "此用户尚未关注任何人！",
-    "emptySaved": "您还没有保存任何帖子！",
-    "savedWarning": "仅有自己可见",
-    "privateProfileWarning": "此帐户是私有的",
-    "alreadyFollow": "已经关注 {username}?",
-    "loginToSeeProfile": "查看他们的照片和视频。",
-    "status.disabled.header": "主页不可用",
-    "status.disabled.body": "抱歉，此个人主页暂时未开放。请稍后再试。"
-  },
-  "site": {
-    "about": "关于",
-    "help": "帮助",
-    "language": "语言",
-    "fediverse": "Fediverse",
-    "opensource": "开源代码",
-    "terms": "服务条款",
-    "privacy": "隐私",
-    "l10nWip": "我们仍在进行本地化支持",
-    "currentLocale": "当前语言环境",
-    "selectLocale": "选择一种支持的语言",
-    "contact": "联系",
-    "contact-us": "联系我们",
-    "places": "地点",
-    "profiles": "简介"
-  },
-  "timeline": {
-    "emptyPersonalTimeline": "您的时间线是空的"
   },
   "web": {
     "common": {

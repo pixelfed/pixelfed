@@ -36,7 +36,7 @@ it('keeps server only files out of the web app', function () {
     $groups = FrontendMessages::groups('en-US');
 
     expect($groups)->toContain('web');
-    foreach (FrontendMessages::SERVER_ONLY as $group) {
+    foreach (['auth', 'pagination', 'passwords', 'validation', 'settings'] as $group) {
         expect($groups)->not->toContain($group);
     }
 });
@@ -59,4 +59,37 @@ it('has up to date web app message files for every locale', function () {
         expect(File::get(FrontendMessages::path($locale)))
             ->toBe(FrontendMessages::encode(FrontendMessages::forLocale($locale)), "Run php artisan i18n:export --force ({$locale} is out of date)");
     }
+});
+
+it('only exports the groups the web app reads', function () {
+    expect(FrontendMessages::groups('en-US'))->toBe(['helpcenter', 'web', 'webui']);
+
+    $messages = json_decode(File::get(FrontendMessages::path('en-US')), true);
+
+    expect(array_keys($messages))->toBe(['helpcenter', 'web', 'webui']);
+});
+
+it('exports every group the web app looks up', function () {
+    $used = [];
+
+    foreach (File::allFiles(resource_path('js')) as $file) {
+        $path = str_replace('\\', '/', $file->getPathname());
+
+        if (! preg_match('/\.(vue|ts)$/', $path) || str_contains($path, '/__tests__/') || str_contains($path, '/i18n/locales/')) {
+            continue;
+        }
+
+        preg_match_all('/\bt[em]?\(\s*[\'"`]([a-z]+)\./', $file->getContents(), $calls);
+        preg_match_all('/(?<![:\w-])keypath(?:="|:\s*[\'"`])([a-z]+)\./', $file->getContents(), $paths);
+
+        foreach (array_merge($calls[1], $paths[1]) as $group) {
+            $used[$group][] = $file->getRelativePathname();
+        }
+    }
+
+    expect($used)->not->toBeEmpty();
+
+    $missing = array_diff_key($used, array_flip(FrontendMessages::groups('en-US')));
+
+    expect($missing)->toBe([], 'Add these groups to FrontendMessages::WEB_APP');
 });
