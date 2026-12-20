@@ -11,6 +11,7 @@ use App\Services\LandingContentService;
 use App\Services\PublicContentService;
 use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Services\RemoteVideos\RemoteVideoService;
+use App\Services\SensitiveProfileService;
 use App\Services\WebUiUrls;
 use App\Support\CursorToken;
 use Illuminate\Http\JsonResponse;
@@ -100,7 +101,7 @@ class PublicContentController extends Controller
     {
         $this->guard();
 
-        $status = PublicContentService::status($id);
+        $status = PublicContentService::status($id) ?? $this->sensitive($id);
 
         abort_unless($status, 404, 'Record not found');
 
@@ -111,7 +112,7 @@ class PublicContentController extends Controller
     {
         $this->guard();
 
-        $status = PublicContentService::status($id);
+        $status = PublicContentService::status($id) ?? $this->sensitive($id);
 
         abort_unless($status, 404, 'Record not found');
 
@@ -232,6 +233,17 @@ class PublicContentController extends Controller
         }
 
         return $this->json($data, 200, $headers);
+    }
+
+    protected function sensitive(string $id): ?array
+    {
+        $status = PublicContentService::status($id, false);
+
+        if ($status) {
+            SensitiveProfileService::abortForGuest(Auth::user() ?? Auth::guard('api')->user(), $status['account']['id'], $status['account']['acct'] ?? null);
+        }
+
+        return $status;
     }
 
     protected function guard(): void

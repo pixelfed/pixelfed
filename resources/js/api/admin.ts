@@ -166,7 +166,7 @@ import type {
   UserSort,
   UsersPage,
 } from '@/types/admin'
-import type { AnnouncementStyle } from '@/types/pixelfed'
+import type { AnnouncementStyle, SensitiveLabel } from '@/types/pixelfed'
 
 const BASE = '/api/v1.2/admin'
 
@@ -374,6 +374,17 @@ export function actOnUser(
     ...(reason ? { reason } : {}),
     ...suspend,
   })
+}
+
+export function setUserSensitiveProfile(
+  id: string,
+  input: { labels: SensitiveLabel[]; note: string | null },
+): Promise<AdminUserDetail> {
+  return putJson<AdminUserDetail>(`${BASE}/users/${id}/sensitive-profile`, input)
+}
+
+export function clearUserSensitiveProfile(id: string): Promise<AdminUserDetail> {
+  return deleteJson<AdminUserDetail>(`${BASE}/users/${id}/sensitive-profile`)
 }
 
 export function messageUser(id: string, message: string): Promise<{ sent: boolean }> {

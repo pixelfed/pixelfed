@@ -650,6 +650,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('users/bulk', [AdminUsersV1Dot2Controller::class, 'bulk']);
             Route::get('users/{id}', [AdminUsersV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::post('users/{id}/action', [AdminUsersV1Dot2Controller::class, 'action'])->whereNumber('id');
+            Route::put('users/{id}/sensitive-profile', [AdminUsersV1Dot2Controller::class, 'sensitiveProfile'])->whereNumber('id')->middleware('throttle:30,1');
+            Route::delete('users/{id}/sensitive-profile', [AdminUsersV1Dot2Controller::class, 'clearSensitiveProfile'])->whereNumber('id')->middleware('throttle:30,1');
             Route::get('users/{id}/content', [AdminAccountContentV1Dot2Controller::class, 'local'])->whereNumber('id');
             Route::post('users/{id}/content/bulk', [AdminAccountContentV1Dot2Controller::class, 'localBulk'])->whereNumber('id')->middleware('throttle:30,1');
             Route::get('users/{id}/messages', [AdminAccountMessagesV1Dot2Controller::class, 'local'])->whereNumber('id');

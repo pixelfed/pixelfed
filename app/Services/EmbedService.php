@@ -93,7 +93,7 @@ class EmbedService
             return false;
         }
 
-        return AccountService::canEmbed($profileId) && ! self::flaggedAsSpam($profileId);
+        return AccountService::canEmbed($profileId) && ! self::flaggedAsSpam($profileId) && ! SensitiveProfileService::has($profileId);
     }
 
     public static function flaggedAsSpam(int $profileId): bool

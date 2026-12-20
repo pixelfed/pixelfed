@@ -48,7 +48,10 @@ class SearchApiV2Service
 
         foreach (['accounts' => $accounts, 'statuses' => $statuses] as $key => $gate) {
             if (isset($results[$key]) && is_iterable($results[$key])) {
-                $results[$key] = collect($results[$key])->filter(fn ($item) => $gate($item))->values()->all();
+                $results[$key] = collect($results[$key])
+                    ->filter(fn ($item) => $gate($item) && ! SensitiveProfileService::has($key === 'accounts' ? data_get($item, 'id') : data_get($item, 'account.id')))
+                    ->values()
+                    ->all();
             }
         }
 

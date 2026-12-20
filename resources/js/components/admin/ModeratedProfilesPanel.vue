@@ -56,7 +56,7 @@ function showNotice(message: string) {
 function rulesOf(profile: ModeratedProfile): string[] {
   return [
     profile.blocked ? 'Blocked' : '',
-    profile.sensitive ? 'Sensitive' : '',
+    profile.sensitive_profile ? 'Sensitive profile' : profile.sensitive ? 'Sensitive' : '',
     profile.unlisted ? 'Hidden from feeds' : '',
   ].filter(Boolean)
 }

@@ -6,12 +6,14 @@ import ConversationView from '@/components/ConversationView.vue'
 import PostDetail from '@/components/PostDetail.vue'
 import PostEditModal from '@/components/PostEditModal.vue'
 import ReportModal from '@/components/ReportModal.vue'
+import SensitiveNotice from '@/components/SensitiveNotice.vue'
 import { postTitle, useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
 import { useStatus } from '@/composables/useStatus'
 import { loginHereUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
+import { sensitiveWall } from '@/utils/sensitiveProfile'
 import { canEdit } from '@/utils/statuses'
 
 const props = defineProps<{
@@ -22,11 +24,20 @@ const props = defineProps<{
 const { isCompact } = useLayout()
 const status = useStatus(() => props.id)
 
+const wall = computed(() => sensitiveWall(status.error.value))
 const notFound = computed(
   () => isAxiosError(status.error.value) && [403, 404, 410].includes(status.error.value.response?.status ?? 0),
 )
 
-useDocumentTitle(() => (status.data.value ? postTitle(status.data.value) : notFound.value ? 'Not found' : null))
+useDocumentTitle(() =>
+  status.data.value
+    ? postTitle(status.data.value)
+    : wall.value
+      ? 'Sensitive profile'
+      : notFound.value
+        ? 'Not found'
+        : null,
+)
 
 const route = useRoute()
 const router = useRouter()
@@ -60,7 +71,9 @@ watch(
 </script>
 
 <template>
-  <section v-if="!status.data.value" class="flex flex-col items-start gap-3 py-16">
+  <SensitiveNotice v-if="wall" mode="guest" subject="post" :acct="wall.acct" :labels="wall.labels" />
+
+  <section v-else-if="!status.data.value" class="flex flex-col items-start gap-3 py-16">
     <p v-if="status.isPending.value" class="text-mute">Loading.</p>
     <template v-else>
       <h1 class="font-display text-display">

@@ -6,6 +6,7 @@ import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import AdminSwitch from '@/components/admin/AdminSwitch.vue'
+import SensitiveLabelsFields from '@/components/admin/SensitiveLabelsFields.vue'
 import {
   useCreateModeratedProfile,
   useDeleteModeratedProfile,
@@ -13,7 +14,9 @@ import {
 } from '@/composables/useAdminFederation'
 import { getErrorMessage } from '@/lib/http'
 import type { ModeratedProfile } from '@/types/admin'
+import type { SensitiveLabel } from '@/types/pixelfed'
 import { dangerButton, inputClass, primaryButton, secondaryButton, textareaClass } from '@/utils/form'
+import { sameSensitiveLabels } from '@/utils/sensitiveProfile'
 
 type Rule = 'blocked' | 'sensitive' | 'unlisted'
 
@@ -55,13 +58,35 @@ const rules = ref<Record<Rule, boolean>>({
   unlisted: props.profile?.unlisted ?? false,
 })
 const note = ref(props.profile?.note ?? '')
+const labeled = ref(!!props.profile?.sensitive_profile)
+const labels = ref<SensitiveLabel[]>([...(props.profile?.sensitive_profile?.labels ?? [])])
+const labelNote = ref(props.profile?.sensitive_profile?.note ?? '')
 const error = ref('')
 const confirmingRemove = ref(false)
 
 const editing = computed(() => !!props.profile)
 const title = computed(() => (editing.value ? 'Profile rules' : 'Add profile rules'))
 const pending = computed(() => create.isPending.value || update.isPending.value || remove.isPending.value)
-const anyRule = computed(() => rules.value.blocked || rules.value.sensitive || rules.value.unlisted)
+const anyRule = computed(() => rules.value.blocked || rules.value.sensitive || rules.value.unlisted || labeled.value)
+const labelsMissing = computed(() => {
+  if (!labeled.value || rules.value.blocked) {
+    return ''
+  }
+  if (labels.value.length === 0) {
+    return 'Pick what the profile includes.'
+  }
+  return labels.value.includes('other') && !labelNote.value.trim() ? 'Describe what Other covers.' : ''
+})
+const labelsDirty = computed(() => {
+  const current = props.profile?.sensitive_profile ?? null
+  if (!labeled.value || rules.value.blocked) {
+    return !!current
+  }
+  if (!current) {
+    return true
+  }
+  return !sameSensitiveLabels(labels.value, current.labels) || (current.note ?? '') !== noteFor(labels.value)
+})
 const blocking = computed(() => rules.value.blocked && !props.profile?.blocked)
 const placeholder = computed(() => (props.domain ? `@name@${props.domain}` : '@name@server.example'))
 const dirty = computed(() => {
@@ -73,17 +98,45 @@ const dirty = computed(() => {
     p.blocked !== rules.value.blocked ||
     p.sensitive !== rules.value.sensitive ||
     p.unlisted !== rules.value.unlisted ||
-    (p.note ?? '') !== note.value.trim()
+    (p.note ?? '') !== note.value.trim() ||
+    labelsDirty.value
   )
 })
-const ready = computed(() => anyRule.value && dirty.value && (editing.value || account.value.trim() !== ''))
+const ready = computed(
+  () => anyRule.value && dirty.value && !labelsMissing.value && (editing.value || account.value.trim() !== ''),
+)
+
+function noteFor(picked: SensitiveLabel[]): string {
+  return picked.includes('other') ? labelNote.value.trim() : ''
+}
+
+function toggleRule(key: Rule) {
+  if (key === 'sensitive' && labeled.value && !rules.value.blocked) {
+    return
+  }
+  rules.value[key] = !rules.value[key]
+}
+
+function toggleLabeled() {
+  labeled.value = !labeled.value
+  if (labeled.value) {
+    rules.value.sensitive = true
+  }
+}
 
 function submit() {
   if (!ready.value || pending.value) {
     return
   }
   error.value = ''
-  const input = { ...rules.value, note: note.value.trim() || null }
+  const label = labeled.value && !rules.value.blocked
+  const input = {
+    ...rules.value,
+    sensitive: rules.value.sensitive || label,
+    note: note.value.trim() || null,
+    sensitive_profile: label,
+    ...(label ? { labels: labels.value, label_note: noteFor(labels.value) || null } : {}),
+  }
   const handlers = {
     onSuccess: (saved: ModeratedProfile) =>
       emit('saved', saved, blocking.value ? `@${saved.acct ?? 'profile'} is blocked.` : 'Rules saved.'),
@@ -150,9 +203,38 @@ function removeRules() {
           <div v-for="rule in RULES" :key="rule.key" class="flex items-center gap-3.5 border-t border-line py-3">
             <span class="flex flex-1 flex-col">
               <span class="font-semibold">{{ rule.label }}</span>
-              <span class="text-small text-mute">{{ rule.hint }}</span>
+              <span class="text-small text-mute">
+                {{
+                  rule.key === 'sensitive' && labeled && !rules.blocked
+                    ? 'Always on for sensitive profiles.'
+                    : rule.hint
+                }}
+              </span>
             </span>
-            <AdminSwitch :checked="rules[rule.key]" :label="rule.label" @toggle="rules[rule.key] = !rules[rule.key]" />
+            <AdminSwitch
+              :checked="rules[rule.key] || (rule.key === 'sensitive' && labeled && !rules.blocked)"
+              :label="rule.label"
+              :disabled="rule.key === 'sensitive' && labeled && !rules.blocked"
+              @toggle="toggleRule(rule.key)"
+            />
+          </div>
+          <div v-if="!rules.blocked" class="flex flex-col gap-3 border-t border-line py-3" data-sensitive-rule>
+            <div class="flex items-center gap-3.5">
+              <span class="flex flex-1 flex-col">
+                <span class="font-semibold">Sensitive profile</span>
+                <span class="text-small text-mute">
+                  People must log in and see a warning before the profile opens. Hidden from Discover, trending and
+                  search.
+                </span>
+              </span>
+              <AdminSwitch :checked="labeled" label="Sensitive profile" @toggle="toggleLabeled" />
+            </div>
+            <SensitiveLabelsFields
+              v-if="labeled"
+              v-model:labels="labels"
+              v-model:note="labelNote"
+              id-prefix="moderated-labels"
+            />
           </div>
         </div>
         <p v-if="blocking" class="m-0 rounded-[18px] bg-tile px-4 py-3 text-small" role="note">
@@ -185,6 +267,7 @@ function removeRules() {
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
         <span v-if="error" class="mr-auto text-caption text-like" role="alert">{{ error }}</span>
         <span v-else-if="!anyRule" class="mr-auto text-caption text-mute">Pick at least one rule.</span>
+        <span v-else-if="labelsMissing" class="mr-auto text-caption text-mute">{{ labelsMissing }}</span>
         <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
         <button type="submit" :class="blocking ? dangerButton : primaryButton" :disabled="!ready || pending">
           {{ create.isPending.value || update.isPending.value ? 'Saving' : blocking ? 'Block and save' : 'Save' }}

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
+import { blockAccount, muteAccount, unblockAccount, unmuteAccount } from '@/api/relationships'
 import { pinStatus, unpinStatus } from '@/api/statuses'
 import AddToCollectionModal from '@/components/AddToCollectionModal.vue'
 import CameraDetailsModal from '@/components/camera/CameraDetailsModal.vue'
@@ -22,11 +23,11 @@ import { prefetchModerationPost, useModeratePost, type ModerationAction } from '
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
-import { useDeleteStatus } from '@/composables/useStatusActions'
+import { removeAccountFromTimelines, useDeleteStatus } from '@/composables/useStatusActions'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
 import type { AdminPostDetail } from '@/types/admin'
-import type { Status } from '@/types/pixelfed'
+import type { Relationship, Status } from '@/types/pixelfed'
 import { hasCamera } from '@/utils/camera'
 import { canCollect } from '@/utils/collections'
 import type { EmbedTarget } from '@/utils/embed'
@@ -71,6 +72,8 @@ const cameraOpen = ref(false)
 const embedding = ref(false)
 const moderating = ref(false)
 const adminRemoving = ref<{ local: boolean; server: string | null } | null>(null)
+const confirmBlock = ref(false)
+const known = ref<Relationship | null>(null)
 const { style: cameraStyle } = useCameraView()
 
 const post = computed(() => props.status.reblog ?? props.status)
@@ -80,6 +83,10 @@ const editable = computed(() => canEdit(post.value, user.value?.id))
 const archivable = computed(() => canArchive(post.value, user.value?.id))
 const archived = computed(() => isSelf.value && isArchived(post.value))
 const canModerate = computed(() => !!user.value?.is_admin && !isSelf.value)
+const canRelate = computed(() => !!user.value && !isSelf.value)
+const author = computed(() => post.value.account)
+const muting = computed(() => known.value?.id === author.value.id && !!known.value.muting)
+const blocking = computed(() => known.value?.id === author.value.id && !!known.value.blocking)
 const menuTitle = computed(() =>
   moderating.value ? `Moderate @${post.value.account.acct}` : `Post by ${post.value.account.acct}`,
 )
@@ -173,9 +180,59 @@ function onArchive() {
 }
 
 function onMenuOpen() {
+  known.value = canRelate.value
+    ? (queryClient.getQueryData<Relationship>(keys.relationship(author.value.id)) ?? null)
+    : null
   if (canModerate.value) {
     prefetchModerationPost(queryClient, post.value.id)
   }
+}
+
+function saveRelationship(next: Relationship, accountId: string) {
+  known.value = next
+  queryClient.setQueryData(keys.relationship(accountId), next)
+  if (next.muting || next.blocking) {
+    removeAccountFromTimelines(queryClient, accountId)
+  }
+  queryClient.invalidateQueries({ queryKey: keys.profiles() })
+  queryClient.invalidateQueries({ queryKey: keys.suggestions() })
+}
+
+const mute = useMutation({
+  mutationFn: (target: { id: string; acct: string; undo: boolean }) =>
+    target.undo ? unmuteAccount(target.id) : muteAccount(target.id),
+  onSuccess: (next, target) => {
+    saveRelationship(next, target.id)
+    toast.show({ message: next.muting ? `Muted ${target.acct}` : `Unmuted ${target.acct}` })
+  },
+  onError: () => toast.show({ message: 'That did not work. Try again.' }),
+})
+
+const block = useMutation({
+  mutationFn: (target: { id: string; acct: string; undo: boolean }) =>
+    target.undo ? unblockAccount(target.id) : blockAccount(target.id),
+  onSuccess: (next, target) => {
+    saveRelationship(next, target.id)
+    confirmBlock.value = false
+    toast.show({ message: next.blocking ? `Blocked ${target.acct}` : `Unblocked ${target.acct}` })
+  },
+})
+
+function relationTarget(undo: boolean) {
+  return { id: author.value.id, acct: author.value.acct, undo }
+}
+
+function onMute() {
+  mute.mutate(relationTarget(muting.value))
+}
+
+function onBlock() {
+  if (blocking.value) {
+    block.mutate(relationTarget(true))
+    return
+  }
+  block.reset()
+  confirmBlock.value = true
 }
 
 async function showModeration(next: boolean) {
@@ -296,9 +353,15 @@ async function copyLink() {
       >
         Moderate
       </DropdownItem>
-      <DropdownItem v-if="user && !isSelf" icon="flag-outline" tone="danger" divided @select="reporting = true">
-        Report
-      </DropdownItem>
+      <template v-if="canRelate">
+        <DropdownItem icon="volume-mute-outline" divided :disabled="mute.isPending.value" @select="onMute">
+          {{ muting ? 'Unmute' : 'Mute' }} {{ author.acct }}
+        </DropdownItem>
+        <DropdownItem icon="ban-outline" tone="danger" :disabled="block.isPending.value" @select="onBlock">
+          {{ blocking ? 'Unblock' : 'Block' }} {{ author.acct }}
+        </DropdownItem>
+        <DropdownItem icon="flag-outline" tone="danger" @select="reporting = true">Report</DropdownItem>
+      </template>
       <DropdownItem v-if="isSelf" icon="trash-outline" tone="danger" divided @select="confirming = true">
         Delete post
       </DropdownItem>
@@ -341,6 +404,18 @@ async function copyLink() {
     :error="adminRemove.isError.value ? getErrorMessage(adminRemove.error.value) : ''"
     @confirm="onAdminDelete"
     @close="adminRemoving = null"
+  />
+  <ConfirmModal
+    v-if="confirmBlock"
+    :title="`Block ${author.acct}?`"
+    body="They will not be able to follow you or see your posts, and you will not see theirs. They will not be told."
+    confirm-label="Block"
+    pending-label="Blocking"
+    tone="danger"
+    :pending="block.isPending.value"
+    :error="block.isError.value ? getErrorMessage(block.error.value) : ''"
+    @confirm="block.mutate(relationTarget(false))"
+    @close="confirmBlock = false"
   />
   <AddToCollectionModal v-if="collecting" :status="post" @close="collecting = false" />
   <CollectedByModal v-if="collectedBy" :status="post" @close="collectedBy = false" />

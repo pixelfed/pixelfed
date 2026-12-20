@@ -47,7 +47,7 @@ class DiscoverFeedService
 
         $skip = $viewerId ? self::excluded($viewerId, self::showsOwn($setting)) : ['posts' => [], 'authors' => []];
         $removed = DiscoverRemovalService::sets();
-        $authors = ($skip['authors'] ? array_flip($skip['authors']) : []) + $removed['accounts'];
+        $authors = ($skip['authors'] ? array_flip($skip['authors']) : []) + $removed['accounts'] + SensitiveProfileService::lookup();
         $posts = ($skip['posts'] ? array_flip($skip['posts']) : []) + $removed['posts'];
         $authorOf = $lists['authors'];
         $offset = self::offset($cursor);

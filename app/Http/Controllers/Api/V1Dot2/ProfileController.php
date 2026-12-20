@@ -23,6 +23,7 @@ use App\Services\RelationshipService;
 use App\Services\RemoteCollectionService;
 use App\Services\RemoteStarterKitService;
 use App\Services\RemoteVideos\RemoteVideoChannelService;
+use App\Services\SensitiveProfileService;
 use App\Services\StarterKitService;
 use App\Services\StatusService;
 use App\Services\StoryIndexService;
@@ -56,6 +57,8 @@ class ProfileController extends Controller
         if ($profile === null) {
             abort(404, 'Record not found');
         }
+
+        SensitiveProfileService::abortForGuest($viewer, $profile->id, ltrim((string) $profile->username, '@'));
 
         $local = $profile->domain === null && $profile->user_id !== null;
         $actor = $profile->domain !== null ? Profile::query()->find($profile->id) : null;
@@ -170,6 +173,8 @@ class ProfileController extends Controller
 
         abort_if($profile === null, 404, 'Record not found');
 
+        SensitiveProfileService::abortForGuest($viewer, $profile->id, ltrim((string) $profile->username, '@'));
+
         $account = $viewer ? AccountService::get($profile->id, true) : PublicContentService::account($profile->id);
 
         if (! is_array($account) || ! isset($account['id']) || PublicContentService::bannedUrl($account['url'] ?? null)) {
@@ -244,6 +249,8 @@ class ProfileController extends Controller
         $profile = $found !== null && $found->domain !== null ? Profile::query()->find($found->id) : null;
 
         abort_if(! $profile || PublicContentService::bannedUrl($profile->remote_url), 404, 'Record not found');
+
+        SensitiveProfileService::abortForGuest($viewer, $profile->id, ltrim((string) $profile->username, '@'));
 
         return $this->json(['backfill' => $this->backfill($profile, null)]);
     }
@@ -332,7 +339,7 @@ class ProfileController extends Controller
         $lookup = ($domain === null || $domain === $local) ? $parts[0] : '@'.$parts[0].'@'.$domain;
 
         $profile = DB::table('profiles')
-            ->select(['id', 'domain', 'user_id', 'status', 'profile_layout'])
+            ->select(['id', 'username', 'domain', 'user_id', 'status', 'profile_layout'])
             ->where('username', $lookup)
             ->whereNull('deleted_at')
             ->first();

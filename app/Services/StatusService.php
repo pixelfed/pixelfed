@@ -99,6 +99,7 @@ class StatusService
             unset($res['_pid']);
         }
 
+        $res = SensitiveProfileService::markStatus($res);
         $res = CameraService::apply($res, $mastodonMode !== true);
 
         // Legacy _pe clients that don't resolve `reblog` would render a boost

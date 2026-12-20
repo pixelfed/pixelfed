@@ -565,6 +565,10 @@ class CollectionService
             return false;
         }
 
+        if (! $viewer && SensitiveProfileService::has($ownerId)) {
+            return false;
+        }
+
         $owner = AccountService::get($ownerId, true);
 
         if (! $owner) {
@@ -601,7 +605,7 @@ class CollectionService
                 continue;
             }
 
-            if ($viewerId === null && LocalOnlyService::status($status)) {
+            if ($viewerId === null && (LocalOnlyService::status($status) || SensitiveProfileService::has($status['account']['id']))) {
                 continue;
             }
 

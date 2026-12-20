@@ -127,6 +127,23 @@ export function removeStatus(queryClient: QueryClient, status: Status) {
   queryClient.invalidateQueries({ queryKey: keys.profiles() })
 }
 
+export function removeAccountFromTimelines(queryClient: QueryClient, accountId: string) {
+  const keep = (item: Status) => item.account?.id !== accountId && item.reblog?.account?.id !== accountId
+
+  for (const queryKey of [keys.timelines(), keys.discoverFeeds()]) {
+    queryClient.setQueriesData<TimelineData>({ queryKey }, (old) =>
+      old?.pages
+        ? {
+            ...old,
+            pages: old.pages.map((page) =>
+              Array.isArray(page.data) ? { ...page, data: page.data.filter(keep) } : page,
+            ),
+          }
+        : old,
+    )
+  }
+}
+
 export function useDeleteStatus() {
   const queryClient = useQueryClient()
   const toast = useToast()

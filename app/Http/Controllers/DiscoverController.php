@@ -15,6 +15,7 @@ use App\Services\LikeService;
 use App\Services\MemberRoleService;
 use App\Services\PopularAccountsService;
 use App\Services\ReblogService;
+use App\Services\SensitiveProfileService;
 use App\Services\SnowflakeService;
 use App\Services\StatusHashtagService;
 use App\Services\StatusService;
@@ -171,7 +172,8 @@ class DiscoverController extends Controller
             return
                 $s &&
                 isset($s['account'], $s['account']['id']) &&
-                ! in_array($s['account']['id'], $filtered);
+                ! in_array($s['account']['id'], $filtered) &&
+                ! SensitiveProfileService::has($s['account']['id']);
         })->values();
 
         return response()->json($res);

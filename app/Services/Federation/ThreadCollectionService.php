@@ -173,7 +173,7 @@ class ThreadCollectionService
 
     private static function itemId(object $row): ?string
     {
-        $status = PublicContentService::status($row->id);
+        $status = PublicContentService::status($row->id, false);
 
         if ($status === null) {
             return null;

@@ -15,6 +15,7 @@ use App\Services\NetworkTimelineService;
 use App\Services\PublicTimelineService;
 use App\Services\ReblogService;
 use App\Services\RelationshipService;
+use App\Services\SensitiveProfileService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
 use App\Transformer\Api\StatusStatelessTransformer;
@@ -107,6 +108,7 @@ class PublicApiController extends Controller
         $profile = Profile::whereUsername($username)->whereNull('status')->firstOrFail();
         $status = Status::whereProfileId($profile->id)->findOrFail($postid);
         $this->scopeCheck($profile, $status);
+        SensitiveProfileService::abortForGuest($request->user(), $profile->id, $profile->username);
         if (! $request->user()) {
             $cached = StatusService::get($status->id, false);
             abort_if(! in_array($cached['visibility'], ['public', 'unlisted']), 403);
@@ -126,6 +128,7 @@ class PublicApiController extends Controller
         $profile = Profile::whereUsername($username)->whereNull('status')->firstOrFail();
         $status = Status::whereProfileId($profile->id)->findOrFail($postid);
         $this->scopeCheck($profile, $status);
+        SensitiveProfileService::abortForGuest($request->user(), $profile->id, $profile->username);
         if (! $request->user()) {
             $res = [
                 'user' => [],
@@ -166,6 +169,7 @@ class PublicApiController extends Controller
         $profile = Profile::whereNull('status')->findOrFail($username);
         $status = Status::whereProfileId($profile->id)->whereCommentsDisabled(false)->findOrFail($postId);
         $this->scopeCheck($profile, $status);
+        SensitiveProfileService::abortForGuest($request->user(), $profile->id);
 
         $pid = $request->user()?->profile_id;
 
@@ -552,6 +556,7 @@ class PublicApiController extends Controller
 
     public function account(Request $request, $id): JsonResponse
     {
+        SensitiveProfileService::abortForGuest($request->user(), $id);
         $res = AccountService::get($id);
         if ($res && isset($res['local'], $res['url']) && ! $res['local']) {
             $domain = parse_url($res['url'], PHP_URL_HOST);
@@ -576,6 +581,7 @@ class PublicApiController extends Controller
         $user = $request->user();
         $profile = AccountService::get($id);
         abort_if(! $profile, 404);
+        SensitiveProfileService::abortForGuest($user, $profile['id'], $profile['acct'] ?? null);
 
         if ($profile && isset($profile['local'], $profile['url']) && ! $profile['local']) {
             $domain = parse_url($profile['url'], PHP_URL_HOST);

@@ -29,10 +29,18 @@ export interface Account {
   discover_in_nav?: boolean
   created_at?: string
   moved?: MovedAccount | null
+  sensitive_profile?: SensitiveProfileLabels | null
   [key: string]: any
 }
 
 export type MovedAccount = Pick<Account, 'id' | 'acct' | 'avatar'>
+
+export type SensitiveLabel = 'nudity' | 'sexual' | 'violence' | 'other'
+
+export interface SensitiveProfileLabels {
+  labels: SensitiveLabel[]
+  note: string | null
+}
 
 export interface CameraDetails {
   camera?: string
