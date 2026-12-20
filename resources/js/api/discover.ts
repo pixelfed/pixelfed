@@ -4,6 +4,7 @@ import type {
   DiscoverHome,
   DiscoverPage,
   DiscoverSettings,
+  SearchPlace,
   SearchResults,
   Status,
 } from '@/types/pixelfed'
@@ -40,9 +41,17 @@ export function lookupHost(query: string): string | null {
 export function search(query: string, signal?: AbortSignal): Promise<SearchResults> {
   const resolve = /@|https?:\/\//.test(query)
   return getJson<SearchResults>(
-    `/api/v1.2/search?q=${encodeURIComponent(query)}&limit=20&resolve=${resolve ? 'true' : 'false'}`,
+    `/api/v2.1/search?q=${encodeURIComponent(query)}&limit=20&resolve=${resolve ? 'true' : 'false'}`,
     { signal },
   )
+}
+
+export const PLACES_PAGE = 20
+
+export async function searchPlaces(query: string, offset: number, signal?: AbortSignal): Promise<SearchPlace[]> {
+  const params = new URLSearchParams({ q: query, type: 'places', limit: String(PLACES_PAGE), offset: String(offset) })
+  const results = await getJson<SearchResults>(`/api/v2.1/search?${params}`, { signal })
+  return results.places ?? []
 }
 
 export function fetchDiscoverHome(): Promise<DiscoverHome> {

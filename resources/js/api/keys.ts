@@ -27,6 +27,7 @@ export const keys = {
   discoverFeeds: () => [...keys.all, 'discover-feed'] as const,
   discoverFeed: (feed: string) => [...keys.discoverFeeds(), feed] as const,
   search: (query: string) => [...keys.all, 'search', query] as const,
+  searchPlaces: (query: string) => [...keys.all, 'search-places', query] as const,
   recentHashtags: () => [...keys.all, 'recent-hashtags'] as const,
   activityIntent: (type: string, object: string) => [...keys.all, 'activity-intent', type, object] as const,
   instance: () => [...keys.all, 'instance'] as const,

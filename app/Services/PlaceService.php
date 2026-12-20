@@ -12,6 +12,10 @@ class PlaceService
 
     const POPULAR_CACHE_KEY = 'pf:search:location:v2:popular';
 
+    const POSTS_COUNT_KEY = 'pf:places:v0:posts-count:';
+
+    const POST_TYPES = ['photo', 'photo:album', 'video'];
+
     const SEARCH_LIMIT = 30;
 
     public static function clearStatusesByPlaceId($placeId = false)
@@ -19,6 +23,8 @@ class PlaceService
         if (! $placeId) {
             return;
         }
+
+        Cache::forget(self::POSTS_COUNT_KEY.$placeId);
 
         return Cache::forget(self::STATUSES_CACHE_KEY.$placeId);
     }
@@ -33,7 +39,7 @@ class PlaceService
             return Status::select('id')
                 ->wherePlaceId($placeId)
                 ->whereScope('public')
-                ->whereIn('type', ['photo', 'photo:album', 'video'])
+                ->whereIn('type', self::POST_TYPES)
                 ->orderByDesc('id')
                 ->limit(150)
                 ->get();
@@ -58,47 +64,8 @@ class PlaceService
 
     public static function search(string $query, ?int $viewerId = null): array
     {
-        $query = trim($query);
-        $within = null;
-
-        if (str_contains($query, ',')) {
-            [$query, $within] = array_map('trim', explode(',', $query, 2));
-        }
-
-        $key = PlaceDataService::searchName($query);
-        $name = str_replace(['%', '_'], '', $query);
-
-        if ($key === '' || $name === '') {
-            return [];
-        }
-
-        $like = db_is_pgsql() ? 'ilike' : 'like';
-        $places = Place::query()
-            ->where(function ($q) use ($viewerId) {
-                $q->whereIn('status', [Place::APPROVED, Place::MERGED])
-                    ->when($viewerId, fn ($own) => $own->orWhere(fn ($pending) => $pending->where('status', Place::PENDING)->where('created_by', $viewerId)));
-            })
-            ->where(function ($q) use ($key, $name, $like) {
-                $q->where('search_name', 'like', $key.'%')
-                    ->orWhere(fn ($legacy) => $legacy->whereNull('search_name')->where('name', $like, $name.'%'));
-            })
-            ->when($within !== null && $within !== '', function ($q) use ($within, $like) {
-                $within = str_replace(['%', '_'], '', $within);
-
-                $q->where(function ($area) use ($within, $like) {
-                    $area->where('state', $like, $within.'%')
-                        ->orWhere('country', $like, $within.'%')
-                        ->orWhere('country_code', strtoupper($within));
-                });
-            })
-            ->orderByRaw('case when search_name = ? then 0 else 1 end', [$key])
-            ->orderByRaw('coalesce(population, 0) desc')
-            ->orderBy('id')
-            ->limit(self::SEARCH_LIMIT * 2)
-            ->get();
-
+        [$key, $places] = self::candidates($query, $viewerId);
         $popular = self::popular();
-        $places = self::followMerged($places);
 
         return $places
             ->sortBy([
@@ -110,6 +77,83 @@ class PlaceService
             ->map(fn (Place $place) => self::present($place))
             ->values()
             ->all();
+    }
+
+    public static function candidates(string $query, ?int $viewerId = null, int $limit = self::SEARCH_LIMIT * 2): array
+    {
+        $query = trim($query);
+
+        if (str_contains($query, ',')) {
+            [$name, $within] = array_map('trim', explode(',', $query, 2));
+
+            return self::lookup($name, $within, $viewerId, $limit);
+        }
+
+        [$key, $places] = self::lookup($query, null, $viewerId, $limit);
+
+        if ($places->isNotEmpty()) {
+            return [$key, $places];
+        }
+
+        $words = preg_split('/\s+/', $query) ?: [];
+
+        for ($take = 1; $take <= min(2, count($words) - 1); $take++) {
+            [$nameKey, $found] = self::lookup(
+                implode(' ', array_slice($words, 0, -$take)),
+                implode(' ', array_slice($words, -$take)),
+                $viewerId,
+                $limit,
+            );
+
+            if ($found->isNotEmpty()) {
+                return [$nameKey, $found];
+            }
+        }
+
+        return [$key, $places];
+    }
+
+    public static function postCounts(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $cached = Cache::many(array_map(fn (int $id) => self::POSTS_COUNT_KEY.$id, $ids));
+        $counts = [];
+        $missing = [];
+
+        foreach ($ids as $id) {
+            $value = $cached[self::POSTS_COUNT_KEY.$id] ?? null;
+
+            if ($value === null) {
+                $missing[] = $id;
+            } else {
+                $counts[$id] = (int) $value;
+            }
+        }
+
+        if ($missing !== []) {
+            $found = Status::query()
+                ->whereIn('place_id', $missing)
+                ->where('scope', 'public')
+                ->whereIn('type', self::POST_TYPES)
+                ->groupBy('place_id')
+                ->selectRaw('place_id, count(*) as posts')
+                ->pluck('posts', 'place_id');
+            $fresh = [];
+
+            foreach ($missing as $id) {
+                $counts[$id] = (int) ($found[$id] ?? 0);
+                $fresh[self::POSTS_COUNT_KEY.$id] = $counts[$id];
+            }
+
+            Cache::putMany($fresh, now()->addHour());
+        }
+
+        return $counts;
     }
 
     public static function present(Place $place): array
@@ -155,6 +199,46 @@ class PlaceService
         }
 
         return null;
+    }
+
+    protected static function lookup(string $name, ?string $within, ?int $viewerId, int $limit): array
+    {
+        $key = PlaceDataService::searchName($name);
+        $plain = str_replace(['%', '_'], '', $name);
+
+        if ($key === '' || $plain === '') {
+            return [$key, collect()];
+        }
+
+        $like = db_is_pgsql() ? 'ilike' : 'like';
+        $within = $within !== null ? str_replace(['%', '_'], '', $within) : null;
+        $places = Place::query()
+            ->where(function ($q) use ($viewerId) {
+                $q->whereIn('status', [Place::APPROVED, Place::MERGED])
+                    ->when($viewerId, fn ($own) => $own->orWhere(fn ($pending) => $pending->where('status', Place::PENDING)->where('created_by', $viewerId)));
+            })
+            ->where(function ($q) use ($key, $plain, $like) {
+                $q->where('search_name', 'like', $key.'%')
+                    ->orWhere(fn ($legacy) => $legacy->whereNull('search_name')->where('name', $like, $plain.'%'));
+            })
+            ->when($within !== null && $within !== '', function ($q) use ($within, $like) {
+                $q->where(function ($area) use ($within, $like) {
+                    $area->where('state', $like, $within.'%')
+                        ->orWhere('country', $like, $within.'%')
+                        ->orWhere('country_code', strtoupper($within));
+
+                    foreach (PlaceDataService::regionCodes($within) as [$country, $code]) {
+                        $area->orWhere(fn ($region) => $region->where('country_code', $country)->where('admin1_code', $code));
+                    }
+                });
+            })
+            ->orderByRaw('case when search_name = ? then 0 else 1 end', [$key])
+            ->orderByRaw('coalesce(population, 0) desc')
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+
+        return [$key, self::followMerged($places)];
     }
 
     protected static function followMerged($places)
