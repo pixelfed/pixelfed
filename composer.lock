@@ -1743,16 +1743,16 @@
         },
         {
             "name": "intervention/image-driver-vips",
-            "version": "4.2.0",
+            "version": "4.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Intervention/image-driver-vips.git",
-                "reference": "2aca734a68c447aed1304d8b2121b223d2790e00"
+                "reference": "62d82e88b050f9cc2adec84fc396dfc4d7c539b3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Intervention/image-driver-vips/zipball/2aca734a68c447aed1304d8b2121b223d2790e00",
-                "reference": "2aca734a68c447aed1304d8b2121b223d2790e00",
+                "url": "https://api.github.com/repos/Intervention/image-driver-vips/zipball/62d82e88b050f9cc2adec84fc396dfc4d7c539b3",
+                "reference": "62d82e88b050f9cc2adec84fc396dfc4d7c539b3",
                 "shasum": ""
             },
             "require": {
@@ -1797,7 +1797,7 @@
             ],
             "support": {
                 "issues": "https://github.com/Intervention/image-driver-vips/issues",
-                "source": "https://github.com/Intervention/image-driver-vips/tree/4.2.0"
+                "source": "https://github.com/Intervention/image-driver-vips/tree/4.2.1"
             },
             "funding": [
                 {
@@ -1813,8 +1813,8 @@
                     "type": "ko_fi"
                 }
             ],
-            "time": "2026-10-17T08:04:17+00:00",
-            "published-time": "2026-10-17T08:08:09+00:00"
+            "time": "2026-12-14T14:45:08+00:00",
+            "published-time": "2026-12-19T08:48:16+00:00"
         },
         {
             "name": "intervention/image-laravel",
