@@ -6,7 +6,9 @@ import {
   fetchTrending,
   hideFromDiscover,
   lookupHost,
+  PLACES_PAGE,
   search,
+  searchPlaces,
   unhideFromDiscover,
   updateDiscoverSettings,
   type DiscoverRange,
@@ -165,5 +167,18 @@ export function useSearch(query: MaybeRefOrGetter<string>) {
     staleTime: 60_000,
     gcTime: computed(() => (lookup.value ? 0 : 5 * 60_000)),
     retry: computed(() => (lookup.value ? false : retryQuery)),
+  })
+}
+
+export function useSearchPlaces(query: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean>) {
+  const term = computed(() => toValue(query).trim())
+
+  return useInfiniteQuery({
+    queryKey: computed(() => keys.searchPlaces(term.value)),
+    queryFn: ({ pageParam, signal }) => searchPlaces(term.value, pageParam, signal),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) => (lastPage.length < PLACES_PAGE ? undefined : pages.length * PLACES_PAGE),
+    enabled: computed(() => toValue(enabled) && term.value.length >= 2),
+    staleTime: 60_000,
   })
 }

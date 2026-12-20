@@ -106,6 +106,7 @@ use App\Http\Controllers\Api\V1Dot2\StatusSharesController;
 use App\Http\Controllers\Api\V1Dot2\TranslationController;
 use App\Http\Controllers\Api\V1Dot2\TrendingController as TrendingV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\WebUiBuildController;
+use App\Http\Controllers\Api\V2Dot1\SearchController as SearchV2Dot1Controller;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\AppRegisterController;
 use App\Http\Controllers\CollectionController;
@@ -1030,6 +1031,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('account/timeline/settings', [ApiV2Dot1Controller::class, 'accountTimelineSettings'])->middleware($middleware);
         Route::post('account/timeline/settings', [ApiV2Dot1Controller::class, 'updateAccountTimelineSettings'])->middleware($middleware);
         Route::post('account/remove/permanent', [ApiV2Dot1Controller::class, 'accountPermanentDelete'])->middleware($middleware);
+        Route::get('search', [SearchV2Dot1Controller::class, 'index'])->middleware($middleware);
     });
 
     Route::prefix('admin')->group(function () use ($middleware) {

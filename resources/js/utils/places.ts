@@ -1,4 +1,5 @@
-import type { Place } from '@/types/pixelfed'
+import type { Place, SearchPlace } from '@/types/pixelfed'
+import { pluralize } from '@/utils/format'
 
 export const PLACE_NAME_MIN = 2
 export const PLACE_NAME_MAX = 60
@@ -65,6 +66,12 @@ export function placeNameError(name: string): string {
     return 'Place names need at least one letter.'
   }
   return ''
+}
+
+export function searchPlaceLine(place: SearchPlace, labelCommunity = true): string {
+  const area = labelCommunity && place.community ? ['Community', place.state || place.country] : [placeArea(place)]
+  const posts = place.posts_count ? pluralize(place.posts_count, 'post', 'posts') : 'No posts yet'
+  return [...area, posts].filter(Boolean).join(' · ')
 }
 
 export function roundCoordinate(value: number): number {

@@ -7,7 +7,9 @@ import {
   placeNameError,
   regionLabel,
   roundCoordinate,
+  searchPlaceLine,
 } from '@/utils/places'
+import type { SearchPlace } from '@/types/pixelfed'
 
 describe('placeArea', () => {
   it('joins the province and country', () => {
@@ -78,5 +80,32 @@ describe('roundCoordinate', () => {
   it('keeps two decimals', () => {
     expect(roundCoordinate(55.171234)).toBe(55.17)
     expect(roundCoordinate(-118.79499)).toBe(-118.79)
+  })
+})
+
+describe('searchPlaceLine', () => {
+  const place: SearchPlace = {
+    id: '1',
+    slug: 'banff',
+    name: 'Banff',
+    state: 'Alberta',
+    country: 'Canada',
+    country_code: 'CA',
+    url: '',
+    community: false,
+    pending: false,
+    approximate: false,
+    posts_count: 12480,
+    previews: [],
+  }
+
+  it('shows the area and post count', () => {
+    expect(searchPlaceLine(place)).toBe('Alberta, Canada · 12,480 posts')
+  })
+
+  it('names community places and empty ones', () => {
+    expect(searchPlaceLine({ ...place, community: true, posts_count: 1 })).toBe('Community · Alberta · 1 post')
+    expect(searchPlaceLine({ ...place, state: null, posts_count: 0 })).toBe('Canada · No posts yet')
+    expect(searchPlaceLine({ ...place, community: true }, false)).toBe('Alberta, Canada · 12,480 posts')
   })
 })

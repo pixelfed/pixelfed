@@ -40,6 +40,24 @@ class PlaceDataService
         'XK' => 'Kosovo',
     ];
 
+    public const REGION_ABBREVIATIONS = [
+        'CA' => [
+            'AB' => '01',
+            'BC' => '02',
+            'MB' => '03',
+            'NB' => '04',
+            'NL' => '05',
+            'NS' => '07',
+            'ON' => '08',
+            'PE' => '09',
+            'QC' => '10',
+            'SK' => '11',
+            'YT' => '12',
+            'NT' => '13',
+            'NU' => '14',
+        ],
+    ];
+
     protected static array $countries = [];
 
     public static function datasetPath(): string
@@ -92,6 +110,25 @@ class PlaceDataService
         $clean = trim(preg_replace('/[^a-z0-9]+/', ' ', $ascii) ?? '');
 
         return mb_substr($clean !== '' ? $clean : mb_strtolower(trim($name)), 0, 191);
+    }
+
+    public static function regionCodes(string $abbreviation): array
+    {
+        $code = strtoupper(trim($abbreviation));
+
+        if (! preg_match('/^[A-Z]{2}$/', $code)) {
+            return [];
+        }
+
+        $matches = [['US', $code]];
+
+        foreach (self::REGION_ABBREVIATIONS as $country => $codes) {
+            if (isset($codes[$code])) {
+                $matches[] = [$country, $codes[$code]];
+            }
+        }
+
+        return $matches;
     }
 
     public static function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float

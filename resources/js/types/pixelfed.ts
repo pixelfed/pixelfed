@@ -382,6 +382,28 @@ export interface SearchOpen {
   post_id: string | null
 }
 
+export interface SearchPlacePreview {
+  id: string
+  url: string
+  blurhash: string | null
+  description: string | null
+}
+
+export interface SearchPlace {
+  id: string
+  slug: string
+  name: string
+  state: string | null
+  country: string | null
+  country_code: string | null
+  url: string
+  community: boolean
+  pending: boolean
+  approximate: boolean
+  posts_count: number
+  previews: SearchPlacePreview[]
+}
+
 export interface SearchResults {
   accounts: Account[]
   hashtags: Hashtag[]
@@ -389,6 +411,7 @@ export interface SearchResults {
   collections?: CollectionWithPreviews[]
   groups?: Group[]
   starter_kits?: StarterKitLinkResult[]
+  places?: SearchPlace[]
   open?: SearchOpen | null
   not_allowed?: string | null
 }

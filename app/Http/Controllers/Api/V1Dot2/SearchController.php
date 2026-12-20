@@ -31,6 +31,11 @@ class SearchController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        return $this->respond($this->results($request, self::TYPES));
+    }
+
+    protected function results(Request $request, array $types): array
+    {
         $user = $request->user();
 
         abort_if(! $user || ! $user->profile_id, 403);
@@ -41,18 +46,18 @@ class SearchController extends Controller
 
         $this->validate($request, [
             'q' => 'required|string|min:1|max:'.SearchApiV2Service::queryMax($request->input('q')),
-            'type' => 'nullable|in:'.implode(',', self::TYPES),
+            'type' => 'nullable|in:'.implode(',', $types),
             'resolve' => 'nullable',
             'limit' => 'nullable|integer|min:1|max:40',
             'offset' => 'nullable|integer|min:0|max:1000',
         ]);
 
-        $res = array_fill_keys(self::TYPES, []);
+        $res = array_fill_keys($types, []);
         $res['open'] = null;
         $res['not_allowed'] = null;
 
         if (UserRoleService::denies($user, 'can-view-discover')) {
-            return $this->respond($res);
+            return $res;
         }
 
         $query = trim((string) $request->input('q'));
@@ -61,7 +66,7 @@ class SearchController extends Controller
         if ($outside !== null && ! FederationPolicy::allows($outside)) {
             $res['not_allowed'] = $outside;
 
-            return $this->respond($res);
+            return $res;
         }
         $type = $request->input('type');
         $pid = (int) $user->profile_id;
@@ -77,7 +82,7 @@ class SearchController extends Controller
             if ($linked) {
                 $res['collections'] = $withCollections ? [$linked] : [];
 
-                return $this->respond($res);
+                return $res;
             }
 
             $kit = $withKits ? RemoteStarterKitService::searchResult($query, $user, false) : null;
@@ -85,7 +90,7 @@ class SearchController extends Controller
             if ($kit) {
                 $res['starter_kits'] = [$kit];
 
-                return $this->respond($res);
+                return $res;
             }
         }
 
@@ -93,15 +98,15 @@ class SearchController extends Controller
             $found = GroupSearchService::open($query, $pid, $request->boolean('resolve'));
 
             if ($found) {
-                return $this->respond($this->opening($res, $found['group'], $found['post'], $pid));
+                return $this->opening($res, $found['group'], $found['post'], $pid);
             }
 
             if (GroupSearchService::isGroupHandle($query)) {
-                return $this->respond($res);
+                return $res;
             }
         }
 
-        if ($type !== 'collections' && $type !== 'groups' && $type !== 'starter_kits') {
+        if (in_array($type, [null, 'accounts', 'hashtags', 'statuses'], true)) {
             $base = SearchApiV2Service::query($request, false);
 
             foreach (['accounts', 'hashtags', 'statuses'] as $key) {
@@ -126,7 +131,7 @@ class SearchController extends Controller
                 $found = GroupSearchService::open($query, $pid, $request->boolean('resolve'));
 
                 if ($found) {
-                    return $this->respond($this->opening($res, $found['group'], $found['post'], $pid));
+                    return $this->opening($res, $found['group'], $found['post'], $pid);
                 }
             }
 
@@ -163,7 +168,7 @@ class SearchController extends Controller
             );
         }
 
-        return $this->respond($res);
+        return $res;
     }
 
     /**

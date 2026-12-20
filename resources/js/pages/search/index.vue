@@ -16,6 +16,7 @@ import PostCardDock from '@/components/PostCardDock.vue'
 import PostCardRail from '@/components/PostCardRail.vue'
 import PostGrid from '@/components/PostGrid.vue'
 import SearchField from '@/components/SearchField.vue'
+import SearchPlaceList from '@/components/SearchPlaceList.vue'
 import { openedSearches, useSearch, useTrending } from '@/composables/useDiscover'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
@@ -26,14 +27,16 @@ import { TRENDING_TEXT_PICKER } from '@/lib/features'
 import type { SearchOpen, Status } from '@/types/pixelfed'
 import { pluralize } from '@/utils/format'
 import { groupPostRoute, groupRoute } from '@/utils/groups'
+import { searchPlaceLine } from '@/utils/places'
 
-type Filter = 'all' | 'accounts' | 'groups' | 'hashtags' | 'collections' | 'starter_kits' | 'posts'
+type Filter = 'all' | 'accounts' | 'groups' | 'hashtags' | 'places' | 'collections' | 'starter_kits' | 'posts'
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'accounts', label: 'Accounts' },
   { key: 'groups', label: 'Groups' },
   { key: 'hashtags', label: 'Hashtags' },
+  { key: 'places', label: 'Places' },
   { key: 'collections', label: 'Collections' },
   { key: 'starter_kits', label: 'Starter kits' },
   { key: 'posts', label: 'Posts' },
@@ -105,6 +108,7 @@ const statuses = computed(() => results.data.value?.statuses ?? [])
 const collections = computed(() => results.data.value?.collections ?? [])
 const groups = computed(() => results.data.value?.groups ?? [])
 const kits = computed(() => results.data.value?.starter_kits ?? [])
+const places = computed(() => results.data.value?.places ?? [])
 const notAllowed = computed(() => results.data.value?.not_allowed ?? null)
 const popularAccounts = computed(() =>
   (popular.data.value ?? []).filter((account) => account.id !== user.value?.id).slice(0, 5),
@@ -118,7 +122,8 @@ const empty = computed(
     !statuses.value.length &&
     !collections.value.length &&
     !groups.value.length &&
-    !kits.value.length,
+    !kits.value.length &&
+    !places.value.length,
 )
 
 watch(
@@ -241,7 +246,8 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
         </button>
       </div>
 
-      <p v-if="checking" class="text-mute" role="status">
+      <SearchPlaceList v-if="filter === 'places'" :query="query" />
+      <p v-else-if="checking" class="text-mute" role="status">
         {{ remoteHost ? `Checking ${remoteHost}.` : 'Searching.' }}
       </p>
       <p v-else-if="notAllowed" class="text-mute" role="status" data-search-not-allowed>
@@ -285,9 +291,13 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
         </section>
 
         <div
-          v-if="(show('accounts') && accounts.length) || (show('hashtags') && hashtags.length)"
+          v-if="
+            (show('accounts') && accounts.length) ||
+            (show('hashtags') && hashtags.length) ||
+            (filter === 'all' && places.length)
+          "
           class="flex flex-col gap-7"
-          :class="isDock || filter !== 'all' ? '' : 'sm:flex-row sm:gap-16'"
+          :class="isDock || filter !== 'all' ? '' : places.length ? 'sm:flex-row sm:gap-12' : 'sm:flex-row sm:gap-16'"
         >
           <section
             v-if="show('accounts') && accounts.length"
@@ -348,6 +358,34 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
                 <span v-if="tag.count != null" class="text-caption text-mute">
                   {{ pluralize(tag.count, 'post', 'posts') }}
                 </span>
+              </span>
+            </RouterLink>
+          </section>
+
+          <section
+            v-if="filter === 'all' && places.length"
+            aria-label="Places"
+            data-search-places
+            class="flex min-w-0 flex-1 flex-col"
+          >
+            <div class="flex min-h-touch items-center justify-between">
+              <h2 class="font-display text-title">Places</h2>
+              <button type="button" class="min-h-touch text-small font-semibold text-accent" @click="filter = 'places'">
+                See all
+              </button>
+            </div>
+            <RouterLink
+              v-for="place in places.slice(0, 3)"
+              :key="place.id"
+              :to="{ name: 'place', params: { id: place.id, slug: place.slug } }"
+              class="flex min-h-[60px] items-center gap-3"
+            >
+              <span class="flex size-touch shrink-0 items-center justify-center rounded-full bg-tile">
+                <AppIcon name="location-outline" :size="20" />
+              </span>
+              <span class="flex min-w-0 flex-col">
+                <span class="truncate font-semibold">{{ place.name }}</span>
+                <span class="truncate text-caption text-mute">{{ searchPlaceLine(place) }}</span>
               </span>
             </RouterLink>
           </section>
