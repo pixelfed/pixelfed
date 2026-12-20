@@ -72,9 +72,9 @@ class PublicContentService
     /**
      * @return array<string, mixed>|null
      */
-    public static function account(int|string $id): ?array
+    public static function account(int|string $id, bool $hideSensitive = true): ?array
     {
-        if (! is_numeric($id)) {
+        if (! is_numeric($id) || ($hideSensitive && SensitiveProfileService::has($id))) {
             return null;
         }
 
@@ -118,7 +118,7 @@ class PublicContentService
     /**
      * @return array<string, mixed>|null
      */
-    public static function status(int|string $id): ?array
+    public static function status(int|string $id, bool $hideSensitive = true): ?array
     {
         if (! is_numeric($id)) {
             return null;
@@ -126,7 +126,7 @@ class PublicContentService
 
         $status = StatusService::get($id, false);
 
-        if (! is_array($status) || ! self::statusIsPublic($status)) {
+        if (! is_array($status) || ! self::statusIsPublic($status, $hideSensitive)) {
             return null;
         }
 
@@ -136,7 +136,7 @@ class PublicContentService
     /**
      * @param  array<string, mixed>  $status
      */
-    public static function statusIsPublic(array $status): bool
+    public static function statusIsPublic(array $status, bool $hideSensitive = true): bool
     {
         if (! isset($status['id'], $status['account']['id'])) {
             return false;
@@ -150,7 +150,7 @@ class PublicContentService
             return false;
         }
 
-        $account = self::account($status['account']['id']);
+        $account = self::account($status['account']['id'], $hideSensitive);
 
         return self::accountIsOpen($account)
             || (! empty($status['in_reply_to_id']) && self::accountIsRemoteLocked($account));

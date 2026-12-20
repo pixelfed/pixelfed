@@ -4,6 +4,7 @@ import {
   actOnUser,
   addUserNote,
   bulkUsers,
+  clearUserSensitiveProfile,
   fetchNetwork,
   fetchNetworkCountries,
   fetchNetworks,
@@ -11,6 +12,7 @@ import {
   fetchUsers,
   messageUser,
   removeUserNote,
+  setUserSensitiveProfile,
   updateMemberRole,
   updateUserRoles,
 } from '@/api/admin'
@@ -26,6 +28,7 @@ import type {
   UserBulkAction,
   UserListParams,
 } from '@/types/admin'
+import type { SensitiveLabel } from '@/types/pixelfed'
 
 function useInvalidatePeople() {
   const queryClient = useQueryClient()
@@ -133,6 +136,16 @@ export function useUserAction() {
       reason?: string
       suspend?: SuspendInput
     }) => actOnUser(id, action, reason, suspend),
+    onSuccess: setUser,
+  })
+}
+
+export function useUserSensitiveProfile() {
+  const setUser = useSetUser()
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: { labels: SensitiveLabel[]; note: string | null } | null }) =>
+      input ? setUserSensitiveProfile(id, input) : clearUserSensitiveProfile(id),
     onSuccess: setUser,
   })
 }

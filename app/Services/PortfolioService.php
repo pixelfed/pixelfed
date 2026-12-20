@@ -145,7 +145,7 @@ class PortfolioService
     {
         $profile = Profile::whereNull('domain')->whereUsername($username)->first();
 
-        if (! $profile || $profile->status !== null || $profile->is_private) {
+        if (! $profile || $profile->status !== null || $profile->is_private || SensitiveProfileService::has($profile->id)) {
             return null;
         }
 
@@ -172,6 +172,11 @@ class PortfolioService
             'account' => $account,
             'portfolio' => $portfolio,
         ];
+    }
+
+    public static function forgetLink(int $profileId): void
+    {
+        Cache::forget(self::LINK_KEY.$profileId);
     }
 
     public static function link(int $profileId): ?string

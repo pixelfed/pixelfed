@@ -127,7 +127,7 @@ class WebUiMeta
         $settings = AccountService::getAccountSettings($profile->id);
         $crawlable = (bool) ($settings['crawlable'] ?? true);
         $followers = (int) ($account['followers_count'] ?? 0);
-        $indexable = $crawlable && $followers >= 100 && ! ($account['locked'] ?? false);
+        $indexable = $crawlable && $followers >= 100 && ! ($account['locked'] ?? false) && ! SensitiveProfileService::has($profile->id);
         $title = self::profileTitle($account);
         $acct = $profile->username.'@'.config('pixelfed.domain.app');
 
@@ -213,7 +213,7 @@ class WebUiMeta
             : ($count > 0 ? 'Attached: '.$count.' '.Str::plural((string) (($first['type'] ?? null) ?: 'item'), $count) : null);
 
         $settings = AccountService::getAccountSettings($account['id']);
-        $indexable = (bool) ($settings['crawlable'] ?? true) && ($status['visibility'] ?? null) === 'public';
+        $indexable = (bool) ($settings['crawlable'] ?? true) && ($status['visibility'] ?? null) === 'public' && ! SensitiveProfileService::has($account['id']);
         $properties = [
             'profile:username' => $account['username'].'@'.config('pixelfed.domain.app'),
         ];

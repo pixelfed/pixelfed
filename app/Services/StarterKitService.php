@@ -152,7 +152,7 @@ class StarterKitService
         }
 
         if (! $viewerId) {
-            return true;
+            return ! SensitiveProfileService::has($owner->id);
         }
 
         return ! CollectionService::blocks((int) $owner->id, $viewerId);
@@ -588,7 +588,7 @@ class StarterKitService
             ->orderBy('position')
             ->get()
             ->filter(fn (StarterKitItem $item) => $item->profile && $item->profile->status === null
-                && (! $viewerId || ! CollectionService::blocks($viewerId, (int) $item->profile_id)))
+                && ($viewerId ? ! CollectionService::blocks($viewerId, (int) $item->profile_id) : ! SensitiveProfileService::has($item->profile_id)))
             ->values();
     }
 

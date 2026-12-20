@@ -1,5 +1,12 @@
 import type { LandingLayoutKey, LandingLayouts } from '@/lib/landingLayouts'
-import type { Account, AnnouncementStyle, CustomEmoji, Status } from '@/types/pixelfed'
+import type {
+  Account,
+  AnnouncementStyle,
+  CustomEmoji,
+  SensitiveLabel,
+  SensitiveProfileLabels,
+  Status,
+} from '@/types/pixelfed'
 
 export type StaffArea =
   | 'reports'
@@ -850,7 +857,13 @@ export interface AdminUserDetail extends AdminUserRow {
   history: AdminUserEvent[]
   suspension: AdminUserSuspension | null
   notes: AdminUserNote[]
-  flags: { cw: boolean; no_autolink: boolean; unlisted: boolean; feed_hidden: boolean }
+  flags: {
+    cw: boolean
+    no_autolink: boolean
+    unlisted: boolean
+    feed_hidden: boolean
+    sensitive_profile?: SensitiveProfileLabels | null
+  }
   details: { name: string; bio: string; website: string }
   roles: {
     member: MemberRoleSlug | 'parental'
@@ -1580,6 +1593,7 @@ export interface ModeratedProfile {
   blocked: boolean
   sensitive: boolean
   unlisted: boolean
+  sensitive_profile?: SensitiveProfileLabels | null
   created_at: string | null
 }
 
@@ -1588,6 +1602,9 @@ export interface ModeratedProfileRules {
   sensitive: boolean
   unlisted: boolean
   note?: string | null
+  sensitive_profile?: boolean
+  labels?: SensitiveLabel[]
+  label_note?: string | null
 }
 
 export interface ModeratedProfilesPage {

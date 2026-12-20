@@ -7,6 +7,7 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\PronounService;
+use App\Services\SensitiveProfileService;
 use App\Services\StarterKitConsentService;
 use App\Services\StoryIndexService;
 use Illuminate\Support\Facades\Cache;
@@ -80,6 +81,7 @@ class AccountTransformer extends Fractal\TransformerAbstract
             'location' => $profile->location,
             'has_story' => app(StoryIndexService::class)->hasActiveStory($profile->id),
             'feature_approval' => StarterKitConsentService::featureApproval($profile),
+            'sensitive_profile' => SensitiveProfileService::labels($profile->id),
         ];
 
         $moved = $this->resolveMoved($profile);

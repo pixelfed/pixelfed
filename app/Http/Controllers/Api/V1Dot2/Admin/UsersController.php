@@ -27,6 +27,7 @@ use App\Services\IpDataService;
 use App\Services\MemberRoleService;
 use App\Services\ModLogService;
 use App\Services\RegistrationBlockService;
+use App\Services\SensitiveProfileService;
 use App\Util\Database\DatabaseDriver;
 use App\Util\Lexer\Autolink;
 use Illuminate\Database\Eloquent\Builder;
@@ -278,6 +279,59 @@ class UsersController extends AdminApiController
         ]));
 
         return $this->json($this->detail($user->refresh(), $actor));
+    }
+
+    public function sensitiveProfile(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'users.act', true);
+
+        $data = $request->validate([
+            'labels' => 'required|array|min:1',
+            'labels.*' => ['string', Rule::in(SensitiveProfileService::LABELS)],
+            'note' => 'sometimes|nullable|string|max:'.SensitiveProfileService::NOTE_MAX,
+        ]);
+
+        abort_if(in_array('other', $data['labels'], true) && blank($data['note'] ?? null), 422, 'Describe what Other covers.');
+
+        [$user, $profile] = $this->labelTarget($id, $actor);
+        $labels = SensitiveProfileService::set($profile, $data['labels'], $data['note'] ?? null, (int) $actor->id);
+
+        $this->audit($actor, 'user.sensitive_profile', 'user', $user->id, [
+            'username' => $user->username,
+            'labels' => $labels['labels'],
+            'note' => $labels['note'],
+        ]);
+
+        return $this->json($this->detail($user->refresh(), $actor));
+    }
+
+    public function clearSensitiveProfile(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'users.act', true);
+
+        [$user, $profile] = $this->labelTarget($id, $actor);
+        SensitiveProfileService::clear($profile);
+
+        $this->audit($actor, 'user.sensitive_profile_removed', 'user', $user->id, [
+            'username' => $user->username,
+        ]);
+
+        return $this->json($this->detail($user->refresh(), $actor));
+    }
+
+    protected function labelTarget($id, User $actor): array
+    {
+        $user = $this->findUser($id);
+
+        if ($error = $this->protectedError($user, $actor)) {
+            abort(403, $error);
+        }
+
+        $profile = $user->profile_id ? Profile::query()->find($user->profile_id) : null;
+
+        abort_unless($profile, 422, 'This account has no profile.');
+
+        return [$user, $profile];
     }
 
     public function update(Request $request, $id): JsonResponse
@@ -781,6 +835,7 @@ class UsersController extends AdminApiController
             'suspension' => $this->suspension($user),
             'notes' => $this->notes($user, $actor),
             'flags' => [
+                'sensitive_profile' => $profile ? SensitiveProfileService::labels($profile->id) : null,
                 'cw' => (bool) ($profile->cw ?? false),
                 'no_autolink' => (bool) ($profile->no_autolink ?? false),
                 'unlisted' => (bool) ($profile->unlisted ?? false),
@@ -1211,6 +1266,10 @@ class UsersController extends AdminApiController
             case 'relist':
                 if (! $profile) {
                     return 'This account has no profile.';
+                }
+
+                if ($action === 'uncw' && SensitiveProfileService::has($profile->id)) {
+                    return 'Remove the sensitive profile label first. Sensitive profiles always have a content warning.';
                 }
 
                 match ($action) {

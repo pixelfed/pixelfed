@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1Dot2;
 
 use App\Http\Controllers\Controller;
 use App\Services\MemberRoleService;
+use App\Services\SensitiveProfileService;
 use App\Services\SnowflakeService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
@@ -56,7 +57,7 @@ class TrendingController extends Controller
         foreach ($ids as $id) {
             $status = StatusService::get($id);
 
-            if (! is_array($status) || ! isset($status['account']['id']) || in_array($status['account']['id'], $filtered)) {
+            if (! is_array($status) || ! isset($status['account']['id']) || in_array($status['account']['id'], $filtered) || SensitiveProfileService::has($status['account']['id'])) {
                 continue;
             }
 

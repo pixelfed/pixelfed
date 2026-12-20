@@ -11,6 +11,7 @@ import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import SensitiveProfileModal from '@/components/admin/SensitiveProfileModal.vue'
 import UserEditModal from '@/components/admin/UserEditModal.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { useAdminUser, useMessageUser, useUserAction, useUserNotes, useUserRoles } from '@/composables/useAdminPeople'
@@ -112,6 +113,9 @@ const chips = computed(() => {
   if (!d.email_verified) {
     out.push({ label: 'Email not verified', tone: 'tile' })
   }
+  if (d.flags.sensitive_profile) {
+    out.push({ label: 'Sensitive profile', tone: 'tile' })
+  }
   return out
 })
 
@@ -156,7 +160,9 @@ const moreActions = computed<UserAction[]>(() => {
     out.push('verify_email')
   }
   out.push('password_reset')
-  out.push(d.flags.cw ? 'uncw' : 'cw')
+  if (!d.flags.sensitive_profile) {
+    out.push(d.flags.cw ? 'uncw' : 'cw')
+  }
   out.push(d.flags.no_autolink ? 'autolink_on' : 'autolink_off')
   out.push(d.flags.unlisted ? 'relist' : 'unlist')
   out.push(d.flags.feed_hidden ? 'feed_show' : 'feed_hide')
@@ -180,6 +186,12 @@ const activity = computed(() => {
 const staffRoleIds = computed(() => data.value?.roles.staff.map((role) => role.id) ?? [])
 
 const editing = ref(false)
+const labeling = ref(false)
+
+function labelSaved(message: string) {
+  labeling.value = false
+  showNotice(message)
+}
 
 function editSaved(message: string) {
   editing.value = false
@@ -505,7 +517,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <DropdownItem v-for="action in moreActions" :key="action" @select="run(action)">
               {{ userActionCopy(action, data.username).label }}
             </DropdownItem>
-            <DropdownItem v-if="data.can.edit" :divided="moreActions.length > 0" @select="editing = true">
+            <DropdownItem v-if="data.can.act" divided data-sensitive-profile-action @select="labeling = true">
+              {{ data.flags.sensitive_profile ? 'Edit sensitive profile' : 'Mark profile sensitive' }}
+            </DropdownItem>
+            <DropdownItem v-if="data.can.edit" :divided="data.can.act" @select="editing = true">
               Edit name, email and bio
             </DropdownItem>
           </DropdownMenu>
@@ -949,6 +964,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </ConfirmModal>
 
     <UserEditModal v-if="editing && data" :user="data" @close="editing = false" @saved="editSaved" />
+    <SensitiveProfileModal v-if="labeling && data" :user="data" @close="labeling = false" @saved="labelSaved" />
 
     <ModalShell v-if="messageOpen && data" :label="`Email @${data.username}`" @close="messageOpen = false">
       <form

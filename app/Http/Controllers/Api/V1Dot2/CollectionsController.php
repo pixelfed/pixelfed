@@ -22,6 +22,7 @@ use App\Services\PostCollectionService;
 use App\Services\ProfileDisplayService;
 use App\Services\ReblogService;
 use App\Services\RemoteCollectionService;
+use App\Services\SensitiveProfileService;
 use App\Services\StatusService;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Http\JsonResponse;
@@ -51,6 +52,7 @@ class CollectionsController extends Controller
 
         $account = AccountService::get($id, true);
         abort_if(! $account || ! isset($account['id']), 404, 'Record not found');
+        abort_if(! $user && SensitiveProfileService::has($account['id']), 404, 'Record not found');
 
         $ownerId = (int) $account['id'];
         $pid = $user ? (int) $user->profile_id : null;

@@ -16,6 +16,7 @@ use App\Services\ProfileDisplayService;
 use App\Services\RelationshipService;
 use App\Services\RemoteActorRefresher;
 use App\Services\RemoteStarterKitService;
+use App\Services\SensitiveProfileService;
 use App\Services\StarterKitBrowseService;
 use App\Services\StarterKitConsentService;
 use App\Services\StarterKitFollowService;
@@ -152,7 +153,7 @@ class StarterKitsController extends Controller
         $owner = Profile::query()->whereNull('status')->find((int) $id);
         $empty = ['kit_style' => ProfileDisplayService::DEFAULTS['kit_style'], 'can_create' => false, 'create_note' => null, 'max_items' => StarterKitService::maxItems(), 'syncing' => false];
 
-        if (! StarterKitService::enabled() || ! $owner || ($viewerId && $viewerId !== (int) $owner->id && CollectionService::blocks((int) $owner->id, $viewerId))) {
+        if (! StarterKitService::enabled() || ! $owner || (! $viewerId && SensitiveProfileService::has($owner->id)) || ($viewerId && $viewerId !== (int) $owner->id && CollectionService::blocks((int) $owner->id, $viewerId))) {
             return response()->json(['data' => [], 'meta' => $empty]);
         }
 

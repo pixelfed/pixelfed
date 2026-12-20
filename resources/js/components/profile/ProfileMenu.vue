@@ -91,6 +91,7 @@ const embeddable = computed(
     !origin.value &&
     !props.account.locked &&
     !props.account.moved &&
+    !props.account.sensitive_profile &&
     typeof props.account.url === 'string',
 )
 const embedTarget = computed<EmbedTarget>(() => ({ kind: 'profile', url: props.account.url, acct: props.account.acct }))

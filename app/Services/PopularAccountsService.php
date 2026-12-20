@@ -91,7 +91,8 @@ class PopularAccountsService
             $following,
             $requested,
             UserFilterService::filters($profileId),
-            (array) AdminShadowFilterService::getHideFromPublicFeedsList()
+            (array) AdminShadowFilterService::getHideFromPublicFeedsList(),
+            SensitiveProfileService::ids()
         )));
 
         $hidden = FederationPolicy::set(array_merge(

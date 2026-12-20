@@ -33,7 +33,7 @@ class StatusController extends Controller
             return $this->showActivityPub($request, $this->findForActivityPub($request, $username, $id));
         }
 
-        $status = PublicContentService::status($id);
+        $status = PublicContentService::status($id, false);
         $matches = $status
             && ($status['local'] ?? false)
             && strcasecmp((string) ($status['account']['username'] ?? ''), $username) === 0
@@ -203,7 +203,7 @@ class StatusController extends Controller
         $status = $this->findForActivityPub($request, $username, $id);
 
         abort_unless(
-            in_array($status->scope, ThreadCollectionService::SCOPES, true) && PublicContentService::status($status->id) !== null,
+            in_array($status->scope, ThreadCollectionService::SCOPES, true) && PublicContentService::status($status->id, false) !== null,
             404
         );
 

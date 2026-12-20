@@ -8,6 +8,7 @@ use App\Models\Status;
 use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\AccountService;
+use App\Services\SensitiveProfileService;
 use App\Services\StatusService;
 use App\Transformer\ActivityPub\ProfileTransformer;
 use Illuminate\Http\RedirectResponse;
@@ -103,7 +104,7 @@ class ProfileController extends Controller
 
         $profile = AccountService::get($pid, true);
 
-        abort_if(! $profile || $profile['locked'] || ! $profile['local'], 404);
+        abort_if(! $profile || $profile['locked'] || ! $profile['local'] || SensitiveProfileService::has($pid), 404);
 
         $aiCheck = Cache::remember('profile:ai-check:spam-login:'.$profile['id'], 3600, function () use ($profile) {
             $uid = User::whereProfileId($profile['id'])->first();

@@ -14,6 +14,7 @@ import ProfilePosts from '@/components/ProfilePosts.vue'
 import ProfileTabs, { type ProfileTab } from '@/components/ProfileTabs.vue'
 import ProfileViewSwitch from '@/components/ProfileViewSwitch.vue'
 import ReportModal from '@/components/ReportModal.vue'
+import SensitiveNotice from '@/components/SensitiveNotice.vue'
 import StarterKitList from '@/components/StarterKitList.vue'
 import { useAccountStatuses, useProfile } from '@/composables/useAccount'
 import { useBackfill } from '@/composables/useBackfill'
@@ -32,6 +33,7 @@ import { timeAgo } from '@/utils/format'
 import { groupRoute } from '@/utils/groups'
 import { remoteOrigin } from '@/utils/origin'
 import { withDisplay } from '@/utils/profileDisplay'
+import { rememberSensitiveProfile, sensitiveProfileSeen, sensitiveWall } from '@/utils/sensitiveProfile'
 
 const props = defineProps<{
   username: string
@@ -120,6 +122,31 @@ const relationship = useRelationship(
   computed(() => !!user.value && !isSelf.value),
 )
 
+const wall = computed(() => sensitiveWall(profile.error.value))
+const sensitiveSeen = ref(0)
+const sensitiveGate = computed(() => {
+  const value = account.value
+  if (!value?.sensitive_profile || !user.value || isSelf.value) {
+    return false
+  }
+  return sensitiveSeen.value >= 0 && !sensitiveProfileSeen(value.id)
+})
+
+function viewSensitive() {
+  if (accountId.value) {
+    rememberSensitiveProfile(accountId.value)
+  }
+  sensitiveSeen.value++
+}
+
+function leaveSensitive() {
+  if (window.history.state?.back) {
+    router.back()
+    return
+  }
+  router.push({ name: 'home' })
+}
+
 const isPrivate = computed(() => {
   const value = account.value
   if (!value?.locked || isSelf.value) {
@@ -134,7 +161,7 @@ const checkingAccess = computed(
 const statuses = useAccountStatuses(
   accountId,
   feed,
-  computed(() => !isPrivate.value && !checkingAccess.value),
+  computed(() => !isPrivate.value && !checkingAccess.value && !sensitiveGate.value),
 )
 
 const pinned = computed(() => (tab.value === 'posts' && !isPrivate.value ? (profile.data.value?.pinned ?? []) : []))
@@ -182,7 +209,9 @@ const needsLogin = computed(
   () => isAxiosError(statuses.error.value) && [401, 403].includes(statuses.error.value.response?.status ?? 0),
 )
 
-useDocumentTitle(() => (account.value ? profileTitle(account.value) : notFound.value ? 'Not found' : null))
+useDocumentTitle(() =>
+  account.value ? profileTitle(account.value) : wall.value ? 'Sensitive profile' : notFound.value ? 'Not found' : null,
+)
 
 watch(
   () => props.username,
@@ -261,6 +290,8 @@ useInfiniteScroll(sentinel, () => {
     </div>
   </div>
 
+  <SensitiveNotice v-else-if="wall" mode="guest" :acct="wall.acct" :labels="wall.labels" />
+
   <section v-else-if="!account || !profile.data.value" class="flex flex-col items-start gap-3 py-16">
     <h1 class="font-display text-display">
       {{ notFound ? 'This page is not available.' : 'This profile did not load.' }}
@@ -268,6 +299,15 @@ useInfiniteScroll(sentinel, () => {
     <p v-if="notFound" class="text-mute">The link may be broken, or the account may have been removed.</p>
     <RouterLink :to="{ name: 'home' }" class="text-small font-semibold text-accent">Go home</RouterLink>
   </section>
+
+  <SensitiveNotice
+    v-else-if="sensitiveGate"
+    mode="viewer"
+    :acct="account.acct"
+    :labels="account.sensitive_profile ?? null"
+    @view="viewSensitive"
+    @back="leaveSensitive"
+  />
 
   <div v-else class="flex flex-col" :class="[active === 'rail' && 'pt-10', !wideHeader && 'gap-10']">
     <ProfileHeader

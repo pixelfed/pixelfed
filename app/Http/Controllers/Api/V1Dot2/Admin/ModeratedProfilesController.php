@@ -6,7 +6,9 @@ use App\Http\Resources\Admin\AdminModeratedProfileResource;
 use App\Jobs\DeletePipeline\DeleteRemoteProfilePipeline;
 use App\Models\ModeratedProfile;
 use App\Models\Profile;
+use App\Models\User;
 use App\Services\AccountService;
+use App\Services\SensitiveProfileService;
 use App\Services\WebfingerService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Database\Eloquent\Builder;
@@ -78,9 +80,14 @@ class ModeratedProfilesController extends AdminApiController
             'sensitive' => 'required|boolean',
             'unlisted' => 'required|boolean',
             'note' => 'sometimes|nullable|string|max:500',
+            ...$this->labelRules(),
         ]);
 
-        abort_unless($data['blocked'] || $data['sensitive'] || $data['unlisted'], 422, 'Pick at least one rule.');
+        $labeled = (bool) ($data['sensitive_profile'] ?? false);
+
+        abort_unless($data['blocked'] || $data['sensitive'] || $data['unlisted'] || $labeled, 422, 'Pick at least one rule.');
+
+        $this->checkLabels($data);
 
         $profile = $this->resolve(trim($data['account']));
 
@@ -103,15 +110,17 @@ class ModeratedProfilesController extends AdminApiController
         $rule->domain = $profile->domain;
         $rule->note = filled($data['note'] ?? null) ? trim((string) $data['note']) : null;
         $rule->is_banned = (bool) $data['blocked'];
-        $rule->is_nsfw = (bool) $data['sensitive'];
+        $rule->is_nsfw = (bool) $data['sensitive'] || $labeled;
         $rule->is_unlisted = (bool) $data['unlisted'];
         $rule->save();
 
         $this->apply($rule, ['blocked' => false, 'sensitive' => false, 'unlisted' => false]);
+        $this->label($profile, $data, $actor);
 
         $this->audit($actor, 'moderated_profile.create', 'moderated_profile', (int) $rule->id, [
             'profile_url' => $rule->profile_url,
             'rules' => $this->flags($rule),
+            'labels' => SensitiveProfileService::labels($rule->profile_id),
         ]);
 
         return $this->json($this->present($rule, $this->profiles(new Collection([$rule]))), 201);
@@ -126,7 +135,10 @@ class ModeratedProfilesController extends AdminApiController
             'sensitive' => 'sometimes|boolean',
             'unlisted' => 'sometimes|boolean',
             'note' => 'sometimes|nullable|string|max:500',
+            ...$this->labelRules(),
         ]);
+
+        $this->checkLabels($data);
 
         $rule = ModeratedProfile::query()->findOrFail((int) $id);
         $before = $this->flags($rule);
@@ -147,13 +159,26 @@ class ModeratedProfilesController extends AdminApiController
             $rule->note = filled($data['note']) ? trim((string) $data['note']) : null;
         }
 
+        if ($data['sensitive_profile'] ?? false) {
+            $rule->is_nsfw = true;
+        }
+
         $rule->save();
         $this->apply($rule, $before);
+
+        if (array_key_exists('sensitive_profile', $data) && $rule->profile_id) {
+            $profile = Profile::query()->find($rule->profile_id);
+
+            if ($profile) {
+                $this->label($profile, $data, $actor);
+            }
+        }
 
         $this->audit($actor, 'moderated_profile.update', 'moderated_profile', (int) $rule->id, [
             'profile_url' => $rule->profile_url,
             'before' => $before,
             'after' => $this->flags($rule),
+            'labels' => SensitiveProfileService::labels($rule->profile_id),
         ]);
 
         return $this->json($this->present($rule, $this->profiles(new Collection([$rule]))));
@@ -170,6 +195,12 @@ class ModeratedProfilesController extends AdminApiController
         $rule->is_nsfw = false;
         $rule->is_unlisted = false;
         $this->apply($rule, $before);
+
+        $profile = $rule->profile_id ? Profile::query()->find($rule->profile_id) : null;
+
+        if ($profile) {
+            SensitiveProfileService::clear($profile);
+        }
 
         $this->audit($actor, 'moderated_profile.delete', 'moderated_profile', (int) $rule->id, [
             'profile_url' => $rule->profile_url,
@@ -196,6 +227,37 @@ class ModeratedProfilesController extends AdminApiController
             ],
             'data' => AdminModeratedProfileResource::collection(ModeratedProfile::query()->orderBy('id')->get())->resolve($request),
         ]);
+    }
+
+    private function labelRules(): array
+    {
+        return [
+            'sensitive_profile' => 'sometimes|boolean',
+            'labels' => 'sometimes|array',
+            'labels.*' => ['string', Rule::in(SensitiveProfileService::LABELS)],
+            'label_note' => 'sometimes|nullable|string|max:'.SensitiveProfileService::NOTE_MAX,
+        ];
+    }
+
+    private function checkLabels(array $data): void
+    {
+        if (! ($data['sensitive_profile'] ?? false)) {
+            return;
+        }
+
+        $labels = SensitiveProfileService::sanitize($data['labels'] ?? []);
+
+        abort_if($labels === [], 422, 'Pick what the profile includes.');
+        abort_if(in_array('other', $labels, true) && blank($data['label_note'] ?? null), 422, 'Describe what Other covers.');
+    }
+
+    private function label(Profile $profile, array $data, User $actor): void
+    {
+        if ($data['sensitive_profile'] ?? false) {
+            SensitiveProfileService::set($profile, $data['labels'] ?? [], $data['label_note'] ?? null, (int) $actor->id);
+        } elseif (array_key_exists('sensitive_profile', $data)) {
+            SensitiveProfileService::clear($profile);
+        }
     }
 
     private function resolve(string $value): ?Profile
@@ -350,6 +412,7 @@ class ModeratedProfilesController extends AdminApiController
             'blocked' => (bool) $rule->is_banned,
             'sensitive' => (bool) $rule->is_nsfw,
             'unlisted' => (bool) $rule->is_unlisted,
+            'sensitive_profile' => SensitiveProfileService::labels($rule->profile_id),
             'created_at' => $rule->created_at?->toIso8601String(),
         ];
     }
