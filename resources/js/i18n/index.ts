@@ -48,5 +48,8 @@ export async function setLocale(tag: string | null | undefined): Promise<string>
     }
   }
   i18n.global.locale.value = code
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = code
+  }
   return code
 }
