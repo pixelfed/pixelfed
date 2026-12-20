@@ -46,7 +46,7 @@ use Illuminate\Support\Carbon;
  */
 class Place extends Model
 {
-    protected $visible = ['id', 'name', 'country', 'slug'];
+    protected $visible = ['id', 'name', 'state', 'country', 'slug'];
 
     public function url()
     {
@@ -83,6 +83,6 @@ class Place extends Model
 
     public function getName(): string
     {
-        return $this->name.', '.$this->country;
+        return implode(', ', array_filter([$this->name, $this->state, $this->country]));
     }
 }

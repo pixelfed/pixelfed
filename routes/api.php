@@ -633,6 +633,8 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('users/remote', [AdminRemoteAccountsV1Dot2Controller::class, 'index']);
             Route::get('users/remote/{id}', [AdminRemoteAccountsV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::post('users/remote/{id}/action', [AdminRemoteAccountsV1Dot2Controller::class, 'action'])->whereNumber('id')->middleware('throttle:60,1');
+            Route::put('users/remote/{id}/sensitive-profile', [AdminRemoteAccountsV1Dot2Controller::class, 'sensitiveProfile'])->whereNumber('id')->middleware('throttle:30,1');
+            Route::delete('users/remote/{id}/sensitive-profile', [AdminRemoteAccountsV1Dot2Controller::class, 'clearSensitiveProfile'])->whereNumber('id')->middleware('throttle:30,1');
             Route::get('users/remote/{id}/content', [AdminAccountContentV1Dot2Controller::class, 'remote'])->whereNumber('id');
             Route::post('users/remote/{id}/content/bulk', [AdminAccountContentV1Dot2Controller::class, 'remoteBulk'])->whereNumber('id')->middleware('throttle:30,1');
             Route::get('users/remote/{id}/messages', [AdminAccountMessagesV1Dot2Controller::class, 'remote'])->whereNumber('id');

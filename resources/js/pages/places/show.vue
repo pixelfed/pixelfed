@@ -10,6 +10,7 @@ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { usePlace, usePlaceStatuses } from '@/composables/usePlaces'
 import { cropSrc, cropStyle } from '@/lib/focus'
+import { placeArea } from '@/utils/places'
 
 const props = defineProps<{
   id: string
@@ -24,7 +25,7 @@ const timeline = usePlaceStatuses(() => props.id)
 
 const posts = computed(() => timeline.data.value?.pages.flatMap((page) => page.data) ?? [])
 const name = computed(() => place.data.value?.name ?? '')
-const country = computed(() => place.data.value?.country ?? '')
+const area = computed(() => placeArea(place.data.value))
 const coverMedia = computed(() => posts.value[0]?.media_attachments?.[0] ?? null)
 const cover = computed(() => (coverMedia.value ? cropSrc(coverMedia.value) || null : null))
 const notFound = computed(
@@ -39,7 +40,7 @@ const mapUrl = computed(() => {
 })
 
 useDocumentTitle(() =>
-  place.data.value ? [name.value, country.value].filter(Boolean).join(', ') : notFound.value ? 'Not found' : null,
+  place.data.value ? [name.value, area.value].filter(Boolean).join(', ') : notFound.value ? 'Not found' : null,
 )
 
 useInfiniteScroll(sentinel, () => {
@@ -67,7 +68,7 @@ useInfiniteScroll(sentinel, () => {
           <span v-if="name">{{ name }}</span>
           <span v-else class="inline-block h-9 w-48 animate-pulse rounded-md bg-tile motion-reduce:animate-none" />
         </h1>
-        <p v-if="country" class="text-[15px] text-mute">{{ country }}</p>
+        <p v-if="area" class="text-[15px] text-mute">{{ area }}</p>
         <a
           v-if="mapUrl"
           :href="mapUrl"
@@ -102,7 +103,7 @@ useInfiniteScroll(sentinel, () => {
           <span v-if="name">{{ name }}</span>
           <span v-else class="inline-block h-8 w-56 animate-pulse rounded-md bg-tile motion-reduce:animate-none" />
         </h1>
-        <p v-if="country" class="text-[15px] text-mute">{{ country }}</p>
+        <p v-if="area" class="text-[15px] text-mute">{{ area }}</p>
         <a
           v-if="mapUrl"
           :href="mapUrl"

@@ -4,4 +4,6 @@
 !remcache/
 !nlp/
 !cities.json
+!places-admin1.tsv
+!places.tsv
 !.gitignore

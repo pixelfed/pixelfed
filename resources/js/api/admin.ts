@@ -1160,6 +1160,17 @@ export function fetchRemoteAccount(id: string): Promise<RemoteAccountDetail> {
   return getJson<RemoteAccountDetail>(`${BASE}/users/remote/${id}`)
 }
 
+export function setRemoteSensitiveProfile(
+  id: string,
+  input: { labels: SensitiveLabel[]; note: string | null },
+): Promise<RemoteAccountDetail> {
+  return putJson<RemoteAccountDetail>(`${BASE}/users/remote/${id}/sensitive-profile`, input)
+}
+
+export function clearRemoteSensitiveProfile(id: string): Promise<RemoteAccountDetail> {
+  return deleteJson<RemoteAccountDetail>(`${BASE}/users/remote/${id}/sensitive-profile`)
+}
+
 export function actOnRemoteAccount(
   id: string,
   action: RemoteAccountAction,

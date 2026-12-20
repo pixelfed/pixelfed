@@ -80,7 +80,7 @@ class PlaceController extends Controller
     }
 
     /**
-     * @return array{id: string, slug: string, name: string, country: string, url: string, lat: float|null, long: float|null}
+     * @return array{id: string, slug: string, name: string, state: string|null, country: string, country_code: string|null, url: string, lat: float|null, long: float|null}
      */
     public static function present(Place $place): array
     {
@@ -88,7 +88,9 @@ class PlaceController extends Controller
             'id' => (string) $place->id,
             'slug' => $place->slug,
             'name' => $place->name,
+            'state' => $place->state,
             'country' => $place->country,
+            'country_code' => $place->country_code,
             'url' => $place->url(),
             'lat' => $place->lat !== null ? (float) $place->lat : null,
             'long' => $place->long !== null ? (float) $place->long : null,

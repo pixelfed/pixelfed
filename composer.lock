@@ -1743,16 +1743,16 @@
         },
         {
             "name": "intervention/image-driver-vips",
-            "version": "4.2.0",
+            "version": "4.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Intervention/image-driver-vips.git",
-                "reference": "2aca734a68c447aed1304d8b2121b223d2790e00"
+                "reference": "62d82e88b050f9cc2adec84fc396dfc4d7c539b3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Intervention/image-driver-vips/zipball/2aca734a68c447aed1304d8b2121b223d2790e00",
-                "reference": "2aca734a68c447aed1304d8b2121b223d2790e00",
+                "url": "https://api.github.com/repos/Intervention/image-driver-vips/zipball/62d82e88b050f9cc2adec84fc396dfc4d7c539b3",
+                "reference": "62d82e88b050f9cc2adec84fc396dfc4d7c539b3",
                 "shasum": ""
             },
             "require": {
@@ -1797,7 +1797,7 @@
             ],
             "support": {
                 "issues": "https://github.com/Intervention/image-driver-vips/issues",
-                "source": "https://github.com/Intervention/image-driver-vips/tree/4.2.0"
+                "source": "https://github.com/Intervention/image-driver-vips/tree/4.2.1"
             },
             "funding": [
                 {
@@ -1813,8 +1813,8 @@
                     "type": "ko_fi"
                 }
             ],
-            "time": "2026-10-17T08:04:17+00:00",
-            "published-time": "2026-10-17T08:08:09+00:00"
+            "time": "2026-12-14T14:45:08+00:00",
+            "published-time": "2026-12-19T08:48:16+00:00"
         },
         {
             "name": "intervention/image-laravel",
@@ -4110,16 +4110,16 @@
         },
         {
             "name": "matomo/device-detector",
-            "version": "6.5.2",
+            "version": "6.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/matomo-org/device-detector.git",
-                "reference": "e83ce7a97f05d8ee3e1eee7ea77a73b3bdfebd9a"
+                "reference": "7c5be3324df38e135d6be7aa3b3eea3fb4fb52be"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/matomo-org/device-detector/zipball/e83ce7a97f05d8ee3e1eee7ea77a73b3bdfebd9a",
-                "reference": "e83ce7a97f05d8ee3e1eee7ea77a73b3bdfebd9a",
+                "url": "https://api.github.com/repos/matomo-org/device-detector/zipball/7c5be3324df38e135d6be7aa3b3eea3fb4fb52be",
+                "reference": "7c5be3324df38e135d6be7aa3b3eea3fb4fb52be",
                 "shasum": ""
             },
             "require": {
@@ -4136,10 +4136,11 @@
                 "phpunit/phpunit": "^8.5.2 || ^9 || ^10 || ^11 || ^12 || ^13",
                 "psr/cache": "^1.0.1 || ^2.0 || ^3.0",
                 "psr/simple-cache": "^1.0.1 || ^2.0 || ^3.0",
-                "slevomat/coding-standard": "<8.16.0",
+                "slevomat/coding-standard": "^8.15.0",
                 "symfony/yaml": "^5.4 || ^6.4 || ^7.4 || ^8.0"
             },
             "suggest": {
+                "ext-memcached": "Required to use the memcache cache driver.",
                 "ext-yaml": "Necessary for using the Pecl YAML parser"
             },
             "type": "library",
@@ -4175,8 +4176,8 @@
                 "source": "https://github.com/matomo-org/matomo",
                 "wiki": "https://developer.matomo.org/"
             },
-            "time": "2026-09-29T12:42:03+00:00",
-            "published-time": "2026-09-29T12:47:19+00:00"
+            "time": "2026-12-18T14:30:58+00:00",
+            "published-time": "2026-12-18T15:43:09+00:00"
         },
         {
             "name": "minishlink/web-push",
@@ -5681,16 +5682,16 @@
         },
         {
             "name": "predis/predis",
-            "version": "v3.8.1",
+            "version": "v3.8.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/predis/predis.git",
-                "reference": "3eb6e58b2719ce9d0fe1b91e426b992f4756d339"
+                "reference": "8ff5e849413ea5891fe64582dcb070467adfb748"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/predis/predis/zipball/3eb6e58b2719ce9d0fe1b91e426b992f4756d339",
-                "reference": "3eb6e58b2719ce9d0fe1b91e426b992f4756d339",
+                "url": "https://api.github.com/repos/predis/predis/zipball/8ff5e849413ea5891fe64582dcb070467adfb748",
+                "reference": "8ff5e849413ea5891fe64582dcb070467adfb748",
                 "shasum": ""
             },
             "require": {
@@ -5732,7 +5733,7 @@
             ],
             "support": {
                 "issues": "https://github.com/predis/predis/issues",
-                "source": "https://github.com/predis/predis/tree/v3.8.1"
+                "source": "https://github.com/predis/predis/tree/v3.8.2"
             },
             "funding": [
                 {
@@ -5740,8 +5741,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-14T01:38:08+00:00",
-            "published-time": "2026-12-14T01:38:48+00:00"
+            "time": "2026-12-18T20:46:59+00:00",
+            "published-time": "2026-12-18T20:52:01+00:00"
         },
         {
             "name": "psr/clock",
@@ -6760,16 +6761,16 @@
         },
         {
             "name": "spatie/laravel-backup",
-            "version": "10.5.5",
+            "version": "10.5.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/spatie/laravel-backup.git",
-                "reference": "89cbcdb5af2f186fc87e780a1d0b854ddeca16ea"
+                "reference": "f9a248bd7edc6a3a2ab0fec45b3e0de5c3574101"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/spatie/laravel-backup/zipball/89cbcdb5af2f186fc87e780a1d0b854ddeca16ea",
-                "reference": "89cbcdb5af2f186fc87e780a1d0b854ddeca16ea",
+                "url": "https://api.github.com/repos/spatie/laravel-backup/zipball/f9a248bd7edc6a3a2ab0fec45b3e0de5c3574101",
+                "reference": "f9a248bd7edc6a3a2ab0fec45b3e0de5c3574101",
                 "shasum": ""
             },
             "require": {
@@ -6844,7 +6845,7 @@
             ],
             "support": {
                 "issues": "https://github.com/spatie/laravel-backup/issues",
-                "source": "https://github.com/spatie/laravel-backup/tree/10.5.5"
+                "source": "https://github.com/spatie/laravel-backup/tree/10.5.6"
             },
             "funding": [
                 {
@@ -6856,8 +6857,8 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-12-16T10:29:20+00:00",
-            "published-time": "2026-12-16T10:30:47+00:00"
+            "time": "2026-12-18T10:17:49+00:00",
+            "published-time": "2026-12-18T10:21:44+00:00"
         },
         {
             "name": "spatie/laravel-honeypot",

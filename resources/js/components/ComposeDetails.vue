@@ -24,6 +24,7 @@ import { prepareLanguageDetection } from '@/lib/detectLanguage'
 import { languageName, languageOptions } from '@/lib/languages'
 import type { Quote } from '@/types/pixelfed'
 import { inputClass, textareaClass } from '@/utils/form'
+import { placeArea } from '@/utils/places'
 import { SPOILER_LIMIT } from '@/utils/statuses'
 
 withDefaults(
@@ -87,7 +88,7 @@ const localHint = computed(() =>
 )
 
 const placeLabel = computed(() =>
-  draft.place ? [draft.place.name, draft.place.country].filter(Boolean).join(', ') : 'Add location',
+  draft.place ? [draft.place.name, placeArea(draft.place)].filter(Boolean).join(', ') : 'Add location',
 )
 const ownCollections = computed(() => collections.data.value ?? [])
 const collectionLabel = computed(() => {
@@ -286,11 +287,11 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
           <li v-for="place in (places.data.value ?? []).slice(0, 20)" :key="place.id">
             <button
               type="button"
-              class="flex min-h-touch w-full items-center gap-2 rounded-xl px-3 text-left hover:bg-tile"
+              class="flex min-h-touch w-full flex-col justify-center rounded-xl px-3 py-1.5 text-left hover:bg-tile"
               @click="choosePlace(place)"
             >
-              <span class="truncate">{{ place.name }}</span>
-              <span v-if="place.country" class="shrink-0 text-caption text-mute">{{ place.country }}</span>
+              <span class="truncate font-semibold">{{ place.name }}</span>
+              <span v-if="placeArea(place)" class="truncate text-caption text-mute">{{ placeArea(place) }}</span>
             </button>
           </li>
         </ul>
