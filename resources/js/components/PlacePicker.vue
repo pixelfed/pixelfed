@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { usePlaces } from '@/composables/usePlaces'
 import type { Place } from '@/types/pixelfed'
+import { placeArea } from '@/utils/places'
 
 const model = defineModel<Place | null>({ required: true })
 
@@ -11,7 +12,7 @@ const query = ref('')
 const places = usePlaces(query)
 
 const label = computed(() =>
-  model.value ? [model.value.name, model.value.country].filter(Boolean).join(', ') : 'Add location',
+  model.value ? [model.value.name, placeArea(model.value)].filter(Boolean).join(', ') : 'Add location',
 )
 const searching = computed(() => query.value.trim().length >= 2)
 const results = computed(() => (places.data.value ?? []).slice(0, 20))
@@ -59,11 +60,11 @@ function choose(place: Place | null) {
         <li v-for="place in results" :key="place.id">
           <button
             type="button"
-            class="flex min-h-touch w-full items-center gap-2 rounded-xl px-3 text-left hover:bg-tile"
+            class="flex min-h-touch w-full flex-col justify-center rounded-xl px-3 py-1.5 text-left hover:bg-tile"
             @click="choose(place)"
           >
-            <span class="truncate">{{ place.name }}</span>
-            <span v-if="place.country" class="shrink-0 text-caption text-mute">{{ place.country }}</span>
+            <span class="truncate font-semibold">{{ place.name }}</span>
+            <span v-if="placeArea(place)" class="truncate text-caption text-mute">{{ placeArea(place) }}</span>
           </button>
         </li>
       </ul>

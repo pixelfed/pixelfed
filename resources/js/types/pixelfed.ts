@@ -211,7 +211,9 @@ export interface Place {
   id: string | number
   slug?: string
   name: string
+  state?: string | null
   country?: string | null
+  country_code?: string | null
   url?: string
   lat?: number | null
   long?: number | null

@@ -66,7 +66,7 @@ class StoreStatusEditRequest extends FormRequest
                 },
             ],
             'location' => 'sometimes|nullable',
-            'location.id' => 'sometimes|integer|min:1|max:128769',
+            'location.id' => 'sometimes|integer|min:1|exists:places,id',
             'location.country' => 'required_with:location.id',
             'location.name' => 'required_with:location.id',
         ];

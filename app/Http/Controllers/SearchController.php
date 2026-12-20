@@ -177,7 +177,7 @@ class SearchController extends Controller
         // $ttl = now()->addHours(12);
         // $tokens = Cache::remember($key, $ttl, function() use($tag) {
         $htag = Str::contains($tag, ',') == true ? explode(',', $tag) : [$tag];
-        $hashtags = Place::select('id', 'name', 'slug', 'country')
+        $hashtags = Place::select('id', 'name', 'slug', 'state', 'country')
             ->where('name', $this->likeOperator(), '%'.$htag[0].'%')
             ->paginate(20);
         $tags = [];
@@ -187,7 +187,7 @@ class SearchController extends Controller
                     'count' => null,
                     'url' => $item->url(),
                     'type' => 'place',
-                    'value' => $item->name.', '.$item->country,
+                    'value' => $item->getName(),
                     'tokens' => '',
                     'name' => null,
                     'city' => $item->name,

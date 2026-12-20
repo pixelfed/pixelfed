@@ -24,7 +24,6 @@ use App\Services\MediaTagService;
 use App\Services\MemberRoleService;
 use App\Services\PlaceService;
 use App\Services\QuoteService;
-use App\Services\SnowflakeService;
 use App\Services\UserFilterService;
 use App\Services\UserRoleService;
 use App\Services\UserStorageService;
@@ -35,7 +34,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use League\Fractal;
 use League\Fractal\Serializer\ArraySerializer;
@@ -320,88 +318,7 @@ class ComposeController extends Controller
         $pid = $request->user()->profile_id;
         abort_if(! $pid, 400);
 
-        $raw = e($request->input('q'));
-
-        $country = null;
-        if (str_contains($raw, ',')) {
-            [$raw, $country] = array_map('trim', explode(',', $raw, 2));
-        }
-
-        $popular = Cache::remember('pf:search:location:v1:popular', 1209600, function () {
-            $minId = SnowflakeService::byDate(now()->subDays(290));
-            if (db_is_pgsql()) {
-                return Status::selectRaw('id, place_id, count(place_id) as pc')
-                    ->whereNotNull('place_id')
-                    ->where('id', '>', $minId)
-                    ->orderByDesc('pc')
-                    ->groupBy(['place_id', 'id'])
-                    ->limit(400)
-                    ->get()
-                    ->filter(function ($post) {
-                        return $post;
-                    })
-                    ->map(function ($place) {
-                        return [
-                            'id' => $place->place_id,
-                            // @phpstan-ignore-next-line
-                            'count' => $place->pc,
-                        ];
-                    })
-                    ->unique('id')
-                    ->values();
-            }
-
-            // @phpstan-ignore-next-line
-            return Status::selectRaw('id, place_id, count(place_id) as pc')
-                ->whereNotNull('place_id')
-                ->where('id', '>', $minId)
-                ->groupBy('place_id')
-                ->orderByDesc('pc')
-                ->limit(400)
-                ->get()
-                ->filter(function ($post) {
-                    return $post;
-                })
-                ->map(function ($place) {
-                    return [
-                        'id' => $place->place_id,
-                        // @phpstan-ignore-next-line
-                        'count' => $place->pc,
-                    ];
-                });
-        });
-
-        $wildcard = db_is_pgsql() ? 'ilike' : 'like';
-        $q = '%'.$raw.'%';
-
-        $placesQuery = DB::table('places')->where('name', $wildcard, $q);
-
-        if ($country) {
-            $placesQuery->where('country', $wildcard, '%'.$country.'%');
-        }
-
-        $places = $placesQuery
-            ->limit((strlen($raw) > 5 ? 360 : 30))
-            ->get()
-            ->sortByDesc(function ($place) use ($popular) {
-                return $popular->filter(function ($p) use ($place) {
-                    return $p['id'] == $place->id;
-                })->map(function ($p) use ($place) {
-                    return in_array($place->country, ['Canada', 'USA', 'France', 'Germany', 'United Kingdom']) ? $p['count'] : 1;
-                })->values();
-            })
-            ->map(function ($r) {
-                return [
-                    'id' => $r->id,
-                    'name' => $r->name,
-                    'country' => $r->country,
-                    'url' => url('/discover/places/'.$r->id.'/'.$r->slug),
-                ];
-            })
-            ->values()
-            ->all();
-
-        return $places;
+        return PlaceService::search((string) $request->input('q'));
     }
 
     public function searchMentionAutocomplete(Request $request)
