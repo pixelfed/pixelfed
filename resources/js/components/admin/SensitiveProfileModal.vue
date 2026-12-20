@@ -4,22 +4,26 @@ import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import SensitiveLabelsFields from '@/components/admin/SensitiveLabelsFields.vue'
 import { useUserSensitiveProfile } from '@/composables/useAdminPeople'
+import { useRemoteSensitiveProfile } from '@/composables/useAdminTools'
 import { getErrorMessage } from '@/lib/http'
-import type { AdminUserDetail } from '@/types/admin'
-import type { SensitiveLabel } from '@/types/pixelfed'
+import type { SensitiveLabel, SensitiveProfileLabels } from '@/types/pixelfed'
 import { dangerButton, primaryButton, secondaryButton } from '@/utils/form'
 import { sameSensitiveLabels } from '@/utils/sensitiveProfile'
 
-const props = defineProps<{ user: AdminUserDetail }>()
+const props = defineProps<{
+  target: { kind: 'local' | 'remote'; id: string; acct: string; labels: SensitiveProfileLabels | null }
+}>()
 
 const emit = defineEmits<{
   close: []
   saved: [message: string]
 }>()
 
-const save = useUserSensitiveProfile()
+const local = useUserSensitiveProfile()
+const remote = useRemoteSensitiveProfile()
+const save = props.target.kind === 'remote' ? remote : local
 
-const current = computed(() => props.user.flags.sensitive_profile ?? null)
+const current = computed(() => props.target.labels)
 const labels = ref<SensitiveLabel[]>([...(current.value?.labels ?? [])])
 const note = ref(current.value?.note ?? '')
 const error = ref('')
@@ -48,9 +52,9 @@ function submit() {
   }
   error.value = ''
   save.mutate(
-    { id: props.user.id, input: { labels: labels.value, note: cleanNote.value || null } },
+    { id: props.target.id, input: { labels: labels.value, note: cleanNote.value || null } },
     {
-      onSuccess: () => emit('saved', `@${props.user.username} is marked sensitive.`),
+      onSuccess: () => emit('saved', `@${props.target.acct} is marked sensitive.`),
       onError: (failure) => {
         error.value = getErrorMessage(failure, 'The label could not be saved.')
       },
@@ -64,9 +68,9 @@ function remove() {
   }
   error.value = ''
   save.mutate(
-    { id: props.user.id, input: null },
+    { id: props.target.id, input: null },
     {
-      onSuccess: () => emit('saved', `@${props.user.username} is no longer marked sensitive.`),
+      onSuccess: () => emit('saved', `@${props.target.acct} is no longer marked sensitive.`),
       onError: (failure) => {
         error.value = getErrorMessage(failure, 'The label could not be removed.')
       },
@@ -88,7 +92,7 @@ function remove() {
       </header>
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
         <p class="text-small text-ink-soft">
-          People must log in and see a warning before @{{ user.username }}'s profile opens. Their posts are marked
+          People must log in and see a warning before @{{ target.acct }}'s profile opens. Their posts are marked
           sensitive and kept out of Discover, trending and search.
         </p>
         <SensitiveLabelsFields v-model:labels="labels" v-model:note="note" id-prefix="user-labels" />

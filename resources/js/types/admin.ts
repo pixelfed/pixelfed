@@ -2272,6 +2272,7 @@ export interface RemoteAccountRow {
   first_seen_at: string | null
   last_post_at: string | null
   rule: RemoteAccountRule | null
+  sensitive_profile?: SensitiveProfileLabels | null
   feed_hidden: boolean
   open_reports: number
 }

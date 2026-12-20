@@ -5,6 +5,7 @@ import {
   blockMediaHash,
   blockPostMedia,
   cancelIpImport,
+  clearRemoteSensitiveProfile,
   createAutospamWord,
   createDiscoverCategory,
   createFeedFilter,
@@ -29,6 +30,7 @@ import {
   orderDiscoverCategories,
   orderOnboardingTemplates,
   restoreIgnoredEmailChecks,
+  setRemoteSensitiveProfile,
   unblockMedia,
   updateAutospamWord,
   updateDiscoverCategory,
@@ -51,6 +53,7 @@ import type {
   UserDetailsInput,
   UserSort,
 } from '@/types/admin'
+import type { SensitiveLabel } from '@/types/pixelfed'
 
 function useInvalidate(...roots: (readonly unknown[])[]) {
   const queryClient = useQueryClient()
@@ -288,6 +291,20 @@ export function useRemoteAccount(id: MaybeRefOrGetter<string>) {
     queryFn: () => fetchRemoteAccount(toValue(id)),
     staleTime: 15_000,
     retry: false,
+  })
+}
+
+export function useRemoteSensitiveProfile() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: { labels: SensitiveLabel[]; note: string | null } | null }) =>
+      input ? setRemoteSensitiveProfile(id, input) : clearRemoteSensitiveProfile(id),
+    onSuccess: (result, { id }) => {
+      queryClient.setQueryData<RemoteAccountDetail>(keys.adminRemoteAccount(id), result)
+      void queryClient.invalidateQueries({ queryKey: [...keys.adminRemoteAccounts(), 'list'] })
+      void queryClient.invalidateQueries({ queryKey: keys.adminModerated() })
+    },
   })
 }
 

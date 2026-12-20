@@ -7,6 +7,7 @@ import EmojiText from '@/components/EmojiText.vue'
 import FormField from '@/components/FormField.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import SensitiveProfileModal from '@/components/admin/SensitiveProfileModal.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import {
   useCreateModeratedProfile,
@@ -19,6 +20,7 @@ import type { ModeratedProfile, RemoteAccountAction } from '@/types/admin'
 import { compactNumber, reasonLabel } from '@/utils/admin'
 import { primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { sensitiveLabelText } from '@/utils/sensitiveProfile'
 
 type Rule = 'sensitive' | 'unlisted'
 
@@ -38,6 +40,7 @@ const confirming = ref<'remove' | 'block' | 'feed_hide' | null>(null)
 const reason = ref('')
 const confirmError = ref('')
 const ruleError = ref('')
+const labeling = ref(false)
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
 const data = computed(() => account.data.value ?? null)
@@ -51,7 +54,9 @@ const chips = computed(() => {
     return []
   }
   const out: string[] = []
-  if (d.rule?.sensitive) {
+  if (d.sensitive_profile) {
+    out.push('Sensitive profile')
+  } else if (d.rule?.sensitive) {
     out.push('Posts marked sensitive')
   }
   if (d.rule?.unlisted) {
@@ -195,6 +200,14 @@ function ruleRecord(): ModeratedProfile | null {
   }
 }
 
+const labeled = computed(() => !!data.value?.sensitive_profile)
+const labelSummary = computed(() => sensitiveLabelText(data.value?.sensitive_profile).join(', '))
+
+function labelSaved(message: string) {
+  labeling.value = false
+  showNotice(message)
+}
+
 function afterRule(message: string) {
   ruleError.value = ''
   void account.refetch()
@@ -224,7 +237,7 @@ function toggleRule(key: Rule, value: boolean) {
     return
   }
 
-  if (!next.sensitive && !next.unlisted && !existing.blocked) {
+  if (!next.sensitive && !next.unlisted && !existing.blocked && !d.sensitive_profile) {
     deleteRule.mutate(existing, { onSuccess: () => afterRule(`${label} is off.`), onError: fail })
     return
   }
@@ -426,13 +439,28 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             Rules follow this account even if their server changes how it talks to us.
           </p>
           <div class="flex flex-col rounded-[20px] bg-surface px-4 py-1">
-            <SwitchRow
-              label="Mark posts sensitive"
-              hint="Their new posts are shown behind a warning"
-              :model-value="data.rule?.sensitive ?? false"
-              :disabled="!data.can.rules || rulePending"
-              @update:model-value="toggleRule('sensitive', $event)"
-            />
+            <div class="flex items-center gap-4 py-3" data-remote-sensitive>
+              <span class="flex min-w-0 flex-1 flex-col">
+                <span class="text-body font-semibold">Sensitive profile</span>
+                <span class="text-small text-mute">
+                  {{
+                    labeled ? labelSummary : 'Needs a login and shows a warning first. Kept out of Discover and search.'
+                  }}
+                </span>
+              </span>
+              <button v-if="data.can.act" type="button" :class="textButton" @click="labeling = true">
+                {{ labeled ? 'Edit' : 'Mark sensitive' }}
+              </button>
+            </div>
+            <div class="border-t border-line">
+              <SwitchRow
+                label="Mark posts sensitive"
+                :hint="labeled ? 'Always on for sensitive profiles' : 'Their new posts are shown behind a warning'"
+                :model-value="labeled || (data.rule?.sensitive ?? false)"
+                :disabled="!data.can.rules || rulePending || labeled"
+                @update:model-value="toggleRule('sensitive', $event)"
+              />
+            </div>
             <div class="border-t border-line">
               <SwitchRow
                 label="Hide from public feeds"
@@ -519,6 +547,12 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       </div>
     </div>
 
+    <SensitiveProfileModal
+      v-if="labeling && data"
+      :target="{ kind: 'remote', id: data.id, acct: data.acct, labels: data.sensitive_profile ?? null }"
+      @close="labeling = false"
+      @saved="labelSaved"
+    />
     <ConfirmModal
       v-if="confirming && confirmCopy"
       :title="confirmCopy.title"

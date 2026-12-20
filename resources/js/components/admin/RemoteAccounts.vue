@@ -78,7 +78,9 @@ function sortBy(column: UserSortColumn) {
 
 function flags(row: RemoteAccountRow): string[] {
   const out: string[] = []
-  if (row.rule?.sensitive) {
+  if (row.sensitive_profile) {
+    out.push('Sensitive profile')
+  } else if (row.rule?.sensitive) {
     out.push('Sensitive')
   }
   if (row.rule?.unlisted) {

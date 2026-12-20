@@ -964,7 +964,12 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </ConfirmModal>
 
     <UserEditModal v-if="editing && data" :user="data" @close="editing = false" @saved="editSaved" />
-    <SensitiveProfileModal v-if="labeling && data" :user="data" @close="labeling = false" @saved="labelSaved" />
+    <SensitiveProfileModal
+      v-if="labeling && data"
+      :target="{ kind: 'local', id: data.id, acct: data.username, labels: data.flags.sensitive_profile ?? null }"
+      @close="labeling = false"
+      @saved="labelSaved"
+    />
 
     <ModalShell v-if="messageOpen && data" :label="`Email @${data.username}`" @close="messageOpen = false">
       <form

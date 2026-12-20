@@ -10,6 +10,7 @@ use App\Models\Instance;
 use App\Models\ModeratedProfile;
 use App\Models\Profile;
 use App\Models\Report;
+use App\Models\SensitiveProfile;
 use App\Models\Status;
 use App\Models\User;
 use App\Services\AccountService;
@@ -17,6 +18,7 @@ use App\Services\Admin\AdminPresenter;
 use App\Services\Admin\FeedFilterService;
 use App\Services\Admin\ModerationService;
 use App\Services\Admin\StaffService;
+use App\Services\SensitiveProfileService;
 use App\Services\SnowflakeService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\Database\DatabaseDriver;
@@ -149,6 +151,46 @@ class RemoteAccountsController extends AdminApiController
         return $this->json($this->detail($profile->refresh(), $actor));
     }
 
+    public function sensitiveProfile(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'users.act', true);
+
+        $data = $request->validate([
+            'labels' => 'required|array|min:1',
+            'labels.*' => ['string', Rule::in(SensitiveProfileService::LABELS)],
+            'note' => 'sometimes|nullable|string|max:'.SensitiveProfileService::NOTE_MAX,
+        ]);
+
+        abort_if(in_array('other', $data['labels'], true) && blank($data['note'] ?? null), 422, 'Describe what Other covers.');
+
+        $profile = $this->findProfile($id);
+        $labels = SensitiveProfileService::set($profile, $data['labels'], $data['note'] ?? null, (int) $actor->id);
+        Cache::forget(self::STATS_KEY);
+
+        $this->audit($actor, 'remote_account.sensitive_profile', 'profile', (int) $profile->id, [
+            'acct' => ltrim((string) $profile->username, '@'),
+            'labels' => $labels['labels'],
+            'note' => $labels['note'],
+        ]);
+
+        return $this->json($this->detail($profile->refresh(), $actor));
+    }
+
+    public function clearSensitiveProfile(Request $request, $id): JsonResponse
+    {
+        $actor = $this->staff($request, 'users.act', true);
+
+        $profile = $this->findProfile($id);
+        SensitiveProfileService::clear($profile);
+        Cache::forget(self::STATS_KEY);
+
+        $this->audit($actor, 'remote_account.sensitive_profile_removed', 'profile', (int) $profile->id, [
+            'acct' => ltrim((string) $profile->username, '@'),
+        ]);
+
+        return $this->json($this->detail($profile->refresh(), $actor));
+    }
+
     protected function findProfile($id): Profile
     {
         abort_unless(is_numeric($id), 404);
@@ -174,7 +216,8 @@ class RemoteAccountsController extends AdminApiController
         match ($filter) {
             'rules' => $query->where(function ($w) {
                 $w->whereIn('id', ModeratedProfile::query()->select('profile_id')->whereNotNull('profile_id'))
-                    ->orWhereIn('remote_url', ModeratedProfile::query()->select('profile_url')->whereNotNull('profile_url'));
+                    ->orWhereIn('remote_url', ModeratedProfile::query()->select('profile_url')->whereNotNull('profile_url'))
+                    ->orWhereIn('id', SensitiveProfile::query()->select('profile_id'));
             }),
             'filtered' => $query->whereIn('id', AdminShadowFilter::query()
                 ->select('item_id')
@@ -305,6 +348,7 @@ class RemoteAccountsController extends AdminApiController
             'first_seen_at' => $profile->created_at?->toIso8601String(),
             'last_post_at' => $profile->last_status_at?->toIso8601String(),
             'rule' => $rule ? $this->rule($rule) : null,
+            'sensitive_profile' => SensitiveProfileService::labels($profile->id),
             'feed_hidden' => $feedHidden,
             'open_reports' => $openReports,
         ];
