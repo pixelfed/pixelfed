@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import ModeratedProfileModal from '@/components/admin/ModeratedProfileModal.vue'
@@ -11,13 +12,13 @@ import { secondaryButton, textButton } from '@/utils/form'
 import { formatCount, formatDate } from '@/utils/format'
 import { saveText } from '@/utils/download'
 
-const FILTERS: { key: ModeratedFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'blocked', label: 'Blocked' },
-  { key: 'sensitive', label: 'Sensitive' },
-  { key: 'unlisted', label: 'Hidden from feeds' },
-]
-
+const { t } = useI18n()
+const FILTERS = computed<{ key: ModeratedFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'blocked', label: t('webui.common.blocked') },
+  { key: 'sensitive', label: t('webui.common.sensitive') },
+  { key: 'unlisted', label: t('webui.admin.moderated_profiles_panel.hidden_from_feeds') },
+])
 const props = withDefaults(
   defineProps<{
     domain?: string
@@ -55,9 +56,13 @@ function showNotice(message: string) {
 
 function rulesOf(profile: ModeratedProfile): string[] {
   return [
-    profile.blocked ? 'Blocked' : '',
-    profile.sensitive_profile ? 'Sensitive profile' : profile.sensitive ? 'Sensitive' : '',
-    profile.unlisted ? 'Hidden from feeds' : '',
+    profile.blocked ? t('webui.common.blocked') : '',
+    profile.sensitive_profile
+      ? t('webui.admin.moderated_profiles_panel.sensitive_profile')
+      : profile.sensitive
+        ? t('webui.common.sensitive')
+        : '',
+    profile.unlisted ? t('webui.admin.moderated_profiles_panel.hidden_from_feeds') : '',
   ].filter(Boolean)
 }
 
@@ -75,7 +80,7 @@ async function download() {
     const data = await exportModeratedProfiles()
     saveText(JSON.stringify(data, null, 2), 'pixelfed-moderated-profiles.json')
   } catch (failure) {
-    showNotice(getErrorMessage(failure, 'The export could not be made.'))
+    showNotice(getErrorMessage(failure, t('webui.admin.moderated_profiles_panel.export_failed')))
   } finally {
     exporting.value = false
   }
@@ -89,7 +94,11 @@ function saved(_profile: ModeratedProfile, message: string) {
 
 function removed(profile: ModeratedProfile) {
   editing.value = null
-  showNotice(`Rules for @${profile.acct ?? 'profile'} are removed.`)
+  showNotice(
+    t('webui.admin.moderated_profiles_panel.removed_notice', {
+      name: profile.acct ?? t('webui.admin.moderated_profiles_panel.fallback_name'),
+    }),
+  )
 }
 
 watch(search, (value) => {
@@ -109,11 +118,13 @@ onBeforeUnmount(() => {
 <template>
   <section :aria-labelledby="compact ? 'moderated-heading' : undefined" class="flex min-w-0 flex-col gap-3.5">
     <div v-if="compact" class="flex flex-wrap items-center gap-2.5">
-      <h2 id="moderated-heading" class="flex-1 text-title">Profile rules</h2>
-      <button type="button" :class="secondaryButton" @click="adding = true">Add profile rules</button>
+      <h2 id="moderated-heading" class="flex-1 text-title">{{ t('webui.admin.moderated_profiles_panel.title') }}</h2>
+      <button type="button" :class="secondaryButton" @click="adding = true">
+        {{ t('webui.admin.moderated_profiles_panel.add') }}
+      </button>
     </div>
     <p v-if="compact" class="-mt-2 text-small text-mute">
-      Rules for single people on {{ domain }}. They keep working if their profile is fetched again.
+      {{ t('webui.admin.moderated_profiles_panel.intro', { domain }) }}
     </p>
 
     <div v-if="!compact" class="flex flex-wrap items-center gap-2.5">
@@ -121,17 +132,21 @@ onBeforeUnmount(() => {
         class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[260px]"
       >
         <AppIcon name="search-outline" :size="18" />
-        <span class="sr-only">Search profile rules</span>
+        <span class="sr-only">{{ t('webui.admin.moderated_profiles_panel.search_label') }}</span>
         <input
           v-model="search"
           type="text"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Find a profile or note"
+          :placeholder="t('webui.admin.moderated_profiles_panel.search_placeholder')"
           class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
         />
       </label>
-      <div role="group" aria-label="Filter profile rules" class="flex flex-1 flex-wrap gap-1.5">
+      <div
+        role="group"
+        :aria-label="t('webui.admin.moderated_profiles_panel.filter_label')"
+        class="flex flex-1 flex-wrap gap-1.5"
+      >
         <button
           v-for="f in FILTERS"
           :key="f.key"
@@ -146,11 +161,16 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <button type="button" :class="textButton" :disabled="!hasAny || exporting" @click="download">
-        {{ exporting ? 'Exporting' : 'Export' }}
+        {{
+          exporting
+            ? t('webui.admin.moderated_profiles_panel.exporting')
+            : t('webui.admin.moderated_profiles_panel.export')
+        }}
       </button>
-      <button type="button" :class="secondaryButton" @click="adding = true">Add profile rules</button>
+      <button type="button" :class="secondaryButton" @click="adding = true">
+        {{ t('webui.admin.moderated_profiles_panel.add') }}
+      </button>
     </div>
-
     <p
       v-if="notice"
       role="status"
@@ -160,20 +180,20 @@ onBeforeUnmount(() => {
     </p>
 
     <div v-if="list.isError.value && !rows.length" class="rounded-[28px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Profile rules could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.moderated_profiles_panel.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
     <div v-else-if="list.isPending.value" class="flex flex-col gap-1" aria-busy="true">
       <div v-for="n in compact ? 3 : 6" :key="n" class="h-[64px] rounded-[16px] bg-tile" />
     </div>
     <div v-else-if="!rows.length" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-10 text-center">
-      <span class="font-display text-title">No profile rules</span>
+      <span class="font-display text-title">{{ t('webui.admin.moderated_profiles_panel.empty_title') }}</span>
       <span class="text-body text-mute">
         {{
           q || filter !== 'all'
-            ? 'Nothing matches this search or filter.'
-            : 'Block or limit one person on another server without touching the whole server.'
+            ? t('webui.admin.moderated_profiles_panel.empty_filtered')
+            : t('webui.admin.moderated_profiles_panel.empty_hint')
         }}
       </span>
     </div>
@@ -192,11 +212,15 @@ onBeforeUnmount(() => {
               @{{ profile.acct ?? profile.domain }}
             </a>
             <span v-else class="truncate font-semibold">@{{ profile.acct ?? profile.domain }}</span>
-            <span v-if="profile.removed" class="shrink-0 text-caption text-mute">Removed here</span>
+            <span v-if="profile.removed" class="shrink-0 text-caption text-mute">
+              {{ t('webui.admin.moderated_profiles_panel.removed_here') }}
+            </span>
           </span>
           <span class="truncate text-caption text-mute">
             <span class="sm:hidden">{{ rulesOf(profile).join(', ') }} ·</span>
-            {{ profile.note || `Added ${formatDate(profile.created_at)}` }}
+            {{
+              profile.note || t('webui.admin.moderated_profiles_panel.added', { date: formatDate(profile.created_at) })
+            }}
           </span>
         </span>
         <span class="hidden flex-wrap justify-end gap-1 sm:flex">
@@ -212,18 +236,24 @@ onBeforeUnmount(() => {
           type="button"
           :class="textButton"
           class="px-1"
-          :aria-label="`Edit rules for @${profile.acct ?? profile.domain}`"
+          :aria-label="t('webui.admin.moderated_profiles_panel.edit_label', { name: profile.acct ?? profile.domain })"
           @click="editing = profile"
         >
-          Edit
+          {{ t('webui.common.edit') }}
         </button>
       </li>
     </ul>
 
     <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-      <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
-      <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="page--">Previous</button>
-      <button type="button" :class="secondaryButton" :disabled="!meta?.has_more" @click="page++">Next</button>
+      <span class="flex-1 text-small text-mute">
+        {{ t('webui.admin.moderated_profiles_panel.page', { page: formatCount(page) }) }}
+      </span>
+      <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="page--">
+        {{ t('webui.common.previous') }}
+      </button>
+      <button type="button" :class="secondaryButton" :disabled="!meta?.has_more" @click="page++">
+        {{ t('webui.common.next') }}
+      </button>
     </div>
 
     <ModeratedProfileModal

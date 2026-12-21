@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
@@ -13,6 +14,7 @@ import { timeAgo } from '@/utils/format'
 
 const emit = defineEmits<{ close: [] }>()
 
+const { t } = useI18n()
 const filters = useFeedFilters(true)
 const create = useCreateFeedFilter()
 const remove = useDeleteFeedFilter()
@@ -35,11 +37,11 @@ function add() {
     { account: value, note: note.value.trim() || null },
     {
       onSuccess: (filter) => {
-        notice.value = `@${filter.acct} is quietly filtered from feeds.`
+        notice.value = t('webui.admin.feed_filters_modal.filtered_notice', { acct: filter.acct })
         account.value = ''
         note.value = ''
       },
-      onError: (failure) => (error.value = getErrorMessage(failure, 'That account could not be filtered.')),
+      onError: (failure) => (error.value = getErrorMessage(failure, t('webui.admin.feed_filters_modal.filter_error'))),
     },
   )
 }
@@ -48,27 +50,26 @@ function unfilter(filter: FeedFilter) {
   removing.value = filter.id
   error.value = ''
   remove.mutate(filter.id, {
-    onSuccess: () => (notice.value = `@${filter.acct} shows in feeds again.`),
-    onError: (failure) => (error.value = getErrorMessage(failure, 'That did not work.')),
+    onSuccess: () => (notice.value = t('webui.admin.feed_filters_modal.unfiltered_notice', { acct: filter.acct })),
+    onError: (failure) => (error.value = getErrorMessage(failure, t('webui.admin.feed_filters_modal.error_fallback'))),
     onSettled: () => (removing.value = null),
   })
 }
 </script>
 
 <template>
-  <ModalShell label="Filtered from feeds" panel="w-full max-w-[640px]" @close="emit('close')">
+  <ModalShell :label="t('webui.admin.feed_filters_modal.title')" panel="w-full max-w-[640px]" @close="emit('close')">
     <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Filtered from feeds</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.admin.feed_filters_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
         <p class="m-0 text-small text-mute">
-          Posts from these accounts stay public but don't show in the public and network feeds, trending or discover.
-          The accounts are not told.
+          {{ t('webui.admin.feed_filters_modal.intro') }}
         </p>
         <form class="flex flex-col gap-3 rounded-[20px] bg-tile p-4" @submit.prevent="add">
-          <FormField label="Account" for="ff-account">
+          <FormField :label="t('webui.common.account')" for="ff-account">
             <input
               id="ff-account"
               v-model="account"
@@ -76,12 +77,12 @@ function unfilter(filter: FeedFilter) {
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
-              placeholder="@username or user@server"
+              :placeholder="t('webui.admin.feed_filters_modal.account_placeholder')"
               :class="inputClass"
               class="bg-surface"
             />
           </FormField>
-          <FormField label="Note (only staff see this)" for="ff-note">
+          <FormField :label="t('webui.admin.feed_filters_modal.note_staff')" for="ff-note">
             <input id="ff-note" v-model="note" type="text" maxlength="500" :class="inputClass" class="bg-surface" />
           </FormField>
           <div class="flex flex-wrap items-center gap-3">
@@ -91,7 +92,11 @@ function unfilter(filter: FeedFilter) {
               class="ml-auto h-10 rounded-full bg-ink px-5 text-small font-semibold text-bg disabled:opacity-40"
               :disabled="!account.trim() || create.isPending.value"
             >
-              {{ create.isPending.value ? 'Filtering' : 'Filter quietly' }}
+              {{
+                create.isPending.value
+                  ? t('webui.admin.feed_filters_modal.filtering')
+                  : t('webui.admin.feed_filters_modal.filter_quietly')
+              }}
             </button>
           </div>
         </form>
@@ -101,8 +106,8 @@ function unfilter(filter: FeedFilter) {
         <div v-if="filters.isPending.value" class="flex flex-col gap-2" aria-busy="true">
           <div v-for="n in 3" :key="n" class="h-[56px] rounded-[16px] bg-tile" />
         </div>
-        <p v-else-if="!rows.length" class="m-0 text-body text-mute">No accounts are filtered.</p>
-        <ul v-else class="m-0 flex list-none flex-col p-0" aria-label="Filtered accounts">
+        <p v-else-if="!rows.length" class="m-0 text-body text-mute">{{ t('webui.admin.feed_filters_modal.empty') }}</p>
+        <ul v-else class="m-0 flex list-none flex-col p-0" :aria-label="t('webui.admin.feed_filters_modal.list_label')">
           <li v-for="filter in rows" :key="filter.id" class="flex items-center gap-3 border-b border-line py-3">
             <Avatar :src="filter.avatar" :name="filter.acct" :size="36" />
             <span class="flex min-w-0 flex-1 flex-col leading-tight">
@@ -122,24 +127,27 @@ function unfilter(filter: FeedFilter) {
               </RouterLink>
               <span v-else class="truncate font-semibold">@{{ filter.acct }}</span>
               <span class="truncate text-caption text-mute">
-                {{ filter.local ? 'On this server' : 'Remote' }} · {{ timeAgo(filter.created_at) }}
+                {{
+                  filter.local ? t('webui.admin.feed_filters_modal.local') : t('webui.admin.feed_filters_modal.remote')
+                }}
+                · {{ timeAgo(filter.created_at) }}
                 <template v-if="filter.note">· {{ filter.note }}</template>
               </span>
             </span>
             <button
               type="button"
               class="h-9 shrink-0 rounded-full px-3 text-caption font-semibold text-accent disabled:opacity-40"
-              :aria-label="`Stop filtering @${filter.acct}`"
+              :aria-label="t('webui.admin.feed_filters_modal.stop_label', { acct: filter.acct })"
               :disabled="removing !== null"
               @click="unfilter(filter)"
             >
-              Stop filtering
+              {{ t('webui.admin.feed_filters_modal.stop') }}
             </button>
           </li>
         </ul>
       </div>
       <footer class="flex shrink-0 justify-end border-t border-line px-7 py-3.5">
-        <button type="button" :class="secondaryButton" @click="emit('close')">Done</button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.done') }}</button>
       </footer>
     </div>
   </ModalShell>

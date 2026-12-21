@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
@@ -17,7 +18,7 @@ import { usePlaceCountries, usePlaceRegions } from '@/composables/usePlaces'
 import { getErrorMessage } from '@/lib/http'
 import type { AdminPlace, AdminPlaceChanges, AdminPlaceDetail, AdminPlaceMini } from '@/types/admin'
 import { inputClass, primaryButton, secondaryButton, selectClass } from '@/utils/form'
-import { formatDate, pluralize } from '@/utils/format'
+import { formatCount, formatDate } from '@/utils/format'
 import { cleanPlaceName, placeArea, placeNameError, regionLabel } from '@/utils/places'
 
 const props = defineProps<{
@@ -30,6 +31,7 @@ const emit = defineEmits<{
   done: [message: string, next: string | null]
 }>()
 
+const { t } = useI18n()
 const detail = useAdminPlace(() => props.id)
 const approve = useApproveAdminPlace()
 const hide = useHideAdminPlace()
@@ -81,16 +83,23 @@ const mergeBody = computed(() => {
     return ''
   }
   const where = [target.name, placeArea(target)].filter(Boolean).join(', ')
-  const moved = value.posts ? `${pluralize(value.posts, 'post moves', 'posts move')} to ${where}. ` : ''
-  return `${moved}People searching for ${value.name} find ${target.name} instead. This can't be undone.`
+  return value.posts
+    ? t(
+        'webui.admin.place_review_panel.merge_body_posts',
+        { count: formatCount(value.posts), where, name: value.name, target: target.name },
+        value.posts,
+      )
+    : t('webui.admin.place_review_panel.merge_body', { name: value.name, target: target.name })
 })
 const statusLabel = computed(
   () =>
     ({
-      approved: community.value ? 'Approved' : 'Official',
-      pending: 'Waiting for review',
-      hidden: 'Hidden',
-      merged: 'Merged',
+      approved: community.value
+        ? t('webui.admin.place_review_panel.status_approved')
+        : t('webui.admin.place_review_panel.status_official'),
+      pending: t('webui.admin.place_review_panel.status_pending'),
+      hidden: t('webui.admin.place_review_panel.status_hidden'),
+      merged: t('webui.admin.place_review_panel.status_merged'),
     })[place.value?.status ?? 'approved'],
 )
 
@@ -123,10 +132,10 @@ const editProblem = computed(() => {
   }
   if (changes.value.country_code !== undefined) {
     if (!country.value) {
-      return 'Pick a country.'
+      return t('webui.admin.place_review_panel.pick_country')
     }
     if (needsRegion.value && !region.value) {
-      return `Pick a ${regionLabel(country.value).toLowerCase()}.`
+      return t('webui.admin.place_review_panel.pick_region', { region: regionLabel(country.value).toLowerCase() })
     }
   }
   const a = lat.value.trim()
@@ -135,10 +144,10 @@ const editProblem = computed(() => {
     const y = Number(a)
     const x = Number(b)
     if (!a || !b || !Number.isFinite(y) || !Number.isFinite(x)) {
-      return 'Enter both latitude and longitude, or leave both empty.'
+      return t('webui.admin.place_review_panel.coordinates_both')
     }
     if (Math.abs(y) > 90 || Math.abs(x) > 180) {
-      return 'Latitude is -90 to 90 and longitude is -180 to 180.'
+      return t('webui.admin.place_review_panel.coordinates_range')
     }
   }
   return ''
@@ -168,10 +177,10 @@ function save() {
     {
       onSuccess: (saved) => {
         editing.value = false
-        emit('done', `${saved.name} is updated.`, saved.id)
+        emit('done', t('webui.admin.place_review_panel.updated_notice', { name: saved.name }), saved.id)
       },
       onError: (failure) => {
-        editError.value = getErrorMessage(failure, 'The place could not be saved.')
+        editError.value = getErrorMessage(failure, t('webui.admin.place_review_panel.save_failed'))
       },
     },
   )
@@ -184,9 +193,9 @@ function approvePlace() {
   }
   actionError.value = ''
   approve.mutate(value.id, {
-    onSuccess: (saved) => emit('done', `${saved.name} is approved. Everyone can find it now.`, null),
+    onSuccess: (saved) => emit('done', t('webui.admin.place_review_panel.approved_notice', { name: saved.name }), null),
     onError: (failure) => {
-      actionError.value = getErrorMessage(failure, 'The place could not be approved.')
+      actionError.value = getErrorMessage(failure, t('webui.admin.place_review_panel.approve_failed'))
     },
   })
 }
@@ -203,13 +212,17 @@ function hidePlace() {
       emit(
         'done',
         result.posts
-          ? `${value.name} is hidden and removed from ${pluralize(result.posts, 'post', 'posts')}.`
-          : `${value.name} is hidden.`,
+          ? t(
+              'webui.admin.place_review_panel.hidden_notice_posts',
+              { name: value.name, count: formatCount(result.posts) },
+              result.posts,
+            )
+          : t('webui.admin.place_review_panel.hidden_notice', { name: value.name }),
         null,
       )
     },
     onError: (failure) => {
-      actionError.value = getErrorMessage(failure, 'The place could not be hidden.')
+      actionError.value = getErrorMessage(failure, t('webui.admin.place_review_panel.hide_failed'))
     },
   })
 }
@@ -230,13 +243,17 @@ function mergePlace() {
         emit(
           'done',
           result.posts
-            ? `${value.name} is merged into ${target.name}. ${pluralize(result.posts, 'post', 'posts')} moved.`
-            : `${value.name} is merged into ${target.name}.`,
+            ? t(
+                'webui.admin.place_review_panel.merged_notice_posts',
+                { name: value.name, target: target.name, count: formatCount(result.posts) },
+                result.posts,
+              )
+            : t('webui.admin.place_review_panel.merged_notice', { name: value.name, target: target.name }),
           null,
         )
       },
       onError: (failure) => {
-        actionError.value = getErrorMessage(failure, 'The places could not be merged.')
+        actionError.value = getErrorMessage(failure, t('webui.admin.place_review_panel.merge_failed'))
       },
     },
   )
@@ -263,7 +280,7 @@ watch(country, (value, previous) => {
 <template>
   <aside
     class="flex flex-col gap-5 rounded-[32px] bg-tile p-6 lg:sticky lg:top-6"
-    aria-label="Place details"
+    :aria-label="t('webui.admin.place_review_panel.label')"
     data-place-review
   >
     <div v-if="detail.isPending.value" class="flex flex-col gap-3" aria-busy="true">
@@ -273,9 +290,11 @@ watch(country, (value, previous) => {
     </div>
 
     <div v-else-if="detail.isError.value || !place" class="flex flex-col gap-2">
-      <p class="font-semibold">This place could not be loaded.</p>
+      <p class="font-semibold">{{ t('webui.admin.place_review_panel.load_failed') }}</p>
       <p class="text-small text-mute">{{ getErrorMessage(detail.error.value) }}</p>
-      <button type="button" :class="secondaryButton" class="self-start" @click="emit('close')">Close</button>
+      <button type="button" :class="secondaryButton" class="self-start" @click="emit('close')">
+        {{ t('webui.common.close') }}
+      </button>
     </div>
 
     <template v-else>
@@ -286,12 +305,16 @@ watch(country, (value, previous) => {
           </h2>
           <p v-if="placeArea(place)" class="text-body text-ink-soft">{{ placeArea(place) }}</p>
         </div>
-        <IconButton icon="close" label="Close details" @click="emit('close')" />
+        <IconButton icon="close" :label="t('webui.admin.place_review_panel.close_details')" @click="emit('close')" />
       </header>
 
       <div class="flex flex-wrap gap-1.5">
         <span class="rounded-full bg-surface px-2.5 py-1 text-caption font-semibold">
-          {{ community ? 'Community Place' : 'Official Place' }}
+          {{
+            community
+              ? t('webui.admin.place_review_panel.community_place')
+              : t('webui.admin.place_review_panel.official_place')
+          }}
         </span>
         <span
           class="rounded-full px-2.5 py-1 text-caption font-semibold"
@@ -300,26 +323,32 @@ watch(country, (value, previous) => {
           {{ statusLabel }}
         </span>
         <span v-if="place.approximate" class="rounded-full bg-surface px-2.5 py-1 text-caption font-semibold">
-          Approximate spot
+          {{ t('webui.admin.place_review_panel.approximate') }}
         </span>
         <span v-if="place.suggestions" class="rounded-full bg-surface px-2.5 py-1 text-caption font-semibold">
-          {{ pluralize(place.suggestions, 'suggestion', 'suggestions') }}
+          {{
+            t(
+              'webui.admin.place_review_panel.suggestion_count',
+              { count: formatCount(place.suggestions) },
+              place.suggestions,
+            )
+          }}
         </span>
       </div>
 
       <dl class="grid grid-cols-2 gap-3 text-small">
         <div class="flex flex-col gap-0.5 rounded-[18px] bg-surface px-4 py-3">
-          <dt class="text-caption text-mute">Posts</dt>
+          <dt class="text-caption text-mute">{{ t('webui.common.posts') }}</dt>
           <dd class="font-display text-[22px] font-extrabold tabular-nums">{{ place.posts }}</dd>
         </div>
         <div class="flex flex-col gap-0.5 rounded-[18px] bg-surface px-4 py-3">
-          <dt class="text-caption text-mute">ID</dt>
+          <dt class="text-caption text-mute">{{ t('webui.admin.place_review_panel.id') }}</dt>
           <dd class="font-display text-[22px] font-extrabold tabular-nums">{{ place.id }}</dd>
         </div>
         <div v-if="place.created_by" class="col-span-2 flex items-center gap-3 rounded-[18px] bg-surface px-4 py-3">
           <Avatar :src="place.created_by.avatar" :name="place.created_by.acct" :size="36" />
           <span class="flex min-w-0 flex-col">
-            <dt class="text-caption text-mute">Added by</dt>
+            <dt class="text-caption text-mute">{{ t('webui.admin.place_review_panel.added_by') }}</dt>
             <dd class="truncate font-semibold">
               <a v-if="place.created_by.url" :href="place.created_by.url" target="_blank" rel="noopener">
                 @{{ place.created_by.acct }}
@@ -330,11 +359,13 @@ watch(country, (value, previous) => {
           </span>
         </div>
         <div class="col-span-2 flex flex-col gap-0.5 rounded-[18px] bg-surface px-4 py-3">
-          <dt class="text-caption text-mute">Coordinates</dt>
+          <dt class="text-caption text-mute">{{ t('webui.admin.place_review_panel.coordinates') }}</dt>
           <dd class="flex flex-wrap items-center gap-x-3">
             <span v-if="place.lat != null" class="tabular-nums">{{ place.lat }}, {{ place.lng }}</span>
-            <span v-else class="text-mute">None</span>
-            <span v-if="place.approximate" class="text-caption text-mute">Middle of the area</span>
+            <span v-else class="text-mute">{{ t('webui.common.none') }}</span>
+            <span v-if="place.approximate" class="text-caption text-mute">
+              {{ t('webui.admin.place_review_panel.middle_of_area') }}
+            </span>
             <a
               v-if="mapUrl"
               :href="mapUrl"
@@ -342,13 +373,13 @@ watch(country, (value, previous) => {
               rel="noopener noreferrer"
               class="inline-flex items-center gap-1 text-caption font-semibold text-accent"
             >
-              Map
+              {{ t('webui.admin.place_review_panel.map') }}
               <AppIcon name="open-outline" :size="14" />
             </a>
           </dd>
         </div>
         <div v-if="place.aliases.length" class="col-span-2 flex flex-col gap-0.5 rounded-[18px] bg-surface px-4 py-3">
-          <dt class="text-caption text-mute">Also known as</dt>
+          <dt class="text-caption text-mute">{{ t('webui.admin.place_review_panel.also_known_as') }}</dt>
           <dd>{{ place.aliases.join(', ') }}</dd>
         </div>
       </dl>
@@ -364,9 +395,11 @@ watch(country, (value, previous) => {
           data-place-approve
           @click="approvePlace"
         >
-          {{ approve.isPending.value ? 'Approving' : 'Approve' }}
+          {{ approve.isPending.value ? t('webui.admin.place_review_panel.approving') : t('webui.common.approve') }}
         </button>
-        <button type="button" :class="secondaryButton" data-place-edit @click="startEdit(place)">Edit</button>
+        <button type="button" :class="secondaryButton" data-place-edit @click="startEdit(place)">
+          {{ t('webui.common.edit') }}
+        </button>
         <button
           v-if="community"
           type="button"
@@ -374,7 +407,7 @@ watch(country, (value, previous) => {
           data-place-hide
           @click="hiding = true"
         >
-          Hide
+          {{ t('webui.common.hide') }}
         </button>
       </div>
 
@@ -385,7 +418,7 @@ watch(country, (value, previous) => {
         novalidate
         @submit.prevent="save"
       >
-        <FormField label="Name" for="place-edit-name">
+        <FormField :label="t('webui.common.name')" for="place-edit-name">
           <input
             id="place-edit-name"
             v-model="name"
@@ -396,10 +429,10 @@ watch(country, (value, previous) => {
           />
         </FormField>
         <div class="grid gap-3 sm:grid-cols-2">
-          <FormField label="Country" for="place-edit-country">
+          <FormField :label="t('webui.common.country')" for="place-edit-country">
             <div class="relative">
               <select id="place-edit-country" v-model="country" :class="selectClass" class="bg-surface">
-                <option value="" disabled>Pick a country</option>
+                <option value="" disabled>{{ t('webui.admin.place_review_panel.country_placeholder') }}</option>
                 <option v-for="item in countries.data.value ?? []" :key="item.code" :value="item.code">
                   {{ item.name }}
                 </option>
@@ -424,7 +457,11 @@ watch(country, (value, previous) => {
                 class="bg-surface"
                 :disabled="regions.isPending.value"
               >
-                <option value="" disabled>{{ regions.isPending.value ? 'Loading' : 'Pick one' }}</option>
+                <option value="" disabled>
+                  {{
+                    regions.isPending.value ? t('webui.common.loading') : t('webui.admin.place_review_panel.pick_one')
+                  }}
+                </option>
                 <option v-for="item in regionList" :key="item.code" :value="item.code">{{ item.name }}</option>
               </select>
               <AppIcon
@@ -436,7 +473,7 @@ watch(country, (value, previous) => {
           </FormField>
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <FormField label="Latitude" for="place-edit-lat">
+          <FormField :label="t('webui.admin.place_review_panel.latitude')" for="place-edit-lat">
             <input
               id="place-edit-lat"
               v-model="lat"
@@ -448,7 +485,7 @@ watch(country, (value, previous) => {
               class="bg-surface"
             />
           </FormField>
-          <FormField label="Longitude" for="place-edit-lng">
+          <FormField :label="t('webui.admin.place_review_panel.longitude')" for="place-edit-lng">
             <input
               id="place-edit-lng"
               v-model="lng"
@@ -461,7 +498,7 @@ watch(country, (value, previous) => {
             />
           </FormField>
         </div>
-        <p class="text-caption text-mute">Leave the coordinates empty to pin it to the middle of the area.</p>
+        <p class="text-caption text-mute">{{ t('webui.admin.place_review_panel.coordinates_hint') }}</p>
         <p
           v-if="editError || editProblem"
           class="text-caption"
@@ -471,17 +508,19 @@ watch(country, (value, previous) => {
           {{ editError || editProblem }}
         </p>
         <div class="flex flex-wrap justify-end gap-2.5">
-          <button type="button" :class="secondaryButton" @click="editing = false">Cancel</button>
+          <button type="button" :class="secondaryButton" @click="editing = false">
+            {{ t('webui.common.cancel') }}
+          </button>
           <button type="submit" :class="primaryButton" :disabled="!canSave">
-            {{ update.isPending.value ? 'Saving' : 'Save' }}
+            {{ update.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
           </button>
         </div>
       </form>
 
       <section v-if="canMerge && !editing" class="flex flex-col gap-2.5 border-t border-line pt-4" data-place-merge>
-        <h3 class="text-small font-semibold">Merge into another place</h3>
+        <h3 class="text-small font-semibold">{{ t('webui.admin.place_review_panel.merge_title') }}</h3>
         <p class="text-caption text-mute">
-          Posts move to the other place and this name becomes another way to find it.
+          {{ t('webui.admin.place_review_panel.merge_hint') }}
         </p>
         <ul v-if="lookalikes.length" class="flex flex-col gap-1.5">
           <li v-for="item in lookalikes" :key="item.id">
@@ -495,11 +534,20 @@ watch(country, (value, previous) => {
                 <span class="truncate font-semibold">{{ item.name }}</span>
                 <span class="truncate text-caption text-mute">
                   {{
-                    [placeArea(item), item.source === 'official' ? 'Official' : 'Community'].filter(Boolean).join(' · ')
+                    [
+                      placeArea(item),
+                      item.source === 'official'
+                        ? t('webui.admin.place_review_panel.source_official')
+                        : t('webui.admin.place_review_panel.source_community'),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
                   }}
                 </span>
               </span>
-              <span class="text-caption font-semibold text-accent">Merge</span>
+              <span class="text-caption font-semibold text-accent">
+                {{ t('webui.admin.place_review_panel.merge') }}
+              </span>
             </button>
           </li>
         </ul>
@@ -507,12 +555,12 @@ watch(country, (value, previous) => {
           class="flex h-11 items-center gap-2.5 rounded-full border border-edge bg-surface px-4 text-mute focus-within:border-ink"
         >
           <AppIcon name="search-outline" :size="18" />
-          <span class="sr-only">Find a place to merge into</span>
+          <span class="sr-only">{{ t('webui.admin.place_review_panel.merge_search') }}</span>
           <input
             v-model="mergeQuery"
             type="text"
             autocomplete="off"
-            placeholder="Find a place to merge into"
+            :placeholder="t('webui.admin.place_review_panel.merge_search')"
             class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
           />
         </label>
@@ -527,7 +575,9 @@ watch(country, (value, previous) => {
                 <span class="truncate font-semibold">{{ item.name }}</span>
                 <span class="truncate text-caption text-mute">{{ placeArea(item) }}</span>
               </span>
-              <span class="text-caption text-mute tabular-nums">{{ pluralize(item.posts, 'post', 'posts') }}</span>
+              <span class="text-caption text-mute tabular-nums">
+                {{ t('webui.admin.place_review_panel.post_count', { count: formatCount(item.posts) }, item.posts) }}
+              </span>
             </button>
           </li>
         </ul>
@@ -535,17 +585,17 @@ watch(country, (value, previous) => {
           v-else-if="mergeTerm.length >= 2 && mergeSearch.data.value && !mergeSearch.isFetching.value"
           class="text-caption text-mute"
         >
-          No approved places match.
+          {{ t('webui.admin.place_review_panel.no_match') }}
         </p>
       </section>
     </template>
 
     <ConfirmModal
       v-if="merging && place"
-      :title="`Merge ${place.name} into ${merging.name}?`"
+      :title="t('webui.admin.place_review_panel.merge_confirm_title', { name: place.name, target: merging.name })"
       :body="mergeBody"
-      confirm-label="Merge"
-      pending-label="Merging"
+      :confirm-label="t('webui.admin.place_review_panel.merge')"
+      :pending-label="t('webui.admin.place_review_panel.merging')"
       :pending="merge.isPending.value"
       :error="actionError"
       @confirm="mergePlace"
@@ -553,14 +603,14 @@ watch(country, (value, previous) => {
     />
     <ConfirmModal
       v-if="hiding && place"
-      :title="`Hide ${place.name}?`"
+      :title="t('webui.admin.place_review_panel.hide_confirm_title', { name: place.name })"
       :body="
         place.posts
-          ? `It's taken off ${pluralize(place.posts, 'post', 'posts')} and nobody can pick it again.`
-          : 'Nobody can pick it again.'
+          ? t('webui.admin.place_review_panel.hide_body_posts', { count: formatCount(place.posts) }, place.posts)
+          : t('webui.admin.place_review_panel.hide_body')
       "
-      confirm-label="Hide"
-      pending-label="Hiding"
+      :confirm-label="t('webui.common.hide')"
+      :pending-label="t('webui.admin.place_review_panel.hiding')"
       tone="danger"
       :pending="hide.isPending.value"
       :error="actionError"

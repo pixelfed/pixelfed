@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useGroupAdminSummary, useUpdateGroupSettings } from '@/composables/useGroupAdmin'
@@ -8,8 +9,9 @@ import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { Group, GroupMembership } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { membershipIcon, privateSoftwareText } from '@/utils/groups'
+const { t } = useI18n()
 
 const props = defineProps<{
   group: Group
@@ -28,9 +30,13 @@ const openInteractions = ref(!!props.group.open_interactions)
 const saved = ref(false)
 
 const options = computed<{ value: GroupMembership; title: string; text: string }[]>(() => [
-  { value: 'public', title: 'Public', text: 'Anyone can join' },
-  { value: 'local', title: 'This server only', text: `Only people on ${appConfig.domain} can join` },
-  { value: 'private', title: 'Private', text: 'Admins approve requests and only members see posts' },
+  { value: 'public', title: t('webui.common.public'), text: t('webui.groups.settings_membership.public_text') },
+  {
+    value: 'local',
+    title: t('webui.groups.settings_membership.local_title'),
+    text: t('webui.groups.settings_membership.local_text', { domain: appConfig.domain }),
+  },
+  { value: 'private', title: t('webui.common.private'), text: t('webui.groups.settings_membership.private_text') },
 ])
 
 const pending = computed(() => summary.data.value?.requests ?? 0)
@@ -46,16 +52,16 @@ const remoteMembers = computed(() => summary.data.value?.remote_members ?? 0)
 const privateServers = computed(() => privateSoftwareText(config.data.value?.private_software ?? []))
 const federatedHint = computed(() => {
   if (!federated.value) {
-    return 'Only people on this server can find and join this group'
+    return t('webui.groups.settings_membership.federated_hint_off')
   }
   return membership.value === 'private'
-    ? "People elsewhere can ask to join; posts only go to members' servers"
-    : 'People on Mastodon, Lemmy, PieFed and other servers can find, follow and join this group'
+    ? t('webui.groups.settings_membership.federated_hint_private')
+    : t('webui.groups.settings_membership.federated_hint_on')
 })
 const closingNote = computed(() =>
   canFederate.value && federated.value && remoteMembers.value
-    ? "Current members stay in the group. New people will need an admin to approve them. Members on servers that can't keep posts private stop getting new posts."
-    : 'Current members stay in the group. New people will need an admin to approve them.',
+    ? t('webui.groups.settings_membership.closing_note_federated')
+    : t('webui.groups.settings_membership.closing_note'),
 )
 const showPosting = computed(() => canFederate.value && federated.value && membership.value === 'public')
 const postingChanged = computed(
@@ -66,11 +72,11 @@ const interactionsChanged = computed(
 )
 const interactionsHint = computed(() => {
   if (!openInteractions.value) {
-    return 'Only members can comment and like'
+    return t('webui.groups.settings_membership.interactions_hint_members')
   }
   return canFederate.value && federated.value && membership.value === 'public'
-    ? 'Anyone signed in here or on other servers can comment and like. Posting still needs membership.'
-    : 'Anyone signed in can comment and like. Posting still needs membership.'
+    ? t('webui.groups.settings_membership.interactions_hint_federated')
+    : t('webui.groups.settings_membership.interactions_hint_open')
 })
 const dirty = computed(
   () =>
@@ -110,7 +116,7 @@ function submit() {
 <template>
   <form class="flex flex-col gap-5" @submit.prevent="submit">
     <fieldset class="flex flex-col gap-2">
-      <legend class="pb-2 text-[15px] text-ink-soft">Choose who can join.</legend>
+      <legend class="pb-2 text-[15px] text-ink-soft">{{ t('webui.groups.settings_membership.join_legend') }}</legend>
       <label
         v-for="option in options"
         :key="option.value"
@@ -132,52 +138,62 @@ function submit() {
     </fieldset>
 
     <fieldset class="flex flex-col">
-      <legend class="pb-1 font-display text-[18px] font-bold tracking-[-0.03em]">Who can see this group</legend>
+      <legend class="pb-1 font-display text-[18px] font-bold tracking-[-0.03em]">
+        {{ t('webui.groups.settings_membership.visibility_legend') }}
+      </legend>
       <SwitchRow
         v-model="signedInOnly"
-        label="Only people who are logged in"
+        :label="t('webui.groups.settings_membership.signed_in_label')"
         :hint="
           membership === 'private'
-            ? 'Private groups only show posts to members'
-            : 'People without an account still see the name, description and member count'
+            ? t('webui.groups.settings_membership.signed_in_hint_private')
+            : t('webui.groups.settings_membership.signed_in_hint')
         "
         :disabled="membership === 'private'"
       />
       <SwitchRow
         v-model="hideMembers"
-        label="Hide the member list"
-        hint="Only admins and moderators can see who is in the group"
+        :label="t('webui.groups.settings_membership.hide_members_label')"
+        :hint="t('webui.groups.settings_membership.hide_members_hint')"
       />
     </fieldset>
 
     <fieldset v-if="membership !== 'private'" class="flex flex-col" data-group-open-interactions>
-      <legend class="pb-1 font-display text-[18px] font-bold tracking-[-0.03em]">Taking part</legend>
+      <legend class="pb-1 font-display text-[18px] font-bold tracking-[-0.03em]">
+        {{ t('webui.groups.settings_membership.interactions_legend') }}
+      </legend>
       <SwitchRow
         v-model="openInteractions"
-        label="Let people comment and like without joining"
+        :label="t('webui.groups.settings_membership.interactions_label')"
         :hint="interactionsHint"
       />
     </fieldset>
 
     <fieldset v-if="canFederate && membership !== 'local'" class="flex flex-col" data-group-federation>
-      <legend class="pb-1 font-display text-[18px] font-bold tracking-[-0.03em]">Other servers</legend>
-      <SwitchRow v-model="federated" label="Share with other servers" :hint="federatedHint" />
+      <legend class="pb-1 font-display text-[18px] font-bold tracking-[-0.03em]">
+        {{ t('webui.groups.settings_membership.federation_legend') }}
+      </legend>
+      <SwitchRow
+        v-model="federated"
+        :label="t('webui.groups.settings_membership.federated_label')"
+        :hint="federatedHint"
+      />
       <p
         v-if="federated && membership === 'private' && privateServers"
         class="mt-1 flex items-start gap-2.5 rounded-2xl bg-tile px-4 py-3 text-small text-pretty text-ink-soft"
         data-group-private-servers
       >
         <AppIcon name="shield-checkmark-outline" :size="18" class="mt-px shrink-0" />
-        <span>Only servers that keep posts private can join: {{ privateServers }}.</span>
+        <span>{{ t('webui.groups.settings_membership.private_servers', { servers: privateServers }) }}</span>
       </p>
       <SwitchRow
         v-if="showPosting"
         v-model="openPosting"
-        label="Let people elsewhere post without joining"
+        :label="t('webui.groups.settings_membership.remote_posting_label')"
         :hint="
           openPosting
-            ? 'Like Lemmy, people on other servers can post, comment and like without joining. Blocked people and servers stay out.'
-            : 'Only members can post, comment and like from other servers'
+            ? t('webui.groups.settings_membership.remote_posting_hint_open')
+            : t('webui.groups.settings_membership.remote_posting_hint_members')
         "
         data-group-remote-posting
       />
@@ -185,29 +201,28 @@ function submit() {
         v-if="!federated && remoteMembers"
         class="mt-1 rounded-2xl bg-tile px-4 py-3 text-small text-pretty text-ink-soft"
       >
-        {{ pluralize(remoteMembers, 'member', 'members') }} on other servers stay in the group but stop getting new
-        posts.
+        {{ t('webui.groups.settings_membership.remote_members', { count: formatCount(remoteMembers) }, remoteMembers) }}
       </p>
     </fieldset>
 
     <p v-if="opening && pending" class="rounded-2xl bg-tile px-4 py-3 text-small text-pretty text-ink-soft">
-      {{ pluralize(pending, 'pending request', 'pending requests') }} will be approved when you save.
+      {{ t('webui.groups.settings_membership.pending_requests', { count: formatCount(pending) }, pending) }}
     </p>
     <p v-else-if="closing" class="rounded-2xl bg-tile px-4 py-3 text-small text-pretty text-ink-soft">
       {{ closingNote }}
     </p>
 
     <p v-if="update.isError.value" class="text-small text-like" role="alert">
-      {{ getErrorMessage(update.error.value, 'Your changes were not saved.') }}
+      {{ getErrorMessage(update.error.value, t('webui.groups.settings_membership.save_failed')) }}
     </p>
 
     <div class="flex items-center gap-3">
       <button type="submit" :class="primaryButton" :disabled="!dirty || update.isPending.value">
-        {{ update.isPending.value ? 'Saving' : 'Save changes' }}
+        {{ update.isPending.value ? t('webui.common.saving') : t('webui.common.save_changes') }}
       </button>
       <span v-if="saved && !dirty" class="flex items-center gap-1.5 text-small text-mute" role="status">
         <AppIcon name="checkmark" :size="16" />
-        Saved
+        {{ t('webui.common.saved_status') }}
       </span>
     </div>
   </form>

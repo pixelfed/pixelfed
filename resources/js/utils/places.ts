@@ -1,22 +1,27 @@
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import type { Place, SearchPlace } from '@/types/pixelfed'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 
 export const PLACE_NAME_MIN = 2
 export const PLACE_NAME_MAX = 60
 export const PLACE_NOTE_MAX = 200
 
-const REGION_LABELS: Record<string, string> = {
-  AU: 'State',
-  BR: 'State',
-  CA: 'Province',
-  CN: 'Province',
-  DE: 'State',
-  IN: 'State',
-  JP: 'Prefecture',
-  MX: 'State',
-  MY: 'State',
-  NG: 'State',
-  US: 'State',
+const STATE = 'webui.places.region_state'
+const PROVINCE = 'webui.places.region_province'
+const PREFECTURE = 'webui.places.region_prefecture'
+const REGION_KEYS: Record<string, string> = {
+  AU: STATE,
+  BR: STATE,
+  CA: PROVINCE,
+  CN: PROVINCE,
+  DE: STATE,
+  IN: STATE,
+  JP: PREFECTURE,
+  MX: STATE,
+  MY: STATE,
+  NG: STATE,
+  US: STATE,
 }
 
 export function placeArea(place: Pick<Place, 'state' | 'country'> | null | undefined): string {
@@ -33,8 +38,8 @@ export function placeLabel(place: Pick<Place, 'name' | 'state' | 'country'> | nu
   return [place.name, placeArea(place)].filter(Boolean).join(', ')
 }
 
-export function regionLabel(country: string | null | undefined): string {
-  return REGION_LABELS[(country ?? '').toUpperCase()] ?? 'Region'
+export function regionLabel(country: string | null | undefined, t: Translate = i18n.global.t): string {
+  return t(REGION_KEYS[(country ?? '').toUpperCase()] ?? 'webui.places.region_default')
 }
 
 export function localeCountry(locales: readonly string[], codes: readonly string[]): string {
@@ -53,24 +58,29 @@ export function cleanPlaceName(name: string): string {
   return name.replace(/\s+/g, ' ').trim()
 }
 
-export function placeNameError(name: string): string {
+export function placeNameError(name: string, t: Translate = i18n.global.t): string {
   const clean = cleanPlaceName(name)
   const length = [...clean].length
   if (length < PLACE_NAME_MIN || length > PLACE_NAME_MAX) {
-    return `Place names are ${PLACE_NAME_MIN} to ${PLACE_NAME_MAX} characters.`
+    return t('webui.places.name_length', { min: PLACE_NAME_MIN, max: PLACE_NAME_MAX })
   }
   if (/https?:\/\/|www\.|\.[a-z]{2,}\//i.test(clean)) {
-    return 'Place names cannot be links.'
+    return t('webui.places.name_links')
   }
   if (!/\p{L}/u.test(clean)) {
-    return 'Place names need at least one letter.'
+    return t('webui.places.name_letters')
   }
   return ''
 }
 
-export function searchPlaceLine(place: SearchPlace, labelCommunity = true): string {
-  const area = labelCommunity && place.community ? ['Community', place.state || place.country] : [placeArea(place)]
-  const posts = place.posts_count ? pluralize(place.posts_count, 'post', 'posts') : 'No posts yet'
+export function searchPlaceLine(place: SearchPlace, labelCommunity = true, t: Translate = i18n.global.t): string {
+  const area =
+    labelCommunity && place.community
+      ? [t('webui.places.community_label'), place.state || place.country]
+      : [placeArea(place)]
+  const posts = place.posts_count
+    ? t('webui.places.post_count', { count: formatCount(place.posts_count) }, place.posts_count)
+    : t('webui.places.no_posts_yet')
   return [...area, posts].filter(Boolean).join(' · ')
 }
 

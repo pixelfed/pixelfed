@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import ProfileLinksSheet from '@/components/profile/ProfileLinksSheet.vue'
 import RichText from '@/components/RichText.vue'
@@ -27,6 +28,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const hasBio = computed(() => !!(props.account.note?.trim() || props.account.note_text?.trim()))
 const website = computed(() => (props.links ? '' : props.account.website?.trim() || ''))
 const location = computed(() => props.account.location?.trim() || '')
@@ -73,7 +75,7 @@ const tr = useTranslatable(() => ({
       :text="tr.text.value ?? account.note_text"
       :emojis="account.emojis"
       :max-lines="lines"
-      less-label="less"
+      :less-label="t('webui.profile.bio.less')"
       class="max-w-[60ch] text-ink-soft"
       :class="small ? 'text-[14px] leading-[1.45]' : 'text-[15px] leading-[1.45]'"
     />
@@ -85,17 +87,18 @@ const tr = useTranslatable(() => ({
     >
       <span v-if="owner" class="inline-flex min-w-0 items-center gap-1.5 text-mute" data-video-channel-owner>
         <AppIcon name="videocam-outline" :size="15" class="shrink-0" />
-        <span class="truncate">
-          Channel by
-          <RouterLink :to="profileRoute(owner.acct)" class="font-semibold text-ink-soft hover:text-ink">
-            @{{ owner.acct }}
-          </RouterLink>
-        </span>
+        <I18nT keypath="webui.profile.bio.channel_by" tag="span" scope="global" class="truncate">
+          <template #account>
+            <RouterLink :to="profileRoute(owner.acct)" class="font-semibold text-ink-soft hover:text-ink">
+              @{{ owner.acct }}
+            </RouterLink>
+          </template>
+        </I18nT>
       </span>
       <span v-else-if="channels.length" class="inline-flex min-w-0 items-center gap-1.5 text-mute" data-video-channels>
         <AppIcon name="videocam-outline" :size="15" class="shrink-0" />
         <span class="truncate">
-          {{ channels.length === 1 ? 'Channel' : 'Channels' }}
+          {{ t('webui.profile.bio.channels', channels.length) }}
           <template v-for="(channel, index) in shownChannels" :key="channel.id">
             <span v-if="index > 0">,</span>
             <RouterLink :to="profileRoute(channel.acct)" class="font-semibold text-ink-soft hover:text-ink">
@@ -103,7 +106,7 @@ const tr = useTranslatable(() => ({
             </RouterLink>
           </template>
           <span v-if="channels.length > shownChannels.length">
-            and {{ channels.length - shownChannels.length }} more
+            {{ t('webui.profile.bio.and_more', { count: channels.length - shownChannels.length }) }}
           </span>
         </span>
       </span>
@@ -133,9 +136,14 @@ const tr = useTranslatable(() => ({
           <AppIcon name="link-outline" :size="15" class="shrink-0" />
           <span class="truncate">{{ primary.value }}</span>
         </a>
-        <span v-if="primary?.verified_at" class="shrink-0 text-ok" title="Verified" data-profile-link-check>
+        <span
+          v-if="primary?.verified_at"
+          class="shrink-0 text-ok"
+          :title="t('webui.common.verified')"
+          data-profile-link-check
+        >
           <AppIcon name="checkmark-circle" :size="15" />
-          <span class="sr-only">Verified</span>
+          <span class="sr-only">{{ t('webui.common.verified') }}</span>
         </span>
         <button
           v-if="more > 0"
@@ -146,7 +154,7 @@ const tr = useTranslatable(() => ({
           data-profile-links-more
           @click="linksOpen = true"
         >
-          {{ primary ? `and ${more} more` : 'More info' }}
+          {{ primary ? t('webui.profile.bio.and_more', { count: more }) : t('webui.profile.bio.more_info') }}
         </button>
       </span>
     </div>

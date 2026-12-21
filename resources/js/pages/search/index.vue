@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { lookupHost, RANGES, type DiscoverRange, type TrendingKind } from '@/api/discover'
+import { lookupHost, rangeOptions, type DiscoverRange, type TrendingKind } from '@/api/discover'
 import AccountCard from '@/components/AccountCard.vue'
 import AccountRow from '@/components/AccountRow.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -25,30 +26,33 @@ import { useSuggestedAccounts } from '@/composables/useSuggestedAccounts'
 import { appConfig } from '@/lib/config'
 import { TRENDING_TEXT_PICKER } from '@/lib/features'
 import type { SearchOpen, Status } from '@/types/pixelfed'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { groupPostRoute, groupRoute } from '@/utils/groups'
 import { searchPlaceLine } from '@/utils/places'
 
 type Filter = 'all' | 'accounts' | 'groups' | 'hashtags' | 'places' | 'collections' | 'starter_kits' | 'posts'
 
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'accounts', label: 'Accounts' },
-  { key: 'groups', label: 'Groups' },
-  { key: 'hashtags', label: 'Hashtags' },
-  { key: 'places', label: 'Places' },
-  { key: 'collections', label: 'Collections' },
-  { key: 'starter_kits', label: 'Starter kits' },
-  { key: 'posts', label: 'Posts' },
-]
-
+const { t } = useI18n()
+const FILTERS = computed<{ key: Filter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'accounts', label: t('webui.common.accounts') },
+  { key: 'groups', label: t('webui.search.groups') },
+  { key: 'hashtags', label: t('webui.common.hashtags') },
+  { key: 'places', label: t('webui.search.places') },
+  { key: 'collections', label: t('webui.common.collections') },
+  { key: 'starter_kits', label: t('webui.search.starter_kits') },
+  { key: 'posts', label: t('webui.common.posts') },
+])
+const ranges = computed(() => rangeOptions(t))
 const route = useRoute()
 const router = useRouter()
 const { active, postStyle } = useLayout()
 const { user } = useSession()
 const { config: siteConfig } = useSiteConfig()
 const filters = computed(() =>
-  siteConfig.value?.features?.starter_kits === false ? FILTERS.filter((f) => f.key !== 'starter_kits') : FILTERS,
+  siteConfig.value?.features?.starter_kits === false
+    ? FILTERS.value.filter((f) => f.key !== 'starter_kits')
+    : FILTERS.value,
 )
 
 const text = ref(typeof route.query.q === 'string' ? route.query.q : '')
@@ -57,10 +61,10 @@ const filter = ref<Filter>('all')
 const range = ref<DiscoverRange>('daily')
 const trendingKind = ref<TrendingKind>('photos')
 
-const TRENDING_KINDS: { value: TrendingKind; label: string }[] = [
-  { value: 'photos', label: 'Photos' },
-  { value: 'text', label: 'Text' },
-]
+const TRENDING_KINDS = computed<{ value: TrendingKind; label: string }[]>(() => [
+  { value: 'photos', label: t('webui.common.photos') },
+  { value: 'text', label: t('webui.common.text') },
+])
 
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -171,24 +175,28 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
     </div>
 
     <template v-if="!searching">
-      <section v-if="popularAccounts.length" aria-label="Popular accounts" class="flex flex-col gap-4">
-        <h2 class="font-display text-title">Popular accounts</h2>
+      <section
+        v-if="popularAccounts.length"
+        :aria-label="t('webui.search.popular_accounts')"
+        class="flex flex-col gap-4"
+      >
+        <h2 class="font-display text-title">{{ t('webui.search.popular_accounts') }}</h2>
         <div class="flex flex-wrap gap-3">
           <AccountCard v-for="account in popularAccounts" :key="account.id" :account="account" />
         </div>
       </section>
 
-      <section aria-label="Trending posts" class="flex flex-col gap-3">
+      <section :aria-label="t('webui.search.trending_posts')" class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-          <h2 class="font-display text-title">Trending</h2>
+          <h2 class="font-display text-title">{{ t('webui.common.trending') }}</h2>
           <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
             <template v-if="TRENDING_TEXT_PICKER">
-              <ChoiceChips v-model="trendingKind" label="Post type" :options="TRENDING_KINDS" />
+              <ChoiceChips v-model="trendingKind" :label="t('webui.search.post_type')" :options="TRENDING_KINDS" />
               <span v-if="!isDock" aria-hidden="true" class="h-5 w-px bg-line" />
             </template>
-            <div role="tablist" aria-label="Range" class="flex gap-6">
+            <div role="tablist" :aria-label="t('webui.search.range')" class="flex gap-6">
               <button
-                v-for="option in RANGES"
+                v-for="option in ranges"
                 :key="option.value"
                 type="button"
                 role="tab"
@@ -210,9 +218,11 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
         >
           <span v-for="n in 6" :key="n" class="aspect-square rounded-md bg-tile" />
         </div>
-        <p v-else-if="trending.isError.value" class="py-10 text-mute">Trending posts did not load.</p>
+        <p v-else-if="trending.isError.value" class="py-10 text-mute">
+          {{ t('webui.search.trending_load_failed') }}
+        </p>
         <p v-else-if="!trending.data.value?.length" class="py-10 text-mute">
-          {{ trendingText ? 'No text posts are trending yet.' : 'Nothing is trending yet.' }}
+          {{ trendingText ? t('webui.search.trending_text_empty') : t('webui.search.trending_empty') }}
         </p>
         <PostGrid
           v-else
@@ -227,7 +237,7 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
     <div v-else class="flex w-full flex-col gap-7" :class="isDock ? 'mx-auto max-w-[680px]' : ''">
       <div
         role="tablist"
-        aria-label="Result type"
+        :aria-label="t('webui.search.result_type')"
         class="-mt-7 flex [scrollbar-width:none] gap-5 overflow-x-auto overscroll-x-contain border-b border-line sm:gap-6 [&::-webkit-scrollbar]:hidden"
       >
         <button
@@ -248,40 +258,48 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
 
       <SearchPlaceList v-if="filter === 'places'" :query="query" />
       <p v-else-if="checking" class="text-mute" role="status">
-        {{ remoteHost ? `Checking ${remoteHost}.` : 'Searching.' }}
+        {{ remoteHost ? t('webui.search.checking_host', { host: remoteHost }) : t('webui.search.searching') }}
       </p>
       <p v-else-if="notAllowed" class="text-mute" role="status" data-search-not-allowed>
-        {{ notAllowed }} isn't one of the servers {{ appConfig.domain }} federates with.
+        {{ t('webui.search.not_allowed', { host: notAllowed, domain: appConfig.domain }) }}
       </p>
       <p
         v-else-if="results.isError.value || (empty && lookupDomain)"
         class="flex flex-wrap items-center gap-x-3 text-mute"
       >
-        {{ results.isError.value ? 'Search did not load.' : `No results for “${query}”.` }}
+        {{ results.isError.value ? t('webui.search.load_failed') : t('webui.search.no_results', { query }) }}
         <button type="button" class="min-h-touch text-small font-semibold text-accent" @click="results.refetch()">
-          Try again
+          {{ t('webui.common.try_again') }}
         </button>
       </p>
-      <p v-else-if="empty" class="text-mute">No results for “{{ query }}”.</p>
+      <p v-else-if="empty" class="text-mute">{{ t('webui.search.no_results', { query }) }}</p>
 
       <template v-else>
         <section
           v-if="(filter === 'all' || filter === 'starter_kits') && linkedKits.length"
-          aria-label="Starter kit"
+          :aria-label="t('webui.search.starter_kit')"
           class="flex flex-col gap-6"
         >
           <KitLinkCard v-for="kit in linkedKits" :key="kit.id" :kit="kit" />
         </section>
 
-        <section v-if="show('collections') && linked.length" aria-label="Collection" class="flex flex-col gap-6">
+        <section
+          v-if="show('collections') && linked.length"
+          :aria-label="t('webui.common.collection')"
+          class="flex flex-col gap-6"
+        >
           <CollectionLinkCard v-for="collection in linked" :key="collection.id" :collection="collection" />
         </section>
 
-        <section v-if="show('posts') && opened.length" aria-label="Posts" class="flex flex-col gap-6">
+        <section
+          v-if="show('posts') && opened.length"
+          :aria-label="t('webui.common.posts')"
+          class="flex flex-col gap-6"
+        >
           <div v-for="status in opened" :key="status.id" class="flex flex-col gap-2">
             <p class="flex items-center gap-1.5 text-caption text-mute">
               <AppIcon name="earth-outline" :size="14" />
-              Post from {{ server(status) }}
+              {{ t('webui.search.post_from', { server: server(status) }) }}
             </p>
             <PostCardDock v-if="!railPosts" :status="status" :siblings="opened" />
             <div v-else class="w-full" :class="isDock ? '' : 'max-w-feed-rail'">
@@ -301,18 +319,18 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
         >
           <section
             v-if="show('accounts') && accounts.length"
-            aria-label="Accounts"
+            :aria-label="t('webui.common.accounts')"
             class="flex min-w-0 flex-1 flex-col"
           >
             <div class="flex min-h-touch items-center justify-between">
-              <h2 class="font-display text-title">Accounts</h2>
+              <h2 class="font-display text-title">{{ t('webui.common.accounts') }}</h2>
               <button
                 v-if="filter === 'all' && accounts.length > 3"
                 type="button"
                 class="min-h-touch text-small font-semibold text-accent"
                 @click="filter = 'accounts'"
               >
-                See all
+                {{ t('webui.common.see_all') }}
               </button>
             </div>
             <AccountRow
@@ -320,7 +338,9 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
               :key="account.id"
               :name="account.acct"
               :avatar="account.avatar"
-              :sub="pluralize(account.followers_count, 'follower', 'followers')"
+              :sub="
+                t('webui.search.followers', { count: formatCount(account.followers_count) }, account.followers_count)
+              "
               :to="{ name: 'profile', params: { username: account.acct } }"
               :size="44"
             >
@@ -330,18 +350,18 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
 
           <section
             v-if="show('hashtags') && hashtags.length"
-            aria-label="Hashtags"
+            :aria-label="t('webui.common.hashtags')"
             class="flex min-w-0 flex-1 flex-col"
           >
             <div class="flex min-h-touch items-center justify-between">
-              <h2 class="font-display text-title">Hashtags</h2>
+              <h2 class="font-display text-title">{{ t('webui.common.hashtags') }}</h2>
               <button
                 v-if="filter === 'all' && hashtags.length > 3"
                 type="button"
                 class="min-h-touch text-small font-semibold text-accent"
                 @click="filter = 'hashtags'"
               >
-                See all
+                {{ t('webui.common.see_all') }}
               </button>
             </div>
             <RouterLink
@@ -356,7 +376,7 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
               <span class="flex min-w-0 flex-col">
                 <span class="truncate font-semibold">#{{ tag.name }}</span>
                 <span v-if="tag.count != null" class="text-caption text-mute">
-                  {{ pluralize(tag.count, 'post', 'posts') }}
+                  {{ t('webui.search.posts', { count: formatCount(tag.count) }, tag.count) }}
                 </span>
               </span>
             </RouterLink>
@@ -364,14 +384,14 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
 
           <section
             v-if="filter === 'all' && places.length"
-            aria-label="Places"
+            :aria-label="t('webui.search.places')"
             data-search-places
             class="flex min-w-0 flex-1 flex-col"
           >
             <div class="flex min-h-touch items-center justify-between">
-              <h2 class="font-display text-title">Places</h2>
+              <h2 class="font-display text-title">{{ t('webui.search.places') }}</h2>
               <button type="button" class="min-h-touch text-small font-semibold text-accent" @click="filter = 'places'">
-                See all
+                {{ t('webui.common.see_all') }}
               </button>
             </div>
             <RouterLink
@@ -385,7 +405,7 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
               </span>
               <span class="flex min-w-0 flex-col">
                 <span class="truncate font-semibold">{{ place.name }}</span>
-                <span class="truncate text-caption text-mute">{{ searchPlaceLine(place) }}</span>
+                <span class="truncate text-caption text-mute">{{ searchPlaceLine(place, true, t) }}</span>
               </span>
             </RouterLink>
           </section>
@@ -393,12 +413,12 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
 
         <section
           v-if="show('groups') && groups.length"
-          aria-label="Groups"
+          :aria-label="t('webui.search.groups')"
           data-search-groups
           class="flex flex-col gap-2"
         >
           <div class="flex min-h-touch items-center justify-between">
-            <h2 class="font-display text-title">Groups</h2>
+            <h2 class="font-display text-title">{{ t('webui.search.groups') }}</h2>
             <button
               v-if="filter === 'all' && groups.length > 2"
               type="button"
@@ -406,7 +426,7 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
               :class="groups.length > 3 ? '' : 'sm:hidden'"
               @click="filter = 'groups'"
             >
-              See all
+              {{ t('webui.common.see_all') }}
             </button>
           </div>
           <div class="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
@@ -422,12 +442,12 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
 
         <section
           v-if="show('collections') && collections.length && !lookup"
-          aria-label="Collections"
+          :aria-label="t('webui.common.collections')"
           data-search-collections
           class="flex flex-col gap-2"
         >
           <div class="flex min-h-touch items-center justify-between">
-            <h2 class="font-display text-title">Collections</h2>
+            <h2 class="font-display text-title">{{ t('webui.common.collections') }}</h2>
             <button
               v-if="filter === 'all' && collections.length > 2"
               type="button"
@@ -435,7 +455,7 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
               :class="collections.length > 3 ? '' : 'sm:hidden'"
               @click="filter = 'collections'"
             >
-              See all
+              {{ t('webui.common.see_all') }}
             </button>
           </div>
           <div class="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
@@ -450,19 +470,19 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
 
         <section
           v-if="show('starter_kits') && namedKits.length"
-          aria-label="Starter kits"
+          :aria-label="t('webui.search.starter_kits')"
           data-search-kits
           class="flex flex-col gap-2"
         >
           <div class="flex min-h-touch items-center justify-between">
-            <h2 class="font-display text-title">Starter kits</h2>
+            <h2 class="font-display text-title">{{ t('webui.search.starter_kits') }}</h2>
             <button
               v-if="filter === 'all' && namedKits.length > 3"
               type="button"
               class="min-h-touch text-small font-semibold text-accent"
               @click="filter = 'starter_kits'"
             >
-              See all
+              {{ t('webui.common.see_all') }}
             </button>
           </div>
           <div v-if="isDock || filter === 'starter_kits'" class="flex flex-col">
@@ -477,7 +497,7 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
             class="mt-3 flex h-touch items-center justify-center gap-1.5 rounded-full bg-tile text-[14px] font-semibold hover:bg-screen"
             data-search-kits-browse
           >
-            Browse all starter kits
+            {{ t('webui.search.browse_all_kits') }}
             <AppIcon name="chevron-forward" :size="15" />
           </RouterLink>
         </section>
@@ -487,22 +507,26 @@ function limit<T>(items: T[], section: Exclude<Filter, 'all'>, max: number): T[]
           class="flex flex-wrap items-center gap-x-3 text-mute"
           data-search-kits-empty
         >
-          No starter kits match “{{ query }}”.
+          {{ t('webui.search.no_kits', { query }) }}
           <RouterLink :to="{ name: 'starterKits' }" class="min-h-touch font-semibold text-accent">
-            Browse starter kits
+            {{ t('webui.search.browse_kits') }}
           </RouterLink>
         </p>
 
-        <section v-if="show('posts') && statuses.length && !lookup" aria-label="Posts" class="flex flex-col gap-2">
+        <section
+          v-if="show('posts') && statuses.length && !lookup"
+          :aria-label="t('webui.common.posts')"
+          class="flex flex-col gap-2"
+        >
           <div class="flex min-h-touch items-center justify-between">
-            <h2 class="font-display text-title">Posts</h2>
+            <h2 class="font-display text-title">{{ t('webui.common.posts') }}</h2>
             <button
               v-if="filter === 'all' && statuses.length > 6"
               type="button"
               class="min-h-touch text-small font-semibold text-accent"
               @click="filter = 'posts'"
             >
-              See all
+              {{ t('webui.common.see_all') }}
             </button>
           </div>
           <PostGrid :statuses="limit(statuses, 'posts', 6)" variant="square" show-text />

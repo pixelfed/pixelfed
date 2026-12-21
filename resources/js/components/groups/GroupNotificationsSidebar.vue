@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import type { GroupNotificationGroup, GroupNotificationKind, GroupNotificationSummary } from '@/types/groups'
-import { NOTIFY_KINDS } from '@/utils/groupNotifications'
+import { notifyKinds } from '@/utils/groupNotifications'
 
 const SHOWN = 8
 
@@ -18,10 +19,11 @@ const emit = defineEmits<{
   group: [group: string | null]
 }>()
 
+const { t } = useI18n()
 const expanded = ref(false)
 
 const kinds = computed(() =>
-  NOTIFY_KINDS.filter((item) => item.key !== 'requests' || props.summary?.staff || props.kind === 'requests'),
+  notifyKinds(t).filter((item) => item.key !== 'requests' || props.summary?.staff || props.kind === 'requests'),
 )
 const groups = computed<GroupNotificationGroup[]>(() => props.summary?.groups ?? [])
 const shown = computed(() => {
@@ -42,9 +44,18 @@ const on = 'bg-screen font-semibold'
 </script>
 
 <template>
-  <aside class="flex w-[300px] flex-col gap-4" aria-label="Filter notifications" data-group-notify-sidebar>
-    <nav class="flex flex-col gap-0.5 rounded-tile bg-tile px-2.5 pt-4 pb-2.5" aria-label="Kinds">
-      <h2 class="px-2.5 pb-2 font-display text-[17px] font-bold tracking-[-0.02em]">Show</h2>
+  <aside
+    class="flex w-[300px] flex-col gap-4"
+    :aria-label="t('webui.groups.group_notifications_sidebar.label')"
+    data-group-notify-sidebar
+  >
+    <nav
+      class="flex flex-col gap-0.5 rounded-tile bg-tile px-2.5 pt-4 pb-2.5"
+      :aria-label="t('webui.groups.group_notifications_sidebar.kinds_label')"
+    >
+      <h2 class="px-2.5 pb-2 font-display text-[17px] font-bold tracking-[-0.02em]">
+        {{ t('webui.common.show') }}
+      </h2>
       <button
         v-for="entry in kinds"
         :key="entry.key ?? 'all'"
@@ -60,8 +71,13 @@ const on = 'bg-screen font-semibold'
       </button>
     </nav>
 
-    <nav class="flex flex-col gap-0.5 rounded-tile bg-tile px-2.5 pt-4 pb-2.5" aria-label="Groups">
-      <h2 class="px-2.5 pb-2 font-display text-[17px] font-bold tracking-[-0.02em]">Groups</h2>
+    <nav
+      class="flex flex-col gap-0.5 rounded-tile bg-tile px-2.5 pt-4 pb-2.5"
+      :aria-label="t('webui.groups.group_notifications_sidebar.groups')"
+    >
+      <h2 class="px-2.5 pb-2 font-display text-[17px] font-bold tracking-[-0.02em]">
+        {{ t('webui.groups.group_notifications_sidebar.groups') }}
+      </h2>
       <button
         type="button"
         :class="[item, group === null ? on : 'font-medium']"
@@ -70,7 +86,7 @@ const on = 'bg-screen font-semibold'
         @click="emit('group', null)"
       >
         <span class="flex size-7 items-center justify-center"><AppIcon name="people-outline" :size="18" /></span>
-        <span class="min-w-0 flex-1 truncate">All groups</span>
+        <span class="min-w-0 flex-1 truncate">{{ t('webui.groups.group_notifications_sidebar.all_groups') }}</span>
       </button>
       <div v-if="!summary" class="flex flex-col gap-1.5 px-2.5 py-1" aria-busy="true">
         <span v-for="index in 3" :key="index" class="h-8 rounded-lg bg-hover" />
@@ -94,7 +110,7 @@ const on = 'bg-screen font-semibold'
           name="notifications-off-outline"
           :size="16"
           class="text-mute"
-          aria-label="Turned off"
+          :aria-label="t('webui.common.turned_off')"
         />
       </button>
       <button
@@ -103,7 +119,11 @@ const on = 'bg-screen font-semibold'
         class="h-10 px-2.5 text-left text-small font-semibold text-accent"
         @click="expanded = !expanded"
       >
-        {{ expanded ? 'Show fewer' : `Show all ${groups.length}` }}
+        {{
+          expanded
+            ? t('webui.groups.group_notifications_sidebar.show_fewer')
+            : t('webui.groups.group_notifications_sidebar.show_all', { count: groups.length })
+        }}
       </button>
     </nav>
 
@@ -112,7 +132,7 @@ const on = 'bg-screen font-semibold'
       class="flex h-11 items-center gap-2.5 px-5 text-[14px] font-semibold hover:underline"
     >
       <AppIcon name="settings-outline" :size="18" />
-      Notification settings
+      {{ t('webui.groups.group_notifications_sidebar.settings_link') }}
     </RouterLink>
   </aside>
 </template>

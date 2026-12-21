@@ -1,5 +1,6 @@
 import axios, { AxiosHeaders, create as createAxios, isAxiosError, type AxiosRequestConfig } from 'axios'
 
+import { i18n } from '@/i18n'
 let onUnauthorized: (() => void) | null = null
 let onSudoRequired: (() => void) | null = null
 let csrfRefresh: Promise<void> | null = null
@@ -99,7 +100,7 @@ export function getValidationErrors(error: unknown): ValidationErrors {
   return {}
 }
 
-export function getErrorMessage(error: unknown, fallback = 'Something went wrong.'): string {
+export function getErrorMessage(error: unknown, fallback = i18n.global.t('webui.common.something_went_wrong')): string {
   if (isAxiosError(error)) {
     const data = error.response?.data
     const first = Object.values(getValidationErrors(error))[0]?.[0]

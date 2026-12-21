@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -25,7 +26,8 @@ import type { AdminDiscoverHidden, AdminDiscoverRemoval, AdminDiscoverSettings }
 import type { Account, Status } from '@/types/pixelfed'
 import { compactNumber } from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 const RANK_TIMEOUT = 60_000
 const HIDDEN_PREVIEW = 5
@@ -64,8 +66,8 @@ const hiddenRows = computed<AdminDiscoverHidden[]>(() =>
 )
 const categories = computed(() => preview.data.value?.pages[0]?.categories ?? [])
 const chips = computed(() => [
-  { value: 'for_you', label: 'Popular', icon: 'sparkles-outline' as const },
-  { value: 'trending', label: 'Trending', icon: 'flame-outline' as const },
+  { value: 'for_you', label: t('webui.common.popular'), icon: 'sparkles-outline' as const },
+  { value: 'trending', label: t('webui.common.trending'), icon: 'flame-outline' as const },
   ...categories.value.map((category) => ({ value: category.slug, label: category.name, icon: null })),
 ])
 const posts = computed(() => {
@@ -90,15 +92,19 @@ const tiles = computed(() => {
   }
   return [
     {
-      label: 'Personalizing',
+      label: t('webui.admin.discover.tile_personalizing'),
       value: compactNumber(d.people.personalizing),
-      hint: `${formatCount(d.people.turned_off)} turned it off`,
+      hint: t('webui.admin.discover.tile_turned_off', { count: formatCount(d.people.turned_off) }),
     },
-    { label: 'Getting picks', value: compactNumber(d.people.getting_picks), hint: 'Picked posts this week' },
     {
-      label: 'Hidden this week',
+      label: t('webui.admin.discover.tile_picks'),
+      value: compactNumber(d.people.getting_picks),
+      hint: t('webui.admin.discover.tile_picks_hint'),
+    },
+    {
+      label: t('webui.admin.discover.tile_hidden'),
       value: compactNumber(d.hides.not_interested + d.hides.show_fewer),
-      hint: `${formatCount(d.hides.show_fewer)} were Show fewer`,
+      hint: t('webui.admin.discover.tile_show_fewer', { count: formatCount(d.hides.show_fewer) }),
     },
   ]
 })
@@ -106,12 +112,12 @@ const tiles = computed(() => {
 const rankedLabel = computed(() => {
   const l = lists.value
   if (ranking.value) {
-    return 'Ranking now'
+    return t('webui.admin.discover.ranked_now')
   }
   if (!l?.built_at) {
-    return 'Not ranked yet'
+    return t('webui.admin.discover.ranked_never')
   }
-  return `Ranked ${timeAgo(l.built_at)}, every ${l.every_minutes} minutes`
+  return t('webui.admin.discover.ranked_at', { time: timeAgo(l.built_at), minutes: l.every_minutes })
 })
 
 const scope = computed(() => {
@@ -119,8 +125,10 @@ const scope = computed(() => {
   if (!s) {
     return ''
   }
-  const where = s.remote ? `${appConfig.domain} and other servers` : appConfig.domain
-  return `Public photo and video posts from the last ${s.window_days} days on ${where}`
+  return t(s.remote ? 'webui.admin.discover.scope_remote' : 'webui.admin.discover.scope_local', {
+    days: s.window_days,
+    domain: appConfig.domain,
+  })
 })
 
 function showNotice(message: string) {
@@ -141,11 +149,11 @@ function rankNow() {
       rankTimer = setTimeout(() => {
         if (ranking.value) {
           ranking.value = false
-          showNotice('Ranking is taking a while. It will finish in the background.')
+          showNotice(t('webui.admin.discover.notice_slow'))
         }
       }, RANK_TIMEOUT)
     },
-    onError: (failure) => showNotice(getErrorMessage(failure, 'Ranking could not be started.')),
+    onError: (failure) => showNotice(getErrorMessage(failure, t('webui.admin.discover.rank_failed'))),
   })
 }
 
@@ -155,7 +163,7 @@ watch(
     if (ranking.value && value && value !== rankedFrom.value) {
       ranking.value = false
       clearTimeout(rankTimer)
-      showNotice('Discover was ranked again.')
+      showNotice(t('webui.admin.discover.notice_ranked'))
       void preview.refetch()
     }
   },
@@ -164,25 +172,25 @@ watch(
 function setting(patch: Partial<AdminDiscoverSettings>, done: string) {
   saveSettings.mutate(patch, {
     onSuccess: () => showNotice(done),
-    onError: (failure) => showNotice(getErrorMessage(failure, 'That setting could not be saved.')),
+    onError: (failure) => showNotice(getErrorMessage(failure, t('webui.admin.discover.setting_failed'))),
   })
 }
 
 function toggleSetting(key: 'public' | 'remote' | 'personalize') {
   const next = !settings.value?.[key]
   const copy = {
-    public: next ? 'Guests can see Discover.' : 'Discover is for logged in people only.',
-    remote: next
-      ? 'Discover includes posts from other servers after the next ranking.'
-      : 'Discover shows this server only after the next ranking.',
-    personalize: next ? 'For you is personalized again.' : 'Everyone sees what is popular in For you.',
+    public: next ? t('webui.admin.discover.notice_public_on') : t('webui.admin.discover.notice_public_off'),
+    remote: next ? t('webui.admin.discover.notice_remote_on') : t('webui.admin.discover.notice_remote_off'),
+    personalize: next
+      ? t('webui.admin.discover.notice_personalize_on')
+      : t('webui.admin.discover.notice_personalize_off'),
   }[key]
   setting({ [key]: next }, copy)
 }
 
 function setWindow(event: Event) {
   const days = Number((event.target as HTMLSelectElement).value)
-  setting({ window_days: days }, `Discover ranks posts from the last ${days} days after the next ranking.`)
+  setting({ window_days: days }, t('webui.admin.discover.notice_window', { days }))
 }
 
 function removePost(status: Status) {
@@ -192,7 +200,7 @@ function removePost(status: Status) {
       onSuccess: (removal) => {
         removedPosts.value = { ...removedPosts.value, [status.id]: removal.id }
       },
-      onError: (failure) => showNotice(getErrorMessage(failure, 'That post could not be removed.')),
+      onError: (failure) => showNotice(getErrorMessage(failure, t('webui.admin.discover.remove_failed'))),
     },
   )
 }
@@ -208,7 +216,7 @@ function undoPost(status: Status) {
       delete next[status.id]
       removedPosts.value = next
     },
-    onError: (failure) => showNotice(getErrorMessage(failure, 'That post could not be put back.')),
+    onError: (failure) => showNotice(getErrorMessage(failure, t('webui.admin.discover.restore_failed'))),
   })
 }
 
@@ -217,7 +225,7 @@ function keptOutSaved(removal: AdminDiscoverRemoval) {
   keepingOut.value = null
   if (account) {
     keptOut.value = { ...keptOut.value, [account.id]: removal.id }
-    showNotice(`${account.acct} is kept out of Discover.`)
+    showNotice(t('webui.admin.discover.notice_kept_out', { acct: account.acct }))
   }
 }
 
@@ -227,9 +235,9 @@ function letIn(account: Account, removalId: string) {
       const next = { ...keptOut.value }
       delete next[account.id]
       keptOut.value = next
-      showNotice(`${account.acct} can show in Discover again.`)
+      showNotice(t('webui.admin.discover.notice_let_in', { acct: account.acct }))
     },
-    onError: (failure) => showNotice(getErrorMessage(failure, 'That account could not be let back in.')),
+    onError: (failure) => showNotice(getErrorMessage(failure, t('webui.admin.discover.let_in_failed'))),
   })
 }
 
@@ -263,22 +271,26 @@ onBeforeUnmount(() => {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-8">
     <div class="flex flex-wrap items-end gap-4">
       <div class="flex min-w-0 flex-1 flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Discover</h1>
-        <p class="text-body-lg text-ink-soft">Choose what Discover shows, and see how people use it</p>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.discover.title') }}
+        </h1>
+        <p class="text-body-lg text-ink-soft">{{ t('webui.admin.discover.subtitle') }}</p>
       </div>
       <div class="flex flex-wrap gap-2.5">
-        <button type="button" :class="secondaryButton" @click="toCategories">Categories</button>
+        <button type="button" :class="secondaryButton" @click="toCategories">
+          {{ t('webui.admin.discover.categories') }}
+        </button>
         <a href="/discover" target="_blank" rel="noopener" :class="secondaryButton">
           <AppIcon name="open-outline" :size="18" class="mr-2" />
-          View Discover
+          {{ t('webui.admin.discover.view_discover') }}
         </a>
       </div>
     </div>
 
     <div v-if="overview.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Discover could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.discover.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(overview.error.value) }}</p>
-      <button type="button" :class="textButton" @click="overview.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="overview.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!data" data-discover-stats>
@@ -290,7 +302,7 @@ onBeforeUnmount(() => {
         >
           <div class="flex items-start justify-between gap-3">
             <div class="flex flex-col gap-0.5">
-              <h2 id="discover-lists" class="text-small font-semibold">Lists</h2>
+              <h2 id="discover-lists" class="text-small font-semibold">{{ t('webui.admin.discover.lists_title') }}</h2>
               <span class="text-small opacity-70" data-discover-ranked>{{ rankedLabel }}</span>
             </div>
             <button
@@ -306,23 +318,33 @@ onBeforeUnmount(() => {
                 :size="16"
                 :class="ranking ? 'animate-spin motion-reduce:animate-none' : ''"
               />
-              {{ ranking ? 'Ranking' : 'Rank now' }}
+              {{ ranking ? t('webui.admin.discover.ranking') : t('webui.admin.discover.rank_now') }}
             </button>
           </div>
           <dl class="m-0 flex flex-col">
             <div class="flex items-baseline justify-between gap-3 border-t border-bg/15 py-2.5">
-              <dt class="text-[17px] font-semibold">Discover</dt>
-              <dd class="m-0 text-small opacity-70">{{ pluralize(lists.for_you, 'post', 'posts') }}</dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3 border-t border-bg/15 py-2.5">
-              <dt class="text-[17px] font-semibold">Trending</dt>
-              <dd class="m-0 text-small opacity-70">{{ pluralize(lists.trending, 'post', 'posts') }}</dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3 border-t border-bg/15 py-2.5">
-              <dt class="text-[17px] font-semibold">Categories</dt>
+              <dt class="text-[17px] font-semibold">{{ t('webui.admin.discover.title') }}</dt>
               <dd class="m-0 text-small opacity-70">
-                {{ pluralize(lists.categories, 'list', 'lists') }},
-                {{ pluralize(lists.category_posts, 'post', 'posts') }}
+                {{ t('webui.admin.discover.post_count', { count: formatCount(lists.for_you) }, lists.for_you) }}
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-3 border-t border-bg/15 py-2.5">
+              <dt class="text-[17px] font-semibold">{{ t('webui.common.trending') }}</dt>
+              <dd class="m-0 text-small opacity-70">
+                {{ t('webui.admin.discover.post_count', { count: formatCount(lists.trending) }, lists.trending) }}
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-3 border-t border-bg/15 py-2.5">
+              <dt class="text-[17px] font-semibold">{{ t('webui.admin.discover.categories') }}</dt>
+              <dd class="m-0 text-small opacity-70">
+                {{ t('webui.admin.discover.list_count', { count: formatCount(lists.categories) }, lists.categories) }},
+                {{
+                  t(
+                    'webui.admin.discover.post_count',
+                    { count: formatCount(lists.category_posts) },
+                    lists.category_posts,
+                  )
+                }}
               </dd>
             </div>
           </dl>
@@ -345,13 +367,19 @@ onBeforeUnmount(() => {
           class="flex flex-col gap-1.5 rounded-[28px] bg-tile px-[22px] py-5 hover:bg-screen"
           data-discover-removed-tile
         >
-          <span class="text-label text-mute">Removed by staff</span>
+          <span class="text-label text-mute">{{ t('webui.admin.discover.removed_tile') }}</span>
           <span class="font-display text-[32px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
             {{ compactNumber(removedTotal) }}
           </span>
           <span class="text-body text-ink-soft">
-            {{ pluralize(data.removed.posts, 'post', 'posts') }},
-            {{ pluralize(data.removed.accounts, 'account', 'accounts') }}
+            {{ t('webui.admin.discover.post_count', { count: formatCount(data.removed.posts) }, data.removed.posts) }},
+            {{
+              t(
+                'webui.admin.discover.account_count',
+                { count: formatCount(data.removed.accounts) },
+                data.removed.accounts,
+              )
+            }}
           </span>
         </RouterLink>
       </template>
@@ -364,9 +392,9 @@ onBeforeUnmount(() => {
     <section aria-labelledby="discover-hidden" class="flex flex-col gap-3" data-discover-hidden>
       <div class="flex flex-wrap items-end gap-3">
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 id="discover-hidden" class="text-title">Most hidden this week</h2>
+          <h2 id="discover-hidden" class="text-title">{{ t('webui.admin.discover.hidden_title') }}</h2>
           <p class="m-0 text-small text-mute">
-            Accounts people hid most with Not interested or Show fewer. Often a sign of spam.
+            {{ t('webui.admin.discover.hidden_hint') }}
           </p>
         </div>
         <button
@@ -375,19 +403,25 @@ onBeforeUnmount(() => {
           :class="secondaryButton"
           @click="allHidden = !allHidden"
         >
-          {{ allHidden ? 'Top 5' : 'See all' }}
+          {{ allHidden ? t('webui.admin.discover.top_five') : t('webui.common.see_all') }}
         </button>
       </div>
       <div class="relative overflow-x-auto">
         <table class="w-full min-w-[760px] border-collapse text-[14px]">
           <thead>
             <tr class="text-left text-caption font-semibold text-mute">
-              <th class="border-b border-line px-2 py-3">Account</th>
-              <th class="border-b border-line px-2 py-3 text-right">Hidden by</th>
-              <th class="border-b border-line px-2 py-3 text-right">Not interested</th>
-              <th class="border-b border-line px-2 py-3 text-right">Show fewer</th>
-              <th class="border-b border-line px-2 py-3 text-right">Followers</th>
-              <th class="w-[170px] border-b border-line px-1 py-3"><span class="sr-only">Actions</span></th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.common.account') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">
+                {{ t('webui.admin.discover.column_hidden_by') }}
+              </th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.common.not_interested') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">
+                {{ t('webui.admin.discover.column_show_fewer') }}
+              </th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.common.followers') }}</th>
+              <th class="w-[170px] border-b border-line px-1 py-3">
+                <span class="sr-only">{{ t('webui.admin.discover.column_actions') }}</span>
+              </th>
             </tr>
           </thead>
           <tbody v-if="data">
@@ -399,10 +433,10 @@ onBeforeUnmount(() => {
                     {{ row.account.acct }}
                   </a>
                   <span v-if="row.new" class="shrink-0 rounded-full bg-tile px-2 py-0.5 text-caption text-mute">
-                    New account
+                    {{ t('webui.admin.discover.new_account') }}
                   </span>
                   <span v-if="row.remote" class="shrink-0 rounded-full bg-tile px-2 py-0.5 text-caption text-mute">
-                    Other server
+                    {{ t('webui.admin.discover.other_server') }}
                   </span>
                 </span>
               </td>
@@ -420,14 +454,14 @@ onBeforeUnmount(() => {
                 <span class="flex items-center justify-end gap-1.5">
                   <template v-if="canAct">
                     <template v-if="removalFor(row)">
-                      <span class="text-small text-mute">Kept out</span>
+                      <span class="text-small text-mute">{{ t('webui.admin.discover.kept_out') }}</span>
                       <button
                         type="button"
                         class="inline-flex h-8 items-center rounded-full border border-edge px-3 text-small font-semibold hover:bg-tile"
                         :disabled="restore.isPending.value"
                         @click="letIn(row.account, removalFor(row)!)"
                       >
-                        Undo
+                        {{ t('webui.common.undo') }}
                       </button>
                     </template>
                     <button
@@ -437,14 +471,18 @@ onBeforeUnmount(() => {
                       data-discover-keep-out-button
                       @click="keepingOut = row.account"
                     >
-                      Keep out
+                      {{ t('webui.admin.discover.keep_out') }}
                     </button>
                   </template>
-                  <DropdownMenu label="Account actions" :width="220" :title="row.account.acct">
+                  <DropdownMenu
+                    :label="t('webui.admin.discover.account_actions')"
+                    :width="220"
+                    :title="row.account.acct"
+                  >
                     <template #trigger="{ toggle, expanded }">
                       <IconButton
                         icon="ellipsis-horizontal"
-                        :label="`More actions for ${row.account.acct}`"
+                        :label="t('webui.admin.discover.more_actions', { acct: row.account.acct })"
                         :size="20"
                         aria-haspopup="menu"
                         :aria-expanded="expanded"
@@ -455,9 +493,9 @@ onBeforeUnmount(() => {
                       v-if="can('posts')"
                       :to="{ name: 'adminPosts', query: { q: `@${row.account.acct}` } }"
                     >
-                      See their posts
+                      {{ t('webui.admin.discover.see_posts') }}
                     </DropdownItem>
-                    <DropdownItem :href="row.account.url" external>View profile</DropdownItem>
+                    <DropdownItem :href="row.account.url" external>{{ t('webui.common.view_profile') }}</DropdownItem>
                   </DropdownMenu>
                 </span>
               </td>
@@ -467,23 +505,25 @@ onBeforeUnmount(() => {
         <div v-if="!data" class="flex flex-col gap-1 pt-2" aria-busy="true">
           <div v-for="n in 4" :key="n" class="h-[52px] rounded-[16px] bg-tile" />
         </div>
-        <p v-else-if="!hiddenRows.length" class="py-8 text-center text-body text-mute">Nobody was hidden this week.</p>
+        <p v-else-if="!hiddenRows.length" class="py-8 text-center text-body text-mute">
+          {{ t('webui.admin.discover.hidden_empty') }}
+        </p>
       </div>
     </section>
 
     <section aria-labelledby="discover-preview" class="flex flex-col gap-3" data-discover-preview>
       <div class="flex flex-wrap items-end gap-3">
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 id="discover-preview" class="text-title">What Discover shows</h2>
+          <h2 id="discover-preview" class="text-title">{{ t('webui.admin.discover.preview_title') }}</h2>
           <p class="m-0 text-small text-mute">
-            Popular posts as someone new sees them. Use the menu on a post to remove it or keep its account out.
+            {{ t('webui.admin.discover.preview_hint') }}
           </p>
         </div>
         <RouterLink :to="{ name: 'adminDiscoverRemoved' }" :class="secondaryButton">
-          Removed ({{ formatCount(removedTotal) }})
+          {{ t('webui.admin.discover.removed_link', { count: formatCount(removedTotal) }) }}
         </RouterLink>
       </div>
-      <div role="group" aria-label="Lists" class="flex flex-wrap gap-1.5">
+      <div role="group" :aria-label="t('webui.admin.discover.lists_title')" class="flex flex-wrap gap-1.5">
         <button
           v-for="chip in chips"
           :key="chip.value"
@@ -503,11 +543,11 @@ onBeforeUnmount(() => {
         <span v-for="n in 12" :key="n" class="aspect-square rounded-[6px] bg-tile" />
       </div>
       <div v-else-if="preview.isError.value" class="rounded-[32px] bg-tile p-8">
-        <p class="text-body-lg font-semibold">The preview could not be loaded.</p>
-        <button type="button" :class="textButton" @click="preview.refetch()">Try again</button>
+        <p class="text-body-lg font-semibold">{{ t('webui.admin.discover.preview_failed') }}</p>
+        <button type="button" :class="textButton" @click="preview.refetch()">{{ t('webui.common.try_again') }}</button>
       </div>
       <p v-else-if="!posts.length" class="rounded-[32px] bg-tile p-10 text-center text-body text-mute">
-        Nothing to show yet. Discover fills up as people share public photos and videos.
+        {{ t('webui.admin.discover.preview_empty') }}
       </p>
       <div v-else class="grid grid-cols-3 gap-1 lg:grid-cols-6" data-discover-preview-grid>
         <div
@@ -522,7 +562,9 @@ onBeforeUnmount(() => {
             data-preview-removed
           >
             <AppIcon name="remove-circle-outline" :size="20" class="text-mute" />
-            <span class="text-small font-semibold">{{ removedPosts[status.id] ? 'Removed' : 'Kept out' }}</span>
+            <span class="text-small font-semibold">
+              {{ removedPosts[status.id] ? t('webui.admin.discover.removed') : t('webui.admin.discover.kept_out') }}
+            </span>
             <span v-if="!removedPosts[status.id]" class="max-w-full truncate text-caption text-mute">
               {{ status.account.acct }}
             </span>
@@ -532,7 +574,7 @@ onBeforeUnmount(() => {
               :disabled="restore.isPending.value"
               @click="removedPosts[status.id] ? undoPost(status) : letIn(status.account, keptOut[status.account.id])"
             >
-              Undo
+              {{ t('webui.common.undo') }}
             </button>
           </div>
           <template v-else>
@@ -550,11 +592,11 @@ onBeforeUnmount(() => {
               <span class="truncate">{{ status.account.acct }}</span>
             </span>
             <span class="absolute top-1.5 right-1.5">
-              <DropdownMenu label="Post actions" :width="250" :title="status.account.acct">
+              <DropdownMenu :label="t('webui.admin.discover.post_actions')" :width="250" :title="status.account.acct">
                 <template #trigger="{ toggle, expanded }">
                   <button
                     type="button"
-                    :aria-label="`Actions for the post by ${status.account.acct}`"
+                    :aria-label="t('webui.admin.discover.post_actions_for', { acct: status.account.acct })"
                     aria-haspopup="menu"
                     :aria-expanded="expanded"
                     class="flex size-8 items-center justify-center rounded-full bg-black/55 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
@@ -567,19 +609,21 @@ onBeforeUnmount(() => {
                 </template>
                 <template v-if="canAct">
                   <DropdownItem icon="remove-circle-outline" @select="removePost(status)">
-                    Remove from Discover
+                    {{ t('webui.admin.discover.remove_post') }}
                   </DropdownItem>
                   <DropdownItem icon="person-remove-outline" @select="keepingOut = status.account">
-                    Keep {{ status.account.acct }} out of Discover
+                    {{ t('webui.admin.discover.keep_account_out', { acct: status.account.acct }) }}
                   </DropdownItem>
                 </template>
-                <DropdownItem icon="open-outline" :href="status.url" external>Open post</DropdownItem>
+                <DropdownItem icon="open-outline" :href="status.url" external>
+                  {{ t('webui.common.open_post') }}
+                </DropdownItem>
                 <DropdownItem
                   v-if="can('posts')"
                   icon="shield-checkmark-outline"
                   :to="{ name: 'adminPosts', query: { id: status.id } }"
                 >
-                  Moderate post
+                  {{ t('webui.admin.discover.moderate_post') }}
                 </DropdownItem>
               </DropdownMenu>
             </span>
@@ -594,7 +638,7 @@ onBeforeUnmount(() => {
         :disabled="preview.isFetchingNextPage.value"
         @click="preview.fetchNextPage()"
       >
-        {{ preview.isFetchingNextPage.value ? 'Loading' : 'Show more' }}
+        {{ preview.isFetchingNextPage.value ? t('webui.common.loading') : t('webui.common.show_more') }}
       </button>
     </section>
 
@@ -604,64 +648,63 @@ onBeforeUnmount(() => {
 
     <section aria-labelledby="discover-settings" class="flex flex-col gap-3" data-discover-settings>
       <div class="flex flex-col gap-0.5">
-        <h2 id="discover-settings" class="text-title">Settings</h2>
+        <h2 id="discover-settings" class="text-title">{{ t('webui.common.settings') }}</h2>
         <p class="m-0 text-small text-mute">
           {{
             settings && !settings.editable
-              ? 'These come from .env because the config cache is off (ENABLE_CONFIG_CACHE).'
-              : 'Changes to what gets ranked apply on the next ranking.'
+              ? t('webui.admin.discover.settings_env')
+              : t('webui.admin.discover.settings_hint')
           }}
         </p>
       </div>
       <div v-if="settings" class="flex flex-col border-b border-line">
         <div class="flex items-center gap-4 border-t border-line py-4">
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="font-semibold">Guests can see Discover</span>
+            <span class="font-semibold">{{ t('webui.admin.discover.public_label') }}</span>
             <span class="text-small text-mute">
-              People who are not logged in can open Discover and see what is popular.
+              {{ t('webui.admin.discover.public_hint') }}
             </span>
           </span>
           <AdminSwitch
             :checked="settings.public"
-            label="Guests can see Discover"
+            :label="t('webui.admin.discover.public_label')"
             :disabled="!editable"
             @toggle="toggleSetting('public')"
           />
         </div>
         <div class="flex items-center gap-4 border-t border-line py-4">
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="font-semibold">Posts from other servers</span>
+            <span class="font-semibold">{{ t('webui.admin.discover.remote_label') }}</span>
             <span class="text-small text-mute">
-              Include public posts from servers this one talks to. Banned servers are always left out.
+              {{ t('webui.admin.discover.remote_hint') }}
             </span>
           </span>
           <AdminSwitch
             :checked="settings.remote"
-            label="Posts from other servers"
+            :label="t('webui.admin.discover.remote_label')"
             :disabled="!editable"
             @toggle="toggleSetting('remote')"
           />
         </div>
         <div class="flex items-center gap-4 border-t border-line py-4">
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="font-semibold">Personalize For you</span>
+            <span class="font-semibold">{{ t('webui.admin.discover.personalize_label') }}</span>
             <span class="text-small text-mute">
-              Pick posts for each person from what they like, bookmark and collect here. When off, everyone sees what is
-              popular.
+              {{ t('webui.admin.discover.personalize_hint') }}
             </span>
           </span>
           <AdminSwitch
             :checked="settings.personalize"
-            label="Personalize For you"
+            :label="t('webui.admin.discover.personalize_label')"
             :disabled="!editable"
             @toggle="toggleSetting('personalize')"
           />
         </div>
         <div class="flex items-center gap-4 border-t border-line py-4">
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <label for="discover-window" class="font-semibold">Ranking window</label>
+            <label for="discover-window" class="font-semibold">{{ t('webui.admin.discover.window_label') }}</label>
             <span class="text-small text-mute">
-              How far back posts can be ranked. A longer window shows more older posts.
+              {{ t('webui.admin.discover.window_hint') }}
             </span>
           </span>
           <select
@@ -671,7 +714,9 @@ onBeforeUnmount(() => {
             class="h-10 rounded-full border border-edge bg-surface pr-8 pl-3.5 text-small font-semibold disabled:opacity-40"
             @change="setWindow"
           >
-            <option v-for="days in settings.windows" :key="days" :value="days">{{ days }} days</option>
+            <option v-for="days in settings.windows" :key="days" :value="days">
+              {{ t('webui.admin.discover.window_option', { days }) }}
+            </option>
           </select>
         </div>
       </div>

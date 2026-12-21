@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import {
   fetchTranslationConfig,
@@ -24,6 +25,8 @@ import {
 } from '@/lib/translate/bergamot'
 import { formatBytes } from '@/utils/format'
 
+const { t } = useI18n()
+
 const queryClient = useQueryClient()
 const resource = useSettingsResource<TranslationConfig, { languages?: string[]; auto?: TranslationAuto }>({
   section: 'translation',
@@ -32,11 +35,11 @@ const resource = useSettingsResource<TranslationConfig, { languages?: string[]; 
   onSaved: (data) => queryClient.setQueryData(keys.translation(), data),
 })
 
-const AUTO: { value: TranslationAuto; label: string }[] = [
-  { value: 'nowhere', label: 'Nowhere' },
-  { value: 'captions', label: 'Captions' },
-  { value: 'everywhere', label: 'Everywhere' },
-]
+const AUTO = computed<{ value: TranslationAuto; label: string }[]>(() => [
+  { value: 'nowhere', label: t('webui.settings.translation.auto_nowhere') },
+  { value: 'captions', label: t('webui.settings.shared.captions') },
+  { value: 'everywhere', label: t('webui.settings.translation.auto_everywhere') },
+])
 
 const data = computed(() => resource.data.value)
 const languages = computed(() => data.value?.languages ?? [])
@@ -53,20 +56,22 @@ const total = computed(() => (downloads.value ?? []).reduce((sum, model) => sum 
 
 function pairLabel(model: DownloadedModel): string {
   if (model.key === 'engine') {
-    return 'Translation engine'
+    return t('webui.settings.translation.engine')
   }
   if (model.from && model.to) {
-    return `${languageName(model.from)} to ${languageName(model.to)}`
+    return t('webui.settings.translation.language_pair', { from: languageName(model.from), to: languageName(model.to) })
   }
-  return 'Older files'
+  return t('webui.settings.translation.older_files')
 }
 
 function detail(model: DownloadedModel): string {
   const when =
     model.key === 'engine'
-      ? 'Shared by all languages'
+      ? t('webui.settings.translation.shared_by_all')
       : model.downloadedAt
-        ? `Downloaded ${new Date(model.downloadedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+        ? t('webui.settings.translation.downloaded', {
+            date: new Date(model.downloadedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+          })
         : ''
   return [formatBytes(model.bytes), when].filter(Boolean).join(' · ')
 }
@@ -114,30 +119,31 @@ const chip = 'inline-flex h-[34px] items-center gap-1.5 rounded-full bg-tile pr-
 </script>
 
 <template>
-  <SettingsPage page="Translation" title="Translation" :status="resource.status.value">
+  <SettingsPage page="Translation" :title="t('webui.settings.translation.title')" :status="resource.status.value">
     <SettingsSkeleton v-if="resource.query.isPending.value" :rows="3" :avatars="false" />
     <SettingsLoadError v-else-if="resource.query.isError.value" @retry="resource.query.refetch()" />
     <p v-else-if="data && !data.enabled" class="rounded-2xl bg-tile px-4 py-3.5 text-[14px] leading-[1.45]">
-      Translation is turned off on this server.
+      {{ t('webui.settings.translation.disabled') }}
     </p>
     <div v-else-if="data" class="flex flex-col gap-6" data-translation-settings>
       <div class="flex gap-2.5 rounded-2xl bg-tile px-4 py-3.5 text-[13.5px] leading-[1.45]">
         <AppIcon name="information-circle-outline" :size="17" class="mt-px shrink-0" />
         <span>
-          Translation happens on this device, so posts never leave it. Pixelfed uses the Firefox Translations models,
-          downloaded once per language from {{ source }}.
+          {{ t('webui.settings.translation.how_it_works', { source }) }}
         </span>
       </div>
 
-      <FormField label="Languages I read" for="translation-add-language">
+      <FormField :label="t('webui.settings.translation.languages_read')" for="translation-add-language">
         <div class="flex flex-wrap gap-2" data-read-languages>
-          <span :class="chip" class="pr-3.5">{{ languageName(data.interface) }} (interface)</span>
+          <span :class="chip" class="pr-3.5">
+            {{ t('webui.settings.translation.interface_chip', { language: languageName(data.interface) }) }}
+          </span>
           <span v-for="code in languages" :key="code" :class="chip">
             {{ languageName(code) }}
             <button
               type="button"
               class="-mr-1 flex size-6 items-center justify-center rounded-full hover:bg-hover"
-              :aria-label="`Remove ${languageName(code)}`"
+              :aria-label="t('webui.settings.translation.remove_language', { language: languageName(code) })"
               @click="removeLanguage(code)"
             >
               <AppIcon name="close" :size="14" />
@@ -147,29 +153,29 @@ const chip = 'inline-flex h-[34px] items-center gap-1.5 rounded-full bg-tile pr-
             class="relative inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold ring-1 ring-edge ring-inset focus-within:ring-2 focus-within:ring-accent"
           >
             <AppIcon name="add" :size="16" />
-            Add a language
+            {{ t('webui.settings.translation.add_language') }}
             <select
               id="translation-add-language"
-              aria-label="Add a language"
+              :aria-label="t('webui.settings.translation.add_language')"
               class="absolute inset-0 cursor-pointer opacity-0"
               data-add-language
               @change="addLanguage"
             >
-              <option value="">Add a language</option>
+              <option value="">{{ t('webui.settings.translation.add_language') }}</option>
               <option v-for="option in addable" :key="option.value" :value="option.value">{{ option.label }}</option>
             </select>
           </label>
         </div>
         <span class="text-caption leading-[1.45] text-mute">
-          Posts in these languages never offer a translation. Saved to your account.
+          {{ t('webui.settings.translation.languages_read_hint') }}
         </span>
       </FormField>
 
-      <FormField label="Translate automatically" for="translation-auto">
+      <FormField :label="t('webui.settings.translation.translate_auto')" for="translation-auto">
         <div
           id="translation-auto"
           role="radiogroup"
-          aria-label="Translate automatically"
+          :aria-label="t('webui.settings.translation.translate_auto')"
           class="flex flex-wrap gap-1.5"
         >
           <button
@@ -186,14 +192,13 @@ const chip = 'inline-flex h-[34px] items-center gap-1.5 rounded-full bg-tile pr-
           </button>
         </div>
         <span class="text-caption leading-[1.45] text-mute">
-          Captions translate as they scroll into view. Everywhere adds comments, alt text, bios, messages and group
-          posts. Only languages already on this device translate on their own, so scrolling never starts a download.
+          {{ t('webui.settings.translation.translate_auto_hint') }}
         </span>
       </FormField>
 
-      <FormField label="Downloaded to this device" for="translation-downloads">
+      <FormField :label="t('webui.settings.translation.downloaded_to_device')" for="translation-downloads">
         <p v-if="downloads && !downloads.length" class="text-[14px] text-mute">
-          Nothing yet. A language downloads the first time you translate it.
+          {{ t('webui.settings.translation.downloads_empty') }}
         </p>
         <div v-else-if="downloads" id="translation-downloads" class="flex flex-col" data-downloads>
           <div
@@ -209,7 +214,7 @@ const chip = 'inline-flex h-[34px] items-center gap-1.5 rounded-full bg-tile pr-
             <button
               type="button"
               class="flex size-9 items-center justify-center rounded-full hover:bg-hover disabled:opacity-50"
-              :aria-label="`Delete ${pairLabel(model)}`"
+              :aria-label="t('webui.settings.translation.delete_label', { label: pairLabel(model) })"
               :disabled="removing"
               @click="remove(model)"
             >
@@ -217,14 +222,16 @@ const chip = 'inline-flex h-[34px] items-center gap-1.5 rounded-full bg-tile pr-
             </button>
           </div>
           <div class="flex items-center justify-between border-t border-line pt-3">
-            <span class="text-[13px] text-mute">{{ formatBytes(total) }} on this device</span>
+            <span class="text-[13px] text-mute">
+              {{ t('webui.settings.translation.size_on_device', { size: formatBytes(total) }) }}
+            </span>
             <button
               type="button"
               class="text-[14px] font-semibold text-like disabled:opacity-50"
               :disabled="removing"
               @click="removeAll"
             >
-              Delete all
+              {{ t('webui.settings.translation.delete_all') }}
             </button>
           </div>
         </div>

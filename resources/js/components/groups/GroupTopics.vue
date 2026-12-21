@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupPostList from '@/components/groups/GroupPostList.vue'
 import { useGroupTopicPosts, useGroupTopics } from '@/composables/useGroups'
 import type { Group } from '@/types/groups'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { canInteractIn, groupRoute, groupTopicRoute } from '@/utils/groups'
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
@@ -40,7 +42,7 @@ const canModerate = computed(() => !!props.group.self?.can_moderate)
         data-page-back
       >
         <AppIcon name="chevron-back" :size="16" />
-        All topics
+        {{ t('webui.groups.group_topics.all') }}
       </RouterLink>
       <h2 class="font-display text-title wrap-anywhere">#{{ tag }}</h2>
     </div>
@@ -55,7 +57,7 @@ const canModerate = computed(() => !!props.group.self?.can_moderate)
       :can-comment="canInteract && !!group.self?.can_comment"
       :can-moderate="canModerate"
       :layout="group.media_layout"
-      empty="No posts with this topic yet."
+      :empty="t('webui.groups.group_topics.empty_topic')"
       @more="posts.fetchNextPage()"
     />
   </div>
@@ -65,13 +67,15 @@ const canModerate = computed(() => !!props.group.self?.can_moderate)
       <span v-for="index in 6" :key="index" class="h-14 w-40 rounded-2xl bg-tile" />
     </div>
 
-    <p v-else-if="topics.isError.value" class="py-10 text-center text-mute">Topics did not load.</p>
+    <p v-else-if="topics.isError.value" class="py-10 text-center text-mute">
+      {{ t('webui.groups.group_topics.load_failed') }}
+    </p>
 
     <div v-else-if="list.length === 0" class="flex flex-col items-center gap-2 py-12 text-center">
       <AppIcon name="pricetag-outline" :size="32" class="text-mute" />
-      <p class="font-semibold">No topics yet</p>
+      <p class="font-semibold">{{ t('webui.groups.group_topics.empty_title') }}</p>
       <p class="max-w-[320px] text-small text-pretty text-mute">
-        Add a hashtag to a post and it shows up here, so members can follow along by subject.
+        {{ t('webui.groups.group_topics.empty_hint') }}
       </p>
     </div>
 
@@ -86,7 +90,9 @@ const canModerate = computed(() => !!props.group.self?.can_moderate)
           </span>
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate font-semibold">#{{ topic.name }}</span>
-            <span class="text-small text-mute">{{ pluralize(topic.count, 'post', 'posts') }}</span>
+            <span class="text-small text-mute">
+              {{ t('webui.groups.group_topics.post_count', { count: formatCount(topic.count) }, topic.count) }}
+            </span>
           </span>
           <AppIcon name="chevron-forward" :size="18" class="text-mute" />
         </RouterLink>

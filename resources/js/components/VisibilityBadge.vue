@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import type { Status } from '@/types/pixelfed'
 import { visibilityMeta } from '@/utils/visibility'
@@ -8,7 +9,8 @@ const props = defineProps<{
   status: Status
 }>()
 
-const meta = computed(() => visibilityMeta(props.status.reblog ?? props.status))
+const { t } = useI18n()
+const meta = computed(() => visibilityMeta(props.status.reblog ?? props.status, t))
 </script>
 
 <template>

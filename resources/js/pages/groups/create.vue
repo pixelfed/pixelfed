@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import FormField from '@/components/FormField.vue'
@@ -17,6 +18,7 @@ import type { GroupMembership } from '@/types/groups'
 import { primaryButton, inputClass, textareaClass } from '@/utils/form'
 import { handleFromName, handleProblem } from '@/utils/groupHandle'
 import { groupRoute, membershipLabel } from '@/utils/groups'
+const { t } = useI18n()
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
@@ -57,13 +59,23 @@ const categoryName = computed(
 )
 
 const options = computed<{ value: GroupMembership; title: string; text: string }[]>(() => [
-  { value: 'public', title: 'Public', text: 'Anyone can join' },
-  { value: 'local', title: 'This server only', text: `Only people on ${appConfig.domain} can join` },
-  { value: 'private', title: 'Private', text: 'You approve requests, only members see posts' },
+  { value: 'public', title: t('webui.common.public'), text: t('webui.groups.create_page.public_text') },
+  {
+    value: 'local',
+    title: t('webui.groups.create_page.local_title'),
+    text: t('webui.groups.create_page.local_text', { domain: appConfig.domain }),
+  },
+  { value: 'private', title: t('webui.common.private'), text: t('webui.groups.create_page.private_text') },
 ])
 
 const previewMeta = computed(() =>
-  [`${membershipLabel(membership.value)} group`, categoryName.value, '1 member'].filter(Boolean).join(' · '),
+  [
+    t('webui.groups.create_page.membership_group', { membership: membershipLabel(membership.value) }),
+    categoryName.value,
+    t('webui.groups.create_page.one_member'),
+  ]
+    .filter(Boolean)
+    .join(' · '),
 )
 const canSubmit = computed(
   () =>
@@ -104,11 +116,11 @@ function onImage(kind: 'avatar' | 'header', event: Event) {
   }
   const maxKb = kind === 'avatar' ? (limits.value?.avatar ?? 2000) : (limits.value?.header ?? 15000)
   if (!IMAGE_TYPES.includes(file.type)) {
-    failure.value = 'Images must be JPEG, PNG or WebP.'
+    failure.value = t('webui.groups.create_page.image_type_error')
     return
   }
   if (file.size > maxKb * 1024) {
-    failure.value = `That image is too large. The limit is ${Math.round(maxKb / 1024) || 1} MB.`
+    failure.value = t('webui.groups.create_page.image_too_large', { size: Math.round(maxKb / 1024) || 1 })
     return
   }
   const url = URL.createObjectURL(file)
@@ -151,7 +163,9 @@ function submit() {
       },
       onError: (error) => {
         errors.value = getValidationErrors(error)
-        failure.value = Object.keys(errors.value).length ? '' : getErrorMessage(error, 'The group was not created.')
+        failure.value = Object.keys(errors.value).length
+          ? ''
+          : getErrorMessage(error, t('webui.groups.create_page.create_failed'))
       },
     },
   )
@@ -171,7 +185,7 @@ onBeforeUnmount(() => {
   <GroupUnavailable
     v-if="config.isError.value"
     :error="config.error.value"
-    title="Groups are not available on this server"
+    :title="t('webui.groups.create_page.unavailable_title')"
   />
 
   <div v-else class="@container flex flex-col gap-5" :class="active === 'dock' ? '' : 'pt-7'">
@@ -182,9 +196,9 @@ onBeforeUnmount(() => {
         data-page-back
       >
         <AppIcon name="chevron-back" :size="16" />
-        Groups
+        {{ t('webui.groups.create_page.back') }}
       </RouterLink>
-      <h1 class="font-display text-display">Create a group</h1>
+      <h1 class="font-display text-display">{{ t('webui.groups.create_page.title') }}</h1>
     </header>
 
     <div v-if="config.isPending.value" class="h-80 rounded-tile bg-tile" aria-busy="true" />
@@ -194,10 +208,12 @@ onBeforeUnmount(() => {
       class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"
     >
       <AppIcon name="people-outline" :size="32" class="text-mute" />
-      <p class="font-semibold">You cannot create a group right now</p>
+      <p class="font-semibold">{{ t('webui.groups.create_page.blocked_title') }}</p>
       <p class="max-w-[360px] text-small text-pretty text-mute">
-        <template v-if="limits?.groups">You can run up to {{ limits.groups }} groups on this server.</template>
-        <template v-else>Group creation is turned off on this server.</template>
+        <template v-if="limits?.groups">
+          {{ t('webui.groups.create_page.limit_reached', { count: limits.groups }) }}
+        </template>
+        <template v-else>{{ t('webui.groups.create_page.creation_off') }}</template>
       </p>
     </div>
 
@@ -226,7 +242,7 @@ onBeforeUnmount(() => {
       />
 
       <aside class="flex flex-col gap-3.5 @3xl:sticky @3xl:top-6 @3xl:w-[380px] @3xl:shrink-0">
-        <span class="text-small text-mute">Preview</span>
+        <span class="text-small text-mute">{{ t('webui.common.preview') }}</span>
         <div class="overflow-hidden rounded-tile bg-tile">
           <GroupCover id="new-group" :src="headerPreview" class="h-[120px]">
             <button
@@ -240,14 +256,16 @@ onBeforeUnmount(() => {
               @click="pick('header')"
             >
               <AppIcon name="image-outline" :size="22" />
-              {{ headerPreview ? 'Change cover' : 'Add a cover' }}
+              {{ headerPreview ? t('webui.groups.create_page.change_cover') : t('webui.groups.create_page.add_cover') }}
             </button>
           </GroupCover>
           <div class="flex flex-col gap-2 px-5 pb-5">
             <button
               type="button"
               class="relative -mt-9 self-start rounded-[22px] border-4 border-tile"
-              :aria-label="avatarPreview ? 'Change group photo' : 'Add a group photo'"
+              :aria-label="
+                avatarPreview ? t('webui.groups.create_page.change_photo') : t('webui.groups.create_page.add_photo')
+              "
               @click="pick('avatar')"
             >
               <GroupAvatar v-if="avatarPreview" :src="avatarPreview" :name="name" :size="64" />
@@ -256,7 +274,7 @@ onBeforeUnmount(() => {
               </span>
             </button>
             <span class="font-display text-[22px] leading-[1.15] font-bold tracking-[-0.03em] wrap-anywhere">
-              {{ name.trim() || 'Group name' }}
+              {{ name.trim() || t('webui.groups.create_page.name_fallback') }}
             </span>
             <span v-if="showHandle && handle" class="truncate text-small text-mute" data-group-acct>
               !{{ handle }}@{{ domain }}
@@ -269,34 +287,53 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="flex flex-col rounded-tile bg-tile px-5 py-1.5">
-          <SwitchRow v-model="discoverable" label="Show in Discover" hint="People can find this group" />
+          <SwitchRow
+            v-model="discoverable"
+            :label="t('webui.groups.create_page.discoverable_label')"
+            :hint="t('webui.groups.create_page.discoverable_hint')"
+          />
           <div class="h-px bg-line" />
-          <SwitchRow v-model="sensitive" label="Sensitive content" hint="Mark the group as not for everyone" />
+          <SwitchRow
+            v-model="sensitive"
+            :label="t('webui.common.sensitive_content')"
+            :hint="t('webui.groups.create_page.sensitive_hint')"
+          />
         </div>
       </aside>
 
       <div class="flex min-w-0 flex-1 flex-col gap-5">
-        <FormField label="Name" for="group-name" :error="errors.name?.[0]" :count="[...name].length" :max="nameMax">
+        <FormField
+          :label="t('webui.common.name')"
+          for="group-name"
+          :error="errors.name?.[0]"
+          :count="[...name].length"
+          :max="nameMax"
+        >
           <input
             id="group-name"
             v-model="name"
             type="text"
             autocomplete="off"
             required
-            placeholder="What is your group called?"
+            :placeholder="t('webui.groups.create_page.name_placeholder')"
             :class="inputClass"
           />
         </FormField>
 
-        <FormField v-if="showHandle" label="Handle" for="group-handle" :error="errors.handle?.[0] || handleError">
+        <FormField
+          v-if="showHandle"
+          :label="t('webui.groups.create_page.handle')"
+          for="group-handle"
+          :error="errors.handle?.[0] || handleError"
+        >
           <GroupHandleInput id="group-handle" :model-value="handle" :domain="domain" @update:model-value="onHandle" />
           <p class="text-caption text-pretty text-mute">
-            How people on Mastodon, Lemmy and other servers find and join this group.
+            {{ t('webui.groups.create_page.handle_hint') }}
           </p>
         </FormField>
 
         <FormField
-          label="Description"
+          :label="t('webui.common.description')"
           for="group-description"
           :error="errors.description?.[0]"
           :count="[...description].length"
@@ -306,22 +343,29 @@ onBeforeUnmount(() => {
             id="group-description"
             v-model="description"
             rows="4"
-            placeholder="What is this group about? Who should join?"
+            :placeholder="t('webui.groups.create_page.description_placeholder')"
             :class="textareaClass"
           />
         </FormField>
 
-        <FormField v-if="categoryOptions.length" label="Category" for="group-category" :error="errors.category?.[0]">
+        <FormField
+          v-if="categoryOptions.length"
+          :label="t('webui.common.category')"
+          for="group-category"
+          :error="errors.category?.[0]"
+        >
           <SelectInput
             id="group-category"
             v-model="category"
             :options="categoryOptions"
-            placeholder="Choose a category"
+            :placeholder="t('webui.groups.create_page.category_placeholder')"
           />
         </FormField>
 
         <fieldset class="flex flex-col gap-2">
-          <legend class="pb-1.5 text-small font-semibold text-mute">Who can join</legend>
+          <legend class="pb-1.5 text-small font-semibold text-mute">
+            {{ t('webui.groups.create_page.join_legend') }}
+          </legend>
           <label
             v-for="option in options"
             :key="option.value"
@@ -348,13 +392,13 @@ onBeforeUnmount(() => {
 
         <div class="flex items-center gap-2 pt-1">
           <button type="submit" :class="primaryButton" :disabled="!canSubmit">
-            {{ create.isPending.value ? 'Creating' : 'Create group' }}
+            {{ create.isPending.value ? t('webui.common.creating') : t('webui.groups.create_page.create') }}
           </button>
           <RouterLink
             :to="{ name: 'groups' }"
             class="inline-flex h-touch items-center rounded-full px-5 text-[15px] font-semibold text-ink-soft hover:bg-tile"
           >
-            Cancel
+            {{ t('webui.common.cancel') }}
           </RouterLink>
         </div>
       </div>

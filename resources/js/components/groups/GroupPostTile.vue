@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import type { GroupPost } from '@/types/groups'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { groupPostPreview, groupPostRoute } from '@/utils/groups'
 
 const props = defineProps<{
   post: GroupPost
 }>()
 
+const { t } = useI18n()
 const preview = computed(() => groupPostPreview(props.post))
 const route = computed(() => groupPostRoute(props.post.group_id, props.post.id))
 const textOnly = computed(() => !preview.value.image)
@@ -19,8 +21,16 @@ const label = computed(() =>
     preview.value.headline,
     props.post.group?.name,
     props.post.account.acct,
-    pluralize(props.post.favourites_count, 'like', 'likes'),
-    pluralize(props.post.reply_count, 'comment', 'comments'),
+    t(
+      'webui.groups.group_post_tile.like_count',
+      { count: formatCount(props.post.favourites_count) },
+      props.post.favourites_count,
+    ),
+    t(
+      'webui.groups.group_post_tile.comment_count',
+      { count: formatCount(props.post.reply_count) },
+      props.post.reply_count,
+    ),
   ]
     .filter(Boolean)
     .join(', '),
@@ -39,7 +49,7 @@ const label = computed(() =>
         data-group-feed-sensitive
       >
         <AppIcon name="eye-off-outline" :size="24" />
-        <span class="text-small font-semibold">Sensitive content</span>
+        <span class="text-small font-semibold">{{ t('webui.common.sensitive_content') }}</span>
       </span>
       <span v-else-if="preview.image" class="relative block bg-tile" :style="{ aspectRatio: String(preview.aspect) }">
         <img :src="preview.image" alt="" loading="lazy" class="absolute inset-0 size-full object-cover" />

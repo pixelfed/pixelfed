@@ -1,13 +1,20 @@
 import { isAxiosError } from 'axios'
+import { i18n } from '@/i18n'
 import type { SensitiveLabel, SensitiveProfileLabels } from '@/types/pixelfed'
 
-export const SENSITIVE_LABELS: { key: SensitiveLabel; label: string }[] = [
-  { key: 'nudity', label: 'Nudity' },
-  { key: 'sexual', label: 'Sexual content' },
-  { key: 'violence', label: 'Graphic violence' },
-  { key: 'other', label: 'Other' },
+const SENSITIVE_LABEL_KEYS: { key: SensitiveLabel; text: string }[] = [
+  { key: 'nudity', text: 'webui.common.nudity' },
+  { key: 'sexual', text: 'webui.common.sexual_content' },
+  { key: 'violence', text: 'webui.common.graphic_violence' },
+  { key: 'other', text: 'webui.common.other' },
 ]
 
+/** Labels resolve in the active locale when `label` is read. */
+export const SENSITIVE_LABELS: { key: SensitiveLabel; label: string }[] = SENSITIVE_LABEL_KEYS.map(({ key, text }) =>
+  Object.defineProperties({ key } as { key: SensitiveLabel; label: string }, {
+    label: { enumerable: true, get: () => i18n.global.t(text) },
+  }),
+)
 export const SENSITIVE_NOTE_MAX = 40
 
 export const SENSITIVE_SEEN_MS = 24 * 60 * 60 * 1000
@@ -24,7 +31,7 @@ export function sensitiveLabelText(value: SensitiveProfileLabels | null | undefi
     return []
   }
   return SENSITIVE_LABELS.filter((item) => value.labels.includes(item.key)).map((item) =>
-    item.key === 'other' && value.note ? `Other: ${value.note}` : item.label,
+    item.key === 'other' && value.note ? `${item.label}: ${value.note}` : item.label,
   )
 }
 

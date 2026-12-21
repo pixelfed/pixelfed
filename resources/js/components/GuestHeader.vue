@@ -32,12 +32,12 @@ const small = 'inline-flex h-touch items-center justify-center rounded-full px-[
         <img :src="markUrl" alt="" class="size-7" :class="tone === 'light' ? 'invert' : 'dark:invert'" />
         <span class="max-[420px]:sr-only">Pixelfed</span>
       </RouterLink>
-      <nav :aria-label="t('webui.landing.account_links')" class="flex items-center gap-2">
+      <nav :aria-label="t('webui.common.account')" class="flex items-center gap-2">
         <a
           :href="loginUrl(route.fullPath)"
           :class="[small, tone === 'light' ? 'border-[1.5px] border-white text-white' : 'border-[1.5px] border-ink']"
         >
-          {{ t('webui.landing.log_in') }}
+          {{ t('webui.common.log_in') }}
         </a>
         <a
           v-if="canRegister"

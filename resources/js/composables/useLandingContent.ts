@@ -1,5 +1,4 @@
 import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
-import { useI18n } from 'vue-i18n'
 import type { Landing } from '@/api/instance'
 import { useInstance } from '@/composables/useInstance'
 import { appConfig } from '@/lib/config'
@@ -118,14 +117,8 @@ export function useLandingContent(source: MaybeRefOrGetter<Landing>) {
     return landing.value.sections[key] === true
   }
 
-  const { t } = useI18n()
-
-  function translateCopy(key: string, values: { domain: string }): string {
-    return t(key === 'guidelines' ? 'helpcenter.communityGuidelines' : `webui.landing.copy.${key}`, values)
-  }
-
   function text(key: string): string {
-    return copyText(landing.value.layout, landing.value.copy, key, domain.value, description.value, translateCopy)
+    return copyText(landing.value.layout, landing.value.copy, key, domain.value, description.value)
   }
 
   const bannerFailed = ref<string | null>(null)

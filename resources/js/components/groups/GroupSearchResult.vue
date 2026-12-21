@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import type { GroupPost } from '@/types/groups'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { highlight, snippet } from '@/utils/groupSearch'
 import { groupPostPreview, groupPostRoute } from '@/utils/groups'
+const { t } = useI18n()
 
 const props = defineProps<{
   post: GroupPost
@@ -30,8 +32,16 @@ const label = computed(() =>
     warning.value && !props.post.title?.trim() ? warning.value : preview.value.headline,
     props.post.account.acct,
     timeAgo(props.post.created_at),
-    pluralize(props.post.reply_count, 'comment', 'comments'),
-    pluralize(props.post.favourites_count, 'like', 'likes'),
+    t(
+      'webui.groups.group_search_result.comment_count',
+      { count: formatCount(props.post.reply_count) },
+      props.post.reply_count,
+    ),
+    t(
+      'webui.groups.group_search_result.like_count',
+      { count: formatCount(props.post.favourites_count) },
+      props.post.favourites_count,
+    ),
   ]
     .filter(Boolean)
     .join(', '),
@@ -74,7 +84,7 @@ const mark = 'rounded-[4px] bg-accent/20 px-0.5 text-inherit dark:bg-accent/35'
           <span>·</span>
           <span class="inline-flex items-center gap-1">
             <AppIcon name="eye-off-outline" :size="12" />
-            Warning
+            {{ t('webui.groups.group_search_result.warning') }}
           </span>
         </template>
         <span>·</span>

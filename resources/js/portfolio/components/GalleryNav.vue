@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { PortfolioViewModel } from '../model'
 import { usePortfolioNav } from '../nav'
 import type { PortfolioTarget } from '../types'
@@ -12,14 +13,20 @@ const props = withDefaults(
   }>(),
   {
     variant: 'tabs',
-    allLabel: 'All work',
+    allLabel: undefined,
   },
 )
 
+const { t } = useI18n()
 const nav = usePortfolioNav()
 
 const items = computed(() => [
-  { key: 'all', label: props.allLabel, target: { name: 'home' } as PortfolioTarget, active: !props.model.galleryId },
+  {
+    key: 'all',
+    label: props.allLabel ?? t('webui.portfolio.gallery_nav.all_work'),
+    target: { name: 'home' } as PortfolioTarget,
+    active: !props.model.galleryId,
+  },
   ...props.model.galleries.map((gallery) => ({
     key: gallery.id,
     label: gallery.title,
@@ -32,7 +39,7 @@ const items = computed(() => [
 <template>
   <nav
     v-if="model.galleries.length"
-    aria-label="Galleries"
+    :aria-label="t('webui.portfolio.gallery_nav.label')"
     :class="variant === 'list' ? 'flex flex-col' : 'flex flex-wrap'"
   >
     <a

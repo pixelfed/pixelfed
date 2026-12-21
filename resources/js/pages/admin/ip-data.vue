@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { lookupIp, uploadIpChunk } from '@/api/admin'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -8,17 +9,21 @@ import { getErrorData, getErrorMessage, getErrorStatus } from '@/lib/http'
 import type { IpDataset, IpLookup } from '@/types/admin'
 import { inputClass, secondaryButton, textButton } from '@/utils/form'
 import { formatBytes, formatCount, formatDate, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
-const TYPE_LABEL: Record<IpDataset['type'], string> = { country: 'Countries', asn: 'Networks' }
+const TYPE_LABEL = computed<Record<IpDataset['type'], string>>(() => ({
+  country: t('webui.admin.ip_data.type_country'),
+  asn: t('webui.admin.ip_data.type_asn'),
+}))
 
-const STATUS_LABEL: Record<IpDataset['status'], string> = {
-  pending: 'Waiting to start',
-  importing: 'Importing',
-  active: 'In use',
-  replaced: 'Replaced',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
-}
+const STATUS_LABEL = computed<Record<IpDataset['status'], string>>(() => ({
+  pending: t('webui.admin.ip_data.status_pending'),
+  importing: t('webui.admin.ip_data.status_importing'),
+  active: t('webui.admin.ip_data.status_active'),
+  replaced: t('webui.admin.ip_data.status_replaced'),
+  failed: t('webui.admin.ip_data.status_failed'),
+  cancelled: t('webui.admin.ip_data.status_cancelled'),
+}))
 
 const running = ref(false)
 const ipData = useIpData(running)
@@ -78,10 +83,9 @@ async function sendChunk(file: File, id: string, offset: number, size: number, a
     const status = getErrorStatus(failure)
     if (status === 413) {
       if (size <= (data.value?.chunk_min ?? 262144)) {
-        throw new Error(
-          'The server rejected even small pieces. Raise the web server upload limit or use php artisan app:ip-data import.',
-          { cause: failure },
-        )
+        throw new Error(t('webui.admin.ip_data.upload_rejected', { command: 'php artisan app:ip-data import' }), {
+          cause: failure,
+        })
       }
       return sendChunk(file, id, offset, Math.floor(size / 2), 0)
     }
@@ -92,7 +96,7 @@ async function sendChunk(file: File, id: string, offset: number, size: number, a
     if ((status === null || status >= 500) && attempt < 3) {
       return sendChunk(file, id, offset, size, attempt + 1)
     }
-    throw new Error(getErrorMessage(failure, 'The upload failed.'), { cause: failure })
+    throw new Error(getErrorMessage(failure, t('webui.admin.ip_data.upload_failed')), { cause: failure })
   }
 }
 
@@ -105,28 +109,28 @@ async function start(file: File | undefined) {
   const lower = file.name.toLowerCase()
   const zip = lower.endsWith('.zip')
   if (!lower.endsWith('.csv') && !zip) {
-    uploadError.value = 'Choose a .csv or .csv.zip file.'
+    uploadError.value = t('webui.admin.ip_data.choose_csv')
     return
   }
   if (zip && !d.zip) {
-    uploadError.value = "This server can't read zip files. Upload the unzipped .csv instead."
+    uploadError.value = t('webui.admin.ip_data.no_zip')
     return
   }
   if (file.size > d.max_upload) {
-    uploadError.value = `That file is bigger than ${formatBytes(d.max_upload)}.`
+    uploadError.value = t('webui.admin.ip_data.too_big', { size: formatBytes(d.max_upload) })
     return
   }
   uploading.value = { name: file.name, sent: 0, total: file.size }
   try {
     const dataset = await sendChunk(file, uploadId(), 0, d.chunk_size, 0)
     if (dataset.status === 'failed') {
-      uploadError.value = dataset.error || 'The file could not be imported.'
+      uploadError.value = dataset.error || t('webui.admin.ip_data.import_failed')
     } else {
-      showNotice(`Uploaded. The ${dataset.label.toLowerCase()} import is starting.`)
+      showNotice(t('webui.admin.ip_data.notice_uploaded', { type: dataset.label.toLowerCase() }))
     }
     await ipData.refetch()
   } catch (failure) {
-    uploadError.value = failure instanceof Error ? failure.message : 'The upload failed.'
+    uploadError.value = failure instanceof Error ? failure.message : t('webui.admin.ip_data.upload_failed')
   } finally {
     uploading.value = null
   }
@@ -151,11 +155,11 @@ function confirmCancel() {
   cancel.mutate(dataset.id, {
     onSuccess: () => {
       cancelling.value = null
-      showNotice('Import cancelled. The data in use did not change.')
+      showNotice(t('webui.admin.ip_data.notice_cancelled'))
     },
     onError: (failure) => {
       cancelling.value = null
-      showNotice(getErrorMessage(failure, 'The import could not be cancelled.'))
+      showNotice(getErrorMessage(failure, t('webui.admin.ip_data.cancel_failed')))
     },
   })
 }
@@ -170,7 +174,7 @@ async function runLookup() {
   try {
     lookup.value = await lookupIp(ip.value.trim())
   } catch (failure) {
-    lookupError.value = getErrorMessage(failure, 'That address could not be looked up.')
+    lookupError.value = getErrorMessage(failure, t('webui.admin.ip_data.lookup_failed'))
   } finally {
     lookingUp.value = false
   }
@@ -179,9 +183,9 @@ async function runLookup() {
 function rowsLabel(dataset: IpDataset): string {
   const networks = (dataset.networks_v4 ?? 0) + (dataset.networks_v6 ?? 0)
   return networks
-    ? `${formatCount(networks)} networks`
+    ? t('webui.admin.ip_data.rows_networks', { count: formatCount(networks) })
     : dataset.rows_imported
-      ? `${formatCount(dataset.rows_imported)} rows`
+      ? t('webui.admin.ip_data.rows_rows', { count: formatCount(dataset.rows_imported) })
       : ''
 }
 
@@ -191,8 +195,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 <template>
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-col gap-2">
-      <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">IP data</h1>
-      <p class="text-body-lg text-ink-soft">The country and network data behind signup protection</p>
+      <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+        {{ t('webui.admin.ip_data.title') }}
+      </h1>
+      <p class="text-body-lg text-ink-soft">{{ t('webui.admin.ip_data.subtitle') }}</p>
     </div>
 
     <p
@@ -204,9 +210,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </p>
 
     <div v-if="ipData.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">IP data could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.ip_data.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(ipData.error.value) }}</p>
-      <button type="button" :class="textButton" @click="ipData.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="ipData.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <template v-else-if="data">
@@ -220,21 +226,32 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <span class="text-small font-semibold text-mute">{{ TYPE_LABEL[set.type] }}</span>
           <template v-if="set.active">
             <span class="font-display text-[28px] leading-tight font-extrabold tracking-[-0.04em]">
-              {{ rowsLabel(set.active) || 'Loaded' }}
+              {{ rowsLabel(set.active) || t('webui.admin.ip_data.loaded') }}
             </span>
             <span class="text-small break-words text-ink-soft">
-              {{ set.active.source_name ?? 'Unknown file' }} · in use since
-              {{ formatDate(set.active.activated_at ?? set.active.finished_at) }}
+              {{
+                t('webui.admin.ip_data.in_use_since', {
+                  source: set.active.source_name ?? t('webui.admin.ip_data.unknown_file'),
+                  date: formatDate(set.active.activated_at ?? set.active.finished_at),
+                })
+              }}
             </span>
           </template>
           <template v-else>
-            <span class="font-display text-[28px] leading-tight font-extrabold tracking-[-0.04em]">Not loaded</span>
-            <span class="text-small text-ink-soft">Upload a file to start using it.</span>
+            <span class="font-display text-[28px] leading-tight font-extrabold tracking-[-0.04em]">
+              {{ t('webui.admin.ip_data.not_loaded') }}
+            </span>
+            <span class="text-small text-ink-soft">{{ t('webui.admin.ip_data.not_loaded_hint') }}</span>
           </template>
           <div v-if="set.running" class="mt-3 flex flex-col gap-1.5 rounded-[18px] bg-surface p-3.5">
             <div class="flex items-center gap-2 text-small">
               <span class="flex-1 font-semibold">
-                {{ STATUS_LABEL[set.running.status] }} {{ set.running.source_name }}
+                {{
+                  t('webui.admin.ip_data.running_line', {
+                    status: STATUS_LABEL[set.running.status],
+                    file: set.running.source_name,
+                  })
+                }}
               </span>
               <span class="text-mute tabular-nums">{{ set.running.progress }}%</span>
             </div>
@@ -244,10 +261,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <button
               type="button"
               class="self-start text-caption font-semibold text-like"
-              :aria-label="`Cancel the ${TYPE_LABEL[set.type].toLowerCase()} import`"
+              :aria-label="
+                set.type === 'country'
+                  ? t('webui.admin.ip_data.cancel_countries')
+                  : t('webui.admin.ip_data.cancel_networks')
+              "
               @click="cancelling = set.running"
             >
-              Cancel import
+              {{ t('webui.admin.ip_data.cancel_import') }}
             </button>
           </div>
         </section>
@@ -258,14 +279,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           aria-labelledby="ipd-upload"
           class="flex min-w-0 flex-[2_1_480px] flex-col gap-3 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <h2 id="ipd-upload" class="text-title">Upload new data</h2>
-          <p class="m-0 text-small text-mute">
-            Use the free country or network CSV from
-            <a :href="data.attribution" target="_blank" rel="noopener noreferrer" class="font-semibold text-accent">
-              iplocate.io
-            </a>
-            . The new data replaces the old one when the import finishes, and signups keep working during it.
-          </p>
+          <h2 id="ipd-upload" class="text-title">{{ t('webui.admin.ip_data.upload_title') }}</h2>
+          <I18nT keypath="webui.admin.ip_data.upload_intro" tag="p" scope="global" class="m-0 text-small text-mute">
+            <template #link>
+              <a :href="data.attribution" target="_blank" rel="noopener noreferrer" class="font-semibold text-accent">
+                iplocate.io
+              </a>
+            </template>
+          </I18nT>
           <label
             for="ipd-file"
             class="flex min-h-[140px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-dashed px-5 py-6 text-center"
@@ -276,10 +297,18 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             @drop.prevent="dropped"
           >
             <span class="font-semibold">
-              {{ uploading ? `Uploading ${uploading.name}` : 'Drop a file or choose one' }}
+              {{
+                uploading
+                  ? t('webui.admin.ip_data.uploading_file', { name: uploading.name })
+                  : t('webui.admin.ip_data.drop_prompt')
+              }}
             </span>
             <span class="text-small text-mute">
-              .csv{{ data.zip ? ' or .csv.zip' : '' }}, up to {{ formatBytes(data.max_upload) }}
+              {{
+                t(data.zip ? 'webui.admin.ip_data.accepts_zip' : 'webui.admin.ip_data.accepts', {
+                  size: formatBytes(data.max_upload),
+                })
+              }}
             </span>
             <input
               id="ipd-file"
@@ -296,7 +325,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <span class="block h-full rounded-full bg-ink" :style="{ width: `${pct}%` }" />
             </span>
             <span class="text-small text-mute tabular-nums">
-              {{ pct }}% · {{ formatBytes(uploading.sent) }} of {{ formatBytes(uploading.total) }}
+              {{
+                t('webui.admin.ip_data.progress', {
+                  percent: pct,
+                  sent: formatBytes(uploading.sent),
+                  total: formatBytes(uploading.total),
+                })
+              }}
             </span>
           </div>
           <span v-if="uploadError" class="text-small text-like" role="alert">{{ uploadError }}</span>
@@ -307,9 +342,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           aria-labelledby="ipd-lookup"
           class="flex min-w-0 flex-[1_1_320px] flex-col gap-3 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <h2 id="ipd-lookup" class="text-title">Look up an address</h2>
+          <h2 id="ipd-lookup" class="text-title">{{ t('webui.admin.ip_data.lookup_title') }}</h2>
           <form class="flex gap-2" @submit.prevent="runLookup">
-            <label for="ipd-ip" class="sr-only">IP address</label>
+            <label for="ipd-ip" class="sr-only">{{ t('webui.admin.ip_data.ip_label') }}</label>
             <input
               id="ipd-ip"
               v-model="ip"
@@ -321,18 +356,18 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               class="bg-surface font-mono"
             />
             <button type="submit" :class="secondaryButton" class="bg-surface" :disabled="!ip.trim() || lookingUp">
-              {{ lookingUp ? 'Looking' : 'Look up' }}
+              {{ lookingUp ? t('webui.admin.ip_data.looking') : t('webui.admin.ip_data.look_up') }}
             </button>
           </form>
           <span v-if="lookupError" class="text-small text-like" role="alert">{{ lookupError }}</span>
           <dl
             v-if="lookup"
             class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-small"
-            aria-label="Lookup result"
+            :aria-label="t('webui.admin.ip_data.result_label')"
           >
-            <dt class="text-mute">Country</dt>
-            <dd class="m-0 font-semibold">{{ lookup.result?.country?.name ?? 'Unknown' }}</dd>
-            <dt class="text-mute">Network</dt>
+            <dt class="text-mute">{{ t('webui.common.country') }}</dt>
+            <dd class="m-0 font-semibold">{{ lookup.result?.country?.name ?? t('webui.admin.ip_data.unknown') }}</dd>
+            <dt class="text-mute">{{ t('webui.admin.ip_data.result_network') }}</dt>
             <dd class="m-0 font-semibold break-words">
               <RouterLink
                 v-if="lookup.result?.asn"
@@ -341,26 +376,26 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               >
                 AS{{ lookup.result.asn.number }} {{ lookup.result.asn.name ?? lookup.result.asn.org ?? '' }}
               </RouterLink>
-              <template v-else>Unknown</template>
+              <template v-else>{{ t('webui.admin.ip_data.unknown') }}</template>
             </dd>
-            <dt class="text-mute">Range</dt>
+            <dt class="text-mute">{{ t('webui.admin.ip_data.result_range') }}</dt>
             <dd class="m-0 font-mono text-[12px]">
-              {{ lookup.result?.asn?.network ?? lookup.result?.country?.network ?? 'Unknown' }}
+              {{ lookup.result?.asn?.network ?? lookup.result?.country?.network ?? t('webui.admin.ip_data.unknown') }}
             </dd>
-            <dt class="text-mute">Signups from it</dt>
+            <dt class="text-mute">{{ t('webui.admin.ip_data.result_signups') }}</dt>
             <dd class="m-0 font-semibold tabular-nums">{{ formatCount(lookup.signups) }}</dd>
           </dl>
           <p v-if="!data.available" class="m-0 text-small text-mute">
-            Load the data first to see countries and networks.
+            {{ t('webui.admin.ip_data.load_first') }}
           </p>
         </section>
       </div>
 
       <section v-if="data.top_networks.length" aria-labelledby="ipd-top" class="flex flex-col gap-2">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="ipd-top" class="text-title">Signups by network this week</h2>
+          <h2 id="ipd-top" class="text-title">{{ t('webui.admin.ip_data.top_title') }}</h2>
           <RouterLink :to="{ name: 'adminNetworks', query: { range: '7' } }" :class="textButton">
-            All networks
+            {{ t('webui.admin.ip_data.all_networks') }}
           </RouterLink>
         </div>
         <ul class="m-0 flex list-none flex-col p-0">
@@ -377,30 +412,32 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             </RouterLink>
             <span class="tabular-nums">{{ formatCount(row.total) }}</span>
             <span class="w-[120px] text-right text-caption text-mute tabular-nums">
-              {{ row.removed ? `${formatCount(row.removed)} removed` : '' }}
+              {{ row.removed ? t('webui.admin.ip_data.removed_count', { count: formatCount(row.removed) }) : '' }}
             </span>
           </li>
         </ul>
       </section>
 
       <section aria-labelledby="ipd-history" class="flex flex-col gap-2">
-        <h2 id="ipd-history" class="text-title">Imports</h2>
-        <p v-if="!data.history.length" class="m-0 text-body text-mute">Nothing imported yet.</p>
+        <h2 id="ipd-history" class="text-title">{{ t('webui.admin.ip_data.history_title') }}</h2>
+        <p v-if="!data.history.length" class="m-0 text-body text-mute">{{ t('webui.admin.ip_data.history_empty') }}</p>
         <div v-else class="relative overflow-x-auto">
           <table class="w-full min-w-[720px] border-collapse text-[14px]">
             <thead>
               <tr class="text-left text-caption font-semibold text-mute">
-                <th class="border-b border-line px-2 py-3">File</th>
-                <th class="border-b border-line px-2 py-3">Type</th>
-                <th class="border-b border-line px-2 py-3">Status</th>
-                <th class="border-b border-line px-2 py-3 text-right">Size</th>
-                <th class="border-b border-line px-2 py-3">When</th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.ip_data.column_file') }}</th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.ip_data.column_type') }}</th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.ip_data.column_status') }}</th>
+                <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.common.size') }}</th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.ip_data.column_when') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="row in data.history" :key="row.id">
                 <td class="max-w-[320px] border-b border-line px-2 py-2.5">
-                  <span class="block truncate font-semibold">{{ row.source_name ?? 'Unknown file' }}</span>
+                  <span class="block truncate font-semibold">
+                    {{ row.source_name ?? t('webui.admin.ip_data.unknown_file') }}
+                  </span>
                   <span v-if="row.error" class="block text-caption break-words text-like">{{ row.error }}</span>
                 </td>
                 <td class="border-b border-line px-2 py-2.5">{{ TYPE_LABEL[row.type] }}</td>
@@ -410,7 +447,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 </td>
                 <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
                   {{ timeAgo(row.created_at) }}
-                  <template v-if="row.by">by @{{ row.by }}</template>
+                  <template v-if="row.by">{{ t('webui.admin.ip_data.by_user', { name: row.by }) }}</template>
                 </td>
               </tr>
             </tbody>
@@ -425,10 +462,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 
     <ConfirmModal
       v-if="cancelling"
-      title="Cancel this import"
-      body="The upload is thrown away. The data in use now stays as it is."
-      confirm-label="Cancel import"
-      pending-label="Cancelling"
+      :title="t('webui.admin.ip_data.cancel_title')"
+      :body="t('webui.admin.ip_data.cancel_body')"
+      :confirm-label="t('webui.admin.ip_data.cancel_import')"
+      :pending-label="t('webui.common.cancelling')"
       tone="danger"
       :pending="cancel.isPending.value"
       @confirm="confirmCancel"

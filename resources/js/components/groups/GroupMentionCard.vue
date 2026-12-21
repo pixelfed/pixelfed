@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupCover from '@/components/groups/GroupCover.vue'
 import LinkCardJoin from '@/components/linkcards/LinkCardJoin.vue'
 import type { Group } from '@/types/groups'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { groupMeta } from '@/utils/linkCards'
 
 const props = withDefaults(
@@ -18,6 +19,8 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
+
 const DAY = 86_400_000
 
 const handle = computed(() => {
@@ -28,12 +31,21 @@ const handle = computed(() => {
 const meta = computed(() => {
   const group = props.group
   if (group.remote) {
-    return [pluralize(group.member_count, 'member', 'members'), group.remote.software, group.remote.host]
+    return [
+      t('webui.groups.group_mention_card.member_count', { count: formatCount(group.member_count) }, group.member_count),
+      group.remote.software,
+      group.remote.host,
+    ]
       .filter(Boolean)
       .join(' · ')
   }
   const age = group.last_active_at ? Date.now() - new Date(group.last_active_at).getTime() : Number.POSITIVE_INFINITY
-  const active = age < DAY ? 'Active today' : age < 7 * DAY ? 'Active this week' : null
+  const active =
+    age < DAY
+      ? t('webui.groups.group_mention_card.active_today')
+      : age < 7 * DAY
+        ? t('webui.groups.group_mention_card.active_this_week')
+        : null
   return [groupMeta(group), active].filter(Boolean).join(' · ')
 })
 </script>
@@ -69,7 +81,7 @@ const meta = computed(() => {
           :to="{ name: 'group', params: { id: group.id } }"
           class="inline-flex h-9 items-center rounded-full bg-tile px-4 text-[14px] font-semibold hover:bg-hover"
         >
-          Open group
+          {{ t('webui.common.open_group') }}
         </RouterLink>
       </span>
     </div>

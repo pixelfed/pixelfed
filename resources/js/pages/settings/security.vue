@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { deactivateAccount, deleteAccount, fetchSecuritySettings } from '@/api/settings'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -11,6 +12,8 @@ import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import { getErrorMessage, getValidationErrors } from '@/lib/http'
 import { settingsRoute } from '@/lib/settingsNav'
+
+const { t } = useI18n()
 
 const queryClient = useQueryClient()
 
@@ -51,60 +54,60 @@ function confirmRemoval({ password }: { password: string }) {
 </script>
 
 <template>
-  <SettingsPage page="Security" title="Security">
+  <SettingsPage page="Security" :title="t('webui.settings.security.title')">
     <SettingsSkeleton v-if="security.isPending.value" :rows="3" />
     <SettingsLoadError v-else-if="security.isError.value" @retry="security.refetch()" />
 
     <template v-else>
-      <SettingsCard title="Sign-in">
+      <SettingsCard :title="t('webui.settings.security.sign_in')">
         <SettingsLinkRow
           v-if="twoFactor"
-          label="Two-factor authentication"
+          :label="t('webui.settings.shared.two_factor')"
           :hint="
             twoFactor.enabled
-              ? 'A code from your authenticator app is needed to sign in.'
-              : 'Add a second step when you sign in.'
+              ? t('webui.settings.security.two_factor_on_hint')
+              : t('webui.settings.security.two_factor_off_hint')
           "
-          :value="twoFactor.enabled ? 'On' : 'Off'"
+          :value="twoFactor.enabled ? t('webui.common.on') : t('webui.common.off')"
           :to="settingsRoute('Two-factor authentication')"
           class="px-4 hover:bg-tile"
         />
         <SettingsLinkRow
-          label="Password"
-          hint="Change your password"
+          :label="t('webui.common.password')"
+          :hint="t('webui.settings.security.change_password_hint')"
           :to="settingsRoute('Password')"
           class="px-4 hover:bg-tile"
         />
       </SettingsCard>
 
-      <SettingsCard title="Activity">
+      <SettingsCard :title="t('webui.settings.security.activity')">
         <SettingsLinkRow
-          label="Where you're signed in"
-          hint="Recent sign-ins by browser and network"
+          :label="t('webui.settings.shared.where_signed_in')"
+          :hint="t('webui.settings.security.sessions_hint')"
           :to="sessionsRoute"
           class="px-4 hover:bg-tile"
         />
         <SettingsLinkRow
-          label="Account activity"
-          hint="Sign-ins and changes to your account"
+          :label="t('webui.settings.shared.account_activity')"
+          :hint="t('webui.settings.security.account_activity_hint')"
           :to="settingsRoute('Account activity')"
           class="px-4 hover:bg-tile"
         />
       </SettingsCard>
 
-      <SettingsCard v-if="settings?.can_delete || settings?.can_deactivate" title="Danger zone">
+      <SettingsCard v-if="settings?.can_delete || settings?.can_deactivate" :title="t('webui.common.danger_zone')">
         <SettingsLinkRow
           v-if="settings.can_deactivate"
-          label="Deactivate account"
-          hint="Hide your profile and posts until you sign in again."
+          :label="t('webui.settings.security.deactivate')"
+          :hint="t('webui.settings.security.deactivate_hint')"
           tone="danger"
           class="px-4 hover:bg-tile"
           @click="openRemoval('deactivate')"
         />
         <SettingsLinkRow
           v-if="settings.can_delete"
-          label="Delete account"
-          hint="Permanently delete your account, posts and followers after 30 days."
+          :label="t('webui.settings.security.delete')"
+          :hint="t('webui.settings.security.delete_hint')"
           tone="danger"
           class="px-4 hover:bg-tile"
           @click="openRemoval('delete')"
@@ -115,10 +118,10 @@ function confirmRemoval({ password }: { password: string }) {
 
   <ConfirmModal
     v-if="removal === 'deactivate'"
-    title="Deactivate account"
-    body="Your profile, posts, comments and likes will be hidden until you sign in again. Apps signed in to your account will be signed out."
-    confirm-label="Deactivate"
-    pending-label="Deactivating"
+    :title="t('webui.settings.security.deactivate')"
+    :body="t('webui.settings.security.deactivate_body')"
+    :confirm-label="t('webui.settings.security.deactivate_confirm')"
+    :pending-label="t('webui.settings.security.deactivating')"
     tone="danger"
     require-password
     :pending="remove.isPending.value"
@@ -129,13 +132,13 @@ function confirmRemoval({ password }: { password: string }) {
 
   <ConfirmModal
     v-if="removal === 'delete'"
-    title="Delete account"
-    body="Your account will be scheduled for deletion and removed for good after 30 days. This can't be undone."
+    :title="t('webui.settings.security.delete')"
+    :body="t('webui.settings.security.delete_body')"
     confirm-label="Delete account"
-    pending-label="Deleting"
+    :pending-label="t('webui.common.deleting')"
     tone="danger"
     require-password
-    acknowledge="I understand my posts, followers and data will be permanently deleted."
+    :acknowledge="t('webui.settings.security.delete_acknowledge')"
     :pending="remove.isPending.value"
     :error="removeError"
     @confirm="confirmRemoval"

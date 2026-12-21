@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed, nextTick, ref, watch } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
@@ -24,8 +25,9 @@ import { loginUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
 import type { GroupComment, GroupCommentSort } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { canInteractIn, groupRoute } from '@/utils/groups'
+const { t } = useI18n()
 
 const props = defineProps<{
   id: string
@@ -41,9 +43,9 @@ const post = useGroupPost(
   () => props.postId,
 )
 const SORTS: { value: GroupCommentSort; label: string; hint: string }[] = [
-  { value: 'top', label: 'Top comments', hint: 'The most liked comments first' },
-  { value: 'newest', label: 'Newest', hint: 'The latest comments first' },
-  { value: 'oldest', label: 'Oldest', hint: 'In the order they were posted' },
+  { value: 'top', label: 'webui.groups.post_page.sort_top', hint: 'webui.groups.post_page.sort_top_hint' },
+  { value: 'newest', label: 'webui.common.newest', hint: 'webui.groups.post_page.sort_newest_hint' },
+  { value: 'oldest', label: 'webui.groups.post_page.sort_oldest', hint: 'webui.groups.post_page.sort_oldest_hint' },
 ]
 
 const linked = computed(() => focusFromQuery(route.query))
@@ -70,7 +72,7 @@ const comments = useGroupComments(
   () => post.isSuccess.value && !threadMode.value,
   sort,
 )
-const sortLabel = computed(() => SORTS.find((option) => option.value === sort.value)?.label ?? 'Top comments')
+const sortLabel = computed(() => t((SORTS.find((option) => option.value === sort.value) ?? SORTS[0]).label))
 
 const replyTo = ref<GroupComment | null>(null)
 
@@ -88,7 +90,9 @@ const freshList = computed(() => {
   return fresh.data.value.pages.flatMap((page) => page.data).filter((comment) => !loaded.has(comment.id))
 })
 const forbidden = computed(() => isAxiosError(post.error.value) && post.error.value.response?.status === 403)
-const groupName = computed(() => group.data.value?.name ?? post.data.value?.group?.name ?? 'Group')
+const groupName = computed(
+  () => group.data.value?.name ?? post.data.value?.group?.name ?? t('webui.groups.post_page.group_fallback'),
+)
 const groupAvatar = computed(() => group.data.value?.avatar ?? post.data.value?.group?.avatar ?? null)
 const signInWall = computed(() => appConfig.guest && !!group.data.value?.signed_in_only)
 
@@ -139,7 +143,12 @@ function onPosted(comment: GroupComment) {
       <span class="truncate font-semibold">{{ groupName }}</span>
     </RouterLink>
 
-    <div v-if="post.isPending.value" class="flex flex-col gap-3" aria-busy="true" aria-label="Loading post">
+    <div
+      v-if="post.isPending.value"
+      class="flex flex-col gap-3"
+      aria-busy="true"
+      :aria-label="t('webui.common.loading_post')"
+    >
       <div class="flex items-center gap-3">
         <span class="size-10 rounded-full bg-tile" />
         <span class="h-3.5 w-28 rounded-full bg-tile" />
@@ -151,25 +160,31 @@ function onPosted(comment: GroupComment) {
     <div v-else-if="forbidden" class="flex flex-col items-center gap-3 rounded-tile bg-tile px-6 py-12 text-center">
       <AppIcon :name="signInWall ? 'log-in-outline' : 'lock-closed-outline'" :size="28" />
       <h1 class="font-display text-title-sm">
-        {{ signInWall ? 'Log in to see this post' : 'This post is in a private group' }}
+        {{
+          signInWall
+            ? t('webui.groups.post_page.forbidden_login_title')
+            : t('webui.groups.post_page.forbidden_private_title')
+        }}
       </h1>
       <p class="max-w-[340px] text-[15px] text-pretty text-ink-soft">
         {{
           signInWall
-            ? 'The admins only share this group with people who are logged in.'
-            : 'Join the group to see what members share.'
+            ? t('webui.groups.post_page.forbidden_login_text')
+            : t('webui.groups.post_page.forbidden_private_text')
         }}
       </p>
-      <a v-if="signInWall" :href="loginUrl(route.fullPath)" :class="[primaryButton, 'mt-1']">Log in</a>
+      <a v-if="signInWall" :href="loginUrl(route.fullPath)" :class="[primaryButton, 'mt-1']">
+        {{ t('webui.common.log_in') }}
+      </a>
       <RouterLink v-else :to="groupRoute(id)" class="mt-1 text-small font-semibold text-accent">
-        Go to the group
+        {{ t('webui.groups.post_page.go_to_group') }}
       </RouterLink>
     </div>
 
     <GroupUnavailable
       v-else-if="post.isError.value || !post.data.value"
       :error="post.error.value"
-      title="This post is not available"
+      :title="t('webui.groups.post_page.unavailable_title')"
     />
 
     <template v-else>
@@ -184,7 +199,7 @@ function onPosted(comment: GroupComment) {
 
       <section ref="section" class="flex scroll-mt-24 flex-col gap-4" aria-labelledby="group-post-comments">
         <template v-if="threadMode">
-          <h2 id="group-post-comments" class="sr-only">Comment thread</h2>
+          <h2 id="group-post-comments" class="sr-only">{{ t('webui.groups.post_page.thread_title') }}</h2>
           <div v-if="thread.isPending.value" class="flex flex-col gap-4" aria-busy="true">
             <div v-for="index in 2" :key="index" class="flex items-center gap-2.5">
               <span class="size-8 rounded-full bg-tile" />
@@ -213,10 +228,14 @@ function onPosted(comment: GroupComment) {
           >
             {{
               opening
-                ? 'Loading'
+                ? t('webui.common.loading')
                 : post.data.value.reply_count > 0
-                  ? `View all ${pluralize(post.data.value.reply_count, 'comment', 'comments')}`
-                  : 'View all comments'
+                  ? t(
+                      'webui.groups.post_page.view_all_count',
+                      { count: formatCount(post.data.value.reply_count) },
+                      post.data.value.reply_count,
+                    )
+                  : t('webui.groups.post_page.view_all')
             }}
           </button>
         </template>
@@ -228,18 +247,18 @@ function onPosted(comment: GroupComment) {
             data-group-comment-gone
           >
             <AppIcon name="trash-outline" :size="18" class="shrink-0 text-mute" />
-            That comment was deleted, or you can't see it anymore. Here are the rest.
+            {{ t('webui.groups.post_page.comment_gone') }}
           </p>
 
           <div class="flex items-center justify-between gap-3">
-            <h2 id="group-post-comments" class="sr-only">Comments</h2>
-            <DropdownMenu label="Sort comments" align="start" :width="280">
+            <h2 id="group-post-comments" class="sr-only">{{ t('webui.common.comments') }}</h2>
+            <DropdownMenu :label="t('webui.groups.post_page.sort_label')" align="start" :width="280">
               <template #trigger="{ toggle, expanded }">
                 <button
                   type="button"
                   aria-haspopup="menu"
                   :aria-expanded="expanded"
-                  :aria-label="`Sort comments: ${sortLabel}`"
+                  :aria-label="t('webui.groups.post_page.sort_current', { sort: sortLabel })"
                   class="-ml-2 flex min-h-touch items-center gap-1 rounded-full px-2 text-[15px] font-bold hover:bg-tile"
                   @click="toggle"
                 >
@@ -250,11 +269,11 @@ function onPosted(comment: GroupComment) {
               <DropdownItem
                 v-for="option in SORTS"
                 :key="option.value"
-                :sub="option.hint"
+                :sub="t(option.hint)"
                 :checked="sort === option.value"
                 @select="sort = option.value"
               >
-                {{ option.label }}
+                {{ t(option.label) }}
               </DropdownItem>
             </DropdownMenu>
           </div>
@@ -266,10 +285,10 @@ function onPosted(comment: GroupComment) {
             </div>
           </div>
 
-          <p v-else-if="comments.isError.value" class="text-mute">Comments did not load.</p>
+          <p v-else-if="comments.isError.value" class="text-mute">{{ t('webui.groups.post_page.load_failed') }}</p>
 
           <p v-else-if="list.length === 0 && freshList.length === 0" class="text-[15px] text-mute">
-            {{ canComment ? 'No comments yet. Be the first to say something.' : 'No comments yet.' }}
+            {{ canComment ? t('webui.groups.post_page.empty_can_comment') : t('webui.groups.post_page.empty') }}
           </p>
 
           <div v-else class="flex flex-col gap-4">
@@ -292,7 +311,11 @@ function onPosted(comment: GroupComment) {
               :disabled="comments.isFetchingNextPage.value"
               @click="comments.fetchNextPage()"
             >
-              {{ comments.isFetchingNextPage.value ? 'Loading' : 'Show more comments' }}
+              {{
+                comments.isFetchingNextPage.value
+                  ? t('webui.common.loading')
+                  : t('webui.groups.post_page.more_comments')
+              }}
             </button>
             <GroupCommentItem
               v-for="comment in freshList"
@@ -322,16 +345,36 @@ function onPosted(comment: GroupComment) {
           data-group-comments-off-notice
         >
           <AppIcon name="lock-closed-outline" :size="18" class="shrink-0" />
-          Comments are turned off. Existing comments stay.
+          {{ t('webui.groups.post_page.comments_off') }}
         </p>
-        <p v-else-if="!self" class="text-small text-mute">
-          <a :href="loginUrl(route.fullPath)" class="font-semibold text-accent">Log in</a>
-          {{ group.data.value?.open_interactions ? 'to comment.' : 'and join the group to comment.' }}
-        </p>
-        <p v-else-if="!canInteract" class="text-small text-mute">
-          <RouterLink :to="groupRoute(id)" class="font-semibold text-accent">Join the group</RouterLink>
-          to comment.
-        </p>
+        <I18nT
+          v-else-if="!self"
+          :keypath="
+            group.data.value?.open_interactions
+              ? 'webui.groups.post_page.login_to_comment'
+              : 'webui.groups.post_page.login_join_to_comment'
+          "
+          tag="p"
+          scope="global"
+          class="text-small text-mute"
+        >
+          <template #login>
+            <a :href="loginUrl(route.fullPath)" class="font-semibold text-accent">{{ t('webui.common.log_in') }}</a>
+          </template>
+        </I18nT>
+        <I18nT
+          v-else-if="!canInteract"
+          keypath="webui.groups.post_page.join_to_comment"
+          tag="p"
+          scope="global"
+          class="text-small text-mute"
+        >
+          <template #join>
+            <RouterLink :to="groupRoute(id)" class="font-semibold text-accent">
+              {{ t('webui.groups.post_page.join_group') }}
+            </RouterLink>
+          </template>
+        </I18nT>
       </section>
     </template>
   </div>

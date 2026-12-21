@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   createClient,
   createToken,
@@ -26,6 +27,8 @@ import type { OAuthClient, PersonalAccessToken } from '@/types/settings'
 import { copyText } from '@/utils/download'
 import { formatDate } from '@/utils/format'
 import { inputClass, secondaryButton, textButton } from '@/utils/form'
+
+const { t } = useI18n()
 
 type Reveal = { title: string; body: string; items: { label: string; value: string }[] }
 
@@ -68,11 +71,13 @@ const saveApp = useMutation({
     appForm.open = false
     if (created) {
       reveal.value = {
-        title: 'App created',
-        body: 'Copy the client secret now. For your security it is only shown once.',
+        title: t('webui.settings.developers.app_created'),
+        body: t('webui.settings.developers.app_created_body'),
         items: [
-          { label: 'Client ID', value: client.id },
-          ...(client.plain_secret ? [{ label: 'Client secret', value: client.plain_secret }] : []),
+          { label: t('webui.settings.developers.client_id'), value: client.id },
+          ...(client.plain_secret
+            ? [{ label: t('webui.settings.developers.client_secret'), value: client.plain_secret }]
+            : []),
         ],
       }
     }
@@ -92,7 +97,7 @@ const addToken = useMutation({
   onSuccess: (result) => {
     queryClient.invalidateQueries({ queryKey: keys.settings('developers-tokens') })
     tokenForm.open = false
-    showToken('Token created', result.accessToken)
+    showToken(t('webui.settings.developers.token_created'), result.accessToken)
   },
 })
 
@@ -101,7 +106,7 @@ const renew = useMutation({
   onSuccess: (result) => {
     queryClient.invalidateQueries({ queryKey: keys.settings('developers-tokens') })
     renewing.value = null
-    showToken('Token renewed', result.accessToken)
+    showToken(t('webui.settings.developers.token_renewed'), result.accessToken)
   },
 })
 
@@ -116,8 +121,8 @@ const revoke = useMutation({
 function showToken(title: string, value: string) {
   reveal.value = {
     title,
-    body: 'Copy this token now. For your security it is only shown once, and anyone with it can use your account.',
-    items: [{ label: 'Access token', value }],
+    body: t('webui.settings.developers.token_body'),
+    items: [{ label: t('webui.settings.developers.access_token'), value }],
   }
 }
 
@@ -167,9 +172,9 @@ async function copy(value: string) {
 }
 
 function tokenMeta(token: PersonalAccessToken): string {
-  const parts = [token.created_at ? `Created ${formatDate(token.created_at)}` : '']
+  const parts = [token.created_at ? t('webui.settings.developers.created', { date: formatDate(token.created_at) }) : '']
   if (token.expires_at) {
-    parts.push(`Expires ${formatDate(token.expires_at)}`)
+    parts.push(t('webui.settings.shared.expires', { date: formatDate(token.expires_at) }))
   }
   return parts.filter(Boolean).join(' · ')
 }
@@ -188,26 +193,34 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
 <template>
   <SettingsPage
     page="Developers"
-    title="Developers"
-    description="Register apps that sign people in with their account here, and create tokens for your own scripts."
+    :title="t('webui.settings.developers.title')"
+    :description="t('webui.settings.developers.description')"
   >
     <SettingsSkeleton v-if="account.isPending.value" :rows="3" />
 
     <SettingsNotice v-else-if="account.data.value && !account.data.value.developers">
-      <p>Developer apps aren't enabled on this server.</p>
+      <p>{{ t('webui.settings.developers.disabled') }}</p>
     </SettingsNotice>
 
     <template v-else>
       <section aria-labelledby="dev-apps" class="flex flex-col gap-3">
         <div class="flex items-center justify-between gap-3">
-          <h3 id="dev-apps" class="font-display text-title-sm">Your apps</h3>
-          <button type="button" :class="secondaryButton" @click="openApp(null)">New app</button>
+          <h3 id="dev-apps" class="font-display text-title-sm">{{ t('webui.settings.developers.your_apps') }}</h3>
+          <button type="button" :class="secondaryButton" @click="openApp(null)">
+            {{ t('webui.settings.developers.new_app') }}
+          </button>
         </div>
 
         <SettingsSkeleton v-if="clients.isPending.value" :rows="2" />
         <SettingsLoadError v-else-if="clients.isError.value" @retry="clients.refetch()" />
-        <p v-else-if="!clients.data.value?.length" class="py-2 text-mute">You haven't registered any apps.</p>
-        <ul v-else class="flex flex-col divide-y divide-line border-y border-line" aria-label="Your apps">
+        <p v-else-if="!clients.data.value?.length" class="py-2 text-mute">
+          {{ t('webui.settings.developers.no_apps') }}
+        </p>
+        <ul
+          v-else
+          class="flex flex-col divide-y divide-line border-y border-line"
+          :aria-label="t('webui.settings.developers.your_apps')"
+        >
           <li v-for="client in clients.data.value" :key="client.id" class="flex min-h-[72px] items-center gap-3 py-2.5">
             <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-tile" aria-hidden="true">
               <AppIcon name="apps-outline" :size="22" />
@@ -220,17 +233,23 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
                   class="shrink-0 rounded-full bg-tile px-2 py-0.5 text-micro font-semibold"
                   :class="client.hold === 'revoked' ? 'text-like' : ''"
                 >
-                  {{ client.hold === 'review' ? 'Waiting for approval' : 'Turned off' }}
+                  {{ client.hold === 'review' ? t('webui.common.waiting_for_approval') : t('webui.common.turned_off') }}
                 </span>
               </span>
-              <span class="truncate font-mono text-caption text-mute">ID {{ client.id }}</span>
+              <span class="truncate font-mono text-caption text-mute">
+                {{ t('webui.settings.developers.app_id', { id: client.id }) }}
+              </span>
               <span class="truncate text-caption text-mute">
-                {{ client.redirect_uris.join(', ') || 'No redirect URL' }}
+                {{ client.redirect_uris.join(', ') || t('webui.settings.developers.no_redirect') }}
               </span>
             </div>
             <div class="flex shrink-0 items-center gap-1">
-              <button type="button" :class="textButton" class="px-2" @click="openApp(client)">Edit</button>
-              <button type="button" :class="dangerText" @click="askRemove(client)">Delete</button>
+              <button type="button" :class="textButton" class="px-2" @click="openApp(client)">
+                {{ t('webui.common.edit') }}
+              </button>
+              <button type="button" :class="dangerText" @click="askRemove(client)">
+                {{ t('webui.common.delete') }}
+              </button>
             </div>
           </li>
         </ul>
@@ -238,17 +257,27 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
 
       <section v-if="showTokens" aria-labelledby="dev-tokens" class="mt-4 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-3">
-          <h3 id="dev-tokens" class="font-display text-title-sm">Personal access tokens</h3>
-          <button v-if="tokensEnabled" type="button" :class="secondaryButton" @click="openToken">New token</button>
+          <h3 id="dev-tokens" class="font-display text-title-sm">
+            {{ t('webui.settings.developers.personal_tokens') }}
+          </h3>
+          <button v-if="tokensEnabled" type="button" :class="secondaryButton" @click="openToken">
+            {{ t('webui.settings.developers.new_token') }}
+          </button>
         </div>
         <p v-if="!tokensEnabled" class="text-small text-mute">
-          New tokens are turned off on this server. You can still revoke the ones you have.
+          {{ t('webui.settings.developers.tokens_disabled') }}
         </p>
 
         <SettingsSkeleton v-if="tokens.isPending.value" :rows="2" />
         <SettingsLoadError v-else-if="tokens.isError.value" @retry="tokens.refetch()" />
-        <p v-else-if="!tokens.data.value?.length" class="py-2 text-mute">You don't have any tokens.</p>
-        <ul v-else class="flex flex-col divide-y divide-line border-y border-line" aria-label="Personal access tokens">
+        <p v-else-if="!tokens.data.value?.length" class="py-2 text-mute">
+          {{ t('webui.settings.developers.no_tokens') }}
+        </p>
+        <ul
+          v-else
+          class="flex flex-col divide-y divide-line border-y border-line"
+          :aria-label="t('webui.settings.developers.personal_tokens')"
+        >
           <li v-for="token in tokens.data.value" :key="token.id" class="flex min-h-[72px] items-center gap-3 py-2.5">
             <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-tile" aria-hidden="true">
               <AppIcon name="key-outline" :size="22" />
@@ -268,37 +297,41 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
             </div>
             <div class="flex shrink-0 items-center gap-1">
               <button v-if="tokensEnabled" type="button" :class="textButton" class="px-2" @click="askRenew(token)">
-                Renew
+                {{ t('webui.settings.developers.renew') }}
               </button>
-              <button type="button" :class="dangerText" @click="askRevoke(token)">Revoke</button>
+              <button type="button" :class="dangerText" @click="askRevoke(token)">
+                {{ t('webui.common.revoke') }}
+              </button>
             </div>
           </li>
         </ul>
       </section>
 
-      <p class="text-small text-mute">
-        Apps you've signed in to with your account are listed in
-        <RouterLink :to="{ name: 'settingsApplications' }" class="font-semibold text-accent">Applications</RouterLink>
-        .
-      </p>
+      <I18nT keypath="webui.settings.developers.applications_note" tag="p" scope="global" class="text-small text-mute">
+        <template #link>
+          <RouterLink :to="{ name: 'settingsApplications' }" class="font-semibold text-accent">
+            {{ t('webui.settings.shared.applications') }}
+          </RouterLink>
+        </template>
+      </I18nT>
     </template>
   </SettingsPage>
 
   <ConfirmModal
     v-if="appForm.open"
-    :title="appForm.id ? 'Edit app' : 'New app'"
-    :confirm-label="appForm.id ? 'Save' : 'Create app'"
-    :pending-label="appForm.id ? 'Saving' : 'Creating'"
+    :title="appForm.id ? t('webui.settings.developers.edit_app') : t('webui.settings.developers.new_app')"
+    :confirm-label="appForm.id ? t('webui.common.save') : t('webui.settings.developers.create_app')"
+    :pending-label="appForm.id ? t('webui.common.saving') : t('webui.common.creating')"
     :pending="saveApp.isPending.value"
     :disabled="!appForm.name.trim() || !appForm.redirect.trim()"
     :error="appError"
     @confirm="saveApp.mutate()"
     @close="appForm.open = false"
   >
-    <FormField label="Name" for="app-name" :error="appErrors.name?.[0]">
+    <FormField :label="t('webui.common.name')" for="app-name" :error="appErrors.name?.[0]">
       <input id="app-name" v-model="appForm.name" type="text" maxlength="255" autocomplete="off" :class="inputClass" />
     </FormField>
-    <FormField label="Redirect URL" for="app-redirect" :error="appErrors.redirect?.[0]">
+    <FormField :label="t('webui.settings.developers.redirect_url')" for="app-redirect" :error="appErrors.redirect?.[0]">
       <input
         id="app-redirect"
         v-model="appForm.redirect"
@@ -311,35 +344,41 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
         :class="inputClass"
       />
     </FormField>
-    <p class="-mt-2 text-caption text-mute">Separate more than one URL with commas.</p>
+    <p class="-mt-2 text-caption text-mute">{{ t('webui.settings.developers.redirect_hint') }}</p>
   </ConfirmModal>
 
   <ConfirmModal
     v-if="tokenForm.open"
-    title="New token"
-    confirm-label="Create token"
-    pending-label="Creating"
+    :title="t('webui.settings.developers.new_token')"
+    :confirm-label="t('webui.settings.developers.create_token')"
+    :pending-label="t('webui.common.creating')"
     :pending="addToken.isPending.value"
     :disabled="tokenForm.name.trim().length < 2"
     :error="tokenError"
     @confirm="addToken.mutate()"
     @close="tokenForm.open = false"
   >
-    <FormField label="Name" for="token-name" :error="tokenErrors.name?.[0]">
+    <FormField :label="t('webui.common.name')" for="token-name" :error="tokenErrors.name?.[0]">
       <input
         id="token-name"
         v-model="tokenForm.name"
         type="text"
         maxlength="255"
         autocomplete="off"
-        placeholder="What is this token for?"
+        :placeholder="t('webui.settings.developers.placeholder_token_name')"
         :class="inputClass"
       />
     </FormField>
     <fieldset class="flex flex-col gap-1.5">
-      <legend class="mb-1.5 text-small font-semibold text-mute">Permissions</legend>
-      <p v-if="scopes.isPending.value" class="text-small text-mute">Loading permissions...</p>
-      <p v-else-if="scopes.isError.value" class="text-small text-like">Permissions did not load.</p>
+      <legend class="mb-1.5 text-small font-semibold text-mute">
+        {{ t('webui.settings.developers.permissions') }}
+      </legend>
+      <p v-if="scopes.isPending.value" class="text-small text-mute">
+        {{ t('webui.settings.developers.loading_permissions') }}
+      </p>
+      <p v-else-if="scopes.isError.value" class="text-small text-like">
+        {{ t('webui.settings.developers.permissions_failed') }}
+      </p>
       <div
         v-else
         class="flex max-h-[260px] flex-col divide-y divide-line overflow-y-auto rounded-xl border border-line"
@@ -368,7 +407,7 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
     v-if="reveal"
     :title="reveal.title"
     :body="reveal.body"
-    confirm-label="Done"
+    :confirm-label="t('webui.common.done')"
     cancel-label=""
     @confirm="reveal = null"
     @close="reveal = null"
@@ -378,7 +417,7 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
       <div class="flex items-center gap-2 rounded-xl bg-tile py-2 pr-2 pl-3.5">
         <code class="min-w-0 flex-1 font-mono text-small break-all">{{ item.value }}</code>
         <button type="button" :class="textButton" class="shrink-0 px-2" @click="copy(item.value)">
-          {{ copied === item.value ? 'Copied' : 'Copy' }}
+          {{ copied === item.value ? t('webui.common.copied') : t('webui.common.copy') }}
         </button>
       </div>
     </div>
@@ -386,10 +425,10 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
 
   <ConfirmModal
     v-if="removing"
-    :title="`Delete ${removing.name}`"
-    body="Anyone signed in through this app is signed out, and the app can't sign anyone in again."
-    confirm-label="Delete"
-    pending-label="Deleting"
+    :title="t('webui.settings.developers.delete_title', { name: removing.name })"
+    :body="t('webui.settings.developers.delete_body')"
+    :confirm-label="t('webui.common.delete')"
+    :pending-label="t('webui.common.deleting')"
     tone="danger"
     :pending="removeApp.isPending.value"
     :error="removeApp.isError.value ? errorText(removeApp.error.value) : ''"
@@ -399,10 +438,10 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
 
   <ConfirmModal
     v-if="renewing"
-    :title="`Renew ${renewing.name}`"
-    body="A new token is created with the same permissions, and the old one stops working right away."
-    confirm-label="Renew"
-    pending-label="Renewing"
+    :title="t('webui.settings.developers.renew_title', { name: renewing.name })"
+    :body="t('webui.settings.developers.renew_body')"
+    :confirm-label="t('webui.settings.developers.renew')"
+    :pending-label="t('webui.settings.developers.renewing')"
     :pending="renew.isPending.value"
     :error="renew.isError.value ? errorText(renew.error.value) : ''"
     @confirm="renew.mutate(renewing!)"
@@ -411,10 +450,10 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
 
   <ConfirmModal
     v-if="revoking"
-    :title="`Revoke ${revoking.name}`"
-    body="Anything using this token loses access to your account right away."
-    confirm-label="Revoke"
-    pending-label="Revoking"
+    :title="t('webui.settings.shared.revoke_title', { name: revoking.name })"
+    :body="t('webui.settings.developers.revoke_body')"
+    :confirm-label="t('webui.common.revoke')"
+    :pending-label="t('webui.settings.shared.revoking')"
     tone="danger"
     :pending="revoke.isPending.value"
     :error="revoke.isError.value ? errorText(revoke.error.value) : ''"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import type { FeedType } from '@/api/timelines'
 import AnnouncementBanner from '@/components/AnnouncementBanner.vue'
@@ -45,6 +46,7 @@ const FEED_QUERY: Record<string, FeedType> = {
   hashtags: 'tags',
 }
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { active, postStyle } = useLayout()
@@ -106,7 +108,9 @@ const density = computed(() => settings.value.density)
 const compact = computed(() => density.value === 'compact')
 const gridVariant = computed(() => (fit.value === 'shape' ? 'masonry' : 'square'))
 const loading = computed(() => tagsLoading.value || (!noTags.value && !tagsFailed.value && timeline.isPending.value))
-const emptyLabel = computed(() => (activeTag.value ? `No posts with #${activeTag.value} yet.` : 'No posts yet.'))
+const emptyLabel = computed(() =>
+  activeTag.value ? t('webui.home.empty_tag', { tag: activeTag.value }) : t('webui.common.no_posts_yet'),
+)
 
 function pickTag(name: string) {
   setTag(name)
@@ -240,35 +244,35 @@ watch(lastPosted, (posted) => {
   </div>
 
   <div v-if="noTags" class="flex flex-col items-start gap-3 py-10">
-    <p class="font-semibold">Follow a hashtag to see it here</p>
-    <p class="text-pretty text-mute">The newest posts from hashtags you follow show up in this feed.</p>
+    <p class="font-semibold">{{ t('webui.home.no_tags_title') }}</p>
+    <p class="text-pretty text-mute">{{ t('webui.home.no_tags_text') }}</p>
     <RouterLink
       :to="{ name: 'search' }"
       class="inline-flex h-touch items-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
     >
-      Find hashtags
+      {{ t('webui.home.find_hashtags') }}
     </RouterLink>
   </div>
 
   <div v-else-if="tagsFailed" class="flex flex-col items-start gap-3 py-10">
-    <p class="text-mute">Your hashtags did not load.</p>
+    <p class="text-mute">{{ t('webui.home.tags_failed') }}</p>
     <button
       type="button"
       class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
       @click="tagQuery.refetch()"
     >
-      Try again
+      {{ t('webui.common.try_again') }}
     </button>
   </div>
 
   <div v-else-if="timeline.isError.value" class="flex flex-col items-start gap-3 py-10">
-    <p class="text-mute">The feed did not load.</p>
+    <p class="text-mute">{{ t('webui.home.feed_failed') }}</p>
     <button
       type="button"
       class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
       @click="timeline.refetch()"
     >
-      Try again
+      {{ t('webui.common.try_again') }}
     </button>
   </div>
 

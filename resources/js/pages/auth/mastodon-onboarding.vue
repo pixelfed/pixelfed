@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   checkMastodonEmail,
   checkMastodonSession,
@@ -35,6 +36,8 @@ const NAME_MAX = 30
 const BIO_MAX = 500
 const PASSWORD_MIN = 8
 const DEFAULT_AVATAR = '/storage/avatars/default.jpg'
+
+const { t } = useI18n()
 
 const phase = ref<Phase>('checking')
 const heading = ref<HTMLElement | null>(null)
@@ -153,7 +156,7 @@ async function signInExisting() {
     fail(
       isAxiosError(error) && error.response?.status === 403 && !error.response.data?.message
         ? ''
-        : getErrorMessage(error, 'We could not sign you in. Please try again.'),
+        : getErrorMessage(error, t('webui.auth.onboarding.sign_in_failed')),
     )
   }
 }
@@ -166,7 +169,7 @@ async function checkUsername() {
   const seq = ++usernameSeq
   if (value.length < 2) {
     username.state = 'invalid'
-    username.message = 'Usernames need at least 2 characters.'
+    username.message = t('webui.auth.onboarding.username_short')
     return
   }
   username.state = 'checking'
@@ -177,13 +180,15 @@ async function checkUsername() {
       return
     }
     username.state = res.exists ? 'taken' : 'available'
-    username.message = res.exists ? 'That username is taken.' : 'Available'
+    username.message = res.exists
+      ? t('webui.auth.onboarding.username_taken')
+      : t('webui.auth.onboarding.username_available_short')
   } catch (error) {
     if (seq !== usernameSeq) {
       return
     }
     username.state = 'invalid'
-    username.message = getErrorMessage(error, 'That username is not allowed.')
+    username.message = getErrorMessage(error, t('webui.auth.onboarding.username_not_allowed'))
   }
 }
 
@@ -195,7 +200,7 @@ async function checkEmail() {
   const seq = ++emailSeq
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
     email.state = value ? 'invalid' : 'idle'
-    email.message = value ? 'Enter a valid email address.' : ''
+    email.message = value ? t('webui.auth.onboarding.email_invalid') : ''
     return
   }
   email.state = 'checking'
@@ -207,17 +212,17 @@ async function checkEmail() {
     }
     if (res.banned) {
       email.state = 'invalid'
-      email.message = 'This email provider is not supported. Please use a different email address.'
+      email.message = t('webui.auth.onboarding.email_provider_unsupported')
     } else {
       email.state = res.exists ? 'taken' : 'available'
-      email.message = res.exists ? 'This email is already in use.' : ''
+      email.message = res.exists ? t('webui.auth.onboarding.email_taken') : ''
     }
   } catch (error) {
     if (seq !== emailSeq) {
       return
     }
     email.state = 'invalid'
-    email.message = getErrorMessage(error, 'Enter a valid email address.')
+    email.message = getErrorMessage(error, t('webui.auth.onboarding.email_invalid'))
   }
 }
 
@@ -317,11 +322,11 @@ function setProgress(value: number, message: string) {
 async function join() {
   phase.value = 'submitting'
   serverErrors.value = {}
-  setProgress(5, 'Getting ready...')
+  setProgress(5, t('webui.auth.onboarding.progress_ready'))
 
   const ids = selected.value.length ? await resolveIds(selected.value) : []
 
-  setProgress(20, 'Creating your account...')
+  setProgress(20, t('webui.auth.onboarding.progress_creating'))
   let token: string
   try {
     token = await submitMastodonSignup({
@@ -339,29 +344,32 @@ async function join() {
       go(errors.username ? 'username' : errors.name ? 'profile' : 'account')
       return
     }
-    fail(getErrorMessage(error, 'Your account could not be created. Please try again later.'))
+    fail(getErrorMessage(error, t('webui.auth.onboarding.create_failed')))
     return
   }
 
-  setProgress(35, 'Importing your bio...')
+  setProgress(35, t('webui.auth.onboarding.progress_bio'))
   await storeMastodonBio(form.bio.trim()).catch(() => undefined)
 
   if (ids.length) {
     for (const [index, id] of ids.entries()) {
-      setProgress(40 + Math.round((index / ids.length) * 35), `Following accounts (${index + 1} of ${ids.length})...`)
+      setProgress(
+        40 + Math.round((index / ids.length) * 35),
+        t('webui.auth.onboarding.progress_following', { current: index + 1, total: ids.length }),
+      )
       await followWithToken(id, token).catch(() => undefined)
     }
   }
 
   if (form.importAvatar && profile.value?.avatar) {
-    setProgress(80, 'Importing your avatar...')
+    setProgress(80, t('webui.auth.onboarding.progress_avatar'))
     await storeMastodonAvatar(profile.value.avatar).catch(() => undefined)
   }
 
-  setProgress(92, 'Finishing up...')
+  setProgress(92, t('webui.auth.onboarding.progress_finishing'))
   await finishMastodonSignup().catch(() => undefined)
 
-  setProgress(100, 'Logging you in...')
+  setProgress(100, t('webui.auth.onboarding.progress_logging_in'))
   setLeaveGuard(false)
   window.location.assign('/')
 }
@@ -374,13 +382,13 @@ onBeforeUnmount(() => {
   window.clearTimeout(emailTimer)
 })
 
-const stepTitles: Record<Step, string> = {
-  welcome: 'Welcome to Pixelfed',
-  username: 'Pick your username',
-  profile: 'Your profile',
-  following: 'Accounts you follow',
-  account: 'Secure your account',
-  review: 'Ready to join',
+const stepTitleKeys: Record<Step, string> = {
+  welcome: 'webui.auth.onboarding.step_welcome',
+  username: 'webui.auth.onboarding.step_username',
+  profile: 'webui.auth.onboarding.step_profile',
+  following: 'webui.auth.onboarding.step_following',
+  account: 'webui.auth.onboarding.step_account',
+  review: 'webui.auth.onboarding.step_review',
 }
 </script>
 
@@ -390,46 +398,52 @@ const stepTitles: Record<Step, string> = {
       <span class="size-8 animate-spin rounded-full border-[3px] border-faint border-t-ink" aria-hidden="true" />
       <div role="status">
         <p class="font-display text-title-sm">
-          {{ phase === 'existing' ? 'Welcome back!' : 'Connecting to Mastodon' }}
+          {{ phase === 'existing' ? t('webui.auth.onboarding.welcome_back') : t('webui.auth.onboarding.connecting') }}
         </p>
         <p class="mt-1 text-[15px] text-mute">
-          {{ phase === 'existing' ? "One moment, we're signing you in." : 'Checking your account...' }}
+          {{
+            phase === 'existing' ? t('webui.auth.onboarding.signing_in') : t('webui.auth.onboarding.checking_account')
+          }}
         </p>
       </div>
     </div>
 
     <div v-else-if="phase === 'max-uses'" class="flex flex-col gap-5">
       <header class="flex flex-col gap-2">
-        <h1 class="font-display text-title">We can't complete this sign in</h1>
+        <h1 class="font-display text-title">{{ t('webui.auth.onboarding.max_uses_title') }}</h1>
         <p class="text-[15px] leading-[1.45] text-mute">
-          Your Mastodon account has already been used to sign in to the maximum number of Pixelfed servers we allow.
+          {{ t('webui.auth.onboarding.max_uses_body') }}
         </p>
       </header>
-      <a href="/site/contact" :class="primaryBlockButton">Contact support</a>
+      <a href="/site/contact" :class="primaryBlockButton">
+        {{ t('webui.auth.onboarding.contact_support') }}
+      </a>
     </div>
 
     <div v-else-if="phase === 'error'" class="flex flex-col gap-5">
       <header class="flex flex-col gap-2">
-        <h1 class="font-display text-title">Something went wrong</h1>
+        <h1 class="font-display text-title">{{ t('webui.auth.onboarding.error_title') }}</h1>
         <p class="text-[15px] leading-[1.45] text-mute">
-          {{ errorMessage || "We can't complete your request right now. Please try again later." }}
+          {{ errorMessage || t('webui.auth.onboarding.error_default') }}
         </p>
       </header>
       <div v-if="!errorMessage" class="rounded-2xl bg-tile px-4 py-3 text-small text-mute">
-        <p class="font-semibold text-ink">This can happen when:</p>
+        <p class="font-semibold text-ink">{{ t('webui.auth.onboarding.error_causes') }}</p>
         <ul class="mt-1.5 list-disc pl-5 leading-[1.6]">
-          <li>The Mastodon server can't be reached</li>
-          <li>The server isn't supported yet</li>
-          <li>The server has been turned off by admins here</li>
-          <li>Your sign in session expired</li>
+          <li>{{ t('webui.auth.onboarding.cause_unreachable') }}</li>
+          <li>{{ t('webui.auth.onboarding.cause_unsupported') }}</li>
+          <li>{{ t('webui.auth.onboarding.cause_turned_off') }}</li>
+          <li>{{ t('webui.auth.onboarding.cause_expired') }}</li>
         </ul>
       </div>
-      <a href="/auth/mastodon/start" :class="primaryBlockButton">Start over</a>
+      <a href="/auth/mastodon/start" :class="primaryBlockButton">
+        {{ t('webui.auth.onboarding.start_over') }}
+      </a>
     </div>
 
     <div v-else-if="phase === 'submitting'" class="flex flex-col gap-5 py-6" role="status" aria-live="polite">
       <header class="flex flex-col gap-2">
-        <h1 class="font-display text-title">Setting up your account</h1>
+        <h1 class="font-display text-title">{{ t('webui.auth.onboarding.setup_title') }}</h1>
         <p class="text-[15px] text-mute">{{ progressMessage }}</p>
       </header>
       <div
@@ -438,11 +452,11 @@ const stepTitles: Record<Step, string> = {
         :aria-valuenow="progress"
         aria-valuemin="0"
         aria-valuemax="100"
-        aria-label="Account setup progress"
+        :aria-label="t('webui.auth.onboarding.setup_progress')"
       >
         <div class="h-full rounded-full bg-ink transition-[width] duration-500" :style="{ width: `${progress}%` }" />
       </div>
-      <p class="text-caption text-mute">Please keep this page open.</p>
+      <p class="text-caption text-mute">{{ t('webui.auth.onboarding.keep_open') }}</p>
     </div>
 
     <form v-else-if="profile" class="flex flex-col" novalidate @submit.prevent="next">
@@ -456,8 +470,10 @@ const stepTitles: Record<Step, string> = {
       </div>
 
       <header class="mb-6 flex flex-col gap-2">
-        <p class="text-caption font-semibold text-mute">Step {{ stepIndex + 1 }} of {{ STEPS.length }}</p>
-        <h1 ref="heading" tabindex="-1" class="font-display text-title outline-none">{{ stepTitles[step] }}</h1>
+        <p class="text-caption font-semibold text-mute">
+          {{ t('webui.auth.onboarding.step_count', { current: stepIndex + 1, total: STEPS.length }) }}
+        </p>
+        <h1 ref="heading" tabindex="-1" class="font-display text-title outline-none">{{ t(stepTitleKeys[step]) }}</h1>
       </header>
 
       <div v-if="step === 'welcome'" class="flex flex-col gap-5">
@@ -472,17 +488,16 @@ const stepTitles: Record<Step, string> = {
           </div>
         </div>
         <p class="text-[15px] leading-[1.5]">
-          You're moments away from joining {{ appConfig.name }}, a photo and video community connected to the fediverse.
+          {{ t('webui.auth.onboarding.welcome_intro', { name: appConfig.name }) }}
         </p>
         <p class="text-small leading-[1.5] text-mute">
-          We'll bring over your avatar, bio, display name, username and the accounts you follow. You can change any of
-          it before your account is created.
+          {{ t('webui.auth.onboarding.welcome_detail') }}
         </p>
       </div>
 
       <div v-else-if="step === 'username'" class="flex flex-col gap-6">
         <FormField
-          label="Username"
+          :label="t('webui.common.username')"
           for="mastodon-username"
           :error="
             serverErrors.username ||
@@ -523,13 +538,17 @@ const stepTitles: Record<Step, string> = {
           </div>
         </FormField>
         <p v-if="username.state === 'available'" class="-mt-4 text-caption text-mute" role="status">
-          {{ form.username.trim().toLowerCase() }}@{{ appConfig.domain }} is available.
+          {{
+            t('webui.auth.onboarding.handle_available', {
+              handle: `${form.username.trim().toLowerCase()}@${appConfig.domain}`,
+            })
+          }}
         </p>
 
         <div class="flex items-center gap-3 rounded-2xl border border-line px-4 py-3">
           <Avatar :src="avatarUrl" :name="form.username" :size="44" />
           <label class="flex flex-1 cursor-pointer items-center justify-between gap-3 text-[15px]">
-            <span>Use my Mastodon avatar</span>
+            <span>{{ t('webui.auth.onboarding.use_avatar') }}</span>
             <input v-model="form.importAvatar" type="checkbox" class="size-[18px] cursor-pointer accent-ink" />
           </label>
         </div>
@@ -537,7 +556,7 @@ const stepTitles: Record<Step, string> = {
 
       <div v-else-if="step === 'profile'" class="flex flex-col gap-5">
         <FormField
-          label="Display name"
+          :label="t('webui.auth.onboarding.display_name')"
           for="mastodon-name"
           :error="serverErrors.name"
           :count="form.name.length"
@@ -545,30 +564,32 @@ const stepTitles: Record<Step, string> = {
         >
           <input id="mastodon-name" v-model="form.name" type="text" autocomplete="name" :class="inputClass" />
         </FormField>
-        <FormField label="Bio" for="mastodon-bio" :count="form.bio.length" :max="BIO_MAX">
+        <FormField :label="t('webui.common.bio')" for="mastodon-bio" :count="form.bio.length" :max="BIO_MAX">
           <textarea id="mastodon-bio" v-model="form.bio" rows="5" :class="textareaClass" />
         </FormField>
       </div>
 
       <div v-else-if="step === 'following'" class="flex flex-col gap-4">
         <p class="text-[15px] leading-[1.45] text-mute">
-          Pick accounts to follow here too. You can skip this and follow people later.
+          {{ t('webui.auth.onboarding.following_intro') }}
         </p>
 
         <div v-if="followingState === 'loading'" class="flex flex-col gap-2" aria-busy="true">
           <span v-for="n in 4" :key="n" class="h-14 animate-pulse rounded-2xl bg-tile motion-reduce:animate-none" />
         </div>
         <p v-else-if="followingState === 'error'" class="rounded-2xl bg-tile px-4 py-3 text-small text-mute">
-          We couldn't load the accounts you follow. You can continue and follow people later.
+          {{ t('webui.auth.onboarding.following_failed') }}
         </p>
         <p v-else-if="!following.length" class="rounded-2xl bg-tile px-4 py-3 text-small text-mute">
-          No accounts to import.
+          {{ t('webui.auth.onboarding.following_empty') }}
         </p>
         <template v-else>
           <div class="flex items-center justify-between text-small">
-            <span class="text-mute">{{ selected.length }} of {{ following.length }} selected</span>
+            <span class="text-mute">
+              {{ t('webui.auth.onboarding.selected_count', { selected: selected.length, total: following.length }) }}
+            </span>
             <button type="button" class="font-semibold text-accent" @click="toggleAll">
-              {{ allSelected ? 'Clear all' : 'Select all' }}
+              {{ allSelected ? t('webui.auth.onboarding.clear_all') : t('webui.auth.onboarding.select_all') }}
             </button>
           </div>
           <ul class="max-h-[360px] divide-y divide-line overflow-y-auto rounded-2xl border border-line">
@@ -598,10 +619,10 @@ const stepTitles: Record<Step, string> = {
 
       <div v-else-if="step === 'account'" class="flex flex-col gap-5">
         <p class="text-[15px] leading-[1.45] text-mute">
-          Add an email and password so you can sign in without Mastodon and recover your account.
+          {{ t('webui.auth.onboarding.account_intro') }}
         </p>
         <FormField
-          label="Email address"
+          :label="t('webui.auth.onboarding.email_address')"
           for="mastodon-email"
           :error="serverErrors.email || (email.state === 'taken' || email.state === 'invalid' ? email.message : '')"
         >
@@ -617,9 +638,12 @@ const stepTitles: Record<Step, string> = {
           />
         </FormField>
         <FormField
-          label="Password"
+          :label="t('webui.common.password')"
           for="mastodon-password"
-          :error="serverErrors.password || (passwordTooShort ? `Use at least ${PASSWORD_MIN} characters.` : '')"
+          :error="
+            serverErrors.password ||
+            (passwordTooShort ? t('webui.auth.onboarding.password_short', { min: PASSWORD_MIN }) : '')
+          "
         >
           <input
             id="mastodon-password"
@@ -631,9 +655,9 @@ const stepTitles: Record<Step, string> = {
           />
         </FormField>
         <FormField
-          label="Confirm password"
+          :label="t('webui.auth.onboarding.confirm_password')"
           for="mastodon-password-confirm"
-          :error="passwordMismatch ? 'Passwords do not match.' : ''"
+          :error="passwordMismatch ? t('webui.auth.onboarding.password_mismatch') : ''"
         >
           <input
             id="mastodon-password-confirm"
@@ -659,19 +683,27 @@ const stepTitles: Record<Step, string> = {
         </div>
         <dl class="divide-y divide-line rounded-2xl border border-line text-[15px]">
           <div class="flex items-center justify-between gap-4 px-4 py-3">
-            <dt class="text-mute">Email</dt>
+            <dt class="text-mute">{{ t('webui.common.email') }}</dt>
             <dd class="min-w-0 truncate font-semibold">{{ form.email }}</dd>
           </div>
           <div class="flex items-center justify-between gap-4 px-4 py-3">
-            <dt class="text-mute">Follow</dt>
-            <dd class="font-semibold">{{ selected.length }} {{ selected.length === 1 ? 'account' : 'accounts' }}</dd>
+            <dt class="text-mute">{{ t('webui.common.follow') }}</dt>
+            <dd class="font-semibold">
+              {{ t('webui.auth.onboarding.follow_count', { count: selected.length }, selected.length) }}
+            </dd>
           </div>
         </dl>
       </div>
 
       <div class="mt-8 flex flex-col gap-3">
         <button type="submit" :class="primaryBlockButton" :disabled="!canContinue">
-          {{ step === 'review' ? 'Create account' : step === 'following' && !selected.length ? 'Skip' : 'Continue' }}
+          {{
+            step === 'review'
+              ? t('webui.common.create_account')
+              : step === 'following' && !selected.length
+                ? t('webui.auth.onboarding.skip')
+                : t('webui.common.continue')
+          }}
         </button>
         <button
           v-if="stepIndex > 0"
@@ -679,13 +711,15 @@ const stepTitles: Record<Step, string> = {
           class="inline-flex h-touch items-center justify-center text-[15px] font-semibold text-mute hover:text-ink"
           @click="back"
         >
-          Back
+          {{ t('webui.common.back') }}
         </button>
       </div>
     </form>
 
     <template v-if="phase !== 'submitting' && phase !== 'existing'" #after>
-      <a href="/login" class="font-semibold text-ink hover:underline">Back to log in</a>
+      <a href="/login" class="font-semibold text-ink hover:underline">
+        {{ t('webui.auth.back_to_log_in') }}
+      </a>
     </template>
   </AuthCard>
 </template>

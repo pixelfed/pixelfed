@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import ReportDetailPanel from '@/components/admin/ReportDetailPanel.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -16,8 +17,9 @@ import { getErrorMessage } from '@/lib/http'
 import type { ReportFilters, ReportRow, ReportSource, ReportStatusFilter } from '@/types/admin'
 import { reasonLabel, REPORT_KIND_LABELS } from '@/utils/admin'
 import { textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import type { IconName } from '@/utils/ionicons'
+const { t } = useI18n()
 
 const STATUSES: ReportStatusFilter[] = ['open', 'closed', 'all']
 
@@ -58,28 +60,40 @@ const statusModel = computed<ReportStatusFilter>({
 })
 
 const tabs = computed(() => [
-  { key: 'open' as const, label: summary.value ? `Open ${formatCount(summary.value.open_items)}` : 'Open' },
-  { key: 'closed' as const, label: 'Resolved' },
-  { key: 'all' as const, label: 'All' },
+  {
+    key: 'open' as const,
+    label: summary.value
+      ? t('webui.admin.reports.tab_open_count', { count: formatCount(summary.value.open_items) })
+      : t('webui.common.open'),
+  },
+  { key: 'closed' as const, label: t('webui.admin.reports.tab_resolved') },
+  { key: 'all' as const, label: t('webui.common.all') },
 ])
 
 const subtitle = computed(() => {
   const s = summary.value
   if (!s) {
-    return 'Reports from people here and from other servers'
+    return t('webui.admin.reports.subtitle')
   }
   if (filters.value.status !== 'open') {
-    return filters.value.status === 'closed' ? 'Reports that have been handled' : 'Every report, open and closed'
+    return filters.value.status === 'closed'
+      ? t('webui.admin.reports.subtitle_closed')
+      : t('webui.admin.reports.subtitle_all')
   }
   if (!s.open_reports && !s.remote_open) {
-    return 'Nothing waiting. New reports show up here as soon as they come in.'
+    return t('webui.admin.reports.subtitle_empty')
   }
-  const parts = [`${pluralize(s.open_reports, 'report', 'reports')} on ${pluralize(s.open_items, 'item', 'items')}`]
+  const parts = [
+    t('webui.admin.reports.summary_counts', {
+      reports: t('webui.admin.reports.report_count', { count: formatCount(s.open_reports) }, s.open_reports),
+      items: t('webui.admin.reports.item_count', { count: formatCount(s.open_items) }, s.open_items),
+    }),
+  ]
   if (s.oldest_at) {
-    parts.push(`the oldest came in ${timeAgo(s.oldest_at)}`)
+    parts.push(t('webui.admin.reports.summary_oldest', { time: timeAgo(s.oldest_at) }))
   }
   if (s.remote_open) {
-    parts.push(`${formatCount(s.remote_open)} from other servers`)
+    parts.push(t('webui.admin.reports.summary_remote', { count: formatCount(s.remote_open) }))
   }
   return parts.join(' · ')
 })
@@ -90,7 +104,7 @@ const chips = computed(() => {
   const total = Object.values(reasons).reduce((sum, count) => sum + count, 0)
   const local = filters.value.source === 'local'
   const items: { key: string; label: string; count: number; on: boolean }[] = [
-    { key: 'all', label: 'All reasons', count: total, on: local && !filters.value.reason },
+    { key: 'all', label: t('webui.admin.reports.chip_all'), count: total, on: local && !filters.value.reason },
   ]
   for (const [key, count] of Object.entries(reasons)) {
     if (count > 0) {
@@ -98,7 +112,7 @@ const chips = computed(() => {
     }
   }
   if ((s?.remote ?? 0) > 0 || !local) {
-    items.push({ key: 'remote', label: 'From other servers', count: s?.remote ?? 0, on: !local })
+    items.push({ key: 'remote', label: t('webui.admin.reports.chip_remote'), count: s?.remote ?? 0, on: !local })
   }
   return items
 })
@@ -145,8 +159,9 @@ function onDone(message: string) {
 
 function cleanUp() {
   runCleanup.mutate(undefined, {
-    onSuccess: (result) => showNotice(`Closed ${pluralize(result.closed, 'report', 'reports')} on deleted items.`),
-    onError: (error) => showNotice(getErrorMessage(error, 'Those reports could not be closed.')),
+    onSuccess: (result) =>
+      showNotice(t('webui.admin.reports.notice_closed', { count: formatCount(result.closed) }, result.closed)),
+    onError: (error) => showNotice(getErrorMessage(error, t('webui.admin.reports.cleanup_failed'))),
   })
 }
 
@@ -168,8 +183,8 @@ function thumbIcon(row: ReportRow): IconName {
 function rowSecondLine(row: ReportRow): string {
   const kind = REPORT_KIND_LABELS[row.kind]
   return row.source === 'remote'
-    ? `${kind} · ${row.instance ?? 'Another server'}`
-    : `${kind} · ${reasonLabel(row.reason)}`
+    ? t('webui.admin.reports.row_remote', { kind, server: row.instance ?? t('webui.admin.reports.another_server') })
+    : t('webui.admin.reports.row_local', { kind, reason: reasonLabel(row.reason) })
 }
 
 watch(
@@ -186,14 +201,21 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Reports</h1>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.reports.title') }}
+        </h1>
         <p class="text-body-lg text-ink-soft">{{ subtitle }}</p>
       </div>
-      <SegmentedTabs v-model="statusModel" :options="tabs" label="Report status" variant="pill" />
+      <SegmentedTabs
+        v-model="statusModel"
+        :options="tabs"
+        :label="t('webui.admin.reports.status_label')"
+        variant="pill"
+      />
     </div>
 
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div role="group" aria-label="Filter reports" class="flex flex-1 flex-wrap gap-1.5">
+      <div role="group" :aria-label="t('webui.admin.reports.filter_label')" class="flex flex-1 flex-wrap gap-1.5">
         <button
           v-for="chip in chips"
           :key="chip.key"
@@ -220,17 +242,22 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       v-if="cleanup.data.value?.count && filters.status === 'open' && filters.source === 'local'"
       class="flex flex-wrap items-center gap-x-3 rounded-[18px] bg-tile px-[18px] py-1 text-body text-ink-soft"
     >
-      {{ pluralize(cleanup.data.value.count, 'open report is', 'open reports are') }} about posts or accounts that are
-      gone.
+      {{
+        t(
+          'webui.admin.reports.cleanup_notice',
+          { count: formatCount(cleanup.data.value.count) },
+          cleanup.data.value.count,
+        )
+      }}
       <button type="button" :class="textButton" :disabled="runCleanup.isPending.value" @click="cleanUp">
-        {{ runCleanup.isPending.value ? 'Closing' : 'Close them' }}
+        {{ runCleanup.isPending.value ? t('webui.admin.reports.closing') : t('webui.admin.reports.close_them') }}
       </button>
     </p>
 
     <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Reports could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.reports.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else-if="list.isPending.value" class="flex flex-wrap items-start gap-5" aria-busy="true">
@@ -241,19 +268,19 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </div>
 
     <div v-else-if="!rows.length && !requestedId" class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-      <span class="font-display text-title">{{ filters.status === 'open' ? 'All clear' : 'Nothing here' }}</span>
-      <span class="text-body text-mute">
+      <span class="font-display text-title">
         {{
-          filters.status === 'open'
-            ? 'There are no open reports. New ones show up here as soon as they come in.'
-            : 'No reports match this filter.'
+          filters.status === 'open' ? t('webui.admin.reports.empty_open_title') : t('webui.admin.reports.empty_title')
         }}
+      </span>
+      <span class="text-body text-mute">
+        {{ filters.status === 'open' ? t('webui.admin.reports.empty_open_body') : t('webui.admin.reports.empty_body') }}
       </span>
     </div>
 
     <div v-else class="flex flex-wrap items-start gap-5">
       <div class="flex w-full min-w-0 flex-col gap-2 md:max-w-[440px] md:flex-[1_1_360px]">
-        <ul aria-label="Reported items" class="m-0 flex list-none flex-col gap-1 p-0">
+        <ul :aria-label="t('webui.admin.reports.list_label')" class="m-0 flex list-none flex-col gap-1 p-0">
           <li v-for="row in rows" :key="`${row.source}-${row.id}`">
             <button
               type="button"
@@ -286,21 +313,21 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span class="flex items-baseline gap-2">
                   <span class="min-w-0 flex-1 truncate font-semibold">
-                    {{ row.account ? `@${row.account.acct}` : 'Deleted account' }}
+                    {{ row.account ? `@${row.account.acct}` : t('webui.admin.reports.deleted_account') }}
                   </span>
                   <span class="shrink-0 text-caption text-mute">{{ timeAgo(row.first_at, 'short') }}</span>
                 </span>
                 <span class="truncate text-small font-semibold text-ink-soft">{{ rowSecondLine(row) }}</span>
                 <span class="truncate text-small text-mute">
-                  <template v-if="row.gone">Gone</template>
+                  <template v-if="row.gone">{{ t('webui.admin.reports.gone') }}</template>
                   <EmojiText v-else-if="row.preview.text" :text="row.preview.text" :emojis="row.preview.emojis" />
-                  <template v-else>{{ row.message || 'No text' }}</template>
+                  <template v-else>{{ row.message || t('webui.admin.reports.no_text') }}</template>
                 </span>
               </span>
               <span
                 v-if="row.source === 'local'"
                 class="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full border border-edge bg-surface px-2 text-caption font-bold"
-                :aria-label="pluralize(row.reports, 'report', 'reports')"
+                :aria-label="t('webui.admin.reports.report_count', { count: formatCount(row.reports) }, row.reports)"
               >
                 {{ formatCount(row.reports) }}
               </span>
@@ -315,16 +342,16 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           :disabled="list.isFetchingNextPage.value"
           @click="list.fetchNextPage()"
         >
-          {{ list.isFetchingNextPage.value ? 'Loading' : 'Show more' }}
+          {{ list.isFetchingNextPage.value ? t('webui.common.loading') : t('webui.common.show_more') }}
         </button>
       </div>
 
       <div ref="detailEl" class="w-full min-w-0 scroll-mt-4 md:flex-[2_1_520px]">
         <ReportDetailPanel v-if="detail.data.value" :detail="detail.data.value" @done="onDone" />
         <div v-else-if="detail.isError.value" class="rounded-[32px] bg-tile p-8">
-          <p class="text-body-lg font-semibold">This report could not be loaded.</p>
+          <p class="text-body-lg font-semibold">{{ t('webui.admin.reports.detail_failed') }}</p>
           <p class="mt-1 text-body text-mute">{{ getErrorMessage(detail.error.value) }}</p>
-          <button type="button" :class="textButton" @click="detail.refetch()">Try again</button>
+          <button type="button" :class="textButton" @click="detail.refetch()">{{ t('webui.common.try_again') }}</button>
         </div>
         <div v-else class="h-[560px] rounded-[32px] bg-tile" aria-busy="true" />
       </div>

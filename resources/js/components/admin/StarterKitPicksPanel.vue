@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import { useStarterKitPicks, useStarterKits } from '@/composables/useAdminContent'
 import { getErrorMessage } from '@/lib/http'
 import type { AdminStarterKit, StarterKitPick } from '@/types/admin'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 
 const MAX = 5
 
@@ -13,6 +14,7 @@ const props = defineProps<{
   picks: StarterKitPick[]
 }>()
 
+const { t } = useI18n()
 const save = useStarterKitPicks()
 const adding = ref(false)
 const term = ref('')
@@ -24,16 +26,16 @@ const results = computed(() => (search.data.value?.data ?? []).filter((kit) => !
 
 function blocked(kit: AdminStarterKit): string | null {
   if (kit.hidden) {
-    return 'Hidden'
+    return t('webui.admin.starter_kit_picks_panel.blocked_hidden')
   }
   if (kit.sensitive) {
-    return 'Sensitive'
+    return t('webui.common.sensitive')
   }
   if (!kit.discoverable) {
-    return 'Unlisted'
+    return t('webui.admin.starter_kit_picks_panel.blocked_unlisted')
   }
   if (kit.people === 0) {
-    return 'Nobody in it'
+    return t('webui.admin.starter_kit_picks_panel.blocked_empty')
   }
   return null
 }
@@ -42,7 +44,7 @@ function store(next: string[]) {
   error.value = ''
   save.mutate(next, {
     onError: (failure) => {
-      error.value = getErrorMessage(failure, 'The picks could not be saved.')
+      error.value = getErrorMessage(failure, t('webui.admin.starter_kit_picks_panel.save_failed'))
     },
   })
 }
@@ -75,8 +77,8 @@ function add(kit: AdminStarterKit) {
     data-kit-picks
     :aria-busy="save.isPending.value"
   >
-    <h2 id="kit-picks-title" class="text-title">For new people</h2>
-    <p class="mt-1 mb-2.5 text-small text-mute">Shown once, right after signing up, in this order. Up to {{ MAX }}.</p>
+    <h2 id="kit-picks-title" class="text-title">{{ t('webui.admin.starter_kit_picks_panel.title') }}</h2>
+    <p class="mt-1 mb-2.5 text-small text-mute">{{ t('webui.admin.starter_kit_picks_panel.intro', { max: MAX }) }}</p>
 
     <ol class="flex flex-col">
       <li
@@ -94,16 +96,30 @@ function add(kit: AdminStarterKit) {
             {{ pick.name }}
           </RouterLink>
           <span v-if="pick.blocked" class="text-caption text-like" data-kit-pick-blocked>
-            Not shown. {{ pick.blocked }}
+            {{ t('webui.admin.starter_kit_picks_panel.not_shown', { reason: pick.blocked }) }}
           </span>
           <span v-else class="truncate text-caption text-mute">
-            <template v-if="pick.owner">by @{{ pick.owner }} ·</template>
-            {{ pluralize(pick.people, 'person', 'people') }}
+            {{
+              pick.owner
+                ? t('webui.admin.starter_kit_picks_panel.by_owner_people', {
+                    owner: pick.owner,
+                    people: t(
+                      'webui.admin.starter_kit_picks_panel.people_count',
+                      { count: formatCount(pick.people) },
+                      pick.people,
+                    ),
+                  })
+                : t(
+                    'webui.admin.starter_kit_picks_panel.people_count',
+                    { count: formatCount(pick.people) },
+                    pick.people,
+                  )
+            }}
           </span>
         </span>
         <IconButton
           icon="chevron-up"
-          :label="`Move ${pick.name} up`"
+          :label="t('webui.admin.starter_kit_picks_panel.move_up', { name: pick.name })"
           :size="16"
           :disabled="index === 0 || save.isPending.value"
           class="size-8! disabled:opacity-30"
@@ -111,7 +127,7 @@ function add(kit: AdminStarterKit) {
         />
         <IconButton
           icon="chevron-down"
-          :label="`Move ${pick.name} down`"
+          :label="t('webui.admin.starter_kit_picks_panel.move_down', { name: pick.name })"
           :size="16"
           :disabled="index === picks.length - 1 || save.isPending.value"
           class="size-8! disabled:opacity-30"
@@ -119,7 +135,7 @@ function add(kit: AdminStarterKit) {
         />
         <IconButton
           icon="close"
-          :label="`Stop showing ${pick.name}`"
+          :label="t('webui.admin.starter_kit_picks_panel.stop_showing', { name: pick.name })"
           :size="16"
           :disabled="save.isPending.value"
           class="size-8!"
@@ -129,21 +145,27 @@ function add(kit: AdminStarterKit) {
     </ol>
 
     <p v-if="!picks.length" class="border-t border-line py-3 text-small text-mute">
-      No kits yet. New people go straight to their feed.
+      {{ t('webui.admin.starter_kit_picks_panel.empty') }}
     </p>
 
     <div v-if="adding" class="flex flex-col gap-1.5 border-t border-line pt-3" data-kit-pick-search>
       <label class="flex h-10 items-center gap-2 rounded-full border border-ink bg-surface px-3.5 text-mute">
         <AppIcon name="search-outline" :size="16" />
-        <span class="sr-only">Find a kit to add</span>
+        <span class="sr-only">{{ t('webui.admin.starter_kit_picks_panel.search_label') }}</span>
         <input
           v-model="term"
           type="text"
           autocomplete="off"
-          placeholder="Find a kit or person"
+          :placeholder="t('webui.admin.starter_kit_picks_panel.search_placeholder')"
           class="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-mute"
         />
-        <IconButton icon="close" label="Stop adding" :size="15" class="-mr-2 size-8!" @click="adding = false" />
+        <IconButton
+          icon="close"
+          :label="t('webui.admin.starter_kit_picks_panel.stop_adding')"
+          :size="15"
+          class="-mr-2 size-8!"
+          @click="adding = false"
+        />
       </label>
       <button
         v-for="kit in results"
@@ -157,13 +179,24 @@ function add(kit: AdminStarterKit) {
         <span class="flex min-w-0 flex-1 flex-col leading-[1.3]">
           <span class="truncate text-[14px] font-semibold">{{ kit.name }}</span>
           <span class="truncate text-caption text-mute">
-            by @{{ kit.owner?.acct ?? 'unknown' }} · {{ pluralize(kit.people, 'person', 'people') }}
+            {{
+              t('webui.admin.starter_kit_picks_panel.by_owner_people', {
+                owner: kit.owner?.acct ?? t('webui.admin.starter_kit_picks_panel.unknown_owner'),
+                people: t(
+                  'webui.admin.starter_kit_picks_panel.people_count',
+                  { count: formatCount(kit.people) },
+                  kit.people,
+                ),
+              })
+            }}
           </span>
         </span>
         <span v-if="blocked(kit)" class="shrink-0 text-caption font-semibold text-mute">{{ blocked(kit) }}</span>
         <AppIcon v-else name="add" :size="18" class="shrink-0" />
       </button>
-      <p v-if="search.isFetched.value && !results.length" class="px-2.5 py-2 text-small text-mute">No kits match.</p>
+      <p v-if="search.isFetched.value && !results.length" class="px-2.5 py-2 text-small text-mute">
+        {{ t('webui.admin.starter_kit_picks_panel.no_match') }}
+      </p>
     </div>
 
     <button
@@ -175,7 +208,7 @@ function add(kit: AdminStarterKit) {
       @click="adding = true"
     >
       <AppIcon name="add" :size="16" />
-      Add a kit
+      {{ t('webui.admin.starter_kit_picks_panel.add_kit') }}
     </button>
 
     <p v-if="error" class="pt-2 text-small text-like" role="alert">{{ error }}</p>

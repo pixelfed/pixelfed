@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -15,7 +16,8 @@ import { getErrorMessage } from '@/lib/http'
 import type { ContactMessage, MessageStatus } from '@/types/admin'
 import { compactNumber } from '@/utils/admin'
 import { textareaClass, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 const STATUSES: MessageStatus[] = ['open', 'closed', 'all']
 
@@ -48,17 +50,25 @@ const resolveError = ref('')
 const detailEl = ref<HTMLElement | null>(null)
 
 const tabs = computed(() => [
-  { key: 'open' as const, label: meta.value ? `Open ${compactNumber(meta.value.stats.open)}` : 'Open' },
-  { key: 'closed' as const, label: 'Closed' },
-  { key: 'all' as const, label: 'All' },
+  {
+    key: 'open' as const,
+    label: meta.value
+      ? t('webui.admin.messages.tab_open_count', { count: compactNumber(meta.value.stats.open) })
+      : t('webui.common.open'),
+  },
+  { key: 'closed' as const, label: t('webui.admin.messages.tab_closed') },
+  { key: 'all' as const, label: t('webui.common.all') },
 ])
 
 const subtitle = computed(() => {
   const stats = meta.value?.stats
   if (!stats) {
-    return 'From the contact form'
+    return t('webui.admin.messages.subtitle')
   }
-  return `${formatCount(stats.open)} open · ${formatCount(stats.waiting)} waiting for a reply · from the contact form`
+  return t('webui.admin.messages.subtitle_stats', {
+    open: formatCount(stats.open),
+    waiting: formatCount(stats.waiting),
+  })
 })
 
 const replyMax = computed(() => meta.value?.reply_max ?? 500)
@@ -73,7 +83,7 @@ watch(selectedId, () => {
 
 function senderName(message: ContactMessage): string {
   if (!message.account) {
-    return 'Deleted account'
+    return t('webui.admin.messages.deleted_account')
   }
   return message.account.display_name || `@${message.account.acct}`
 }
@@ -102,12 +112,12 @@ function paragraphs(text: string): string[] {
 
 function rowState(message: ContactMessage): string {
   if (message.responded_at) {
-    return 'Answered'
+    return t('webui.admin.messages.state_answered')
   }
   if (message.read_at) {
-    return 'Resolved'
+    return t('webui.admin.messages.state_resolved')
   }
-  return message.wants_reply ? 'Wants a reply' : ''
+  return message.wants_reply ? t('webui.admin.messages.state_wants_reply') : ''
 }
 
 function select(message: ContactMessage) {
@@ -131,7 +141,7 @@ function send() {
         draft.value = ''
       },
       onError: (error) => {
-        replyError.value = getErrorMessage(error, 'The reply could not be sent.')
+        replyError.value = getErrorMessage(error, t('webui.admin.messages.reply_failed'))
       },
     },
   )
@@ -147,7 +157,7 @@ function toggleResolved() {
     { id: message.id, resolved: !message.read_at },
     {
       onError: (error) => {
-        resolveError.value = getErrorMessage(error, 'That change could not be saved.')
+        resolveError.value = getErrorMessage(error, t('webui.admin.messages.resolve_failed'))
       },
     },
   )
@@ -158,16 +168,18 @@ function toggleResolved() {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Messages</h1>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.messages.title') }}
+        </h1>
         <p class="text-body-lg text-ink-soft">{{ subtitle }}</p>
       </div>
-      <SegmentedTabs v-model="status" :options="tabs" label="Message status" variant="pill" />
+      <SegmentedTabs v-model="status" :options="tabs" :label="t('webui.admin.messages.status_label')" variant="pill" />
     </div>
 
     <div v-if="list.isError.value && !messages.length" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Messages could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.messages.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else-if="list.isPending.value" class="flex flex-wrap items-start gap-5" aria-busy="true">
@@ -181,19 +193,17 @@ function toggleResolved() {
       v-else-if="!messages.length && !selected"
       class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center"
     >
-      <span class="font-display text-title">{{ status === 'open' ? 'Inbox zero' : 'Nothing here' }}</span>
+      <span class="font-display text-title">
+        {{ status === 'open' ? t('webui.admin.messages.empty_open_title') : t('webui.admin.messages.empty_title') }}
+      </span>
       <span class="text-body text-mute">
-        {{
-          status === 'open'
-            ? 'Messages people send through the contact form show up here.'
-            : 'No messages match this filter.'
-        }}
+        {{ status === 'open' ? t('webui.admin.messages.empty_open_body') : t('webui.admin.messages.empty_body') }}
       </span>
     </div>
 
     <div v-else class="flex flex-wrap items-start gap-5">
       <div class="flex w-full min-w-0 flex-col gap-2 md:max-w-[420px] md:flex-[1_1_340px]">
-        <ul aria-label="Messages" class="m-0 flex list-none flex-col gap-1 p-0">
+        <ul :aria-label="t('webui.admin.messages.title')" class="m-0 flex list-none flex-col gap-1 p-0">
           <li v-for="message in messages" :key="message.id">
             <button
               type="button"
@@ -232,7 +242,7 @@ function toggleResolved() {
           :disabled="list.isFetchingNextPage.value"
           @click="list.fetchNextPage()"
         >
-          {{ list.isFetchingNextPage.value ? 'Loading' : 'Show more' }}
+          {{ list.isFetchingNextPage.value ? t('webui.common.loading') : t('webui.common.show_more') }}
         </button>
       </div>
 
@@ -245,7 +255,14 @@ function toggleResolved() {
           <header class="flex flex-wrap items-start gap-x-5 gap-y-3">
             <div class="flex min-w-[min(100%,320px)] flex-1 flex-col gap-1.5">
               <span class="text-label text-mute">
-                {{ selected.wants_reply ? 'Wants a reply' : 'No reply needed' }} · {{ timeAgo(selected.created_at) }}
+                {{
+                  t(
+                    selected.wants_reply
+                      ? 'webui.admin.messages.meta_wants_reply'
+                      : 'webui.admin.messages.meta_no_reply',
+                    { time: timeAgo(selected.created_at) },
+                  )
+                }}
               </span>
               <h2
                 id="admin-message-subject"
@@ -260,7 +277,7 @@ function toggleResolved() {
               :disabled="resolve.isPending.value"
               @click="toggleResolved"
             >
-              {{ selected.read_at ? 'Reopen' : 'Mark resolved' }}
+              {{ selected.read_at ? t('webui.admin.messages.reopen') : t('webui.admin.messages.mark_resolved') }}
             </button>
           </header>
           <p v-if="resolveError" class="-mt-2 text-small text-like" role="alert">{{ resolveError }}</p>
@@ -268,7 +285,7 @@ function toggleResolved() {
           <div class="flex items-center gap-3">
             <Avatar
               :src="selected.account?.avatar ?? null"
-              :name="selected.account?.acct ?? 'Deleted account'"
+              :name="selected.account?.acct ?? t('webui.admin.messages.deleted_account')"
               :size="44"
             />
             <span class="flex min-w-0 flex-1 flex-col leading-[1.3]">
@@ -286,7 +303,7 @@ function toggleResolved() {
               rel="noopener"
               class="inline-flex shrink-0 items-center gap-1 text-body font-semibold text-accent"
             >
-              View profile
+              {{ t('webui.common.view_profile') }}
               <AppIcon name="open-outline" :size="14" />
             </a>
           </div>
@@ -302,22 +319,26 @@ function toggleResolved() {
           </div>
 
           <div v-if="selected.responded_at" class="flex flex-col gap-2 rounded-[20px] bg-surface px-6 py-[22px]">
-            <span class="text-small font-semibold text-mute">Your reply · {{ timeAgo(selected.responded_at) }}</span>
+            <span class="text-small font-semibold text-mute">
+              {{ t('webui.admin.messages.your_reply', { time: timeAgo(selected.responded_at) }) }}
+            </span>
             <p class="m-0 text-[16px] leading-[1.55] break-words whitespace-pre-line">{{ selected.response }}</p>
           </div>
 
           <p v-else-if="selected.gone" class="rounded-[18px] bg-surface px-[18px] py-3.5 text-body text-ink-soft">
-            This account was deleted, so there is no one to reply to. Mark it resolved to clear it.
+            {{ t('webui.admin.messages.account_gone') }}
           </p>
 
           <form v-else class="flex flex-col gap-2.5" @submit.prevent="send">
-            <label for="admin-message-reply" class="text-body font-semibold">Reply by email</label>
+            <label for="admin-message-reply" class="text-body font-semibold">
+              {{ t('webui.admin.messages.reply_label') }}
+            </label>
             <textarea
               id="admin-message-reply"
               v-model="draft"
               rows="4"
               :maxlength="replyMax + 100"
-              :placeholder="`Write to ${senderName(selected)}`"
+              :placeholder="t('webui.admin.messages.reply_placeholder', { name: senderName(selected) })"
               :class="textareaClass"
               class="resize-y bg-surface"
             />
@@ -327,23 +348,25 @@ function toggleResolved() {
                 class="inline-flex h-12 items-center rounded-full bg-ink px-[22px] font-semibold text-bg disabled:opacity-40"
                 :disabled="!draft.trim() || remaining < 0 || reply.isPending.value"
               >
-                {{ reply.isPending.value ? 'Sending' : 'Send reply' }}
+                {{ reply.isPending.value ? t('webui.common.sending') : t('webui.admin.messages.send_reply') }}
               </button>
               <span class="text-small tabular-nums" :class="remaining < 0 ? 'text-like' : 'text-mute'">
                 {{
                   remaining < 0
-                    ? `${formatCount(-remaining)} over`
-                    : pluralize(remaining, 'character left', 'characters left')
+                    ? t('webui.admin.messages.over', { count: formatCount(-remaining) })
+                    : t('webui.admin.messages.characters_left', { count: formatCount(remaining) }, remaining)
                 }}
               </span>
               <span class="flex-1" />
-              <span v-if="replyFrom" class="text-small text-mute">Replies come from {{ replyFrom }}</span>
+              <span v-if="replyFrom" class="text-small text-mute">
+                {{ t('webui.admin.messages.replies_from', { address: replyFrom }) }}
+              </span>
             </div>
             <p v-if="replyError" class="text-small text-like" role="alert">{{ replyError }}</p>
           </form>
         </article>
         <div v-else-if="single.isError.value" class="rounded-[32px] bg-tile p-8">
-          <p class="text-body-lg font-semibold">This message could not be loaded.</p>
+          <p class="text-body-lg font-semibold">{{ t('webui.admin.messages.single_failed') }}</p>
           <p class="mt-1 text-body text-mute">{{ getErrorMessage(single.error.value) }}</p>
         </div>
         <div v-else class="h-[520px] rounded-[32px] bg-tile" aria-busy="true" />

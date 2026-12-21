@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { fetchPrivacySettings, makeAccountPrivate, updatePrivacySettings } from '@/api/settings'
 import ChoiceChips from '@/components/Settings/ChoiceChips.vue'
@@ -17,30 +18,44 @@ import { useSettingsResource } from '@/composables/useSettings'
 import { getErrorMessage } from '@/lib/http'
 import type { InteractionPolicy, PrivacySettings, PrivateMode } from '@/types/settings'
 
-const POLICY_OPTIONS: { key: InteractionPolicy; label: string }[] = [
-  { key: 'everyone', label: 'Everyone' },
-  { key: 'followers', label: 'Followers' },
-  { key: 'nobody', label: 'Nobody' },
-]
+const { t } = useI18n()
 
-const MODE_OPTIONS: { value: PrivateMode; label: string; hint: string }[] = [
-  { value: 'keep-all', label: 'Keep all followers', hint: 'Everyone who follows you now keeps seeing your posts.' },
-  { value: 'mutual-only', label: 'Keep people you follow back', hint: 'Remove followers you do not follow.' },
+const POLICY_OPTIONS = computed<{ key: InteractionPolicy; label: string }[]>(() => [
+  { key: 'everyone', label: t('webui.settings.privacy.policy_everyone') },
+  { key: 'followers', label: t('webui.common.followers') },
+  { key: 'nobody', label: t('webui.settings.privacy.policy_nobody') },
+])
+
+const MODE_OPTIONS = computed<{ value: PrivateMode; label: string; hint: string }[]>(() => [
+  {
+    value: 'keep-all',
+    label: t('webui.settings.privacy.mode_keep_all'),
+    hint: t('webui.settings.privacy.mode_keep_all_hint'),
+  },
+  {
+    value: 'mutual-only',
+    label: t('webui.settings.privacy.mode_mutual_only'),
+    hint: t('webui.settings.privacy.mode_mutual_only_hint'),
+  },
   {
     value: 'only-followers',
-    label: 'Remove recent followers',
-    hint: 'Remove anyone who followed you in the time you pick.',
+    label: t('webui.settings.privacy.mode_only_followers'),
+    hint: t('webui.settings.privacy.mode_only_followers_hint'),
   },
-  { value: 'remove-all', label: 'Remove all followers', hint: 'Everyone will need to request to follow you again.' },
-]
+  {
+    value: 'remove-all',
+    label: t('webui.settings.privacy.mode_remove_all'),
+    hint: t('webui.settings.privacy.mode_remove_all_hint'),
+  },
+])
 
-const DURATION_OPTIONS = [
-  { value: '60', label: 'The last hour' },
-  { value: '1440', label: 'The last day' },
-  { value: '10080', label: 'The last week' },
-  { value: '43200', label: 'The last month' },
-  { value: '525600', label: 'The last year' },
-]
+const DURATION_OPTIONS = computed(() => [
+  { value: '60', label: t('webui.settings.privacy.duration_hour') },
+  { value: '1440', label: t('webui.settings.privacy.duration_day') },
+  { value: '10080', label: t('webui.settings.privacy.duration_week') },
+  { value: '43200', label: t('webui.settings.privacy.duration_month') },
+  { value: '525600', label: t('webui.settings.privacy.duration_year') },
+])
 
 const queryClient = useQueryClient()
 const privacy = useSettingsResource({
@@ -102,71 +117,71 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
 </script>
 
 <template>
-  <SettingsPage page="Privacy" title="Privacy" :status="privacy.status.value">
+  <SettingsPage page="Privacy" :title="t('webui.common.privacy')" :status="privacy.status.value">
     <SettingsSkeleton v-if="privacy.query.isPending.value" :rows="6" />
     <SettingsLoadError v-else-if="privacy.query.isError.value" @retry="privacy.query.refetch()" />
 
     <template v-else-if="settings">
-      <SettingsSection title="Account privacy">
+      <SettingsSection :title="t('webui.settings.privacy.account_privacy')">
         <SwitchRow
           :model-value="settings.is_private"
-          label="Private account"
-          hint="New followers need your approval, and only followers see your posts."
+          :label="t('webui.settings.privacy.private_account')"
+          :hint="t('webui.settings.privacy.private_account_hint')"
           @update:model-value="onPrivateToggle"
         />
       </SettingsSection>
 
-      <SettingsSection title="Discoverability">
+      <SettingsSection :title="t('webui.settings.privacy.discoverability')">
         <SwitchRow
           :model-value="settings.crawlable && !isPrivate"
-          label="Search engine indexing"
+          :label="t('webui.settings.privacy.search_indexing')"
           :hint="
             isPrivate
-              ? 'Not available while your account is private.'
-              : 'Let search engines like Google list your profile.'
+              ? t('webui.settings.privacy.unavailable_private')
+              : t('webui.settings.privacy.search_indexing_hint')
           "
           :disabled="isPrivate"
           @update:model-value="(value) => privacy.save({ crawlable: value })"
         />
         <SwitchRow
           :model-value="settings.indexable"
-          label="Show posts in search"
-          hint="Your public posts can appear in search results on Pixelfed and other servers."
+          :label="t('webui.settings.privacy.show_in_search')"
+          :hint="t('webui.settings.privacy.show_in_search_hint')"
           @update:model-value="(value) => privacy.save({ indexable: value })"
         />
         <SwitchRow
           :model-value="settings.is_suggestable && !isPrivate"
-          label="Suggest my account"
+          :label="t('webui.settings.privacy.suggest_account')"
           :hint="
             isPrivate
               ? 'Not available while your account is private.'
-              : 'Show your profile in the directory and in suggestions to others.'
+              : t('webui.settings.privacy.suggest_account_hint')
           "
           :disabled="isPrivate"
           @update:model-value="(value) => privacy.save({ is_suggestable: value })"
         />
       </SettingsSection>
 
-      <SettingsSection title="Messages">
+      <SettingsSection :title="t('webui.settings.privacy.messages')">
         <SwitchRow
           :model-value="settings.public_dm"
-          label="Messages from anyone"
-          hint="When off, only people you follow can message you directly."
+          :label="t('webui.settings.privacy.messages_from_anyone')"
+          :hint="t('webui.settings.privacy.messages_from_anyone_hint')"
           @update:model-value="(value) => privacy.save({ public_dm: value })"
         />
       </SettingsSection>
 
-      <SettingsSection title="Profile">
+      <SettingsSection :title="t('webui.common.profile')">
         <SwitchRow
           :model-value="settings.show_profile_follower_count"
-          label="Show followers"
-          hint="Your follower count and list on your profile."
+          :label="t('webui.settings.privacy.show_followers')"
+          :hint="t('webui.settings.privacy.show_followers_hint')"
           @update:model-value="(value) => privacy.save({ show_profile_follower_count: value })"
         />
         <SwitchRow
           :model-value="settings.show_profile_following_count"
-          label="Show following"
-          hint="The count and list of accounts you follow."
+          :label="t('webui.settings.privacy.show_following')"
+          :hint="t('webui.settings.privacy.show_following_hint')"
           @update:model-value="(value) => privacy.save({ show_profile_following_count: value })"
         />
         <div
@@ -176,31 +191,31 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
         >
           <SwitchRow
             :model-value="settings.show_counts_to_self"
-            label="Still show them to me"
-            hint="When hidden, you still see your own counts and lists."
+            :label="t('webui.settings.privacy.show_to_self')"
+            :hint="t('webui.settings.privacy.show_to_self_hint')"
             @update:model-value="(value) => privacy.save({ show_counts_to_self: value })"
           />
         </div>
       </SettingsSection>
 
-      <SettingsSection title="Sharing">
+      <SettingsSection :title="t('webui.settings.shared.sharing')">
         <SwitchRow
           :model-value="!settings.disable_embeds"
-          label="Allow embeds"
-          hint="Other websites can embed your posts and profile."
+          :label="t('webui.settings.privacy.allow_embeds')"
+          :hint="t('webui.settings.privacy.allow_embeds_hint')"
           @update:model-value="(value) => privacy.save({ disable_embeds: !value })"
         />
         <SwitchRow
           :model-value="settings.allow_story_shares"
-          label="Let people add my posts to their stories"
-          hint="Public posts only. You get a notification each time."
+          :label="t('webui.settings.privacy.story_shares')"
+          :hint="t('webui.settings.privacy.story_shares_hint')"
           @update:model-value="(value) => privacy.save({ allow_story_shares: value })"
         />
         <template v-if="!isPrivate">
           <SwitchRow
             :model-value="settings.show_atom"
-            label="Atom feed"
-            hint="Publish your public posts as a feed people can follow in a feed reader."
+            :label="t('webui.settings.privacy.atom_feed')"
+            :hint="t('webui.settings.privacy.atom_feed_hint')"
             @update:model-value="(value) => privacy.save({ show_atom: value })"
           />
           <a
@@ -215,13 +230,13 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
         </template>
       </SettingsSection>
 
-      <SettingsSection v-if="settings.signed_fetch_available" title="Other servers">
+      <SettingsSection v-if="settings.signed_fetch_available" :title="t('webui.settings.privacy.other_servers')">
         <SwitchRow
           :model-value="settings.signed_fetch_server || settings.require_signed_fetch"
-          label="Require signed requests"
+          :label="t('webui.settings.privacy.signed_requests')"
           :hint="
             settings.signed_fetch_server
-              ? 'This server requires it for everyone. Other servers have to identify themselves to load your profile and posts.'
+              ? t('webui.settings.privacy.signed_requests_hint_server')
               : 'Other servers have to identify themselves to load your profile and posts, and servers you block can\'t. A few older servers may not be able to show your posts.'
           "
           :disabled="settings.signed_fetch_server"
@@ -229,86 +244,93 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
         />
       </SettingsSection>
 
-      <section aria-label="Interactions" class="flex flex-col gap-5">
-        <h3 class="-mb-3 text-small font-semibold text-mute">Interactions</h3>
+      <section :aria-label="t('webui.settings.privacy.interactions')" class="flex flex-col gap-5">
+        <h3 class="-mb-3 text-small font-semibold text-mute">{{ t('webui.settings.privacy.interactions') }}</h3>
 
         <div class="flex flex-col gap-2.5">
           <div class="flex flex-col gap-0.5">
-            <span class="text-[15px]">Who can feature you</span>
+            <span class="text-[15px]">{{ t('webui.settings.privacy.who_can_feature') }}</span>
             <span class="text-caption text-pretty text-mute">
-              People on other servers can add you to featured collections, sometimes called starter packs.
+              {{ t('webui.settings.privacy.who_can_feature_hint') }}
             </span>
           </div>
           <ChoiceChips
             :model-value="settings.can_feature"
             :options="POLICY_OPTIONS"
-            label="Who can feature you"
+            :label="t('webui.settings.privacy.who_can_feature')"
             @update:model-value="(value) => setPolicy('can_feature', value)"
           />
         </div>
 
         <div class="flex flex-col gap-2.5">
           <div class="flex flex-col gap-0.5">
-            <span class="text-[15px]">Who can quote your posts</span>
+            <span class="text-[15px]">{{ t('webui.settings.privacy.who_can_quote') }}</span>
             <span class="text-caption text-pretty text-mute">
-              The default for public and unlisted posts. Followers-only posts can never be quoted.
+              {{ t('webui.settings.privacy.who_can_quote_hint') }}
             </span>
           </div>
           <ChoiceChips
             :model-value="settings.can_quote"
             :options="POLICY_OPTIONS"
-            label="Who can quote your posts"
+            :label="t('webui.settings.privacy.who_can_quote')"
             @update:model-value="(value) => setPolicy('can_quote', value)"
           />
         </div>
 
         <div class="flex flex-col gap-2.5">
           <div class="flex flex-col gap-0.5">
-            <span class="text-[15px]">Who can add your posts to collections</span>
+            <span class="text-[15px]">{{ t('webui.settings.privacy.who_can_collect') }}</span>
             <span class="text-caption text-pretty text-mute">
-              Also applies to posts already collected. Unlisted and followers-only posts are never collectable.
+              {{ t('webui.settings.privacy.who_can_collect_hint') }}
             </span>
           </div>
           <ChoiceChips
             :model-value="settings.can_collect"
             :options="POLICY_OPTIONS"
-            label="Who can add your posts to collections"
+            :label="t('webui.settings.privacy.who_can_collect')"
             @update:model-value="(value) => setPolicy('can_collect', value)"
           />
         </div>
       </section>
 
-      <SettingsSection title="Manage">
-        <SettingsLinkRow label="Featured collections" :to="{ name: 'settingsFeatured' }" />
-        <SettingsLinkRow label="Quotes of your posts" :to="{ name: 'settingsQuotes' }" />
+      <SettingsSection :title="t('webui.settings.privacy.manage')">
+        <SettingsLinkRow :label="t('webui.settings.shared.featured_collections')" :to="{ name: 'settingsFeatured' }" />
+        <SettingsLinkRow :label="t('webui.settings.shared.quotes_of_your_posts')" :to="{ name: 'settingsQuotes' }" />
       </SettingsSection>
     </template>
   </SettingsPage>
 
   <ConfirmModal
     v-if="privateOpen"
-    title="Make account private"
-    body="Only approved followers will see your posts. What should happen to people who already follow you?"
-    confirm-label="Make private"
-    pending-label="Saving"
+    :title="t('webui.settings.privacy.make_private_title')"
+    :body="t('webui.settings.privacy.make_private_body')"
+    :confirm-label="t('webui.settings.privacy.make_private')"
+    :pending-label="t('webui.common.saving')"
     require-password
     :pending="goPrivate.isPending.value"
     :error="goPrivate.isError.value ? getErrorMessage(goPrivate.error.value) : ''"
     @confirm="confirmPrivate"
     @close="privateOpen = false"
   >
-    <RadioList v-model="mode" name="private-mode" :options="MODE_OPTIONS" legend="Existing followers" />
+    <RadioList
+      v-model="mode"
+      name="private-mode"
+      :options="MODE_OPTIONS"
+      :legend="t('webui.settings.privacy.existing_followers')"
+    />
     <div v-if="mode === 'only-followers'" class="flex flex-col gap-1.5">
-      <label for="private-duration" class="text-small font-semibold text-mute">Remove followers from</label>
+      <label for="private-duration" class="text-small font-semibold text-mute">
+        {{ t('webui.settings.privacy.remove_followers_from') }}
+      </label>
       <SelectInput id="private-duration" v-model="duration" :options="DURATION_OPTIONS" />
     </div>
   </ConfirmModal>
 
   <ConfirmModal
     v-if="publicOpen"
-    title="Make account public"
-    body="Anyone will be able to see your posts and follow you without approval."
-    confirm-label="Make public"
+    :title="t('webui.settings.privacy.make_public_title')"
+    :body="t('webui.settings.privacy.make_public_body')"
+    :confirm-label="t('webui.settings.privacy.make_public')"
     @confirm="confirmPublic"
     @close="publicOpen = false"
   />

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
 import { computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 import { fetchGroup, lookupGroup } from '@/api/groups'
 import { keys } from '@/api/keys'
@@ -15,6 +16,8 @@ const props = defineProps<{
   groupId: string | null
   linkClass: string
 }>()
+
+const { t } = useI18n()
 
 const {
   anchor,
@@ -85,7 +88,7 @@ watch(
     <div
       ref="card"
       role="dialog"
-      :aria-label="group ? group.name : 'Loading group'"
+      :aria-label="group ? group.name : t('webui.groups.group_mention.loading_group')"
       class="fixed z-[70]"
       :style="cardStyle"
       @pointerenter="keepOpen"

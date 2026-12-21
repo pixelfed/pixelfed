@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterView, useRoute } from 'vue-router'
 import AdminNavSheet from '@/components/admin/AdminNavSheet.vue'
 import AdminSearch from '@/components/admin/AdminSearch.vue'
@@ -12,6 +13,7 @@ import { useAdminTabSync } from '@/composables/useAdminTabSync'
 import { openModalCount } from '@/composables/useModalStack'
 import { appConfig } from '@/lib/config'
 
+const { t } = useI18n()
 const route = useRoute()
 const sidebar = useAdminSidebar()
 const { session } = useAdminSession()
@@ -59,7 +61,10 @@ watch(
 watch(
   () => [route.meta.title, session.value] as const,
   ([title]) => {
-    document.title = `${typeof title === 'string' ? title : 'Admin'} · ${appConfig.domain} admin`
+    document.title = t('webui.layouts.admin_title', {
+      title: typeof title === 'string' ? title : t('webui.common.admin'),
+      domain: appConfig.domain,
+    })
   },
   { immediate: true },
 )

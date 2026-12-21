@@ -12,11 +12,11 @@ const { t } = useI18n()
   >
     <span>{{ domain }}</span>
     <nav :aria-label="t('webui.landing.footer_links')" class="flex flex-wrap gap-x-6 gap-y-2">
-      <RouterLink :to="{ name: 'about' }">{{ t('web.navmenu.about') }}</RouterLink>
-      <a href="/site/help">{{ t('web.navmenu.help') }}</a>
-      <RouterLink :to="{ name: 'terms' }">{{ t('web.navmenu.terms') }}</RouterLink>
-      <RouterLink :to="{ name: 'privacy' }">{{ t('web.navmenu.privacy') }}</RouterLink>
-      <a href="/site/language">{{ t('web.navmenu.language') }}</a>
+      <RouterLink :to="{ name: 'about' }">{{ t('webui.common.about') }}</RouterLink>
+      <a href="/site/help">{{ t('webui.landing.help') }}</a>
+      <RouterLink :to="{ name: 'terms' }">{{ t('webui.common.terms') }}</RouterLink>
+      <RouterLink :to="{ name: 'privacy' }">{{ t('webui.common.privacy') }}</RouterLink>
+      <a href="/site/language">{{ t('webui.common.language') }}</a>
     </nav>
   </footer>
 </template>

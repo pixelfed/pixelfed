@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -26,59 +27,112 @@ import type {
 import { compactNumber } from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
 import type { IconName } from '@/utils/ionicons'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
-const TYPES: { key: AccountContentTab; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'posts', label: 'Posts' },
-  { key: 'comments', label: 'Comments' },
-  { key: 'shares', label: 'Shares' },
-  { key: 'groups', label: 'Groups' },
-  { key: 'messages', label: 'Messages' },
-  { key: 'stories', label: 'Stories' },
-  { key: 'collections', label: 'Collections' },
-  { key: 'kits', label: 'Starter kits' },
-]
+const TYPES = computed<{ key: AccountContentTab; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'posts', label: t('webui.common.posts') },
+  { key: 'comments', label: t('webui.common.comments') },
+  { key: 'shares', label: t('webui.admin.account_content.type_shares') },
+  { key: 'groups', label: t('webui.admin.account_content.type_groups') },
+  { key: 'messages', label: t('webui.admin.account_content.type_messages') },
+  { key: 'stories', label: t('webui.admin.account_content.type_stories') },
+  { key: 'collections', label: t('webui.common.collections') },
+  { key: 'kits', label: t('webui.admin.account_content.type_kits') },
+])
 
-const FILTERS: { key: AccountContentFilter; label: string }[] = [
-  { key: 'media', label: 'Has media' },
-  { key: 'reported', label: 'Reported' },
-  { key: 'sensitive', label: 'Sensitive' },
-]
-
-const SINCE: { key: AccountContentSince | ''; label: string }[] = [
-  { key: '', label: 'Any time' },
-  { key: 'day', label: 'Last 24 hours' },
-  { key: 'week', label: 'Last 7 days' },
-  { key: 'month', label: 'Last 30 days' },
-]
-
-const KINDS: Record<AccountContentKind, { label: string; plural: string; icon: IconName }> = {
-  post: { label: 'Post', plural: 'posts', icon: 'image-outline' },
-  comment: { label: 'Comment', plural: 'comments', icon: 'chatbubble-outline' },
-  share: { label: 'Share', plural: 'shares', icon: 'sync' },
-  group_post: { label: 'Group post', plural: 'group posts', icon: 'people-circle-outline' },
-  group_comment: { label: 'Group comment', plural: 'group comments', icon: 'chatbubbles-outline' },
-  story: { label: 'Story', plural: 'stories', icon: 'aperture-outline' },
-  collection: { label: 'Collection', plural: 'collections', icon: 'layers-outline' },
-  kit: { label: 'Starter kit', plural: 'starter kits', icon: 'albums-outline' },
+const EMPTY_KEYS: Record<AccountContentType, string> = {
+  all: 'webui.admin.account_content.empty_all',
+  posts: 'webui.admin.account_content.empty_posts',
+  comments: 'webui.admin.account_content.empty_comments',
+  shares: 'webui.admin.account_content.empty_shares',
+  groups: 'webui.admin.account_content.empty_groups',
+  stories: 'webui.admin.account_content.empty_stories',
+  collections: 'webui.admin.account_content.empty_collections',
+  kits: 'webui.admin.account_content.empty_kits',
 }
+const FILTERS = computed<{ key: AccountContentFilter; label: string }[]>(() => [
+  { key: 'media', label: t('webui.admin.account_content.filter_media') },
+  { key: 'reported', label: t('webui.admin.account_content.filter_reported') },
+  { key: 'sensitive', label: t('webui.common.sensitive') },
+])
 
-const VISIBILITY: Record<string, string> = {
-  public: 'Public',
-  unlisted: 'Unlisted',
-  followers: 'Followers',
-  archived: 'Archived',
-  draft: 'Draft',
-  group: 'Group',
-  hidden: 'Hidden',
-}
+const SINCE = computed<{ key: AccountContentSince | ''; label: string }[]>(() => [
+  { key: '', label: t('webui.admin.account_content.since_any') },
+  { key: 'day', label: t('webui.admin.account_content.since_day') },
+  { key: 'week', label: t('webui.admin.account_content.since_week') },
+  { key: 'month', label: t('webui.admin.account_content.since_month') },
+])
 
-const ACTION_LABELS: Record<AccountContentAction, string> = {
-  remove: 'Remove',
-  cw: 'Add CW',
-  uncw: 'Remove CW',
-}
+const KINDS = computed<Record<AccountContentKind, { label: string; lower: string; plural: string; icon: IconName }>>(
+  () => ({
+    post: {
+      label: t('webui.admin.account_content.kind_post'),
+      lower: t('webui.admin.account_content.kind_post_lower'),
+      plural: t('webui.common.posts'),
+      icon: 'image-outline',
+    },
+    comment: {
+      label: t('webui.common.comment'),
+      lower: t('webui.admin.account_content.kind_comment_lower'),
+      plural: t('webui.common.comments'),
+      icon: 'chatbubble-outline',
+    },
+    share: {
+      label: t('webui.common.share'),
+      lower: t('webui.admin.account_content.kind_share_lower'),
+      plural: t('webui.admin.account_content.type_shares'),
+      icon: 'sync',
+    },
+    group_post: {
+      label: t('webui.admin.account_content.kind_group_post'),
+      lower: t('webui.admin.account_content.kind_group_post_lower'),
+      plural: t('webui.admin.account_content.kind_group_post_plural'),
+      icon: 'people-circle-outline',
+    },
+    group_comment: {
+      label: t('webui.admin.account_content.kind_group_comment'),
+      lower: t('webui.admin.account_content.kind_group_comment_lower'),
+      plural: t('webui.admin.account_content.kind_group_comment_plural'),
+      icon: 'chatbubbles-outline',
+    },
+    story: {
+      label: t('webui.admin.account_content.kind_story'),
+      lower: t('webui.admin.account_content.kind_story_lower'),
+      plural: t('webui.admin.account_content.type_stories'),
+      icon: 'aperture-outline',
+    },
+    collection: {
+      label: t('webui.common.collection'),
+      lower: t('webui.admin.account_content.kind_collection_lower'),
+      plural: t('webui.common.collections'),
+      icon: 'layers-outline',
+    },
+    kit: {
+      label: t('webui.admin.account_content.kind_kit'),
+      lower: t('webui.admin.account_content.kind_kit_lower'),
+      plural: t('webui.admin.account_content.type_kits'),
+      icon: 'albums-outline',
+    },
+  }),
+)
+
+const VISIBILITY = computed<Record<string, string>>(() => ({
+  public: t('webui.common.public'),
+  unlisted: t('webui.admin.account_content.visibility_unlisted'),
+  followers: t('webui.common.followers'),
+  archived: t('webui.admin.account_content.visibility_archived'),
+  draft: t('webui.admin.account_content.visibility_draft'),
+  group: t('webui.admin.account_content.visibility_group'),
+  hidden: t('webui.admin.account_content.visibility_hidden'),
+}))
+
+const ACTION_LABELS = computed<Record<AccountContentAction, string>>(() => ({
+  remove: t('webui.common.remove'),
+  cw: t('webui.admin.account_content.action_add_cw'),
+  uncw: t('webui.admin.account_content.action_remove_cw'),
+}))
 
 const route = useRoute()
 const router = useRouter()
@@ -87,16 +141,16 @@ const scope = computed<AccountScope>(() => (route.name === 'adminRemoteAccountCo
 const id = computed(() => String(route.params.id ?? ''))
 const type = computed<AccountContentTab>(() => {
   const value = route.query.type
-  return typeof value === 'string' && TYPES.some((t) => t.key === value) ? (value as AccountContentTab) : 'all'
+  return typeof value === 'string' && TYPES.value.some((t) => t.key === value) ? (value as AccountContentTab) : 'all'
 })
 const contentType = computed<AccountContentType>(() => (type.value === 'messages' ? 'all' : type.value))
 const filters = computed<AccountContentFilter[]>(() => {
   const value = typeof route.query.filters === 'string' ? route.query.filters.split(',') : []
-  return FILTERS.map((f) => f.key).filter((key) => value.includes(key))
+  return FILTERS.value.map((f) => f.key).filter((key) => value.includes(key))
 })
 const since = computed<AccountContentSince | ''>(() => {
   const value = route.query.since
-  return typeof value === 'string' && SINCE.some((s) => s.key === value) ? (value as AccountContentSince) : ''
+  return typeof value === 'string' && SINCE.value.some((s) => s.key === value) ? (value as AccountContentSince) : ''
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 
@@ -133,7 +187,9 @@ const bulkActions = computed<AccountContentAction[]>(() =>
   ),
 )
 const filtered = computed(() => filters.value.length > 0 || !!since.value || !!q.value)
-const sinceLabel = computed(() => SINCE.find((s) => s.key === since.value)?.label ?? 'Any time')
+const sinceLabel = computed(
+  () => SINCE.value.find((s) => s.key === since.value)?.label ?? t('webui.admin.account_content.since_any'),
+)
 
 const accountLink = computed(() => {
   const a = account.value
@@ -153,7 +209,7 @@ const removeBreakdown = computed(() => {
     byKind.set(item.kind, (byKind.get(item.kind) ?? 0) + 1)
   }
   return [...byKind.entries()].map(([kind, count]) => ({
-    label: count === 1 ? KINDS[kind].label : KINDS[kind].plural.replace(/^./, (c) => c.toUpperCase()),
+    label: count === 1 ? KINDS.value[kind].label : KINDS.value[kind].plural,
     count,
   }))
 })
@@ -218,18 +274,20 @@ function perform(action: AccountContentAction, targets: AccountContentItem[]) {
       onSuccess: (result) => {
         removing.value = null
         selected.value = selected.value.filter((key) => !targets.some((item) => item.key === key))
-        const count = pluralize(result.done, 'item', 'items')
-        const done =
+        const doneKey =
           action === 'remove'
-            ? `Removed ${count}.`
+            ? 'webui.admin.account_content.done_removed'
             : action === 'cw'
-              ? `Added a CW to ${count}.`
-              : `Removed the CW from ${count}.`
-        const skipped = result.skipped ? ` ${pluralize(result.skipped, 'item was', 'items were')} skipped.` : ''
+              ? 'webui.admin.account_content.done_cw_added'
+              : 'webui.admin.account_content.done_cw_removed'
+        const done = t(doneKey, { count: formatCount(result.done) }, result.done)
+        const skipped = result.skipped
+          ? ` ${t('webui.admin.account_content.skipped', { count: formatCount(result.skipped) }, result.skipped)}`
+          : ''
         showNotice(done + skipped)
       },
       onError: (error) => {
-        const message = getErrorMessage(error, 'That did not work. Try again.')
+        const message = getErrorMessage(error, t('webui.admin.account_content.action_failed'))
         if (removing.value) {
           confirmError.value = message
         } else {
@@ -250,34 +308,42 @@ function itemIcon(item: AccountContentItem): IconName {
   if (item.kind === 'post' && !item.media_count) {
     return 'text-outline'
   }
-  return item.video ? 'videocam-outline' : KINDS[item.kind].icon
+  return item.video ? 'videocam-outline' : KINDS.value[item.kind].icon
 }
 
-function expires(item: AccountContentItem): string | null {
+function expires(item: AccountContentItem, lower = false): string | null {
   if (!item.expires_at) {
     return null
   }
   const ms = new Date(item.expires_at).getTime() - Date.now()
   if (ms <= 0) {
-    return 'Expired'
+    return t(lower ? 'webui.admin.account_content.story_expired' : 'webui.admin.account_content.expired')
   }
   const hours = Math.ceil(ms / 3_600_000)
-  return hours <= 1 ? 'Expires within the hour' : `Expires in ${hours}h`
+  if (hours <= 1) {
+    return t(lower ? 'webui.admin.account_content.story_expires_soon' : 'webui.admin.account_content.expires_soon')
+  }
+  return t(lower ? 'webui.admin.account_content.story_expires_in' : 'webui.admin.account_content.expires_in', {
+    time: `${hours}h`,
+  })
 }
 
 function states(item: AccountContentItem): { label: string; tone: 'like' | 'default' }[] {
   const out: { label: string; tone: 'like' | 'default' }[] = []
   if (item.reports) {
-    out.push({ label: pluralize(item.reports, 'report', 'reports'), tone: 'like' })
+    out.push({
+      label: t('webui.admin.account_content.report_count', { count: formatCount(item.reports) }, item.reports),
+      tone: 'like',
+    })
   }
   if (item.held) {
-    out.push({ label: 'Held', tone: 'default' })
+    out.push({ label: t('webui.admin.account_content.state_held'), tone: 'default' })
   }
   if (item.removing) {
-    out.push({ label: 'Removing', tone: 'default' })
+    out.push({ label: t('webui.common.removing'), tone: 'default' })
   }
   if (item.sensitive) {
-    out.push({ label: 'CW', tone: 'default' })
+    out.push({ label: t('webui.admin.account_content.state_cw'), tone: 'default' })
   }
   const expiry = expires(item)
   if (expiry) {
@@ -338,14 +404,18 @@ onBeforeUnmount(() => {
       <div v-else class="size-16 rounded-full bg-tile" />
       <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-1.5">
         <h1 class="font-display text-[34px] leading-none font-extrabold tracking-[-0.05em] sm:text-[40px]">
-          Everything they posted
+          {{ t('webui.admin.account_content.title') }}
         </h1>
         <p v-if="account" class="text-body-lg text-ink-soft">
           <EmojiText v-if="account.display_name" :text="account.display_name" :emojis="account.emojis" />
           <template v-if="account.display_name">·</template>
           @{{ account.acct }}
           <template v-if="account.created_at">
-            · {{ account.local ? 'joined' : 'first seen' }} {{ timeAgo(account.created_at) }}
+            {{
+              account.local
+                ? t('webui.admin.account_content.joined_ago', { time: timeAgo(account.created_at) })
+                : t('webui.admin.account_content.first_seen_ago', { time: timeAgo(account.created_at) })
+            }}
           </template>
         </p>
         <p v-else class="h-6 w-64 rounded-full bg-tile" />
@@ -358,26 +428,38 @@ onBeforeUnmount(() => {
             class="inline-flex h-7 items-center gap-2 rounded-full bg-tile px-3 text-small font-semibold"
           >
             <span class="size-2 rounded-full bg-ink" aria-hidden="true" />
-            Suspended
+            {{ t('webui.admin.account_content.suspended') }}
           </span>
           <span
             v-if="account.open_reports"
             class="inline-flex h-7 items-center rounded-full bg-tile px-3 text-small font-semibold text-like"
           >
-            {{ pluralize(account.open_reports, 'open report', 'open reports') }}
+            {{
+              t(
+                'webui.admin.account_content.open_reports',
+                { count: formatCount(account.open_reports) },
+                account.open_reports,
+              )
+            }}
           </span>
           <span
             v-if="account.protected"
             class="inline-flex h-7 items-center rounded-full bg-tile px-3 text-small font-semibold text-ink-soft"
           >
-            Admin account, can't be moderated here
+            {{ t('webui.admin.account_content.admin_protected') }}
           </span>
         </div>
       </div>
-      <RouterLink v-if="accountLink" :to="accountLink" :class="secondaryButton">Open account</RouterLink>
+      <RouterLink v-if="accountLink" :to="accountLink" :class="secondaryButton">
+        {{ t('webui.admin.account_content.open_account') }}
+      </RouterLink>
     </div>
 
-    <div role="tablist" aria-label="Type of content" class="-mb-2 flex gap-6 overflow-x-auto border-b border-line">
+    <div
+      role="tablist"
+      :aria-label="t('webui.admin.account_content.type_label')"
+      class="-mb-2 flex gap-6 overflow-x-auto border-b border-line"
+    >
       <button
         v-for="t in TYPES"
         :key="t.key"
@@ -407,17 +489,21 @@ onBeforeUnmount(() => {
           class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[360px]"
         >
           <AppIcon name="search-outline" :size="18" />
-          <span class="sr-only">Search what they wrote</span>
+          <span class="sr-only">{{ t('webui.admin.account_content.search_label') }}</span>
           <input
             v-model="search"
             type="text"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Search what they wrote"
+            :placeholder="t('webui.admin.account_content.search_label')"
             class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
           />
         </label>
-        <div role="group" aria-label="Filter content" class="flex flex-1 flex-wrap gap-1.5">
+        <div
+          role="group"
+          :aria-label="t('webui.admin.account_content.filter_label')"
+          class="flex flex-1 flex-wrap gap-1.5"
+        >
           <button
             v-for="f in FILTERS"
             :key="f.key"
@@ -430,7 +516,11 @@ onBeforeUnmount(() => {
             {{ f.label }}
           </button>
         </div>
-        <DropdownMenu label="Posted" title="Posted" :width="220">
+        <DropdownMenu
+          :label="t('webui.admin.account_content.posted')"
+          :title="t('webui.admin.account_content.posted')"
+          :width="220"
+        >
           <template #trigger="{ toggle: open, expanded }">
             <button
               type="button"
@@ -438,7 +528,7 @@ onBeforeUnmount(() => {
               :class="since ? 'border-ink' : ''"
               aria-haspopup="menu"
               :aria-expanded="expanded"
-              :aria-label="`Posted: ${sinceLabel}`"
+              :aria-label="t('webui.admin.account_content.posted_since', { since: sinceLabel })"
               @click="open"
             >
               <AppIcon name="calendar-outline" :size="16" />
@@ -468,10 +558,12 @@ onBeforeUnmount(() => {
       <div
         v-if="selectedItems.length"
         role="region"
-        aria-label="Bulk actions"
+        :aria-label="t('webui.admin.account_content.bulk_actions')"
         class="flex flex-wrap items-center gap-2 rounded-[28px] bg-ink py-2 pr-2 pl-[22px] text-bg sm:rounded-full"
       >
-        <span class="flex-1 font-semibold">{{ formatCount(selectedItems.length) }} selected</span>
+        <span class="flex-1 font-semibold">
+          {{ t('webui.admin.account_content.selected_count', { count: formatCount(selectedItems.length) }) }}
+        </span>
         <button
           v-for="action in bulkActions"
           :key="action"
@@ -482,16 +574,18 @@ onBeforeUnmount(() => {
         >
           {{ ACTION_LABELS[action] }}
         </button>
-        <span v-if="!bulkActions.length" class="px-2 text-small opacity-75">No action fits everything selected</span>
+        <span v-if="!bulkActions.length" class="px-2 text-small opacity-75">
+          {{ t('webui.admin.account_content.no_common_action') }}
+        </span>
         <button type="button" class="h-10 px-4 text-body font-semibold text-accent" @click="selected = []">
-          Clear
+          {{ t('webui.common.clear') }}
         </button>
       </div>
 
       <div v-if="list.isError.value && !items.length" class="rounded-[32px] bg-tile p-8">
-        <p class="text-body-lg font-semibold">This account's content could not be loaded.</p>
+        <p class="text-body-lg font-semibold">{{ t('webui.admin.account_content.load_failed') }}</p>
         <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-        <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+        <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
       </div>
 
       <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
@@ -504,7 +598,7 @@ onBeforeUnmount(() => {
                   type="button"
                   role="checkbox"
                   :aria-checked="allChecked ? 'true' : someChecked ? 'mixed' : 'false'"
-                  aria-label="Select everything shown"
+                  :aria-label="t('webui.admin.account_content.select_all')"
                   class="flex size-[22px] items-center justify-center rounded-[7px]"
                   :class="allChecked || someChecked ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
                   @click="toggleAll"
@@ -513,15 +607,17 @@ onBeforeUnmount(() => {
                   <span v-else-if="someChecked" class="block h-0.5 w-2.5 rounded bg-bg" />
                 </button>
               </th>
-              <th class="border-b border-line px-2 py-3">Item</th>
-              <th class="border-b border-line px-2 py-3">Type</th>
-              <th class="border-b border-line px-2 py-3">Where</th>
-              <th class="border-b border-line px-2 py-3">Visibility</th>
-              <th class="border-b border-line px-2 py-3 text-right">Likes</th>
-              <th class="border-b border-line px-2 py-3 text-right">Comments</th>
-              <th class="border-b border-line px-2 py-3">Posted</th>
-              <th class="border-b border-line px-2 py-3">State</th>
-              <th class="border-b border-line px-2 py-3"><span class="sr-only">Actions</span></th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.account_content.column_item') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.account_content.column_type') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.account_content.column_where') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.account_content.column_visibility') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.common.likes') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.common.comments') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.account_content.posted') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.account_content.column_state') }}</th>
+              <th class="border-b border-line px-2 py-3">
+                <span class="sr-only">{{ t('webui.admin.account_content.column_actions') }}</span>
+              </th>
             </tr>
           </thead>
           <tbody v-if="!list.isPending.value">
@@ -532,7 +628,12 @@ onBeforeUnmount(() => {
                   type="button"
                   role="checkbox"
                   :aria-checked="selected.includes(item.key)"
-                  :aria-label="`Select ${KINDS[item.kind].label.toLowerCase()} ${item.text ?? ''}`"
+                  :aria-label="
+                    t('webui.admin.account_content.select_item', {
+                      kind: KINDS[item.kind].lower,
+                      text: item.text ?? '',
+                    })
+                  "
                   class="flex size-[22px] items-center justify-center rounded-[7px]"
                   :class="selected.includes(item.key) ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
                   @click="toggle(item)"
@@ -569,10 +670,10 @@ onBeforeUnmount(() => {
                   </span>
                   <span class="flex min-w-0 flex-col leading-[1.3]">
                     <span v-if="item.spoiler_text" class="truncate text-small font-semibold">
-                      CW: {{ item.spoiler_text }}
+                      {{ t('webui.admin.account_content.cw_prefix', { text: item.spoiler_text }) }}
                     </span>
                     <span class="truncate" :class="item.text ? '' : 'text-mute'">
-                      {{ item.text ?? 'No text' }}
+                      {{ item.text ?? t('webui.admin.account_content.no_text') }}
                     </span>
                     <span v-if="item.context" class="truncate text-small text-mute">{{ item.context }}</span>
                   </span>
@@ -610,11 +711,15 @@ onBeforeUnmount(() => {
                 </span>
               </td>
               <td class="border-b border-line px-2 py-1 text-right">
-                <DropdownMenu label="Item actions" :width="240" :title="KINDS[item.kind].label">
+                <DropdownMenu
+                  :label="t('webui.admin.account_content.item_actions')"
+                  :width="240"
+                  :title="KINDS[item.kind].label"
+                >
                   <template #trigger="{ toggle: open, expanded }">
                     <IconButton
                       icon="ellipsis-horizontal"
-                      :label="`More actions for this ${KINDS[item.kind].label.toLowerCase()}`"
+                      :label="t('webui.admin.account_content.more_actions', { kind: KINDS[item.kind].lower })"
                       :size="20"
                       aria-haspopup="menu"
                       :aria-expanded="expanded"
@@ -622,15 +727,21 @@ onBeforeUnmount(() => {
                     />
                   </template>
                   <DropdownItem v-if="item.kind === 'story' && item.media.length" @select="previewing = item">
-                    View story
+                    {{ t('webui.admin.account_content.view_story') }}
                   </DropdownItem>
                   <DropdownItem
                     v-if="item.admin_post_id"
                     :to="{ name: 'adminPosts', query: { id: item.admin_post_id } }"
                   >
-                    {{ item.kind === 'share' ? 'Open the shared post' : 'Open in posts' }}
+                    {{
+                      item.kind === 'share'
+                        ? t('webui.admin.account_content.open_shared')
+                        : t('webui.admin.account_content.open_in_posts')
+                    }}
                   </DropdownItem>
-                  <DropdownItem v-if="item.url" :href="item.url" external>View on the site</DropdownItem>
+                  <DropdownItem v-if="item.url" :href="item.url" external>
+                    {{ t('webui.admin.account_content.view_on_site') }}
+                  </DropdownItem>
                   <DropdownItem
                     v-for="action in item.actions"
                     :key="action"
@@ -649,18 +760,12 @@ onBeforeUnmount(() => {
           <div v-for="n in 8" :key="n" class="h-[64px] rounded-[16px] bg-tile" />
         </div>
         <div v-else-if="!items.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-          <span class="font-display text-title">Nothing here</span>
+          <span class="font-display text-title">{{ t('webui.admin.account_content.empty_title') }}</span>
           <span class="text-body text-mute">
-            {{
-              filtered
-                ? 'Nothing matches these filters.'
-                : type === 'all'
-                  ? 'This account has not posted anything here.'
-                  : `This account has no ${TYPES.find((t) => t.key === type)?.label.toLowerCase()} here.`
-            }}
+            {{ filtered ? t('webui.admin.account_content.empty_filtered') : t(EMPTY_KEYS[contentType]) }}
           </span>
           <button v-if="filtered" type="button" :class="textButton" class="self-center" @click="clearFilters">
-            Clear filters
+            {{ t('webui.admin.account_content.clear_filters') }}
           </button>
         </div>
       </div>
@@ -672,7 +777,7 @@ onBeforeUnmount(() => {
           :disabled="list.isFetchingNextPage.value"
           @click="list.fetchNextPage()"
         >
-          {{ list.isFetchingNextPage.value ? 'Loading' : 'Load more' }}
+          {{ list.isFetchingNextPage.value ? t('webui.common.loading') : t('webui.common.load_more') }}
         </button>
       </div>
     </template>
@@ -681,12 +786,12 @@ onBeforeUnmount(() => {
       v-if="removing"
       :title="
         removing.length === 1
-          ? `Remove this ${KINDS[removing[0].kind].label.toLowerCase()}?`
-          : `Remove ${formatCount(removing.length)} items?`
+          ? t('webui.admin.account_content.remove_one_title', { kind: KINDS[removing[0].kind].lower })
+          : t('webui.admin.account_content.remove_many_title', { count: formatCount(removing.length) })
       "
-      body="They are removed for everyone here, and servers that have copies are told to delete them. This cannot be undone."
-      confirm-label="Remove"
-      pending-label="Removing"
+      :body="t('webui.admin.account_content.remove_body')"
+      :confirm-label="t('webui.common.remove')"
+      :pending-label="t('webui.common.removing')"
       tone="danger"
       :pending="bulk.isPending.value"
       :error="confirmError"
@@ -705,16 +810,26 @@ onBeforeUnmount(() => {
       </dl>
     </ConfirmModal>
 
-    <ModalShell v-if="previewing" label="Story" panel="w-full max-w-[420px]" @close="previewing = null">
+    <ModalShell
+      v-if="previewing"
+      :label="t('webui.admin.account_content.kind_story')"
+      panel="w-full max-w-[420px]"
+      @close="previewing = null"
+    >
       <div class="flex max-h-full w-full flex-col gap-4 overflow-y-auto rounded-tile bg-surface p-6">
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-title">{{ previewing.text }}</h2>
-          <IconButton icon="close" label="Close" @click="previewing = null" />
+          <IconButton icon="close" :label="t('webui.common.close')" @click="previewing = null" />
         </div>
         <AdminMediaPreview :media="previewing.media" aspect="aspect-[9/16]" />
         <p class="text-body text-mute">
-          {{ previewing.context }} · posted {{ timeAgo(previewing.created_at) }}
-          <template v-if="expires(previewing)">· {{ expires(previewing)?.toLowerCase() }}</template>
+          {{
+            t('webui.admin.account_content.story_posted', {
+              context: previewing.context,
+              time: timeAgo(previewing.created_at),
+            })
+          }}
+          <template v-if="expires(previewing, true)">· {{ expires(previewing, true) }}</template>
         </p>
       </div>
     </ModalShell>

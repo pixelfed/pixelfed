@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import FormField from '@/components/FormField.vue'
@@ -20,16 +21,6 @@ import { sameSensitiveLabels } from '@/utils/sensitiveProfile'
 
 type Rule = 'blocked' | 'sensitive' | 'unlisted'
 
-const RULES: { key: Rule; label: string; hint: string }[] = [
-  {
-    key: 'blocked',
-    label: 'Block',
-    hint: 'Removes them and their posts from this server and never fetches them again.',
-  },
-  { key: 'sensitive', label: 'Mark posts sensitive', hint: 'Their new posts are shown behind a warning.' },
-  { key: 'unlisted', label: 'Hide from public feeds', hint: 'Their new posts stay out of public and network feeds.' },
-]
-
 const props = withDefaults(
   defineProps<{
     profile?: ModeratedProfile | null
@@ -47,6 +38,24 @@ const emit = defineEmits<{
   removed: [profile: ModeratedProfile]
 }>()
 
+const { t } = useI18n()
+const RULES = computed<{ key: Rule; label: string; hint: string }[]>(() => [
+  {
+    key: 'blocked',
+    label: t('webui.common.block'),
+    hint: t('webui.admin.moderated_profile_modal.rule_blocked_hint'),
+  },
+  {
+    key: 'sensitive',
+    label: t('webui.admin.moderated_profile_modal.rule_sensitive'),
+    hint: t('webui.admin.moderated_profile_modal.rule_sensitive_hint'),
+  },
+  {
+    key: 'unlisted',
+    label: t('webui.admin.moderated_profile_modal.rule_unlisted'),
+    hint: t('webui.admin.moderated_profile_modal.rule_unlisted_hint'),
+  },
+])
 const create = useCreateModeratedProfile()
 const update = useUpdateModeratedProfile()
 const remove = useDeleteModeratedProfile()
@@ -65,7 +74,11 @@ const error = ref('')
 const confirmingRemove = ref(false)
 
 const editing = computed(() => !!props.profile)
-const title = computed(() => (editing.value ? 'Profile rules' : 'Add profile rules'))
+const title = computed(() =>
+  editing.value
+    ? t('webui.admin.moderated_profile_modal.title_edit')
+    : t('webui.admin.moderated_profile_modal.title_add'),
+)
 const pending = computed(() => create.isPending.value || update.isPending.value || remove.isPending.value)
 const anyRule = computed(() => rules.value.blocked || rules.value.sensitive || rules.value.unlisted || labeled.value)
 const labelsMissing = computed(() => {
@@ -73,9 +86,11 @@ const labelsMissing = computed(() => {
     return ''
   }
   if (labels.value.length === 0) {
-    return 'Pick what the profile includes.'
+    return t('webui.admin.moderated_profile_modal.labels_missing')
   }
-  return labels.value.includes('other') && !labelNote.value.trim() ? 'Describe what Other covers.' : ''
+  return labels.value.includes('other') && !labelNote.value.trim()
+    ? t('webui.admin.moderated_profile_modal.other_missing')
+    : ''
 })
 const labelsDirty = computed(() => {
   const current = props.profile?.sensitive_profile ?? null
@@ -139,9 +154,17 @@ function submit() {
   }
   const handlers = {
     onSuccess: (saved: ModeratedProfile) =>
-      emit('saved', saved, blocking.value ? `@${saved.acct ?? 'profile'} is blocked.` : 'Rules saved.'),
+      emit(
+        'saved',
+        saved,
+        blocking.value
+          ? t('webui.admin.moderated_profile_modal.blocked_notice', {
+              name: saved.acct ?? t('webui.admin.moderated_profile_modal.fallback_name'),
+            })
+          : t('webui.admin.moderated_profile_modal.saved_notice'),
+      ),
     onError: (failure: unknown) => {
-      error.value = getErrorMessage(failure, 'The rules could not be saved.')
+      error.value = getErrorMessage(failure, t('webui.admin.moderated_profile_modal.save_failed'))
     },
   }
   if (props.profile) {
@@ -160,7 +183,7 @@ function removeRules() {
   remove.mutate(profile, {
     onSuccess: () => emit('removed', profile),
     onError: (failure) => {
-      error.value = getErrorMessage(failure, 'The rules could not be removed.')
+      error.value = getErrorMessage(failure, t('webui.admin.moderated_profile_modal.remove_failed'))
     },
   })
 }
@@ -171,7 +194,7 @@ function removeRules() {
     <form class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface" @submit.prevent="submit">
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
         <h2 class="truncate font-display text-title-sm">{{ title }}</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
         <div v-if="profile" class="flex items-center gap-3">
@@ -183,11 +206,11 @@ function removeRules() {
             </span>
             <span class="truncate text-small text-mute">
               @{{ profile.acct ?? profile.domain }}
-              <template v-if="profile.removed">· removed from this server</template>
+              <template v-if="profile.removed">{{ t('webui.admin.moderated_profile_modal.removed_here') }}</template>
             </span>
           </span>
         </div>
-        <FormField v-else label="Profile" for="moderated-account">
+        <FormField v-else :label="t('webui.common.profile')" for="moderated-account">
           <input
             id="moderated-account"
             v-model="account"
@@ -195,7 +218,7 @@ function removeRules() {
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            :placeholder="`${placeholder} or a profile link`"
+            :placeholder="t('webui.admin.moderated_profile_modal.placeholder', { handle: placeholder })"
             :class="inputClass"
           />
         </FormField>
@@ -206,7 +229,7 @@ function removeRules() {
               <span class="text-small text-mute">
                 {{
                   rule.key === 'sensitive' && labeled && !rules.blocked
-                    ? 'Always on for sensitive profiles.'
+                    ? t('webui.admin.moderated_profile_modal.sensitive_locked')
                     : rule.hint
                 }}
               </span>
@@ -221,13 +244,16 @@ function removeRules() {
           <div v-if="!rules.blocked" class="flex flex-col gap-3 border-t border-line py-3" data-sensitive-rule>
             <div class="flex items-center gap-3.5">
               <span class="flex flex-1 flex-col">
-                <span class="font-semibold">Sensitive profile</span>
+                <span class="font-semibold">{{ t('webui.admin.moderated_profile_modal.sensitive_profile') }}</span>
                 <span class="text-small text-mute">
-                  People must log in and see a warning before the profile opens. Hidden from Discover, trending and
-                  search.
+                  {{ t('webui.admin.moderated_profile_modal.sensitive_profile_hint') }}
                 </span>
               </span>
-              <AdminSwitch :checked="labeled" label="Sensitive profile" @toggle="toggleLabeled" />
+              <AdminSwitch
+                :checked="labeled"
+                :label="t('webui.admin.moderated_profile_modal.sensitive_profile')"
+                @toggle="toggleLabeled"
+              />
             </div>
             <SensitiveLabelsFields
               v-if="labeled"
@@ -238,20 +264,26 @@ function removeRules() {
           </div>
         </div>
         <p v-if="blocking" class="m-0 rounded-[18px] bg-tile px-4 py-3 text-small" role="note">
-          Blocking removes their profile, posts and follows here. This cannot be undone, even if you turn Block off
-          later.
+          {{ t('webui.admin.moderated_profile_modal.block_warning') }}
         </p>
-        <FormField label="Note for staff" for="moderated-note" :count="note.length" :max="500">
+        <FormField
+          :label="t('webui.admin.moderated_profile_modal.note_label')"
+          for="moderated-note"
+          :count="note.length"
+          :max="500"
+        >
           <textarea id="moderated-note" v-model="note" rows="2" maxlength="500" :class="textareaClass" />
         </FormField>
         <div v-if="profile" class="flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <template v-if="confirmingRemove">
             <span class="flex-1 text-small text-ink-soft">
-              Remove these rules? Warnings and feed limits on their new posts stop.
+              {{ t('webui.admin.moderated_profile_modal.remove_confirm') }}
             </span>
-            <button type="button" :class="secondaryButton" @click="confirmingRemove = false">Keep</button>
+            <button type="button" :class="secondaryButton" @click="confirmingRemove = false">
+              {{ t('webui.admin.moderated_profile_modal.keep') }}
+            </button>
             <button type="button" :class="dangerButton" :disabled="pending" @click="removeRules">
-              {{ remove.isPending.value ? 'Removing' : 'Remove' }}
+              {{ remove.isPending.value ? t('webui.common.removing') : t('webui.common.remove') }}
             </button>
           </template>
           <button
@@ -260,17 +292,25 @@ function removeRules() {
             class="inline-flex min-h-touch items-center text-small font-semibold text-like"
             @click="confirmingRemove = true"
           >
-            Remove rules
+            {{ t('webui.admin.moderated_profile_modal.remove_rules') }}
           </button>
         </div>
       </div>
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
         <span v-if="error" class="mr-auto text-caption text-like" role="alert">{{ error }}</span>
-        <span v-else-if="!anyRule" class="mr-auto text-caption text-mute">Pick at least one rule.</span>
+        <span v-else-if="!anyRule" class="mr-auto text-caption text-mute">
+          {{ t('webui.admin.moderated_profile_modal.pick_rule') }}
+        </span>
         <span v-else-if="labelsMissing" class="mr-auto text-caption text-mute">{{ labelsMissing }}</span>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
         <button type="submit" :class="blocking ? dangerButton : primaryButton" :disabled="!ready || pending">
-          {{ create.isPending.value || update.isPending.value ? 'Saving' : blocking ? 'Block and save' : 'Save' }}
+          {{
+            create.isPending.value || update.isPending.value
+              ? t('webui.common.saving')
+              : blocking
+                ? t('webui.admin.moderated_profile_modal.block_and_save')
+                : t('webui.common.save')
+          }}
         </button>
       </footer>
     </form>

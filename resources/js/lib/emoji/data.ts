@@ -25,15 +25,15 @@ interface LocaleFile {
 export const TONES = ['\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'] as const
 
 export const GROUPS = [
-  { label: 'Smileys & emotion', icon: 'happy-outline' },
-  { label: 'People & body', icon: 'hand-left-outline' },
-  { label: 'Animals & nature', icon: 'paw-outline' },
-  { label: 'Food & drink', icon: 'pizza-outline' },
-  { label: 'Travel & places', icon: 'airplane-outline' },
-  { label: 'Activities', icon: 'football-outline' },
-  { label: 'Objects', icon: 'bulb-outline' },
-  { label: 'Symbols', icon: 'heart-outline' },
-  { label: 'Flags', icon: 'flag-outline' },
+  { label: 'webui.emoji.groups.smileys_emotion', icon: 'happy-outline' },
+  { label: 'webui.emoji.groups.people_body', icon: 'hand-left-outline' },
+  { label: 'webui.emoji.groups.animals_nature', icon: 'paw-outline' },
+  { label: 'webui.emoji.groups.food_drink', icon: 'pizza-outline' },
+  { label: 'webui.emoji.groups.travel_places', icon: 'airplane-outline' },
+  { label: 'webui.emoji.groups.activities', icon: 'football-outline' },
+  { label: 'webui.emoji.groups.objects', icon: 'bulb-outline' },
+  { label: 'webui.emoji.groups.symbols', icon: 'heart-outline' },
+  { label: 'webui.emoji.groups.flags', icon: 'flag-outline' },
 ] as const
 
 export interface SystemEmoji {

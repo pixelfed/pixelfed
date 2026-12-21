@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupCommentComposer from '@/components/groups/GroupCommentComposer.vue'
 import GroupCommentItem from '@/components/groups/GroupCommentItem.vue'
@@ -21,6 +22,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const open = ref(false)
 const replyTo = ref<GroupComment | null>(null)
 const feed = useGroupFeedComments(
@@ -61,10 +63,12 @@ const hasMore = computed(() => {
 })
 const moreLabel = computed(() => {
   if (loading.value) {
-    return 'Loading'
+    return t('webui.common.loading')
   }
   const count = remaining.value
-  return count > 0 ? `View ${formatCount(count)} more ${count === 1 ? 'comment' : 'comments'}` : 'View more comments'
+  return count > 0
+    ? t('webui.groups.group_feed_comments.view_more_count', { count: formatCount(count) }, count)
+    : t('webui.groups.group_feed_comments.view_more')
 })
 const showComposer = computed(() => props.canComment && !props.post.comments_disabled)
 
@@ -97,7 +101,9 @@ function more() {
       @clear-reply="replyTo = null"
     />
 
-    <p v-if="feed.isError.value" role="alert" class="text-small text-mute">Comments did not load.</p>
+    <p v-if="feed.isError.value" role="alert" class="text-small text-mute">
+      {{ t('webui.groups.group_feed_comments.load_failed') }}
+    </p>
 
     <button
       v-if="hasMore || feed.isError.value"
@@ -108,7 +114,7 @@ function more() {
       @click="more"
     >
       <AppIcon v-if="feed.isError.value" name="refresh-outline" :size="16" />
-      {{ feed.isError.value ? 'Try again' : moreLabel }}
+      {{ feed.isError.value ? t('webui.common.try_again') : moreLabel }}
     </button>
 
     <GroupCommentItem

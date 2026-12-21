@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import CollectionThumb from '@/components/CollectionThumb.vue'
 import IconButton from '@/components/IconButton.vue'
@@ -19,6 +20,7 @@ const emit = defineEmits<{
   apply: [ids: string[]]
 }>()
 
+const { t } = useI18n()
 const collections = useSelfCollections()
 const picked = ref<string[]>([...props.selected])
 
@@ -37,23 +39,30 @@ function toggle(id: string) {
 </script>
 
 <template>
-  <ModalShell label="Add collections" panel="w-full max-w-[520px]" @close="emit('close')">
+  <ModalShell
+    :label="t('webui.settings.portfolio_gallery_modal.label')"
+    panel="w-full max-w-[520px]"
+    @close="emit('close')"
+  >
     <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Galleries</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.settings.portfolio_gallery_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
 
       <div class="flex min-h-0 flex-col gap-3 overflow-y-auto px-7 py-5">
         <p class="text-small text-pretty text-mute">
-          Each collection becomes a gallery on your portfolio. Only public collections can be added, and only your own
-          posts in them are shown.
+          {{ t('webui.settings.portfolio_gallery_modal.intro') }}
         </p>
 
-        <p v-if="collections.isPending.value" class="py-6 text-center text-mute" role="status">Loading</p>
-        <p v-else-if="collections.isError.value" class="py-6 text-center text-mute">Your collections did not load.</p>
+        <p v-if="collections.isPending.value" class="py-6 text-center text-mute" role="status">
+          {{ t('webui.common.loading') }}
+        </p>
+        <p v-else-if="collections.isError.value" class="py-6 text-center text-mute">
+          {{ t('webui.settings.portfolio_gallery_modal.load_failed') }}
+        </p>
         <p v-else-if="!available.length" class="py-6 text-center text-mute">
-          You don't have any public collections yet.
+          {{ t('webui.settings.portfolio_gallery_modal.none_public') }}
         </p>
 
         <ul v-else class="flex flex-col">
@@ -68,9 +77,17 @@ function toggle(id: string) {
             >
               <CollectionThumb :collection="collection" />
               <span class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate text-[15px] font-semibold">{{ collection.title || 'Untitled' }}</span>
+                <span class="truncate text-[15px] font-semibold">
+                  {{ collection.title || t('webui.common.untitled') }}
+                </span>
                 <span class="text-caption text-mute">
-                  {{ formatCount(collection.post_count) }} {{ collection.post_count === 1 ? 'post' : 'posts' }}
+                  {{
+                    t(
+                      'webui.settings.portfolio_gallery_modal.post_count',
+                      { count: formatCount(collection.post_count) },
+                      collection.post_count,
+                    )
+                  }}
                 </span>
               </span>
               <span
@@ -85,9 +102,13 @@ function toggle(id: string) {
       </div>
 
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
-        <span class="mr-auto text-caption text-mute">{{ picked.length }} of {{ limit }}</span>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
-        <button type="button" :class="primaryButton" @click="emit('apply', picked)">Done</button>
+        <span class="mr-auto text-caption text-mute">
+          {{ t('webui.settings.portfolio_gallery_modal.picked_count', { count: picked.length, limit }) }}
+        </span>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
+        <button type="button" :class="primaryButton" @click="emit('apply', picked)">
+          {{ t('webui.common.done') }}
+        </button>
       </footer>
     </div>
   </ModalShell>

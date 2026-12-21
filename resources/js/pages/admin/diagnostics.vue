@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { useDecryptErrorCode, useDiagnostics, useRunDiagnostics } from '@/composables/useAdminSystem'
@@ -8,14 +9,26 @@ import { getErrorMessage } from '@/lib/http'
 import type { AdminDiagnostics, DiagnosticCheck, DiagnosticState } from '@/types/admin'
 import { primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
 import { formatDate, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
-const STATE_LABEL: Record<DiagnosticState, string> = { ok: 'OK', warn: 'CHECK', bad: 'FAIL', info: 'INFO' }
+const STATE_LABEL = computed<Record<DiagnosticState, string>>(() => ({
+  ok: t('webui.admin.diagnostics.state_ok'),
+  warn: t('webui.admin.diagnostics.state_warn'),
+  bad: t('webui.admin.diagnostics.state_bad'),
+  info: t('webui.admin.diagnostics.state_info'),
+}))
 
-const ACTIONS: Record<string, { to: RouteLocationRaw; label: string }> = {
-  'settings:email': { to: { name: 'adminSettings', query: { section: 'email' } }, label: 'Open mail settings' },
-  'settings:media': { to: { name: 'adminSettings', query: { section: 'media' } }, label: 'Open media settings' },
-  queues: { to: { name: 'adminQueues' }, label: 'Open queues' },
-}
+const ACTIONS = computed<Record<string, { to: RouteLocationRaw; label: string }>>(() => ({
+  'settings:email': {
+    to: { name: 'adminSettings', query: { section: 'email' } },
+    label: t('webui.admin.diagnostics.action_mail'),
+  },
+  'settings:media': {
+    to: { name: 'adminSettings', query: { section: 'media' } },
+    label: t('webui.admin.diagnostics.action_media'),
+  },
+  queues: { to: { name: 'adminQueues' }, label: t('webui.admin.diagnostics.action_queues') },
+}))
 
 const diagnostics = useDiagnostics()
 const runner = useRunDiagnostics()
@@ -44,28 +57,28 @@ const versionLine = computed(() => {
     return ''
   }
   if (v.running_latest === true) {
-    return 'Latest release'
+    return t('webui.admin.diagnostics.version_latest')
   }
   if (v.running_latest === false && v.latest) {
-    return `${v.latest} is out`
+    return t('webui.admin.diagnostics.version_out', { version: v.latest })
   }
-  return 'Could not check for updates'
+  return t('webui.admin.diagnostics.version_unknown')
 })
 
 const deployAge = computed(() => {
   const at = data.value?.deploy.at
   if (!at) {
-    return 'Unknown'
+    return t('webui.admin.diagnostics.deploy_unknown')
   }
   const days = Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000)
   if (days < 1) {
-    return 'Today'
+    return t('webui.admin.diagnostics.deploy_today')
   }
   if (days < 365) {
-    return days === 1 ? '1 day' : `${days} days`
+    return t('webui.admin.diagnostics.deploy_days', { count: days }, days)
   }
   const years = Math.floor(days / 365)
-  return years === 1 ? '1 year' : `${years} years`
+  return t('webui.admin.diagnostics.deploy_years', { count: years }, years)
 })
 
 function showNotice(message: string) {
@@ -80,11 +93,11 @@ function run() {
       const bad = result.groups.flatMap((g) => g.checks).filter((c) => c.state === 'bad' || c.state === 'warn').length
       showNotice(
         bad
-          ? `Checked. ${bad === 1 ? '1 thing needs' : `${bad} things need`} a look.`
-          : 'Checked. Everything looks good.',
+          ? t('webui.admin.diagnostics.notice_attention', { count: bad }, bad)
+          : t('webui.admin.diagnostics.notice_ok'),
       )
     },
-    onError: (failure) => showNotice(getErrorMessage(failure, 'The checks could not run.')),
+    onError: (failure) => showNotice(getErrorMessage(failure, t('webui.admin.diagnostics.run_failed'))),
   })
 }
 
@@ -98,7 +111,7 @@ function report(d: AdminDiagnostics): string {
   for (const group of d.groups) {
     lines.push('', `[${group.name}]`)
     for (const c of group.checks) {
-      lines.push(`${STATE_LABEL[c.state].padEnd(5)} ${c.label}: ${c.value}${c.hint ? ` (${c.hint})` : ''}`)
+      lines.push(`${STATE_LABEL.value[c.state].padEnd(5)} ${c.label}: ${c.value}${c.hint ? ` (${c.hint})` : ''}`)
     }
   }
   lines.push('', '[Configuration]')
@@ -115,9 +128,9 @@ async function copy() {
   }
   try {
     await navigator.clipboard.writeText(report(d))
-    showNotice('Report copied. It has no passwords or keys.')
+    showNotice(t('webui.admin.diagnostics.copied'))
   } catch {
-    showNotice('Copying is blocked in this browser. Open the configuration list and copy it by hand.')
+    showNotice(t('webui.admin.diagnostics.copy_blocked'))
     showConfig.value = true
   }
 }
@@ -129,8 +142,8 @@ function read() {
     return
   }
   decrypt.mutate(code.value.trim(), {
-    onSuccess: (result) => (decoded.value = result.message || 'The error had no message.'),
-    onError: (failure) => (decodeError.value = getErrorMessage(failure, 'That code could not be read.')),
+    onSuccess: (result) => (decoded.value = result.message || t('webui.admin.diagnostics.decoded_empty')),
+    onError: (failure) => (decodeError.value = getErrorMessage(failure, t('webui.admin.diagnostics.decode_failed'))),
   })
 }
 
@@ -146,15 +159,17 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
       <div class="flex flex-[1_1_420px] flex-col gap-2">
         <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
-          Diagnostics
+          {{ t('webui.admin.diagnostics.title') }}
         </h1>
         <p class="text-body-lg text-ink-soft">
-          Health checks for {{ appConfig.domain }}. Copy the report when you ask for help.
+          {{ t('webui.admin.diagnostics.subtitle', { domain: appConfig.domain }) }}
         </p>
       </div>
-      <button type="button" :class="secondaryButton" :disabled="!data" @click="copy">Copy report</button>
+      <button type="button" :class="secondaryButton" :disabled="!data" @click="copy">
+        {{ t('webui.admin.diagnostics.copy_report') }}
+      </button>
       <button type="button" :class="primaryButton" :disabled="runner.isPending.value" @click="run">
-        {{ runner.isPending.value ? 'Checking' : 'Run checks' }}
+        {{ runner.isPending.value ? t('webui.common.checking') : t('webui.admin.diagnostics.run_checks') }}
       </button>
     </div>
 
@@ -167,9 +182,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </p>
 
     <div v-if="diagnostics.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Diagnostics could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.diagnostics.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(diagnostics.error.value) }}</p>
-      <button type="button" :class="textButton" @click="diagnostics.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="diagnostics.refetch()">
+        {{ t('webui.common.try_again') }}
+      </button>
     </div>
 
     <template v-else-if="data">
@@ -179,14 +196,18 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           class="col-span-2 flex min-w-0 flex-wrap gap-x-8 gap-y-5 rounded-[28px] bg-ink p-[22px] text-bg sm:rounded-[32px] sm:p-7"
         >
           <div class="flex min-w-[150px] flex-col gap-1.5">
-            <h2 id="dg-score" class="text-small font-semibold opacity-75">Checks passing</h2>
+            <h2 id="dg-score" class="text-small font-semibold opacity-75">
+              {{ t('webui.admin.diagnostics.score_title') }}
+            </h2>
             <span
               class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] tabular-nums sm:text-[56px]"
             >
               {{ passing }}
               <span class="opacity-40">/{{ scored.length }}</span>
             </span>
-            <span class="text-small opacity-60">Checked {{ timeAgo(data.checked_at) }}</span>
+            <span class="text-small opacity-60">
+              {{ t('webui.admin.diagnostics.checked_at', { time: timeAgo(data.checked_at) }) }}
+            </span>
           </div>
           <div v-if="top" class="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
             <span class="inline-flex items-center gap-2 font-semibold">
@@ -206,15 +227,18 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               {{ ACTIONS[top.action].label }}
             </RouterLink>
             <span v-if="problems.length > 1" class="mt-1 text-small opacity-60">
-              and {{ problems.length - 1 }} more below
+              {{ t('webui.admin.diagnostics.more_below', { count: problems.length - 1 }) }}
             </span>
           </div>
           <div v-else class="flex min-w-0 flex-[1_1_260px] flex-col justify-center gap-1.5">
-            <span class="font-semibold">Everything looks good</span>
-            <span class="text-small opacity-75">Run the checks again after you change the server.</span>
+            <span class="font-semibold">{{ t('webui.admin.diagnostics.ok_title') }}</span>
+            <span class="text-small opacity-75">{{ t('webui.admin.diagnostics.ok_body') }}</span>
           </div>
         </section>
-        <section aria-label="Version" class="flex min-w-0 flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
+        <section
+          :aria-label="t('webui.admin.diagnostics.version_label')"
+          class="flex min-w-0 flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
           <span class="text-small font-semibold text-mute">Pixelfed</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
@@ -234,10 +258,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <span v-if="data.version.commit" class="font-mono text-caption text-mute">{{ data.version.commit }}</span>
         </section>
         <section
-          aria-label="Last deploy"
+          :aria-label="t('webui.admin.diagnostics.deploy_title')"
           class="flex min-w-0 flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <span class="text-small font-semibold text-mute">Last deploy</span>
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.diagnostics.deploy_title') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
@@ -246,8 +270,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <span class="text-small text-ink-soft">
             {{
               data.deploy.at
-                ? `since packages were installed on ${formatDate(data.deploy.at)}`
-                : 'Could not tell when packages were installed'
+                ? t('webui.admin.diagnostics.deploy_since', { date: formatDate(data.deploy.at) })
+                : t('webui.admin.diagnostics.deploy_since_unknown')
             }}
           </span>
         </section>
@@ -321,20 +345,19 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           class="flex min-w-0 flex-[1_1_420px] flex-col gap-3 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
           <div class="flex flex-col gap-1">
-            <h2 id="dg-decrypt" class="text-title">Read an error code</h2>
+            <h2 id="dg-decrypt" class="text-title">{{ t('webui.admin.diagnostics.decrypt_title') }}</h2>
             <p class="m-0 text-small text-mute">
-              The "Something went wrong" page shows a code anyone can copy for you. It hides the error in case it has
-              private details.
+              {{ t('webui.admin.diagnostics.decrypt_body') }}
             </p>
           </div>
           <form class="flex flex-col gap-2.5" @submit.prevent="read">
-            <label for="dg-code" class="sr-only">Error code</label>
+            <label for="dg-code" class="sr-only">{{ t('webui.admin.diagnostics.code_label') }}</label>
             <textarea
               id="dg-code"
               v-model="code"
               rows="3"
               spellcheck="false"
-              placeholder="Paste the code here"
+              :placeholder="t('webui.admin.diagnostics.code_placeholder')"
               :class="textareaClass"
               class="bg-surface font-mono text-[13px]"
             />
@@ -345,14 +368,18 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 class="bg-surface"
                 :disabled="decrypt.isPending.value || !code.trim()"
               >
-                {{ decrypt.isPending.value ? 'Reading' : 'Read code' }}
+                {{
+                  decrypt.isPending.value
+                    ? t('webui.admin.diagnostics.reading')
+                    : t('webui.admin.diagnostics.read_code')
+                }}
               </button>
               <span v-if="decodeError" class="text-small text-like" role="alert">{{ decodeError }}</span>
             </div>
           </form>
           <pre
             v-if="decoded"
-            aria-label="Error message"
+            :aria-label="t('webui.admin.diagnostics.message_label')"
             class="m-0 max-h-[280px] overflow-auto rounded-[14px] bg-surface p-3.5 font-mono text-[12px] leading-[1.5] whitespace-pre-wrap"
             >{{ decoded }}</pre>
         </section>
@@ -369,15 +396,17 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             @click="showConfig = !showConfig"
           >
             <span class="flex flex-1 flex-col gap-1">
-              <span class="text-title">Configuration</span>
-              <span class="text-small text-mute">Settings included in the report. No passwords or keys.</span>
+              <span class="text-title">{{ t('webui.admin.diagnostics.config_title') }}</span>
+              <span class="text-small text-mute">{{ t('webui.admin.diagnostics.config_hint') }}</span>
             </span>
             <AppIcon name="chevron-down" :size="20" :class="showConfig ? 'rotate-180' : ''" />
           </button>
           <dl v-if="showConfig" class="m-0 mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 text-small">
             <template v-for="[group, name, value] in data.config" :key="`${group}-${name}`">
               <dt class="truncate border-t border-line py-2 font-mono text-[12px] text-ink-soft">{{ name }}</dt>
-              <dd class="m-0 border-t border-line py-2 font-mono text-[12px] break-all">{{ value || '(empty)' }}</dd>
+              <dd class="m-0 border-t border-line py-2 font-mono text-[12px] break-all">
+                {{ value || t('webui.admin.diagnostics.config_empty') }}
+              </dd>
             </template>
           </dl>
         </section>

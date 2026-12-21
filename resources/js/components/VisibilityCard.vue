@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import { useRelationship } from '@/composables/useFollow'
 import { useSession } from '@/composables/useSession'
 import { appConfig } from '@/lib/config'
 import type { Status } from '@/types/pixelfed'
 import type { IconName } from '@/utils/ionicons'
-import { VISIBILITY, type LimitedVisibility } from '@/utils/visibility'
+import { visibilityInfo, type LimitedVisibility } from '@/utils/visibility'
 
 const props = withDefaults(
   defineProps<{
@@ -19,6 +20,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const { user } = useSession()
 const acct = computed(() => props.status.account.acct)
 const own = computed(() => !!user.value && user.value.id === props.status.account.id)
@@ -27,46 +29,46 @@ const relationship = useRelationship(
   () => props.status.account.id,
   () => followersOnly.value && !!user.value && !own.value,
 )
-const meta = computed(() => VISIBILITY[props.kind])
+const meta = computed(() => visibilityInfo(props.kind, t))
 const domain = appConfig.domain
 
 const who = computed(() => {
   if (props.kind === 'local') {
     if (followersOnly.value) {
       return own.value
-        ? `Only your followers on ${domain} can see this post.`
-        : `Only people on ${domain} who follow ${acct.value} can see this post.`
+        ? t('webui.components.visibility.local_followers_own', { domain })
+        : t('webui.components.visibility.local_followers_other', { domain, account: acct.value })
     }
-    return `Only people signed in to ${domain} can see this post.`
+    return t('webui.components.visibility.local_signed_in', { domain })
   }
   if (props.kind === 'private') {
     return own.value
-      ? 'Only you and your followers can see this post.'
-      : `Only people who follow ${acct.value} can see this post.`
+      ? t('webui.components.visibility.private_own')
+      : t('webui.components.visibility.private_other', { account: acct.value })
   }
   return own.value
-    ? 'Anyone can see this post on your profile or with the link.'
-    : `Anyone can see this post on ${acct.value}'s profile or with the link.`
+    ? t('webui.components.visibility.public_own')
+    : t('webui.components.visibility.public_other', { account: acct.value })
 })
 
 const rows = computed<{ icon: IconName; text: string }[]>(() => {
   if (props.kind === 'local') {
     return [
-      { icon: 'server-outline', text: 'Never sent to other servers' },
-      { icon: 'chatbubble-outline', text: `Replies, quotes and shares stay on ${domain}` },
+      { icon: 'server-outline', text: t('webui.components.visibility.never_sent') },
+      { icon: 'chatbubble-outline', text: t('webui.components.visibility.stays_on', { domain }) },
     ]
   }
   return [
-    { icon: 'eye-off-outline', text: 'Not in public feeds, hashtags or Discover' },
+    { icon: 'eye-off-outline', text: t('webui.components.visibility.not_in_public') },
     ...(props.kind === 'unlisted'
-      ? [{ icon: 'people-outline' as const, text: 'Followers see it in their home feed' }]
+      ? [{ icon: 'people-outline' as const, text: t('webui.components.visibility.followers_home_feed') }]
       : []),
   ]
 })
 
 const footer = computed(() =>
   followersOnly.value && !own.value && relationship.data.value?.following
-    ? `You can see it because you follow ${acct.value}.`
+    ? t('webui.components.visibility.you_follow', { account: acct.value })
     : '',
 )
 </script>

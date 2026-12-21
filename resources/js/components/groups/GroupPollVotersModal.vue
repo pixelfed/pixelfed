@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AccountRow from '@/components/AccountRow.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import { useGroupPollVoters } from '@/composables/useGroups'
 import type { GroupPoll, GroupPost } from '@/types/groups'
-import { formatCount, pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 
 const props = defineProps<{
   post: GroupPost
@@ -16,6 +17,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const uid = useId()
 const initial = props.poll.own_votes[0] ?? props.poll.options.findIndex((option) => option.votes_count > 0)
 const choice = ref(Math.max(0, initial))
@@ -51,18 +53,22 @@ function onScroll(event: Event) {
 </script>
 
 <template>
-  <ModalShell label="Votes" panel="w-full max-w-[440px]" @close="emit('close')">
+  <ModalShell
+    :label="t('webui.groups.group_poll_voters_modal.title')"
+    panel="w-full max-w-[440px]"
+    @close="emit('close')"
+  >
     <div class="flex h-[min(600px,calc(100dvh-3rem))] w-full flex-col overflow-hidden rounded-2xl bg-surface">
       <header class="relative flex h-14 shrink-0 items-center justify-center border-b border-line">
-        <h2 class="text-[16px] font-semibold">Votes</h2>
+        <h2 class="text-[16px] font-semibold">{{ t('webui.groups.group_poll_voters_modal.title') }}</h2>
         <span class="absolute top-1.5 right-1.5">
-          <IconButton icon="close" label="Close" @click="emit('close')" />
+          <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
         </span>
       </header>
 
       <div
         role="tablist"
-        aria-label="Answers"
+        :aria-label="t('webui.groups.group_poll_voters_modal.answers_label')"
         class="flex shrink-0 gap-1.5 overflow-x-auto border-b border-line px-4 py-3"
         @keydown="onTabKey"
       >
@@ -103,11 +109,15 @@ function onScroll(event: Event) {
           </div>
         </div>
         <div v-else-if="list.isError.value" class="flex flex-col items-center gap-2 py-8 text-center text-mute">
-          <p>Votes did not load.</p>
-          <button type="button" class="min-h-touch font-semibold text-accent" @click="list.refetch()">Try again</button>
+          <p>{{ t('webui.groups.group_poll_voters_modal.load_failed') }}</p>
+          <button type="button" class="min-h-touch font-semibold text-accent" @click="list.refetch()">
+            {{ t('webui.common.try_again') }}
+          </button>
         </div>
         <template v-else>
-          <p v-if="voters.length === 0 && hidden === 0" class="py-8 text-center text-mute">Nobody picked this yet.</p>
+          <p v-if="voters.length === 0 && hidden === 0" class="py-8 text-center text-mute">
+            {{ t('webui.groups.group_poll_voters_modal.empty') }}
+          </p>
           <ul v-else class="flex flex-col" data-poll-voters-list>
             <li v-for="voter in voters" :key="voter.id">
               <AccountRow
@@ -122,11 +132,12 @@ function onScroll(event: Event) {
             </li>
           </ul>
           <p v-if="hidden" class="py-3 text-small leading-[1.45] text-pretty text-mute" data-poll-voters-hidden>
-            + {{ pluralize(hidden, 'vote', 'votes') }} from other servers. Their apps didn't say votes are shown, so
-            they count without names.
+            {{ t('webui.groups.group_poll_voters_modal.hidden_votes', { count: formatCount(hidden) }, hidden) }}
           </p>
         </template>
-        <p v-if="list.isFetchingNextPage.value" class="py-3 text-center text-small text-mute">Loading more</p>
+        <p v-if="list.isFetchingNextPage.value" class="py-3 text-center text-small text-mute">
+          {{ t('webui.common.loading_more') }}
+        </p>
       </div>
     </div>
   </ModalShell>

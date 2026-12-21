@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { AdminStatusMedia } from '@/types/admin'
+import { formatCount } from '@/utils/format'
 
 const props = withDefaults(
   defineProps<{
@@ -18,6 +20,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const revealed = ref(false)
 const first = computed(() => props.media[0] ?? null)
 const isVideo = computed(() => first.value?.type === 'video' || first.value?.type === 'gifv')
@@ -27,7 +30,10 @@ const extra = computed(() => {
   if (count < 2) {
     return ''
   }
-  return isVideo.value ? `${count} items` : `${count} photos`
+  const key = isVideo.value
+    ? 'webui.admin.admin_media_preview.item_count'
+    : 'webui.admin.admin_media_preview.photo_count'
+  return t(key, { count: formatCount(count) }, count)
 })
 
 watch(
@@ -74,8 +80,8 @@ watch(
       class="absolute inset-0 flex flex-col items-center justify-center gap-1 text-white"
       @click="revealed = true"
     >
-      <span class="text-body font-semibold">Sensitive media</span>
-      <span class="rounded-full bg-black/40 px-3 py-1 text-small font-semibold">Show</span>
+      <span class="text-body font-semibold">{{ t('webui.admin.admin_media_preview.sensitive_media') }}</span>
+      <span class="rounded-full bg-black/40 px-3 py-1 text-small font-semibold">{{ t('webui.common.show') }}</span>
     </button>
   </div>
 </template>

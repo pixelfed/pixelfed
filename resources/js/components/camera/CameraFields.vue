@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import { CAMERA_MAX_TEXT, type CameraForm } from '@/utils/camera'
 import { inputClass, selectClass } from '@/utils/form'
 
+const { t } = useI18n()
 withDefaults(
   defineProps<{
     showDate?: boolean
@@ -24,7 +26,7 @@ const unit = 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-small t
   <div data-camera-fields class="@container">
     <div class="grid grid-cols-2 gap-x-2.5 gap-y-3 @lg:grid-cols-4">
       <div class="col-span-2 flex flex-col gap-1.5">
-        <label :for="`${id}-camera`" :class="label">Camera</label>
+        <label :for="`${id}-camera`" :class="label">{{ t('webui.camera.camera') }}</label>
         <input
           :id="`${id}-camera`"
           v-model="form.camera"
@@ -36,7 +38,7 @@ const unit = 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-small t
         />
       </div>
       <div class="col-span-2 flex flex-col gap-1.5">
-        <label :for="`${id}-lens`" :class="label">Lens</label>
+        <label :for="`${id}-lens`" :class="label">{{ t('webui.camera.lens') }}</label>
         <input
           :id="`${id}-lens`"
           v-model="form.lens"
@@ -48,7 +50,7 @@ const unit = 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-small t
         />
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-focal`" :class="label">Focal length</label>
+        <label :for="`${id}-focal`" :class="label">{{ t('webui.camera.focal_length') }}</label>
         <div class="relative">
           <input
             :id="`${id}-focal`"
@@ -63,7 +65,7 @@ const unit = 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-small t
         </div>
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-aperture`" :class="label">Aperture</label>
+        <label :for="`${id}-aperture`" :class="label">{{ t('webui.camera.aperture') }}</label>
         <div class="relative">
           <span :class="[unit, 'left-3.5']">ƒ/</span>
           <input
@@ -78,7 +80,7 @@ const unit = 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-small t
         </div>
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-shutter`" :class="label">Shutter</label>
+        <label :for="`${id}-shutter`" :class="label">{{ t('webui.camera.shutter') }}</label>
         <div class="relative">
           <input
             :id="`${id}-shutter`"
@@ -104,7 +106,7 @@ const unit = 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-small t
         />
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-bias`" :class="label">Exposure</label>
+        <label :for="`${id}-bias`" :class="label">{{ t('webui.camera.exposure') }}</label>
         <div class="relative">
           <input
             :id="`${id}-bias`"
@@ -119,12 +121,12 @@ const unit = 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-small t
         </div>
       </div>
       <div class="flex flex-col gap-1.5">
-        <label :for="`${id}-flash`" :class="label">Flash</label>
+        <label :for="`${id}-flash`" :class="label">{{ t('webui.camera.flash') }}</label>
         <div class="relative">
           <select :id="`${id}-flash`" v-model="form.flash" :class="selectClass">
-            <option value="">Not set</option>
-            <option value="on">On</option>
-            <option value="off">Off</option>
+            <option value="">{{ t('webui.camera.not_set') }}</option>
+            <option value="on">{{ t('webui.common.on') }}</option>
+            <option value="off">{{ t('webui.common.off') }}</option>
           </select>
           <AppIcon
             name="chevron-down"
@@ -134,19 +136,19 @@ const unit = 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-small t
         </div>
       </div>
       <div class="col-span-2 flex flex-col gap-1.5">
-        <label :for="`${id}-software`" :class="label">Editing app</label>
+        <label :for="`${id}-software`" :class="label">{{ t('webui.camera.editing_app') }}</label>
         <input
           :id="`${id}-software`"
           v-model="form.software"
           type="text"
           autocomplete="off"
           :maxlength="CAMERA_MAX_TEXT"
-          placeholder="None"
+          :placeholder="t('webui.common.none')"
           :class="inputClass"
         />
       </div>
       <div v-if="showDate" class="col-span-2 flex flex-col gap-1.5">
-        <label :for="`${id}-taken`" :class="label">Date taken</label>
+        <label :for="`${id}-taken`" :class="label">{{ t('webui.camera.date_taken') }}</label>
         <input :id="`${id}-taken`" v-model="form.taken_at" type="datetime-local" :class="inputClass" />
       </div>
     </div>

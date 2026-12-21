@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import MediaFill from '@/components/groups/media/MediaFill.vue'
 import { motionReduced } from '@/composables/useMotion'
 import type { MediaAttachment } from '@/types/pixelfed'
 import { photoLabel } from '@/utils/groups'
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
@@ -80,7 +82,7 @@ const arrow =
         <button
           v-if="current > 0"
           type="button"
-          aria-label="Previous photo"
+          :aria-label="t('webui.common.previous_photo')"
           :class="arrow"
           class="left-2.5"
           @click="go(current - 1)"
@@ -90,7 +92,7 @@ const arrow =
         <button
           v-if="current < media.length - 1"
           type="button"
-          aria-label="Next photo"
+          :aria-label="t('webui.common.next_photo')"
           :class="arrow"
           class="right-2.5"
           @click="go(current + 1)"
@@ -108,12 +110,12 @@ const arrow =
       </template>
     </div>
 
-    <div v-if="strip && media.length > 1" class="flex gap-1.5" role="group" aria-label="Photos">
+    <div v-if="strip && media.length > 1" class="flex gap-1.5" role="group" :aria-label="t('webui.common.photos')">
       <button
         v-for="(item, index) in media"
         :key="item.id"
         type="button"
-        :aria-label="`Show photo ${index + 1} of ${media.length}`"
+        :aria-label="t('webui.groups.media_carousel.show_photo', { number: index + 1, total: media.length })"
         :aria-current="index === current ? 'true' : undefined"
         class="relative size-14 shrink-0 overflow-hidden rounded-[10px] bg-tile has-[img[data-loaded]]:bg-transparent"
         :class="index === current ? 'ring-2 ring-ink' : 'opacity-60 hover:opacity-100'"

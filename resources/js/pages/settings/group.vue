@@ -6,7 +6,7 @@ import { fetchAccountSettings, fetchPrivacyCounts } from '@/api/settings'
 import SettingsCard from '@/components/Settings/SettingsCard.vue'
 import SettingsLinkRow from '@/components/Settings/SettingsLinkRow.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
-import { settingsGroup, settingsRoute, visiblePages } from '@/lib/settingsNav'
+import { pageLabel, settingsGroup, settingsRoute, visiblePages } from '@/lib/settingsNav'
 import type { SettingsPageKey } from '@/types/settings'
 import { formatCount } from '@/utils/format'
 
@@ -43,12 +43,12 @@ function value(key: SettingsPageKey): string {
 </script>
 
 <template>
-  <SettingsPage :page="group" :title="group">
+  <SettingsPage :page="group" :title="pageLabel(group)">
     <SettingsCard>
       <SettingsLinkRow
         v-for="page in pages"
         :key="page.key"
-        :label="page.key"
+        :label="pageLabel(page.key)"
         :hint="page.hint"
         :value="value(page.key)"
         :to="settingsRoute(page.key)"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import FormField from '@/components/FormField.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
@@ -16,6 +17,7 @@ import type { Group, GroupMediaLayout, GroupPinnedLayout } from '@/types/groups'
 import { appConfig } from '@/lib/config'
 import { inputClass, primaryButton, textareaClass } from '@/utils/form'
 import { handleProblem } from '@/utils/groupHandle'
+const { t } = useI18n()
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
@@ -113,11 +115,11 @@ function onImage(kind: 'avatar' | 'header', event: Event) {
   }
   const maxKb = kind === 'avatar' ? (limits.value?.avatar ?? 2000) : (limits.value?.header ?? 15000)
   if (!IMAGE_TYPES.includes(file.type)) {
-    failure.value = 'Images must be JPEG, PNG or WebP.'
+    failure.value = t('webui.groups.settings_general.image_type_error')
     return
   }
   if (file.size > maxKb * 1024) {
-    failure.value = `That image is too large. The limit is ${Math.round(maxKb / 1024) || 1} MB.`
+    failure.value = t('webui.groups.settings_general.image_too_large', { size: Math.round(maxKb / 1024) || 1 })
     return
   }
   const url = URL.createObjectURL(file)
@@ -191,7 +193,9 @@ function submit() {
       },
       onError: (error) => {
         errors.value = getValidationErrors(error)
-        failure.value = Object.keys(errors.value).length ? '' : getErrorMessage(error, 'Your changes were not saved.')
+        failure.value = Object.keys(errors.value).length
+          ? ''
+          : getErrorMessage(error, t('webui.groups.settings_general.save_failed'))
       },
     },
   )
@@ -224,48 +228,74 @@ const imageButton =
       @change="onImage('header', $event)"
     />
 
-    <section class="flex flex-col gap-4 rounded-tile bg-tile p-5" aria-label="Images">
+    <section
+      class="flex flex-col gap-4 rounded-tile bg-tile p-5"
+      :aria-label="t('webui.groups.settings_general.images_label')"
+    >
       <div class="flex flex-col gap-2.5">
-        <span class="text-small font-semibold text-mute">Cover</span>
+        <span class="text-small font-semibold text-mute">{{ t('webui.groups.settings_general.cover') }}</span>
         <GroupCover :id="group.id" :src="shownHeader" class="h-32 rounded-2xl" />
         <div class="flex gap-2">
           <button type="button" :class="imageButton" @click="headerInput?.click()">
-            {{ shownHeader ? 'Change cover' : 'Add a cover' }}
+            {{
+              shownHeader
+                ? t('webui.groups.settings_general.change_cover')
+                : t('webui.groups.settings_general.add_cover')
+            }}
           </button>
-          <button v-if="shownHeader" type="button" :class="imageButton" @click="clearImage('header')">Remove</button>
+          <button v-if="shownHeader" type="button" :class="imageButton" @click="clearImage('header')">
+            {{ t('webui.common.remove') }}
+          </button>
         </div>
       </div>
       <div class="flex items-center gap-4">
         <GroupAvatar :src="shownAvatar" :name="name" :size="64" />
         <div class="flex flex-col gap-2">
-          <span class="text-small font-semibold text-mute">Group photo</span>
+          <span class="text-small font-semibold text-mute">{{ t('webui.groups.settings_general.group_photo') }}</span>
           <div class="flex gap-2">
             <button type="button" :class="imageButton" @click="avatarInput?.click()">
-              {{ shownAvatar ? 'Change photo' : 'Add a photo' }}
+              {{
+                shownAvatar
+                  ? t('webui.groups.settings_general.change_photo')
+                  : t('webui.groups.settings_general.add_photo')
+              }}
             </button>
-            <button v-if="shownAvatar" type="button" :class="imageButton" @click="clearImage('avatar')">Remove</button>
+            <button v-if="shownAvatar" type="button" :class="imageButton" @click="clearImage('avatar')">
+              {{ t('webui.common.remove') }}
+            </button>
           </div>
         </div>
       </div>
     </section>
 
-    <FormField label="Name" for="settings-name" :error="errors.name?.[0]" :count="[...name].length" :max="nameMax">
+    <FormField
+      :label="t('webui.common.name')"
+      for="settings-name"
+      :error="errors.name?.[0]"
+      :count="[...name].length"
+      :max="nameMax"
+    >
       <input id="settings-name" v-model="name" type="text" autocomplete="off" required :class="inputClass" />
     </FormField>
 
-    <FormField v-if="showHandle" label="Handle" for="settings-handle" :error="errors.handle?.[0] || handleError">
+    <FormField
+      v-if="showHandle"
+      :label="t('webui.groups.settings_general.handle')"
+      for="settings-handle"
+      :error="errors.handle?.[0] || handleError"
+    >
       <GroupHandleInput v-model="handle" id="settings-handle" :domain="domain" :disabled="handleLocked" />
       <p class="text-caption text-pretty text-mute" data-handle-hint>
         {{
           handleLocked
-            ? 'Locked because people on other servers have joined. Their servers keep the handle they first saw.'
-            : 'How people on Mastodon, Lemmy and other servers find and join this group.'
+            ? t('webui.groups.settings_general.handle_locked_hint')
+            : t('webui.groups.settings_general.handle_hint')
         }}
       </p>
     </FormField>
 
     <FormField
-      label="Description"
+      :label="t('webui.common.description')"
       for="settings-description"
       :error="errors.description?.[0]"
       :count="[...description].length"
@@ -274,19 +304,32 @@ const imageButton =
       <textarea id="settings-description" v-model="description" rows="4" :class="textareaClass" />
     </FormField>
 
-    <FormField v-if="categoryOptions.length" label="Category" for="settings-category" :error="errors.category?.[0]">
+    <FormField
+      v-if="categoryOptions.length"
+      :label="t('webui.common.category')"
+      for="settings-category"
+      :error="errors.category?.[0]"
+    >
       <SelectInput
         id="settings-category"
         v-model="category"
         :options="categoryOptions"
-        placeholder="Choose a category"
+        :placeholder="t('webui.groups.settings_general.category_placeholder')"
       />
     </FormField>
 
     <div class="flex flex-col rounded-tile bg-tile px-5 py-1.5">
-      <SwitchRow v-model="discoverable" label="Show in Discover" hint="People can find this group on the Groups page" />
+      <SwitchRow
+        v-model="discoverable"
+        :label="t('webui.groups.settings_general.discoverable_label')"
+        :hint="t('webui.groups.settings_general.discoverable_hint')"
+      />
       <div class="h-px bg-line" />
-      <SwitchRow v-model="sensitive" label="Sensitive content" hint="Mark the group as not for everyone" />
+      <SwitchRow
+        v-model="sensitive"
+        :label="t('webui.common.sensitive_content')"
+        :hint="t('webui.groups.settings_general.sensitive_hint')"
+      />
     </div>
 
     <MediaLayoutPicker v-model="mediaLayout" />
@@ -299,11 +342,11 @@ const imageButton =
 
     <div class="flex items-center gap-3">
       <button type="submit" :class="primaryButton" :disabled="!canSave">
-        {{ update.isPending.value ? 'Saving' : 'Save changes' }}
+        {{ update.isPending.value ? t('webui.common.saving') : t('webui.common.save_changes') }}
       </button>
       <span v-if="saved && !dirty" class="flex items-center gap-1.5 text-small text-mute" role="status">
         <AppIcon name="checkmark" :size="16" />
-        Saved
+        {{ t('webui.common.saved_status') }}
       </span>
     </div>
   </form>

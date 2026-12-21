@@ -1,3 +1,5 @@
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import type {
   Account,
   Notification,
@@ -50,11 +52,15 @@ function sectionOf(createdAt: string, now: number): NotificationSection['key'] {
   return age < DAY * 7 ? 'week' : 'earlier'
 }
 
-export function groupNotifications(items: Notification[], now: number = Date.now()): NotificationSection[] {
+export function groupNotifications(
+  items: Notification[],
+  now: number = Date.now(),
+  t: Translate = i18n.global.t,
+): NotificationSection[] {
   const sections: NotificationSection[] = [
-    { key: 'today', label: 'Today', entries: [] },
-    { key: 'week', label: 'This week', entries: [] },
-    { key: 'earlier', label: 'Earlier', entries: [] },
+    { key: 'today', label: t('webui.notifications.today'), entries: [] },
+    { key: 'week', label: t('webui.notifications.this_week'), entries: [] },
+    { key: 'earlier', label: t('webui.notifications.earlier'), entries: [] },
   ]
 
   for (const item of items) {

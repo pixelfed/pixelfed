@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation } from '@tanstack/vue-query'
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { fetchQuoteApprovals, revokeQuoteApproval } from '@/api/settings'
 import EmojiText from '@/components/EmojiText.vue'
@@ -13,6 +14,8 @@ import { getErrorMessage } from '@/lib/http'
 import type { QuoteApproval } from '@/types/settings'
 import { timeAgo } from '@/utils/format'
 import { secondaryButton } from '@/utils/form'
+
+const { t } = useI18n()
 
 const list = useSettingsList(keys.settingsList('privacy', 'quotes'), fetchQuoteApprovals)
 const pending = ref<QuoteApproval | null>(null)
@@ -36,7 +39,7 @@ function thumbnail(item: QuoteApproval): string | null {
 }
 
 function caption(item: QuoteApproval): string {
-  return item.status?.content_text?.trim() || 'Your post'
+  return item.status?.content_text?.trim() || t('webui.settings.privacy_quotes.your_post')
 }
 
 function confirmPending() {
@@ -49,8 +52,8 @@ function confirmPending() {
 <template>
   <SettingsPage
     page="Quotes of your posts"
-    title="Quotes of your posts"
-    description="Posts on other servers that quote yours. Revoking one removes your post from that quote."
+    :title="t('webui.settings.shared.quotes_of_your_posts')"
+    :description="t('webui.settings.privacy_quotes.description')"
   >
     <SettingsList
       :pending="list.query.isPending.value"
@@ -59,7 +62,7 @@ function confirmPending() {
       :has-more="list.query.hasNextPage.value"
       :loading-more="list.query.isFetchingNextPage.value"
       :avatars="false"
-      empty="Nobody has quoted your posts yet."
+      :empty="t('webui.settings.privacy_quotes.empty')"
       @more="list.query.fetchNextPage()"
       @retry="list.query.refetch()"
     >
@@ -78,9 +81,14 @@ function confirmPending() {
             <EmojiText :text="caption(item)" :emojis="item.status?.emojis" />
           </span>
           <span class="truncate text-caption text-mute">
-            Quoted
-            <template v-if="item.account">by {{ item.account.acct }}</template>
-            · {{ timeAgo(item.created_at) }}
+            {{
+              item.account
+                ? t('webui.settings.privacy_quotes.quoted_by', {
+                    acct: item.account.acct,
+                    time: timeAgo(item.created_at),
+                  })
+                : t('webui.settings.privacy_quotes.quoted', { time: timeAgo(item.created_at) })
+            }}
           </span>
           <a
             :href="item.quote_url"
@@ -88,20 +96,20 @@ function confirmPending() {
             rel="noopener noreferrer nofollow"
             class="self-start text-caption font-semibold text-accent"
           >
-            View quote
+            {{ t('webui.settings.privacy_quotes.view_quote') }}
           </a>
         </div>
-        <button type="button" :class="secondaryButton" @click="ask(item)">Revoke</button>
+        <button type="button" :class="secondaryButton" @click="ask(item)">{{ t('webui.common.revoke') }}</button>
       </div>
     </SettingsList>
   </SettingsPage>
 
   <ConfirmModal
     v-if="pending"
-    title="Revoke quote"
-    body="The quote will stop showing your post, and its author can't quote this post again."
-    confirm-label="Revoke"
-    pending-label="Revoking"
+    :title="t('webui.settings.privacy_quotes.revoke_title')"
+    :body="t('webui.settings.privacy_quotes.revoke_body')"
+    :confirm-label="t('webui.common.revoke')"
+    :pending-label="t('webui.settings.shared.revoking')"
     tone="danger"
     :pending="revoke.isPending.value"
     :error="revoke.isError.value ? getErrorMessage(revoke.error.value) : ''"

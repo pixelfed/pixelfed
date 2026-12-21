@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import LicenseMark from '@/components/license/LicenseMark.vue'
 import { licenseSummary, termIcon, termLabel, type LicenseInfo } from '@/utils/licenses'
@@ -19,11 +20,14 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const copied = ref(false)
 const dark = computed(() => props.tone === 'dark')
 const mute = computed(() => (dark.value ? 'text-[#a1a1a6]' : 'text-mute'))
 const tile = computed(() => (dark.value ? 'bg-white/[0.08]' : 'bg-tile'))
-const subtitle = computed(() => (props.license.open ? props.license.name : `${props.who} keeps all rights`))
+const subtitle = computed(() =>
+  props.license.open ? props.license.name : t('webui.license.keeps_all_rights', { who: props.who }),
+)
 
 async function copy() {
   if (!props.credit) {
@@ -53,9 +57,9 @@ async function copy() {
       </span>
     </div>
 
-    <p class="text-[14px] leading-[1.5] text-pretty">{{ licenseSummary(license, who) }}</p>
+    <p class="text-[14px] leading-[1.5] text-pretty">{{ licenseSummary(license, who, t) }}</p>
 
-    <ul v-if="license.terms.length" class="flex flex-wrap gap-1.5" aria-label="Conditions">
+    <ul v-if="license.terms.length" class="flex flex-wrap gap-1.5" :aria-label="t('webui.license.conditions')">
       <li
         v-for="term in license.terms"
         :key="term"
@@ -63,23 +67,23 @@ async function copy() {
         :class="tile"
       >
         <AppIcon :name="termIcon(term)" :size="15" class="shrink-0" />
-        {{ termLabel(term, who) }}
+        {{ termLabel(term, who, t) }}
       </li>
     </ul>
 
     <div v-if="credit" class="flex flex-col gap-2 rounded-2xl py-3 pr-3 pl-3.5" :class="tile" data-license-credit>
-      <span class="text-caption font-semibold" :class="mute">Credit</span>
+      <span class="text-caption font-semibold" :class="mute">{{ t('webui.license.credit') }}</span>
       <div class="flex items-start gap-2.5">
         <p class="min-w-0 flex-1 text-[13px] leading-[1.45] wrap-anywhere">{{ credit }}</p>
         <button
           type="button"
           class="flex h-[30px] shrink-0 items-center gap-1.5 rounded-full px-3 text-caption font-bold"
           :class="dark ? 'bg-[#f5f5f7] text-black' : 'bg-ink text-bg'"
-          :aria-label="copied ? 'Credit copied' : 'Copy credit'"
+          :aria-label="copied ? t('webui.license.credit_copied') : t('webui.license.copy_credit')"
           @click="copy"
         >
           <AppIcon :name="copied ? 'checkmark' : 'copy-outline'" :size="13" />
-          {{ copied ? 'Copied' : 'Copy' }}
+          {{ copied ? t('webui.common.copied') : t('webui.common.copy') }}
         </button>
       </div>
     </div>
@@ -91,7 +95,7 @@ async function copy() {
       rel="license noopener noreferrer"
       class="flex w-fit items-center gap-1.5 text-[13px] font-semibold underline underline-offset-[3px]"
     >
-      Read the license
+      {{ t('webui.license.read_license') }}
       <AppIcon name="open-outline" :size="14" />
     </a>
   </div>

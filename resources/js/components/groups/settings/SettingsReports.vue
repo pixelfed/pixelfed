@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -7,8 +8,9 @@ import { useGroupReports, useReportAction } from '@/composables/useGroupAdmin'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { getErrorMessage } from '@/lib/http'
 import type { Group, GroupReport } from '@/types/groups'
-import { pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { groupPostRoute, reportReasonLabel } from '@/utils/groups'
+const { t } = useI18n()
 
 const props = defineProps<{
   group: Group
@@ -43,7 +45,7 @@ function run(report: GroupReport, action: 'dismiss' | 'delete' | 'sensitive') {
         deleting.value = null
       },
       onError: (error) => {
-        failure.value = getErrorMessage(error, 'That report could not be updated.')
+        failure.value = getErrorMessage(error, t('webui.groups.settings_reports.update_failed'))
       },
       onSettled: () => {
         acting.value = null
@@ -63,7 +65,11 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
 
 <template>
   <div class="flex flex-col gap-5">
-    <div role="radiogroup" aria-label="Report status" class="flex gap-1 self-start rounded-full bg-tile p-1">
+    <div
+      role="radiogroup"
+      :aria-label="t('webui.groups.settings_reports.status_label')"
+      class="flex gap-1 self-start rounded-full bg-tile p-1"
+    >
       <button
         v-for="option in ['open', 'closed'] as const"
         :key="option"
@@ -76,7 +82,7 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
         "
         @click="scope = option"
       >
-        {{ option === 'open' ? 'Open' : 'Resolved' }}
+        {{ option === 'open' ? t('webui.common.open') : t('webui.groups.settings_reports.scope_resolved') }}
       </button>
     </div>
 
@@ -86,16 +92,24 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
       <div v-for="index in 2" :key="index" class="h-40 rounded-tile bg-tile" />
     </div>
 
-    <p v-else-if="reports.isError.value" class="py-10 text-center text-mute">Reports did not load.</p>
+    <p v-else-if="reports.isError.value" class="py-10 text-center text-mute">
+      {{ t('webui.groups.settings_reports.load_failed') }}
+    </p>
 
     <div
       v-else-if="list.length === 0"
       class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"
     >
       <AppIcon name="shield-checkmark-outline" :size="32" class="text-mute" />
-      <p class="font-semibold">{{ scope === 'open' ? 'No open reports' : 'No resolved reports yet' }}</p>
+      <p class="font-semibold">
+        {{
+          scope === 'open'
+            ? t('webui.groups.settings_reports.empty_open')
+            : t('webui.groups.settings_reports.empty_resolved')
+        }}
+      </p>
       <p v-if="scope === 'open'" class="max-w-[320px] text-small text-pretty text-mute">
-        When members report a post or comment, it shows up here.
+        {{ t('webui.groups.settings_reports.empty_hint') }}
       </p>
     </div>
 
@@ -111,7 +125,7 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
             <span v-if="reason.count > 1" class="text-mute">×{{ reason.count }}</span>
           </span>
           <span class="ml-auto text-caption text-mute">
-            {{ pluralize(report.total, 'report', 'reports') }}
+            {{ t('webui.groups.settings_reports.report_count', { count: formatCount(report.total) }, report.total) }}
             <template v-if="report.latest_at">· {{ timeAgo(report.latest_at, 'short') }}</template>
           </span>
         </div>
@@ -131,7 +145,12 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <span class="text-small">
               <strong class="font-semibold">{{ account(report)?.acct }}</strong>
-              <span class="text-mute">· {{ report.item_type === 'post' ? 'Post' : 'Comment' }}</span>
+              <span class="text-mute">
+                ·
+                {{
+                  report.item_type === 'post' ? t('webui.groups.settings_reports.item_post') : t('webui.common.comment')
+                }}
+              </span>
             </span>
             <p v-if="text(report)" class="line-clamp-4 text-[15px] wrap-anywhere whitespace-pre-line">
               {{ text(report) }}
@@ -151,18 +170,18 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
               :to="groupPostRoute(group.id, report.post.id)"
               class="self-start pt-1 text-small font-semibold text-accent"
             >
-              Open post
+              {{ t('webui.common.open_post') }}
             </RouterLink>
             <RouterLink
               v-else-if="report.comment"
               :to="groupPostRoute(group.id, report.comment.post_id)"
               class="self-start pt-1 text-small font-semibold text-accent"
             >
-              Open comment
+              {{ t('webui.groups.settings_reports.open_comment') }}
             </RouterLink>
           </div>
         </div>
-        <p v-else class="text-[15px] text-mute">This content was already removed.</p>
+        <p v-else class="text-[15px] text-mute">{{ t('webui.groups.settings_reports.removed') }}</p>
 
         <div v-if="scope === 'open'" class="flex flex-wrap justify-end gap-2">
           <button
@@ -171,7 +190,7 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
             :disabled="acting === report.id"
             @click="run(report, 'dismiss')"
           >
-            Dismiss
+            {{ t('webui.common.dismiss') }}
           </button>
           <button
             v-if="report.post?.media_attachments.length && !report.post.sensitive"
@@ -180,7 +199,7 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
             :disabled="acting === report.id"
             @click="run(report, 'sensitive')"
           >
-            Mark sensitive
+            {{ t('webui.groups.settings_reports.mark_sensitive') }}
           </button>
           <button
             v-if="account(report)"
@@ -189,25 +208,35 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
             :disabled="acting === report.id"
             @click="deleting = report"
           >
-            Delete {{ report.item_type }}
+            {{
+              report.item_type === 'post'
+                ? t('webui.groups.settings_reports.delete_post')
+                : t('webui.groups.settings_reports.delete_comment')
+            }}
           </button>
         </div>
       </li>
     </ul>
 
-    <p v-if="reports.isFetchingNextPage.value" class="py-4 text-center text-small text-mute">Loading more</p>
+    <p v-if="reports.isFetchingNextPage.value" class="py-4 text-center text-small text-mute">
+      {{ t('webui.common.loading_more') }}
+    </p>
     <div ref="sentinel" class="h-px" />
 
     <ConfirmModal
       v-if="deleting"
-      :title="`Delete ${deleting.item_type}`"
+      :title="
+        deleting.item_type === 'post'
+          ? t('webui.groups.settings_reports.delete_post')
+          : t('webui.groups.settings_reports.delete_comment')
+      "
       :body="
         deleting.item_type === 'post'
-          ? 'The post and its comments will be removed from the group and the reports will be closed.'
-          : 'The comment and its replies will be removed and the reports will be closed.'
+          ? t('webui.groups.settings_reports.delete_post_body')
+          : t('webui.groups.settings_reports.delete_comment_body')
       "
-      confirm-label="Delete"
-      pending-label="Deleting"
+      :confirm-label="t('webui.common.delete')"
+      :pending-label="t('webui.common.deleting')"
       tone="danger"
       :pending="act.isPending.value"
       :error="act.isError.value ? getErrorMessage(act.error.value) : ''"

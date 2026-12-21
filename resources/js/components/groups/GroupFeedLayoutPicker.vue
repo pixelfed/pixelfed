@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import type { GroupFeedLayout } from '@/types/groups'
 
 defineProps<{
@@ -6,22 +7,23 @@ defineProps<{
   options: GroupFeedLayout[]
 }>()
 
+const { t } = useI18n()
 const emit = defineEmits<{
   'update:modelValue': [layout: GroupFeedLayout]
 }>()
 
 const LABELS: Record<GroupFeedLayout, string> = {
-  column: 'Column',
-  sidebar: 'Column and sidebar',
-  compact: 'Compact',
-  cards: 'Cards',
+  column: 'webui.groups.group_feed_layout_picker.column',
+  sidebar: 'webui.groups.group_feed_layout_picker.sidebar',
+  compact: 'webui.groups.group_feed_layout_picker.compact',
+  cards: 'webui.groups.group_feed_layout_picker.cards',
 }
 </script>
 
 <template>
   <div
     role="radiogroup"
-    aria-label="Feed layout"
+    :aria-label="t('webui.groups.group_feed_layout_picker.label')"
     class="flex shrink-0 gap-0.5 rounded-full bg-tile p-1"
     data-feed-layout-picker
   >
@@ -31,7 +33,7 @@ const LABELS: Record<GroupFeedLayout, string> = {
       type="button"
       role="radio"
       :aria-checked="modelValue === option"
-      :aria-label="LABELS[option]"
+      :aria-label="t(LABELS[option])"
       class="group/layout relative flex h-10 w-11 items-center justify-center rounded-full"
       :class="
         modelValue === option
@@ -68,7 +70,7 @@ const LABELS: Record<GroupFeedLayout, string> = {
         aria-hidden="true"
         class="pointer-events-none absolute top-full left-1/2 z-20 mt-2 hidden -translate-x-1/2 rounded-[10px] bg-ink px-2.5 py-1.5 text-caption font-semibold whitespace-nowrap text-bg group-hover/layout:block group-focus-visible/layout:block"
       >
-        {{ LABELS[option] }}
+        {{ t(LABELS[option]) }}
       </span>
     </button>
   </div>

@@ -67,6 +67,7 @@ import type { CommentFocusTarget } from '@/composables/useCommentFocus'
 import { useGroupsPrefs } from '@/composables/useGroupsPrefs'
 import { useQuietLanguage } from '@/composables/usePostLanguage'
 import { useToast } from '@/composables/useToast'
+import { i18n } from '@/i18n'
 import type {
   Group,
   GroupComment,
@@ -357,14 +358,14 @@ export function useHideDiscoverGroup() {
     },
     onSuccess: (_result, group) => {
       toast.show({
-        message: `${group.name} won’t be suggested`,
+        message: i18n.global.t('webui.groups.use_groups.hide_done', { name: group.name }),
         icon: 'eye-off-outline',
-        action: { label: 'Undo', run: () => unhide.mutate(group) },
+        action: { label: i18n.global.t('webui.common.undo'), run: () => unhide.mutate(group) },
       })
     },
     onError: () => {
       queryClient.invalidateQueries({ queryKey: [...keys.groups(), 'discover'] })
-      toast.show({ message: 'That group could not be hidden. Try again.' })
+      toast.show({ message: i18n.global.t('webui.groups.use_groups.hide_failed') })
     },
   })
 }

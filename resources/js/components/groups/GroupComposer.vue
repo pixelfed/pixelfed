@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import type { KlipyItem } from '@/api/klipy'
 import AppIcon from '@/components/AppIcon.vue'
@@ -24,7 +25,7 @@ import type { Group, GroupPollDraft, GroupPost } from '@/types/groups'
 import { primaryButton, secondaryButton } from '@/utils/form'
 import { emptyPoll, pollProblem } from '@/utils/groupPolls'
 import { similarSource } from '@/utils/groupSearch'
-import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
+import { GROUP_PHOTO_TYPES, groupPhotoTypesText, groupTakesTitles } from '@/utils/groups'
 import { takePastedImages } from '@/utils/paste'
 
 const MAX_MEDIA = 4
@@ -43,6 +44,7 @@ interface Draft {
   optimizing: boolean
 }
 
+const { t } = useI18n()
 const { user } = useSession()
 const route = useRoute()
 const router = useRouter()
@@ -259,17 +261,17 @@ function addFiles(files: File[]) {
   notice.value = ''
 
   if (gif.value && files.length > 0) {
-    failure.value = 'Remove the GIF to add photos.'
+    failure.value = t('webui.groups.group_composer.failure_gif_first')
     return
   }
 
   for (const file of files) {
     if (drafts.value.length >= MAX_MEDIA) {
-      failure.value = `You can add up to ${MAX_MEDIA} photos.`
+      failure.value = t('webui.groups.group_composer.failure_max_photos', { count: MAX_MEDIA })
       break
     }
     if (!ACCEPT.includes(file.type)) {
-      failure.value = `Photos must be ${GROUP_PHOTO_TYPES_TEXT}.`
+      failure.value = t('webui.groups.group_composer.failure_photo_types', { types: groupPhotoTypesText() })
       continue
     }
     const oversized = file.size > maxBytes.value
@@ -308,7 +310,7 @@ async function fitDraft(key: number, file: File) {
   } catch (error) {
     if (!controller.signal.aborted) {
       removeDraft(key)
-      failure.value = getErrorMessage(error, 'One of those photos is too large.')
+      failure.value = getErrorMessage(error, t('webui.groups.group_composer.failure_too_large'))
     }
   } finally {
     if (fitting.get(key) === controller) {
@@ -382,7 +384,7 @@ function submit() {
     {
       onSuccess: reset,
       onError: (error) => {
-        failure.value = getErrorMessage(error, 'Your post did not go through.')
+        failure.value = getErrorMessage(error, t('webui.groups.group_composer.post_failed'))
       },
     },
   )
@@ -395,9 +397,9 @@ function leftover(files: File[], photos: File[]): string {
   }
   const videos = rest.every((file) => file.type.startsWith('video/'))
   if (rest.length === 1) {
-    return videos ? ' · the video stays behind' : ' · the other file stays behind'
+    return ` · ${videos ? t('webui.groups.group_composer.leftover_video') : t('webui.groups.group_composer.leftover_file')}`
   }
-  return videos ? ' · the videos stay behind' : ' · the other files stay behind'
+  return ` · ${videos ? t('webui.groups.group_composer.leftover_videos') : t('webui.groups.group_composer.leftover_files')}`
 }
 
 useDropTarget(
@@ -408,23 +410,23 @@ useDropTarget(
     const adds = Math.min(room, photos.length)
     let detail =
       adds < photos.length
-        ? `The first ${adds} of ${photos.length} photos`
-        : `${adds} ${adds === 1 ? 'photo' : 'photos'}`
+        ? t('webui.groups.group_composer.drop_first', { adds, total: photos.length })
+        : t('webui.groups.group_composer.drop_photos', { count: adds }, adds)
     detail += leftover(files, photos)
     if (photos.length === 0) {
       detail = files.some((file) => file.type.startsWith('video/'))
-        ? 'Groups take photos only'
-        : `Groups take ${GROUP_PHOTO_TYPES_TEXT} photos`
+        ? t('webui.groups.group_composer.drop_photos_only')
+        : t('webui.groups.group_composer.drop_types', { types: groupPhotoTypesText() })
     } else if (gif.value) {
-      detail = 'Remove the GIF first'
+      detail = t('webui.groups.group_composer.drop_remove_gif')
     } else if (room === 0) {
-      detail = `Your group post already has ${MAX_MEDIA} photos`
+      detail = t('webui.groups.group_composer.drop_full', { count: MAX_MEDIA })
     }
     return [
       {
         key: 'group-post',
         icon: 'people-outline',
-        label: `Post in ${props.group.name}`,
+        label: t('webui.groups.group_composer.drop_label', { name: props.group.name }),
         detail,
         blocked: photos.length === 0 || !!gif.value || room === 0 || create.isPending.value,
         take: () => {
@@ -462,9 +464,14 @@ const roundPressed = `${roundShape} bg-ink text-bg`
     <div v-if="!open" class="@container flex h-[60px] items-center gap-2.5 rounded-full bg-tile pr-2 pl-2.5">
       <Avatar :src="user?.avatar" :name="user?.username" :size="40" />
       <button type="button" class="flex h-full min-w-0 flex-1 items-center text-left text-mute" @click="expand()">
-        <span class="truncate">Write something to the group</span>
+        <span class="truncate">{{ t('webui.groups.group_composer.write_placeholder') }}</span>
       </button>
-      <button type="button" :class="roundButton" aria-label="Add photos" @click="pickPhotos">
+      <button
+        type="button"
+        :class="roundButton"
+        :aria-label="t('webui.groups.group_composer.add_photos')"
+        @click="pickPhotos"
+      >
         <AppIcon name="image-outline" :size="20" />
       </button>
       <button
@@ -472,7 +479,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         type="button"
         class="@max-md:hidden"
         :class="roundButton"
-        aria-label="Add a GIF"
+        :aria-label="t('webui.groups.group_composer.add_gif')"
         aria-haspopup="dialog"
         data-gif-button
         @click="gifOpen = true"
@@ -484,7 +491,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         type="button"
         class="@max-md:hidden"
         :class="roundButton"
-        aria-label="Add a title"
+        :aria-label="t('webui.groups.group_composer.add_title')"
         @click="addTitle"
       >
         <AppIcon name="text-outline" :size="20" />
@@ -493,13 +500,19 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         type="button"
         class="@max-md:hidden"
         :class="roundButton"
-        aria-label="Add a poll"
+        :aria-label="t('webui.groups.group_composer.add_poll')"
         data-group-poll-toggle
         @click="togglePoll"
       >
         <AppIcon name="stats-chart-outline" :size="19" />
       </button>
-      <button type="button" class="@max-md:hidden" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
+      <button
+        type="button"
+        class="@max-md:hidden"
+        :class="roundButton"
+        :aria-label="t('webui.groups.group_composer.add_topic')"
+        @click="insertTopic"
+      >
         <AppIcon name="pricetag-outline" :size="20" />
       </button>
     </div>
@@ -519,13 +532,15 @@ const roundPressed = `${roundShape} bg-ink text-bg`
             data-group-title-field
           >
             <label class="min-w-0 flex-1">
-              <span class="sr-only">{{ poll ? 'Question' : 'Title' }}</span>
+              <span class="sr-only">
+                {{ poll ? t('webui.groups.group_composer.question') : t('webui.common.title') }}
+              </span>
               <input
                 ref="titleInput"
                 v-model="title"
                 type="text"
                 :maxlength="TITLE_MAX"
-                :placeholder="poll ? 'Ask a question' : 'Title'"
+                :placeholder="poll ? t('webui.groups.group_composer.question_placeholder') : t('webui.common.title')"
                 class="h-11 w-full bg-transparent text-[17px] font-semibold outline-none placeholder:font-normal placeholder:text-mute"
                 @keydown.enter.prevent="textarea?.focus()"
               />
@@ -534,7 +549,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
               v-if="!poll"
               type="button"
               class="flex size-9 shrink-0 items-center justify-center rounded-full text-mute hover:bg-screen hover:text-ink"
-              aria-label="Remove title"
+              :aria-label="t('webui.groups.group_composer.remove_title')"
               @click="removeTitle"
             >
               <AppIcon name="close" :size="18" />
@@ -542,12 +557,16 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           </div>
           <GroupFormatBar v-model="text" :textarea="textarea" class="pt-1" />
           <label class="min-w-0">
-            <span class="sr-only">Write something to {{ group.name }}</span>
+            <span class="sr-only">{{ t('webui.groups.group_composer.write_label', { name: group.name }) }}</span>
             <textarea
               ref="textarea"
               v-model="text"
               :rows="poll ? 1 : 3"
-              :placeholder="poll ? 'Add details (optional)' : 'Write something to the group'"
+              :placeholder="
+                poll
+                  ? t('webui.groups.group_composer.details_placeholder')
+                  : t('webui.groups.group_composer.write_placeholder')
+              "
               class="block [field-sizing:content] max-h-[50vh] min-h-[84px] w-full resize-none bg-transparent pt-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
               @keydown.meta.enter="submit"
               @keydown.ctrl.enter="submit"
@@ -558,13 +577,17 @@ const roundPressed = `${roundShape} bg-ink text-bg`
 
       <GroupPollEditor v-if="poll" v-model="poll" @remove="removePoll" />
 
-      <ul v-if="drafts.length" class="grid grid-cols-4 gap-2 @md:pl-[50px]" aria-label="Photos">
+      <ul v-if="drafts.length" class="grid grid-cols-4 gap-2 @md:pl-[50px]" :aria-label="t('webui.common.photos')">
         <li
           v-for="(draft, index) in drafts"
           :key="draft.key"
           v-bind="reorder.bind(index)"
           :tabindex="drafts.length > 1 ? 0 : undefined"
-          :aria-label="drafts.length > 1 ? `Photo ${index + 1} of ${drafts.length}` : undefined"
+          :aria-label="
+            drafts.length > 1
+              ? t('webui.groups.group_composer.photo_position', { number: index + 1, total: drafts.length })
+              : undefined
+          "
           class="relative aspect-square overflow-hidden rounded-xl bg-screen"
           :class="[
             reorder.over.value === index && reorder.from.value !== index
@@ -578,14 +601,14 @@ const roundPressed = `${roundShape} bg-ink text-bg`
             v-if="draft.optimizing"
             class="absolute inset-0 flex items-center justify-center bg-black/45 text-white"
             role="status"
-            :aria-label="`Optimizing photo ${draft.file.name}`"
+            :aria-label="t('webui.groups.group_composer.optimizing_photo', { name: draft.file.name })"
           >
             <span class="size-5 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" />
           </span>
           <button
             type="button"
             class="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white"
-            :aria-label="`Remove photo ${draft.file.name}`"
+            :aria-label="t('webui.groups.group_composer.remove_photo_named', { name: draft.file.name })"
             @click="removeDraft(draft.key)"
           >
             <AppIcon name="close" :size="16" />
@@ -595,17 +618,25 @@ const roundPressed = `${roundShape} bg-ink text-bg`
             class="absolute bottom-1.5 left-1.5 rounded-md px-1.5 py-0.5 text-micro font-bold"
             :class="draft.alt ? 'bg-white text-black' : 'bg-black/60 text-white'"
             :aria-pressed="editingAlt === draft.key"
-            :aria-label="`Describe photo ${draft.file.name}${altRequired && !draft.alt.trim() ? ', required' : ''}`"
+            :aria-label="
+              altRequired && !draft.alt.trim()
+                ? t('webui.groups.group_composer.describe_photo_required', { name: draft.file.name })
+                : t('webui.groups.group_composer.describe_photo_named', { name: draft.file.name })
+            "
             :data-alt-missing="altRequired && !draft.alt.trim() ? '' : undefined"
             @click="editingAlt = editingAlt === draft.key ? null : draft.key"
           >
-            {{ altRequired && !draft.alt.trim() ? '+ALT' : 'ALT' }}
+            {{
+              altRequired && !draft.alt.trim()
+                ? t('webui.groups.group_composer.alt_add_badge')
+                : t('webui.groups.group_composer.alt_badge')
+            }}
           </button>
         </li>
       </ul>
       <p v-if="drafts.length > 1" class="text-caption text-mute @md:pl-[50px]">
-        <span class="pointer-coarse:hidden">Drag the photos to change the order.</span>
-        <span class="hidden pointer-coarse:inline">Press and hold a photo to drag it.</span>
+        <span class="pointer-coarse:hidden">{{ t('webui.groups.group_composer.drag_hint') }}</span>
+        <span class="hidden pointer-coarse:inline">{{ t('webui.groups.group_composer.drag_hint_touch') }}</span>
       </p>
 
       <div v-if="gif" class="flex flex-col gap-2 @md:pl-[50px]">
@@ -625,7 +656,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           <button
             type="button"
             class="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white"
-            aria-label="Remove GIF"
+            :aria-label="t('webui.groups.group_composer.remove_gif')"
             @click="removeGif"
           >
             <AppIcon name="close" :size="16" />
@@ -635,19 +666,19 @@ const roundPressed = `${roundShape} bg-ink text-bg`
             class="absolute right-1.5 bottom-1.5 rounded-md px-1.5 py-0.5 text-micro font-bold"
             :class="gifAlt ? 'bg-white text-black' : 'bg-black/60 text-white'"
             :aria-pressed="editingAlt === -1"
-            aria-label="Describe the GIF"
+            :aria-label="t('webui.groups.group_composer.describe_gif_label')"
             @click="editingAlt = editingAlt === -1 ? null : -1"
           >
-            ALT
+            {{ t('webui.groups.group_composer.alt_badge') }}
           </button>
         </div>
         <label v-if="editingAlt === -1" class="flex flex-col gap-1.5">
-          <span class="text-small font-semibold text-mute">Describe this GIF</span>
+          <span class="text-small font-semibold text-mute">{{ t('webui.groups.group_composer.describe_gif') }}</span>
           <input
             v-model="gifAlt"
             type="text"
             :maxlength="limits.altTextLength"
-            placeholder="What happens in the GIF?"
+            :placeholder="t('webui.groups.group_composer.describe_gif_placeholder')"
             class="h-11 w-full rounded-xl border border-edge bg-bg px-3.5 text-[15px] outline-none placeholder:text-mute focus-visible:border-ink"
           />
         </label>
@@ -655,15 +686,15 @@ const roundPressed = `${roundShape} bg-ink text-bg`
 
       <label v-if="editing" class="flex flex-col gap-1.5 @md:pl-[50px]">
         <span class="text-small font-semibold text-mute">
-          Describe this photo
-          <span v-if="altRequired" class="font-normal">(required)</span>
+          {{ t('webui.groups.group_composer.describe_photo') }}
+          <span v-if="altRequired" class="font-normal">{{ t('webui.groups.group_composer.required') }}</span>
         </span>
         <input
           v-model="editing.alt"
           :aria-required="altRequired || undefined"
           type="text"
           :maxlength="limits.altTextLength"
-          placeholder="What is in the photo?"
+          :placeholder="t('webui.groups.group_composer.describe_photo_placeholder')"
           class="h-11 w-full rounded-xl border border-edge bg-bg px-3.5 text-[15px] outline-none placeholder:text-mute focus-visible:border-ink"
         />
       </label>
@@ -671,20 +702,20 @@ const roundPressed = `${roundShape} bg-ink text-bg`
       <p v-if="notice && !failure" class="text-caption text-mute @md:pl-[50px]" role="status">{{ notice }}</p>
       <p v-if="failure" class="text-caption text-like @md:pl-[50px]" role="alert">{{ failure }}</p>
       <p v-else-if="poll" class="text-caption text-mute @md:pl-[50px]" role="status" data-group-poll-hint>
-        {{ pollIssue || 'Your poll is ready to post.' }}
+        {{ pollIssue || t('webui.groups.group_composer.poll_ready') }}
       </p>
       <p v-else-if="altMissing" class="text-caption text-mute @md:pl-[50px]" role="status" data-group-alt-hint>
         {{ altHint(altMissing, drafts.length, 'post') }}
       </p>
       <p v-else class="text-caption text-mute @md:pl-[50px]" data-group-format-hint>
-        Select text and pick a style, or type Markdown. Tap ? for the full list.
+        {{ t('webui.groups.group_composer.format_hint') }}
       </p>
 
       <div class="flex flex-wrap items-center gap-2" data-group-compose-actions>
         <button
           type="button"
           :class="roundButton"
-          aria-label="Add photos"
+          :aria-label="t('webui.groups.group_composer.add_photos')"
           :disabled="drafts.length >= MAX_MEDIA || !!gif || !!poll"
           @click="pickPhotos"
         >
@@ -694,7 +725,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           v-if="gifs"
           type="button"
           :class="gif ? roundPressed : roundButton"
-          aria-label="Add a GIF"
+          :aria-label="t('webui.groups.group_composer.add_gif')"
           aria-haspopup="dialog"
           :disabled="drafts.length > 0 || !!poll"
           data-gif-button
@@ -706,7 +737,9 @@ const roundPressed = `${roundShape} bg-ink text-bg`
           v-if="titles && !poll"
           type="button"
           :class="titleOpen ? roundPressed : roundButton"
-          :aria-label="titleOpen ? 'Remove title' : 'Add a title'"
+          :aria-label="
+            titleOpen ? t('webui.groups.group_composer.remove_title') : t('webui.groups.group_composer.add_title')
+          "
           :aria-pressed="titleOpen"
           data-group-title-toggle
           @click="addTitle"
@@ -716,7 +749,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         <button
           type="button"
           :class="poll ? roundPressed : roundButton"
-          :aria-label="poll ? 'Remove poll' : 'Add a poll'"
+          :aria-label="poll ? t('webui.groups.group_composer.remove_poll') : t('webui.groups.group_composer.add_poll')"
           :aria-pressed="!!poll"
           :disabled="drafts.length > 0 || !!gif"
           data-group-poll-toggle
@@ -724,7 +757,12 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         >
           <AppIcon name="stats-chart-outline" :size="19" />
         </button>
-        <button type="button" :class="roundButton" aria-label="Add a topic" @click="insertTopic">
+        <button
+          type="button"
+          :class="roundButton"
+          :aria-label="t('webui.groups.group_composer.add_topic')"
+          @click="insertTopic"
+        >
           <AppIcon name="pricetag-outline" :size="20" />
         </button>
         <span
@@ -736,7 +774,7 @@ const roundPressed = `${roundShape} bg-ink text-bg`
         </span>
         <div class="flex items-center gap-2 @max-md:basis-full @max-md:justify-end">
           <button type="button" class="h-touch px-3 text-[15px] font-semibold text-ink-soft" @click="reset">
-            Cancel
+            {{ t('webui.common.cancel') }}
           </button>
           <button
             type="button"
@@ -746,10 +784,12 @@ const roundPressed = `${roundShape} bg-ink text-bg`
             @click="previewing = true"
           >
             <AppIcon name="eye-outline" :size="17" />
-            Preview
+            {{ t('webui.common.preview') }}
           </button>
           <button type="submit" :class="primaryButton" :disabled="!canPost">
-            {{ create.isPending.value ? 'Posting' : 'Post' }}
+            {{
+              create.isPending.value ? t('webui.groups.group_composer.posting') : t('webui.groups.group_composer.post')
+            }}
           </button>
         </div>
       </div>

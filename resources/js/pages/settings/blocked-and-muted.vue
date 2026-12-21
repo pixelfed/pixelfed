@@ -1,19 +1,35 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
 import { keys } from '@/api/keys'
 import { fetchPrivacyCounts } from '@/api/settings'
 import SettingsCard from '@/components/Settings/SettingsCard.vue'
 import SettingsLinkRow from '@/components/Settings/SettingsLinkRow.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
-import { settingsRoute } from '@/lib/settingsNav'
+import { pageLabel, settingsRoute } from '@/lib/settingsNav'
 import type { PrivacyCounts, SettingsPageKey } from '@/types/settings'
 import { formatCount } from '@/utils/format'
 
-const ROWS: { key: SettingsPageKey; hint: string; count: keyof PrivacyCounts }[] = [
-  { key: 'Blocked accounts', hint: "They can't follow you, see your posts or message you", count: 'blocked' },
-  { key: 'Muted accounts', hint: 'Their posts stay out of your feeds', count: 'muted' },
-  { key: 'Blocked servers', hint: 'Nobody from these servers can reach you', count: 'domains' },
-]
+const { t } = useI18n()
+
+const ROWS = computed<{ key: SettingsPageKey; hint: string; count: keyof PrivacyCounts }[]>(() => [
+  {
+    key: 'Blocked accounts',
+    hint: t('webui.settings.blocked_muted.blocked_accounts_hint'),
+    count: 'blocked',
+  },
+  {
+    key: 'Muted accounts',
+    hint: t('webui.settings.blocked_muted.muted_accounts_hint'),
+    count: 'muted',
+  },
+  {
+    key: 'Blocked servers',
+    hint: t('webui.settings.blocked_muted.blocked_servers_hint'),
+    count: 'domains',
+  },
+])
 
 const counts = useQuery({
   queryKey: keys.settings('privacy-counts'),
@@ -27,12 +43,12 @@ function value(key: keyof PrivacyCounts): string {
 </script>
 
 <template>
-  <SettingsPage page="Blocked and muted" title="Blocked and muted">
+  <SettingsPage page="Blocked and muted" :title="t('webui.settings.blocked_muted.title')">
     <SettingsCard>
       <SettingsLinkRow
         v-for="row in ROWS"
         :key="row.key"
-        :label="row.key"
+        :label="pageLabel(row.key)"
         :hint="row.hint"
         :value="value(row.count)"
         :to="settingsRoute(row.key)"

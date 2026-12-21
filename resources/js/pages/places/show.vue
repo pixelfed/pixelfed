@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import PostGridSkeleton from '@/components/PostGridSkeleton.vue'
@@ -19,6 +20,7 @@ const props = defineProps<{
   slug?: string
 }>()
 
+const { t } = useI18n()
 const { active } = useLayout()
 const router = useRouter()
 const sentinel = ref<HTMLElement | null>(null)
@@ -47,13 +49,15 @@ const mapUrl = computed(() => {
   }
   return `https://www.openstreetmap.org/?mlat=${value.lat}&mlon=${value.long}#map=12/${value.lat}/${value.long}`
 })
-const mapLabel = computed(() => (approximate.value ? 'View the area on a map' : 'View on a map'))
+const mapLabel = computed(() =>
+  approximate.value ? t('webui.places.view_area_on_map') : t('webui.places.view_on_map'),
+)
 const status = computed(() => {
   const value = place.data.value
   if (value?.pending) {
-    return 'Added by the community and waiting for a moderator to check it.'
+    return t('webui.places.pending')
   }
-  return value?.community ? 'Added by the community.' : ''
+  return value?.community ? t('webui.places.community') : ''
 })
 
 watch(
@@ -68,11 +72,15 @@ watch(
 
 function sent() {
   suggesting.value = false
-  notice.value = 'Thanks. A moderator will look at your suggestion.'
+  notice.value = t('webui.places.suggestion_sent')
 }
 
 useDocumentTitle(() =>
-  place.data.value ? [name.value, area.value].filter(Boolean).join(', ') : notFound.value ? 'Not found' : null,
+  place.data.value
+    ? [name.value, area.value].filter(Boolean).join(', ')
+    : notFound.value
+      ? t('webui.common.not_found')
+      : null,
 )
 
 useInfiniteScroll(sentinel, () => {
@@ -85,9 +93,11 @@ useInfiniteScroll(sentinel, () => {
 <template>
   <section v-if="notFound || place.isError.value" class="flex flex-col items-start gap-3 py-16">
     <h1 class="font-display text-display">
-      {{ notFound ? 'This place is not available.' : 'This place did not load.' }}
+      {{ notFound ? t('webui.places.unavailable') : t('webui.places.load_failed') }}
     </h1>
-    <RouterLink :to="{ name: 'search' }" class="text-small font-semibold text-accent">Search instead</RouterLink>
+    <RouterLink :to="{ name: 'search' }" class="text-small font-semibold text-accent">
+      {{ t('webui.places.search_instead') }}
+    </RouterLink>
   </section>
 
   <div v-else class="flex flex-col" :class="active === 'dock' ? 'gap-10' : 'pt-10'">
@@ -120,7 +130,7 @@ useInfiniteScroll(sentinel, () => {
             data-place-suggest
             @click="suggesting = true"
           >
-            Suggest an edit
+            {{ t('webui.places.suggest_edit') }}
           </button>
         </div>
         <p v-if="notice" role="status" class="text-small font-semibold">{{ notice }}</p>
@@ -168,7 +178,7 @@ useInfiniteScroll(sentinel, () => {
             data-place-suggest
             @click="suggesting = true"
           >
-            Suggest an edit
+            {{ t('webui.places.suggest_edit') }}
           </button>
         </div>
         <p v-if="notice" role="status" class="text-small font-semibold">{{ notice }}</p>
@@ -182,9 +192,13 @@ useInfiniteScroll(sentinel, () => {
 
       <PostGridSkeleton v-if="timeline.isPending.value" />
 
-      <p v-else-if="timeline.isError.value" class="py-10 text-center text-mute">Posts did not load.</p>
+      <p v-else-if="timeline.isError.value" class="py-10 text-center text-mute">
+        {{ t('webui.places.posts_load_failed') }}
+      </p>
 
-      <p v-else-if="posts.length === 0" class="py-10 text-center text-mute">No public posts from here yet.</p>
+      <p v-else-if="posts.length === 0" class="py-10 text-center text-mute">
+        {{ t('webui.places.no_posts') }}
+      </p>
 
       <PostViews v-else :statuses="posts" />
     </div>

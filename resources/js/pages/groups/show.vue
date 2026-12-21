@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import GroupAbout from '@/components/groups/GroupAbout.vue'
 import GroupDiscussion from '@/components/groups/GroupDiscussion.vue'
 import GroupGate from '@/components/groups/GroupGate.vue'
@@ -13,6 +14,7 @@ import { useGroup } from '@/composables/useGroups'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
 import type { GroupTab } from '@/utils/groups'
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
@@ -48,7 +50,12 @@ const gate = computed<'private' | 'signed-in' | null>(() => {
 
 <template>
   <div class="flex flex-col" :class="active === 'dock' ? 'gap-5' : 'gap-6 pt-6'">
-    <div v-if="query.isPending.value" class="flex flex-col gap-[18px]" aria-busy="true" aria-label="Loading group">
+    <div
+      v-if="query.isPending.value"
+      class="flex flex-col gap-[18px]"
+      aria-busy="true"
+      :aria-label="t('webui.groups.show_page.loading_label')"
+    >
       <div class="h-40 rounded-tile bg-tile" />
       <div class="flex items-center gap-4">
         <span class="size-16 rounded-[18px] bg-tile" />

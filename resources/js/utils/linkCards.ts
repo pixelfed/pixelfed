@@ -1,4 +1,6 @@
 import type { RouteLocationRaw } from 'vue-router'
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import { appConfig } from '@/lib/config'
 import type { DirectMessage, LinkCard, LinkCardType, LinkPreviewData } from '@/types/direct'
 import type { Group } from '@/types/groups'
@@ -168,16 +170,10 @@ export function cardRoute(card: LinkCard): RouteLocationRaw | null {
   }
 }
 
-export function unavailableTitle(type: LinkCardType): string {
-  return `This ${CARD_NOUN[type]} isn’t available`
+export function unavailableTitle(type: LinkCardType, t: Translate = i18n.global.t): string {
+  return t(`webui.linkcards.unavailable.${type}`)
 }
-
-export function groupMeta(group: Group): string {
-  const kind =
-    group.membership === 'private'
-      ? 'Private group'
-      : group.membership === 'local'
-        ? 'Server only group'
-        : 'Public group'
-  return `${kind} · ${formatCount(group.member_count)} ${group.member_count === 1 ? 'member' : 'members'}`
+export function groupMeta(group: Group, t: Translate = i18n.global.t): string {
+  const kind = group.membership === 'private' ? 'private' : group.membership === 'local' ? 'local' : 'public'
+  return t(`webui.linkcards.group_meta.${kind}`, { count: formatCount(group.member_count) }, group.member_count)
 }

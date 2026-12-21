@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
@@ -23,7 +24,8 @@ import { getErrorMessage } from '@/lib/http'
 import type { Application, ApplicationDetail, ApplicationStatus } from '@/types/admin'
 import { applicationInTab, compactNumber, formatWait } from '@/utils/admin'
 import { textareaClass, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 const STATUSES: ApplicationStatus[] = ['open', 'asked', 'decided', 'unverified']
 const TONES = [
@@ -131,22 +133,37 @@ const pending = computed(() => approve.isPending.value || reject.isPending.value
 const tabs = computed(() => {
   const s = stats.value
   return [
-    { key: 'open' as const, label: s ? `Waiting ${compactNumber(s.open)}` : 'Waiting' },
-    { key: 'asked' as const, label: s?.asked ? `Asked ${compactNumber(s.asked)}` : 'Asked' },
-    { key: 'decided' as const, label: 'Decided' },
-    { key: 'unverified' as const, label: s?.unverified ? `Unverified ${compactNumber(s.unverified)}` : 'Unverified' },
+    {
+      key: 'open' as const,
+      label: s
+        ? t('webui.admin.onboarding.tab_waiting_count', { count: compactNumber(s.open) })
+        : t('webui.admin.onboarding.tab_waiting'),
+    },
+    {
+      key: 'asked' as const,
+      label: s?.asked
+        ? t('webui.admin.onboarding.tab_asked_count', { count: compactNumber(s.asked) })
+        : t('webui.admin.onboarding.tab_asked'),
+    },
+    { key: 'decided' as const, label: t('webui.admin.onboarding.tab_decided') },
+    {
+      key: 'unverified' as const,
+      label: s?.unverified
+        ? t('webui.admin.onboarding.tab_unverified_count', { count: compactNumber(s.unverified) })
+        : t('webui.admin.onboarding.tab_unverified'),
+    },
   ]
 })
 
 const summary = computed(() => {
   const s = stats.value
   if (!s) {
-    return `People who want to join ${appConfig.domain}`
+    return t('webui.admin.onboarding.summary_none', { domain: appConfig.domain })
   }
   if (!s.open) {
-    return 'Nobody is waiting right now'
+    return t('webui.admin.onboarding.summary_empty')
   }
-  return `${pluralize(s.open, 'person is', 'people are')} waiting to join ${appConfig.domain}`
+  return t('webui.admin.onboarding.summary_waiting', { count: formatCount(s.open), domain: appConfig.domain }, s.open)
 })
 
 const kicker = computed(() => {
@@ -155,28 +172,42 @@ const kicker = computed(() => {
     return ''
   }
   if (app.state === 'approved' || app.state === 'rejected') {
-    return app.state === 'approved' ? 'Approved' : 'Rejected'
+    return app.state === 'approved' ? t('webui.admin.onboarding.approved') : t('webui.admin.onboarding.rejected')
   }
   if (app.state === 'unverified') {
-    return 'Email not confirmed'
+    return t('webui.admin.onboarding.kicker_unverified')
   }
   if (index.value >= 0 && status.value !== 'decided') {
-    const label = status.value === 'asked' ? 'Waiting on their reply' : 'Application'
-    return `${label} ${formatCount(index.value + 1)} of ${formatCount(Math.max(tabTotal.value, index.value + 1))}`
+    return t(
+      status.value === 'asked'
+        ? 'webui.admin.onboarding.kicker_asked_of'
+        : 'webui.admin.onboarding.kicker_application_of',
+      { index: formatCount(index.value + 1), total: formatCount(Math.max(tabTotal.value, index.value + 1)) },
+    )
   }
-  return app.state === 'asked' ? 'Waiting on their reply' : app.state === 'replied' ? 'They replied' : 'Application'
+  return app.state === 'asked'
+    ? t('webui.admin.onboarding.kicker_asked')
+    : app.state === 'replied'
+      ? t('webui.admin.onboarding.kicker_replied')
+      : t('webui.admin.onboarding.kicker_application')
 })
 
 const facts = computed(() => {
   const app = full.value
   const loading = !app
   const out = [
-    { label: 'Country', value: loading ? '' : app.country || 'Unknown' },
-    { label: 'Network', value: loading ? '' : app.network || 'Unknown' },
-    { label: 'Email', value: current.value?.email_verified ? 'Verified' : 'Not yet' },
+    { label: t('webui.common.country'), value: loading ? '' : app.country || t('webui.admin.onboarding.unknown') },
+    {
+      label: t('webui.admin.onboarding.fact_network'),
+      value: loading ? '' : app.network || t('webui.admin.onboarding.unknown'),
+    },
+    {
+      label: t('webui.common.email'),
+      value: current.value?.email_verified ? t('webui.common.verified') : t('webui.admin.onboarding.fact_not_yet'),
+    },
   ]
   if (app?.invited_by) {
-    out.push({ label: 'Invited by', value: `@${app.invited_by}` })
+    out.push({ label: t('webui.admin.onboarding.fact_invited_by'), value: `@${app.invited_by}` })
   }
   return out
 })
@@ -187,8 +218,24 @@ const decidedLine = computed(() => {
     return ''
   }
   const when = app.decided_at ? timeAgo(app.decided_at) : ''
-  const verb = app.state === 'approved' ? 'Approved' : 'Rejected'
-  return [app.decided_by ? `${verb} by @${app.decided_by}` : verb, when].filter(Boolean).join(' ')
+  const approved = app.state === 'approved'
+  if (app.decided_by && when) {
+    return t(approved ? 'webui.admin.onboarding.approved_by_time' : 'webui.admin.onboarding.rejected_by_time', {
+      name: app.decided_by,
+      time: when,
+    })
+  }
+  if (app.decided_by) {
+    return t(approved ? 'webui.admin.onboarding.approved_by' : 'webui.admin.onboarding.rejected_by', {
+      name: app.decided_by,
+    })
+  }
+  if (when) {
+    return t(approved ? 'webui.admin.onboarding.approved_time' : 'webui.admin.onboarding.rejected_time', {
+      time: when,
+    })
+  }
+  return approved ? t('webui.admin.onboarding.approved') : t('webui.admin.onboarding.rejected')
 })
 
 const upNext = computed(() => rows.value.filter((row) => row.id !== selectedId.value))
@@ -197,10 +244,10 @@ const visibleNext = computed(() => (showAllNext.value ? upNext.value : upNext.va
 const nextTitle = computed(
   () =>
     ({
-      open: 'Up next',
-      asked: 'Also waiting on a reply',
-      decided: 'Recently decided',
-      unverified: 'Also unconfirmed',
+      open: t('webui.admin.onboarding.next_open'),
+      asked: t('webui.admin.onboarding.next_asked'),
+      decided: t('webui.admin.onboarding.next_decided'),
+      unverified: t('webui.admin.onboarding.next_unverified'),
     })[status.value],
 )
 
@@ -209,27 +256,39 @@ const emptyCopy = computed(() => {
   switch (status.value) {
     case 'open':
       return {
-        title: 'All caught up',
+        title: t('webui.admin.onboarding.empty_open_title'),
         body:
           approved + rejected > 0
-            ? `You approved ${formatCount(approved)} and rejected ${formatCount(rejected)} this session.`
-            : 'New applications show up here once people confirm their email.',
+            ? t('webui.admin.onboarding.empty_open_tally', {
+                approved: formatCount(approved),
+                rejected: formatCount(rejected),
+              })
+            : t('webui.admin.onboarding.empty_open_body'),
       }
     case 'asked':
-      return { title: 'No open questions', body: 'Applications you ask about wait here until the person replies.' }
+      return {
+        title: t('webui.admin.onboarding.empty_asked_title'),
+        body: t('webui.admin.onboarding.empty_asked_body'),
+      }
     case 'decided':
-      return { title: 'Nothing decided yet', body: 'Applications you approve or reject show up here.' }
+      return {
+        title: t('webui.admin.onboarding.empty_decided_title'),
+        body: t('webui.admin.onboarding.empty_decided_body'),
+      }
     default:
-      return { title: 'Everyone confirmed', body: 'Nobody is waiting to confirm their email address.' }
+      return {
+        title: t('webui.admin.onboarding.empty_unverified_title'),
+        body: t('webui.admin.onboarding.empty_unverified_body'),
+      }
   }
 })
 
 const month = computed(() => {
   const s = stats.value
   return [
-    { label: 'approved', value: s ? compactNumber(s.approved_month) : '' },
-    { label: 'rejected', value: s ? compactNumber(s.rejected_month) : '' },
-    { label: 'average wait', value: s ? formatWait(s.average_wait) : '' },
+    { label: t('webui.admin.onboarding.month_approved'), value: s ? compactNumber(s.approved_month) : '' },
+    { label: t('webui.admin.onboarding.month_rejected'), value: s ? compactNumber(s.rejected_month) : '' },
+    { label: t('webui.admin.onboarding.month_wait'), value: s ? formatWait(s.average_wait) : '' },
   ]
 })
 
@@ -247,15 +306,15 @@ function initial(name: string | null): string {
   return ((name ?? '').replace(/[^a-z0-9]/gi, '')[0] ?? '?').toUpperCase()
 }
 
-function handle(name: string | null, fallback = 'this applicant'): string {
+function handle(name: string | null, fallback = t('webui.admin.onboarding.handle_fallback')): string {
   return name ? `@${name}` : fallback
 }
 
 function rowLine(row: Application): string {
   if (row.state === 'approved' || row.state === 'rejected') {
-    return `${row.state === 'approved' ? 'Approved' : 'Rejected'} ${timeAgo(row.decided_at)}`
+    return `${row.state === 'approved' ? t('webui.admin.onboarding.approved') : t('webui.admin.onboarding.rejected')} ${timeAgo(row.decided_at)}`
   }
-  return row.answer || `Applied ${timeAgo(row.created_at)}`
+  return row.answer || t('webui.admin.onboarding.applied_ago', { time: timeAgo(row.created_at) })
 }
 
 function select(id: string | null) {
@@ -303,11 +362,11 @@ function runApprove() {
     onSuccess: (result) => {
       tally.value.approved++
       asking.value = false
-      showNotice(`Approved ${handle(result.username)}. They got an email saying they can sign in.`)
+      showNotice(t('webui.admin.onboarding.notice_approved', { who: handle(result.username) }))
       advance(result, next)
     },
     onError: (error) => {
-      actionError.value = getErrorMessage(error, 'The application could not be approved.')
+      actionError.value = getErrorMessage(error, t('webui.admin.onboarding.approve_failed'))
     },
   })
 }
@@ -335,11 +394,11 @@ function runReject() {
         tally.value.rejected++
         rejecting.value = false
         asking.value = false
-        showNotice(`Rejected ${handle(result.username)}.`)
+        showNotice(t('webui.admin.onboarding.notice_rejected', { who: handle(result.username) }))
         advance(result, next)
       },
       onError: (error) => {
-        rejectError.value = getErrorMessage(error, 'The application could not be rejected.')
+        rejectError.value = getErrorMessage(error, t('webui.admin.onboarding.reject_failed'))
       },
     },
   )
@@ -368,11 +427,11 @@ function runAsk() {
       onSuccess: (result) => {
         asking.value = false
         question.value = ''
-        showNotice(`Sent your question to ${handle(result.username)}. It waits under Asked until they reply.`)
+        showNotice(t('webui.admin.onboarding.notice_asked', { who: handle(result.username) }))
         advance(result, next)
       },
       onError: (error) => {
-        actionError.value = getErrorMessage(error, 'Your question could not be sent.')
+        actionError.value = getErrorMessage(error, t('webui.admin.onboarding.ask_failed'))
       },
     },
   )
@@ -441,36 +500,49 @@ onBeforeUnmount(() => {
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
         <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
-          Onboarding
+          {{ t('webui.admin.onboarding.title') }}
         </h1>
         <p class="text-body-lg text-ink-soft">{{ summary }}</p>
       </div>
-      <p v-if="actionable" class="hidden items-center gap-2 text-small text-mute lg:flex">
-        Keys
-        <kbd
-          class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
-        >
-          A
-        </kbd>
-        approve
-        <kbd
-          class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
-        >
-          Q
-        </kbd>
-        ask
-        <kbd
-          class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
-        >
-          R
-        </kbd>
-        reject
-      </p>
+      <I18nT
+        v-if="actionable"
+        keypath="webui.admin.onboarding.keys_hint"
+        tag="p"
+        scope="global"
+        class="hidden items-center gap-2 text-small text-mute lg:flex"
+      >
+        <template #approve>
+          <kbd
+            class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
+          >
+            A
+          </kbd>
+        </template>
+        <template #ask>
+          <kbd
+            class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
+          >
+            Q
+          </kbd>
+        </template>
+        <template #reject>
+          <kbd
+            class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
+          >
+            R
+          </kbd>
+        </template>
+      </I18nT>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
       <div class="relative max-w-full overflow-x-auto [&_[role=tab]]:shrink-0 [&_[role=tab]]:whitespace-nowrap">
-        <SegmentedTabs v-model="status" :options="tabs" label="Application status" variant="pill" />
+        <SegmentedTabs
+          v-model="status"
+          :options="tabs"
+          :label="t('webui.admin.onboarding.status_label')"
+          variant="pill"
+        />
       </div>
       <p
         v-if="notice"
@@ -482,9 +554,9 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Applications could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.onboarding.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else class="flex flex-wrap items-start gap-5">
@@ -502,7 +574,7 @@ onBeforeUnmount(() => {
       >
         <div class="flex flex-wrap justify-between gap-3 text-label text-mute">
           <span>{{ kicker }}</span>
-          <span>Applied {{ timeAgo(current.created_at) }}</span>
+          <span>{{ t('webui.admin.onboarding.applied_ago', { time: timeAgo(current.created_at) }) }}</span>
         </div>
 
         <div class="flex items-center gap-4 sm:gap-[18px]">
@@ -518,21 +590,21 @@ onBeforeUnmount(() => {
               class="m-0 font-display text-[34px] leading-none font-extrabold tracking-[-0.05em] break-words sm:text-[48px]"
               :class="current.username ? '' : 'text-mute'"
             >
-              {{ current.username ?? 'No username' }}
+              {{ current.username ?? t('webui.admin.onboarding.no_username') }}
             </h2>
             <span class="truncate text-ink-soft">{{ current.email }}</span>
           </div>
         </div>
 
         <div class="flex flex-col gap-2">
-          <span class="text-label text-mute">Why do you want to join?</span>
+          <span class="text-label text-mute">{{ t('webui.admin.onboarding.why_label') }}</span>
           <p
             v-if="current.answer"
             class="m-0 font-display text-[22px] leading-[1.25] font-semibold tracking-[-0.02em] break-words whitespace-pre-line sm:text-[28px]"
           >
             {{ current.answer }}
           </p>
-          <p v-else class="m-0 text-body-lg text-mute">They did not write anything.</p>
+          <p v-else class="m-0 text-body-lg text-mute">{{ t('webui.admin.onboarding.no_answer') }}</p>
         </div>
 
         <dl class="m-0 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2.5">
@@ -549,7 +621,11 @@ onBeforeUnmount(() => {
           </div>
         </dl>
 
-        <section v-if="full?.thread.length" aria-label="Questions and replies" class="flex flex-col gap-2">
+        <section
+          v-if="full?.thread.length"
+          :aria-label="t('webui.admin.onboarding.thread_label')"
+          class="flex flex-col gap-2"
+        >
           <div
             v-for="entry in full.thread"
             :key="entry.id"
@@ -559,8 +635,12 @@ onBeforeUnmount(() => {
             <span class="text-small font-semibold text-mute">
               {{
                 entry.from === 'staff'
-                  ? `${entry.author ? `@${entry.author}` : 'Staff'} asked`
-                  : `${handle(current.username, 'Applicant')} replied`
+                  ? entry.author
+                    ? t('webui.admin.onboarding.thread_asked', { name: entry.author })
+                    : t('webui.admin.onboarding.thread_staff_asked')
+                  : t('webui.admin.onboarding.thread_replied', {
+                      name: handle(current.username, t('webui.admin.onboarding.applicant_fallback')),
+                    })
               }}
               · {{ timeAgo(entry.created_at) }}
             </span>
@@ -573,15 +653,20 @@ onBeforeUnmount(() => {
           v-else-if="current.state === 'unverified'"
           class="m-0 rounded-[18px] bg-surface px-[18px] py-3.5 text-ink-soft"
         >
-          They have not confirmed their email address yet. You can decide once they do.
+          {{ t('webui.admin.onboarding.unverified_note') }}
         </p>
 
         <form v-if="asking" class="flex flex-col gap-2.5" @submit.prevent="runAsk">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label for="onboarding-question" class="text-body font-semibold">
-              Ask {{ handle(current.username) }} a question
+              {{ t('webui.admin.onboarding.ask_label', { who: handle(current.username) }) }}
             </label>
-            <DropdownMenu v-if="templates.data.value?.length" label="Message templates" title="Templates" :width="280">
+            <DropdownMenu
+              v-if="templates.data.value?.length"
+              :label="t('webui.admin.onboarding.templates_label')"
+              :title="t('webui.admin.onboarding.templates_title')"
+              :width="280"
+            >
               <template #trigger="{ toggle, expanded }">
                 <button
                   type="button"
@@ -590,7 +675,7 @@ onBeforeUnmount(() => {
                   :aria-expanded="expanded"
                   @click="toggle"
                 >
-                  Use a template
+                  {{ t('webui.admin.onboarding.use_template') }}
                 </button>
               </template>
               <DropdownItem
@@ -608,13 +693,13 @@ onBeforeUnmount(() => {
             v-model="question"
             rows="4"
             :maxlength="ASK_MAX + 100"
-            placeholder="What would you like to know?"
+            :placeholder="t('webui.admin.onboarding.question_placeholder')"
             :class="textareaClass"
             class="resize-y bg-surface"
             @keydown.esc.stop="asking = false"
           />
           <p class="m-0 text-small text-mute">
-            They get an email with a link to reply. The application moves to Asked until they answer.
+            {{ t('webui.admin.onboarding.ask_hint') }}
           </p>
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <button
@@ -622,15 +707,17 @@ onBeforeUnmount(() => {
               class="inline-flex h-12 items-center rounded-full bg-ink px-[22px] font-semibold text-bg disabled:opacity-40"
               :disabled="question.trim().length < 5 || remaining < 0 || pending"
             >
-              {{ ask.isPending.value ? 'Sending' : 'Send question' }}
+              {{ ask.isPending.value ? t('webui.common.sending') : t('webui.admin.onboarding.send_question') }}
             </button>
-            <button type="button" class="h-12 px-3 font-semibold text-accent" @click="asking = false">Cancel</button>
+            <button type="button" class="h-12 px-3 font-semibold text-accent" @click="asking = false">
+              {{ t('webui.common.cancel') }}
+            </button>
             <span class="flex-1" />
             <span class="text-small tabular-nums" :class="remaining < 0 ? 'text-like' : 'text-mute'">
               {{
                 remaining < 0
-                  ? `${formatCount(-remaining)} over`
-                  : pluralize(remaining, 'character left', 'characters left')
+                  ? t('webui.admin.onboarding.over', { count: formatCount(-remaining) })
+                  : t('webui.admin.onboarding.characters_left', { count: formatCount(remaining) }, remaining)
               }}
             </span>
           </div>
@@ -644,7 +731,7 @@ onBeforeUnmount(() => {
             aria-keyshortcuts="A"
             @click="runApprove"
           >
-            {{ approve.isPending.value ? 'Approving' : 'Approve' }}
+            {{ approve.isPending.value ? t('webui.admin.onboarding.approving') : t('webui.common.approve') }}
           </button>
           <button
             type="button"
@@ -653,7 +740,7 @@ onBeforeUnmount(() => {
             aria-keyshortcuts="Q"
             @click="startAsk"
           >
-            Ask a question
+            {{ t('webui.admin.onboarding.ask_question') }}
           </button>
           <button
             type="button"
@@ -662,11 +749,11 @@ onBeforeUnmount(() => {
             aria-keyshortcuts="R"
             @click="startReject"
           >
-            Reject
+            {{ t('webui.admin.onboarding.reject') }}
           </button>
         </div>
         <p v-if="actionable && !current.username" class="-mt-3 text-small text-mute">
-          No username was saved with this application, so it cannot be approved. Reject it and ask them to apply again.
+          {{ t('webui.admin.onboarding.no_username_note') }}
         </p>
         <p v-if="actionError" class="-mt-3 text-small text-like" role="alert">{{ actionError }}</p>
       </article>
@@ -675,9 +762,11 @@ onBeforeUnmount(() => {
         v-else-if="detail.isError.value"
         class="flex min-w-0 flex-[2_1_560px] flex-col gap-1 rounded-[36px] bg-tile p-9"
       >
-        <p class="text-body-lg font-semibold">This application could not be loaded.</p>
+        <p class="text-body-lg font-semibold">{{ t('webui.admin.onboarding.detail_failed') }}</p>
         <p class="text-body text-mute">{{ getErrorMessage(detail.error.value) }}</p>
-        <button type="button" :class="textButton" class="self-start" @click="select(null)">Back to the list</button>
+        <button type="button" :class="textButton" class="self-start" @click="select(null)">
+          {{ t('webui.admin.onboarding.back_to_list') }}
+        </button>
       </div>
 
       <article
@@ -709,7 +798,7 @@ onBeforeUnmount(() => {
               </span>
               <span class="flex min-w-0 flex-1 flex-col">
                 <span class="truncate font-semibold" :class="row.username ? '' : 'text-mute'">
-                  {{ row.username ?? 'No username' }}
+                  {{ row.username ?? t('webui.admin.onboarding.no_username') }}
                 </span>
                 <span class="truncate text-small text-mute">{{ rowLine(row) }}</span>
               </span>
@@ -717,10 +806,12 @@ onBeforeUnmount(() => {
                 v-if="row.state === 'replied'"
                 class="shrink-0 rounded-full bg-surface px-2.5 py-1 text-caption font-semibold"
               >
-                Replied
+                {{ t('webui.admin.onboarding.row_replied') }}
               </span>
             </button>
-            <p v-if="!upNext.length" class="border-t border-line py-2.5 text-mute">Nobody else is waiting</p>
+            <p v-if="!upNext.length" class="border-t border-line py-2.5 text-mute">
+              {{ t('webui.admin.onboarding.next_empty') }}
+            </p>
             <button
               v-if="upNext.length > NEXT_LIMIT && !showAllNext"
               type="button"
@@ -728,7 +819,7 @@ onBeforeUnmount(() => {
               class="self-start"
               @click="showAllNext = true"
             >
-              Show {{ formatCount(upNext.length - NEXT_LIMIT) }} more
+              {{ t('webui.admin.onboarding.show_more_count', { count: formatCount(upNext.length - NEXT_LIMIT) }) }}
             </button>
             <button
               v-else-if="showAllNext && list.hasNextPage.value"
@@ -738,7 +829,7 @@ onBeforeUnmount(() => {
               :disabled="list.isFetchingNextPage.value"
               @click="list.fetchNextPage()"
             >
-              {{ list.isFetchingNextPage.value ? 'Loading' : 'Load more' }}
+              {{ list.isFetchingNextPage.value ? t('webui.common.loading') : t('webui.common.load_more') }}
             </button>
           </template>
           <div v-else class="flex flex-col gap-2" aria-busy="true">
@@ -746,7 +837,10 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <section aria-label="Last 30 days" class="grid grid-cols-3 gap-3 rounded-[28px] bg-tile p-[22px]">
+        <section
+          :aria-label="t('webui.admin.onboarding.month_label')"
+          class="grid grid-cols-3 gap-3 rounded-[28px] bg-tile p-[22px]"
+        >
           <div v-for="item in month" :key="item.label" class="flex min-w-0 flex-col gap-1">
             <span
               v-if="item.value"
@@ -760,24 +854,28 @@ onBeforeUnmount(() => {
         </section>
 
         <button type="button" :class="textButton" class="self-start px-1" @click="templatesOpen = true">
-          Edit message templates
+          {{ t('webui.admin.onboarding.edit_templates') }}
         </button>
       </aside>
     </div>
 
     <ConfirmModal
       v-if="rejecting && current"
-      :title="`Reject ${handle(current.username)}`"
-      body="Their application is closed and no account is created."
-      confirm-label="Reject"
-      pending-label="Rejecting"
+      :title="t('webui.admin.onboarding.reject_title', { who: handle(current.username) })"
+      :body="t('webui.admin.onboarding.reject_body')"
+      :confirm-label="t('webui.admin.onboarding.reject')"
+      :pending-label="t('webui.admin.onboarding.rejecting')"
       tone="danger"
       :pending="reject.isPending.value"
       :error="rejectError"
       @confirm="runReject"
       @close="rejecting = false"
     >
-      <SwitchRow v-model="notify" label="Email them" hint="Let them know their application was not approved." />
+      <SwitchRow
+        v-model="notify"
+        :label="t('webui.admin.onboarding.notify_label')"
+        :hint="t('webui.admin.onboarding.notify_hint')"
+      />
     </ConfirmModal>
     <OnboardingTemplatesModal v-if="templatesOpen" @close="closeTemplates" />
   </div>

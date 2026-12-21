@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import FormField from '@/components/FormField.vue'
@@ -24,6 +25,7 @@ const emit = defineEmits<{
   saved: [message: string]
 }>()
 
+const { t } = useI18n()
 const create = useCreateTestimonial()
 const update = useUpdateTestimonial()
 const remove = useDeleteTestimonial()
@@ -34,7 +36,9 @@ const error = ref('')
 const confirmingRemove = ref(false)
 
 const editing = computed(() => !!props.testimonial)
-const title = computed(() => (editing.value ? 'Edit testimonial' : 'Add a testimonial'))
+const title = computed(() =>
+  editing.value ? t('webui.admin.testimonial_modal.title_edit') : t('webui.admin.testimonial_modal.title_add'),
+)
 const pending = computed(() => create.isPending.value || update.isPending.value || remove.isPending.value)
 const ready = computed(
   () =>
@@ -49,9 +53,15 @@ function submit() {
   }
   error.value = ''
   const handlers = {
-    onSuccess: () => emit('saved', editing.value ? 'Testimonial saved.' : 'Testimonial added.'),
+    onSuccess: () =>
+      emit(
+        'saved',
+        editing.value
+          ? t('webui.admin.testimonial_modal.saved_notice')
+          : t('webui.admin.testimonial_modal.added_notice'),
+      ),
     onError: (failure: unknown) => {
-      error.value = getErrorMessage(failure, 'The testimonial could not be saved.')
+      error.value = getErrorMessage(failure, t('webui.admin.testimonial_modal.save_failed'))
     },
   }
   if (props.testimonial) {
@@ -67,9 +77,9 @@ function removeIt() {
     return
   }
   remove.mutate(testimonial.profile_id, {
-    onSuccess: () => emit('saved', 'Testimonial removed.'),
+    onSuccess: () => emit('saved', t('webui.admin.testimonial_modal.removed_notice')),
     onError: (failure) => {
-      error.value = getErrorMessage(failure, 'The testimonial could not be removed.')
+      error.value = getErrorMessage(failure, t('webui.admin.testimonial_modal.remove_failed'))
     },
   })
 }
@@ -80,7 +90,7 @@ function removeIt() {
     <form class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface" @submit.prevent="submit">
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
         <h2 class="truncate font-display text-title-sm">{{ title }}</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
         <div v-if="testimonial" class="flex items-center gap-3">
@@ -93,7 +103,7 @@ function removeIt() {
             <span class="truncate text-small text-mute">@{{ testimonial.username }}</span>
           </span>
         </div>
-        <FormField v-else label="Username of someone here" for="testimonial-username">
+        <FormField v-else :label="t('webui.admin.testimonial_modal.username_label')" for="testimonial-username">
           <input
             id="testimonial-username"
             v-model="username"
@@ -105,22 +115,29 @@ function removeIt() {
             :class="inputClass"
           />
         </FormField>
-        <FormField label="What they said" for="testimonial-body" :count="body.length" :max="500">
+        <FormField
+          :label="t('webui.admin.testimonial_modal.body_label')"
+          for="testimonial-body"
+          :count="body.length"
+          :max="500"
+        >
           <textarea
             id="testimonial-body"
             v-model="body"
             rows="4"
             maxlength="500"
-            placeholder="In their words, with their OK"
+            :placeholder="t('webui.admin.testimonial_modal.body_placeholder')"
             :class="textareaClass"
           />
         </FormField>
         <div v-if="testimonial" class="flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <template v-if="confirmingRemove">
-            <span class="flex-1 text-small text-ink-soft">Remove this testimonial from your listing?</span>
-            <button type="button" :class="secondaryButton" @click="confirmingRemove = false">Keep</button>
+            <span class="flex-1 text-small text-ink-soft">{{ t('webui.admin.testimonial_modal.remove_confirm') }}</span>
+            <button type="button" :class="secondaryButton" @click="confirmingRemove = false">
+              {{ t('webui.admin.testimonial_modal.keep') }}
+            </button>
             <button type="button" :class="dangerButton" :disabled="pending" @click="removeIt">
-              {{ remove.isPending.value ? 'Removing' : 'Remove' }}
+              {{ remove.isPending.value ? t('webui.common.removing') : t('webui.common.remove') }}
             </button>
           </template>
           <button
@@ -129,15 +146,21 @@ function removeIt() {
             class="inline-flex min-h-touch items-center text-small font-semibold text-like"
             @click="confirmingRemove = true"
           >
-            Remove testimonial
+            {{ t('webui.admin.testimonial_modal.remove_testimonial') }}
           </button>
         </div>
       </div>
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
         <span v-if="error" class="mr-auto text-caption text-like" role="alert">{{ error }}</span>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
         <button type="submit" :class="primaryButton" :disabled="!ready || pending">
-          {{ create.isPending.value || update.isPending.value ? 'Saving' : editing ? 'Save' : 'Add' }}
+          {{
+            create.isPending.value || update.isPending.value
+              ? t('webui.common.saving')
+              : editing
+                ? t('webui.common.save')
+                : t('webui.common.add')
+          }}
         </button>
       </footer>
     </form>

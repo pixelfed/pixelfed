@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
@@ -25,30 +26,31 @@ import type {
 } from '@/types/admin'
 import { inputClass, primaryButton, secondaryButton, selectClass, textareaClass, textButton } from '@/utils/form'
 import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
-const STATES: Record<DirectoryState, { label: string; dot: string }> = {
-  not_listed: { label: 'Not listed', dot: 'bg-faint' },
-  submitted: { label: 'Submitted', dot: 'bg-mute' },
-  pending: { label: 'Waiting for approval', dot: 'bg-mute' },
-  listed: { label: 'Listed', dot: 'bg-accent' },
-  updating: { label: 'Listed, update waiting for approval', dot: 'bg-accent' },
-  removing: { label: 'Leaving the directory', dot: 'bg-mute' },
-}
+const STATES = computed<Record<DirectoryState, { label: string; dot: string }>>(() => ({
+  not_listed: { label: t('webui.admin.directory.status_not_listed'), dot: 'bg-faint' },
+  submitted: { label: t('webui.admin.directory.status_submitted'), dot: 'bg-mute' },
+  pending: { label: t('webui.common.waiting_for_approval'), dot: 'bg-mute' },
+  listed: { label: t('webui.admin.directory.status_listed'), dot: 'bg-accent' },
+  updating: { label: t('webui.admin.directory.status_updating'), dot: 'bg-accent' },
+  removing: { label: t('webui.admin.directory.status_removing'), dot: 'bg-mute' },
+}))
 
-const SIGNUPS: Record<DirectorySignups, { label: string; join: string }> = {
-  open: { label: 'Open to everyone', join: 'Join' },
-  approval: { label: 'Open with approval', join: 'Apply to join' },
-  closed: { label: 'Closed for now', join: 'Closed' },
-}
+const SIGNUPS = computed<Record<DirectorySignups, { label: string; join: string }>>(() => ({
+  open: { label: t('webui.admin.directory.signup_open'), join: t('webui.admin.directory.join_open') },
+  approval: { label: t('webui.admin.directory.signup_approval'), join: t('webui.admin.directory.join_approval') },
+  closed: { label: t('webui.admin.directory.signup_closed'), join: t('webui.admin.directory.join_closed') },
+}))
 
-const PLEDGE = [
-  'No analytics or third party trackers',
-  'Data is never sold to third parties',
-  'Data is stored securely, following industry standards',
-  'Admin accounts are protected with two-factor',
-  'Strict support procedures keep accounts safe',
-  'At least 6 months notice before shutting down',
-]
+const PLEDGE = computed(() => [
+  t('webui.admin.directory.pledge_analytics'),
+  t('webui.admin.directory.pledge_sold'),
+  t('webui.admin.directory.pledge_stored'),
+  t('webui.admin.directory.pledge_two_factor'),
+  t('webui.admin.directory.pledge_support'),
+  t('webui.admin.directory.pledge_notice'),
+])
 
 const directory = useDirectory()
 const save = useSaveDirectory()
@@ -86,8 +88,8 @@ const options = computed(() => data.value?.options ?? null)
 const banner = computed(() =>
   data.value?.banner && data.value.banner !== brokenBanner.value ? data.value.banner : null,
 )
-const state = computed(() => (data.value ? STATES[data.value.status.state] : null))
-const signups = computed(() => (data.value ? SIGNUPS[data.value.facts.signups] : null))
+const state = computed(() => (data.value ? STATES.value[data.value.status.state] : null))
+const signups = computed(() => (data.value ? SIGNUPS.value[data.value.facts.signups] : null))
 
 const languageNames = computed(() => {
   const all = options.value?.languages ?? []
@@ -104,7 +106,7 @@ const facts = computed(() => {
     return ''
   }
   return [
-    form.value.show_users ? `${formatCount(d.facts.people)} people` : '',
+    form.value.show_users ? t('webui.admin.directory.facts_people', { count: formatCount(d.facts.people) }) : '',
     form.value.show_registration && signups.value ? signups.value.label : '',
     languageNames.value.join(', '),
   ]
@@ -133,9 +135,9 @@ const emailValid = computed(
 const submitting = computed(() => submit.isPending.value)
 const primaryLabel = computed(() => {
   if (submitting.value) {
-    return data.value?.status.submitted ? 'Syncing' : 'Submitting'
+    return data.value?.status.submitted ? t('webui.admin.directory.syncing') : t('webui.admin.directory.submitting')
   }
-  return data.value?.status.submitted ? 'Sync now' : 'Submit to directory'
+  return data.value?.status.submitted ? t('webui.admin.directory.sync_now') : t('webui.admin.directory.submit')
 })
 const missing = computed(() => data.value?.checks.filter((check) => !check.ok) ?? [])
 
@@ -200,10 +202,14 @@ function saveListing() {
     {
       onSuccess: (page) => {
         reset()
-        showNotice(page.status.submitted ? 'Saved. Sync to send the changes to pixelfed.org.' : 'Listing saved.')
+        showNotice(
+          page.status.submitted
+            ? t('webui.admin.directory.notice_saved_synced')
+            : t('webui.admin.directory.notice_saved'),
+        )
       },
       onError: (error) => {
-        saveError.value = getErrorMessage(error, 'The listing could not be saved.')
+        saveError.value = getErrorMessage(error, t('webui.admin.directory.save_failed'))
       },
     },
   )
@@ -216,8 +222,8 @@ function send() {
   const wasSubmitted = data.value.status.submitted
   submit.mutate(undefined, {
     onSuccess: () =>
-      showNotice(wasSubmitted ? 'Sent to pixelfed.org.' : 'Submitted. pixelfed.org reviews new listings by hand.'),
-    onError: (error) => showNotice(getErrorMessage(error, 'The listing could not be sent.')),
+      showNotice(wasSubmitted ? t('webui.admin.directory.notice_sent') : t('webui.admin.directory.notice_submitted')),
+    onError: (error) => showNotice(getErrorMessage(error, t('webui.admin.directory.send_failed'))),
   })
 }
 
@@ -226,10 +232,10 @@ function leave() {
   remove.mutate(undefined, {
     onSuccess: () => {
       confirmingRemove.value = false
-      showNotice('Removed. pixelfed.org drops the listing the next time it checks.')
+      showNotice(t('webui.admin.directory.notice_removed'))
     },
     onError: (error) => {
-      removeError.value = getErrorMessage(error, 'The listing could not be removed.')
+      removeError.value = getErrorMessage(error, t('webui.admin.directory.remove_failed'))
     },
   })
 }
@@ -266,27 +272,37 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
       <div class="flex flex-[1_1_420px] flex-col gap-2">
         <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
-          Directory
+          {{ t('webui.admin.directory.title') }}
         </h1>
-        <p class="text-body-lg text-ink-soft">How {{ appConfig.domain }} appears in the Pixelfed server directory</p>
+        <p class="text-body-lg text-ink-soft">
+          {{ t('webui.admin.directory.subtitle', { domain: appConfig.domain }) }}
+        </p>
       </div>
       <template v-if="data && state">
         <span
           class="inline-flex h-10 items-center gap-2 rounded-full bg-tile px-4 text-small font-semibold"
           role="status"
-          aria-label="Directory status"
+          :aria-label="t('webui.admin.directory.status_label')"
         >
           <span class="size-2 rounded-full" :class="state.dot" aria-hidden="true" />
           {{ state.label }}
           <template v-if="data.status.synced_at && data.status.submitted">
-            <span class="font-normal text-mute">· sent {{ timeAgo(data.status.synced_at) }}</span>
+            <span class="font-normal text-mute">
+              {{ t('webui.admin.directory.sent_ago', { time: timeAgo(data.status.synced_at) }) }}
+            </span>
           </template>
         </span>
         <button
           type="button"
           :class="primaryButton"
           :disabled="!data.eligible || dirty || submitting"
-          :title="dirty ? 'Save your changes first' : !data.eligible ? 'Finish the checklist first' : undefined"
+          :title="
+            dirty
+              ? t('webui.admin.directory.send_blocked_dirty')
+              : !data.eligible
+                ? t('webui.admin.directory.send_blocked_checklist')
+                : undefined
+          "
           @click="send"
         >
           {{ primaryLabel }}
@@ -303,9 +319,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </p>
 
     <div v-if="directory.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">The directory listing could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.directory.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(directory.error.value) }}</p>
-      <button type="button" :class="textButton" @click="directory.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="directory.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else-if="!data" class="flex flex-wrap gap-5" aria-busy="true">
@@ -315,9 +331,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 
     <div v-else class="flex flex-wrap items-start gap-5">
       <div class="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5">
-        <span class="text-small font-semibold text-mute">Preview</span>
+        <span class="text-small font-semibold text-mute">{{ t('webui.common.preview') }}</span>
         <article
-          aria-label="Directory listing preview"
+          :aria-label="t('webui.admin.directory.preview_label')"
           class="overflow-hidden rounded-[32px] border border-line bg-surface"
         >
           <img
@@ -342,7 +358,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <span v-if="facts" class="text-small text-mute">{{ facts }}</span>
             </div>
             <p class="m-0 text-ink-soft">
-              {{ form.summary.trim() || 'Your summary shows here.' }}
+              {{ form.summary.trim() || t('webui.admin.directory.summary_placeholder_text') }}
             </p>
             <div v-if="form.topics.length" class="flex flex-wrap gap-1.5">
               <span
@@ -371,8 +387,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         </article>
 
         <section aria-labelledby="directory-ready" class="flex flex-col rounded-[28px] bg-tile p-[22px]">
-          <h2 id="directory-ready" class="mb-2 text-title">Ready to list</h2>
-          <ul class="m-0 flex list-none flex-col p-0" aria-label="Directory checklist">
+          <h2 id="directory-ready" class="mb-2 text-title">{{ t('webui.admin.directory.ready_title') }}</h2>
+          <ul class="m-0 flex list-none flex-col p-0" :aria-label="t('webui.admin.directory.checklist_label')">
             <li
               v-for="check in data.checks"
               :key="check.key"
@@ -395,7 +411,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               </svg>
               <span class="flex-1 font-semibold">
                 {{ check.label }}
-                <span class="sr-only">{{ check.ok ? 'done' : 'needed' }}</span>
+                <span class="sr-only">
+                  {{ check.ok ? t('webui.admin.directory.check_done') : t('webui.admin.directory.check_needed') }}
+                </span>
               </span>
               <span class="min-w-0 truncate text-right" :class="check.ok ? 'text-mute' : 'text-like'">
                 {{ check.value }}
@@ -404,30 +422,30 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           </ul>
           <p class="mt-2 text-small text-mute">
             <template v-if="missing.length">
-              {{ missing.length === 1 ? 'One thing' : `${missing.length} things` }} left before you can submit.
+              {{ t('webui.admin.directory.left_count', { count: missing.length }, missing.length) }}
             </template>
-            <template v-else>Everything is ready. Pixelfed {{ data.version }}.</template>
-            <template v-if="dirty">The checklist updates when you save.</template>
+            <template v-else>{{ t('webui.admin.directory.ready_body', { version: data.version }) }}</template>
+            <template v-if="dirty">{{ t('webui.admin.directory.checklist_dirty') }}</template>
           </p>
         </section>
       </div>
 
       <div class="flex min-w-0 flex-[2_1_560px] flex-col gap-5">
         <section aria-labelledby="directory-listing" class="flex flex-col gap-5 rounded-[32px] bg-tile p-[22px] sm:p-8">
-          <h2 id="directory-listing" class="text-title">Listing</h2>
+          <h2 id="directory-listing" class="text-title">{{ t('webui.admin.directory.listing_title') }}</h2>
           <form class="flex flex-col gap-5" @submit.prevent="saveListing">
             <FormField
-              label="Summary"
+              :label="t('webui.admin.directory.summary_label')"
               for="directory-summary"
               :count="form.summary.length"
               :max="140"
-              :error="summaryValid ? '' : 'Keep it to 140 characters.'"
+              :error="summaryValid ? '' : t('webui.admin.directory.summary_error')"
             >
               <textarea
                 id="directory-summary"
                 v-model="form.summary"
                 rows="3"
-                placeholder="What makes this server worth joining, in a sentence or two"
+                :placeholder="t('webui.admin.directory.summary_placeholder')"
                 :class="textareaClass"
                 class="resize-y bg-surface"
               />
@@ -435,7 +453,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 
             <fieldset class="m-0 flex flex-col gap-2.5 border-0 p-0">
               <legend class="mb-2.5 text-small font-semibold text-mute">
-                Topics, pick up to {{ options?.max_topics ?? 3 }}
+                {{ t('webui.admin.directory.topics_legend', { count: options?.max_topics ?? 3 }) }}
               </legend>
               <div class="flex flex-wrap gap-1.5">
                 <button
@@ -457,7 +475,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 
             <div class="grid gap-3.5 sm:grid-cols-2">
               <div class="flex flex-col gap-1.5">
-                <label for="directory-language" class="text-small font-semibold text-mute">Languages</label>
+                <label for="directory-language" class="text-small font-semibold text-mute">
+                  {{ t('webui.admin.directory.languages_label') }}
+                </label>
                 <div class="flex flex-wrap gap-1.5">
                   <span
                     v-for="(name, index) in languageNames"
@@ -468,7 +488,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                     <button
                       type="button"
                       class="flex size-7 items-center justify-center rounded-full text-mute hover:bg-tile"
-                      :aria-label="`Remove ${name}`"
+                      :aria-label="t('webui.admin.directory.remove_language', { name })"
                       @click="removeLanguage(form.languages[index])"
                     >
                       ×
@@ -482,22 +502,22 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                   class="bg-surface"
                   @change="addLanguage"
                 >
-                  <option value="">Add a language</option>
+                  <option value="">{{ t('webui.admin.directory.add_language') }}</option>
                   <option v-for="item in unusedLanguages" :key="item.code" :value="item.code">{{ item.name }}</option>
                 </select>
               </div>
-              <FormField label="Country" for="directory-country">
+              <FormField :label="t('webui.common.country')" for="directory-country">
                 <select id="directory-country" v-model="form.location" :class="selectClass" class="bg-surface">
-                  <option :value="null">Pick a country</option>
+                  <option :value="null">{{ t('webui.admin.directory.pick_country') }}</option>
                   <option v-for="country in options?.countries ?? []" :key="country" :value="country">
                     {{ country }}
                   </option>
                 </select>
               </FormField>
               <FormField
-                label="Contact email"
+                :label="t('webui.admin.directory.contact_email')"
                 for="directory-email"
-                :error="emailValid ? '' : 'Enter an email address like admin@example.com.'"
+                :error="emailValid ? '' : t('webui.admin.directory.email_error')"
               >
                 <input
                   id="directory-email"
@@ -509,7 +529,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                   class="bg-surface"
                 />
               </FormField>
-              <FormField label="Admin to list" for="directory-admin">
+              <FormField :label="t('webui.admin.directory.admin_label')" for="directory-admin">
                 <select
                   id="directory-admin"
                   v-model="form.admin"
@@ -518,7 +538,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                   :disabled="!options?.admins.length"
                 >
                   <option :value="null">
-                    {{ options?.admins.length ? 'Pick an admin' : 'No admin has two-factor on yet' }}
+                    {{
+                      options?.admins.length
+                        ? t('webui.admin.directory.pick_admin')
+                        : t('webui.admin.directory.no_admin')
+                    }}
                   </option>
                   <option v-for="admin in options?.admins ?? []" :key="admin.id" :value="admin.id">
                     @{{ admin.username }}
@@ -537,10 +561,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               />
               <span v-else class="h-12 w-[88px] shrink-0 rounded-[10px] bg-[#9fb4c7]" aria-hidden="true" />
               <span class="flex min-w-[180px] flex-1 flex-col">
-                <span class="font-semibold">Banner</span>
+                <span class="font-semibold">{{ t('webui.admin.directory.banner_label') }}</span>
                 <span class="text-small text-mute">
-                  {{ data.banner ? "Your server's banner image." : 'No banner image yet.' }} Change it in Settings under
-                  Appearance.
+                  {{ data.banner ? t('webui.admin.directory.banner_has') : t('webui.admin.directory.banner_none') }}
                 </span>
               </span>
               <RouterLink
@@ -548,7 +571,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 :to="{ name: 'adminSettings', query: { section: 'appearance' } }"
                 class="inline-flex h-10 items-center rounded-full bg-tile px-4 text-small font-semibold"
               >
-                Open settings
+                {{ t('webui.admin.directory.open_settings') }}
               </RouterLink>
             </div>
 
@@ -564,9 +587,15 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 <span v-if="!posts.length" class="size-12 rounded-[10px] bg-tile" aria-hidden="true" />
               </div>
               <span class="flex min-w-[180px] flex-1 flex-col">
-                <span class="font-semibold">Featured posts</span>
+                <span class="font-semibold">{{ t('webui.admin.directory.featured_title') }}</span>
                 <span class="text-small" :class="posts.length < (options?.min_posts ?? 3) ? 'text-like' : 'text-mute'">
-                  {{ posts.length }} picked, {{ options?.min_posts ?? 3 }} to {{ options?.max_posts ?? 12 }} needed
+                  {{
+                    t('webui.admin.directory.featured_status', {
+                      count: posts.length,
+                      min: options?.min_posts ?? 3,
+                      max: options?.max_posts ?? 12,
+                    })
+                  }}
                 </span>
               </span>
               <button
@@ -574,44 +603,46 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 class="inline-flex h-10 items-center rounded-full bg-tile px-4 text-small font-semibold"
                 @click="choosingPosts = true"
               >
-                Choose posts
+                {{ t('webui.admin.directory.choose_posts') }}
               </button>
             </div>
 
             <div class="flex flex-col">
               <div class="flex items-center gap-3.5 border-t border-line py-3">
                 <span class="flex flex-1 flex-col">
-                  <span class="font-semibold">Show how many people are here</span>
-                  <span class="text-small text-mute">Shown as {{ formatCount(data.facts.people) }} people</span>
+                  <span class="font-semibold">{{ t('webui.admin.directory.show_users') }}</span>
+                  <span class="text-small text-mute">
+                    {{ t('webui.admin.directory.show_users_hint', { count: formatCount(data.facts.people) }) }}
+                  </span>
                 </span>
                 <AdminSwitch
                   :checked="form.show_users"
-                  label="Show how many people are here"
+                  :label="t('webui.admin.directory.show_users')"
                   @toggle="form.show_users = !form.show_users"
                 />
               </div>
               <div class="flex items-center gap-3.5 border-t border-line py-3">
                 <span class="flex flex-1 flex-col">
-                  <span class="font-semibold">Show how to join</span>
+                  <span class="font-semibold">{{ t('webui.admin.directory.show_registration') }}</span>
                   <span class="text-small text-mute">{{ signups?.label }}</span>
                 </span>
                 <AdminSwitch
                   :checked="form.show_registration"
-                  label="Show how to join"
+                  :label="t('webui.admin.directory.show_registration')"
                   @toggle="form.show_registration = !form.show_registration"
                 />
               </div>
               <div class="flex flex-col gap-2.5 border-t border-line py-3">
-                <span class="font-semibold">Privacy pledge</span>
+                <span class="font-semibold">{{ t('webui.admin.directory.pledge_title') }}</span>
                 <ul class="m-0 flex list-disc flex-col gap-1 pl-5 text-small text-ink-soft">
                   <li v-for="line in PLEDGE" :key="line">{{ line }}</li>
                 </ul>
                 <span class="text-small text-mute">
-                  Third party services like captchas are fine on specific pages, if your privacy policy names them.
+                  {{ t('webui.admin.directory.pledge_note') }}
                 </span>
                 <label class="flex items-center gap-3 font-semibold">
                   <input v-model="form.privacy_pledge" type="checkbox" class="size-[18px] accent-ink" />
-                  I agree to uphold the privacy pledge
+                  {{ t('webui.admin.directory.pledge_agree') }}
                 </label>
               </div>
             </div>
@@ -622,9 +653,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 :class="primaryButton"
                 :disabled="!dirty || !summaryValid || !emailValid || save.isPending.value"
               >
-                {{ save.isPending.value ? 'Saving' : 'Update listing' }}
+                {{ save.isPending.value ? t('webui.common.saving') : t('webui.admin.directory.update_listing') }}
               </button>
-              <button v-if="dirty" type="button" :class="textButton" @click="reset">Undo changes</button>
+              <button v-if="dirty" type="button" :class="textButton" @click="reset">
+                {{ t('webui.admin.directory.undo_changes') }}
+              </button>
               <button
                 v-if="data.status.submitted"
                 type="button"
@@ -632,7 +665,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 class="ml-auto"
                 @click="((removeError = ''), (confirmingRemove = true))"
               >
-                Remove from directory
+                {{ t('webui.admin.directory.remove_listing') }}
               </button>
               <span v-if="saveError" class="basis-full text-small text-like" role="alert">{{ saveError }}</span>
             </div>
@@ -642,9 +675,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         <section aria-labelledby="directory-testimonials" class="flex flex-col gap-3 rounded-[28px] bg-tile p-[22px]">
           <div class="flex flex-wrap items-center gap-3">
             <div class="flex flex-1 flex-col">
-              <h2 id="directory-testimonials" class="text-title">Testimonials</h2>
+              <h2 id="directory-testimonials" class="text-title">
+                {{ t('webui.admin.directory.testimonials_title') }}
+              </h2>
               <span class="text-small text-mute">
-                What people here say about it, up to {{ options?.max_testimonials ?? 10 }}
+                {{ t('webui.admin.directory.testimonials_hint', { count: options?.max_testimonials ?? 10 }) }}
               </span>
             </div>
             <button
@@ -653,7 +688,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               :disabled="data.testimonials.length >= (options?.max_testimonials ?? 10)"
               @click="addingTestimonial = true"
             >
-              Add a testimonial
+              {{ t('webui.admin.directory.add_testimonial') }}
             </button>
           </div>
           <ul v-if="data.testimonials.length" class="m-0 flex list-none flex-col p-0">
@@ -670,15 +705,15 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <button
                 type="button"
                 :class="textButton"
-                :aria-label="`Edit testimonial from @${item.username}`"
+                :aria-label="t('webui.admin.directory.edit_testimonial', { name: item.username })"
                 @click="testimonial = item"
               >
-                Edit
+                {{ t('webui.common.edit') }}
               </button>
             </li>
           </ul>
           <p v-else class="m-0 border-t border-line pt-3 text-small text-mute">
-            None yet. A few words from people here help others decide to join.
+            {{ t('webui.admin.directory.testimonials_empty') }}
           </p>
         </section>
       </div>
@@ -700,10 +735,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     />
     <ConfirmModal
       v-if="confirmingRemove"
-      title="Remove from the directory"
-      body="pixelfed.org stops getting your listing and drops it the next time it checks. Your listing details stay here, so you can submit again later."
-      confirm-label="Remove"
-      pending-label="Removing"
+      :title="t('webui.admin.directory.remove_title')"
+      :body="t('webui.admin.directory.remove_body')"
+      :confirm-label="t('webui.common.remove')"
+      :pending-label="t('webui.common.removing')"
       tone="danger"
       :pending="remove.isPending.value"
       :error="removeError"

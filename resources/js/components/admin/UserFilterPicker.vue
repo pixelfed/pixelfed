@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -22,6 +23,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const input = ref<HTMLInputElement | null>(null)
 const term = ref('')
 const query = ref('')
@@ -46,12 +48,17 @@ const options = computed<Option[]>(() => {
     const rows: Option[] = (networks.data.value?.data ?? []).map((row) => ({
       value: String(row.asn),
       title: `AS${row.asn}`,
-      label: row.label ?? 'Unknown organization',
+      label: row.label ?? t('webui.admin.user_filter_picker.unknown_organization'),
       count: row.total,
     }))
     const asn = typedAsn.value
     if (asn && Number(asn) > 0 && !rows.some((row) => row.value === asn)) {
-      rows.unshift({ value: asn, title: `AS${asn}`, label: 'No accounts from this network yet', count: null })
+      rows.unshift({
+        value: asn,
+        title: `AS${asn}`,
+        label: t('webui.admin.user_filter_picker.no_accounts_network'),
+        count: null,
+      })
     }
     return rows
   }
@@ -63,11 +70,21 @@ const options = computed<Option[]>(() => {
   }))
   const code = typedCountry.value
   if (code && !rows.some((row) => row.value === code)) {
-    rows.unshift({ value: code, title: code, label: 'No accounts from this country yet', count: null })
+    rows.unshift({
+      value: code,
+      title: code,
+      label: t('webui.admin.user_filter_picker.no_accounts_country'),
+      count: null,
+    })
   }
   return rows
 })
 
+const title = computed(() =>
+  isNetwork.value
+    ? t('webui.admin.user_filter_picker.title_network')
+    : t('webui.admin.user_filter_picker.title_country'),
+)
 const loading = computed(() =>
   isNetwork.value ? networks.isPending.value || networks.isFetching.value : countries.isPending.value,
 )
@@ -88,27 +105,37 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <ModalShell :label="isNetwork ? 'Filter by network' : 'Filter by country'" @close="emit('close')">
+  <ModalShell :label="title" @close="emit('close')">
     <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
         <h2 class="truncate font-display text-title-sm">
-          {{ isNetwork ? 'Filter by network' : 'Filter by country' }}
+          {{ title }}
         </h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
       <div class="flex min-h-0 flex-col gap-3 px-5 py-4">
         <label
           class="flex h-11 items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink"
         >
           <AppIcon name="search-outline" :size="18" />
-          <span class="sr-only">{{ isNetwork ? 'Search networks' : 'Search countries' }}</span>
+          <span class="sr-only">
+            {{
+              isNetwork
+                ? t('webui.admin.user_filter_picker.search_networks')
+                : t('webui.admin.user_filter_picker.search_countries')
+            }}
+          </span>
           <input
             ref="input"
             v-model="term"
             type="text"
             autocomplete="off"
             spellcheck="false"
-            :placeholder="isNetwork ? 'AS number or organization' : 'Country name or code'"
+            :placeholder="
+              isNetwork
+                ? t('webui.admin.user_filter_picker.placeholder_network')
+                : t('webui.admin.user_filter_picker.placeholder_country')
+            "
             class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
             @keydown.enter.prevent="options[0] && emit('pick', options[0].value)"
           />
@@ -123,17 +150,19 @@ onBeforeUnmount(() => clearTimeout(timer))
               <span class="w-[84px] shrink-0 font-semibold tabular-nums">{{ option.title }}</span>
               <span class="min-w-0 flex-1 truncate text-ink-soft">{{ option.label }}</span>
               <span v-if="option.count !== null" class="shrink-0 text-small text-mute tabular-nums">
-                {{ option.count === 1 ? '1 account' : `${formatCount(option.count)} accounts` }}
+                {{
+                  t('webui.admin.user_filter_picker.account_count', { count: formatCount(option.count) }, option.count)
+                }}
               </span>
             </button>
           </li>
           <li v-if="!loading && !options.length" class="px-3 py-6 text-center text-body text-mute">
             {{
               term.trim()
-                ? `Nothing matches ${term.trim()}.`
+                ? t('webui.admin.user_filter_picker.no_match', { term: term.trim() })
                 : isNetwork
-                  ? 'No signups with a known network yet.'
-                  : 'No signups with a known country yet.'
+                  ? t('webui.admin.user_filter_picker.empty_network')
+                  : t('webui.admin.user_filter_picker.empty_country')
             }}
           </li>
           <li v-if="loading && !options.length" class="flex flex-col gap-1" aria-hidden="true">
@@ -141,7 +170,11 @@ onBeforeUnmount(() => clearTimeout(timer))
           </li>
         </ul>
         <p class="text-caption text-mute">
-          {{ isNetwork ? 'Networks' : 'Countries' }} with the most signups come first.
+          {{
+            isNetwork
+              ? t('webui.admin.user_filter_picker.order_network')
+              : t('webui.admin.user_filter_picker.order_country')
+          }}
         </p>
       </div>
     </div>

@@ -1,6 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { Group } from '@/types/groups'
-
 export type GroupSearchSort = 'best' | 'newest'
 
 export type GroupSearchRange = 'any' | 'week' | 'month' | 'year'
@@ -18,15 +17,15 @@ export interface HighlightPart {
 }
 
 export const GROUP_SEARCH_SORTS: { key: GroupSearchSort; label: string }[] = [
-  { key: 'best', label: 'Best match' },
-  { key: 'newest', label: 'Newest' },
+  { key: 'best', label: 'webui.groups.group_search_helpers.sort_best' },
+  { key: 'newest', label: 'webui.common.newest' },
 ]
 
 export const GROUP_SEARCH_RANGES: { key: GroupSearchRange; label: string }[] = [
-  { key: 'any', label: 'Any time' },
-  { key: 'week', label: 'Past week' },
-  { key: 'month', label: 'Past month' },
-  { key: 'year', label: 'Past year' },
+  { key: 'any', label: 'webui.groups.group_search_helpers.range_any' },
+  { key: 'week', label: 'webui.groups.group_search_helpers.range_week' },
+  { key: 'month', label: 'webui.groups.group_search_helpers.range_month' },
+  { key: 'year', label: 'webui.groups.group_search_helpers.range_year' },
 ]
 
 export const SIMILAR_MIN_WORDS = 3

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import { inviteChild } from '@/api/settings'
@@ -15,6 +16,8 @@ import { useParentalControls } from '@/composables/useParentalControls'
 import { getErrorMessage, getValidationErrors } from '@/lib/http'
 import type { ChildPermissions } from '@/types/settings'
 import { inputClass, primaryBlockButton } from '@/utils/form'
+
+const { t } = useI18n()
 
 const router = useRouter()
 const queryClient = useQueryClient()
@@ -75,27 +78,26 @@ function send({ password }: { password: string }) {
 <template>
   <SettingsPage
     page="Parental controls"
-    title="Add a child"
-    description="Choose what your child can do, then send an invite to their email. You can change these at any time."
-    :back="{ to: { name: 'settingsParental' }, label: 'Parental controls' }"
+    :title="t('webui.settings.parental_add.title')"
+    :description="t('webui.settings.parental_add.description')"
+    :back="{ to: { name: 'settingsParental' }, label: t('webui.settings.shared.parental_controls') }"
   >
     <SettingsSkeleton v-if="query.isPending.value" :rows="3" />
 
     <SettingsNotice v-else-if="unavailable">
-      <p>Parental controls aren't available for your account on this server.</p>
+      <p>{{ t('webui.settings.shared.parental_unavailable') }}</p>
     </SettingsNotice>
 
     <SettingsLoadError v-else-if="query.isError.value" @retry="query.refetch()" />
 
     <SettingsNotice v-else-if="query.data.value && !query.data.value.can_add">
       <p>
-        You've reached the limit of {{ query.data.value.limit }} child
-        {{ query.data.value.limit === 1 ? 'account' : 'accounts' }}.
+        {{ t('webui.settings.parental_add.limit_reached', { limit: query.data.value.limit }, query.data.value.limit) }}
       </p>
     </SettingsNotice>
 
     <form v-else-if="permissions" class="flex flex-col gap-6" novalidate @submit.prevent="review">
-      <FormField label="Your child's email" for="child-email" :error="emailError">
+      <FormField :label="t('webui.settings.parental_add.child_email')" for="child-email" :error="emailError">
         <input
           id="child-email"
           v-model="email"
@@ -108,16 +110,18 @@ function send({ password }: { password: string }) {
 
       <ChildPermissionsEditor v-model="permissions" />
 
-      <button type="submit" :class="primaryBlockButton" :disabled="!validEmail">Send invite</button>
+      <button type="submit" :class="primaryBlockButton" :disabled="!validEmail">
+        {{ t('webui.settings.parental_add.send_invite') }}
+      </button>
     </form>
   </SettingsPage>
 
   <ConfirmModal
     v-if="confirming"
-    title="Send invite"
-    :body="`We'll email an invite to ${email.trim()}. The account they create will follow the permissions you chose.`"
+    :title="t('webui.settings.parental_add.send_invite')"
+    :body="t('webui.settings.parental_add.confirm_body', { email: email.trim() })"
     confirm-label="Send invite"
-    pending-label="Sending"
+    :pending-label="t('webui.common.sending')"
     require-password
     :pending="invite.isPending.value"
     :error="modalError"

@@ -1,3 +1,5 @@
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 export type MarkdownFormat = 'bold' | 'italic' | 'list' | 'quote' | 'code' | 'link'
 
 export interface FormatResult {
@@ -12,24 +14,20 @@ export interface MarkdownHelpRow {
   mark?: 'strong' | 'em' | 'code'
 }
 
-export const MARKDOWN_HELP: MarkdownHelpRow[] = [
-  { source: '**bold**', result: 'bold', mark: 'strong' },
-  { source: '_italics_', result: 'italics', mark: 'em' },
-  { source: '~~strike~~', result: 'Strikethrough' },
-  { source: '- item', result: 'List' },
-  { source: '1. item', result: 'Numbered list' },
-  { source: '> quote', result: 'Quote' },
-  { source: '`code`', result: 'code', mark: 'code' },
-  { source: '```', result: 'Code block, on its own lines' },
-  { source: '[text](https://…)', result: 'Link' },
-  { source: '## Heading', result: 'Heading' },
-]
-
-const WRAPS: Record<'bold' | 'italic', [string, string]> = {
-  bold: ['**', 'bold text'],
-  italic: ['_', 'italic text'],
+export function markdownHelp(t: Translate = i18n.global.t): MarkdownHelpRow[] {
+  return [
+    { source: '**bold**', result: t('webui.groups.markdown.help_bold'), mark: 'strong' },
+    { source: '_italics_', result: t('webui.groups.markdown.help_italics'), mark: 'em' },
+    { source: '~~strike~~', result: t('webui.groups.markdown.help_strike') },
+    { source: '- item', result: t('webui.groups.markdown.help_list') },
+    { source: '1. item', result: t('webui.groups.markdown.help_numbered') },
+    { source: '> quote', result: t('webui.groups.markdown.help_quote') },
+    { source: '`code`', result: t('webui.groups.markdown.help_code'), mark: 'code' },
+    { source: '```', result: t('webui.groups.markdown.help_fence') },
+    { source: '[text](https://…)', result: t('webui.groups.markdown.help_link') },
+    { source: '## Heading', result: t('webui.groups.markdown.help_heading') },
+  ]
 }
-
 function wrap(value: string, start: number, end: number, marker: string, placeholder: string): FormatResult {
   const before = value.slice(0, start)
   const selected = value.slice(start, end)
@@ -82,10 +80,10 @@ function prefixLines(value: string, start: number, end: number, prefix: string):
   }
 }
 
-function code(value: string, start: number, end: number): FormatResult {
+function code(value: string, start: number, end: number, t: Translate): FormatResult {
   const selected = value.slice(start, end)
   if (!selected.includes('\n')) {
-    return wrap(value, start, end, '`', 'code')
+    return wrap(value, start, end, '`', t('webui.groups.markdown.placeholder_code'))
   }
   const before = value.slice(0, start)
   const after = value.slice(end)
@@ -98,7 +96,8 @@ function code(value: string, start: number, end: number): FormatResult {
   }
 }
 
-function link(value: string, start: number, end: number): FormatResult {
+function link(value: string, start: number, end: number, t: Translate): FormatResult {
+  const placeholder = t('webui.groups.markdown.placeholder_link')
   const before = value.slice(0, start)
   const selected = value.slice(start, end).trim()
   const after = value.slice(end)
@@ -106,13 +105,13 @@ function link(value: string, start: number, end: number): FormatResult {
   if (/^https?:\/\/\S+$/i.test(selected)) {
     const open = `${before}[`
     return {
-      value: `${open}link text](${selected})${after}`,
+      value: `${open}${placeholder}](${selected})${after}`,
       start: open.length,
-      end: open.length + 'link text'.length,
+      end: open.length + placeholder.length,
     }
   }
 
-  const label = selected || 'link text'
+  const label = selected || placeholder
   const open = `${before}[${label}](`
   return {
     value: `${open}https://)${after}`,
@@ -121,13 +120,20 @@ function link(value: string, start: number, end: number): FormatResult {
   }
 }
 
-export function applyFormat(kind: MarkdownFormat, value: string, start: number, end: number): FormatResult {
+export function applyFormat(
+  kind: MarkdownFormat,
+  value: string,
+  start: number,
+  end: number,
+  t: Translate = i18n.global.t,
+): FormatResult {
   const from = Math.max(0, Math.min(start, end, value.length))
   const to = Math.max(from, Math.min(Math.max(start, end), value.length))
 
   if (kind === 'bold' || kind === 'italic') {
-    const [marker, placeholder] = WRAPS[kind]
-    return wrap(value, from, to, marker, placeholder)
+    return kind === 'bold'
+      ? wrap(value, from, to, '**', t('webui.groups.markdown.placeholder_bold'))
+      : wrap(value, from, to, '_', t('webui.groups.markdown.placeholder_italic'))
   }
   if (kind === 'list') {
     return prefixLines(value, from, to, '- ')
@@ -136,7 +142,7 @@ export function applyFormat(kind: MarkdownFormat, value: string, start: number, 
     return prefixLines(value, from, to, '> ')
   }
   if (kind === 'code') {
-    return code(value, from, to)
+    return code(value, from, to, t)
   }
-  return link(value, from, to)
+  return link(value, from, to, t)
 }

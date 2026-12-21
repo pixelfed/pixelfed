@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import { keys } from '@/api/keys'
+import { i18n } from '@/i18n'
 import { getErrorMessage } from '@/lib/http'
 import type { Paginated } from '@/lib/pagination'
 
@@ -12,7 +13,7 @@ interface MutationState {
   submittedAt: Ref<number>
 }
 
-export function useSaveStatus(mutation: MutationState, fallback = 'Not saved. Try again.') {
+export function useSaveStatus(mutation: MutationState, fallback?: string) {
   const fresh = ref(false)
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -30,12 +31,15 @@ export function useSaveStatus(mutation: MutationState, fallback = 'Not saved. Tr
 
   return computed<SaveStatus>(() => {
     if (mutation.status.value === 'pending') {
-      return { label: 'Saving', tone: 'mute' }
+      return { label: i18n.global.t('webui.common.saving'), tone: 'mute' }
     }
     if (mutation.status.value === 'error') {
-      return { label: getErrorMessage(mutation.error.value, fallback), tone: 'like' }
+      return {
+        label: getErrorMessage(mutation.error.value, fallback ?? i18n.global.t('webui.settings.status.not_saved')),
+        tone: 'like',
+      }
     }
-    return fresh.value ? { label: 'Saved', tone: 'mute' } : null
+    return fresh.value ? { label: i18n.global.t('webui.common.saved_status'), tone: 'mute' } : null
   })
 }
 

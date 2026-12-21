@@ -2,7 +2,9 @@
 import AppIcon from '@/components/AppIcon.vue'
 import type { ProfilePostStyle } from '@/types/pixelfed'
 import { POST_STYLES } from '@/utils/profileDisplay'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const model = defineModel<ProfilePostStyle>({ required: true })
 
 const MASONRY = [
@@ -13,7 +15,7 @@ const MASONRY = [
 </script>
 
 <template>
-  <div role="radiogroup" aria-label="Posts" data-post-style-picker class="grid grid-cols-2 gap-2.5">
+  <div role="radiogroup" :aria-label="t('webui.common.posts')" data-post-style-picker class="grid grid-cols-2 gap-2.5">
     <button
       v-for="option in POST_STYLES"
       :key="option.key"
@@ -50,10 +52,10 @@ const MASONRY = [
       </span>
       <span class="flex flex-col gap-0.5 px-1 pb-1">
         <span class="flex items-center justify-between gap-1 text-[15px] font-semibold">
-          {{ option.label }}
+          {{ t(option.labelKey) }}
           <AppIcon v-if="model === option.key" name="checkmark-circle" :size="18" />
         </span>
-        <span class="text-caption text-mute">{{ option.hint }}</span>
+        <span class="text-caption text-mute">{{ t(option.hintKey) }}</span>
       </span>
     </button>
   </div>

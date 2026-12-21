@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { WelcomeKit } from '@/api/starterKits'
 import KitFaces from '@/components/KitFaces.vue'
 import KitFollowAllButton from '@/components/KitFollowAllButton.vue'
@@ -7,12 +8,13 @@ import KitPhotoStrip from '@/components/KitPhotoStrip.vue'
 import { useFollowAllInKit } from '@/composables/useStarterKits'
 import { useToast } from '@/composables/useToast'
 import { getErrorMessage } from '@/lib/http'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 
 const props = defineProps<{
   kit: WelcomeKit
 }>()
 
+const { t } = useI18n()
 const toast = useToast()
 const { follow } = useFollowAllInKit(() => props.kit.id)
 const remaining = ref(props.kit.follow_all_count)
@@ -30,10 +32,10 @@ function followAll() {
     onSuccess: (result) => {
       remaining.value = 0
       if (result.limit_reached) {
-        toast.show({ message: 'You reached the follow limit.' })
+        toast.show({ message: t('webui.components.welcome_kit.follow_limit') })
       }
     },
-    onError: (error) => toast.show({ message: getErrorMessage(error, 'That did not work. Try again.') }),
+    onError: (error) => toast.show({ message: getErrorMessage(error, t('webui.components.welcome_kit.error')) }),
   })
 }
 </script>
@@ -62,8 +64,15 @@ function followAll() {
           <bdi>{{ kit.name }}</bdi>
         </RouterLink>
         <span class="truncate text-small text-mute">
-          <template v-if="owner">by @{{ owner }} ·</template>
-          {{ pluralize(kit.item_count, 'person', 'people') }}
+          {{
+            owner
+              ? t(
+                  'webui.components.welcome_kit.meta_owner',
+                  { owner, count: formatCount(kit.item_count) },
+                  kit.item_count,
+                )
+              : t('webui.components.welcome_kit.meta', { count: formatCount(kit.item_count) }, kit.item_count)
+          }}
         </span>
       </span>
       <KitFollowAllButton
@@ -76,7 +85,9 @@ function followAll() {
     </div>
     <span v-if="kit.faces.length" class="flex items-center gap-2">
       <KitFaces :faces="kit.faces" :size="26" />
-      <span v-if="extra" class="text-small text-mute">and {{ extra }} more</span>
+      <span v-if="extra" class="text-small text-mute">
+        {{ t('webui.components.welcome_kit.and_more', { count: extra }) }}
+      </span>
     </span>
   </article>
 </template>

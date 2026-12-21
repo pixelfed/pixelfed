@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { portfolioLinks, type PortfolioLink, type PortfolioViewModel } from '../model'
 import { usePortfolioNav } from '../nav'
 import PfIcon, { type PfIconName } from './PfIcon.vue'
@@ -17,8 +18,9 @@ const props = withDefaults(
 const ICONS: Record<string, PfIconName> = { profile: 'person', website: 'link', cv: 'document', rss: 'rss' }
 const CV = { name: 'cv' as const }
 
+const { t } = useI18n()
 const nav = usePortfolioNav()
-const links = computed(() => portfolioLinks(props.model))
+const links = computed(() => portfolioLinks(props.model, t))
 
 function href(link: PortfolioLink): string {
   return link.key === 'cv' ? nav.href(CV) : link.href
@@ -39,7 +41,11 @@ function open(link: PortfolioLink, event: MouseEvent) {
 </script>
 
 <template>
-  <nav v-if="links.length && variant === 'pills'" aria-label="Links" class="flex flex-wrap justify-center gap-2">
+  <nav
+    v-if="links.length && variant === 'pills'"
+    :aria-label="t('webui.common.links')"
+    class="flex flex-wrap justify-center gap-2"
+  >
     <a
       v-for="(link, index) in links"
       :key="link.key"
@@ -55,7 +61,11 @@ function open(link: PortfolioLink, event: MouseEvent) {
     </a>
   </nav>
 
-  <nav v-else-if="links.length && variant === 'underline'" aria-label="Links" class="flex flex-wrap gap-x-5 gap-y-1">
+  <nav
+    v-else-if="links.length && variant === 'underline'"
+    :aria-label="t('webui.common.links')"
+    class="flex flex-wrap gap-x-5 gap-y-1"
+  >
     <a
       v-for="link in links"
       :key="link.key"
@@ -69,7 +79,7 @@ function open(link: PortfolioLink, event: MouseEvent) {
     </a>
   </nav>
 
-  <nav v-else-if="links.length" aria-label="Links" class="flex flex-col">
+  <nav v-else-if="links.length" :aria-label="t('webui.common.links')" class="flex flex-col">
     <a
       v-for="link in links"
       :key="link.key"

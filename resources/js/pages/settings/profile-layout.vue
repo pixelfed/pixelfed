@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import { fetchAccountSettings, updateAccountSettings } from '@/api/settings'
@@ -29,6 +30,8 @@ import type { AccountSettings } from '@/types/settings'
 import { primaryButton, secondaryButton } from '@/utils/form'
 import { withDisplay } from '@/utils/profileDisplay'
 
+const { t } = useI18n()
+
 interface Draft {
   layout: ProfileLayout
   display: ProfileDisplay
@@ -39,20 +42,20 @@ const COLUMN_OPTIONS: { value: '2' | '3' | '4'; label: string }[] = [
   { value: '3', label: '3' },
   { value: '4', label: '4' },
 ]
-const SPACING_OPTIONS: { value: ProfileSpacing; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'small', label: 'Small' },
-  { value: 'large', label: 'Large' },
-]
-const CORNER_OPTIONS: { value: ProfileCorners; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'light', label: 'Light' },
-  { value: 'rounded', label: 'Rounded' },
-]
-const START_OPTIONS: { value: ProfileDisplay['start']; label: string }[] = [
-  { value: 'posts', label: 'Posts' },
-  { value: 'collections', label: 'Collections' },
-]
+const SPACING_OPTIONS = computed<{ value: ProfileSpacing; label: string }[]>(() => [
+  { value: 'none', label: t('webui.common.none') },
+  { value: 'small', label: t('webui.settings.shared.small') },
+  { value: 'large', label: t('webui.settings.shared.large') },
+])
+const CORNER_OPTIONS = computed<{ value: ProfileCorners; label: string }[]>(() => [
+  { value: 'none', label: t('webui.common.none') },
+  { value: 'light', label: t('webui.settings.profile_layout.corners_light') },
+  { value: 'rounded', label: t('webui.settings.profile_layout.corners_rounded') },
+])
+const START_OPTIONS = computed<{ value: ProfileDisplay['start']; label: string }[]>(() => [
+  { value: 'posts', label: t('webui.common.posts') },
+  { value: 'collections', label: t('webui.common.collections') },
+])
 
 const queryClient = useQueryClient()
 const router = useRouter()
@@ -89,11 +92,11 @@ const dirty = computed(
 const isRows = computed(() => draft.value?.display.posts === 'rows')
 const largePinHint = computed(() => {
   if (!hasPins.value) {
-    return 'Pin a post from its menu to use this.'
+    return t('webui.settings.profile_layout.large_pin_no_pins')
   }
   return isRows.value
-    ? 'Not used with Rows, where every post is already large.'
-    : 'Twice the size at the top of your posts.'
+    ? t('webui.settings.profile_layout.large_pin_rows')
+    : t('webui.settings.profile_layout.large_pin_hint')
 })
 const columns = computed({
   get: () => String(draft.value?.display.columns ?? 3) as '2' | '3' | '4',
@@ -105,10 +108,10 @@ const columns = computed({
 })
 const columnsHint = computed(() =>
   isRows.value
-    ? 'Not used with Rows'
+    ? t('webui.settings.profile_layout.not_used_rows')
     : draft.value?.display.posts === 'masonry'
-      ? 'Phones show up to 2'
-      : 'Phones show up to 3',
+      ? t('webui.settings.profile_layout.phones_masonry')
+      : t('webui.settings.profile_layout.phones_grid'),
 )
 
 watch(
@@ -141,12 +144,12 @@ const barLabel = computed(() => {
     return failure.value
   }
   if (save.isPending.value) {
-    return 'Saving'
+    return t('webui.common.saving')
   }
   if (dirty.value) {
-    return 'Unsaved changes'
+    return t('webui.settings.shared.unsaved_changes')
   }
-  return saved.value ? 'Saved' : ''
+  return saved.value ? t('webui.common.saved_status') : ''
 })
 
 function submit() {
@@ -209,19 +212,19 @@ const textButton = 'inline-flex h-touch items-center px-2 text-[15px] font-semib
             class="-ml-1 inline-flex min-h-touch items-center gap-1 self-start text-small font-semibold text-mute hover:text-ink"
           >
             <AppIcon name="chevron-back" :size="16" />
-            Profile
+            {{ t('webui.common.profile') }}
           </RouterLink>
           <div class="flex items-end justify-between gap-3">
-            <h1 class="font-display text-display">Profile layout</h1>
+            <h1 class="font-display text-display">{{ t('webui.settings.profile_layout.title') }}</h1>
             <RouterLink
               v-if="user"
               :to="{ name: 'profile', params: { username: user.username } }"
               class="pb-2 text-small font-semibold text-accent"
             >
-              View profile
+              {{ t('webui.common.view_profile') }}
             </RouterLink>
           </div>
-          <p class="text-pretty text-mute">How your profile looks to people who visit it.</p>
+          <p class="text-pretty text-mute">{{ t('webui.settings.profile_layout.description') }}</p>
         </header>
 
         <SettingsSkeleton v-if="query.isPending.value" :rows="6" />
@@ -229,75 +232,93 @@ const textButton = 'inline-flex h-touch items-center px-2 text-[15px] font-semib
 
         <template v-else>
           <section class="flex flex-col gap-3" aria-labelledby="layout-look">
-            <h3 id="layout-look" class="text-small font-semibold text-mute">Look</h3>
-            <span class="text-[15px]">Header</span>
+            <h3 id="layout-look" class="text-small font-semibold text-mute">{{ t('webui.settings.shared.look') }}</h3>
+            <span class="text-[15px]">{{ t('webui.settings.shared.header') }}</span>
             <ProfileLayoutPicker v-model="draft.layout" />
-            <span class="mt-2 text-[15px]">Posts</span>
+            <span class="mt-2 text-[15px]">{{ t('webui.common.posts') }}</span>
             <ProfilePostStylePicker v-model="draft.display.posts" />
             <fieldset data-columns :disabled="isRows" class="mt-2 flex flex-col gap-2 disabled:opacity-45">
-              <legend class="pb-2 text-[15px]">Columns</legend>
-              <ChoiceChips v-model="columns" :options="COLUMN_OPTIONS" label="Columns" />
+              <legend class="pb-2 text-[15px]">{{ t('webui.settings.shared.columns') }}</legend>
+              <ChoiceChips v-model="columns" :options="COLUMN_OPTIONS" :label="t('webui.settings.shared.columns')" />
               <span class="text-caption text-mute">{{ columnsHint }}</span>
             </fieldset>
             <fieldset data-spacing :disabled="isRows" class="mt-2 flex flex-col gap-2 disabled:opacity-45">
-              <legend class="pb-2 text-[15px]">Spacing</legend>
-              <ChoiceChips v-model="draft.display.spacing" :options="SPACING_OPTIONS" label="Spacing" />
-              <span v-if="isRows" class="text-caption text-mute">Not used with Rows</span>
+              <legend class="pb-2 text-[15px]">{{ t('webui.settings.shared.spacing') }}</legend>
+              <ChoiceChips
+                v-model="draft.display.spacing"
+                :options="SPACING_OPTIONS"
+                :label="t('webui.settings.shared.spacing')"
+              />
+              <span v-if="isRows" class="text-caption text-mute">
+                {{ t('webui.settings.profile_layout.not_used_rows') }}
+              </span>
             </fieldset>
             <div class="mt-2 flex flex-col gap-2">
-              <span class="text-[15px]">Corners</span>
-              <ChoiceChips v-model="draft.display.corners" :options="CORNER_OPTIONS" label="Corners" />
-              <span class="text-caption text-mute">How rounded your photos are</span>
+              <span class="text-[15px]">{{ t('webui.settings.profile_layout.corners') }}</span>
+              <ChoiceChips
+                v-model="draft.display.corners"
+                :options="CORNER_OPTIONS"
+                :label="t('webui.settings.profile_layout.corners')"
+              />
+              <span class="text-caption text-mute">{{ t('webui.settings.profile_layout.corners_hint') }}</span>
             </div>
           </section>
 
           <section class="flex flex-col gap-3" aria-labelledby="layout-pinned" data-pinned-section>
-            <h3 id="layout-pinned" class="text-small font-semibold text-mute">Pinned</h3>
+            <h3 id="layout-pinned" class="text-small font-semibold text-mute">{{ t('webui.common.pinned') }}</h3>
             <div class="flex flex-col border-y border-line">
               <SwitchRow
                 v-model="draft.display.large_pin"
-                label="Show your first pinned post bigger"
+                :label="t('webui.settings.profile_layout.show_pin_bigger')"
                 :hint="largePinHint"
                 :disabled="!hasPins && !draft.display.large_pin"
               />
             </div>
-            <span class="mt-2 text-[15px]">Pinned collections</span>
+            <span class="mt-2 text-[15px]">{{ t('webui.settings.profile_layout.pinned_collections') }}</span>
             <PinnedCollectionsField
               v-model="draft.display.pinned_collections"
               :collections="mine.data.value ?? []"
               :loading="mine.isPending.value"
             />
-            <span class="text-caption text-mute">Up to 6 public collections, shown above your tabs.</span>
-            <span class="mt-2 text-[15px]">Collection style</span>
+            <span class="text-caption text-mute">{{ t('webui.settings.profile_layout.pinned_collections_hint') }}</span>
+            <span class="mt-2 text-[15px]">{{ t('webui.settings.profile_layout.collection_style') }}</span>
             <CollectionStylePicker v-model="draft.display.collection_style" />
           </section>
 
           <section class="flex flex-col gap-3" aria-labelledby="layout-tabs">
-            <h3 id="layout-tabs" class="text-small font-semibold text-mute">Tabs</h3>
-            <span class="text-[15px]">Start on</span>
-            <ChoiceChips v-model="draft.display.start" :options="START_OPTIONS" label="Start on" />
+            <h3 id="layout-tabs" class="text-small font-semibold text-mute">
+              {{ t('webui.settings.profile_layout.tabs') }}
+            </h3>
+            <span class="text-[15px]">{{ t('webui.settings.profile_layout.start_on') }}</span>
+            <ChoiceChips
+              v-model="draft.display.start"
+              :options="START_OPTIONS"
+              :label="t('webui.settings.profile_layout.start_on')"
+            />
             <div class="mt-2 flex flex-col border-t border-line">
               <SwitchRow
                 v-model="draft.display.shares"
-                label="Show the Shares tab"
-                hint="Posts you shared from other people."
+                :label="t('webui.settings.profile_layout.show_shares')"
+                :hint="t('webui.settings.profile_layout.show_shares_hint')"
               />
               <SwitchRow
                 v-model="draft.display.switch"
-                label="Let visitors switch views"
-                hint="They can still see your posts as a feed if they prefer."
+                :label="t('webui.settings.profile_layout.switch_views')"
+                :hint="t('webui.settings.profile_layout.switch_views_hint')"
               />
             </div>
-            <span class="mt-2 text-[15px]">Starter kits</span>
+            <span class="mt-2 text-[15px]">{{ t('webui.settings.shared.starter_kits') }}</span>
             <KitStylePicker v-model="draft.display.kit_style" />
-            <span class="text-caption text-mute">How your starter kits look on your profile.</span>
+            <span class="text-caption text-mute">{{ t('webui.settings.profile_layout.starter_kits_hint') }}</span>
           </section>
 
           <div
             class="sticky z-20 flex items-center gap-3 rounded-full border border-line bg-surface py-2 pr-2 pl-5 shadow-dock"
             :class="active === 'dock' ? 'bottom-4' : 'bottom-6'"
           >
-            <button type="button" :class="[textButton, 'lg:hidden']" @click="previewOpen = true">Preview</button>
+            <button type="button" :class="[textButton, 'lg:hidden']" @click="previewOpen = true">
+              {{ t('webui.common.preview') }}
+            </button>
             <span
               class="min-w-0 flex-1 truncate text-small"
               :class="failure ? 'text-like' : 'text-mute'"
@@ -312,10 +333,10 @@ const textButton = 'inline-flex h-touch items-center px-2 text-[15px] font-semib
               :disabled="save.isPending.value"
               @click="discard"
             >
-              Discard
+              {{ t('webui.common.discard') }}
             </button>
             <button type="button" :class="primaryButton" :disabled="!dirty || save.isPending.value" @click="submit">
-              {{ save.isPending.value ? 'Saving' : 'Save' }}
+              {{ save.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
             </button>
           </div>
         </template>
@@ -328,15 +349,15 @@ const textButton = 'inline-flex h-touch items-center px-2 text-[15px] font-semib
 
     <ModalShell
       v-if="previewOpen && draft"
-      label="Preview"
+      :label="t('webui.common.preview')"
       padding="p-3 sm:p-6"
       panel="w-full max-w-[720px]"
       @close="previewOpen = false"
     >
       <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
         <header class="flex h-14 shrink-0 items-center justify-between gap-3 pr-2 pl-5">
-          <h2 class="font-display text-title-sm">Preview</h2>
-          <IconButton icon="close" label="Close" @click="previewOpen = false" />
+          <h2 class="font-display text-title-sm">{{ t('webui.common.preview') }}</h2>
+          <IconButton icon="close" :label="t('webui.common.close')" @click="previewOpen = false" />
         </header>
         <div class="min-h-0 overflow-y-auto px-2 pb-2">
           <ProfileLayoutPreview :layout="draft.layout" :display="draft.display" />
@@ -346,9 +367,9 @@ const textButton = 'inline-flex h-touch items-center px-2 text-[15px] font-semib
 
     <ConfirmModal
       v-if="leaveTarget"
-      title="Leave without saving?"
-      body="Your profile layout changes haven't been saved."
-      confirm-label="Leave"
+      :title="t('webui.settings.shared.leave_without_saving')"
+      :body="t('webui.settings.profile_layout.leave_body')"
+      :confirm-label="t('webui.common.leave')"
       tone="danger"
       @confirm="confirmLeave"
       @close="leaveTarget = null"

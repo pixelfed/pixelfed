@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { FEED_GUTTERS, FEED_WIDTHS, type FeedSpacing } from '@/composables/useFeedSpacing'
 import { useHiddenNavState, useImmersiveState } from '@/composables/useImmersive'
 import { usePinnedHeader } from '@/composables/useStaticHeader'
 
+const { t } = useI18n()
 const props = withDefaults(
   defineProps<{
     upright: boolean
@@ -25,7 +27,7 @@ const navHidden = useHiddenNavState()
 <template>
   <div v-if="upright" class="flex min-h-dvh bg-bg text-ink">
     <nav
-      aria-label="Main"
+      :aria-label="t('webui.layouts.main')"
       data-vt-nav
       class="sticky top-0 z-30 flex h-dvh w-[104px] shrink-0 flex-col items-center justify-between gap-2 py-5"
     >
@@ -91,7 +93,7 @@ const navHidden = useHiddenNavState()
 
     <nav
       v-if="!immersive && !navHidden"
-      aria-label="Main"
+      :aria-label="t('webui.layouts.main')"
       data-vt-nav
       class="sticky bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-10 mb-[calc(1.25rem+env(safe-area-inset-bottom))] shrink-0 self-center"
     >

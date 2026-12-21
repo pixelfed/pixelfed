@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchProfileBackfill } from '@/api/accounts'
 import AppIcon from '@/components/AppIcon.vue'
@@ -39,6 +40,7 @@ const props = defineProps<{
   username: string
 }>()
 
+const { t } = useI18n()
 const { active, isNarrow, isCompact } = useLayout()
 const wideHeader = computed(() => active.value === 'rail' && !isNarrow.value)
 const { user } = useSession()
@@ -189,9 +191,13 @@ const backfillLine = computed(() => {
     return ''
   }
   if (state.state === 'checking') {
-    return posts.value.length ? `Checking ${state.host} for more posts` : `Checking ${state.host} for posts`
+    return posts.value.length
+      ? t('webui.profile.page.checking_more', { host: state.host })
+      : t('webui.profile.page.checking', { host: state.host })
   }
-  return state.checked_at ? `Up to date with ${state.host} · ${timeAgo(state.checked_at)}` : ''
+  return state.checked_at
+    ? t('webui.profile.page.up_to_date', { host: state.host, time: timeAgo(state.checked_at) })
+    : ''
 })
 
 async function showFound() {
@@ -210,7 +216,13 @@ const needsLogin = computed(
 )
 
 useDocumentTitle(() =>
-  account.value ? profileTitle(account.value) : wall.value ? 'Sensitive profile' : notFound.value ? 'Not found' : null,
+  account.value
+    ? profileTitle(account.value)
+    : wall.value
+      ? t('webui.profile.page.sensitive_profile')
+      : notFound.value
+        ? t('webui.common.not_found')
+        : null,
 )
 
 watch(
@@ -272,7 +284,7 @@ useInfiniteScroll(sentinel, () => {
     :class="[active === 'rail' && 'pt-10', !wideHeader && 'gap-10']"
     aria-busy="true"
   >
-    <span class="sr-only">Loading profile</span>
+    <span class="sr-only">{{ t('webui.profile.page.loading') }}</span>
     <ProfileHeaderSkeleton :layout="skeletonLayout" :wide="wideHeader" />
     <div
       class="flex animate-pulse flex-col motion-reduce:animate-none"
@@ -294,10 +306,12 @@ useInfiniteScroll(sentinel, () => {
 
   <section v-else-if="!account || !profile.data.value" class="flex flex-col items-start gap-3 py-16">
     <h1 class="font-display text-display">
-      {{ notFound ? 'This page is not available.' : 'This profile did not load.' }}
+      {{ notFound ? t('webui.profile.page.unavailable') : t('webui.profile.page.load_failed') }}
     </h1>
-    <p v-if="notFound" class="text-mute">The link may be broken, or the account may have been removed.</p>
-    <RouterLink :to="{ name: 'home' }" class="text-small font-semibold text-accent">Go home</RouterLink>
+    <p v-if="notFound" class="text-mute">{{ t('webui.profile.page.link_broken') }}</p>
+    <RouterLink :to="{ name: 'home' }" class="text-small font-semibold text-accent">
+      {{ t('webui.common.go_home') }}
+    </RouterLink>
   </section>
 
   <SensitiveNotice
@@ -326,20 +340,24 @@ useInfiniteScroll(sentinel, () => {
       <span class="mb-1 flex size-16 items-center justify-center rounded-full border-[1.5px] border-ink">
         <AppIcon name="lock-closed-outline" :size="28" />
       </span>
-      <h2 id="private-heading" class="font-display text-title">This account is private</h2>
+      <h2 id="private-heading" class="font-display text-title">
+        {{ t('webui.profile.page.private_title') }}
+      </h2>
       <p class="max-w-[34ch] text-mute">
-        <template v-if="appConfig.guest">Log in and follow {{ account.acct }} to see their posts.</template>
-        <template v-else-if="relationship.data.value?.requested">
-          Your follow request is pending. You will see their posts once they approve it.
+        <template v-if="appConfig.guest">
+          {{ t('webui.profile.page.private_guest', { acct: account.acct }) }}
         </template>
-        <template v-else>Follow {{ account.acct }} to see their posts.</template>
+        <template v-else-if="relationship.data.value?.requested">
+          {{ t('webui.profile.page.private_requested') }}
+        </template>
+        <template v-else>{{ t('webui.profile.page.private_follow', { acct: account.acct }) }}</template>
       </p>
       <a
         v-if="appConfig.guest"
         :href="loginUrl($route.fullPath)"
         class="mt-2 inline-flex h-touch items-center justify-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
       >
-        Log in
+        {{ t('webui.common.log_in') }}
       </a>
     </section>
 
@@ -394,15 +412,23 @@ useInfiniteScroll(sentinel, () => {
           <span v-for="n in 6" :key="n" class="aspect-square rounded-md bg-tile" />
         </div>
 
-        <p v-else-if="needsLogin" class="py-10 text-center text-mute">
-          <a :href="loginUrl($route.fullPath)" class="font-semibold text-accent">Log in</a>
-          to see posts.
+        <I18nT
+          v-else-if="needsLogin"
+          keypath="webui.profile.page.login_to_see_posts"
+          tag="p"
+          scope="global"
+          class="py-10 text-center text-mute"
+        >
+          <template #login>
+            <a :href="loginUrl($route.fullPath)" class="font-semibold text-accent">{{ t('webui.common.log_in') }}</a>
+          </template>
+        </I18nT>
+        <p v-else-if="statuses.isError.value" class="py-10 text-center text-mute">
+          {{ t('webui.profile.page.posts_load_failed') }}
         </p>
 
-        <p v-else-if="statuses.isError.value" class="py-10 text-center text-mute">Posts did not load.</p>
-
         <p v-else-if="posts.length === 0 && !backfillChecking" class="py-10 text-center text-mute">
-          {{ tab === 'shares' ? 'No shares yet.' : 'No posts yet.' }}
+          {{ tab === 'shares' ? t('webui.profile.page.no_shares') : t('webui.common.no_posts_yet') }}
         </p>
 
         <ProfilePosts
@@ -420,9 +446,9 @@ useInfiniteScroll(sentinel, () => {
           "
           class="flex flex-wrap items-center justify-center gap-x-1.5 py-8 text-center text-small text-mute"
         >
-          Older posts may be missing here.
+          {{ t('webui.profile.page.older_missing') }}
           <a :href="origin.url" target="_blank" rel="noopener noreferrer" class="font-semibold text-accent">
-            See their profile on {{ origin.host }}
+            {{ t('webui.profile.page.see_origin', { host: origin.host }) }}
           </a>
         </p>
       </template>

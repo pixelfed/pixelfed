@@ -1,4 +1,6 @@
 import type { CameraPatch } from '@/api/media'
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import type { CameraDetails } from '@/types/pixelfed'
 import type { IconName } from '@/utils/ionicons'
 
@@ -56,13 +58,15 @@ export function formatBias(value?: number): string {
   return value > 0 ? `+${trim(value)}` : trim(value)
 }
 
-export function formatFocal(camera: CameraDetails): string {
+export function formatFocal(camera: CameraDetails, t: Translate = i18n.global.t): string {
   if (!camera.focal_length) {
     return ''
   }
-  const base = `${trim(camera.focal_length)} mm`
+  const focal = trim(camera.focal_length)
   const equiv = camera.focal_length_35mm
-  return equiv && equiv !== Math.round(camera.focal_length) ? `${base} (${equiv} mm equiv.)` : base
+  return equiv && equiv !== Math.round(camera.focal_length)
+    ? t('webui.camera.focal_with_equivalent', { focal, equiv })
+    : `${focal} mm`
 }
 
 export function formatTaken(value?: string): string {
@@ -75,8 +79,8 @@ export function formatTaken(value?: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(date)
 }
 
-export function cameraTitle(camera: CameraDetails): string {
-  return camera.camera ?? camera.lens ?? 'Camera details'
+export function cameraTitle(camera: CameraDetails, t: Translate = i18n.global.t): string {
+  return camera.camera ?? camera.lens ?? t('webui.camera.details_title')
 }
 
 export function cameraSubtitle(camera: CameraDetails): string {
@@ -98,16 +102,16 @@ export function cameraLine(camera: CameraDetails): string[] {
   ].filter(Boolean)
 }
 
-export function cameraStats(camera: CameraDetails): CameraStat[] {
+export function cameraStats(camera: CameraDetails, t: Translate = i18n.global.t): CameraStat[] {
   const stats: CameraStat[] = []
   if (camera.aperture) {
-    stats.push({ key: 'aperture', value: formatAperture(camera.aperture), label: 'Aperture' })
+    stats.push({ key: 'aperture', value: formatAperture(camera.aperture), label: t('webui.camera.aperture') })
   }
   if (camera.shutter) {
     stats.push({
       key: 'shutter',
       value: camera.shutter.includes('/') ? camera.shutter : formatShutter(camera.shutter),
-      label: 'Shutter',
+      label: t('webui.camera.shutter'),
     })
   }
   if (camera.iso) {
@@ -119,26 +123,26 @@ export function cameraStats(camera: CameraDetails): CameraStat[] {
   return stats
 }
 
-export function cameraRows(camera: CameraDetails): CameraRow[] {
+export function cameraRows(camera: CameraDetails, t: Translate = i18n.global.t): CameraRow[] {
   const rows: CameraRow[] = []
-  const focal = formatFocal(camera)
+  const focal = formatFocal(camera, t)
   if (focal) {
-    rows.push({ key: 'focal', icon: 'scan-outline', label: 'Focal length', value: focal })
+    rows.push({ key: 'focal', icon: 'scan-outline', label: t('webui.camera.focal_length'), value: focal })
   }
   if (camera.flash !== undefined && camera.flash !== null) {
     rows.push({
       key: 'flash',
       icon: camera.flash ? 'flash-outline' : 'flash-off-outline',
-      label: 'Flash',
-      value: camera.flash ? 'On' : 'Off',
+      label: t('webui.camera.flash'),
+      value: camera.flash ? t('webui.common.on') : t('webui.common.off'),
     })
   }
   const taken = formatTaken(camera.taken_at)
   if (taken) {
-    rows.push({ key: 'taken', icon: 'calendar-outline', label: 'Taken', value: taken })
+    rows.push({ key: 'taken', icon: 'calendar-outline', label: t('webui.camera.taken'), value: taken })
   }
   if (camera.software) {
-    rows.push({ key: 'software', icon: 'create-outline', label: 'Edited with', value: camera.software })
+    rows.push({ key: 'software', icon: 'create-outline', label: t('webui.camera.edited_with'), value: camera.software })
   }
   return rows
 }

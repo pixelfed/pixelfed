@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { keys } from '@/api/keys'
 import AppIcon from '@/components/AppIcon.vue'
@@ -16,7 +17,8 @@ import { getErrorMessage, getErrorStatus } from '@/lib/http'
 import type { SignupExpiry, SignupRule } from '@/types/admin'
 import { compactNumber, SIGNUP_EXPIRY_OPTIONS, toneFor, USER_STATUS } from '@/utils/admin'
 import { primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
-import { formatCount, formatDate, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, formatDate, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 const WEEKDAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 
@@ -56,7 +58,9 @@ const subtitle = computed(() => {
   if (!d) {
     return ''
   }
-  const parts = [d.label ?? (d.known ? '' : 'Unknown organization'), d.domain, d.country?.name].filter(Boolean)
+  const parts = [d.label ?? (d.known ? '' : t('webui.admin.network.unknown_org')), d.domain, d.country?.name].filter(
+    Boolean,
+  )
   return parts.join(' · ')
 })
 
@@ -83,20 +87,29 @@ const firstDay = computed(() => {
 const ruleStatus = computed(() => {
   const state = ruleState.value
   if (!state) {
-    return { label: 'Allowed', body: `New accounts from ${title.value} can sign up.` }
+    return {
+      label: t('webui.admin.network.rule_allowed'),
+      body: t('webui.admin.network.rule_allowed_body', { asn: title.value }),
+    }
   }
   if (state.status === 'active') {
     return {
-      label: state.block_logins ? 'Signups and sign ins blocked' : 'Signups blocked',
+      label: state.block_logins ? t('webui.admin.network.rule_blocked_all') : t('webui.admin.network.rule_blocked'),
       body: state.block_logins
-        ? `Nobody can sign up or sign in from ${title.value}.`
-        : `Nobody can sign up from ${title.value}. People who already have an account can still sign in.`,
+        ? t('webui.admin.network.rule_blocked_all_body', { asn: title.value })
+        : t('webui.admin.network.rule_blocked_body', { asn: title.value }),
     }
   }
   if (state.status === 'expired') {
-    return { label: 'Block expired', body: `The block on ${title.value} ran out. New accounts can sign up again.` }
+    return {
+      label: t('webui.admin.network.rule_expired'),
+      body: t('webui.admin.network.rule_expired_body', { asn: title.value }),
+    }
   }
-  return { label: 'Block paused', body: `The block on ${title.value} is turned off. New accounts can sign up.` }
+  return {
+    label: t('webui.admin.network.rule_paused'),
+    body: t('webui.admin.network.rule_paused_body', { asn: title.value }),
+  }
 })
 
 const accountRows = computed(() => accounts.data.value?.data ?? [])
@@ -136,7 +149,7 @@ function confirmBlock() {
         refresh()
       },
       onError: (error) => {
-        blockError.value = getErrorMessage(error, 'The block was not added. Try again.')
+        blockError.value = getErrorMessage(error, t('webui.admin.network.block_failed'))
       },
     },
   )
@@ -153,7 +166,7 @@ function toggleRule(field: 'is_active' | 'block_logins') {
     {
       onSuccess: () => refresh(),
       onError: (error) => {
-        ruleError.value = getErrorMessage(error, 'That did not save. Try again.')
+        ruleError.value = getErrorMessage(error, t('webui.admin.network.rule_save_failed'))
       },
     },
   )
@@ -171,7 +184,7 @@ function confirmRemove() {
       refresh()
     },
     onError: (error) => {
-      ruleError.value = getErrorMessage(error, 'The block was not removed. Try again.')
+      ruleError.value = getErrorMessage(error, t('webui.admin.network.remove_failed'))
       removing.value = false
     },
   })
@@ -186,20 +199,20 @@ watch(asn, () => {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <RouterLink :to="{ name: 'adminNetworks' }" :class="textButton" class="-mb-2 gap-1.5 self-start text-ink-soft">
       <AppIcon name="chevron-back" :size="16" />
-      Networks
+      {{ t('webui.admin.network.back') }}
     </RouterLink>
 
     <div v-if="missing" class="flex flex-col items-start gap-2 rounded-[32px] bg-tile p-10">
-      <span class="font-display text-title">Nothing is known about {{ title }}</span>
+      <span class="font-display text-title">{{ t('webui.admin.network.missing_title', { asn: title }) }}</span>
       <span class="text-body text-mute">
-        No accounts signed up from it, it is not in the IP data, and there is no block for it.
+        {{ t('webui.admin.network.missing_body') }}
       </span>
     </div>
 
     <div v-else-if="network.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">This network could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.network.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(network.error.value) }}</p>
-      <button type="button" :class="textButton" @click="network.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="network.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else-if="!data" class="flex flex-col gap-4" aria-busy="true">
@@ -233,10 +246,10 @@ watch(asn, () => {
             :to="{ name: 'adminUsers', query: { network: asn } }"
             :class="secondaryButton"
           >
-            See accounts
+            {{ t('webui.admin.network.see_accounts') }}
           </RouterLink>
           <button v-if="canBlock && !ruleState" type="button" :class="primaryButton" @click="openBlock">
-            Block signups
+            {{ t('webui.admin.network.block_signups') }}
           </button>
         </div>
       </div>
@@ -254,22 +267,32 @@ watch(asn, () => {
         v-if="!data.ip_data && !data.known"
         class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[28px] bg-tile px-[22px] py-4 text-body text-ink-soft"
       >
-        <span class="min-w-[min(100%,280px)] flex-1">Load IP data to see who runs this network.</span>
-        <RouterLink v-if="can('settings')" :to="{ name: 'adminIpData' }" :class="textButton">Load IP data</RouterLink>
+        <span class="min-w-[min(100%,280px)] flex-1">{{ t('webui.admin.network.load_ip_hint') }}</span>
+        <RouterLink v-if="can('settings')" :to="{ name: 'adminIpData' }" :class="textButton">
+          {{ t('webui.admin.network.load_ip') }}
+        </RouterLink>
       </p>
 
       <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <section aria-label="Accounts" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Accounts</span>
+        <section
+          :aria-label="t('webui.common.accounts')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.common.accounts') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
             {{ compactNumber(data.signups.total) }}
           </span>
-          <span class="text-small text-ink-soft">{{ formatCount(data.signups.active) }} still active</span>
+          <span class="text-small text-ink-soft">
+            {{ t('webui.admin.network.tile_active', { count: formatCount(data.signups.active) }) }}
+          </span>
         </section>
-        <section aria-label="Removed" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Removed</span>
+        <section
+          :aria-label="t('webui.admin.network.tile_removed')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.network.tile_removed') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
             :class="removedShare > 50 ? 'text-like' : ''"
@@ -277,20 +300,32 @@ watch(asn, () => {
             {{ compactNumber(data.signups.removed) }}
           </span>
           <span class="text-small text-ink-soft">
-            {{ data.signups.total ? `${removedShare}% deleted, disabled or suspended` : 'No accounts yet' }}
+            {{
+              data.signups.total
+                ? t('webui.admin.network.tile_removed_hint', { percent: removedShare })
+                : t('webui.admin.network.tile_removed_none')
+            }}
           </span>
         </section>
-        <section aria-label="Last 30 days" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Last 30 days</span>
+        <section
+          :aria-label="t('webui.admin.network.tile_month')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.network.tile_month') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
             {{ compactNumber(data.signups.month) }}
           </span>
-          <span class="text-small text-ink-soft">{{ formatCount(data.signups.week) }} in the last 7 days</span>
+          <span class="text-small text-ink-soft">
+            {{ t('webui.admin.network.tile_week', { count: formatCount(data.signups.week) }) }}
+          </span>
         </section>
-        <section aria-label="Stopped" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Stopped, last 30 days</span>
+        <section
+          :aria-label="t('webui.admin.network.stopped')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.network.tile_stopped') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
@@ -299,8 +334,12 @@ watch(asn, () => {
           <span class="text-small text-ink-soft">
             {{
               data.stopped.logins
-                ? `signups, and ${pluralize(data.stopped.logins, 'sign in', 'sign ins')}`
-                : 'signups by your rules'
+                ? t(
+                    'webui.admin.network.tile_stopped_logins',
+                    { count: formatCount(data.stopped.logins) },
+                    data.stopped.logins,
+                  )
+                : t('webui.admin.network.tile_stopped_rules')
             }}
           </span>
         </section>
@@ -313,9 +352,13 @@ watch(asn, () => {
             class="flex flex-col gap-3 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="network-trend" class="text-title">Signups, last 30 days</h2>
+              <h2 id="network-trend" class="text-title">{{ t('webui.admin.network.trend_title') }}</h2>
               <span class="text-small text-mute">
-                {{ data.signups.last_at ? `Last one ${timeAgo(data.signups.last_at)}` : 'None yet' }}
+                {{
+                  data.signups.last_at
+                    ? t('webui.admin.network.trend_last', { time: timeAgo(data.signups.last_at) })
+                    : t('webui.admin.network.trend_none')
+                }}
               </span>
             </div>
             <div class="flex h-[120px] items-end gap-[3px]" aria-hidden="true">
@@ -325,15 +368,21 @@ watch(asn, () => {
                 class="flex-1 rounded-t-[4px]"
                 :class="bar.today ? 'bg-ink' : 'bg-ink/35'"
                 :style="{ height: `${bar.height}px` }"
-                :title="`${formatCount(bar.count)} on ${bar.date}`"
+                :title="t('webui.admin.network.bar_title', { count: formatCount(bar.count), date: bar.date })"
               />
             </div>
             <div class="flex justify-between text-caption text-mute" aria-hidden="true">
               <span>{{ firstDay }}</span>
-              <span>Today</span>
+              <span>{{ t('webui.admin.network.today') }}</span>
             </div>
             <p class="sr-only">
-              {{ pluralize(data.signups.month, 'signup', 'signups') }} from {{ title }} in the last 30 days.
+              {{
+                t(
+                  'webui.admin.network.trend_summary',
+                  { count: formatCount(data.signups.month), asn: title },
+                  data.signups.month,
+                )
+              }}
             </p>
           </section>
 
@@ -342,13 +391,13 @@ watch(asn, () => {
             class="flex flex-col gap-2 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="network-accounts" class="text-title">Accounts from this network</h2>
+              <h2 id="network-accounts" class="text-title">{{ t('webui.admin.network.accounts_title') }}</h2>
               <RouterLink
                 v-if="accountsMeta?.total"
                 :to="{ name: 'adminUsers', query: { network: asn } }"
                 :class="textButton"
               >
-                Open in Users
+                {{ t('webui.admin.network.open_users') }}
               </RouterLink>
             </div>
             <div v-if="accounts.isPending.value" class="flex flex-col gap-1" aria-busy="true">
@@ -357,7 +406,9 @@ watch(asn, () => {
             <p v-else-if="accounts.isError.value" class="text-body text-mute">
               {{ getErrorMessage(accounts.error.value) }}
             </p>
-            <p v-else-if="!accountRows.length" class="text-body text-mute">No current accounts from this network.</p>
+            <p v-else-if="!accountRows.length" class="text-body text-mute">
+              {{ t('webui.admin.network.accounts_empty') }}
+            </p>
             <ul v-else class="m-0 flex list-none flex-col p-0" :aria-busy="accounts.isFetching.value">
               <li v-for="row in accountRows" :key="row.id" class="border-t border-line first:border-t-0">
                 <RouterLink
@@ -372,7 +423,9 @@ watch(asn, () => {
                     </span>
                     <span class="truncate text-small text-mute">
                       @{{ row.username }}
-                      <template v-if="row.created_at">· joined {{ timeAgo(row.created_at) }}</template>
+                      <template v-if="row.created_at">
+                        {{ t('webui.admin.network.joined_ago', { time: timeAgo(row.created_at) }) }}
+                      </template>
                     </span>
                   </span>
                   <span class="inline-flex shrink-0 items-center gap-2 text-small font-semibold whitespace-nowrap">
@@ -387,13 +440,18 @@ watch(asn, () => {
               class="flex items-center gap-2.5 border-t border-line pt-3"
             >
               <span class="flex-1 text-small text-mute">
-                Page {{ accountsPage }} of {{ Math.max(1, Math.ceil(accountsMeta.total / accountsMeta.per_page)) }}
+                {{
+                  t('webui.admin.network.page_of', {
+                    page: accountsPage,
+                    pages: Math.max(1, Math.ceil(accountsMeta.total / accountsMeta.per_page)),
+                  })
+                }}
               </span>
               <button type="button" :class="secondaryButton" :disabled="accountsPage <= 1" @click="accountsPage--">
-                Previous
+                {{ t('webui.common.previous') }}
               </button>
               <button type="button" :class="secondaryButton" :disabled="!accountsMeta.has_more" @click="accountsPage++">
-                Next
+                {{ t('webui.common.next') }}
               </button>
             </div>
           </section>
@@ -404,7 +462,7 @@ watch(asn, () => {
             aria-labelledby="network-block"
             class="flex flex-col gap-3 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
-            <h2 id="network-block" class="text-title">Signup protection</h2>
+            <h2 id="network-block" class="text-title">{{ t('webui.admin.network.protection_title') }}</h2>
             <span class="inline-flex items-center gap-2 text-body-lg font-semibold">
               <span
                 class="size-2.5 rounded-full"
@@ -418,44 +476,51 @@ watch(asn, () => {
             <template v-if="rule && canBlock">
               <div class="flex items-center gap-3.5 border-t border-line pt-3">
                 <span class="flex flex-1 flex-col">
-                  <span class="font-semibold">Block signups</span>
-                  <span class="text-small text-mute">Turn off to pause the block without losing it.</span>
+                  <span class="font-semibold">{{ t('webui.admin.network.block_signups') }}</span>
+                  <span class="text-small text-mute">{{ t('webui.admin.network.block_switch_hint') }}</span>
                 </span>
                 <AdminSwitch
                   :checked="rule.is_active"
-                  label="Block signups"
+                  :label="t('webui.admin.network.block_signups')"
                   :disabled="updateRule.isPending.value"
                   @toggle="toggleRule('is_active')"
                 />
               </div>
               <div class="flex items-center gap-3.5 border-t border-line pt-3">
                 <span class="flex flex-1 flex-col">
-                  <span class="font-semibold">Block sign ins too</span>
-                  <span class="text-small text-mute">People with accounts cannot sign in from this network.</span>
+                  <span class="font-semibold">{{ t('webui.admin.network.block_logins') }}</span>
+                  <span class="text-small text-mute">{{ t('webui.admin.network.block_logins_hint') }}</span>
                 </span>
                 <AdminSwitch
                   :checked="rule.block_logins"
-                  label="Block sign ins too"
+                  :label="t('webui.admin.network.block_logins')"
                   :disabled="updateRule.isPending.value || !rule.is_active"
                   @toggle="toggleRule('block_logins')"
                 />
               </div>
               <dl class="m-0 flex flex-col">
                 <div class="flex justify-between gap-3 border-t border-line py-2 text-small">
-                  <dt class="text-mute">Stopped</dt>
+                  <dt class="text-mute">{{ t('webui.admin.network.stopped') }}</dt>
                   <dd class="m-0 font-semibold tabular-nums">
-                    {{ formatCount(rule.hits) }}, {{ formatCount(rule.hits_week) }} this week
+                    {{
+                      t('webui.admin.network.rule_hits', {
+                        hits: formatCount(rule.hits),
+                        week: formatCount(rule.hits_week),
+                      })
+                    }}
                   </dd>
                 </div>
                 <div v-if="rule.expires_at" class="flex justify-between gap-3 border-t border-line py-2 text-small">
-                  <dt class="text-mute">Ends</dt>
+                  <dt class="text-mute">{{ t('webui.admin.network.ends') }}</dt>
                   <dd class="m-0 font-semibold">{{ formatDate(rule.expires_at) }}</dd>
                 </div>
                 <div v-if="rule.created_at" class="flex justify-between gap-3 border-t border-line py-2 text-small">
-                  <dt class="text-mute">Added</dt>
+                  <dt class="text-mute">{{ t('webui.common.added') }}</dt>
                   <dd class="m-0 font-semibold">
                     {{ timeAgo(rule.created_at) }}
-                    <template v-if="rule.created_by">by @{{ rule.created_by }}</template>
+                    <template v-if="rule.created_by">
+                      {{ t('webui.admin.network.added_by', { name: rule.created_by }) }}
+                    </template>
                   </dd>
                 </div>
               </dl>
@@ -465,16 +530,16 @@ watch(asn, () => {
               <span v-if="ruleError" class="text-small text-like" role="alert">{{ ruleError }}</span>
               <div class="flex flex-wrap gap-x-4 gap-y-1">
                 <button type="button" :class="textButton" class="text-like" @click="removing = true">
-                  Remove block
+                  {{ t('webui.admin.network.remove_block') }}
                 </button>
                 <RouterLink :to="{ name: 'adminSignups', query: { type: 'asn' } }" :class="textButton">
-                  All network rules
+                  {{ t('webui.admin.network.all_rules') }}
                 </RouterLink>
               </div>
             </template>
 
             <button v-else-if="canBlock && !ruleState" type="button" :class="secondaryButton" @click="openBlock">
-              Block signups from {{ title }}
+              {{ t('webui.admin.network.block_from', { asn: title }) }}
             </button>
           </section>
 
@@ -483,7 +548,7 @@ watch(asn, () => {
             aria-labelledby="network-countries"
             class="flex flex-col gap-1 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
-            <h2 id="network-countries" class="mb-1 text-title">Signup countries</h2>
+            <h2 id="network-countries" class="mb-1 text-title">{{ t('webui.admin.network.countries_title') }}</h2>
             <RouterLink
               v-for="country in data.countries"
               :key="country.code"
@@ -501,33 +566,36 @@ watch(asn, () => {
             aria-labelledby="network-details"
             class="flex flex-col gap-1 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
-            <h2 id="network-details" class="mb-1 text-title">Details</h2>
+            <h2 id="network-details" class="mb-1 text-title">{{ t('webui.admin.network.details_title') }}</h2>
             <dl class="m-0 flex flex-col">
               <div v-if="data.org" class="flex justify-between gap-3 border-t border-line py-2 text-small">
-                <dt class="shrink-0 text-mute">Organization</dt>
+                <dt class="shrink-0 text-mute">{{ t('webui.admin.network.detail_org') }}</dt>
                 <dd class="m-0 min-w-0 text-right font-semibold break-words">{{ data.org }}</dd>
               </div>
               <div v-if="data.name" class="flex justify-between gap-3 border-t border-line py-2 text-small">
-                <dt class="shrink-0 text-mute">Name</dt>
+                <dt class="shrink-0 text-mute">{{ t('webui.common.name') }}</dt>
                 <dd class="m-0 min-w-0 text-right font-semibold break-words">{{ data.name }}</dd>
               </div>
               <div v-if="data.domain" class="flex justify-between gap-3 border-t border-line py-2 text-small">
-                <dt class="shrink-0 text-mute">Domain</dt>
+                <dt class="shrink-0 text-mute">{{ t('webui.admin.network.detail_domain') }}</dt>
                 <dd class="m-0 min-w-0 text-right font-semibold break-all">{{ data.domain }}</dd>
               </div>
               <div v-if="data.country" class="flex justify-between gap-3 border-t border-line py-2 text-small">
-                <dt class="shrink-0 text-mute">Registered in</dt>
+                <dt class="shrink-0 text-mute">{{ t('webui.admin.network.detail_registered') }}</dt>
                 <dd class="m-0 text-right font-semibold">{{ data.country.name }}</dd>
               </div>
               <div v-if="data.signups.first_at" class="flex justify-between gap-3 border-t border-line py-2 text-small">
-                <dt class="shrink-0 text-mute">First signup</dt>
+                <dt class="shrink-0 text-mute">{{ t('webui.admin.network.detail_first') }}</dt>
                 <dd class="m-0 text-right font-semibold">{{ formatDate(data.signups.first_at) }}</dd>
               </div>
             </dl>
-            <p class="pt-1 text-caption text-mute">
-              Network data from
-              <a href="https://iplocate.io" target="_blank" rel="noopener noreferrer" class="underline">IPLocate.io</a>
-            </p>
+            <I18nT keypath="webui.admin.network.data_from" tag="p" scope="global" class="pt-1 text-caption text-mute">
+              <template #link>
+                <a href="https://iplocate.io" target="_blank" rel="noopener noreferrer" class="underline">
+                  IPLocate.io
+                </a>
+              </template>
+            </I18nT>
           </section>
         </aside>
       </div>
@@ -535,21 +603,25 @@ watch(asn, () => {
 
     <ConfirmModal
       v-if="blocking"
-      :title="`Block ${title}`"
-      :body="`New accounts from ${title}${data?.label ? ` (${data.label})` : ''} will be stopped at signup.`"
-      confirm-label="Block signups"
-      pending-label="Blocking"
+      :title="t('webui.admin.network.block_title', { asn: title })"
+      :body="
+        data?.label
+          ? t('webui.admin.network.block_body_label', { asn: title, label: data.label })
+          : t('webui.admin.network.block_body', { asn: title })
+      "
+      :confirm-label="t('webui.admin.network.block_signups')"
+      :pending-label="t('webui.common.blocking')"
       :pending="createRule.isPending.value"
       :error="blockError"
       @confirm="confirmBlock"
       @close="blocking = false"
     >
       <label class="flex flex-col gap-1.5 text-small font-semibold">
-        Note for staff
+        {{ t('webui.admin.network.note_label') }}
         <textarea v-model="blockNote" rows="2" maxlength="490" :class="textareaClass" class="font-normal" />
       </label>
       <div class="flex flex-col gap-1.5">
-        <label for="network-block-expiry" class="text-small font-semibold">Ends</label>
+        <label for="network-block-expiry" class="text-small font-semibold">{{ t('webui.admin.network.ends') }}</label>
         <SelectInput
           id="network-block-expiry"
           v-model="blockExpiry"
@@ -558,16 +630,16 @@ watch(asn, () => {
       </div>
       <label class="flex cursor-pointer items-start gap-3 text-[15px]">
         <input v-model="blockLogins" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-[var(--color-ink)]" />
-        <span class="text-pretty">Also stop people with accounts from signing in from this network</span>
+        <span class="text-pretty">{{ t('webui.admin.network.also_logins') }}</span>
       </label>
     </ConfirmModal>
 
     <ConfirmModal
       v-if="removing && rule"
-      :title="`Remove the block on ${title}`"
-      body="New accounts from this network will be able to sign up again."
-      confirm-label="Remove block"
-      pending-label="Removing"
+      :title="t('webui.admin.network.remove_title', { asn: title })"
+      :body="t('webui.admin.network.remove_body')"
+      :confirm-label="t('webui.admin.network.remove_block')"
+      :pending-label="t('webui.common.removing')"
       tone="danger"
       :pending="deleteRule.isPending.value"
       @confirm="confirmRemove"

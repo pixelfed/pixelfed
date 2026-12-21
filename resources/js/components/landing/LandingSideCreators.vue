@@ -25,7 +25,7 @@ const { t } = useI18n()
             <span class="truncate text-small text-mute">@{{ creator.acct }}</span>
           </span>
           <span aria-hidden="true" class="text-[15px] font-semibold text-accent group-hover:underline">
-            {{ t('webui.landing.view') }}
+            {{ t('webui.common.view') }}
           </span>
         </RouterLink>
       </li>

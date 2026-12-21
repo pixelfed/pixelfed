@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import ChoiceChips from '@/components/ChoiceChips.vue'
 import PostGridSkeleton from '@/components/PostGridSkeleton.vue'
@@ -20,16 +21,17 @@ const props = defineProps<{
   name: string
 }>()
 
+const { t } = useI18n()
 const { active } = useLayout()
 const sentinel = ref<HTMLElement | null>(null)
 
 type TagFilter = 'all' | 'photos' | 'text'
 
-const FILTERS: { value: TagFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'photos', label: 'Photos' },
-  { value: 'text', label: 'Text' },
-]
+const FILTERS = computed<{ value: TagFilter; label: string }[]>(() => [
+  { value: 'all', label: t('webui.common.all') },
+  { value: 'photos', label: t('webui.common.photos') },
+  { value: 'text', label: t('webui.common.text') },
+])
 const TEXT_TARGET = 12
 const TEXT_AUTO_PAGES = 5
 
@@ -56,9 +58,9 @@ const coverMedia = computed(
 const cover = computed(() => (coverMedia.value ? cropSrc(coverMedia.value) || null : null))
 const emptyText = computed(() => {
   if (filter.value === 'photos') {
-    return 'No photos with this hashtag yet.'
+    return t('webui.tags.empty_photos')
   }
-  return filter.value === 'text' ? 'No text posts with this hashtag yet.' : 'No posts with this hashtag yet.'
+  return filter.value === 'text' ? t('webui.tags.empty_text') : t('webui.tags.empty')
 })
 const following = computed(() => !!tag.data.value?.following)
 const count = computed(() => tag.data.value?.count)
@@ -113,7 +115,7 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
         <h1 class="max-w-full font-display text-display wrap-anywhere">#{{ name }}</h1>
         <p v-if="count != null" class="text-[15px]">
           <strong class="font-semibold">{{ formatCount(count) }}</strong>
-          {{ count === 1 ? 'post' : 'posts' }}
+          {{ t('webui.tags.post_label', count) }}
         </p>
       </div>
       <button
@@ -123,7 +125,7 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
         :aria-pressed="following"
         @click="toggleFollow"
       >
-        {{ following ? 'Following' : 'Follow' }}
+        {{ following ? t('webui.common.following') : t('webui.common.follow') }}
       </button>
     </header>
 
@@ -155,12 +157,12 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
             :aria-pressed="following"
             @click="toggleFollow"
           >
-            {{ following ? 'Following' : 'Follow' }}
+            {{ following ? t('webui.common.following') : t('webui.common.follow') }}
           </button>
         </div>
         <p v-if="count != null" class="text-[15px]">
           <strong class="font-semibold">{{ formatCount(count) }}</strong>
-          {{ count === 1 ? 'post' : 'posts' }}
+          {{ t('webui.tags.post_label', count) }}
         </p>
       </div>
     </header>
@@ -170,19 +172,29 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
         class="flex flex-wrap items-center justify-between gap-3"
         :class="active === 'dock' ? '' : 'border-t border-line py-1'"
       >
-        <ChoiceChips v-if="!locked" v-model="filter" label="Show" :options="FILTERS" />
+        <ChoiceChips v-if="!locked" v-model="filter" :label="t('webui.common.show')" :options="FILTERS" />
         <span v-else />
         <ViewSwitcher :variant="active" />
       </div>
 
       <PostGridSkeleton v-if="timeline.isPending.value || (posts.length === 0 && timeline.isFetchingNextPage.value)" />
 
-      <p v-else-if="locked" class="py-10 text-center text-mute">
-        <a :href="loginHereUrl()" class="font-semibold text-accent">Log in</a>
-        to see posts tagged #{{ name }}.
-      </p>
+      <I18nT
+        v-else-if="locked"
+        keypath="webui.tags.login_to_see"
+        tag="p"
+        scope="global"
+        class="py-10 text-center text-mute"
+      >
+        <template #login>
+          <a :href="loginHereUrl()" class="font-semibold text-accent">{{ t('webui.common.log_in') }}</a>
+        </template>
+        <template #name>{{ name }}</template>
+      </I18nT>
 
-      <p v-else-if="timeline.isError.value" class="py-10 text-center text-mute">Posts did not load.</p>
+      <p v-else-if="timeline.isError.value" class="py-10 text-center text-mute">
+        {{ t('webui.tags.posts_load_failed') }}
+      </p>
 
       <p v-else-if="posts.length === 0" class="py-10 text-center text-mute">
         {{ emptyText }}

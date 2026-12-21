@@ -34,12 +34,23 @@ export const KIT_LAYOUTS: { key: StarterKitLayout; label: string; hint: string }
   { key: 'faces', label: 'Faces', hint: "Everyone's avatar up top" },
 ]
 
-export const KIT_STYLES: { key: ProfileKitStyle; label: string; hint: string }[] = [
-  { key: 'faces', label: 'Faces', hint: 'Cards with a stack of faces' },
-  { key: 'covers', label: 'Photo covers', hint: 'Covers from recent photos' },
-  { key: 'rows', label: 'Rows', hint: 'A compact list' },
+export const KIT_STYLES: { key: ProfileKitStyle; labelKey: string; hintKey: string }[] = [
+  {
+    key: 'faces',
+    labelKey: 'webui.settings.kit_style_picker.faces',
+    hintKey: 'webui.settings.kit_style_picker.faces_hint',
+  },
+  {
+    key: 'covers',
+    labelKey: 'webui.settings.kit_style_picker.covers',
+    hintKey: 'webui.settings.kit_style_picker.covers_hint',
+  },
+  {
+    key: 'rows',
+    labelKey: 'webui.settings.kit_style_picker.rows',
+    hintKey: 'webui.settings.kit_style_picker.rows_hint',
+  },
 ]
-
 export function kitRoute(kit: {
   id: string | null
   remote_url?: string | null

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fetchGroupMentions } from '@/api/groups'
 import type { KlipyItem } from '@/api/klipy'
 import AppIcon from '@/components/AppIcon.vue'
@@ -17,7 +18,7 @@ import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupComment } from '@/types/groups'
-import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT } from '@/utils/groups'
+import { GROUP_PHOTO_TYPES, groupPhotoTypesText } from '@/utils/groups'
 import { takePastedImages } from '@/utils/paste'
 
 const IMAGE_TYPES = GROUP_PHOTO_TYPES
@@ -42,6 +43,7 @@ const emit = defineEmits<{
   posted: [comment: GroupComment]
 }>()
 
+const { t } = useI18n()
 const { user } = useSession()
 const config = useGroupsConfig()
 const site = useSiteConfig()
@@ -101,7 +103,11 @@ const canSend = computed(
     [...(spoiler.value ?? '')].length <= maxWarning.value &&
     !create.isPending.value,
 )
-const placeholder = computed(() => (props.replyTo ? `Reply to ${props.replyTo.account.username}` : 'Write a comment…'))
+const placeholder = computed(() =>
+  props.replyTo
+    ? t('webui.groups.group_comment_composer.reply_placeholder', { name: props.replyTo.account.username })
+    : t('webui.groups.group_comment_composer.write_placeholder'),
+)
 
 watch(
   () => props.replyTo?.id,
@@ -193,11 +199,13 @@ function usePhoto(picked: File | null) {
     return
   }
   if (!IMAGE_TYPES.includes(picked.type)) {
-    failure.value = `Add a ${GROUP_PHOTO_TYPES_TEXT} photo.`
+    failure.value = t('webui.groups.group_comment_composer.photo_type_failure', { types: groupPhotoTypesText() })
     return
   }
   if (picked.size > maxPhotoKb.value * 1024) {
-    failure.value = `Photos can be up to ${Math.round(maxPhotoKb.value / 1024)} MB.`
+    failure.value = t('webui.groups.group_comment_composer.photo_size_failure', {
+      size: Math.round(maxPhotoKb.value / 1024),
+    })
     return
   }
   clearPhoto()
@@ -210,17 +218,19 @@ function usePhoto(picked: File | null) {
 useDropTarget(
   () => form.value,
   (files) => {
-    const choice = onePhotoChoice(files, IMAGE_TYPES, 'Comments', GROUP_PHOTO_TYPES_TEXT)
+    const choice = onePhotoChoice(files, IMAGE_TYPES, t('webui.common.comments'), groupPhotoTypesText())
     return [
       {
         key: `group-comment-${props.postId}`,
         icon: 'chatbubble-outline',
-        label: props.replyTo ? `Add to your reply to ${props.replyTo.account.acct}` : 'Add to your comment',
+        label: props.replyTo
+          ? t('webui.groups.group_comment_composer.drop_reply', { name: props.replyTo.account.acct })
+          : t('webui.groups.group_comment_composer.drop_comment'),
         detail: choice.blocked
           ? choice.detail
           : file.value || gif.value
-            ? 'Replaces the photo in your comment'
-            : 'On this group post',
+            ? t('webui.groups.group_comment_composer.drop_replaces')
+            : t('webui.groups.group_comment_composer.drop_detail'),
         blocked: choice.blocked || create.isPending.value,
         take: () => usePhoto(choice.file),
       },
@@ -280,7 +290,7 @@ function submit() {
         emit('clearReply')
       },
       onError: (error) => {
-        failure.value = getErrorMessage(error, 'Your comment did not go through.')
+        failure.value = getErrorMessage(error, t('webui.groups.group_comment_composer.post_failed'))
       },
     },
   )
@@ -297,7 +307,11 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
   <form
     ref="form"
     class="flex flex-col gap-1.5"
-    :aria-label="replyTo ? `Reply to ${replyTo.account.acct}` : 'Write a comment'"
+    :aria-label="
+      replyTo
+        ? t('webui.groups.group_comment_composer.reply_label', { name: replyTo.account.acct })
+        : t('webui.groups.group_comment_composer.write_label')
+    "
     @submit.prevent="submit"
     @focusin="onFocusIn"
     @focusout="onFocusOut"
@@ -308,10 +322,12 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
       class="flex items-center gap-1.5 text-caption text-mute"
       :style="{ paddingLeft: `${size + 8}px` }"
     >
-      Replying to
+      {{ t('webui.groups.group_comment_composer.replying_to') }}
       <strong class="font-semibold text-ink">{{ replyTo.account.acct }}</strong>
       <span aria-hidden="true">·</span>
-      <button type="button" class="font-semibold hover:text-ink" @click="cancelReply">Cancel</button>
+      <button type="button" class="font-semibold hover:text-ink" @click="cancelReply">
+        {{ t('webui.common.cancel') }}
+      </button>
     </p>
 
     <div class="flex items-start gap-2">
@@ -325,8 +341,8 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             v-model="spoiler"
             type="text"
             :maxlength="maxWarning"
-            placeholder="Content warning, what is this about?"
-            aria-label="Content warning"
+            :placeholder="t('webui.groups.group_comment_composer.warning_placeholder')"
+            :aria-label="t('webui.groups.group_comment_composer.warning_label')"
             class="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-normal placeholder:text-mute"
           />
         </label>
@@ -355,7 +371,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             v-if="!active"
             type="button"
             data-photo-shortcut
-            aria-label="Add a photo"
+            :aria-label="t('webui.groups.group_comment_composer.add_photo')"
             class="mr-1 mb-0.5 shrink-0 text-mute hover:text-ink"
             :class="tool"
             @click="picker?.click()"
@@ -367,7 +383,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             type="button"
             data-photo-shortcut
             data-gif-button
-            aria-label="Add a GIF"
+            :aria-label="t('webui.groups.group_comment_composer.add_gif')"
             aria-haspopup="dialog"
             class="mr-1 mb-0.5 -ml-1 shrink-0 text-mute hover:text-ink"
             :class="tool"
@@ -376,7 +392,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             <AppIcon name="gif-outline" :size="21" />
           </button>
         </div>
-        <span :id="`${uid}-keys`" class="sr-only">Enter adds a new line. Control or Command and Enter posts.</span>
+        <span :id="`${uid}-keys`" class="sr-only">{{ t('webui.groups.group_comment_composer.keys_hint') }}</span>
 
         <div v-if="shown" class="flex flex-col gap-2 px-3.5 pb-2">
           <div class="relative size-[88px] overflow-hidden rounded-[12px] bg-screen">
@@ -390,7 +406,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             <KlipyMark v-if="gif" small />
             <button
               type="button"
-              :aria-label="gif ? 'Remove GIF' : 'Remove photo'"
+              :aria-label="gif ? t('webui.groups.group_comment_composer.remove_gif') : t('webui.common.remove_photo')"
               class="absolute top-1 right-1 flex size-[22px] items-center justify-center rounded-full bg-black/60 text-white"
               @click="clearPhoto"
             >
@@ -399,13 +415,17 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             <button
               type="button"
               :aria-expanded="editingAlt"
-              :aria-label="needsAlt ? 'Add alt text, required' : undefined"
+              :aria-label="needsAlt ? t('webui.groups.group_comment_composer.alt_required_label') : undefined"
               class="absolute bottom-1 flex h-[18px] items-center rounded-[5px] px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
               :class="[gif ? 'right-1' : 'left-1', needsAlt ? 'bg-black/80 ring-2 ring-white' : 'bg-black/60']"
               data-group-comment-alt
               @click="editingAlt = !editingAlt"
             >
-              {{ alt ? 'ALT' : '+ ALT' }}
+              {{
+                alt
+                  ? t('webui.groups.group_comment_composer.alt_badge')
+                  : t('webui.groups.group_comment_composer.alt_add_badge')
+              }}
             </button>
           </div>
           <input
@@ -413,21 +433,25 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             v-model="alt"
             type="text"
             :maxlength="maxAlt"
-            :placeholder="`Describe this ${gif ? 'GIF' : 'photo'} for people who can't see it`"
-            aria-label="Alt text"
+            :placeholder="
+              gif
+                ? t('webui.groups.group_comment_composer.alt_placeholder_gif')
+                : t('webui.groups.group_comment_composer.alt_placeholder_photo')
+            "
+            :aria-label="t('webui.groups.group_comment_composer.alt_label')"
             :aria-required="needsAlt || undefined"
             class="h-9 rounded-[10px] border border-edge bg-surface px-3 text-[14px] outline-none focus:border-ink"
             @keydown.enter.prevent="editingAlt = false"
           />
           <p v-if="needsAlt" class="text-caption text-mute" data-group-comment-alt-hint>
-            Add alt text to post this photo.
+            {{ t('webui.groups.group_comment_composer.alt_hint') }}
           </p>
         </div>
 
         <div v-if="active" class="flex items-center gap-0.5 px-1.5 pb-1.5">
           <button
             type="button"
-            aria-label="Add a photo"
+            :aria-label="t('webui.groups.group_comment_composer.add_photo')"
             :class="[tool, file ? 'bg-hover text-ink' : 'text-mute hover:text-ink']"
             @click="picker?.click()"
           >
@@ -436,7 +460,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           <button
             v-if="gifs"
             type="button"
-            aria-label="Add a GIF"
+            :aria-label="t('webui.groups.group_comment_composer.add_gif')"
             aria-haspopup="dialog"
             data-gif-button
             :class="[tool, gif ? 'bg-hover text-ink' : 'text-mute hover:text-ink']"
@@ -446,7 +470,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           </button>
           <button
             type="button"
-            aria-label="Content warning"
+            :aria-label="t('webui.groups.group_comment_composer.warning_label')"
             :aria-pressed="spoiler !== null"
             :class="[tool, spoiler !== null ? 'bg-hover text-ink' : 'text-mute hover:text-ink']"
             @click="toggleWarning"
@@ -463,8 +487,8 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           />
           <button
             type="button"
-            aria-label="Preview"
-            title="Preview"
+            :aria-label="t('webui.common.preview')"
+            :title="t('webui.common.preview')"
             :disabled="!text.trim()"
             :class="[tool, 'text-mute hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent']"
             data-group-preview-open
@@ -476,7 +500,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           <span
             class="mr-2 text-caption tabular-nums"
             :class="remaining < 0 ? 'font-semibold text-like' : remaining <= 100 ? 'text-ink-soft' : 'text-mute'"
-            :aria-label="`${remaining} characters left`"
+            :aria-label="t('webui.groups.group_comment_composer.characters_left', { count: remaining })"
           >
             {{ remaining }}
           </span>
@@ -486,7 +510,11 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
             class="h-8 rounded-full px-4 text-small font-semibold"
             :class="canSend ? 'bg-accent text-on-accent' : 'bg-screen text-mute'"
           >
-            {{ create.isPending.value ? 'Posting' : 'Post' }}
+            {{
+              create.isPending.value
+                ? t('webui.groups.group_comment_composer.posting')
+                : t('webui.groups.group_comment_composer.post')
+            }}
           </button>
         </div>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -9,7 +10,7 @@ import RichText from '@/components/RichText.vue'
 import { useGroupHistory } from '@/composables/useGroups'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupEditKind, GroupRevision } from '@/types/groups'
-import { formatDateTime, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, formatDateTime, timeAgo } from '@/utils/format'
 import { secondaryButton } from '@/utils/form'
 
 const props = defineProps<{
@@ -22,26 +23,34 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const history = useGroupHistory(
   () => props.groupId,
   () => props.kind,
   () => props.itemId,
 )
 
-const noun = computed(() => (props.kind === 'post' ? 'post' : 'comment'))
 const versions = computed(() => history.data.value ?? [])
 const failure = computed(() =>
   history.isError.value
-    ? getErrorMessage(history.error.value, `This ${noun.value}'s history could not be loaded.`)
+    ? getErrorMessage(
+        history.error.value,
+        props.kind === 'post'
+          ? t('webui.groups.group_edit_history_modal.load_failed_post')
+          : t('webui.groups.group_edit_history_modal.load_failed_comment'),
+      )
     : '',
 )
 
-function heading(index: number): string {
-  return index === versions.value.length - 1 ? 'Posted' : 'Edited'
+function heading(index: number, created: string): string {
+  const time = timeAgo(created, 'long')
+  return index === versions.value.length - 1
+    ? t('webui.groups.group_edit_history_modal.posted', { time })
+    : t('webui.groups.group_edit_history_modal.edited', { time })
 }
 
 function warning(version: GroupRevision): string {
-  return version.spoiler_text || (version.sensitive ? 'Marked sensitive' : '')
+  return version.spoiler_text || (version.sensitive ? t('webui.groups.group_edit_history_modal.marked_sensitive') : '')
 }
 
 function described(version: GroupRevision): number {
@@ -50,27 +59,37 @@ function described(version: GroupRevision): number {
 </script>
 
 <template>
-  <ModalShell label="Edit history" @close="emit('close')">
+  <ModalShell :label="t('webui.groups.group_edit_history_modal.title')" @close="emit('close')">
     <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface" data-group-history>
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Edit history</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.groups.group_edit_history_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
 
       <div v-if="history.isPending.value" class="flex min-h-60 items-center justify-center text-mute" role="status">
-        Loading history
+        {{ t('webui.groups.group_edit_history_modal.loading') }}
       </div>
 
       <div v-else-if="failure" class="flex min-h-60 flex-col items-center justify-center gap-4 p-7 text-center">
         <p class="text-mute" role="alert">{{ failure }}</p>
-        <button type="button" :class="secondaryButton" @click="history.refetch()">Try again</button>
+        <button type="button" :class="secondaryButton" @click="history.refetch()">
+          {{ t('webui.common.try_again') }}
+        </button>
       </div>
 
       <p v-else-if="versions.length === 0" class="flex min-h-60 items-center justify-center p-7 text-center text-mute">
-        This {{ noun }} hasn't been edited.
+        {{
+          kind === 'post'
+            ? t('webui.groups.group_edit_history_modal.unedited_post')
+            : t('webui.groups.group_edit_history_modal.unedited_comment')
+        }}
       </p>
 
-      <ol v-else class="flex min-h-0 flex-col overflow-y-auto" aria-label="Versions, newest first">
+      <ol
+        v-else
+        class="flex min-h-0 flex-col overflow-y-auto"
+        :aria-label="t('webui.groups.group_edit_history_modal.versions')"
+      >
         <li
           v-for="(version, index) in versions"
           :key="`${version.created_at}-${index}`"
@@ -85,11 +104,11 @@ function described(version: GroupRevision): number {
                 :title="formatDateTime(version.created_at)"
                 class="text-caption text-mute"
               >
-                {{ heading(index) }} {{ timeAgo(version.created_at, 'long') }}
+                {{ heading(index, version.created_at) }}
               </time>
             </div>
             <span v-if="index === 0" class="shrink-0 rounded-full bg-tile px-2.5 py-1 text-caption font-semibold">
-              Current
+              {{ t('webui.groups.group_edit_history_modal.current') }}
             </span>
           </div>
 
@@ -110,14 +129,24 @@ function described(version: GroupRevision): number {
             :emojis="version.emojis"
             class="leading-[1.45] break-words"
           />
-          <p v-else-if="!version.title" class="text-mute">No text</p>
+          <p v-else-if="!version.title" class="text-mute">{{ t('webui.groups.group_edit_history_modal.no_text') }}</p>
 
           <p v-if="version.media.length" class="flex items-center gap-1.5 text-small text-mute">
             <AppIcon name="images-outline" :size="16" />
-            {{ pluralize(version.media.length, 'photo', 'photos') }}
+            {{
+              t(
+                'webui.groups.group_edit_history_modal.photo_count',
+                { count: formatCount(version.media.length) },
+                version.media.length,
+              )
+            }}
             <template v-if="described(version)">
               <span aria-hidden="true">·</span>
-              {{ described(version) === version.media.length ? 'all' : described(version) }} with alt text
+              {{
+                described(version) === version.media.length
+                  ? t('webui.groups.group_edit_history_modal.alt_all')
+                  : t('webui.groups.group_edit_history_modal.alt_some', { count: described(version) })
+              }}
             </template>
           </p>
         </li>

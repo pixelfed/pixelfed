@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import FormField from '@/components/FormField.vue'
 import type { SensitiveLabel } from '@/types/pixelfed'
 import { inputClass } from '@/utils/form'
@@ -9,6 +10,7 @@ const props = defineProps<{
   idPrefix: string
 }>()
 
+const { t } = useI18n()
 const labels = defineModel<SensitiveLabel[]>('labels', { required: true })
 const note = defineModel<string>('note', { required: true })
 
@@ -22,7 +24,7 @@ function toggle(key: SensitiveLabel) {
 
 <template>
   <fieldset class="flex flex-col gap-3" data-sensitive-labels>
-    <legend class="mb-2 text-small font-semibold">What does the profile include?</legend>
+    <legend class="mb-2 text-small font-semibold">{{ t('webui.admin.sensitive_labels_fields.legend') }}</legend>
     <div class="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
       <label
         v-for="item in SENSITIVE_LABELS"
@@ -40,17 +42,23 @@ function toggle(key: SensitiveLabel) {
         <span class="font-semibold">{{ item.label }}</span>
       </label>
     </div>
-    <FormField v-if="otherOn" label="Describe other" :for="noteId" :count="note.length" :max="SENSITIVE_NOTE_MAX">
+    <FormField
+      v-if="otherOn"
+      :label="t('webui.admin.sensitive_labels_fields.note_label')"
+      :for="noteId"
+      :count="note.length"
+      :max="SENSITIVE_NOTE_MAX"
+    >
       <input
         :id="noteId"
         v-model="note"
         type="text"
         autocomplete="off"
         :maxlength="SENSITIVE_NOTE_MAX"
-        placeholder="Medical imagery"
+        :placeholder="t('webui.admin.sensitive_labels_fields.note_placeholder')"
         :class="inputClass"
       />
-      <span class="text-caption text-mute">Shown to people who open the profile.</span>
+      <span class="text-caption text-mute">{{ t('webui.admin.sensitive_labels_fields.note_hint') }}</span>
     </FormField>
   </fieldset>
 </template>

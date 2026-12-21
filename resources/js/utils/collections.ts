@@ -1,14 +1,21 @@
+import { i18n } from '@/i18n'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Collection, CollectionVisibility, Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 
 export const COLLECTIBLE_TYPES = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album']
 
-export const VISIBILITY_LABELS: Record<CollectionVisibility, string> = {
-  public: 'Public',
-  private: 'Followers',
-  draft: 'Draft',
+const VISIBILITY_KEYS: Record<CollectionVisibility, string> = {
+  public: 'webui.common.public',
+  private: 'webui.common.followers',
+  draft: 'webui.collections.visibility_draft',
 }
+export const VISIBILITY_LABELS = Object.defineProperties(
+  {},
+  Object.fromEntries(
+    Object.entries(VISIBILITY_KEYS).map(([name, key]) => [name, { enumerable: true, get: () => i18n.global.t(key) }]),
+  ),
+) as Readonly<Record<CollectionVisibility, string>>
 
 export function collectionCover(collection: Collection): string | null {
   return collection.thumbnail ? cropSrc(collection.thumbnail) || null : null

@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import type { GroupPost } from '@/types/groups'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { groupPostPreview, groupPostRoute } from '@/utils/groups'
 
 const props = defineProps<{
   post: GroupPost
 }>()
 
+const { t } = useI18n()
 const preview = computed(() => groupPostPreview(props.post))
 const route = computed(() => groupPostRoute(props.post.group_id, props.post.id))
 const label = computed(() =>
@@ -18,8 +20,16 @@ const label = computed(() =>
     preview.value.headline,
     props.post.group?.name,
     props.post.account.acct,
-    pluralize(props.post.favourites_count, 'like', 'likes'),
-    pluralize(props.post.reply_count, 'comment', 'comments'),
+    t(
+      'webui.groups.group_post_row.like_count',
+      { count: formatCount(props.post.favourites_count) },
+      props.post.favourites_count,
+    ),
+    t(
+      'webui.groups.group_post_row.comment_count',
+      { count: formatCount(props.post.reply_count) },
+      props.post.reply_count,
+    ),
   ]
     .filter(Boolean)
     .join(', '),

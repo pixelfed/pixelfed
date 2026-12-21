@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import ConversationList from '@/components/ConversationList.vue'
@@ -21,6 +22,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { active, isCompact } = useLayout()
@@ -42,14 +44,14 @@ const emptyPane = computed(() =>
   inbox.value === 'hidden'
     ? {
         icon: 'eye-off-outline' as const,
-        title: 'Hidden conversations',
-        body: 'Pick one to read it. It stays hidden until you unhide it or reply.',
+        title: t('webui.messages.hidden_title'),
+        body: t('webui.messages.hidden_body'),
       }
     : inbox.value === 'requests'
       ? {
           icon: 'person-add-outline' as const,
-          title: 'Message requests',
-          body: 'Pick one to read it, then accept, hide or block.',
+          title: t('webui.messages.requests_title'),
+          body: t('webui.messages.requests_body'),
         }
       : null,
 )
@@ -129,8 +131,8 @@ function onStarted(id: string) {
           <AppIcon :name="emptyPane?.icon ?? 'paper-plane-outline'" :size="36" />
         </span>
         <div class="flex flex-col gap-1">
-          <h2 class="font-display text-title">{{ emptyPane?.title ?? 'Your messages' }}</h2>
-          <p class="text-mute">{{ emptyPane?.body ?? 'Send a message to start a conversation.' }}</p>
+          <h2 class="font-display text-title">{{ emptyPane?.title ?? t('webui.messages.empty_title') }}</h2>
+          <p class="text-mute">{{ emptyPane?.body ?? t('webui.messages.empty_body') }}</p>
         </div>
         <button
           v-if="!emptyPane"
@@ -138,7 +140,7 @@ function onStarted(id: string) {
           class="inline-flex h-touch items-center justify-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
           @click="composing = true"
         >
-          New message
+          {{ t('webui.messages.new_message') }}
         </button>
       </section>
     </template>

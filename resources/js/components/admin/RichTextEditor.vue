@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 withDefaults(
   defineProps<{
@@ -13,6 +14,7 @@ withDefaults(
   },
 )
 
+const { t } = useI18n()
 const model = defineModel<string>({ required: true })
 
 type Tool = { key: string; label: string; d: string; run: () => void; active?: () => boolean }
@@ -36,51 +38,63 @@ function block(tag: string) {
   exec('formatBlock', current === tag ? 'p' : tag)
 }
 
-const tools: Tool[] = [
+const tools = computed<Tool[]>(() => [
   {
     key: 'bold',
-    label: 'Bold',
+    label: t('webui.admin.rich_text_editor.tool_bold'),
     d: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
     run: () => exec('bold'),
     active: () => document.queryCommandState('bold') && !isBlock('h2') && !isBlock('h3'),
   },
   {
     key: 'italic',
-    label: 'Italic',
+    label: t('webui.admin.rich_text_editor.tool_italic'),
     d: 'M10 5h8M6 19h8M14 5l-4 14',
     run: () => exec('italic'),
     active: () => document.queryCommandState('italic'),
   },
-  { key: 'h2', label: 'Heading', d: 'M6 5v14M18 5v14M6 12h12', run: () => block('h2'), active: () => isBlock('h2') },
-  { key: 'h3', label: 'Subheading', d: 'M8 9v10M16 9v10M8 14h8', run: () => block('h3'), active: () => isBlock('h3') },
+  {
+    key: 'h2',
+    label: t('webui.admin.rich_text_editor.tool_heading'),
+    d: 'M6 5v14M18 5v14M6 12h12',
+    run: () => block('h2'),
+    active: () => isBlock('h2'),
+  },
+  {
+    key: 'h3',
+    label: t('webui.admin.rich_text_editor.tool_subheading'),
+    d: 'M8 9v10M16 9v10M8 14h8',
+    run: () => block('h3'),
+    active: () => isBlock('h3'),
+  },
   {
     key: 'ul',
-    label: 'Bulleted list',
+    label: t('webui.admin.rich_text_editor.tool_bulleted_list'),
     d: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
     run: () => exec('insertUnorderedList'),
     active: () => document.queryCommandState('insertUnorderedList'),
   },
   {
     key: 'ol',
-    label: 'Numbered list',
+    label: t('webui.admin.rich_text_editor.tool_numbered_list'),
     d: 'M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M3.5 9h3M3.5 14.5c.4-.7 2.8-.9 2.8.6 0 1.3-2.8 2-2.8 3.4h3',
     run: () => exec('insertOrderedList'),
     active: () => document.queryCommandState('insertOrderedList'),
   },
   {
     key: 'quote',
-    label: 'Quote',
+    label: t('webui.admin.rich_text_editor.tool_quote'),
     d: 'M6 7h5v5H8c0 3-1 4-2 5M14 7h5v5h-3c0 3-1 4-2 5',
     run: () => block('blockquote'),
     active: () => isBlock('blockquote'),
   },
   {
     key: 'link',
-    label: 'Link',
+    label: t('webui.admin.rich_text_editor.tool_link'),
     d: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
     run: () => openLink(),
   },
-]
+])
 
 function isBlock(tag: string): boolean {
   return (document.queryCommandValue('formatBlock') || '').toLowerCase() === tag
@@ -91,7 +105,7 @@ function refreshStates() {
     return
   }
   const next: Record<string, boolean> = {}
-  for (const tool of tools) {
+  for (const tool of tools.value) {
     next[tool.key] = tool.active ? tool.active() : false
   }
   states.value = next
@@ -116,7 +130,7 @@ function openLink() {
 function applyLink() {
   const url = linkUrl.value.trim()
   if (!/^(https?:\/\/[^\s]+|mailto:[^\s]+)$/i.test(url)) {
-    linkError.value = 'Use a link that starts with https:// or mailto:'
+    linkError.value = t('webui.admin.rich_text_editor.link_invalid')
     return
   }
   editor.value?.focus()
@@ -173,7 +187,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', refreshSta
     <div class="flex items-center gap-1 border-b border-line px-2 py-1.5">
       <div
         role="toolbar"
-        :aria-label="`${label} formatting`"
+        :aria-label="t('webui.admin.rich_text_editor.formatting_label', { label })"
         class="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto"
       >
         <button
@@ -204,7 +218,11 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', refreshSta
           </svg>
         </button>
       </div>
-      <div role="radiogroup" :aria-label="`${label} view`" class="flex shrink-0 gap-0.5 rounded-full bg-tile p-0.5">
+      <div
+        role="radiogroup"
+        :aria-label="t('webui.admin.rich_text_editor.view_label', { label })"
+        class="flex shrink-0 gap-0.5 rounded-full bg-tile p-0.5"
+      >
         <button
           v-for="option in ['visual', 'html'] as const"
           :key="option"
@@ -215,7 +233,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', refreshSta
           :class="mode === option ? 'bg-surface text-ink shadow-sm' : 'text-mute'"
           @click="setMode(option)"
         >
-          {{ option === 'visual' ? 'Edit' : 'HTML' }}
+          {{ option === 'visual' ? t('webui.common.edit') : t('webui.admin.rich_text_editor.html') }}
         </button>
       </div>
     </div>
@@ -224,16 +242,20 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', refreshSta
       class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2"
       @submit.prevent="applyLink"
     >
-      <label :for="`${label}-link`" class="text-small font-semibold">Link to</label>
+      <label :for="`${label}-link`" class="text-small font-semibold">
+        {{ t('webui.admin.rich_text_editor.link_to') }}
+      </label>
       <input
         :id="`${label}-link`"
         v-model="linkUrl"
         type="url"
         class="h-9 min-w-0 flex-1 rounded-[10px] border border-edge bg-surface px-3 text-[14px] outline-none focus-visible:border-ink"
       />
-      <button type="submit" class="h-9 rounded-full bg-ink px-4 text-small font-semibold text-bg">Add link</button>
+      <button type="submit" class="h-9 rounded-full bg-ink px-4 text-small font-semibold text-bg">
+        {{ t('webui.admin.rich_text_editor.add_link') }}
+      </button>
       <button type="button" class="h-9 rounded-full px-3 text-small font-semibold" @click="linking = false">
-        Cancel
+        {{ t('webui.common.cancel') }}
       </button>
       <span v-if="linkError" class="basis-full text-caption text-like" role="alert">{{ linkError }}</span>
     </form>
@@ -254,7 +276,7 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', refreshSta
     <textarea
       v-if="mode === 'html'"
       v-model="model"
-      :aria-label="`${label} HTML`"
+      :aria-label="t('webui.admin.rich_text_editor.html_label', { label })"
       spellcheck="false"
       class="block w-full resize-y bg-surface px-5 py-4 font-mono text-[13px] leading-[1.5] outline-none"
       :style="{ minHeight: `${minHeight}px` }"

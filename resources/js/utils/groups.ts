@@ -1,4 +1,6 @@
 import type { RouteLocationRaw } from 'vue-router'
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import type {
   Group,
   GroupActivity,
@@ -11,70 +13,74 @@ import type {
 } from '@/types/groups'
 import type { IconName } from '@/utils/ionicons'
 
+const PREFIX = 'webui.groups.helpers.'
+
 export type GroupTab = 'discussion' | 'media' | 'topics' | 'members' | 'about'
 
 export const GROUP_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 
-export const GROUP_PHOTO_TYPES_TEXT = 'JPEG, PNG, GIF or WebP'
+export function groupPhotoTypesText(t: Translate = i18n.global.t): string {
+  return t(`${PREFIX}photo_types`)
+}
 
 export const GROUP_TABS: { key: GroupTab; label: string }[] = [
-  { key: 'discussion', label: 'Discussion' },
-  { key: 'media', label: 'Media' },
-  { key: 'topics', label: 'Topics' },
-  { key: 'members', label: 'Members' },
-  { key: 'about', label: 'About' },
+  { key: 'discussion', label: `${PREFIX}tab_discussion` },
+  { key: 'media', label: `${PREFIX}tab_media` },
+  { key: 'topics', label: `${PREFIX}tab_topics` },
+  { key: 'members', label: `${PREFIX}tab_members` },
+  { key: 'about', label: 'webui.common.about' },
 ]
 
 const MEMBERSHIP: Record<GroupMembership, { label: string; icon: IconName; hint: string }> = {
   public: {
-    label: 'Public',
+    label: 'webui.common.public',
     icon: 'earth-outline',
-    hint: 'Anyone can join',
+    hint: `${PREFIX}membership_public_hint`,
   },
   local: {
-    label: 'Server-only',
+    label: `${PREFIX}membership_local`,
     icon: 'server-outline',
-    hint: 'Only people on this server can join',
+    hint: `${PREFIX}membership_local_hint`,
   },
   private: {
-    label: 'Private',
+    label: 'webui.common.private',
     icon: 'lock-closed-outline',
-    hint: 'Admins approve requests and only members see posts',
+    hint: `${PREFIX}membership_private_hint`,
   },
 }
 
 const ROLES: Record<GroupRole, string> = {
-  founder: 'Founder',
-  admin: 'Admin',
-  moderator: 'Moderator',
-  member: 'Member',
+  founder: `${PREFIX}role_founder`,
+  admin: 'webui.common.admin',
+  moderator: `${PREFIX}role_moderator`,
+  member: 'webui.common.member',
 }
 
-export function membershipLabel(membership: GroupMembership): string {
-  return MEMBERSHIP[membership].label
+export function membershipLabel(membership: GroupMembership, t: Translate = i18n.global.t): string {
+  return t(MEMBERSHIP[membership].label)
 }
 
 export function membershipIcon(membership: GroupMembership): IconName {
   return MEMBERSHIP[membership].icon
 }
 
-export function membershipHint(membership: GroupMembership): string {
-  return MEMBERSHIP[membership].hint
+export function membershipHint(membership: GroupMembership, t: Translate = i18n.global.t): string {
+  return t(MEMBERSHIP[membership].hint)
 }
 
-export function roleLabel(role: GroupRole | null): string {
-  return role ? ROLES[role] : ''
+export function roleLabel(role: GroupRole | null, t: Translate = i18n.global.t): string {
+  return role ? t(ROLES[role]) : ''
 }
 
 const ROLE_HINTS: Record<GroupRole, string> = {
-  founder: 'Started this group',
-  admin: 'Manages members and settings',
-  moderator: 'Removes posts and helps keep things on topic',
+  founder: `${PREFIX}role_founder_hint`,
+  admin: `${PREFIX}role_admin_hint`,
+  moderator: `${PREFIX}role_moderator_hint`,
   member: '',
 }
 
-export function roleHint(role: GroupRole): string {
-  return ROLE_HINTS[role]
+export function roleHint(role: GroupRole, t: Translate = i18n.global.t): string {
+  return ROLE_HINTS[role] ? t(ROLE_HINTS[role]) : ''
 }
 
 export function groupTint(id: string): string {
@@ -125,46 +131,50 @@ export type GroupSettingsSection =
   | 'delete'
 
 export const REPORT_REASONS: { value: GroupReportReason; label: string; hint: string }[] = [
-  { value: 'spam', label: 'Spam', hint: 'Ads, scams or repetitive posts' },
-  { value: 'abusive', label: 'Harassment or abuse', hint: 'Targets or insults someone' },
-  { value: 'sensitive', label: 'Sensitive content', hint: 'Should have a content warning' },
-  { value: 'violence', label: 'Violence', hint: 'Threats or graphic violence' },
-  { value: 'impersonation', label: 'Impersonation', hint: 'Pretends to be someone else' },
-  { value: 'scam', label: 'Scam or fraud', hint: 'Tries to trick people out of money or data' },
-  { value: 'copyright', label: 'Copyright', hint: 'Uses someone else’s work without permission' },
-  { value: 'underage', label: 'Underage user', hint: 'Posted by someone too young for this server' },
-  { value: 'terrorism', label: 'Terrorism or extremism', hint: 'Promotes violent extremism' },
+  { value: 'spam', label: `${PREFIX}reason_spam`, hint: `${PREFIX}reason_spam_hint` },
+  { value: 'abusive', label: `${PREFIX}reason_abusive`, hint: `${PREFIX}reason_abusive_hint` },
+  { value: 'sensitive', label: 'webui.common.sensitive_content', hint: `${PREFIX}reason_sensitive_hint` },
+  { value: 'violence', label: `${PREFIX}reason_violence`, hint: `${PREFIX}reason_violence_hint` },
+  { value: 'impersonation', label: `${PREFIX}reason_impersonation`, hint: `${PREFIX}reason_impersonation_hint` },
+  { value: 'scam', label: `${PREFIX}reason_scam`, hint: `${PREFIX}reason_scam_hint` },
+  { value: 'copyright', label: `${PREFIX}reason_copyright`, hint: `${PREFIX}reason_copyright_hint` },
+  { value: 'underage', label: `${PREFIX}reason_underage`, hint: `${PREFIX}reason_underage_hint` },
+  { value: 'terrorism', label: `${PREFIX}reason_terrorism`, hint: `${PREFIX}reason_terrorism_hint` },
 ]
 
-export function reportReasonLabel(reason: string): string {
+export function reportReasonLabel(reason: string, t: Translate = i18n.global.t): string {
   if (reason === 'other') {
-    return 'Other'
+    return t('webui.common.other')
   }
-  return REPORT_REASONS.find((item) => item.value === reason)?.label ?? reason
+  const found = REPORT_REASONS.find((item) => item.value === reason)
+  return found ? t(found.label) : reason
 }
 
 export function groupSettingsRoute(id: string, section: GroupSettingsSection = 'general'): RouteLocationRaw {
   return { name: 'groupSettings', params: { id, section } }
 }
 
-export function notificationText(notification: GroupNotification): string {
+export function slotMark(name: string): string {
+  return `\uE000${name}\uE000`
+}
+
+export function notificationText(notification: GroupNotification, t: Translate = i18n.global.t): string {
+  const params = { actor: slotMark('actor'), group: slotMark('group') }
   switch (notification.type) {
     case 'group:invite':
-      return 'invited you to join'
+      return t(`${PREFIX}notification_invite`, params)
     case 'group:join:request':
-      return 'asked to join'
+      return t(`${PREFIX}notification_join_request`, params)
     case 'group:join:approved':
-      return 'approved your request to join'
-    case 'group:like':
-      return 'liked your post in'
+      return t(`${PREFIX}notification_join_approved`, params)
     case 'group:comment':
-      return 'commented on your post in'
+      return t(`${PREFIX}notification_comment`, params)
     case 'group:reply':
-      return 'replied to your comment in'
+      return t(`${PREFIX}notification_reply`, params)
     case 'group:role':
-      return `made you ${notification.role === 'admin' ? 'an admin' : 'a moderator'} of`
+      return t(`${PREFIX}notification_role_${notification.role === 'admin' ? 'admin' : 'moderator'}`, params)
     default:
-      return 'mentioned'
+      return t(`${PREFIX}notification_other`, params)
   }
 }
 
@@ -189,69 +199,81 @@ export function notificationRoute(notification: GroupNotification): RouteLocatio
   return groupRoute(notification.group.id)
 }
 
-const ACTIVITY: Record<string, { verb: string; suffix?: string }> = {
-  'group:created': { verb: 'created the group' },
-  'group:joined': { verb: 'joined' },
-  'group:invite:accepted': { verb: 'joined from an invite by' },
-  'group:left': { verb: 'left' },
-  'group:join:approved': { verb: 'approved a request from' },
-  'group:join:rejected': { verb: 'declined a request from' },
-  'group:join:declined': { verb: "was declined automatically because their server can't keep posts private" },
-  'group:member:removed': { verb: 'removed' },
-  'group:block:user': { verb: 'blocked' },
-  'group:unblock:user': { verb: 'unblocked' },
-  'group:member-limits:updated': { verb: 'changed what', suffix: 'can do' },
-  'group:report:create': { verb: 'reported content by' },
-  'group:status:deleted': { verb: 'deleted a post by' },
-  'group:comment:deleted': { verb: 'deleted a comment by' },
-  'group:status:pinned': { verb: 'pinned a post by' },
-  'group:status:unpinned': { verb: 'unpinned a post by' },
-  'group:status:locked': { verb: 'turned off comments on a post by' },
-  'group:status:unlocked': { verb: 'turned comments back on for a post by' },
+const ACTIVITY: Record<string, string> = {
+  'group:created': 'activity_created',
+  'group:joined': 'activity_joined',
+  'group:invite:accepted': 'activity_invite_accepted',
+  'group:left': 'activity_left',
+  'group:join:approved': 'activity_join_approved',
+  'group:join:rejected': 'activity_join_rejected',
+  'group:join:declined': 'activity_join_declined',
+  'group:member:removed': 'activity_member_removed',
+  'group:block:user': 'activity_block',
+  'group:unblock:user': 'activity_unblock',
+  'group:member-limits:updated': 'activity_limits_updated',
+  'group:report:create': 'activity_report_created',
+  'group:status:deleted': 'activity_post_deleted',
+  'group:comment:deleted': 'activity_comment_deleted',
+  'group:status:pinned': 'activity_post_pinned',
+  'group:status:unpinned': 'activity_post_unpinned',
+  'group:status:locked': 'activity_post_locked',
+  'group:status:unlocked': 'activity_post_unlocked',
 }
 
-const SETTING_NAMES: Record<string, string> = {
-  name: 'name',
-  description: 'description',
-  category: 'category',
-  discoverable: 'discovery setting',
-  sensitive: 'content warning',
-  membership: 'membership',
-  visibility: 'visibility',
-  members: 'member list setting',
-  media: 'photo layout',
-  avatar: 'photo',
-  header: 'cover',
-  posting: 'posting setting',
-  pinned: 'pinned post layout',
-  interactions: 'non-member replies setting',
-  federation: 'sharing setting',
-  handle: 'handle',
+const SETTING_NAMES = [
+  'name',
+  'description',
+  'category',
+  'discoverable',
+  'sensitive',
+  'membership',
+  'visibility',
+  'members',
+  'media',
+  'avatar',
+  'header',
+  'posting',
+  'pinned',
+  'interactions',
+  'federation',
+  'handle',
+]
+
+const ROLE_ACTIVITY: Record<string, string> = {
+  admin: 'activity_role_admin',
+  moderator: 'activity_role_moderator',
+  member: 'activity_role_member',
 }
 
-const ROLE_PHRASES: Record<string, string> = {
-  admin: 'an admin',
-  moderator: 'a moderator',
-  member: 'a regular member',
+const REPORT_ACTIVITY: Record<string, string> = {
+  dismiss: 'activity_report_dismissed',
+  delete: 'activity_report_deleted',
+  sensitive: 'activity_report_sensitive',
 }
 
-export function activityParts(entry: GroupActivity): { verb: string; suffix?: string } {
+export interface ActivityParts {
+  key: string | null
+  verb: string
+  settings: string
+}
+
+export function activityParts(entry: GroupActivity, t: Translate = i18n.global.t): ActivityParts {
+  const found = (name: string, settings = ''): ActivityParts => ({ key: `${PREFIX}${name}`, verb: '', settings })
   if (entry.type === 'group:member:role') {
-    return { verb: 'made', suffix: ROLE_PHRASES[entry.role ?? 'member'] }
+    return found(ROLE_ACTIVITY[entry.role ?? 'member'] ?? 'activity_role_member')
   }
   if (entry.type === 'group:report:resolved') {
-    const verbs: Record<string, string> = {
-      dismiss: 'dismissed a report about',
-      delete: 'removed reported content by',
-      sensitive: 'marked as sensitive a post by',
-    }
-    return { verb: verbs[entry.action ?? ''] ?? 'resolved a report about' }
+    return found(REPORT_ACTIVITY[entry.action ?? ''] ?? 'activity_report_resolved')
   }
   if (entry.type === 'group:settings:updated') {
-    const names = (entry.changed ?? []).map((key) => SETTING_NAMES[key] ?? key)
-    return { verb: names.length ? `updated the ${names.join(', ')}` : 'updated the group settings' }
+    const names = (entry.changed ?? []).map((key) => (SETTING_NAMES.includes(key) ? t(`${PREFIX}setting_${key}`) : key))
+    return names.length ? found('activity_settings_updated', names.join(', ')) : found('activity_settings_generic')
   }
-  return ACTIVITY[entry.type] ?? { verb: entry.type.replace(/^group:/, '').replace(/[:-]/g, ' ') }
+  const name = ACTIVITY[entry.type]
+  if (name) {
+    return found(name)
+  }
+  return { key: null, verb: entry.type.replace(/^group:/, '').replace(/[:-]/g, ' '), settings: '' }
 }
 
 export function canInteractIn(group?: Pick<Group, 'self' | 'open_interactions'> | null): boolean {
@@ -262,16 +284,18 @@ export function groupTakesTitles(group?: Pick<Group, 'remote'> | null): boolean 
   return !group?.remote || (group.remote.style ?? 'thread') === 'thread'
 }
 
-export function privateSoftwareText(list: GroupPrivateSoftware[]): string {
-  const names = list.map((item) => (item.version ? `${item.name} ${item.version} or newer` : item.name))
+export function privateSoftwareText(list: GroupPrivateSoftware[], t: Translate = i18n.global.t): string {
+  const names = list.map((item) =>
+    item.version ? t(`${PREFIX}software_version`, { name: item.name, version: item.version }) : item.name,
+  )
   if (names.length < 2) {
     return names[0] ?? ''
   }
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return t(`${PREFIX}list_and`, { others: names.slice(0, -1).join(', '), last: names[names.length - 1] })
 }
 
-export function photoLabel(index: number, total: number): string {
-  return total > 1 ? `View photo ${index + 1} of ${total}` : 'View photo'
+export function photoLabel(index: number, total: number, t: Translate = i18n.global.t): string {
+  return total > 1 ? t(`${PREFIX}view_photo_of`, { number: index + 1, total }) : t(`${PREFIX}view_photo`)
 }
 
 export interface GroupPostPreview {
@@ -282,12 +306,16 @@ export interface GroupPostPreview {
   photos: number
 }
 
-export function groupPostPreview(post: GroupPost): GroupPostPreview {
+export function groupPostPreview(post: GroupPost, t: Translate = i18n.global.t): GroupPostPreview {
   const text = post.content_text.trim()
   const [first, ...rest] = text.split(/\n+/)
   const photos = post.media_attachments.length
   const media = post.media_attachments[0]
-  const fallback = photos ? (photos === 1 ? 'Photo' : `${photos} photos`) : (post.link?.domain ?? 'Post')
+  const fallback = photos
+    ? photos === 1
+      ? t('webui.common.photo')
+      : t(`${PREFIX}preview_photos`, { count: photos })
+    : (post.link?.domain ?? t(`${PREFIX}preview_post`))
   const headline = post.title?.trim() || first || fallback
   const excerpt = post.title?.trim() ? text : rest.join(' ')
   const image = media ? media.preview_url || media.url : (post.link?.image ?? null)

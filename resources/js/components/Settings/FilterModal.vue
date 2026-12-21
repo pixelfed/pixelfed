@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { createFilter, updateFilter } from '@/api/filters'
 import { keys } from '@/api/keys'
 import AppIcon from '@/components/AppIcon.vue'
@@ -27,24 +28,26 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const CONTEXTS: { key: FilterContext; label: string; hint: string }[] = [
-  { key: 'home', label: 'Home', hint: 'Posts from people you follow' },
-  { key: 'public', label: 'Public feeds', hint: 'Local and network timelines' },
-  { key: 'tags', label: 'Hashtags', hint: 'Hashtag pages' },
-]
-
-const ACTIONS: { key: FilterAction; label: string }[] = [
-  { key: 'warn', label: 'Warn' },
-  { key: 'blur', label: 'Blur' },
-  { key: 'hide', label: 'Hide' },
-]
-
-const ACTION_HINTS: Record<FilterAction, string> = {
-  warn: 'Show a warning with the filter name. You can tap to see the post.',
-  blur: 'Blur the photos and video in matching posts.',
-  hide: 'Hide matching posts completely.',
-}
-
+const { t } = useI18n()
+const CONTEXTS = computed<{ key: FilterContext; label: string; hint: string }[]>(() => [
+  { key: 'home', label: t('webui.common.home'), hint: t('webui.settings.filter_modal.context_home_hint') },
+  {
+    key: 'public',
+    label: t('webui.settings.filter_modal.context_public'),
+    hint: t('webui.settings.filter_modal.context_public_hint'),
+  },
+  { key: 'tags', label: t('webui.common.hashtags'), hint: t('webui.settings.filter_modal.context_tags_hint') },
+])
+const ACTIONS = computed<{ key: FilterAction; label: string }[]>(() => [
+  { key: 'warn', label: t('webui.settings.filter_modal.action_warn') },
+  { key: 'blur', label: t('webui.settings.filter_modal.action_blur') },
+  { key: 'hide', label: t('webui.common.hide') },
+])
+const ACTION_HINTS = computed<Record<FilterAction, string>>(() => ({
+  warn: t('webui.settings.filter_modal.action_warn_hint'),
+  blur: t('webui.settings.filter_modal.action_blur_hint'),
+  hide: t('webui.settings.filter_modal.action_hide_hint'),
+}))
 const queryClient = useQueryClient()
 const editing = computed(() => !!props.filter)
 
@@ -69,18 +72,18 @@ const expiryOptions = computed(() => [
         {
           value: '',
           label: props.filter?.expires_at
-            ? `Keep current (ends ${formatDate(props.filter.expires_at)})`
-            : 'Keep current (never)',
+            ? t('webui.settings.filter_modal.keep_current_ends', { date: formatDate(props.filter.expires_at) })
+            : t('webui.settings.filter_modal.keep_current_never'),
         },
       ]
     : []),
-  { value: '0', label: 'Never' },
-  { value: '1800', label: '30 minutes' },
-  { value: '3600', label: '1 hour' },
-  { value: '21600', label: '6 hours' },
-  { value: '43200', label: '12 hours' },
-  { value: '86400', label: '1 day' },
-  { value: '604800', label: '1 week' },
+  { value: '0', label: t('webui.common.never') },
+  { value: '1800', label: t('webui.settings.filter_modal.expires_30_minutes') },
+  { value: '3600', label: t('webui.settings.filter_modal.expires_1_hour') },
+  { value: '21600', label: t('webui.settings.filter_modal.expires_6_hours') },
+  { value: '43200', label: t('webui.settings.filter_modal.expires_12_hours') },
+  { value: '86400', label: t('webui.settings.filter_modal.expires_1_day') },
+  { value: '604800', label: t('webui.settings.filter_modal.expires_1_week') },
 ])
 
 const visibleKeywords = computed(() => keywords.value.filter((keyword) => !keyword._destroy))
@@ -151,40 +154,52 @@ function toggleContext(key: FilterContext) {
 </script>
 
 <template>
-  <ModalShell :label="editing ? 'Edit filter' : 'New filter'" @close="emit('close')">
+  <ModalShell
+    :label="editing ? t('webui.settings.filter_modal.edit_title') : t('webui.settings.filter_modal.new_title')"
+    @close="emit('close')"
+  >
     <form
       class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface"
       @submit.prevent="save.mutate()"
     >
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">{{ editing ? 'Edit filter' : 'New filter' }}</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">
+          {{ editing ? t('webui.settings.filter_modal.edit_title') : t('webui.settings.filter_modal.new_title') }}
+        </h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
 
       <div class="flex min-h-0 flex-col gap-5 overflow-y-auto px-7 py-5">
-        <FormField label="Name" for="filter-title" :error="errors.title?.[0]">
+        <FormField :label="t('webui.common.name')" for="filter-title" :error="errors.title?.[0]">
           <input
             id="filter-title"
             v-model="form.title"
             type="text"
             maxlength="100"
-            placeholder="Spoilers"
+            :placeholder="t('webui.settings.filter_modal.name_placeholder')"
             :class="inputClass"
           />
         </FormField>
 
         <div class="flex flex-col gap-2">
-          <label for="filter-keyword" class="text-small font-semibold text-mute">Words and phrases</label>
+          <label for="filter-keyword" class="text-small font-semibold text-mute">
+            {{ t('webui.settings.filter_modal.words_label') }}
+          </label>
           <div class="flex items-center gap-2">
             <input
               id="filter-keyword"
               v-model="draft"
               type="text"
-              placeholder="Add a word or phrase"
+              :placeholder="t('webui.settings.filter_modal.word_placeholder')"
               :class="[inputClass, 'min-w-0 flex-1']"
               @keydown.enter.prevent="addKeyword"
             />
-            <IconButton icon="add" label="Add word" :disabled="!draft.trim()" @click="addKeyword" />
+            <IconButton
+              icon="add"
+              :label="t('webui.settings.filter_modal.add_word')"
+              :disabled="!draft.trim()"
+              @click="addKeyword"
+            />
           </div>
           <ul v-if="visibleKeywords.length" class="flex flex-col divide-y divide-line border-y border-line">
             <li
@@ -195,11 +210,11 @@ function toggleContext(key: FilterContext) {
               <span class="min-w-0 flex-1 truncate text-[15px]">{{ keyword.keyword }}</span>
               <label class="flex shrink-0 cursor-pointer items-center gap-2 text-caption text-mute">
                 <input v-model="keyword.whole_word" type="checkbox" class="size-4 accent-[var(--color-ink)]" />
-                Whole word
+                {{ t('webui.settings.filter_modal.whole_word') }}
               </label>
               <button
                 type="button"
-                :aria-label="`Remove ${keyword.keyword}`"
+                :aria-label="t('webui.settings.filter_modal.remove_keyword', { keyword: keyword.keyword })"
                 class="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-tile"
                 @click="removeKeyword(keyword)"
               >
@@ -207,11 +222,13 @@ function toggleContext(key: FilterContext) {
               </button>
             </li>
           </ul>
-          <p v-else class="text-caption text-mute">Add at least one word or phrase.</p>
+          <p v-else class="text-caption text-mute">{{ t('webui.settings.filter_modal.words_required') }}</p>
         </div>
 
         <fieldset class="flex flex-col gap-1">
-          <legend class="pb-1 text-small font-semibold text-mute">Filter in</legend>
+          <legend class="pb-1 text-small font-semibold text-mute">
+            {{ t('webui.settings.filter_modal.filter_in') }}
+          </legend>
           <label
             v-for="option in CONTEXTS"
             :key="option.key"
@@ -238,21 +255,25 @@ function toggleContext(key: FilterContext) {
         </fieldset>
 
         <div class="flex flex-col gap-2">
-          <span class="text-small font-semibold text-mute">When a post matches</span>
-          <ChoiceChips v-model="form.filter_action" :options="ACTIONS" label="When a post matches" />
+          <span class="text-small font-semibold text-mute">{{ t('webui.settings.filter_modal.when_matches') }}</span>
+          <ChoiceChips
+            v-model="form.filter_action"
+            :options="ACTIONS"
+            :label="t('webui.settings.filter_modal.when_matches')"
+          />
           <p class="text-caption text-mute">{{ ACTION_HINTS[form.filter_action] }}</p>
         </div>
 
-        <FormField label="Expires" for="filter-expires">
+        <FormField :label="t('webui.settings.filter_modal.expires')" for="filter-expires">
           <SelectInput id="filter-expires" v-model="form.expires" :options="expiryOptions" />
         </FormField>
       </div>
 
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
         <span v-if="failure" class="mr-auto text-caption text-like" role="alert">{{ failure }}</span>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
         <button type="submit" :class="primaryButton" :disabled="!canSave">
-          {{ save.isPending.value ? 'Saving' : 'Save' }}
+          {{ save.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
         </button>
       </footer>
     </form>

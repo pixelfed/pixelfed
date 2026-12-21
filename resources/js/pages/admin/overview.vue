@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import AdminStatTile from '@/components/admin/AdminStatTile.vue'
 import ChoiceChips from '@/components/Settings/ChoiceChips.vue'
@@ -9,6 +10,7 @@ import { getErrorMessage } from '@/lib/http'
 import type { AdminCountKey, RegistrationMode } from '@/types/admin'
 import { COUNT_LABELS, compactNumber, resolveNav, RULE_TYPE_LABELS } from '@/utils/admin'
 import { formatBytes, formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 const { session } = useAdminSession()
 const overview = useAdminOverview()
@@ -69,7 +71,7 @@ const barsLabel = computed(() => {
   }
   const total = series.reduce((sum, point) => sum + point.count, 0)
   const peak = series.reduce((best, point) => (point.count > best.count ? point : best), series[0])
-  return `${formatCount(total)} signups in the last 30 days. The busiest day had ${formatCount(peak.count)}.`
+  return t('webui.admin.overview.bars_label', { count: formatCount(total), peak: formatCount(peak.count) })
 })
 
 const firstRun = computed(() => !!data.value && !data.value.updated_at)
@@ -79,8 +81,8 @@ const freshness = computed(() => {
     return ''
   }
   return value.refreshing
-    ? `Updating numbers from ${timeAgo(value.updated_at)}`
-    : `Updated ${timeAgo(value.updated_at)}`
+    ? t('webui.admin.overview.freshness_updating', { time: timeAgo(value.updated_at) })
+    : t('webui.admin.overview.freshness_updated', { time: timeAgo(value.updated_at) })
 })
 
 const storageTotal = computed(() => {
@@ -92,16 +94,16 @@ const storageLocalShare = computed(() => {
   return storage && storageTotal.value ? Math.round(((storage.local ?? 0) / storageTotal.value) * 100) : 0
 })
 
-const registrationOptions: { key: RegistrationMode; label: string }[] = [
-  { key: 'open', label: 'Open' },
-  { key: 'filtered', label: 'Approval' },
-  { key: 'closed', label: 'Closed' },
-]
-const registrationHints: Record<RegistrationMode, string> = {
-  open: 'Anyone can create an account.',
-  filtered: 'New accounts wait in Onboarding until staff approve them.',
-  closed: 'Nobody can sign up right now.',
-}
+const registrationOptions = computed<{ key: RegistrationMode; label: string }[]>(() => [
+  { key: 'open', label: t('webui.common.open') },
+  { key: 'filtered', label: t('webui.admin.overview.registration_approval') },
+  { key: 'closed', label: t('webui.admin.overview.registration_closed') },
+])
+const registrationHints = computed<Record<RegistrationMode, string>>(() => ({
+  open: t('webui.admin.overview.registration_open_hint'),
+  filtered: t('webui.admin.overview.registration_filtered_hint'),
+  closed: t('webui.admin.overview.registration_closed_hint'),
+}))
 
 const registrationMode = computed<RegistrationMode>({
   get: () => data.value?.server?.registration ?? 'open',
@@ -109,7 +111,7 @@ const registrationMode = computed<RegistrationMode>({
     registrationError.value = ''
     registration.mutate(value, {
       onError: (error) => {
-        registrationError.value = getErrorMessage(error, 'The signup setting could not be saved.')
+        registrationError.value = getErrorMessage(error, t('webui.admin.overview.registration_failed'))
       },
     })
   },
@@ -117,7 +119,9 @@ const registrationMode = computed<RegistrationMode>({
 
 function ruleLabel(rule: { type: string; pattern: string; match_type: string }): string {
   const type = RULE_TYPE_LABELS[rule.type] ?? rule.type
-  return rule.type === 'asn' ? `${type} AS${rule.pattern}` : `${type} ${rule.pattern}`
+  return rule.type === 'asn'
+    ? t('webui.admin.overview.rule_asn', { type, pattern: rule.pattern })
+    : t('webui.admin.overview.rule_pattern', { type, pattern: rule.pattern })
 }
 </script>
 
@@ -125,7 +129,7 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-2">
       <h1 class="flex-1 font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
-        Overview
+        {{ t('webui.admin.overview.title') }}
       </h1>
       <span class="text-body text-mute">
         {{ today }}
@@ -134,7 +138,7 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
     </div>
 
     <div v-if="overview.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">The overview could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.overview.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(overview.error.value) }}</p>
       <button
         type="button"
@@ -142,7 +146,7 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
         :disabled="overview.isFetching.value"
         @click="overview.refetch()"
       >
-        Try again
+        {{ t('webui.common.try_again') }}
       </button>
     </div>
 
@@ -159,30 +163,34 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
         role="status"
         class="flex flex-col gap-1 rounded-[32px] bg-tile p-[26px] md:col-span-2 xl:col-span-4"
       >
-        <span class="text-body-lg font-semibold">Working out the numbers</span>
+        <span class="text-body-lg font-semibold">{{ t('webui.admin.overview.first_run_title') }}</span>
         <span class="text-body text-mute">
-          They are counted in the background so this page never waits on big tables. It fills in on its own, usually
-          within a minute.
+          {{ t('webui.admin.overview.first_run_body') }}
         </span>
       </section>
 
       <section
         v-if="data.people"
-        aria-label="People"
+        :aria-label="t('webui.admin.overview.people_label')"
         class="flex min-h-[380px] flex-col gap-2.5 rounded-[32px] bg-ink p-7 text-bg sm:p-8 md:col-span-2 xl:row-span-2"
       >
-        <span class="text-[15px] font-semibold opacity-75">People on {{ appConfig.domain }}</span>
+        <span class="text-[15px] font-semibold opacity-75">
+          {{ t('webui.admin.overview.people_title', { domain: appConfig.domain }) }}
+        </span>
         <span
           class="font-display text-[clamp(64px,9vw,112px)] leading-[0.95] font-extrabold tracking-[-0.06em] tabular-nums"
         >
           {{ formatCount(data.people.total) }}
         </span>
-        <span class="text-body-lg">
-          <strong class="font-semibold">+{{ formatCount(data.people.today) }}</strong>
-          <span class="opacity-75">&nbsp;in the last day ·</span>
-          <strong class="font-semibold">&nbsp;+{{ formatCount(data.people.week) }}</strong>
-          <span class="opacity-75">&nbsp;this week · {{ formatCount(data.people.active) }} active this month</span>
-        </span>
+        <I18nT keypath="webui.admin.overview.people_note" tag="span" scope="global" class="text-body-lg">
+          <template #today>
+            <strong class="font-semibold">+{{ formatCount(data.people.today) }}</strong>
+          </template>
+          <template #week>
+            <strong class="font-semibold">+{{ formatCount(data.people.week) }}</strong>
+          </template>
+          <template #active>{{ formatCount(data.people.active) }}</template>
+        </I18nT>
         <div role="img" :aria-label="barsLabel" class="flex min-h-[110px] flex-1 items-end gap-1 pt-4">
           <span
             v-for="bar in bars"
@@ -200,9 +208,13 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
         class="flex flex-col gap-4 rounded-[32px] bg-tile p-[26px] md:col-span-2"
       >
         <div class="flex items-baseline justify-between gap-3">
-          <h2 id="admin-needs-you" class="text-title">Needs you</h2>
+          <h2 id="admin-needs-you" class="text-title">{{ t('webui.admin.overview.needs_title') }}</h2>
           <span class="text-small text-mute">
-            {{ queueTotal ? `${formatCount(queueTotal)} waiting` : 'All clear' }}
+            {{
+              queueTotal
+                ? t('webui.admin.overview.needs_waiting', { count: formatCount(queueTotal) })
+                : t('webui.admin.overview.needs_clear')
+            }}
           </span>
         </div>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -227,19 +239,19 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
 
       <AdminStatTile
         v-if="data.posts"
-        label="Posts"
+        :label="t('webui.common.posts')"
         :value="compactNumber(data.posts.total)"
-        :sub="`+${formatCount(data.posts.today)} in the last day`"
+        :sub="t('webui.admin.overview.posts_sub', { count: formatCount(data.posts.today) })"
       />
 
       <AdminStatTile
         v-if="data.servers"
-        label="Known servers"
+        :label="t('webui.admin.overview.servers_title')"
         :value="compactNumber(data.servers.known)"
         :sub="
           data.servers.paused
-            ? `${formatCount(data.servers.paused)} paused for delivery`
-            : 'Delivery is reaching everyone'
+            ? t('webui.admin.overview.servers_paused', { count: formatCount(data.servers.paused) })
+            : t('webui.admin.overview.servers_ok')
         "
       />
 
@@ -249,15 +261,17 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
         class="flex flex-col gap-3.5 rounded-[32px] bg-tile p-[26px] md:col-span-2"
       >
         <div class="flex items-baseline justify-between gap-3">
-          <h2 id="admin-networks" class="text-title">Where signups come from</h2>
+          <h2 id="admin-networks" class="text-title">{{ t('webui.admin.overview.networks_title') }}</h2>
           <span class="flex shrink-0 items-baseline gap-3 text-small">
-            <span class="text-mute">This week</span>
+            <span class="text-mute">{{ t('webui.admin.overview.networks_week') }}</span>
             <RouterLink :to="{ name: 'adminNetworks', query: { range: '7' } }" class="font-semibold text-accent">
-              All networks
+              {{ t('webui.admin.overview.all_networks') }}
             </RouterLink>
           </span>
         </div>
-        <p v-if="!data.networks.items.length" class="text-body text-mute">No signups with network data this week.</p>
+        <p v-if="!data.networks.items.length" class="text-body text-mute">
+          {{ t('webui.admin.overview.networks_empty') }}
+        </p>
         <ul v-else class="flex flex-col gap-3">
           <li
             v-for="network in data.networks.items"
@@ -281,20 +295,29 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
 
       <AdminStatTile
         v-if="data.queues"
-        label="Queues"
-        :value="data.queues.per_minute === null ? 'Off' : compactNumber(data.queues.per_minute)"
+        :label="t('webui.admin.overview.queues_title')"
+        :value="data.queues.per_minute === null ? t('webui.common.off') : compactNumber(data.queues.per_minute)"
         :sub="
           data.queues.per_minute === null
-            ? 'Horizon is not reporting'
-            : `jobs a minute · ${formatCount(data.queues.failed)}${data.queues.failed_capped ? '+' : ''} failed this hour`
+            ? t('webui.admin.overview.queues_no_horizon')
+            : t(
+                data.queues.failed_capped
+                  ? 'webui.admin.overview.queues_sub_capped'
+                  : 'webui.admin.overview.queues_sub',
+                { count: formatCount(data.queues.failed) },
+              )
         "
       >
         <RouterLink :to="{ name: 'adminQueues' }" class="mt-auto pt-3 text-small font-semibold text-accent">
-          Open queues
+          {{ t('webui.admin.overview.open_queues') }}
         </RouterLink>
       </AdminStatTile>
 
-      <AdminStatTile v-if="data.storage" label="Media storage" :value="formatBytes(storageTotal)">
+      <AdminStatTile
+        v-if="data.storage"
+        :label="t('webui.admin.overview.storage_title')"
+        :value="formatBytes(storageTotal)"
+      >
         <span
           aria-hidden="true"
           class="mt-2 flex h-3 overflow-hidden rounded-full bg-screen"
@@ -304,18 +327,22 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
           <span class="bg-dim" :style="{ width: `${100 - storageLocalShare}%` }" />
         </span>
         <span class="text-small text-ink-soft">
-          {{ formatBytes(data.storage.local ?? 0) }} from people here · {{ formatBytes(data.storage.remote ?? 0) }} from
-          other servers
+          {{
+            t('webui.admin.overview.storage_split', {
+              local: formatBytes(data.storage.local ?? 0),
+              remote: formatBytes(data.storage.remote ?? 0),
+            })
+          }}
         </span>
         <span v-if="data.storage.updated_at" class="text-small text-mute">
-          Counted {{ timeAgo(data.storage.updated_at) }}
+          {{ t('webui.admin.overview.storage_counted', { time: timeAgo(data.storage.updated_at) }) }}
         </span>
       </AdminStatTile>
       <AdminStatTile
         v-else-if="data.storage === null"
-        label="Media storage"
-        value="Counting"
-        sub="Adding up media sizes in the background. This takes a few minutes on big servers and refreshes twice a week."
+        :label="t('webui.admin.overview.storage_title')"
+        :value="t('webui.admin.overview.storage_counting')"
+        :sub="t('webui.admin.overview.storage_counting_hint')"
       />
 
       <section
@@ -324,11 +351,11 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
         class="flex flex-wrap items-center gap-5 rounded-[32px] bg-tile p-[26px] md:col-span-2"
       >
         <div class="flex min-w-[200px] flex-1 flex-col gap-1">
-          <h2 id="admin-signups" class="text-label text-mute">Signup protection</h2>
+          <h2 id="admin-signups" class="text-label text-mute">{{ t('webui.admin.overview.signups_title') }}</h2>
           <span class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[52px]">
             {{ compactNumber(data.signups.stopped) }}
           </span>
-          <span class="text-body text-ink-soft">signups stopped so far</span>
+          <span class="text-body text-ink-soft">{{ t('webui.admin.overview.signups_stopped') }}</span>
         </div>
         <ul v-if="data.signups.rules.length" class="flex min-w-[240px] flex-1 flex-col gap-2 text-body">
           <li
@@ -340,7 +367,7 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
             <span class="shrink-0 text-mute tabular-nums">{{ formatCount(rule.hits) }}</span>
           </li>
         </ul>
-        <p v-else class="min-w-[240px] flex-1 text-body text-mute">No rule has stopped a signup yet.</p>
+        <p v-else class="min-w-[240px] flex-1 text-body text-mute">{{ t('webui.admin.overview.signups_empty') }}</p>
       </section>
 
       <section
@@ -353,14 +380,16 @@ function ruleLabel(rule: { type: string; pattern: string; match_type: string }):
           <span class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[52px]">
             {{ data.server.version }}
           </span>
-          <span class="text-body text-ink-soft">Version running on {{ appConfig.domain }}</span>
+          <span class="text-body text-ink-soft">
+            {{ t('webui.admin.overview.server_version', { domain: appConfig.domain }) }}
+          </span>
         </div>
         <div class="flex min-w-[240px] flex-1 flex-col gap-2 rounded-[20px] bg-surface p-3.5">
-          <span id="admin-registration" class="px-1 text-label">Signups</span>
+          <span id="admin-registration" class="px-1 text-label">{{ t('webui.admin.overview.signups_label') }}</span>
           <ChoiceChips
             v-model="registrationMode"
             :options="registrationOptions"
-            label="Signups"
+            :label="t('webui.admin.overview.signups_label')"
             :disabled="registration.isPending.value"
           />
           <span class="px-1 text-small" :class="registrationError ? 'text-like' : 'text-mute'" aria-live="polite">

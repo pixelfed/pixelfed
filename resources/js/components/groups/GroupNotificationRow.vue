@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import AvatarPair from '@/components/AvatarPair.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -20,7 +21,7 @@ import {
   notificationLabel,
   notificationParts,
   NOTIFY_ICONS,
-  NOTIFY_ROW_TYPES,
+  notifyRowType,
 } from '@/utils/groupNotifications'
 
 const props = defineProps<{
@@ -28,19 +29,20 @@ const props = defineProps<{
   level: GroupNotifyLevel | null
 }>()
 
+const { t } = useI18n()
 const toast = useToast()
 const mute = useMuteGroupPost()
 const settings = useUpdateGroupNotificationSettings()
 const notify = useUpdateGroupNotify()
 const open = ref(false)
 
-const parts = computed(() => notificationParts(props.item))
-const excerpt = computed(() => notificationExcerpt(props.item))
+const parts = computed(() => notificationParts(props.item, t))
+const excerpt = computed(() => notificationExcerpt(props.item, t))
 const lead = computed(() => NOTIFY_ICONS[props.item.type] ?? null)
 const accounts = computed(() =>
   props.item.accounts?.length ? props.item.accounts : props.item.account ? [props.item.account] : [],
 )
-const rowType = computed(() => NOTIFY_ROW_TYPES[props.item.type] ?? null)
+const rowType = computed(() => notifyRowType(props.item.type, t))
 const story = computed(() => (props.item.type === 'group:story' && props.item.story?.live ? props.item.story : null))
 const canMute = computed(
   () =>
@@ -59,9 +61,9 @@ function mutePost() {
     {
       onSuccess: () =>
         toast.show({
-          message: 'Muted this post',
+          message: t('webui.groups.group_notification_row.muted_post'),
           icon: 'volume-mute-outline',
-          action: { label: 'Undo', run: () => mute.mutate({ id, postId, muted: false }) },
+          action: { label: t('webui.common.undo'), run: () => mute.mutate({ id, postId, muted: false }) },
         }),
     },
   )
@@ -77,9 +79,9 @@ function typeOff() {
     {
       onSuccess: () =>
         toast.show({
-          message: `Turned off ${type.label}`,
+          message: t('webui.groups.group_notification_row.type_turned_off', { type: type.label }),
           icon: 'notifications-off-outline',
-          action: { label: 'Undo', run: () => settings.mutate({ types: { [type.key]: true } }) },
+          action: { label: t('webui.common.undo'), run: () => settings.mutate({ types: { [type.key]: true } }) },
         }),
     },
   )
@@ -93,10 +95,12 @@ function groupOff() {
     {
       onSuccess: () =>
         toast.show({
-          message: `${props.item.group.name} turned off`,
+          message: t('webui.groups.group_notification_row.group_turned_off', { name: props.item.group.name }),
           icon: 'notifications-off-outline',
           action:
-            previous === 'custom' ? undefined : { label: 'Undo', run: () => notify.mutate({ id, level: previous }) },
+            previous === 'custom'
+              ? undefined
+              : { label: t('webui.common.undo'), run: () => notify.mutate({ id, level: previous }) },
         }),
     },
   )
@@ -107,7 +111,7 @@ function groupOff() {
   <li class="group relative" :data-group-notification="item.type">
     <RouterLink
       :to="groupNotificationRoute(item)"
-      :aria-label="notificationLabel(item)"
+      :aria-label="notificationLabel(item, t)"
       class="-mx-3 flex items-start gap-3 rounded-2xl px-3 py-3 hover:bg-tile"
     >
       <span class="relative shrink-0">
@@ -139,7 +143,7 @@ function groupOff() {
         <time :datetime="item.created_at" class="text-caption text-mute">{{ timeAgo(item.created_at) }}</time>
       </span>
       <span v-if="!item.read" class="mt-2 size-2.5 shrink-0 rounded-full bg-accent">
-        <span class="sr-only">New</span>
+        <span class="sr-only">{{ t('webui.groups.group_notification_row.unread') }}</span>
       </span>
     </RouterLink>
 
@@ -147,7 +151,7 @@ function groupOff() {
       v-if="story"
       :to="{ name: 'remoteStories', params: { id: story.story_profile_id }, query: { share: story.id } }"
       class="absolute top-1/2 right-16 -translate-y-1/2 rounded-[10px] p-[2px] [background:linear-gradient(45deg,#e3a27c,#b07b62,#7a6a8f)]"
-      aria-label="Open the story"
+      :aria-label="t('webui.groups.group_notification_row.open_story')"
       data-group-story-ring
     >
       <img
@@ -169,7 +173,7 @@ function groupOff() {
       "
     >
       <DropdownMenu
-        label="Notification options"
+        :label="t('webui.groups.group_notification_row.options')"
         :title="item.group.name"
         :width="280"
         @open="open = true"
@@ -180,7 +184,7 @@ function groupOff() {
             type="button"
             data-group-notification-menu
             class="flex size-9 items-center justify-center rounded-full bg-screen text-ink"
-            aria-label="Notification options"
+            :aria-label="t('webui.groups.group_notification_row.options')"
             aria-haspopup="menu"
             :aria-expanded="expanded"
             @click="toggle"
@@ -188,15 +192,17 @@ function groupOff() {
             <AppIcon name="ellipsis-horizontal" :size="18" />
           </button>
         </template>
-        <DropdownItem v-if="canMute" icon="volume-mute-outline" @select="mutePost">Mute this post</DropdownItem>
+        <DropdownItem v-if="canMute" icon="volume-mute-outline" @select="mutePost">
+          {{ t('webui.groups.group_notification_row.mute_post') }}
+        </DropdownItem>
         <DropdownItem v-if="rowType" icon="eye-off-outline" @select="typeOff">
-          Turn off {{ rowType.label }} everywhere
+          {{ t('webui.groups.group_notification_row.type_off', { type: rowType.label }) }}
         </DropdownItem>
         <DropdownItem v-if="level !== 'off'" icon="notifications-off-outline" @select="groupOff">
-          Turn off {{ item.group.name }}
+          {{ t('webui.groups.group_notification_row.group_off', { name: item.group.name }) }}
         </DropdownItem>
         <DropdownItem icon="settings-outline" :to="{ name: 'settingsGroupNotifications' }">
-          Notification settings
+          {{ t('webui.groups.group_notification_row.settings_link') }}
         </DropdownItem>
       </DropdownMenu>
     </div>

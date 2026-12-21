@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -23,7 +24,7 @@ import type {
 } from '@/types/admin'
 import { compactNumber, reasonLabel } from '@/utils/admin'
 import { primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
-import { pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 
 const props = defineProps<{
   scope: AccountScope
@@ -31,16 +32,18 @@ const props = defineProps<{
   acct: string
 }>()
 
-const REASONS: Record<AccountMessageReason, string> = {
-  report: 'A report',
-  investigation: 'Spam or abuse investigation',
-  legal: 'Legal request',
+const REASON_KEYS: Record<AccountMessageReason, string> = {
+  report: 'webui.admin.account_messages.reason_report',
+  investigation: 'webui.admin.account_messages.reason_investigation',
+  legal: 'webui.admin.account_messages.reason_legal',
 }
 
 const WRITTEN_REASONS: { key: 'investigation' | 'legal'; hint: string }[] = [
-  { key: 'investigation', hint: 'Explain below' },
-  { key: 'legal', hint: 'Add the reference below' },
+  { key: 'investigation', hint: 'webui.admin.account_messages.reason_investigation_hint' },
+  { key: 'legal', hint: 'webui.admin.account_messages.reason_legal_hint' },
 ]
+
+const { t } = useI18n()
 
 const list = useAccountMessages(
   () => props.scope,
@@ -102,38 +105,58 @@ function people(row: AccountConversation): string {
   }
   const names = row.participants.map((person) => `@${person.acct}`)
   if (!names.length) {
-    return 'Only them'
+    return t('webui.admin.account_messages.only_them')
   }
   if (row.participant_count <= 2) {
-    return names.slice(0, 2).join(' and ')
+    return names.length > 1
+      ? t('webui.admin.account_messages.two_people', { first: names[0], second: names[1] })
+      : names[0]
   }
-  return `${names.slice(0, 2).join(', ')} and ${pluralize(row.participant_count - 2, 'other', 'others')}`
+  const others = row.participant_count - 2
+  return t(
+    'webui.admin.account_messages.people_and_others',
+    { first: names[0], second: names[1] ?? '', count: formatCount(others) },
+    others,
+  )
 }
 
 function subline(row: AccountConversation): string {
   if (row.type === 'group') {
-    return `Group chat, ${pluralize(row.participant_count + 1, 'person', 'people')}`
+    return t(
+      'webui.admin.account_messages.group_chat',
+      { count: formatCount(row.participant_count + 1) },
+      row.participant_count + 1,
+    )
   }
   const person = row.participants[0]
   if (!person) {
-    return 'Direct message'
+    return t('webui.admin.account_messages.direct_message')
   }
-  return person.local ? 'On this server' : (person.acct.split('@')[1] ?? 'Another server')
+  return person.local
+    ? t('webui.admin.account_messages.on_this_server')
+    : (person.acct.split('@')[1] ?? t('webui.admin.account_messages.another_server'))
 }
 
 function states(row: AccountConversation): { label: string; tone: 'like' | 'default' }[] {
   const out: { label: string; tone: 'like' | 'default' }[] = []
   if (row.reports.length) {
-    out.push({ label: pluralize(row.reports.length, 'report', 'reports'), tone: 'like' })
+    out.push({
+      label: t(
+        'webui.admin.account_messages.report_count',
+        { count: formatCount(row.reports.length) },
+        row.reports.length,
+      ),
+      tone: 'like',
+    })
   }
   if (row.messages >= 3 && row.from_account === row.messages) {
-    out.push({ label: 'No replies', tone: 'default' })
+    out.push({ label: t('webui.admin.account_messages.no_replies'), tone: 'default' })
   }
   if (row.state === 'request') {
-    out.push({ label: 'Request', tone: 'default' })
+    out.push({ label: t('webui.admin.account_messages.state_request'), tone: 'default' })
   }
   if (row.state === 'left') {
-    out.push({ label: 'Left', tone: 'default' })
+    out.push({ label: t('webui.admin.account_messages.state_left'), tone: 'default' })
   }
   return out
 }
@@ -176,7 +199,7 @@ function submitUnlock() {
         openId.value = row.id
       },
       onError: (error) => {
-        unlockError.value = getErrorMessage(error, 'That did not work. Try again.')
+        unlockError.value = getErrorMessage(error, t('webui.admin.account_messages.error_fallback'))
       },
     },
   )
@@ -194,7 +217,7 @@ function confirmRemove() {
         removing.value = null
       },
       onError: (error) => {
-        removeError.value = getErrorMessage(error, 'That did not work. Try again.')
+        removeError.value = getErrorMessage(error, t('webui.admin.account_messages.error_fallback'))
       },
     },
   )
@@ -206,11 +229,13 @@ function askRemove(message: AccountDirectMessage) {
 }
 
 function openingText(item: AccountMessageOpening): string {
-  const who = item.actor ? `@${item.actor}` : 'An admin'
+  const who = item.actor ? `@${item.actor}` : t('webui.admin.account_messages.an_admin')
   if (item.action === 'remove') {
-    return `${who} removed a message`
+    return t('webui.admin.account_messages.removed_message', { who })
   }
-  return item.reason ? `${who} opened a conversation · ${REASONS[item.reason]}` : `${who} opened a conversation`
+  return item.reason
+    ? t('webui.admin.account_messages.opened_with_reason', { who, reason: t(REASON_KEYS[item.reason]) })
+    : t('webui.admin.account_messages.opened', { who })
 }
 
 function openMedia(message: AccountDirectMessage, media: AdminStatusMedia) {
@@ -225,10 +250,10 @@ function openMedia(message: AccountDirectMessage, media: AdminStatusMedia) {
 
 function messageLabel(message: AccountDirectMessage): string {
   if (message.type === 'story:react') {
-    return 'Reacted to a story'
+    return t('webui.admin.account_messages.reacted_to_story')
   }
   if (message.type === 'story:comment') {
-    return 'Replied to a story'
+    return t('webui.admin.account_messages.replied_to_story')
   }
   return ''
 }
@@ -263,22 +288,21 @@ onBeforeUnmount(() => clearInterval(clock))
     <div class="flex items-start gap-3.5 rounded-[24px] bg-tile px-5 py-4">
       <AppIcon name="lock-closed-outline" :size="22" class="mt-0.5 shrink-0" />
       <div class="flex flex-col gap-0.5">
-        <span class="text-[15px] font-semibold">Messages are private</span>
+        <span class="text-[15px] font-semibold">{{ t('webui.admin.account_messages.private_title') }}</span>
         <span class="text-body text-ink-soft">
-          You see who @{{ acct }} talked to and when, not what was said.
           {{
             canRead
-              ? `Opening a conversation asks for a reason, keeps it in the audit log and this account's history, and lets you read it for ${grantMinutes} minutes.`
-              : 'Only admins can open a conversation, and every opening is logged.'
+              ? t('webui.admin.account_messages.intro_can_read', { acct, minutes: grantMinutes })
+              : t('webui.admin.account_messages.intro_cannot_read', { acct })
           }}
         </span>
       </div>
     </div>
 
     <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Conversations could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.account_messages.load_error') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else class="grid items-start gap-5" :class="openId ? 'xl:grid-cols-[minmax(0,1fr)_460px]' : ''">
@@ -287,12 +311,18 @@ onBeforeUnmount(() => clearInterval(clock))
           <table class="w-full border-collapse text-body" :class="openId ? 'min-w-[640px]' : 'min-w-[820px]'">
             <thead>
               <tr class="text-left text-caption font-semibold text-mute">
-                <th class="border-b border-line px-2 py-3">Conversation</th>
-                <th class="border-b border-line px-2 py-3 text-right">Messages</th>
-                <th class="border-b border-line px-2 py-3 text-right">From them</th>
-                <th class="border-b border-line px-2 py-3">Last message</th>
-                <th class="border-b border-line px-2 py-3">State</th>
-                <th v-if="canRead" class="border-b border-line px-2 py-3"><span class="sr-only">Read</span></th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.account_messages.conversation') }}</th>
+                <th class="border-b border-line px-2 py-3 text-right">
+                  {{ t('webui.admin.account_messages.messages') }}
+                </th>
+                <th class="border-b border-line px-2 py-3 text-right">
+                  {{ t('webui.admin.account_messages.from_them') }}
+                </th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.account_messages.last_message') }}</th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.account_messages.state') }}</th>
+                <th v-if="canRead" class="border-b border-line px-2 py-3">
+                  <span class="sr-only">{{ t('webui.admin.account_messages.read') }}</span>
+                </th>
               </tr>
             </thead>
             <tbody v-if="!list.isPending.value">
@@ -323,7 +353,7 @@ onBeforeUnmount(() => clearInterval(clock))
                   {{ compactNumber(row.from_account) }}
                 </td>
                 <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
-                  {{ row.last_message_at ? timeAgo(row.last_message_at, 'short') : 'Never' }}
+                  {{ row.last_message_at ? timeAgo(row.last_message_at, 'short') : t('webui.common.never') }}
                 </td>
                 <td class="border-b border-line px-2 py-2.5">
                   <span class="flex flex-wrap gap-1">
@@ -342,11 +372,15 @@ onBeforeUnmount(() => clearInterval(clock))
                     type="button"
                     class="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-small font-semibold"
                     :class="isUnlocked(row) ? 'border border-edge hover:bg-tile' : 'bg-tile hover:bg-screen'"
-                    :aria-label="`${isUnlocked(row) ? 'Open' : 'Read'} messages with ${people(row)}`"
+                    :aria-label="
+                      isUnlocked(row)
+                        ? t('webui.admin.account_messages.open_messages_with', { people: people(row) })
+                        : t('webui.admin.account_messages.read_messages_with', { people: people(row) })
+                    "
                     @click="read(row)"
                   >
                     <AppIcon :name="isUnlocked(row) ? 'lock-open-outline' : 'lock-closed-outline'" :size="15" />
-                    {{ isUnlocked(row) ? 'Open' : 'Read' }}
+                    {{ isUnlocked(row) ? t('webui.common.open') : t('webui.admin.account_messages.read') }}
                   </button>
                 </td>
               </tr>
@@ -356,8 +390,8 @@ onBeforeUnmount(() => clearInterval(clock))
             <div v-for="n in 6" :key="n" class="h-[58px] rounded-[16px] bg-tile" />
           </div>
           <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-            <span class="font-display text-title">No conversations</span>
-            <span class="text-body text-mute">This account has not sent or received direct messages here.</span>
+            <span class="font-display text-title">{{ t('webui.admin.account_messages.empty_title') }}</span>
+            <span class="text-body text-mute">{{ t('webui.admin.account_messages.empty_body') }}</span>
           </div>
         </div>
 
@@ -368,12 +402,14 @@ onBeforeUnmount(() => clearInterval(clock))
             :disabled="list.isFetchingNextPage.value"
             @click="list.fetchNextPage()"
           >
-            {{ list.isFetchingNextPage.value ? 'Loading' : 'Load more' }}
+            {{ list.isFetchingNextPage.value ? t('webui.common.loading') : t('webui.common.load_more') }}
           </button>
         </div>
 
         <section v-if="opened.length" aria-labelledby="messages-opened" class="flex flex-col gap-2">
-          <h2 id="messages-opened" class="text-small font-semibold text-mute">Opened by staff</h2>
+          <h2 id="messages-opened" class="text-small font-semibold text-mute">
+            {{ t('webui.admin.account_messages.opened_by_staff') }}
+          </h2>
           <ul class="flex flex-col">
             <li
               v-for="item in opened"
@@ -392,29 +428,31 @@ onBeforeUnmount(() => clearInterval(clock))
 
       <aside
         v-if="openId"
-        aria-label="Conversation"
+        :aria-label="t('webui.admin.account_messages.conversation')"
         class="flex flex-col gap-3 rounded-[32px] bg-tile p-5 xl:sticky xl:top-[100px]"
       >
         <div class="flex items-start gap-3">
           <div class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-[17px] font-semibold">{{ openRow ? people(openRow) : 'Conversation' }}</span>
+            <span class="truncate text-[17px] font-semibold">
+              {{ openRow ? people(openRow) : t('webui.admin.account_messages.conversation') }}
+            </span>
             <span v-if="minutesLeft" class="text-small text-mute">
-              Open for {{ pluralize(minutesLeft, 'more minute', 'more minutes') }}
+              {{ t('webui.admin.account_messages.open_for', { count: formatCount(minutesLeft) }, minutesLeft) }}
             </span>
           </div>
-          <IconButton icon="close" label="Close conversation" @click="close" />
+          <IconButton icon="close" :label="t('webui.admin.account_messages.close_conversation')" @click="close" />
         </div>
 
         <div v-if="locked" class="flex flex-col gap-2 rounded-[20px] bg-surface p-5">
-          <span class="font-semibold">This conversation is locked again</span>
-          <span class="text-body text-mute">Open it with a reason to keep reading.</span>
+          <span class="font-semibold">{{ t('webui.admin.account_messages.locked_title') }}</span>
+          <span class="text-body text-mute">{{ t('webui.admin.account_messages.locked_body') }}</span>
           <button v-if="openRow" type="button" :class="textButton" class="self-start" @click="read(openRow)">
-            Read again
+            {{ t('webui.admin.account_messages.read_again') }}
           </button>
         </div>
 
         <div v-else-if="conversation.isError.value" class="flex flex-col gap-2 rounded-[20px] bg-surface p-5">
-          <span class="font-semibold">Messages could not be loaded</span>
+          <span class="font-semibold">{{ t('webui.admin.account_messages.messages_load_error') }}</span>
           <span class="text-body text-mute">{{ getErrorMessage(conversation.error.value) }}</span>
         </div>
 
@@ -431,9 +469,15 @@ onBeforeUnmount(() => clearInterval(clock))
             :disabled="conversation.isFetchingNextPage.value"
             @click="conversation.fetchNextPage()"
           >
-            {{ conversation.isFetchingNextPage.value ? 'Loading' : 'Load older messages' }}
+            {{
+              conversation.isFetchingNextPage.value
+                ? t('webui.common.loading')
+                : t('webui.admin.account_messages.load_older')
+            }}
           </button>
-          <p v-if="!messages.length" class="py-6 text-center text-body text-mute">No messages left.</p>
+          <p v-if="!messages.length" class="py-6 text-center text-body text-mute">
+            {{ t('webui.admin.account_messages.no_messages') }}
+          </p>
           <article
             v-for="message in messages"
             :key="message.id"
@@ -443,13 +487,17 @@ onBeforeUnmount(() => clearInterval(clock))
             <Avatar :src="message.sender?.avatar" :name="message.sender?.acct ?? ''" :size="32" />
             <div class="flex min-w-0 flex-1 flex-col gap-1">
               <div class="flex items-baseline gap-2 text-small">
-                <span class="min-w-0 truncate font-semibold">@{{ message.sender?.acct ?? 'unknown' }}</span>
+                <span class="min-w-0 truncate font-semibold">
+                  @{{ message.sender?.acct ?? t('webui.admin.account_messages.unknown_sender') }}
+                </span>
                 <span class="shrink-0 text-mute">{{ timeAgo(message.created_at, 'short') }}</span>
-                <span v-if="message.edited_at" class="shrink-0 text-mute">edited</span>
+                <span v-if="message.edited_at" class="shrink-0 text-mute">
+                  {{ t('webui.admin.account_messages.edited') }}
+                </span>
                 <span class="flex-1" />
                 <IconButton
                   icon="trash-outline"
-                  label="Remove this message"
+                  :label="t('webui.admin.account_messages.remove_message_label')"
                   :size="18"
                   class="opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
                   @click="askRemove(message)"
@@ -466,7 +514,9 @@ onBeforeUnmount(() => clearInterval(clock))
                   type="button"
                   class="relative size-24 overflow-hidden rounded-[12px] bg-screen"
                   :aria-label="
-                    message.sensitive && !revealed.includes(media.id) ? 'Show sensitive media' : 'Open media'
+                    message.sensitive && !revealed.includes(media.id)
+                      ? t('webui.admin.account_messages.show_sensitive_media')
+                      : t('webui.admin.account_messages.open_media')
                   "
                   @click="openMedia(message, media)"
                 >
@@ -493,21 +543,25 @@ onBeforeUnmount(() => clearInterval(clock))
       </aside>
     </div>
 
-    <ModalShell v-if="unlocking" label="Read messages" panel="w-full max-w-[520px]" @close="unlocking = null">
+    <ModalShell
+      v-if="unlocking"
+      :label="t('webui.admin.account_messages.read_dialog_label')"
+      panel="w-full max-w-[520px]"
+      @close="unlocking = null"
+    >
       <form
         class="flex max-h-full w-full flex-col gap-4 overflow-y-auto rounded-tile bg-surface p-6"
         @submit.prevent="submitUnlock"
       >
         <div class="flex items-start justify-between gap-3">
-          <h2 class="text-title">Read messages with {{ people(unlocking) }}?</h2>
-          <IconButton icon="close" label="Close" @click="unlocking = null" />
+          <h2 class="text-title">{{ t('webui.admin.account_messages.read_title', { people: people(unlocking) }) }}</h2>
+          <IconButton icon="close" :label="t('webui.common.close')" @click="unlocking = null" />
         </div>
         <p class="text-body text-ink-soft">
-          Messages are private. Opening them is logged with your reason, and admins can see it in this account's
-          history. You can read this conversation for the next {{ grantMinutes }} minutes.
+          {{ t('webui.admin.account_messages.read_body', { minutes: grantMinutes }) }}
         </p>
         <fieldset class="flex flex-col gap-2">
-          <legend class="sr-only">Reason</legend>
+          <legend class="sr-only">{{ t('webui.admin.account_messages.reason') }}</legend>
           <label
             v-for="report in unlocking.reports"
             :key="report.id"
@@ -517,11 +571,24 @@ onBeforeUnmount(() => clearInterval(clock))
             <input v-model="choice" type="radio" name="reason" :value="`report:${report.id}`" class="mt-1 accent-ink" />
             <span class="flex flex-col">
               <span class="font-semibold">
-                {{ report.reporter ? `Report from @${report.reporter}` : 'A report' }}
+                {{
+                  report.reporter
+                    ? t('webui.admin.account_messages.report_from', { reporter: report.reporter })
+                    : t(REASON_KEYS.report)
+                }}
               </span>
               <span class="text-small text-mute">
-                {{ reasonLabel(report.reason) }}{{ report.about_message ? ', about a message here' : '' }} ·
-                {{ timeAgo(report.created_at) }}
+                {{
+                  t(
+                    report.about_message
+                      ? 'webui.admin.account_messages.report_detail_about_message'
+                      : 'webui.admin.account_messages.report_detail',
+                    {
+                      reason: reasonLabel(report.reason),
+                      time: timeAgo(report.created_at),
+                    },
+                  )
+                }}
               </span>
             </span>
           </label>
@@ -533,20 +600,32 @@ onBeforeUnmount(() => clearInterval(clock))
           >
             <input v-model="choice" type="radio" name="reason" :value="reason.key" class="mt-1 accent-ink" />
             <span class="flex flex-col">
-              <span class="font-semibold">{{ REASONS[reason.key] }}</span>
-              <span class="text-small text-mute">{{ reason.hint }}</span>
+              <span class="font-semibold">{{ t(REASON_KEYS[reason.key]) }}</span>
+              <span class="text-small text-mute">{{ t(reason.hint) }}</span>
             </span>
           </label>
         </fieldset>
         <label class="flex flex-col gap-1.5">
-          <span class="text-small font-semibold">Note for the audit log{{ reasonNeedsNote ? '' : ', optional' }}</span>
+          <span class="text-small font-semibold">
+            {{
+              reasonNeedsNote
+                ? t('webui.admin.account_messages.note_label')
+                : t('webui.admin.account_messages.note_label_optional')
+            }}
+          </span>
           <textarea v-model="note" rows="2" maxlength="500" :class="textareaClass" />
         </label>
         <p v-if="unlockError" role="alert" class="text-body text-like">{{ unlockError }}</p>
         <div class="flex justify-end gap-2.5">
-          <button type="button" :class="secondaryButton" @click="unlocking = null">Cancel</button>
+          <button type="button" :class="secondaryButton" @click="unlocking = null">
+            {{ t('webui.common.cancel') }}
+          </button>
           <button type="submit" :class="primaryButton" :disabled="!canSubmit || unlock.isPending.value">
-            {{ unlock.isPending.value ? 'Opening' : 'Open messages' }}
+            {{
+              unlock.isPending.value
+                ? t('webui.admin.account_messages.opening')
+                : t('webui.admin.account_messages.open_messages')
+            }}
           </button>
         </div>
       </form>
@@ -554,10 +633,10 @@ onBeforeUnmount(() => clearInterval(clock))
 
     <ConfirmModal
       v-if="removing"
-      title="Remove this message?"
-      body="It is removed for everyone in the conversation, and servers that have a copy are told to delete it. This cannot be undone."
-      confirm-label="Remove"
-      pending-label="Removing"
+      :title="t('webui.admin.account_messages.remove_title')"
+      :body="t('webui.admin.account_messages.remove_body')"
+      :confirm-label="t('webui.common.remove')"
+      :pending-label="t('webui.common.removing')"
       tone="danger"
       :pending="removeMessage.isPending.value"
       :error="removeError"

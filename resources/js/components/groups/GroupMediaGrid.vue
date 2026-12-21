@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GifLoop from '@/components/GifLoop.vue'
 import VideoStill from '@/components/VideoStill.vue'
@@ -12,6 +13,7 @@ const props = defineProps<{
   groupId: string
 }>()
 
+const { t } = useI18n()
 const media = useGroupMedia(() => props.groupId)
 const sentinel = ref<HTMLElement | null>(null)
 const hovered = ref<string | null>(null)
@@ -33,16 +35,20 @@ useInfiniteScroll(sentinel, () => {
       <span v-for="index in 8" :key="index" class="aspect-square rounded-md bg-tile" />
     </div>
 
-    <p v-else-if="media.isError.value" class="py-10 text-center text-mute">Photos did not load.</p>
+    <p v-else-if="media.isError.value" class="py-10 text-center text-mute">
+      {{ t('webui.groups.group_media_grid.load_failed') }}
+    </p>
 
-    <p v-else-if="posts.length === 0" class="py-10 text-center text-mute">No photos shared yet.</p>
+    <p v-else-if="posts.length === 0" class="py-10 text-center text-mute">
+      {{ t('webui.groups.group_media_grid.empty') }}
+    </p>
 
     <div v-else class="grid grid-cols-3 gap-1.5 @xl:grid-cols-4">
       <RouterLink
         v-for="post in posts"
         :key="post.id"
         :to="groupPostRoute(post.group_id, post.id)"
-        :aria-label="`Post by ${post.account.acct}`"
+        :aria-label="t('webui.groups.group_media_grid.post_by', { name: post.account.acct })"
         class="relative block aspect-square overflow-hidden rounded-md bg-tile"
         @pointerenter="hovered = $event.pointerType === 'mouse' ? post.id : null"
         @pointerleave="hovered = null"
@@ -67,12 +73,16 @@ useInfiniteScroll(sentinel, () => {
           class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-lg bg-black/45 text-white"
         >
           <AppIcon name="images-outline" :size="16" />
-          <span class="sr-only">{{ post.media_attachments.length }} photos</span>
+          <span class="sr-only">
+            {{ t('webui.groups.group_media_grid.photo_count', { count: post.media_attachments.length }) }}
+          </span>
         </span>
       </RouterLink>
     </div>
 
-    <p v-if="media.isFetchingNextPage.value" class="py-6 text-center text-small text-mute">Loading more</p>
+    <p v-if="media.isFetchingNextPage.value" class="py-6 text-center text-small text-mute">
+      {{ t('webui.common.loading_more') }}
+    </p>
     <div ref="sentinel" class="h-px" />
   </div>
 </template>

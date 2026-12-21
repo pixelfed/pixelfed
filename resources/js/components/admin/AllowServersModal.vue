@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -7,7 +8,7 @@ import { useAllowServers } from '@/composables/useAdminFederation'
 import { getErrorMessage } from '@/lib/http'
 import type { AllowServersResult } from '@/types/admin'
 import { primaryButton, secondaryButton, textareaClass } from '@/utils/form'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 
 const MAX = 500
 
@@ -18,6 +19,7 @@ const emit = defineEmits<{
   allowed: [result: AllowServersResult]
 }>()
 
+const { t } = useI18n()
 const allow = useAllowServers()
 
 const text = ref(props.domain)
@@ -42,12 +44,22 @@ const skipped = computed(() => {
   return [
     {
       key: 'blocked',
-      title: 'Blocked, so not allowed',
-      hint: 'Unblock these first if you want them.',
+      title: t('webui.admin.allow_servers_modal.blocked_title'),
+      hint: t('webui.admin.allow_servers_modal.blocked_hint'),
       items: r.blocked,
     },
-    { key: 'invalid', title: 'Not domains we can read', hint: 'Use a domain like example.com.', items: r.invalid },
-    { key: 'local', title: 'This server', hint: 'Your own server is always allowed.', items: r.local },
+    {
+      key: 'invalid',
+      title: t('webui.admin.allow_servers_modal.invalid_title'),
+      hint: t('webui.admin.allow_servers_modal.invalid_hint'),
+      items: r.invalid,
+    },
+    {
+      key: 'local',
+      title: t('webui.admin.allow_servers_modal.local_title'),
+      hint: t('webui.admin.allow_servers_modal.local_hint'),
+      items: r.local,
+    },
   ].filter((group) => group.items.length)
 })
 
@@ -58,15 +70,21 @@ const summary = computed(() => {
   }
   const parts: string[] = []
   if (r.allowed.length) {
-    parts.push(`${pluralize(r.allowed.length, 'server', 'servers')} allowed.`)
+    parts.push(
+      t('webui.admin.allow_servers_modal.summary_allowed', { count: formatCount(r.allowed.length) }, r.allowed.length),
+    )
   }
   if (r.updated.length) {
-    parts.push(`${pluralize(r.updated.length, 'server now includes', 'servers now include')} subdomains.`)
+    parts.push(
+      t('webui.admin.allow_servers_modal.summary_updated', { count: formatCount(r.updated.length) }, r.updated.length),
+    )
   }
   if (r.already.length) {
-    parts.push(`${pluralize(r.already.length, 'was', 'were')} already allowed.`)
+    parts.push(
+      t('webui.admin.allow_servers_modal.summary_already', { count: formatCount(r.already.length) }, r.already.length),
+    )
   }
-  return parts.join(' ') || 'Nothing was allowed.'
+  return parts.join(' ') || t('webui.admin.allow_servers_modal.summary_none')
 })
 
 function submit() {
@@ -85,7 +103,7 @@ function submit() {
         result.value = value
       },
       onError: (failure) => {
-        error.value = getErrorMessage(failure, 'Those servers could not be allowed.')
+        error.value = getErrorMessage(failure, t('webui.admin.allow_servers_modal.error_fallback'))
       },
     },
   )
@@ -99,15 +117,19 @@ function done() {
 </script>
 
 <template>
-  <ModalShell label="Allow servers" panel="w-full max-w-[520px]" @close="result ? done() : emit('close')">
+  <ModalShell
+    :label="t('webui.admin.allow_servers_modal.title')"
+    panel="w-full max-w-[520px]"
+    @close="result ? done() : emit('close')"
+  >
     <div
       v-if="result"
       class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface"
       data-allow-result
     >
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Allow servers</h2>
-        <IconButton icon="close" label="Close" @click="done" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.admin.allow_servers_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="done" />
       </header>
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
         <p class="text-body-lg font-semibold" role="status">{{ summary }}</p>
@@ -126,7 +148,7 @@ function done() {
         </section>
       </div>
       <footer class="flex shrink-0 items-center justify-end gap-3 border-t border-line px-7 py-3.5">
-        <button type="button" :class="primaryButton" @click="done">Done</button>
+        <button type="button" :class="primaryButton" @click="done">{{ t('webui.common.done') }}</button>
       </footer>
     </div>
     <form
@@ -135,17 +157,17 @@ function done() {
       @submit.prevent="submit"
     >
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Allow servers</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.admin.allow_servers_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
-        <p class="text-body text-ink-soft">Island mode only federates with allowed servers.</p>
+        <p class="text-body text-ink-soft">{{ t('webui.admin.allow_servers_modal.intro') }}</p>
         <FormField
-          label="Servers"
+          :label="t('webui.admin.allow_servers_modal.servers_label')"
           for="allow-domains"
           :count="entries.length"
           :max="MAX"
-          :error="tooMany ? `Allow up to ${MAX} servers at a time.` : ''"
+          :error="tooMany ? t('webui.admin.allow_servers_modal.too_many', { max: MAX }) : ''"
         >
           <textarea
             id="allow-domains"
@@ -159,23 +181,27 @@ function done() {
           />
         </FormField>
         <p class="-mt-2 text-small text-mute">
-          One per line, or separated by commas. Start one with *. to include its subdomains.
+          {{ t('webui.admin.allow_servers_modal.format_hint') }}
         </p>
         <label class="flex items-start gap-3">
           <input v-model="subdomains" type="checkbox" class="mt-1 accent-ink" data-allow-subdomains />
           <span class="flex flex-col">
-            <span class="font-semibold">Include subdomains for all of these</span>
+            <span class="font-semibold">{{ t('webui.admin.allow_servers_modal.subdomains_label') }}</span>
             <span class="text-small text-mute">
-              Allowing example.com also allows social.example.com. Leave this off for hosting providers.
+              {{ t('webui.admin.allow_servers_modal.subdomains_hint') }}
             </span>
           </span>
         </label>
       </div>
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
         <span v-if="error" class="mr-auto text-caption text-like" role="alert">{{ error }}</span>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
         <button type="submit" :class="primaryButton" :disabled="!ready || allow.isPending.value">
-          {{ allow.isPending.value ? 'Allowing' : 'Allow' }}
+          {{
+            allow.isPending.value
+              ? t('webui.admin.allow_servers_modal.allowing')
+              : t('webui.admin.allow_servers_modal.allow')
+          }}
         </button>
       </footer>
     </form>

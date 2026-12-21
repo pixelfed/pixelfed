@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -29,11 +30,12 @@ const emit = defineEmits<{
 
 const ID_LOOKUP = /^(pid|sid):\s*(\d{1,20})$/i
 
-const ACCOUNT_STATES: Record<string, string> = {
-  suspended: 'Suspended',
-  disabled: 'Deactivated',
+const ACCOUNT_STATE_KEYS: Record<string, string> = {
+  suspended: 'webui.admin.admin_search.state_suspended',
+  disabled: 'webui.admin.admin_search.state_deactivated',
 }
 
+const { t } = useI18n()
 const router = useRouter()
 const stack = useModalStack()
 const { session } = useAdminSession()
@@ -67,7 +69,7 @@ const pages = computed<Result[]>(() => {
     .filter(({ item, section }) => !needle || `${item.label} ${section}`.toLowerCase().includes(needle))
     .map(({ item, section }) => ({
       id: `page-${item.key}`,
-      group: 'Pages',
+      group: t('webui.admin.admin_search.group_pages'),
       label: item.label,
       sub: section || undefined,
       icon: item.icon,
@@ -84,12 +86,15 @@ const remote = computed<Result[]>(() => {
   return [
     ...data.accounts.map((account) => ({
       id: `account-${account.id}`,
-      group: 'People',
+      group: t('webui.admin.admin_search.group_people'),
       label: account.display_name || account.acct,
       emojis: account.emojis,
       sub:
-        account.state && ACCOUNT_STATES[account.state]
-          ? `@${account.acct} · ${ACCOUNT_STATES[account.state]}`
+        account.state && ACCOUNT_STATE_KEYS[account.state]
+          ? t('webui.admin.admin_search.account_with_state', {
+              acct: account.acct,
+              state: t(ACCOUNT_STATE_KEYS[account.state]),
+            })
           : `@${account.acct}`,
       avatar: account.avatar,
       to: account.user_id
@@ -100,8 +105,8 @@ const remote = computed<Result[]>(() => {
     })),
     ...data.posts.map((post) => ({
       id: `post-${post.id}`,
-      group: 'Posts',
-      label: post.text || 'Post without a caption',
+      group: t('webui.common.posts'),
+      label: post.text || t('webui.admin.admin_search.post_no_caption'),
       emojis: post.emojis,
       sub: `@${post.acct}`,
       thumb: post.preview,
@@ -109,11 +114,11 @@ const remote = computed<Result[]>(() => {
     })),
     ...data.servers.map((server) => ({
       id: `server-${server.id}`,
-      group: 'Servers',
+      group: t('webui.admin.admin_search.group_servers'),
       label: server.domain,
       sub: [
         server.software ? softwareLabel(server.software) : '',
-        server.user_count ? `${server.user_count} people` : '',
+        server.user_count ? t('webui.admin.admin_search.server_people', { count: server.user_count }) : '',
       ]
         .filter(Boolean)
         .join(' · '),
@@ -122,9 +127,9 @@ const remote = computed<Result[]>(() => {
     })),
     ...(data.networks ?? []).map((network) => ({
       id: `network-${network.asn}`,
-      group: 'Networks',
+      group: t('webui.admin.admin_search.group_networks'),
       label: network.label ? `AS${network.asn} ${network.label}` : `AS${network.asn}`,
-      sub: network.signups === 1 ? '1 signup' : `${network.signups} signups`,
+      sub: t('webui.admin.admin_search.signup_count', { count: network.signups }, network.signups),
       icon: 'git-network-outline' as IconName,
       to: { name: 'adminNetwork', params: { asn: String(network.asn) } },
     })),
@@ -228,7 +233,7 @@ onBeforeUnmount(() => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Search the admin"
+        :aria-label="t('webui.admin.admin_search.label')"
         class="flex max-h-[70vh] w-full max-w-[640px] flex-col self-start overflow-hidden rounded-tile bg-surface shadow-dock"
       >
         <div class="flex h-16 shrink-0 items-center gap-3 border-b border-line px-5">
@@ -245,13 +250,13 @@ onBeforeUnmount(() => {
             aria-controls="admin-search-results"
             :aria-expanded="results.length > 0"
             :aria-activedescendant="results.length ? `admin-search-${active}` : undefined"
-            placeholder="Search people, posts, servers, networks and pages"
+            :placeholder="t('webui.admin.admin_search.placeholder')"
             class="h-full min-w-0 flex-1 bg-transparent text-body-lg outline-none placeholder:text-mute"
             @keydown="onKeydown"
           />
           <button
             type="button"
-            aria-label="Close search"
+            :aria-label="t('webui.admin.admin_search.close')"
             class="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-tile"
             @click="emit('close')"
           >
@@ -259,7 +264,12 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div id="admin-search-results" role="listbox" aria-label="Results" class="min-h-0 flex-1 overflow-y-auto p-2">
+        <div
+          id="admin-search-results"
+          role="listbox"
+          :aria-label="t('webui.admin.admin_search.results')"
+          class="min-h-0 flex-1 overflow-y-auto p-2"
+        >
           <div v-for="group in groups" :key="group.name" role="group" :aria-label="group.name" class="pb-1">
             <div class="px-3 pt-2 pb-1 text-micro font-semibold tracking-[0.06em] text-mute uppercase">
               {{ group.name }}
@@ -292,15 +302,19 @@ onBeforeUnmount(() => {
               </span>
             </div>
           </div>
-          <p v-if="searching && !remote.length" class="px-3 py-4 text-small text-mute">Searching</p>
-          <p v-if="empty" class="px-3 py-4 text-small text-mute">Nothing matches “{{ term.trim() }}”.</p>
+          <p v-if="searching && !remote.length" class="px-3 py-4 text-small text-mute">
+            {{ t('webui.common.searching') }}
+          </p>
+          <p v-if="empty" class="px-3 py-4 text-small text-mute">
+            {{ t('webui.admin.admin_search.no_match', { term: term.trim() }) }}
+          </p>
         </div>
 
         <div class="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t border-line px-5 py-3 text-caption text-mute">
-          <span>↑ ↓ to move</span>
-          <span>Enter to open</span>
-          <span>Esc to close</span>
-          <span class="sm:ml-auto">pid:123 for a profile, sid:123 for a post</span>
+          <span>{{ t('webui.admin.admin_search.hint_move') }}</span>
+          <span>{{ t('webui.admin.admin_search.hint_open') }}</span>
+          <span>{{ t('webui.admin.admin_search.hint_close') }}</span>
+          <span class="sm:ml-auto">{{ t('webui.admin.admin_search.hint_lookup') }}</span>
         </div>
       </div>
     </div>

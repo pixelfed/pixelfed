@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useHiddenNavState, useImmersiveState } from '@/composables/useImmersive'
 import { usePinnedHeader } from '@/composables/useStaticHeader'
 
+const { t } = useI18n()
 const props = withDefaults(
   defineProps<{
     wide?: boolean
@@ -51,7 +53,7 @@ const navHidden = useHiddenNavState()
 
     <nav
       v-if="!immersive && !navHidden"
-      aria-label="Main"
+      :aria-label="t('webui.layouts.main')"
       data-vt-nav
       class="sticky bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-10 mb-[calc(1.5rem+env(safe-area-inset-bottom))] shrink-0 self-center"
     >

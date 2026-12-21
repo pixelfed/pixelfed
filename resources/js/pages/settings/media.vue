@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { fetchMediaSettings, updateMediaSettings } from '@/api/settings'
 import AppIcon from '@/components/AppIcon.vue'
@@ -17,32 +18,46 @@ import type { CameraStyle, LicenseView, MediaSettings } from '@/types/settings'
 import { secondaryButton } from '@/utils/form'
 import type { IconName } from '@/utils/ionicons'
 
-const CAMERA_STYLES: { key: CameraStyle; label: string; hint: string }[] = [
-  { key: 'inline', label: 'Inline', hint: 'A button under the post' },
-  { key: 'badge', label: 'Badge', hint: 'A badge on the photo' },
-  { key: 'menu', label: 'Menu', hint: 'In the post menu' },
-  { key: 'overlay', label: 'Overlay', hint: 'A strip over the photo' },
-]
+const { t } = useI18n()
 
-const LICENSE_VIEWS: { value: LicenseView; label: string; hint: string }[] = [
-  { value: 'photo', label: 'On the photo', hint: 'A CC chip next to ALT. Tap it to see what the license allows.' },
-  { value: 'viewer', label: 'Only in the photo viewer', hint: 'Beside ALT in the viewer, and in About this photo.' },
-  { value: 'off', label: 'Off', hint: 'Licenses are never shown.' },
-]
+const CAMERA_STYLES = computed<{ key: CameraStyle; label: string; hint: string }[]>(() => [
+  { key: 'inline', label: t('webui.settings.media.camera_inline'), hint: t('webui.settings.media.camera_inline_hint') },
+  { key: 'badge', label: t('webui.settings.media.camera_badge'), hint: t('webui.settings.media.camera_badge_hint') },
+  { key: 'menu', label: t('webui.settings.media.camera_menu'), hint: t('webui.settings.media.camera_menu_hint') },
+  {
+    key: 'overlay',
+    label: t('webui.settings.media.camera_overlay'),
+    hint: t('webui.settings.media.camera_overlay_hint'),
+  },
+])
 
-const CAMERA_SHOWN: { icon: IconName; label: string }[] = [
-  { icon: 'camera-outline', label: 'Camera and lens' },
-  { icon: 'aperture-outline', label: 'Aperture, shutter, ISO' },
-  { icon: 'scan-outline', label: 'Focal length' },
-  { icon: 'calendar-outline', label: 'Date taken, if included' },
-  { icon: 'create-outline', label: 'Editing app' },
-]
+const LICENSE_VIEWS = computed<{ value: LicenseView; label: string; hint: string }[]>(() => [
+  {
+    value: 'photo',
+    label: t('webui.settings.media.license_view_photo'),
+    hint: t('webui.settings.media.license_view_photo_hint'),
+  },
+  {
+    value: 'viewer',
+    label: t('webui.settings.media.license_view_viewer'),
+    hint: t('webui.settings.media.license_view_viewer_hint'),
+  },
+  { value: 'off', label: t('webui.common.off'), hint: t('webui.settings.media.license_view_off_hint') },
+])
 
-const CAMERA_NEVER: { icon: IconName; label: string }[] = [
-  { icon: 'location-outline', label: 'Location' },
-  { icon: 'barcode-outline', label: 'Serial numbers' },
-  { icon: 'document-text-outline', label: 'File names' },
-]
+const CAMERA_SHOWN = computed<{ icon: IconName; label: string }[]>(() => [
+  { icon: 'camera-outline', label: t('webui.settings.media.shown_camera_lens') },
+  { icon: 'aperture-outline', label: t('webui.settings.media.shown_exposure') },
+  { icon: 'scan-outline', label: t('webui.settings.media.shown_focal_length') },
+  { icon: 'calendar-outline', label: t('webui.settings.media.shown_date_taken') },
+  { icon: 'create-outline', label: t('webui.settings.media.shown_editing_app') },
+])
+
+const CAMERA_NEVER = computed<{ icon: IconName; label: string }[]>(() => [
+  { icon: 'location-outline', label: t('webui.settings.shared.location') },
+  { icon: 'barcode-outline', label: t('webui.settings.media.never_serial_numbers') },
+  { icon: 'document-text-outline', label: t('webui.settings.media.never_file_names') },
+])
 
 const queryClient = useQueryClient()
 const media = useSettingsResource({
@@ -82,10 +97,10 @@ function setLicense(value: number | null) {
   }
 }
 
-const cameraLists = [
-  { title: 'Shown', items: CAMERA_SHOWN },
-  { title: 'Never saved', items: CAMERA_NEVER },
-]
+const cameraLists = computed(() => [
+  { title: t('webui.settings.media.camera_shown'), items: CAMERA_SHOWN.value },
+  { title: t('webui.settings.media.camera_never_saved'), items: CAMERA_NEVER.value },
+])
 
 function setLicenseView(value: LicenseView | null) {
   if (value && settings.value && value !== settings.value.license_view) {
@@ -106,15 +121,19 @@ function openSync() {
 </script>
 
 <template>
-  <SettingsPage page="Media" title="Media" :status="media.status.value">
+  <SettingsPage page="Media" :title="t('webui.settings.media.title')" :status="media.status.value">
     <SettingsSkeleton v-if="media.query.isPending.value" :rows="5" />
     <SettingsLoadError v-else-if="media.query.isError.value" @retry="media.query.refetch()" />
 
     <template v-else-if="settings">
-      <section aria-label="Default license" data-setting="Default license" class="flex flex-col gap-3">
+      <section
+        :aria-label="t('webui.settings.media.default_license')"
+        data-setting="Default license"
+        class="flex flex-col gap-3"
+      >
         <div class="flex flex-col gap-0.5">
-          <h3 class="text-small font-semibold text-mute">Default license</h3>
-          <p class="text-caption text-pretty text-mute">Applied to new posts. You can still change it on each post.</p>
+          <h3 class="text-small font-semibold text-mute">{{ t('webui.settings.media.default_license') }}</h3>
+          <p class="text-caption text-pretty text-mute">{{ t('webui.settings.media.default_license_hint') }}</p>
         </div>
         <RadioList
           :model-value="settings.default_license"
@@ -128,10 +147,13 @@ function openSync() {
       </section>
 
       <div class="flex flex-col items-start gap-2 border-y border-line py-4">
-        <span class="text-[15px]">Apply to existing posts</span>
+        <span class="text-[15px]">{{ t('webui.settings.media.apply_existing') }}</span>
         <span class="text-caption text-pretty text-mute">
-          Update all your posts to {{ currentLicense?.title ?? 'your default license' }}. Servers that already have your
-          posts may keep the old license.
+          {{
+            t('webui.settings.media.apply_existing_hint', {
+              license: currentLicense?.title ?? t('webui.settings.media.your_default_license'),
+            })
+          }}
         </span>
         <button
           type="button"
@@ -139,18 +161,22 @@ function openSync() {
           :disabled="settings.syncs_remaining < 1 || synced"
           @click="openSync"
         >
-          {{ synced ? 'Applying to your posts' : 'Apply to existing posts' }}
+          {{ synced ? t('webui.settings.media.applying') : 'Apply to existing posts' }}
         </button>
         <span v-if="settings.syncs_remaining < 1 && !synced" class="text-caption text-mute">
-          You've used both syncs for today. Try again tomorrow.
+          {{ t('webui.settings.media.syncs_used') }}
         </span>
       </div>
 
-      <section aria-label="Showing licenses" data-setting="Showing licenses" class="flex flex-col gap-3">
+      <section
+        :aria-label="t('webui.settings.media.showing_licenses')"
+        data-setting="Showing licenses"
+        class="flex flex-col gap-3"
+      >
         <div class="flex flex-col gap-0.5">
-          <h3 class="text-small font-semibold text-mute">Showing licenses</h3>
+          <h3 class="text-small font-semibold text-mute">{{ t('webui.settings.media.showing_licenses') }}</h3>
           <p class="text-caption text-pretty text-mute">
-            On posts you browse, for photos shared under Creative Commons or in the public domain.
+            {{ t('webui.settings.media.showing_licenses_hint') }}
           </p>
         </div>
         <RadioList
@@ -161,29 +187,29 @@ function openSync() {
         />
       </section>
 
-      <SettingsSection title="Descriptions">
+      <SettingsSection :title="t('webui.settings.media.descriptions')">
         <SwitchRow
           :model-value="settings.media_descriptions"
-          label="Require image descriptions"
-          hint="Remind yourself to describe every photo before posting, for people who use screen readers."
+          :label="t('webui.settings.media.require_descriptions')"
+          :hint="t('webui.settings.media.require_descriptions_hint')"
           @update:model-value="(value) => media.save({ media_descriptions: value })"
         />
       </SettingsSection>
 
       <template v-if="settings.camera_mode !== 'off'">
         <div data-camera-sharing class="flex flex-col gap-3">
-          <SettingsSection title="Sharing camera details">
+          <SettingsSection :title="t('webui.settings.media.sharing_camera')">
             <SwitchRow
               :model-value="settings.camera_details"
-              label="Show camera details on my posts"
-              hint="The camera, lens and settings from your photos, on every post. Hiding them keeps them saved, so you can show them again anytime. Other servers keep the details they already have."
+              :label="t('webui.settings.media.show_camera_posts')"
+              :hint="t('webui.settings.media.show_camera_posts_hint')"
               @update:model-value="(value) => media.save({ camera_details: value })"
             />
             <SwitchRow
               :model-value="settings.camera_date"
               :disabled="!settings.camera_details"
-              label="Include date taken"
-              hint="Show when each photo was taken."
+              :label="t('webui.settings.media.include_date')"
+              :hint="t('webui.settings.media.include_date_hint')"
               @update:model-value="(value) => media.save({ camera_date: value })"
             />
           </SettingsSection>
@@ -205,18 +231,20 @@ function openSync() {
         </div>
 
         <section data-camera-viewing aria-labelledby="camera-viewing" class="flex flex-col gap-1.5">
-          <h3 id="camera-viewing" class="text-small font-semibold text-mute">Viewing camera details</h3>
+          <h3 id="camera-viewing" class="text-small font-semibold text-mute">
+            {{ t('webui.settings.media.viewing_camera') }}
+          </h3>
           <div class="border-y border-line">
             <SwitchRow
               :model-value="settings.camera_view"
-              label="Show camera details"
-              hint="On posts you browse. The info button in the photo viewer always has the full details."
+              :label="t('webui.settings.media.show_camera')"
+              :hint="t('webui.settings.media.show_camera_hint')"
               @update:model-value="(value) => media.save({ camera_view: value })"
             />
           </div>
           <div
             role="radiogroup"
-            aria-label="Camera details style"
+            :aria-label="t('webui.settings.media.camera_style_label')"
             class="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4"
             :class="settings.camera_view ? '' : 'opacity-50'"
           >
@@ -280,10 +308,14 @@ function openSync() {
 
   <ConfirmModal
     v-if="syncOpen"
-    title="Apply license to existing posts"
-    :body="`Every post you've shared will use ${currentLicense?.title ?? 'your default license'}. It can take a few minutes. You can do this twice a day.`"
-    confirm-label="Apply"
-    pending-label="Applying"
+    :title="t('webui.settings.media.apply_title')"
+    :body="
+      t('webui.settings.media.apply_body', {
+        license: currentLicense?.title ?? t('webui.settings.media.your_default_license'),
+      })
+    "
+    :confirm-label="t('webui.settings.media.apply')"
+    :pending-label="t('webui.settings.media.applying_pending')"
     :pending="sync.isPending.value"
     :error="sync.isError.value ? getErrorMessage(sync.error.value) : ''"
     @confirm="sync.mutate()"

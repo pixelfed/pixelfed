@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -27,7 +28,7 @@ import { useTranslatable } from '@/composables/useTranslation'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupComment } from '@/types/groups'
 import { commentPhotoWidth } from '@/utils/commentPhoto'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { groupPostUrl, groupTopicRoute, roleLabel } from '@/utils/groups'
 
 const props = withDefaults(
@@ -56,6 +57,7 @@ const emit = defineEmits<{
   clearReply: []
 }>()
 
+const { t } = useI18n()
 const { user } = useSession()
 const toast = useToast()
 const like = useGroupCommentLike(() => props.groupId)
@@ -91,8 +93,16 @@ const freshReplies = computed(() => {
 const hiddenReplies = computed(() => Math.max(0, props.comment.reply_count - freshReplies.value.length))
 const toggleLabel = computed(() =>
   freshReplies.value.length
-    ? `View ${pluralize(hiddenReplies.value, 'more reply', 'more replies')}`
-    : `View ${pluralize(hiddenReplies.value, 'reply', 'replies')}`,
+    ? t(
+        'webui.groups.group_comment_item.view_more_replies',
+        { count: formatCount(hiddenReplies.value) },
+        hiddenReplies.value,
+      )
+    : t(
+        'webui.groups.group_comment_item.view_replies',
+        { count: formatCount(hiddenReplies.value) },
+        hiddenReplies.value,
+      ),
 )
 const earlier = computed(() => foldedBefore(replyList.value))
 const profileRoute = computed(() => ({ name: 'profile', params: { username: props.comment.account.acct } }))
@@ -104,7 +114,7 @@ const warning = computed(() => {
   if (text) {
     return text
   }
-  return props.comment.sensitive ? 'Sensitive content' : null
+  return props.comment.sensitive ? t('webui.common.sensitive_content') : null
 })
 const hidden = computed(() => !!warning.value && !revealed.value)
 const media = computed(() => props.comment.media_attachments ?? [])
@@ -112,12 +122,12 @@ const stripPost = computed(() => ({ ...props.comment, media_attachments: media.v
 const photo = computed(() => (!hidden.value ? (media.value[0] ?? null) : null))
 const photoWidth = computed(() => (photo.value ? commentPhotoWidth(photo.value) : null))
 const badges = computed(() => {
-  const out: string[] = []
+  const out: { kind: 'author' | 'role'; label: string }[] = []
   if (props.postAuthorId && props.comment.account.id === props.postAuthorId) {
-    out.push('Author')
+    out.push({ kind: 'author', label: t('webui.groups.group_comment_item.author') })
   }
   if (props.comment.role && props.comment.role !== 'member') {
-    out.push(roleLabel(props.comment.role))
+    out.push({ kind: 'role', label: roleLabel(props.comment.role) })
   }
   return out
 })
@@ -188,9 +198,9 @@ async function copyLink() {
     await navigator.clipboard.writeText(
       `${groupPostUrl(props.groupId, props.comment.post_id)}?thread=${props.comment.in_reply_to_id ?? props.comment.id}&comment=${props.comment.id}`,
     )
-    toast.show({ message: 'Link copied', icon: 'link-outline' })
+    toast.show({ message: t('webui.common.link_copied'), icon: 'link-outline' })
   } catch {
-    toast.show({ message: 'Link not copied. Try again.' })
+    toast.show({ message: t('webui.groups.group_comment_item.link_copy_failed') })
   }
 }
 
@@ -230,9 +240,12 @@ const metaButton = 'min-h-7 font-bold hover:underline'
             <div class="overflow-hidden rounded-[18px] bg-tile">
               <div class="px-3 py-2">
                 <span v-if="badges.length" class="flex items-center gap-1.5 text-[11px] font-semibold text-mute">
-                  <span v-for="badge in badges" :key="badge" class="inline-flex items-center gap-0.5">
-                    <AppIcon :name="badge === 'Author' ? 'person-outline' : 'shield-checkmark-outline'" :size="12" />
-                    {{ badge }}
+                  <span v-for="badge in badges" :key="badge.kind" class="inline-flex items-center gap-0.5">
+                    <AppIcon
+                      :name="badge.kind === 'author' ? 'person-outline' : 'shield-checkmark-outline'"
+                      :size="12"
+                    />
+                    {{ badge.label }}
                   </span>
                 </span>
                 <RouterLink :to="profileRoute" class="block text-[13px] font-bold hover:underline">
@@ -247,7 +260,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
                     :aria-expanded="false"
                     @click="revealed = true"
                   >
-                    Show
+                    {{ t('webui.common.show') }}
                   </button>
                 </p>
                 <template v-else>
@@ -255,7 +268,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
                     <AppIcon name="warning-outline" :size="12" />
                     <EmojiText :text="warning" :emojis="comment.emojis" />
                     <button type="button" class="font-semibold" :aria-expanded="true" @click="revealed = false">
-                      Hide
+                      {{ t('webui.common.hide') }}
                     </button>
                   </p>
                   <RichText
@@ -267,7 +280,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
                     blocks
                     :tag-route="tagRoute"
                     :max-lines="5"
-                    more-label="See more"
+                    :more-label="t('webui.groups.group_comment_item.see_more')"
                     class="text-[15px] leading-[1.4] wrap-anywhere"
                   />
                   <TranslateLine v-if="comment.content_text || comment.content_html" :t="tr" size="sm" class="mt-0.5" />
@@ -282,7 +295,13 @@ const metaButton = 'min-h-7 font-bold hover:underline'
               class="absolute -right-3 -bottom-2.5 flex h-[22px] items-center gap-1 rounded-full bg-surface pr-1.5 pl-[3px] text-caption text-mute shadow-[0_1px_3px_rgb(0_0_0/0.18)] before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-['']"
               :class="user ? 'hover:text-ink' : ''"
               :aria-label="
-                user ? `See who liked this, ${pluralize(comment.favourites_count, 'like', 'likes')}` : undefined
+                user
+                  ? t(
+                      'webui.groups.group_comment_item.likes_label',
+                      { count: formatCount(comment.favourites_count) },
+                      comment.favourites_count,
+                    )
+                  : undefined
               "
               data-comment-likes
               @click="user ? (showLikes = true) : undefined"
@@ -290,21 +309,29 @@ const metaButton = 'min-h-7 font-bold hover:underline'
               <span aria-hidden="true" class="flex size-4 items-center justify-center rounded-full bg-like text-white">
                 <AppIcon name="heart" :size="10" />
               </span>
-              <span v-if="!user" class="sr-only">{{ pluralize(comment.favourites_count, 'like', 'likes') }}</span>
+              <span v-if="!user" class="sr-only">
+                {{
+                  t(
+                    'webui.groups.group_comment_item.like_count',
+                    { count: formatCount(comment.favourites_count) },
+                    comment.favourites_count,
+                  )
+                }}
+              </span>
               <span aria-hidden="true">{{ formatCount(comment.favourites_count) }}</span>
             </component>
           </div>
 
           <DropdownMenu
             v-if="canReport || canDelete || isOwn"
-            label="Comment options"
+            :label="t('webui.groups.group_comment_item.options')"
             align="start"
-            :title="`Comment by ${comment.account.acct}`"
+            :title="t('webui.groups.group_comment_item.menu_title', { name: comment.account.acct })"
           >
             <template #trigger="{ toggle, expanded: open }">
               <button
                 type="button"
-                aria-label="Comment options"
+                :aria-label="t('webui.groups.group_comment_item.options')"
                 aria-haspopup="menu"
                 :aria-expanded="open"
                 class="flex size-8 shrink-0 items-center justify-center rounded-full text-mute opacity-0 group-hover/bubble:opacity-100 hover:bg-tile focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
@@ -314,13 +341,15 @@ const metaButton = 'min-h-7 font-bold hover:underline'
                 <AppIcon name="ellipsis-horizontal" :size="16" />
               </button>
             </template>
-            <DropdownItem icon="link-outline" @select="copyLink">Copy link</DropdownItem>
-            <DropdownItem v-if="isOwn" icon="create-outline" @select="editing = true">Edit comment</DropdownItem>
+            <DropdownItem icon="link-outline" @select="copyLink">{{ t('webui.common.copy_link') }}</DropdownItem>
+            <DropdownItem v-if="isOwn" icon="create-outline" @select="editing = true">
+              {{ t('webui.groups.group_comment_item.edit_comment') }}
+            </DropdownItem>
             <DropdownItem v-if="canReport" icon="flag-outline" tone="danger" @select="reporting = true">
-              Report comment
+              {{ t('webui.groups.group_comment_item.report_comment') }}
             </DropdownItem>
             <DropdownItem v-if="canDelete" icon="trash-outline" tone="danger" @select="confirming = true">
-              Delete comment
+              {{ t('webui.groups.group_comment_item.delete_comment') }}
             </DropdownItem>
           </DropdownMenu>
         </div>
@@ -332,7 +361,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
             target="_blank"
             rel="noopener noreferrer nofollow"
             class="hover:underline"
-            :title="`View on ${comment.origin.domain}`"
+            :title="t('webui.groups.group_comment_item.view_on', { domain: comment.origin.domain })"
             data-group-comment-origin
           >
             <time :datetime="comment.created_at">{{ timeAgo(comment.created_at, 'short') }}</time>
@@ -352,9 +381,11 @@ const metaButton = 'min-h-7 font-bold hover:underline'
             :aria-pressed="comment.favourited"
             @click="like.mutate(comment)"
           >
-            Like
+            {{ t('webui.common.like') }}
           </button>
-          <button v-if="canInteract" type="button" :class="metaButton" @click="reply">Reply</button>
+          <button v-if="canInteract" type="button" :class="metaButton" @click="reply">
+            {{ t('webui.groups.group_comment_item.reply') }}
+          </button>
         </div>
       </div>
     </div>
@@ -399,7 +430,7 @@ const metaButton = 'min-h-7 font-bold hover:underline'
         @click="showEarlier"
       >
         <AppIcon name="return-down-forward-outline" :size="16" />
-        Show {{ pluralize(earlier, 'earlier reply', 'earlier replies') }}
+        {{ t('webui.groups.group_comment_item.show_earlier', { count: formatCount(earlier) }, earlier) }}
       </button>
       <button
         v-else-if="row.kind === 'more'"
@@ -409,7 +440,9 @@ const metaButton = 'min-h-7 font-bold hover:underline'
         @click="replies.fetchNextPage()"
       >
         <AppIcon name="return-down-forward-outline" :size="16" />
-        {{ replies.isFetchingNextPage.value ? 'Loading' : 'View more replies' }}
+        {{
+          replies.isFetchingNextPage.value ? t('webui.common.loading') : t('webui.groups.group_comment_item.view_more')
+        }}
       </button>
       <GroupCommentComposer
         v-else-if="row.kind === 'composer' && replyTarget"
@@ -436,12 +469,14 @@ const metaButton = 'min-h-7 font-bold hover:underline'
 
   <ConfirmModal
     v-if="confirming"
-    title="Delete comment"
+    :title="t('webui.groups.group_comment_item.delete_comment')"
     :body="
-      isRoot && comment.reply_count ? 'This comment and its replies will be removed.' : 'This comment will be removed.'
+      isRoot && comment.reply_count
+        ? t('webui.groups.group_comment_item.delete_body_replies')
+        : t('webui.groups.group_comment_item.delete_body')
     "
-    confirm-label="Delete"
-    pending-label="Deleting"
+    :confirm-label="t('webui.common.delete')"
+    :pending-label="t('webui.common.deleting')"
     tone="danger"
     :pending="remove.isPending.value"
     :error="remove.isError.value ? getErrorMessage(remove.error.value) : ''"

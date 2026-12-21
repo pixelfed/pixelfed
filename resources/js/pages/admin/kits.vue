@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -17,16 +18,17 @@ import { getErrorMessage } from '@/lib/http'
 import type { AdminStarterKit, StarterKitAction, StarterKitFilter } from '@/types/admin'
 import { compactNumber } from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
+const { t } = useI18n()
 
-const FILTERS: { key: StarterKitFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'remote', label: 'From other servers' },
-  { key: 'picked', label: 'Shown to new people' },
-  { key: 'sensitive', label: 'Sensitive' },
-  { key: 'hidden', label: 'Hidden' },
-  { key: 'reported', label: 'Reported' },
-]
+const FILTERS = computed<{ key: StarterKitFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'remote', label: t('webui.admin.kits.filter_remote') },
+  { key: 'picked', label: t('webui.admin.kits.shown_to_new') },
+  { key: 'sensitive', label: t('webui.common.sensitive') },
+  { key: 'hidden', label: t('webui.admin.kits.status_hidden') },
+  { key: 'reported', label: t('webui.admin.kits.filter_reported') },
+])
 
 const TONES = [
   'bg-[#e8c9a0]',
@@ -44,7 +46,7 @@ const { can } = useAdminSession()
 
 const filter = computed<StarterKitFilter>(() => {
   const value = route.query.filter
-  return typeof value === 'string' && FILTERS.some((f) => f.key === value) ? (value as StarterKitFilter) : 'all'
+  return typeof value === 'string' && FILTERS.value.some((f) => f.key === value) ? (value as StarterKitFilter) : 'all'
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
@@ -84,16 +86,23 @@ const tiles = computed(() => {
     return []
   }
   return [
-    { label: 'Starter kits', value: compactNumber(s.total), hint: `+${formatCount(s.week)} this week`, dark: true },
     {
-      label: 'People in kits',
-      value: compactNumber(s.people),
-      hint: s.declined ? `${formatCount(s.declined)} said no to being added` : 'Nobody has said no yet',
+      label: t('webui.admin.kits.title'),
+      value: compactNumber(s.total),
+      hint: t('webui.admin.kits.tile_week', { count: formatCount(s.week) }),
+      dark: true,
     },
     {
-      label: 'Follows from kits',
+      label: t('webui.admin.kits.tile_people'),
+      value: compactNumber(s.people),
+      hint: s.declined
+        ? t('webui.admin.kits.tile_declined', { count: formatCount(s.declined) })
+        : t('webui.admin.kits.tile_declined_none'),
+    },
+    {
+      label: t('webui.admin.kits.tile_follows'),
       value: compactNumber(s.follows),
-      hint: `${formatCount(s.follows_week)} this week`,
+      hint: t('webui.admin.kits.tile_follows_week', { count: formatCount(s.follows_week) }),
     },
   ]
 })
@@ -137,36 +146,39 @@ function details(kit: AdminStarterKit): string[] {
   return [
     language(kit.language),
     kit.topic ? `#${kit.topic}` : null,
-    kit.declined ? `${formatCount(kit.declined)} said no` : null,
+    kit.declined ? t('webui.admin.kits.said_no', { count: formatCount(kit.declined) }) : null,
   ].filter((part): part is string => !!part)
 }
 
 function status(kit: AdminStarterKit): { label: string; dot: string } {
   if (kit.remote) {
     if (kit.server_blocked) {
-      return { label: 'Server blocked', dot: 'bg-like' }
+      return { label: t('webui.admin.kits.status_blocked'), dot: 'bg-like' }
     }
     if (kit.hidden) {
-      return { label: 'Hidden here', dot: 'bg-ink' }
+      return { label: t('webui.admin.kits.status_hidden_here'), dot: 'bg-ink' }
     }
     if (kit.sensitive_by_staff) {
-      return { label: 'Marked sensitive', dot: 'bg-mute' }
+      return { label: t('webui.admin.kits.status_marked_sensitive'), dot: 'bg-mute' }
     }
-    return { label: `From ${kit.domain}`, dot: 'bg-faint' }
+    return { label: t('webui.admin.kits.status_from', { domain: kit.domain }), dot: 'bg-faint' }
   }
   if (kit.hidden) {
-    return { label: 'Hidden', dot: 'bg-ink' }
+    return { label: t('webui.admin.kits.status_hidden'), dot: 'bg-ink' }
   }
   if (kit.picked) {
-    return { label: 'Shown to new people', dot: 'bg-accent' }
+    return { label: t('webui.admin.kits.shown_to_new'), dot: 'bg-accent' }
   }
   if (kit.sensitive) {
-    return { label: kit.sensitive_by_staff ? 'Marked sensitive' : 'Sensitive', dot: 'bg-mute' }
+    return {
+      label: kit.sensitive_by_staff ? t('webui.admin.kits.status_marked_sensitive') : t('webui.common.sensitive'),
+      dot: 'bg-mute',
+    }
   }
   if (!kit.discoverable) {
-    return { label: 'Off their profile', dot: 'bg-faint' }
+    return { label: t('webui.admin.kits.status_off_profile'), dot: 'bg-faint' }
   }
-  return { label: 'Active', dot: 'bg-faint' }
+  return { label: t('webui.common.active'), dot: 'bg-faint' }
 }
 
 function run(kit: AdminStarterKit, action: StarterKitAction) {
@@ -177,23 +189,23 @@ function run(kit: AdminStarterKit, action: StarterKitAction) {
   blockError.value = ''
   const copy = kit.remote
     ? {
-        hide: `${kit.name} is hidden here.`,
-        show: `${kit.name} can be seen here again.`,
-        sensitive: `${kit.name} is marked sensitive here.`,
-        unsensitive: `${kit.name} is no longer marked sensitive here.`,
+        hide: t('webui.admin.kits.notice_remote_hide', { name: kit.name }),
+        show: t('webui.admin.kits.notice_remote_show', { name: kit.name }),
+        sensitive: t('webui.admin.kits.notice_remote_sensitive', { name: kit.name }),
+        unsensitive: t('webui.admin.kits.notice_remote_unsensitive', { name: kit.name }),
         remove: '',
         pick: '',
         unpick: '',
-        block_server: `Kits from ${kit.domain} can't be opened here now.`,
+        block_server: t('webui.admin.kits.notice_block_server', { domain: kit.domain }),
       }[action]
     : {
-        hide: `${kit.name} is hidden. Only its owner can see it now, and they were told.`,
-        show: `${kit.name} can be seen again.`,
-        sensitive: `${kit.name} is marked sensitive, and its owner was told.`,
-        unsensitive: `${kit.name} is no longer marked sensitive.`,
-        remove: `${kit.name} was removed, and its owner was told.`,
-        pick: `${kit.name} is shown to new people now, and its owner was told.`,
-        unpick: `${kit.name} is no longer shown to new people.`,
+        hide: t('webui.admin.kits.notice_hide', { name: kit.name }),
+        show: t('webui.admin.kits.notice_show', { name: kit.name }),
+        sensitive: t('webui.admin.kits.notice_sensitive', { name: kit.name }),
+        unsensitive: t('webui.admin.kits.notice_unsensitive', { name: kit.name }),
+        remove: t('webui.admin.kits.notice_remove', { name: kit.name }),
+        pick: t('webui.admin.kits.notice_pick', { name: kit.name }),
+        unpick: t('webui.admin.kits.notice_unpick', { name: kit.name }),
         block_server: '',
       }[action]
   act.mutate(
@@ -206,7 +218,7 @@ function run(kit: AdminStarterKit, action: StarterKitAction) {
         showNotice(copy)
       },
       onError: (error) => {
-        const message = getErrorMessage(error, 'That change could not be saved.')
+        const message = getErrorMessage(error, t('webui.admin.kits.action_failed'))
         if (action === 'remove') {
           removeError.value = message
         } else if (action === 'block_server') {
@@ -240,17 +252,17 @@ onBeforeUnmount(() => {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6" data-admin-kits>
     <div class="flex flex-col gap-2">
       <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
-        Starter kits
+        {{ t('webui.admin.kits.title') }}
       </h1>
       <p class="text-body-lg text-ink-soft">
-        Lists of people to follow that people on {{ appConfig.domain }} put together
+        {{ t('webui.admin.kits.subtitle', { domain: appConfig.domain }) }}
       </p>
     </div>
 
     <p v-if="settings && !settings.enabled" class="rounded-[28px] bg-tile px-[22px] py-5" role="status">
-      <span class="block font-semibold">Starter kits are turned off</span>
+      <span class="block font-semibold">{{ t('webui.admin.kits.off_title') }}</span>
       <span class="text-body text-ink-soft">
-        Nobody can see, follow or make kits. Kits people made are kept for when they are on again.
+        {{ t('webui.admin.kits.off_body') }}
       </span>
     </p>
 
@@ -271,8 +283,11 @@ onBeforeUnmount(() => {
           </span>
           <span class="text-small" :class="tile.dark ? 'opacity-75' : 'text-ink-soft'">{{ tile.hint }}</span>
         </section>
-        <section aria-label="Reported kits" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Reported kits</span>
+        <section
+          :aria-label="t('webui.admin.kits.reported_title')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.kits.reported_title') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
@@ -285,10 +300,14 @@ onBeforeUnmount(() => {
             class="mt-auto self-start"
             @click="setQuery({ filter: 'reported', q: null, page: null })"
           >
-            {{ pluralize(stats.open_reports, 'open report', 'open reports') }}
+            {{ t('webui.admin.kits.open_reports', { count: formatCount(stats.open_reports) }, stats.open_reports) }}
           </button>
           <span v-else class="text-small text-ink-soft">
-            {{ stats.reported ? pluralize(stats.open_reports, 'open report', 'open reports') : 'No open reports' }}
+            {{
+              stats.reported
+                ? t('webui.admin.kits.open_reports', { count: formatCount(stats.open_reports) }, stats.open_reports)
+                : t('webui.admin.kits.no_reports')
+            }}
           </span>
         </section>
       </template>
@@ -312,17 +331,17 @@ onBeforeUnmount(() => {
             class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[260px]"
           >
             <AppIcon name="search-outline" :size="18" />
-            <span class="sr-only">Search kits or people</span>
+            <span class="sr-only">{{ t('webui.admin.kits.search_label') }}</span>
             <input
               v-model="search"
               type="text"
               autocomplete="off"
               spellcheck="false"
-              placeholder="Find a kit or person"
+              :placeholder="t('webui.admin.kits.search_placeholder')"
               class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
             />
           </label>
-          <div role="group" aria-label="Filter kits" class="flex flex-1 flex-wrap gap-1.5">
+          <div role="group" :aria-label="t('webui.admin.kits.filter_label')" class="flex flex-1 flex-wrap gap-1.5">
             <button
               v-for="f in FILTERS"
               :key="f.key"
@@ -338,22 +357,24 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-          <p class="text-body-lg font-semibold">Starter kits could not be loaded.</p>
+          <p class="text-body-lg font-semibold">{{ t('webui.admin.kits.load_failed') }}</p>
           <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-          <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+          <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
         </div>
 
         <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
           <table class="w-full min-w-[640px] border-collapse text-[14px]" data-admin-kits-table>
             <thead>
               <tr class="text-left text-caption font-semibold text-mute">
-                <th class="border-b border-line px-2 py-3">Kit</th>
-                <th class="border-b border-line px-2 py-3 text-right">People</th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.kits.column_kit') }}</th>
+                <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.admin.kits.column_people') }}</th>
                 <th class="border-b border-line px-2 py-3 text-right">
-                  {{ filter === 'remote' ? 'Opened' : 'Follows' }}
+                  {{ filter === 'remote' ? t('webui.admin.kits.column_opened') : t('webui.admin.kits.column_follows') }}
                 </th>
-                <th class="border-b border-line px-2 py-3">Status</th>
-                <th class="w-10 border-b border-line px-1 py-3"><span class="sr-only">Actions</span></th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.kits.column_status') }}</th>
+                <th class="w-10 border-b border-line px-1 py-3">
+                  <span class="sr-only">{{ t('webui.admin.kits.column_actions') }}</span>
+                </th>
               </tr>
             </thead>
             <tbody v-if="!list.isPending.value">
@@ -375,15 +396,18 @@ onBeforeUnmount(() => {
                         {{ kit.name }}
                       </RouterLink>
                       <span class="truncate text-caption text-mute">
-                        by
-                        <RouterLink
-                          v-if="kit.owner?.user_id && can('users.view')"
-                          :to="{ name: 'adminUser', params: { id: kit.owner.user_id } }"
-                          class="font-semibold text-ink-soft"
-                        >
-                          @{{ kit.owner.acct }}
-                        </RouterLink>
-                        <span v-else>@{{ kit.owner?.acct ?? 'unknown' }}</span>
+                        <I18nT keypath="webui.admin.kits.by_owner" tag="span" scope="global">
+                          <template #owner>
+                            <RouterLink
+                              v-if="kit.owner?.user_id && can('users.view')"
+                              :to="{ name: 'adminUser', params: { id: kit.owner.user_id } }"
+                              class="font-semibold text-ink-soft"
+                            >
+                              @{{ kit.owner.acct }}
+                            </RouterLink>
+                            <span v-else>@{{ kit.owner?.acct ?? t('webui.admin.kits.owner_unknown') }}</span>
+                          </template>
+                        </I18nT>
                         <template v-for="part in details(kit)" :key="part">· {{ part }}</template>
                         <template v-if="kit.reports">
                           ·
@@ -393,7 +417,7 @@ onBeforeUnmount(() => {
                             data-admin-kit-reports
                             @click="reportsFor = kit"
                           >
-                            {{ pluralize(kit.reports, 'report', 'reports') }}
+                            {{ t('webui.admin.kits.report_count', { count: formatCount(kit.reports) }, kit.reports) }}
                           </button>
                         </template>
                       </span>
@@ -411,60 +435,72 @@ onBeforeUnmount(() => {
                   </span>
                 </td>
                 <td class="border-b border-line px-1 py-1 text-right">
-                  <DropdownMenu label="Kit actions" :width="250" :title="kit.name">
+                  <DropdownMenu :label="t('webui.admin.kits.kit_actions')" :width="250" :title="kit.name">
                     <template #trigger="{ toggle, expanded }">
                       <IconButton
                         icon="ellipsis-horizontal"
-                        :label="`Manage ${kit.name}`"
+                        :label="t('webui.admin.kits.manage', { name: kit.name })"
                         :size="20"
                         aria-haspopup="menu"
                         :aria-expanded="expanded"
                         @click="toggle"
                       />
                     </template>
-                    <DropdownItem :to="{ name: 'starterKit', params: { id: kit.id } }">Open kit</DropdownItem>
+                    <DropdownItem :to="{ name: 'starterKit', params: { id: kit.id } }">
+                      {{ t('webui.admin.kits.open_kit') }}
+                    </DropdownItem>
                     <DropdownItem v-if="kit.remote && kit.remote_url" :href="kit.remote_url" external>
-                      Open on {{ kit.domain }}
+                      {{ t('webui.admin.kits.open_on', { domain: kit.domain }) }}
                     </DropdownItem>
                     <DropdownItem v-if="kit.reports" @select="reportsFor = kit">
-                      See {{ pluralize(kit.reports, 'report', 'reports') }}
+                      {{ t('webui.admin.kits.see_reports', { count: formatCount(kit.reports) }, kit.reports) }}
                     </DropdownItem>
                     <template v-if="kit.remote">
-                      <DropdownItem v-if="kit.hidden" @select="run(kit, 'show')">Show it here again</DropdownItem>
-                      <DropdownItem v-else @select="run(kit, 'hide')">Hide it here</DropdownItem>
-                      <DropdownItem v-if="kit.sensitive_by_staff" @select="run(kit, 'unsensitive')">
-                        Remove sensitive mark
+                      <DropdownItem v-if="kit.hidden" @select="run(kit, 'show')">
+                        {{ t('webui.admin.kits.show_here') }}
                       </DropdownItem>
-                      <DropdownItem v-else @select="run(kit, 'sensitive')">Mark sensitive here</DropdownItem>
+                      <DropdownItem v-else @select="run(kit, 'hide')">
+                        {{ t('webui.admin.kits.hide_here') }}
+                      </DropdownItem>
+                      <DropdownItem v-if="kit.sensitive_by_staff" @select="run(kit, 'unsensitive')">
+                        {{ t('webui.admin.kits.unmark_sensitive') }}
+                      </DropdownItem>
+                      <DropdownItem v-else @select="run(kit, 'sensitive')">
+                        {{ t('webui.admin.kits.mark_sensitive_here') }}
+                      </DropdownItem>
                       <DropdownItem
                         v-if="!kit.server_blocked"
                         tone="danger"
                         divided
                         @select="((blockError = ''), (blocking = kit))"
                       >
-                        Block kits from {{ kit.domain }}
+                        {{ t('webui.admin.kits.block_title', { domain: kit.domain }) }}
                       </DropdownItem>
                     </template>
                     <template v-else>
                       <DropdownItem v-if="kit.picked" @select="run(kit, 'unpick')">
-                        Stop showing to new people
+                        {{ t('webui.admin.kits.unpick') }}
                       </DropdownItem>
                       <DropdownItem
                         v-else-if="pickable(kit)"
                         :disabled="picks.length >= 5"
-                        :sub="picks.length >= 5 ? 'Up to 5 kits. Remove one first.' : undefined"
+                        :sub="picks.length >= 5 ? t('webui.admin.kits.pick_limit') : undefined"
                         @select="run(kit, 'pick')"
                       >
-                        Show to new people
+                        {{ t('webui.admin.kits.pick') }}
                       </DropdownItem>
-                      <DropdownItem v-if="kit.hidden" @select="run(kit, 'show')">Show it again</DropdownItem>
-                      <DropdownItem v-else @select="run(kit, 'hide')">Hide it</DropdownItem>
+                      <DropdownItem v-if="kit.hidden" @select="run(kit, 'show')">
+                        {{ t('webui.admin.kits.show_again') }}
+                      </DropdownItem>
+                      <DropdownItem v-else @select="run(kit, 'hide')">{{ t('webui.admin.kits.hide_it') }}</DropdownItem>
                       <DropdownItem v-if="kit.sensitive_by_staff" @select="run(kit, 'unsensitive')">
-                        Remove sensitive mark
+                        {{ t('webui.admin.kits.unmark_sensitive') }}
                       </DropdownItem>
-                      <DropdownItem v-else @select="run(kit, 'sensitive')">Mark sensitive</DropdownItem>
+                      <DropdownItem v-else @select="run(kit, 'sensitive')">
+                        {{ t('webui.admin.kits.mark_sensitive') }}
+                      </DropdownItem>
                       <DropdownItem tone="danger" divided @select="((removeError = ''), (removing = kit))">
-                        Remove kit
+                        {{ t('webui.admin.kits.remove_kit') }}
                       </DropdownItem>
                     </template>
                   </DropdownMenu>
@@ -476,22 +512,22 @@ onBeforeUnmount(() => {
             <div v-for="n in 6" :key="n" class="h-[60px] rounded-[16px] bg-tile" />
           </div>
           <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-            <span class="font-display text-title">No starter kits</span>
+            <span class="font-display text-title">{{ t('webui.admin.kits.empty_title') }}</span>
             <span class="text-body text-mute">
-              {{ q || filter !== 'all' ? 'Nothing matches this search or filter.' : 'Kits people make show up here.' }}
+              {{ q || filter !== 'all' ? t('webui.admin.kits.empty_filtered') : t('webui.admin.kits.empty_body') }}
             </span>
           </div>
         </div>
 
         <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-          <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+          <span class="flex-1 text-small text-mute">{{ t('webui.admin.kits.page', { page: formatCount(page) }) }}</span>
           <button
             type="button"
             :class="secondaryButton"
             :disabled="page <= 1"
             @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
           >
-            Previous
+            {{ t('webui.common.previous') }}
           </button>
           <button
             type="button"
@@ -499,7 +535,7 @@ onBeforeUnmount(() => {
             :disabled="!meta?.has_more"
             @click="setQuery({ page: String(page + 1) })"
           >
-            Next
+            {{ t('webui.common.next') }}
           </button>
         </div>
       </div>
@@ -523,10 +559,10 @@ onBeforeUnmount(() => {
 
     <ConfirmModal
       v-if="blocking"
-      :title="`Block kits from ${blocking.domain}`"
-      :body="`People here can't open kits from ${blocking.domain} anymore, and the ones already opened stop showing. You can undo this in Starter kit settings.`"
-      confirm-label="Block"
-      pending-label="Blocking"
+      :title="t('webui.admin.kits.block_title', { domain: blocking.domain })"
+      :body="t('webui.admin.kits.block_body', { domain: blocking.domain })"
+      :confirm-label="t('webui.common.block')"
+      :pending-label="t('webui.common.blocking')"
       tone="danger"
       :pending="act.isPending.value"
       :error="blockError"
@@ -536,10 +572,10 @@ onBeforeUnmount(() => {
 
     <ConfirmModal
       v-if="removing"
-      :title="`Remove ${removing.name}`"
-      :body="`The kit is deleted for everyone, including other servers that have it. Its owner is told, and the ${pluralize(removing.people, 'person', 'people')} in it stay where they are.`"
-      confirm-label="Remove"
-      pending-label="Removing"
+      :title="t('webui.admin.kits.remove_title', { name: removing.name })"
+      :body="t('webui.admin.kits.remove_body', { count: formatCount(removing.people) }, removing.people)"
+      :confirm-label="t('webui.common.remove')"
+      :pending-label="t('webui.common.removing')"
       tone="danger"
       :pending="act.isPending.value"
       :error="removeError"

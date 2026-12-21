@@ -1,4 +1,6 @@
 import type { RouteLocationRaw } from 'vue-router'
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import type {
   GroupNotification,
   GroupNotificationKind,
@@ -15,23 +17,45 @@ import {
   notificationRoute,
   notificationText,
   REPORT_REASONS,
+  slotMark,
 } from '@/utils/groups'
 import type { IconName } from '@/utils/ionicons'
 
-export const NOTIFY_LEVELS: { key: Exclude<GroupNotifyLevel, 'custom'>; label: string; hint: string }[] = [
-  { key: 'everything', label: 'Every post', hint: 'New posts too, plus everything below' },
-  { key: 'default', label: 'Default', hint: 'Follows your settings for all groups' },
-  { key: 'replies', label: 'Replies and mentions', hint: 'Only when someone talks to you' },
-  { key: 'off', label: 'Off', hint: 'Nothing from this group' },
+const PREFIX = 'webui.groups.group_notifications.'
+
+const LEVEL_KEYS: Record<Exclude<GroupNotifyLevel, 'custom'>, { label: string; hint: string }> = {
+  everything: { label: `${PREFIX}level_everything`, hint: `${PREFIX}level_everything_hint` },
+  default: { label: `${PREFIX}level_default`, hint: `${PREFIX}level_default_hint` },
+  replies: { label: `${PREFIX}replies_and_mentions`, hint: `${PREFIX}level_replies_hint` },
+  off: { label: 'webui.common.off', hint: `${PREFIX}level_off_hint` },
+}
+
+const LEVEL_ORDER: Exclude<GroupNotifyLevel, 'custom'>[] = ['everything', 'default', 'replies', 'off']
+
+export function notifyLevels(
+  t: Translate = i18n.global.t,
+): { key: Exclude<GroupNotifyLevel, 'custom'>; label: string; hint: string }[] {
+  return LEVEL_ORDER.map((key) => ({ key, label: t(LEVEL_KEYS[key].label), hint: t(LEVEL_KEYS[key].hint) }))
+}
+
+const KIND_DEFS: {
+  key: GroupNotificationKind | null
+  label: string
+  short: string
+  icon: IconName
+}[] = [
+  { key: null, label: `${PREFIX}everything`, short: `${PREFIX}everything`, icon: 'layers-outline' },
+  { key: 'replies', label: `${PREFIX}replies_and_mentions`, short: `${PREFIX}replies`, icon: 'chatbubbles-outline' },
+  { key: 'likes', label: 'webui.common.likes', short: 'webui.common.likes', icon: 'heart-outline' },
+  { key: 'busy', label: `${PREFIX}busy_posts`, short: `${PREFIX}busy`, icon: 'flame-outline' },
+  { key: 'requests', label: `${PREFIX}requests_and_reports`, short: `${PREFIX}requests`, icon: 'person-add-outline' },
 ]
 
-export const NOTIFY_KINDS: { key: GroupNotificationKind | null; label: string; short: string; icon: IconName }[] = [
-  { key: null, label: 'Everything', short: 'Everything', icon: 'layers-outline' },
-  { key: 'replies', label: 'Replies and mentions', short: 'Replies', icon: 'chatbubbles-outline' },
-  { key: 'likes', label: 'Likes', short: 'Likes', icon: 'heart-outline' },
-  { key: 'busy', label: 'Busy posts', short: 'Busy', icon: 'flame-outline' },
-  { key: 'requests', label: 'Requests and reports', short: 'Requests', icon: 'person-add-outline' },
-]
+export function notifyKinds(
+  t: Translate = i18n.global.t,
+): { key: GroupNotificationKind | null; label: string; short: string; icon: IconName }[] {
+  return KIND_DEFS.map((item) => ({ ...item, label: t(item.label), short: t(item.short) }))
+}
 
 export const NOTIFY_TYPES: { key: GroupNotifyType; label: string; hint: string }[] = [
   { key: 'likes', label: 'Likes on your posts', hint: 'Bundled into one row per post' },
@@ -59,29 +83,43 @@ export const NOTIFY_SECTIONS: { title: string; keys: GroupNotifyType[]; staff?: 
   { title: 'Running a group', keys: ['requests', 'reports', 'milestones'], staff: true },
 ]
 
-export const NOTIFY_GROUP_TYPES: { key: GroupNotifyGroupType; label: string; hint: string }[] = [
-  { key: 'likes', label: 'Likes', hint: 'On your posts and comments' },
-  { key: 'comments', label: 'Comments', hint: 'On your posts' },
-  { key: 'replies', label: 'Replies', hint: 'To your comments' },
-  { key: 'mentions', label: 'Mentions', hint: 'When someone mentions you' },
-  { key: 'threads', label: 'New comments in your threads', hint: 'On posts you commented on' },
-  { key: 'busy', label: 'Busy posts', hint: 'Yours, or ones you commented on' },
-  { key: 'pins', label: 'Pinned posts', hint: 'When admins pin a post' },
-  { key: 'posts', label: 'New posts', hint: 'Every post in this group' },
+const GROUP_TYPE_DEFS: { key: GroupNotifyGroupType; label: string; hint: string }[] = [
+  { key: 'likes', label: 'webui.common.likes', hint: `${PREFIX}group_likes_hint` },
+  { key: 'comments', label: 'webui.common.comments', hint: `${PREFIX}group_comments_hint` },
+  { key: 'replies', label: `${PREFIX}replies`, hint: `${PREFIX}group_replies_hint` },
+  { key: 'mentions', label: `${PREFIX}mentions`, hint: `${PREFIX}group_mentions_hint` },
+  { key: 'threads', label: `${PREFIX}new_comments_threads`, hint: `${PREFIX}group_threads_hint` },
+  { key: 'busy', label: `${PREFIX}busy_posts`, hint: `${PREFIX}group_busy_hint` },
+  { key: 'pins', label: `${PREFIX}pinned_posts`, hint: `${PREFIX}group_pins_hint` },
+  { key: 'posts', label: `${PREFIX}new_posts`, hint: `${PREFIX}group_posts_hint` },
 ]
 
-export const NOTIFY_ROW_TYPES: Partial<Record<GroupNotificationType, { key: GroupNotifyType; label: string }>> = {
-  'group:like': { key: 'likes', label: 'likes' },
-  'group:like:summary': { key: 'likes', label: 'likes' },
-  'group:comment:like': { key: 'comment_likes', label: 'comment likes' },
-  'group:mention': { key: 'mentions', label: 'mentions' },
-  'group:thread': { key: 'threads', label: 'thread updates' },
-  'group:busy': { key: 'busy', label: 'busy posts' },
-  'group:pin': { key: 'pins', label: 'pinned posts' },
-  'group:invite:accepted': { key: 'accepted', label: 'accepted invites' },
-  'group:report': { key: 'reports', label: 'reports' },
-  'group:milestone': { key: 'milestones', label: 'milestones' },
-  'group:story': { key: 'stories', label: 'story shares' },
+export function notifyGroupTypes(
+  t: Translate = i18n.global.t,
+): { key: GroupNotifyGroupType; label: string; hint: string }[] {
+  return GROUP_TYPE_DEFS.map((item) => ({ key: item.key, label: t(item.label), hint: t(item.hint) }))
+}
+
+const ROW_TYPE_DEFS: Partial<Record<GroupNotificationType, { key: GroupNotifyType; label: string }>> = {
+  'group:like': { key: 'likes', label: `${PREFIX}row_likes` },
+  'group:like:summary': { key: 'likes', label: `${PREFIX}row_likes` },
+  'group:comment:like': { key: 'comment_likes', label: `${PREFIX}row_comment_likes` },
+  'group:mention': { key: 'mentions', label: `${PREFIX}row_mentions` },
+  'group:thread': { key: 'threads', label: `${PREFIX}row_threads` },
+  'group:busy': { key: 'busy', label: `${PREFIX}row_busy` },
+  'group:pin': { key: 'pins', label: `${PREFIX}row_pins` },
+  'group:invite:accepted': { key: 'accepted', label: `${PREFIX}row_accepted` },
+  'group:report': { key: 'reports', label: `${PREFIX}row_reports` },
+  'group:milestone': { key: 'milestones', label: `${PREFIX}row_milestones` },
+  'group:story': { key: 'stories', label: `${PREFIX}row_stories` },
+}
+
+export function notifyRowType(
+  type: GroupNotificationType,
+  t: Translate = i18n.global.t,
+): { key: GroupNotifyType; label: string } | null {
+  const def = ROW_TYPE_DEFS[type]
+  return def ? { key: def.key, label: t(def.label) } : null
 }
 
 export const NOTIFY_ICONS: Partial<Record<GroupNotificationType, { icon: IconName; tone: string }>> = {
@@ -92,8 +130,11 @@ export const NOTIFY_ICONS: Partial<Record<GroupNotificationType, { icon: IconNam
   'group:removed': { icon: 'shield-checkmark-outline', tone: 'text-ink' },
 }
 
-export function notifyLevelLabel(level: GroupNotifyLevel): string {
-  return level === 'custom' ? 'Custom' : (NOTIFY_LEVELS.find((item) => item.key === level)?.label ?? 'Default')
+export function notifyLevelLabel(level: GroupNotifyLevel, t: Translate = i18n.global.t): string {
+  if (level === 'custom') {
+    return t(`${PREFIX}custom`)
+  }
+  return t((LEVEL_KEYS[level] ?? LEVEL_KEYS.default).label)
 }
 
 export function notifyLevelIcon(level: GroupNotifyLevel | null | undefined): IconName {
@@ -106,11 +147,15 @@ export function notifyLevelIcon(level: GroupNotifyLevel | null | undefined): Ico
   return 'notifications-outline'
 }
 
-export function reasonLabel(reason: GroupReportReason | string | null | undefined): string | null {
+export function reasonLabel(
+  reason: GroupReportReason | string | null | undefined,
+  t: Translate = i18n.global.t,
+): string | null {
   if (!reason) {
     return null
   }
-  return REPORT_REASONS.find((item) => item.value === reason)?.label ?? reason
+  const found = REPORT_REASONS.find((item) => item.value === reason)
+  return found ? t(found.label) : reason
 }
 
 export interface TextPart {
@@ -118,7 +163,21 @@ export interface TextPart {
   strong?: boolean
 }
 
-function names(notification: GroupNotification): TextPart[] {
+type Slots = Record<string, TextPart | TextPart[]>
+
+const mark = slotMark
+
+function compose(text: string, slots: Slots): TextPart[] {
+  return text.split(/\uE000([^\uE000]+)\uE000/).flatMap((chunk, index): TextPart[] => {
+    if (index % 2 === 0) {
+      return chunk ? [{ text: chunk }] : []
+    }
+    const slot = slots[chunk]
+    return slot ? (Array.isArray(slot) ? slot : [slot]) : []
+  })
+}
+
+function names(notification: GroupNotification, t: Translate): TextPart[] {
   const accounts = notification.accounts?.length
     ? notification.accounts
     : notification.account
@@ -129,115 +188,131 @@ function names(notification: GroupNotification): TextPart[] {
   const second = accounts[1]
 
   if (!first) {
-    return [{ text: 'Someone', strong: true }]
+    return [{ text: t(`${PREFIX}someone`), strong: true }]
   }
   if (!second || count < 2) {
     return [{ text: first.acct, strong: true }]
   }
+  const slots: Slots = {
+    first: { text: first.acct, strong: true },
+    second: { text: second.acct, strong: true },
+  }
   if (count === 2) {
-    return [{ text: first.acct, strong: true }, { text: ' and ' }, { text: second.acct, strong: true }]
+    return compose(t(`${PREFIX}two_names`, { first: mark('first'), second: mark('second') }), slots)
   }
   const others = count - 2
-  return [
-    { text: first.acct, strong: true },
-    { text: ', ' },
-    { text: second.acct, strong: true },
-    { text: ` and ${others.toLocaleString()} ${others === 1 ? 'other' : 'others'}` },
-  ]
+  return compose(
+    t(`${PREFIX}many_names`, { first: mark('first'), second: mark('second'), count: others.toLocaleString() }, others),
+    slots,
+  )
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count.toLocaleString()} ${count === 1 ? one : many}`
-}
-
-export function notificationParts(notification: GroupNotification): TextPart[] {
+export function notificationParts(notification: GroupNotification, t: Translate = i18n.global.t): TextPart[] {
   const group: TextPart = { text: notification.group.name, strong: true }
-  const actor: TextPart = { text: notification.account?.acct ?? 'Someone', strong: true }
+  const actor: TextPart = { text: notification.account?.acct ?? t(`${PREFIX}someone`), strong: true }
+  const withGroup = (key: string, extra: Record<string, unknown> = {}, plural?: number): TextPart[] =>
+    compose(t(`${PREFIX}${key}`, { group: mark('group'), actor: mark('actor'), ...extra }, plural as number), {
+      group,
+      actor,
+    })
 
   switch (notification.type) {
     case 'group:like:summary': {
       const likes = notification.summary?.likes ?? 0
       const groups = notification.summary?.groups ?? 1
-      const total: TextPart = { text: plural(likes, 'like', 'likes'), strong: true }
-      return groups > 1
-        ? [{ text: 'Your posts got ' }, total, { text: ` across ${groups} groups` }]
-        : [{ text: 'Your posts in ' }, group, { text: ' got ' }, total]
+      const total: TextPart = { text: t(`${PREFIX}like_total`, { count: likes.toLocaleString() }, likes), strong: true }
+      return compose(
+        t(`${PREFIX}${groups > 1 ? 'summary_many' : 'summary_one'}`, {
+          total: mark('total'),
+          groups,
+          group: mark('group'),
+        }),
+        { total, group },
+      )
     }
     case 'group:like':
-      return [...names(notification), { text: ' liked your post in ' }, group]
-    case 'group:comment:like':
-      return [...names(notification), { text: ' liked your comment in ' }, group]
-    case 'group:story':
-      return [
-        ...names(notification),
-        { text: ' added your post in ' },
+    case 'group:comment:like': {
+      const key = notification.type === 'group:like' ? 'liked_post' : 'liked_comment'
+      return compose(t(`${PREFIX}${key}`, { names: mark('names'), group: mark('group') }), {
+        names: names(notification, t),
         group,
-        { text: (notification.count ?? 1) > 1 ? ' to their stories' : ' to their story' },
-      ]
+      })
+    }
+    case 'group:story':
+      return compose(
+        t(`${PREFIX}${(notification.count ?? 1) > 1 ? 'story_many' : 'story_one'}`, {
+          names: mark('names'),
+          group: mark('group'),
+        }),
+        { names: names(notification, t), group },
+      )
     case 'group:thread': {
       const count = notification.count ?? 1
-      return [{ text: plural(count, 'new comment', 'new comments') }, { text: ' since yours in ' }, group]
+      return withGroup('thread', { count: count.toLocaleString() }, count)
     }
     case 'group:mention':
-      return [actor, { text: ' mentioned you in ' }, group]
+      return withGroup('mention')
     case 'group:pin':
-      return [actor, { text: ' pinned a post in ' }, group]
+      return withGroup('pin')
     case 'group:post':
-      return [actor, { text: ' posted in ' }, group]
+      return withGroup('posted')
     case 'group:invite:accepted':
-      return [actor, { text: ' accepted your invite and joined ' }, group]
+      return withGroup('accepted')
     case 'group:busy':
-      return notification.busy?.own === false
-        ? [{ text: 'A post you commented on is busy in ' }, group]
-        : [{ text: 'Your post in ' }, group, { text: ' is taking off' }]
-    case 'group:report':
-      return [{ text: plural(notification.count ?? 1, 'new report', 'new reports') }, { text: ' in ' }, group]
-    case 'group:milestone':
-      return [
-        group,
-        { text: ' reached ' },
-        { text: plural(notification.milestone ?? 0, 'member', 'members'), strong: true },
-      ]
+      return withGroup(notification.busy?.own === false ? 'busy_other' : 'busy_own')
+    case 'group:report': {
+      const count = notification.count ?? 1
+      return withGroup('report', { count: count.toLocaleString() }, count)
+    }
+    case 'group:milestone': {
+      const milestone = notification.milestone ?? 0
+      const members: TextPart = {
+        text: t(`${PREFIX}member_total`, { count: milestone.toLocaleString() }, milestone),
+        strong: true,
+      }
+      return compose(t(`${PREFIX}milestone`, { group: mark('group'), members: mark('members') }), { group, members })
+    }
     case 'group:removed':
-      return [
-        { text: `Moderators removed your ${notification.removed?.kind === 'comment' ? 'comment' : 'post'} in ` },
-        group,
-      ]
+      return withGroup(notification.removed?.kind === 'comment' ? 'removed_comment' : 'removed_post')
     default:
-      return [actor, { text: ` ${notificationText(notification)} ` }, group]
+      return compose(notificationText(notification, t), { actor, group })
   }
 }
 
-export function notificationExcerpt(notification: GroupNotification): string | null {
+export function notificationExcerpt(notification: GroupNotification, t: Translate = i18n.global.t): string | null {
   switch (notification.type) {
     case 'group:like:summary':
-      return notification.excerpt ? `Most liked: ${notification.excerpt}` : null
+      return notification.excerpt ? t(`${PREFIX}most_liked`, { excerpt: notification.excerpt }) : null
     case 'group:busy': {
       const busy = notification.busy
       if (!busy) {
         return notification.excerpt
       }
+      const hours = busy.minutes / 60
       const window =
         busy.minutes >= 60 && busy.minutes % 60 === 0
-          ? `${busy.minutes / 60 === 1 ? 'the last hour' : `the last ${busy.minutes / 60} hours`}`
-          : `the last ${busy.minutes} minutes`
-      const parts = [plural(busy.comments, 'comment', 'comments')]
+          ? hours === 1
+            ? t(`${PREFIX}window_hour`)
+            : t(`${PREFIX}window_hours`, { count: hours })
+          : t(`${PREFIX}window_minutes`, { count: busy.minutes })
+      const comments = t(`${PREFIX}comment_total`, { count: busy.comments.toLocaleString() }, busy.comments)
       if (busy.own && busy.likes) {
-        parts.push(plural(busy.likes, 'like', 'likes'))
+        const likes = t(`${PREFIX}like_total`, { count: busy.likes.toLocaleString() }, busy.likes)
+        return t(`${PREFIX}busy_activity_likes`, { comments, likes, window })
       }
-      return `${parts.join(' and ')} in ${window}`
+      return t(`${PREFIX}busy_activity`, { comments, window })
     }
     case 'group:report':
       return (
         (notification.reasons ?? [])
-          .map((reason) => reasonLabel(reason))
+          .map((reason) => reasonLabel(reason, t))
           .filter(Boolean)
           .join(' · ') || null
       )
     case 'group:removed': {
-      const reason = reasonLabel(notification.removed?.reason)
+      const reason = reasonLabel(notification.removed?.reason, t)
       const excerpt = notification.removed?.excerpt
-      return [reason ? `Reason: ${reason}` : null, excerpt].filter(Boolean).join(' · ') || null
+      return [reason ? t(`${PREFIX}removed_reason`, { reason }) : null, excerpt].filter(Boolean).join(' · ') || null
     }
     default:
       return notification.excerpt
@@ -260,8 +335,8 @@ export function groupNotificationRoute(notification: GroupNotification): RouteLo
   }
 }
 
-export function notificationLabel(notification: GroupNotification): string {
-  return notificationParts(notification)
+export function notificationLabel(notification: GroupNotification, t: Translate = i18n.global.t): string {
+  return notificationParts(notification, t)
     .map((part) => part.text)
     .join('')
 }

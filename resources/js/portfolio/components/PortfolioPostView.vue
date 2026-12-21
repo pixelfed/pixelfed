@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { cropSrc, focusPosition } from '../focus'
 import { activeGallery, displayTitle, type PortfolioViewModel } from '../model'
 import { usePortfolioNav } from '../nav'
@@ -15,6 +16,7 @@ const props = defineProps<{
   detail: PortfolioPostDetail
 }>()
 
+const { t } = useI18n()
 const nav = usePortfolioNav()
 const index = ref(0)
 const revealed = ref(false)
@@ -41,17 +43,24 @@ const details = computed(() => {
   if (post.value.created_at) {
     const date = new Date(post.value.created_at)
     if (!Number.isNaN(date.getTime())) {
-      rows.push({ label: 'Posted', value: date.toLocaleDateString(undefined, { dateStyle: 'medium' }) })
+      rows.push({
+        label: t('webui.portfolio.portfolio_post_view.detail_posted'),
+        value: date.toLocaleDateString(undefined, { dateStyle: 'medium' }),
+      })
     }
   }
   if (post.value.place) {
     rows.push({
-      label: 'Location',
+      label: t('webui.portfolio.portfolio_post_view.detail_location'),
       value: [post.value.place.name, post.value.place.country].filter(Boolean).join(', '),
     })
   }
   if (post.value.license?.title) {
-    rows.push({ label: 'License', value: post.value.license.title, href: post.value.license.url })
+    rows.push({
+      label: t('webui.portfolio.portfolio_post_view.detail_license'),
+      value: post.value.license.title,
+      href: post.value.license.url,
+    })
   }
   return rows
 })
@@ -124,7 +133,7 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
         <div class="flex shrink-0 gap-1">
           <a
             :href="previous ? nav.href(previous) : undefined"
-            aria-label="Previous post"
+            :aria-label="t('webui.portfolio.portfolio_post_view.previous_post')"
             :aria-disabled="previous ? undefined : 'true'"
             :class="round"
             @click="previous && nav.go(previous, $event)"
@@ -133,7 +142,7 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
           </a>
           <a
             :href="next ? nav.href(next) : undefined"
-            aria-label="Next post"
+            :aria-label="t('webui.portfolio.portfolio_post_view.next_post')"
             :aria-disabled="next ? undefined : 'true'"
             :class="round"
             @click="next && nav.go(next, $event)"
@@ -175,21 +184,21 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
               <PfIcon name="eye-off" :size="28" />
               <p class="text-[17px] font-semibold">
                 <PfText v-if="post.spoiler_text" :text="post.spoiler_text" :emojis="post.emojis" />
-                <template v-else>Sensitive content</template>
+                <template v-else>{{ t('webui.common.sensitive_content') }}</template>
               </p>
               <button
                 type="button"
                 class="inline-flex h-11 items-center rounded-full bg-white px-6 text-[15px] font-semibold text-black"
                 @click="revealed = true"
               >
-                Show
+                {{ t('webui.common.show') }}
               </button>
             </div>
 
             <template v-if="post.media.length > 1 && !hidden">
               <button
                 type="button"
-                aria-label="Previous photo"
+                :aria-label="t('webui.common.previous_photo')"
                 :class="[overlay, 'absolute top-1/2 left-4 -translate-y-1/2']"
                 :disabled="index === 0"
                 @click="step(-1)"
@@ -198,7 +207,7 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
               </button>
               <button
                 type="button"
-                aria-label="Next photo"
+                :aria-label="t('webui.common.next_photo')"
                 :class="[overlay, 'absolute top-1/2 right-4 -translate-y-1/2']"
                 :disabled="index >= post.media.length - 1"
                 @click="step(1)"
@@ -213,13 +222,22 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
             </template>
           </div>
 
-          <div v-if="post.media.length > 1" role="list" aria-label="Photos in this post" class="flex flex-wrap gap-2">
+          <div
+            v-if="post.media.length > 1"
+            role="list"
+            :aria-label="t('webui.portfolio.portfolio_post_view.photos_label')"
+            class="flex flex-wrap gap-2"
+          >
             <button
               v-for="(media, position) in post.media"
               :key="media.id"
               type="button"
               role="listitem"
-              :aria-label="`Photo ${position + 1}${position === index ? ', selected' : ''}`"
+              :aria-label="
+                position === index
+                  ? t('webui.portfolio.portfolio_post_view.photo_label_selected', { number: position + 1 })
+                  : t('webui.portfolio.portfolio_post_view.photo_label', { number: position + 1 })
+              "
               :aria-current="position === index ? 'true' : undefined"
               class="size-16 overflow-hidden rounded-lg bg-(--pf-tile)"
               :class="position === index ? 'ring-2 ring-(--pf-ink) ring-offset-2 ring-offset-(--pf-bg)' : ''"
@@ -261,7 +279,7 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
               :href="post.url"
               class="inline-flex h-11 items-center rounded-full bg-(--pf-ink) px-[22px] text-[15px] font-semibold text-(--pf-bg)"
             >
-              View on Pixelfed
+              {{ t('webui.portfolio.portfolio_post_view.view_on_pixelfed') }}
             </a>
             <button
               v-if="nav.interactive"
@@ -269,18 +287,24 @@ const overlay = 'flex size-11 items-center justify-center rounded-full bg-black/
               class="inline-flex h-11 items-center rounded-full border-[1.5px] border-(--pf-ink) px-[18px] text-[15px] font-semibold"
               @click="copyLink"
             >
-              {{ copied ? 'Link copied' : 'Copy link' }}
+              {{ copied ? t('webui.common.link_copied') : t('webui.common.copy_link') }}
             </button>
           </div>
         </aside>
       </main>
 
       <section v-if="more.length" class="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-6 pb-16">
-        <h2 class="pf-display text-[20px] leading-tight">
-          More from
-          <template v-if="gallery">{{ gallery.title }}</template>
-          <PfText v-else :text="title" :emojis="model.account.emojis" />
-        </h2>
+        <I18nT
+          keypath="webui.portfolio.portfolio_post_view.more_from"
+          tag="h2"
+          scope="global"
+          class="pf-display text-[20px] leading-tight"
+        >
+          <template #name>
+            <template v-if="gallery">{{ gallery.title }}</template>
+            <PfText v-else :text="title" :emojis="model.account.emojis" />
+          </template>
+        </I18nT>
         <div class="grid grid-cols-3 gap-2 @3xl:grid-cols-5">
           <PhotoTile
             v-for="item in more"

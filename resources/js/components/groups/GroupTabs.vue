@@ -3,6 +3,8 @@ import type { RouteLocationRaw } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { useLayout } from '@/composables/useLayout'
 import type { IconName } from '@/utils/ionicons'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 defineProps<{
   label: string
@@ -44,7 +46,7 @@ const { active: layout } = useLayout()
       </span>
       <span class="max-w-full truncate">{{ item.label }}</span>
       <span v-if="item.dot && layout !== 'dock'" aria-hidden="true" class="size-2 rounded-full bg-accent" />
-      <span v-if="item.dot" class="sr-only">, new posts</span>
+      <span v-if="item.dot" class="sr-only">{{ t('webui.groups.group_tabs.new_posts') }}</span>
     </RouterLink>
   </nav>
 </template>

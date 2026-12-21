@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { loadRouteLocation, RouterView, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
 import AnnouncementModal from '@/components/AnnouncementModal.vue'
 import AppearanceModal from '@/components/AppearanceModal.vue'
@@ -41,6 +42,7 @@ import GuestLayout from './GuestLayout.vue'
 import PillLayout from './PillLayout.vue'
 import RailLayout from './RailLayout.vue'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { shell, pillUpright } = useLayout()
@@ -61,7 +63,7 @@ const { compact: compactSpacing } = useFeedSpacing()
 onMounted(() => {
   const switched = takeSwitchedNotice()
   if (switched) {
-    toast.show({ message: `Switched to @${switched}`, icon: 'swap-horizontal-outline' })
+    toast.show({ message: t('webui.layouts.switched_to', { account: switched }), icon: 'swap-horizontal-outline' })
   }
 })
 useUnreadBadges()

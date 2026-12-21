@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { cvLabel, displayTitle, type PortfolioViewModel } from '../model'
 import PfIcon from './PfIcon.vue'
 import PfLinkText from './PfLinkText.vue'
@@ -19,6 +20,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const panel = ref<HTMLElement | null>(null)
 let restore: HTMLElement | null = null
 
@@ -90,7 +92,7 @@ onBeforeUnmount(() => {
           <header class="flex items-center justify-between gap-4 border-b border-(--pf-line) py-4 pr-4 pl-6">
             <div class="flex min-w-0 flex-col">
               <h2 id="portfolio-cv-title" class="pf-display text-[26px] leading-tight wrap-anywhere">
-                {{ cvLabel(model.settings) }}
+                {{ cvLabel(model.settings, t) }}
               </h2>
               <span class="truncate text-[13px] text-(--pf-mute)">
                 <PfText :text="displayTitle(model)" :emojis="model.account.emojis" />
@@ -98,7 +100,7 @@ onBeforeUnmount(() => {
             </div>
             <button
               type="button"
-              aria-label="Close"
+              :aria-label="t('webui.common.close')"
               class="flex size-11 shrink-0 items-center justify-center rounded-full bg-(--pf-tile) hover:bg-(--pf-line)"
               @click="emit('close')"
             >

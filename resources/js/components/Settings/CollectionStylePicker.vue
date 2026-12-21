@@ -2,12 +2,19 @@
 import AppIcon from '@/components/AppIcon.vue'
 import type { ProfileCollectionStyle } from '@/types/pixelfed'
 import { COLLECTION_STYLES } from '@/utils/profileDisplay'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const model = defineModel<ProfileCollectionStyle>({ required: true })
 </script>
 
 <template>
-  <div role="radiogroup" aria-label="Collection style" data-collection-style-picker class="grid grid-cols-3 gap-2">
+  <div
+    role="radiogroup"
+    :aria-label="t('webui.settings.collection_style_picker.label')"
+    data-collection-style-picker
+    class="grid grid-cols-3 gap-2"
+  >
     <button
       v-for="option in COLLECTION_STYLES"
       :key="option.key"
@@ -47,7 +54,7 @@ const model = defineModel<ProfileCollectionStyle>({ required: true })
         </span>
       </span>
       <span class="flex items-center justify-between gap-1 px-0.5 text-small font-semibold">
-        {{ option.label }}
+        {{ t(option.labelKey) }}
         <AppIcon v-if="model === option.key" name="checkmark-circle" :size="16" />
       </span>
     </button>

@@ -1,13 +1,28 @@
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import { appConfig } from '@/lib/config'
 import type { Status } from '@/types/pixelfed'
 import type { IconName } from '@/utils/ionicons'
 
 export type LimitedVisibility = 'unlisted' | 'private' | 'local'
 
-export const VISIBILITY: Record<LimitedVisibility, { icon: IconName; label: string }> = {
-  unlisted: { icon: 'lock-open-outline', label: 'Unlisted' },
-  private: { icon: 'lock-closed-outline', label: 'Followers only' },
-  local: { icon: 'home-outline', label: `${appConfig.domain} only` },
+const ICONS: Record<LimitedVisibility, IconName> = {
+  unlisted: 'lock-open-outline',
+  private: 'lock-closed-outline',
+  local: 'home-outline',
+}
+
+export function visibilityInfo(
+  kind: LimitedVisibility,
+  t: Translate = i18n.global.t,
+): { icon: IconName; label: string } {
+  const label =
+    kind === 'local'
+      ? t('webui.components.visibility.local_only', { domain: appConfig.domain })
+      : kind === 'private'
+        ? t('webui.components.visibility.followers_only')
+        : t('webui.components.visibility.unlisted')
+  return { icon: ICONS[kind], label }
 }
 
 export function limitedVisibility(status: Pick<Status, 'visibility' | 'local_only'>): LimitedVisibility | null {
@@ -19,7 +34,8 @@ export function limitedVisibility(status: Pick<Status, 'visibility' | 'local_onl
 
 export function visibilityMeta(
   status: Pick<Status, 'visibility' | 'local_only'>,
+  t: Translate = i18n.global.t,
 ): { icon: IconName; label: string } | null {
   const kind = limitedVisibility(status)
-  return kind ? VISIBILITY[kind] : null
+  return kind ? visibilityInfo(kind, t) : null
 }

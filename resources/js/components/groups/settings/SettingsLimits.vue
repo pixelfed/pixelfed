@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Avatar from '@/components/Avatar.vue'
 import GroupLimitsModal from '@/components/groups/settings/GroupLimitsModal.vue'
 import { useGroupLimits } from '@/composables/useGroupAdmin'
 import type { Group, GroupLimitEntry, GroupLimits } from '@/types/groups'
+const { t } = useI18n()
 
 const props = defineProps<{
   group: Group
@@ -16,18 +18,20 @@ const list = computed(() => limits.data.value ?? [])
 
 function summary(value: GroupLimits): string {
   const blocked = [
-    !value.can_post ? 'post' : null,
-    !value.can_comment ? 'comment' : null,
-    !value.can_like ? 'like' : null,
+    !value.can_post ? t('webui.groups.settings_limits.action_post') : null,
+    !value.can_comment ? t('webui.groups.settings_limits.action_comment') : null,
+    !value.can_like ? t('webui.groups.settings_limits.action_like') : null,
   ].filter(Boolean)
-  return blocked.length ? `Cannot ${blocked.join(', ')}` : 'No limits'
+  return blocked.length
+    ? t('webui.groups.settings_limits.cannot', { actions: blocked.join(', ') })
+    : t('webui.groups.settings_limits.no_limits')
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-5">
     <p class="text-[15px] text-pretty text-ink-soft">
-      Limit what a member can do without removing them. Set limits from a member's options on the Members page.
+      {{ t('webui.groups.settings_limits.intro') }}
     </p>
 
     <div v-if="limits.isPending.value" class="flex flex-col gap-4" aria-busy="true">
@@ -37,10 +41,10 @@ function summary(value: GroupLimits): string {
       </div>
     </div>
 
-    <p v-else-if="limits.isError.value" class="py-6 text-mute">Limits did not load.</p>
+    <p v-else-if="limits.isError.value" class="py-6 text-mute">{{ t('webui.groups.settings_limits.load_failed') }}</p>
 
     <p v-else-if="list.length === 0" class="rounded-tile bg-tile px-5 py-8 text-center text-mute">
-      No members have limits right now.
+      {{ t('webui.groups.settings_limits.empty') }}
     </p>
 
     <ul v-else class="flex flex-col">
@@ -59,7 +63,7 @@ function summary(value: GroupLimits): string {
           class="inline-flex h-9 shrink-0 items-center rounded-full border border-edge px-4 text-small font-semibold"
           @click="editing = entry"
         >
-          Edit
+          {{ t('webui.common.edit') }}
         </button>
       </li>
     </ul>

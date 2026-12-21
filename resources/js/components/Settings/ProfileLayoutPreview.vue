@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import ChoiceChips from '@/components/ChoiceChips.vue'
 import CollectionList from '@/components/CollectionList.vue'
 import ProfileHeader from '@/components/ProfileHeader.vue'
@@ -19,10 +20,11 @@ const props = defineProps<{
 
 type Device = 'computer' | 'phone'
 
-const DEVICES: { value: Device; label: string }[] = [
-  { value: 'computer', label: 'Computer' },
-  { value: 'phone', label: 'Phone' },
-]
+const { t } = useI18n()
+const DEVICES = computed<{ value: Device; label: string }[]>(() => [
+  { value: 'computer', label: t('webui.settings.profile_layout_preview.computer') },
+  { value: 'phone', label: t('webui.settings.profile_layout_preview.phone') },
+])
 
 const { user } = useSession()
 const device = ref<Device>('computer')
@@ -99,8 +101,10 @@ watch(
 <template>
   <div class="flex flex-col gap-4 rounded-tile bg-tile p-4 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="text-caption font-semibold tracking-[0.04em] text-mute uppercase">Preview, as a visitor</p>
-      <ChoiceChips v-model="device" :options="DEVICES" label="Preview size" />
+      <p class="text-caption font-semibold tracking-[0.04em] text-mute uppercase">
+        {{ t('webui.settings.profile_layout_preview.visitor_title') }}
+      </p>
+      <ChoiceChips v-model="device" :options="DEVICES" :label="t('webui.settings.profile_layout_preview.size')" />
     </div>
 
     <div v-if="!page" class="h-[520px] animate-pulse rounded-2xl bg-bg motion-reduce:animate-none" aria-hidden="true" />

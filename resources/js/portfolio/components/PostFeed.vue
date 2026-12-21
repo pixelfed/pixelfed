@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { PortfolioViewModel } from '../model'
 import { GAPS } from '../theme'
 import type { PortfolioLayout } from '../types'
@@ -29,6 +30,7 @@ const emit = defineEmits<{
   slide: [index: number]
 }>()
 
+const { t } = useI18n()
 const sentinel = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
 
@@ -61,7 +63,9 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <div class="flex flex-col">
-    <p v-if="!model.posts.length && model.done" class="py-16 text-center text-(--pf-mute)">Nothing here yet.</p>
+    <p v-if="!model.posts.length && model.done" class="py-16 text-center text-(--pf-mute)">
+      {{ t('webui.portfolio.post_feed.empty') }}
+    </p>
 
     <SlideshowLayout
       v-else-if="active === 'slideshow'"
@@ -100,6 +104,8 @@ onBeforeUnmount(() => observer?.disconnect())
     />
 
     <div v-if="active !== 'slideshow' && !model.done" ref="sentinel" class="h-px" aria-hidden="true" />
-    <p v-if="model.loading" class="py-8 text-center text-[13px] text-(--pf-mute)" role="status">Loading</p>
+    <p v-if="model.loading" class="py-8 text-center text-[13px] text-(--pf-mute)" role="status">
+      {{ t('webui.common.loading') }}
+    </p>
   </div>
 </template>

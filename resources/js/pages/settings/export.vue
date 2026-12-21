@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useMutation } from '@tanstack/vue-query'
 import { isAxiosError } from 'axios'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { downloadExport } from '@/api/settings'
 import AppIcon from '@/components/AppIcon.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -10,19 +11,25 @@ import type { ExportType } from '@/types/settings'
 import { saveBlob } from '@/utils/download'
 import { secondaryButton } from '@/utils/form'
 
+const { t } = useI18n()
+
 interface ExportItem {
   type: ExportType
   label: string
   hint: string
 }
 
-const EXPORTS: ExportItem[] = [
-  { type: 'account', label: 'Profile', hint: 'Your profile as an ActivityPub actor.' },
-  { type: 'statuses', label: 'Posts', hint: 'Everything you have posted, with captions and media links.' },
-  { type: 'following', label: 'Following', hint: 'Accounts you follow.' },
-  { type: 'followers', label: 'Followers', hint: 'Accounts that follow you.' },
-  { type: 'mutes-blocks', label: 'Muted and blocked', hint: 'Accounts you have muted or blocked.' },
-]
+const EXPORTS = computed<ExportItem[]>(() => [
+  { type: 'account', label: t('webui.common.profile'), hint: t('webui.settings.export.profile_hint') },
+  { type: 'statuses', label: t('webui.common.posts'), hint: t('webui.settings.export.posts_hint') },
+  { type: 'following', label: t('webui.common.following'), hint: t('webui.settings.export.following_hint') },
+  { type: 'followers', label: t('webui.common.followers'), hint: t('webui.settings.export.followers_hint') },
+  {
+    type: 'mutes-blocks',
+    label: t('webui.settings.export.muted_blocked'),
+    hint: t('webui.settings.export.muted_blocked_hint'),
+  },
+])
 
 const pending = ref<ExportItem | null>(null)
 const failure = ref('')
@@ -30,12 +37,12 @@ const done = ref<ExportType[]>([])
 
 async function messageFrom(error: unknown): Promise<string> {
   if (isAxiosError(error) && error.response?.status === 429) {
-    return 'Too many downloads. Try again later.'
+    return t('webui.settings.export.too_many')
   }
   if (isAxiosError(error) && error.response?.data instanceof Blob) {
     try {
       const data = JSON.parse(await error.response.data.text())
-      return data?.errors?.password?.[0] || data?.message || data?.error || 'The download failed.'
+      return data?.errors?.password?.[0] || data?.message || data?.error || t('webui.settings.export.download_failed')
     } catch {
       return 'The download failed.'
     }
@@ -78,8 +85,8 @@ function confirmDownload({ password }: { password: string }) {
 <template>
   <SettingsPage
     page="Export"
-    title="Export"
-    description="Download a copy of your data as JSON files. Large accounts can take a moment to prepare."
+    :title="t('webui.settings.export.title')"
+    :description="t('webui.settings.export.description')"
   >
     <ul class="flex flex-col divide-y divide-line border-y border-line">
       <li v-for="item in EXPORTS" :key="item.type" class="flex min-h-[72px] items-center gap-3 py-2">
@@ -92,7 +99,7 @@ function confirmDownload({ password }: { password: string }) {
           type="button"
           :class="secondaryButton"
           :disabled="download.isPending.value"
-          :aria-label="`Download ${item.label}`"
+          :aria-label="t('webui.settings.export.download_label', { label: item.label })"
           @click="ask(item)"
         >
           <AppIcon
@@ -101,7 +108,7 @@ function confirmDownload({ password }: { password: string }) {
             :size="18"
             class="mr-2"
           />
-          {{ isBusy(item.type) ? 'Preparing' : 'Download' }}
+          {{ isBusy(item.type) ? t('webui.settings.export.preparing') : t('webui.settings.shared.download') }}
         </button>
       </li>
     </ul>
@@ -109,10 +116,10 @@ function confirmDownload({ password }: { password: string }) {
 
   <ConfirmModal
     v-if="pending"
-    :title="`Download ${pending.label}`"
-    body="Enter your password to download this file."
-    confirm-label="Download"
-    pending-label="Preparing"
+    :title="t('webui.settings.export.download_label', { label: pending.label })"
+    :body="t('webui.settings.export.download_body')"
+    :confirm-label="t('webui.settings.shared.download')"
+    :pending-label="t('webui.settings.export.preparing')"
     require-password
     :pending="download.isPending.value"
     :error="failure"

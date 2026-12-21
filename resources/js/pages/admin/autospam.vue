@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AdminMediaPreview from '@/components/admin/AdminMediaPreview.vue'
 import AutospamWordsModal from '@/components/admin/AutospamWordsModal.vue'
@@ -25,7 +26,8 @@ import { getErrorMessage } from '@/lib/http'
 import type { AutospamAction, AutospamItem, AutospamKind, AutospamStatus } from '@/types/admin'
 import { compactNumber, signalLabel } from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
@@ -70,18 +72,18 @@ const settingsError = ref('')
 const trainMessage = ref('')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
-const statusTabs = [
-  { key: 'held' as const, label: 'Held' },
-  { key: 'spam' as const, label: 'Spam' },
-  { key: 'released' as const, label: 'Released' },
-]
+const statusTabs = computed(() => [
+  { key: 'held' as const, label: t('webui.admin.autospam.tab_held') },
+  { key: 'spam' as const, label: t('webui.admin.autospam.spam') },
+  { key: 'released' as const, label: t('webui.admin.autospam.tab_released') },
+])
 
 const chips = computed(() =>
   (
     [
-      ['all', 'All'],
-      ['post', 'Posts'],
-      ['comment', 'Comments'],
+      ['all', t('webui.common.all')],
+      ['post', t('webui.common.posts')],
+      ['comment', t('webui.common.comments')],
     ] as const
   ).map(([key, label]) => ({ key, label, count: kinds.value[key], on: kind.value === key })),
 )
@@ -94,20 +96,22 @@ const tiles = computed(() => {
   const decided = s.confirmed_month + s.released_month
   return {
     held: compactNumber(s.held),
-    heldNote: s.held_day ? `${formatCount(s.held_day)} in the last day` : 'None in the last day',
+    heldNote: s.held_day
+      ? t('webui.admin.autospam.held_day', { count: formatCount(s.held_day) })
+      : t('webui.admin.autospam.held_day_none'),
     confirmed: compactNumber(s.confirmed_month),
     released: compactNumber(s.released_month),
     releasedNote:
       s.accuracy === null || !decided
-        ? 'No decisions in the last 30 days'
-        : `Autospam was right ${s.accuracy}% of the time`,
+        ? t('webui.admin.autospam.accuracy_none')
+        : t('webui.admin.autospam.accuracy', { percent: s.accuracy }),
     examples: compactNumber(s.training.examples),
     trainingNote:
       s.training.examples < s.training.minimum
-        ? `Needs ${formatCount(s.training.minimum - s.training.examples)} more to train`
+        ? t('webui.admin.autospam.needs_more', { count: formatCount(s.training.minimum - s.training.examples) })
         : s.training.last_run_at
-          ? `confirmed spam posts · last trained ${timeAgo(s.training.last_run_at)}`
-          : 'confirmed spam posts · not trained yet',
+          ? t('webui.admin.autospam.trained_at', { time: timeAgo(s.training.last_run_at) })
+          : t('webui.admin.autospam.not_trained'),
   }
 })
 
@@ -124,18 +128,18 @@ const confirmCopy = computed(() => {
   if (!target) {
     return null
   }
-  const who = `@${target.item.account?.acct ?? 'this account'}`
+  const who = `@${target.item.account?.acct ?? t('webui.admin.autospam.this_account')}`
   if (target.action === 'block_delete_account') {
     return {
-      title: 'Delete and block signup IP',
-      body: `${who} will be deleted, and new signups from the IP address they joined from are blocked. This cannot be undone.`,
-      confirm: 'Delete and block',
+      title: t('webui.admin.autospam.block_delete_title'),
+      body: t('webui.admin.autospam.block_delete_body', { who }),
+      confirm: t('webui.admin.autospam.block_delete_confirm'),
     }
   }
   return {
-    title: 'Delete account',
-    body: `${who} and everything they posted will be deleted. This cannot be undone.`,
-    confirm: 'Delete account',
+    title: t('webui.admin.autospam.delete_account'),
+    body: t('webui.admin.autospam.delete_body', { who }),
+    confirm: t('webui.admin.autospam.delete_account'),
   }
 })
 
@@ -146,18 +150,26 @@ function showNotice(message: string) {
 }
 
 function doneText(item: AutospamItem, action: AutospamAction, closed: number): string {
-  const who = `@${item.account?.acct ?? 'this account'}`
+  const who = `@${item.account?.acct ?? t('webui.admin.autospam.this_account')}`
   switch (action) {
     case 'spam':
-      return `Marked the ${item.kind} from ${who} as spam.`
+      return t(
+        item.kind === 'post' ? 'webui.admin.autospam.notice_spam_post' : 'webui.admin.autospam.notice_spam_comment',
+        { who },
+      )
     case 'not_spam':
-      return `Released the ${item.kind} from ${who}.`
+      return t(
+        item.kind === 'post'
+          ? 'webui.admin.autospam.notice_released_post'
+          : 'webui.admin.autospam.notice_released_comment',
+        { who },
+      )
     case 'spam_account':
-      return `Marked ${pluralize(closed, 'held item', 'held items')} from ${who} as spam.`
+      return t('webui.admin.autospam.notice_spam_account', { count: formatCount(closed), who }, closed)
     case 'not_spam_account':
-      return `Released ${pluralize(closed, 'held item', 'held items')} from ${who}.`
+      return t('webui.admin.autospam.notice_released_account', { count: formatCount(closed), who }, closed)
     default:
-      return `${who} is being deleted.`
+      return t('webui.admin.autospam.notice_deleting', { who })
   }
 }
 
@@ -185,7 +197,7 @@ function perform(item: AutospamItem, action: AutospamAction) {
         showNotice(doneText(item, action, result.closed))
       },
       onError: (err) => {
-        const message = getErrorMessage(err, 'That did not work. Try again.')
+        const message = getErrorMessage(err, t('webui.admin.autospam.action_failed'))
         if (confirming.value) {
           confirmError.value = message
         } else {
@@ -208,8 +220,8 @@ function confirmRun() {
 function runTraining() {
   trainMessage.value = ''
   train.mutate(undefined, {
-    onSuccess: () => (trainMessage.value = 'Training started. It runs in the background.'),
-    onError: (err) => (trainMessage.value = getErrorMessage(err, 'Training could not start.')),
+    onSuccess: () => (trainMessage.value = t('webui.admin.autospam.train_started')),
+    onError: (err) => (trainMessage.value = getErrorMessage(err, t('webui.admin.autospam.train_failed'))),
   })
 }
 
@@ -218,14 +230,16 @@ function toggleSetting(key: 'enabled' | 'filter', value: boolean) {
   saveSettings.mutate(
     { [key]: value },
     {
-      onError: (err) => (settingsError.value = getErrorMessage(err, 'That change could not be saved.')),
+      onError: (err) => (settingsError.value = getErrorMessage(err, t('webui.admin.autospam.setting_failed'))),
     },
   )
 }
 
 function verdictText(item: AutospamItem): string {
   const when = item.decided_at ? timeAgo(item.decided_at) : ''
-  return item.verdict === 'spam' ? `Marked as spam ${when}` : `Released ${when}`
+  return item.verdict === 'spam'
+    ? t('webui.admin.autospam.verdict_spam', { when })
+    : t('webui.admin.autospam.verdict_released', { when })
 }
 
 async function focusHighlight() {
@@ -260,11 +274,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Autospam</h1>
-        <p class="text-body-lg text-ink-soft">Posts and comments held before anyone saw them</p>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.autospam.title') }}
+        </h1>
+        <p class="text-body-lg text-ink-soft">{{ t('webui.admin.autospam.subtitle') }}</p>
       </div>
       <button type="button" :class="secondaryButton" :disabled="!settings" @click="settingsOpen = true">
-        Settings
+        {{ t('webui.common.settings') }}
       </button>
     </div>
 
@@ -272,21 +288,24 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       v-if="settings && !settings.enabled"
       class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[24px] bg-tile px-6 py-4"
     >
-      <span class="flex-1 text-body-lg">Autospam is off, so new posts are not checked.</span>
+      <span class="flex-1 text-body-lg">{{ t('webui.admin.autospam.off_notice') }}</span>
       <button
         type="button"
         class="inline-flex h-10 items-center rounded-full bg-ink px-5 text-body font-semibold text-bg disabled:opacity-40"
         :disabled="saveSettings.isPending.value"
         @click="toggleSetting('enabled', true)"
       >
-        Turn on
+        {{ t('webui.admin.autospam.turn_on') }}
       </button>
     </div>
 
     <div class="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4" :aria-busy="!tiles">
       <template v-if="tiles">
-        <section aria-label="Held now" class="flex flex-col gap-1.5 rounded-[32px] bg-ink p-5 text-bg sm:p-[26px]">
-          <span class="text-body font-semibold opacity-75">Held now</span>
+        <section
+          :aria-label="t('webui.admin.autospam.tile_held')"
+          class="flex flex-col gap-1.5 rounded-[32px] bg-ink p-5 text-bg sm:p-[26px]"
+        >
+          <span class="text-body font-semibold opacity-75">{{ t('webui.admin.autospam.tile_held') }}</span>
           <span
             class="font-display text-[36px] leading-none font-extrabold tracking-[-0.05em] tabular-nums sm:text-[48px]"
           >
@@ -294,17 +313,23 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           </span>
           <span class="text-body opacity-75">{{ tiles.heldNote }}</span>
         </section>
-        <section aria-label="Marked as spam" class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-5 sm:p-[26px]">
-          <span class="text-label text-mute">Marked as spam</span>
+        <section
+          :aria-label="t('webui.admin.autospam.tile_confirmed')"
+          class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-5 sm:p-[26px]"
+        >
+          <span class="text-label text-mute">{{ t('webui.admin.autospam.tile_confirmed') }}</span>
           <span
             class="font-display text-[36px] leading-none font-extrabold tracking-[-0.05em] tabular-nums sm:text-[48px]"
           >
             {{ tiles.confirmed }}
           </span>
-          <span class="text-body text-ink-soft">by staff in the last 30 days</span>
+          <span class="text-body text-ink-soft">{{ t('webui.admin.autospam.tile_confirmed_note') }}</span>
         </section>
-        <section aria-label="Released by staff" class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-5 sm:p-[26px]">
-          <span class="text-label text-mute">Released by staff</span>
+        <section
+          :aria-label="t('webui.admin.autospam.tile_released')"
+          class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-5 sm:p-[26px]"
+        >
+          <span class="text-label text-mute">{{ t('webui.admin.autospam.tile_released') }}</span>
           <span
             class="font-display text-[36px] leading-none font-extrabold tracking-[-0.05em] tabular-nums sm:text-[48px]"
           >
@@ -312,8 +337,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           </span>
           <span class="text-body text-ink-soft">{{ tiles.releasedNote }}</span>
         </section>
-        <section aria-label="Training" class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-5 sm:p-[26px]">
-          <span class="text-label text-mute">Trained on</span>
+        <section
+          :aria-label="t('webui.admin.autospam.tile_training_label')"
+          class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-5 sm:p-[26px]"
+        >
+          <span class="text-label text-mute">{{ t('webui.admin.autospam.tile_trained') }}</span>
           <span
             class="font-display text-[36px] leading-none font-extrabold tracking-[-0.05em] tabular-nums sm:text-[48px]"
           >
@@ -322,7 +350,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <span class="text-body text-ink-soft">{{ tiles.trainingNote }}</span>
           <span class="mt-auto flex flex-wrap items-center gap-x-3">
             <button v-if="can('autospam')" type="button" :class="textButton" :disabled="!canTrain" @click="runTraining">
-              {{ train.isPending.value ? 'Starting' : training?.cooling_down ? 'Trained recently' : 'Train now' }}
+              {{
+                train.isPending.value
+                  ? t('webui.admin.autospam.train_starting')
+                  : training?.cooling_down
+                    ? t('webui.admin.autospam.train_cooling')
+                    : t('webui.admin.autospam.train_now')
+              }}
             </button>
             <span v-if="trainMessage" class="text-small text-mute" role="status">{{ trainMessage }}</span>
           </span>
@@ -334,7 +368,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </div>
 
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-      <div role="group" aria-label="Filter by type" class="flex flex-wrap gap-1.5">
+      <div role="group" :aria-label="t('webui.admin.autospam.filter_label')" class="flex flex-wrap gap-1.5">
         <button
           v-for="chip in chips"
           :key="chip.key"
@@ -356,13 +390,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         {{ notice }}
       </p>
       <span class="flex-1" />
-      <SegmentedTabs v-model="status" :options="statusTabs" label="Show" variant="pill" />
+      <SegmentedTabs v-model="status" :options="statusTabs" :label="t('webui.common.show')" variant="pill" />
     </div>
 
     <div v-if="list.isError.value && !items.length" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Held posts could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.autospam.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div
@@ -374,12 +408,12 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </div>
 
     <div v-else-if="!items.length" class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-      <span class="font-display text-title">Nothing {{ status === 'held' ? 'held' : 'here' }}</span>
+      <span class="font-display text-title">
+        {{ status === 'held' ? t('webui.admin.autospam.empty_held_title') : t('webui.admin.autospam.empty_title') }}
+      </span>
       <span class="text-body text-mute">
         {{
-          status === 'held'
-            ? 'New catches show up as soon as autospam holds them.'
-            : 'Decisions from the last while show up here.'
+          status === 'held' ? t('webui.admin.autospam.empty_held_body') : t('webui.admin.autospam.empty_decided_body')
         }}
       </span>
     </div>
@@ -390,7 +424,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           v-for="item in items"
           :id="`autospam-${item.id}`"
           :key="item.id"
-          :aria-label="`${item.kind === 'post' ? 'Post' : 'Comment'} by @${item.account?.acct ?? 'deleted account'}`"
+          :aria-label="
+            t(
+              item.kind === 'post' ? 'webui.admin.autospam.item_post_label' : 'webui.admin.autospam.item_comment_label',
+              {
+                acct: item.account?.acct ?? t('webui.admin.autospam.deleted_account_handle'),
+              },
+            )
+          "
           class="flex scroll-mt-24 flex-col gap-3 rounded-[28px] bg-tile p-3.5"
           :class="highlight === item.id ? 'ring-2 ring-accent' : ''"
         >
@@ -405,10 +446,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             class="m-0 min-h-[120px] rounded-[18px] bg-surface px-[18px] py-4 text-[18px] leading-[1.35] break-words"
           >
             <EmojiText v-if="item.text" :text="item.text" :emojis="item.status?.emojis" />
-            <template v-else>No text</template>
+            <template v-else>{{ t('webui.admin.autospam.no_text') }}</template>
           </p>
           <div class="flex items-center gap-2.5 px-1">
-            <Avatar :src="item.account?.avatar ?? null" :name="item.account?.acct ?? 'Deleted account'" :size="28" />
+            <Avatar
+              :src="item.account?.avatar ?? null"
+              :name="item.account?.acct ?? t('webui.admin.autospam.deleted_account')"
+              :size="28"
+            />
             <a
               v-if="item.account?.url"
               :href="item.account.url"
@@ -418,16 +463,26 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             >
               @{{ item.account.acct }}
             </a>
-            <span v-else class="min-w-0 flex-1 truncate font-semibold">Deleted account</span>
+            <span v-else class="min-w-0 flex-1 truncate font-semibold">
+              {{ t('webui.admin.autospam.deleted_account') }}
+            </span>
             <span class="shrink-0 text-caption text-mute">
-              {{ item.kind === 'post' ? 'Post' : 'Comment' }} · {{ timeAgo(item.held_at, 'short') }}
+              {{
+                t(item.kind === 'post' ? 'webui.admin.autospam.meta_post' : 'webui.admin.autospam.meta_comment', {
+                  time: timeAgo(item.held_at, 'short'),
+                })
+              }}
             </span>
           </div>
           <p v-if="item.status?.media.length && item.text" class="m-0 line-clamp-3 px-1 text-body text-ink-soft">
             <EmojiText :text="item.text" :emojis="item.status?.emojis" />
           </p>
-          <p v-if="item.gone" class="m-0 px-1 text-small text-mute">The post was deleted after it was held.</p>
-          <ul v-if="item.signals.length" aria-label="Why it was held" class="m-0 flex list-none flex-wrap gap-1 px-1">
+          <p v-if="item.gone" class="m-0 px-1 text-small text-mute">{{ t('webui.admin.autospam.post_gone') }}</p>
+          <ul
+            v-if="item.signals.length"
+            :aria-label="t('webui.admin.autospam.signals_label')"
+            class="m-0 flex list-none flex-wrap gap-1 px-1"
+          >
             <li
               v-for="signal in item.signals"
               :key="signal.key"
@@ -436,7 +491,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               {{ signalLabel(signal) }}
             </li>
           </ul>
-          <p v-if="item.appealed" class="m-0 px-1 text-small font-semibold text-accent">They appealed this hold</p>
+          <p v-if="item.appealed" class="m-0 px-1 text-small font-semibold text-accent">
+            {{ t('webui.admin.autospam.appealed') }}
+          </p>
 
           <div v-if="item.verdict === null" class="mt-auto flex flex-col gap-1.5">
             <div class="flex gap-1.5">
@@ -446,7 +503,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 :disabled="!!pendingId"
                 @click="decide(item, 'spam')"
               >
-                {{ pendingId === item.id ? 'Saving' : 'Spam' }}
+                {{ pendingId === item.id ? t('webui.common.saving') : t('webui.admin.autospam.spam') }}
               </button>
               <button
                 type="button"
@@ -454,29 +511,35 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 :disabled="!!pendingId || item.gone"
                 @click="decide(item, 'not_spam')"
               >
-                Not spam
+                {{ t('webui.admin.autospam.not_spam') }}
               </button>
-              <DropdownMenu label="More decisions" :width="300" :title="`@${item.account?.acct ?? ''}`">
+              <DropdownMenu
+                :label="t('webui.admin.autospam.more_decisions')"
+                :width="300"
+                :title="`@${item.account?.acct ?? ''}`"
+              >
                 <template #trigger="{ toggle, expanded }">
                   <IconButton
                     icon="ellipsis-horizontal"
-                    label="More decisions"
+                    :label="t('webui.admin.autospam.more_decisions')"
                     :size="20"
                     aria-haspopup="menu"
                     :aria-expanded="expanded"
                     @click="toggle"
                   />
                 </template>
-                <DropdownItem @select="decide(item, 'spam_account')">Spam, and everything held from them</DropdownItem>
+                <DropdownItem @select="decide(item, 'spam_account')">
+                  {{ t('webui.admin.autospam.spam_account') }}
+                </DropdownItem>
                 <DropdownItem :disabled="item.gone" @select="decide(item, 'not_spam_account')">
-                  Not spam, release everything from them
+                  {{ t('webui.admin.autospam.not_spam_account') }}
                 </DropdownItem>
                 <template v-if="can('users.act') && settings?.account_deletion">
                   <DropdownItem tone="danger" divided @select="decide(item, 'delete_account')">
-                    Delete account
+                    {{ t('webui.admin.autospam.delete_account') }}
                   </DropdownItem>
                   <DropdownItem tone="danger" @select="decide(item, 'block_delete_account')">
-                    Delete and block signup IP
+                    {{ t('webui.admin.autospam.block_delete_title') }}
                   </DropdownItem>
                 </template>
               </DropdownMenu>
@@ -494,7 +557,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         :disabled="list.isFetchingNextPage.value"
         @click="list.fetchNextPage()"
       >
-        {{ list.isFetchingNextPage.value ? 'Loading' : 'Show more' }}
+        {{ list.isFetchingNextPage.value ? t('webui.common.loading') : t('webui.common.show_more') }}
       </button>
     </template>
 
@@ -503,7 +566,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       :title="confirmCopy.title"
       :body="confirmCopy.body"
       :confirm-label="confirmCopy.confirm"
-      pending-label="Working"
+      :pending-label="t('webui.admin.autospam.working')"
       tone="danger"
       :pending="!!pendingId"
       :error="confirmError"
@@ -511,27 +574,31 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       @close="confirming = null"
     />
 
-    <ModalShell v-if="settingsOpen && settings" label="Autospam settings" @close="settingsOpen = false">
+    <ModalShell
+      v-if="settingsOpen && settings"
+      :label="t('webui.admin.autospam.settings_title')"
+      @close="settingsOpen = false"
+    >
       <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
         <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-          <h2 class="truncate font-display text-title-sm">Autospam settings</h2>
-          <IconButton icon="close" label="Close" @click="settingsOpen = false" />
+          <h2 class="truncate font-display text-title-sm">{{ t('webui.admin.autospam.settings_title') }}</h2>
+          <IconButton icon="close" :label="t('webui.common.close')" @click="settingsOpen = false" />
         </header>
         <div class="flex flex-col overflow-y-auto px-7 py-3">
           <SwitchRow
-            label="Hold suspicious posts"
-            hint="Public posts with links from new accounts wait for review"
+            :label="t('webui.admin.autospam.hold_label')"
+            :hint="t('webui.admin.autospam.hold_hint')"
             :model-value="settings.enabled"
             :disabled="saveSettings.isPending.value"
             @update:model-value="toggleSetting('enabled', $event)"
           />
           <div class="border-t border-line">
             <SwitchRow
-              label="Use the trained filter"
+              :label="t('webui.admin.autospam.filter_title')"
               :hint="
                 settings.filter_ready
-                  ? 'Also hold posts that read like spam you confirmed before'
-                  : 'Train autospam first. It needs confirmed spam to learn from.'
+                  ? t('webui.admin.autospam.filter_hint_ready')
+                  : t('webui.admin.autospam.filter_hint_untrained')
               "
               :model-value="settings.filter"
               :disabled="saveSettings.isPending.value || (!settings.filter_ready && !settings.filter)"
@@ -544,7 +611,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             class="inline-flex min-h-touch items-center gap-1.5 border-t border-line text-small font-semibold text-accent"
             @click="openWords"
           >
-            Custom words
+            {{ t('webui.admin.autospam.custom_words') }}
           </button>
         </div>
       </div>

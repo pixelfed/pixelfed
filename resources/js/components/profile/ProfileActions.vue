@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import FollowButton from '@/components/FollowButton.vue'
 import ProfileMenu from '@/components/profile/ProfileMenu.vue'
@@ -26,6 +27,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const guest = appConfig.guest
 const portfolio = usePortfolioLink(() => props.account)
 const showsMessage = computed(() => !props.isSelf && !guest && props.message)
@@ -44,7 +46,7 @@ const secondary =
 <template>
   <div class="flex items-center gap-2" :class="grow ? 'w-full' : 'flex-wrap'">
     <RouterLink v-if="isSelf" to="/settings/profile/edit" :class="[secondary, grow ? 'flex-1' : '']">
-      Edit profile
+      {{ t('webui.profile.actions.edit_profile') }}
     </RouterLink>
     <template v-else>
       <FollowButton :account="account" variant="pill" :class="grow ? 'flex-1' : ''" />
@@ -55,7 +57,7 @@ const secondary =
         :class="[secondary, grow ? 'flex-1' : '']"
         @click="remember"
       >
-        Message
+        {{ t('webui.common.message') }}
       </RouterLink>
     </template>
     <a
@@ -64,7 +66,7 @@ const secondary =
       :class="[secondary, grow ? 'flex-1' : '']"
       data-profile-portfolio
     >
-      Portfolio
+      {{ t('webui.profile.portfolio') }}
     </a>
     <div class="relative shrink-0">
       <ProfileMenu

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import RoleFormModal from '@/components/admin/RoleFormModal.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -21,7 +22,8 @@ import { getErrorMessage } from '@/lib/http'
 import type { MemberCapability, MemberRole, StaffArea, StaffMember, StaffRole, StaffRoleInput } from '@/types/admin'
 import { MEMBER_CAPABILITY_COUNT, MEMBER_CAPABILITY_GROUPS, STAFF_AREA_COUNT, STAFF_AREA_GROUPS } from '@/utils/admin'
 import { primaryButton, textButton } from '@/utils/form'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
+const { t } = useI18n()
 
 const ADMIN = 'admin'
 const MEMBER_PREFIX = 'member:'
@@ -65,12 +67,12 @@ const memberNote = computed(() => {
     return ''
   }
   if (role.slug === 'new') {
-    return `Everyone gets New member for the first ${roles.data.value?.new_days ?? 7} days after joining, then becomes a Member. Staff are never limited.`
+    return t('webui.admin.roles.member_note_new', { days: roles.data.value?.new_days ?? 7 })
   }
   if (role.slug === 'limited') {
-    return 'Staff give someone the Limited role from their account page, usually after a report.'
+    return t('webui.admin.roles.member_note_limited')
   }
-  return `Member roles decide what an account can do on ${appConfig.domain}. Staff are never limited.`
+  return t('webui.admin.roles.member_note_default', { domain: appConfig.domain })
 })
 const members = useStaffRoleMembers(() => selected.value?.id ?? null)
 const memberList = computed<StaffMember[]>(() =>
@@ -115,22 +117,18 @@ watch(
 const allowedCount = computed(() => (isAdmin.value ? STAFF_AREA_COUNT : draft.value.length))
 const countLabel = computed(() =>
   memberRole.value
-    ? `${memberDraft.value.length} of ${MEMBER_CAPABILITY_COUNT} allowed`
-    : `${allowedCount.value} of ${STAFF_AREA_COUNT} areas`,
+    ? t('webui.admin.roles.count_allowed', { count: memberDraft.value.length, total: MEMBER_CAPABILITY_COUNT })
+    : t('webui.admin.roles.count_areas', { count: allowedCount.value, total: STAFF_AREA_COUNT }),
 )
-const note = computed(() =>
-  isAdmin.value
-    ? 'Admins can open everything. Settings, Roles and Diagnostics are only ever available to admins. Make someone an admin from their account page.'
-    : 'Staff only see the parts of the admin they can open. Everything they do is saved in the audit log.',
-)
+const note = computed(() => (isAdmin.value ? t('webui.admin.roles.note_admin') : t('webui.admin.roles.note_staff')))
 const status = computed(() => {
   if (saveError.value) {
     return saveError.value
   }
   if (saveState.value === 'saving') {
-    return 'Saving'
+    return t('webui.common.saving')
   }
-  return saveState.value === 'saved' ? 'Saved' : ''
+  return saveState.value === 'saved' ? t('webui.common.saved_status') : ''
 })
 
 function select(id: string) {
@@ -161,7 +159,7 @@ function toggleCapability(capability: MemberCapability, value: boolean) {
       onError: (error) => {
         memberDraft.value = previous
         saveState.value = 'idle'
-        saveError.value = getErrorMessage(error, 'That change could not be saved.')
+        saveError.value = getErrorMessage(error, t('webui.admin.roles.save_failed'))
       },
     },
   )
@@ -185,7 +183,7 @@ function toggle(area: StaffArea, value: boolean) {
       onError: (error) => {
         draft.value = previous
         saveState.value = 'idle'
-        saveError.value = getErrorMessage(error, 'That change could not be saved.')
+        saveError.value = getErrorMessage(error, t('webui.admin.roles.save_failed'))
       },
     },
   )
@@ -213,7 +211,7 @@ function submitMember() {
         adding.value = false
       },
       onError: (error) => {
-        memberError.value = getErrorMessage(error, 'That person could not be added.')
+        memberError.value = getErrorMessage(error, t('webui.admin.roles.add_failed'))
       },
     },
   )
@@ -230,7 +228,7 @@ function dropMember(member: StaffMember) {
     { id: role.id, userId: member.id },
     {
       onError: (error) => {
-        memberError.value = getErrorMessage(error, 'That person could not be removed.')
+        memberError.value = getErrorMessage(error, t('webui.admin.roles.remove_failed'))
       },
       onSettled: () => {
         removing.value = null
@@ -270,7 +268,7 @@ function confirmDelete() {
       select(list.value.find((entry) => entry.id !== role.id)?.id ?? ADMIN)
     },
     onError: (error) => {
-      deleteError.value = getErrorMessage(error, 'The role could not be deleted.')
+      deleteError.value = getErrorMessage(error, t('webui.admin.roles.delete_failed'))
     },
   })
 }
@@ -280,20 +278,22 @@ function confirmDelete() {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Roles</h1>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.roles.title') }}
+        </h1>
         <p class="text-body-lg text-ink-soft">
-          Who can open which parts of the admin, and what members are allowed to do
+          {{ t('webui.admin.roles.subtitle') }}
         </p>
       </div>
       <button type="button" :class="primaryButton" :disabled="!roles.data.value" @click="openForm('create')">
-        New staff role
+        {{ t('webui.admin.roles.new_role') }}
       </button>
     </div>
 
     <div v-if="roles.isError.value" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Roles could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.roles.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(roles.error.value) }}</p>
-      <button type="button" :class="textButton" @click="roles.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="roles.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else-if="!roles.data.value" class="flex flex-wrap gap-5" aria-busy="true">
@@ -305,7 +305,9 @@ function confirmDelete() {
 
     <div v-else class="flex flex-col items-start gap-5 md:flex-row">
       <div class="flex w-full shrink-0 flex-col gap-2 md:w-[300px] lg:w-[340px]">
-        <h2 class="mx-1 mt-1 mb-0.5 text-micro font-bold tracking-[0.06em] text-mute uppercase">Staff</h2>
+        <h2 class="mx-1 mt-1 mb-0.5 text-micro font-bold tracking-[0.06em] text-mute uppercase">
+          {{ t('webui.admin.roles.staff_title') }}
+        </h2>
         <button
           type="button"
           class="flex w-full flex-col gap-1 rounded-[22px] px-5 py-4 text-left"
@@ -314,12 +316,14 @@ function confirmDelete() {
           @click="select(ADMIN)"
         >
           <span class="flex items-baseline justify-between gap-3">
-            <span class="font-display text-[22px] font-extrabold tracking-[-0.035em]">Admin</span>
+            <span class="font-display text-[22px] font-extrabold tracking-[-0.035em]">
+              {{ t('webui.common.admin') }}
+            </span>
             <span class="shrink-0 text-small font-semibold opacity-70">
-              {{ pluralize(admins.length, 'person', 'people') }}
+              {{ t('webui.admin.roles.person_count', { count: formatCount(admins.length) }, admins.length) }}
             </span>
           </span>
-          <span class="text-body opacity-75">Everything, including settings and roles</span>
+          <span class="text-body opacity-75">{{ t('webui.admin.roles.admin_summary') }}</span>
         </button>
         <button
           v-for="role in list"
@@ -333,12 +337,16 @@ function confirmDelete() {
           <span class="flex items-baseline justify-between gap-3">
             <span class="truncate font-display text-[22px] font-extrabold tracking-[-0.035em]">{{ role.name }}</span>
             <span class="shrink-0 text-small font-semibold opacity-70">
-              {{ pluralize(role.member_count, 'person', 'people') }}
+              {{ t('webui.admin.roles.person_count', { count: formatCount(role.member_count) }, role.member_count) }}
             </span>
           </span>
-          <span class="text-body opacity-75">{{ role.description || `${role.permissions.length} areas` }}</span>
+          <span class="text-body opacity-75">
+            {{ role.description || t('webui.admin.roles.areas_count', { count: role.permissions.length }) }}
+          </span>
         </button>
-        <h2 class="mx-1 mt-4 mb-0.5 text-micro font-bold tracking-[0.06em] text-mute uppercase">Members</h2>
+        <h2 class="mx-1 mt-4 mb-0.5 text-micro font-bold tracking-[0.06em] text-mute uppercase">
+          {{ t('webui.admin.roles.members_title') }}
+        </h2>
         <button
           v-for="role in memberRoles"
           :key="role.slug"
@@ -351,7 +359,7 @@ function confirmDelete() {
           <span class="flex items-baseline justify-between gap-3">
             <span class="truncate font-display text-[22px] font-extrabold tracking-[-0.035em]">{{ role.name }}</span>
             <span class="shrink-0 text-small font-semibold opacity-70">
-              {{ pluralize(role.member_count, 'person', 'people') }}
+              {{ t('webui.admin.roles.person_count', { count: formatCount(role.member_count) }, role.member_count) }}
             </span>
           </span>
           <span class="text-body opacity-75">{{ role.description }}</span>
@@ -365,17 +373,28 @@ function confirmDelete() {
         <div class="flex flex-wrap items-end gap-x-5 gap-y-3">
           <div class="flex min-w-[min(100%,300px)] flex-1 flex-col gap-1.5">
             <span v-if="memberRole" class="text-label text-mute">
-              {{ pluralize(memberRole.member_count, 'person', 'people') }} · {{ memberRole.description }}
+              {{
+                t(
+                  'webui.admin.roles.person_count',
+                  { count: formatCount(memberRole.member_count) },
+                  memberRole.member_count,
+                )
+              }}
+              · {{ memberRole.description }}
             </span>
             <span v-else class="text-label text-mute">
-              {{ pluralize(memberList.length, 'person', 'people') }} ·
-              {{ isAdmin ? 'Everything, including settings and roles' : selected?.description || 'Staff role' }}
+              {{ t('webui.admin.roles.person_count', { count: formatCount(memberList.length) }, memberList.length) }} ·
+              {{
+                isAdmin
+                  ? t('webui.admin.roles.admin_summary')
+                  : selected?.description || t('webui.admin.roles.staff_role_fallback')
+              }}
             </span>
             <h2
               id="admin-role-name"
               class="font-display text-[40px] leading-none font-extrabold tracking-[-0.05em] sm:text-[48px]"
             >
-              {{ memberRole ? memberRole.name : isAdmin ? 'Admin' : selected?.name }}
+              {{ memberRole ? memberRole.name : isAdmin ? t('webui.common.admin') : selected?.name }}
             </h2>
           </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -384,14 +403,16 @@ function confirmDelete() {
             </span>
             <span class="text-label text-ink-soft">{{ countLabel }}</span>
             <template v-if="selected">
-              <button type="button" :class="textButton" @click="openForm('rename')">Rename</button>
+              <button type="button" :class="textButton" @click="openForm('rename')">
+                {{ t('webui.admin.roles.rename') }}
+              </button>
               <button
                 v-if="!selected.is_system"
                 type="button"
                 :class="textButton"
                 @click="((deleteError = ''), (confirmingDelete = true))"
               >
-                Delete
+                {{ t('webui.common.delete') }}
               </button>
             </template>
           </div>
@@ -400,7 +421,9 @@ function confirmDelete() {
         <div v-if="!memberRole" class="flex flex-col gap-2">
           <ul
             class="flex flex-wrap items-center gap-2"
-            :aria-label="`People with the ${isAdmin ? 'Admin' : selected?.name} role`"
+            :aria-label="
+              t('webui.admin.roles.people_label', { role: isAdmin ? t('webui.common.admin') : selected?.name })
+            "
           >
             <li
               v-for="member in memberList"
@@ -413,7 +436,7 @@ function confirmDelete() {
               <button
                 v-if="!isAdmin"
                 type="button"
-                :aria-label="`Remove @${member.acct} from ${selected?.name}`"
+                :aria-label="t('webui.admin.roles.remove_person', { acct: member.acct, role: selected?.name })"
                 :disabled="removing === member.id"
                 class="flex size-8 items-center justify-center rounded-full text-mute hover:bg-tile hover:text-ink disabled:opacity-40"
                 @click="dropMember(member)"
@@ -428,12 +451,12 @@ function confirmDelete() {
                 @click="startAdding"
               >
                 <AppIcon name="add-outline" :size="18" />
-                Add person
+                {{ t('webui.admin.roles.add_person') }}
               </button>
             </li>
           </ul>
           <form v-if="adding" class="flex flex-wrap items-center gap-2" @submit.prevent="submitMember">
-            <label for="admin-role-username" class="sr-only">Username</label>
+            <label for="admin-role-username" class="sr-only">{{ t('webui.common.username') }}</label>
             <input
               id="admin-role-username"
               ref="usernameInput"
@@ -451,10 +474,10 @@ function confirmDelete() {
               class="inline-flex h-10 items-center rounded-full bg-ink px-4 text-body font-semibold text-bg disabled:opacity-40"
               :disabled="!username.trim() || addMember.isPending.value"
             >
-              {{ addMember.isPending.value ? 'Adding' : 'Add' }}
+              {{ addMember.isPending.value ? t('webui.common.adding') : t('webui.common.add') }}
             </button>
             <button type="button" class="h-10 px-2 text-body font-semibold text-accent" @click="adding = false">
-              Cancel
+              {{ t('webui.common.cancel') }}
             </button>
           </form>
           <p v-if="memberError" class="text-small text-like" role="alert">{{ memberError }}</p>
@@ -500,9 +523,19 @@ function confirmDelete() {
             </div>
           </div>
           <div v-if="isAdmin" class="flex flex-col rounded-[24px] bg-surface px-5 pt-4 pb-1">
-            <h3 class="mb-1 text-micro font-bold tracking-[0.06em] text-mute uppercase">Admin only</h3>
-            <div v-for="area in ['Settings', 'Roles', 'Diagnostics']" :key="area" class="border-t border-line">
-              <SwitchRow :label="area" hint="Never available to other staff" :model-value="true" disabled />
+            <h3 class="mb-1 text-micro font-bold tracking-[0.06em] text-mute uppercase">
+              {{ t('webui.admin.roles.admin_only_title') }}
+            </h3>
+            <div
+              v-for="area in [
+                t('webui.common.settings'),
+                t('webui.admin.roles.title'),
+                t('webui.admin.roles.admin_only_diagnostics'),
+              ]"
+              :key="area"
+              class="border-t border-line"
+            >
+              <SwitchRow :label="area" :hint="t('webui.admin.roles.admin_only_hint')" :model-value="true" disabled />
             </div>
           </div>
         </div>
@@ -521,10 +554,10 @@ function confirmDelete() {
 
     <ConfirmModal
       v-if="confirmingDelete && selected"
-      :title="`Delete ${selected.name}?`"
-      :body="`${pluralize(selected.member_count, 'person loses', 'people lose')} access to the parts of the admin this role opens.`"
-      confirm-label="Delete role"
-      pending-label="Deleting"
+      :title="t('webui.admin.roles.delete_title', { name: selected.name })"
+      :body="t('webui.admin.roles.delete_body', { count: formatCount(selected.member_count) }, selected.member_count)"
+      :confirm-label="t('webui.admin.roles.delete_role')"
+      :pending-label="t('webui.common.deleting')"
       tone="danger"
       :pending="deleteRole.isPending.value"
       :error="deleteError"

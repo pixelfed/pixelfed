@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, provide } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import PfIcon from './components/PfIcon.vue'
 import { NAV_KEY, type PortfolioNav } from './nav'
@@ -8,6 +9,7 @@ import { store } from './store'
 import type { PortfolioTarget } from './types'
 
 const router = useRouter()
+const { t } = useI18n()
 
 function location(target: PortfolioTarget): RouteLocationRaw {
   const username = store.boot.account.username
@@ -66,7 +68,7 @@ const editStyle = computed(() => {
       data-portfolio-edit
     >
       <PfIcon name="pencil" :size="17" />
-      <span class="max-sm:sr-only">Edit portfolio</span>
+      <span class="max-sm:sr-only">{{ t('webui.portfolio.app.edit_portfolio') }}</span>
     </a>
   </template>
 </template>

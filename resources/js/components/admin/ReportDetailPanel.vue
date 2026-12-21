@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AdminMediaPreview from '@/components/admin/AdminMediaPreview.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -12,7 +13,7 @@ import { getErrorMessage } from '@/lib/http'
 import type { AdminStatus, ReportAction, ReportDetail } from '@/types/admin'
 import { reasonLabel, REPORT_KIND_LABELS, reportActionCopy, type ReportActionCopy } from '@/utils/admin'
 import { textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 
 const props = defineProps<{
   detail: ReportDetail
@@ -27,6 +28,7 @@ const PRIMARY: ReportAction[] = ['post.delete', 'story.delete', 'account.unlist'
 const SECONDARY: ReportAction[] = ['post.cw', 'account.unlist']
 const REMOTE_SECONDARY: ReportAction[] = ['post.cw']
 
+const { t } = useI18n()
 const act = useReportAction()
 const closeReporter = useCloseReporter()
 const pending = ref<ReportAction | null>(null)
@@ -44,7 +46,7 @@ watch(
   },
 )
 
-const acct = computed(() => props.detail.account?.acct ?? 'deleted account')
+const acct = computed(() => props.detail.account?.acct ?? t('webui.admin.report_detail_panel.deleted_account_acct'))
 const kindLabel = computed(() => REPORT_KIND_LABELS[props.detail.kind])
 const isRemote = computed(() => props.detail.source === 'remote')
 const context = computed(() => ({
@@ -62,27 +64,45 @@ function copy(action: ReportAction): ReportActionCopy {
 const reasonsText = computed(() => {
   const labels = Object.keys(props.detail.reasons).map((key) => reasonLabel(key).toLowerCase())
   if (labels.length === 0) {
-    return 'a reason not given'
+    return t('webui.admin.report_detail_panel.reasons_none')
   }
   if (labels.length === 1) {
     return labels[0]
   }
-  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
+  return t('webui.admin.report_detail_panel.reasons_and', {
+    list: labels.slice(0, -1).join(', '),
+    last: labels[labels.length - 1],
+  })
 })
 
 const title = computed(() =>
-  isRemote.value ? `Reported by ${props.detail.instance ?? 'another server'}` : `Reported for ${reasonsText.value}`,
+  isRemote.value
+    ? t('webui.admin.report_detail_panel.title_remote', {
+        instance: props.detail.instance ?? t('webui.admin.report_detail_panel.another_server'),
+      })
+    : t('webui.admin.report_detail_panel.title_local', { reasons: reasonsText.value }),
 )
 
 const kicker = computed(() => {
   if (isRemote.value) {
     const posts = props.detail.posts ?? 0
-    return `From ${props.detail.instance ?? 'another server'} · ${
-      posts ? pluralize(posts, 'post', 'posts') : 'Account'
-    } by @${acct.value}`
+    const instance = props.detail.instance ?? t('webui.admin.report_detail_panel.another_server')
+    return posts
+      ? t(
+          'webui.admin.report_detail_panel.kicker_remote_posts',
+          { instance, count: formatCount(posts), acct: acct.value },
+          posts,
+        )
+      : t('webui.admin.report_detail_panel.kicker_remote_account', { instance, acct: acct.value })
   }
-  const what = props.detail.kind === 'account' ? `Account @${acct.value}` : `${kindLabel.value} by @${acct.value}`
-  return `${what} · ${pluralize(props.detail.reports, 'report', 'reports')}`
+  const total = props.detail.reports
+  return props.detail.kind === 'account'
+    ? t('webui.admin.report_detail_panel.kicker_account', { acct: acct.value, count: formatCount(total) }, total)
+    : t(
+        'webui.admin.report_detail_panel.kicker_content',
+        { kind: kindLabel.value, acct: acct.value, count: formatCount(total) },
+        total,
+      )
 })
 
 const actions = computed(() => props.detail.actions.filter((action) => !action.startsWith('dismiss')))
@@ -104,44 +124,79 @@ const facts = computed(() => {
   const rows: { k: string; v: string }[] = []
   if (!isRemote.value) {
     rows.push({
-      k: 'Reasons',
+      k: t('webui.admin.report_detail_panel.fact_reasons'),
       v: Object.entries(d.reasons)
         .map(([key, count]) => `${reasonLabel(key)} ${formatCount(count)}`)
         .join(', '),
     })
   } else if (d.instance) {
-    rows.push({ k: 'Server', v: d.instance })
+    rows.push({ k: t('webui.common.server'), v: d.instance })
   }
   if (d.account?.created_at) {
-    rows.push({ k: 'Joined', v: timeAgo(d.account.created_at) })
+    rows.push({ k: t('webui.common.joined'), v: timeAgo(d.account.created_at) })
   }
   if (d.account) {
     rows.push({
-      k: 'Account',
-      v: `${pluralize(d.account.followers_count, 'follower', 'followers')} · ${pluralize(
-        d.account.statuses_count,
-        'post',
-        'posts',
-      )}${d.account.local ? '' : ' · Remote'}`,
+      k: t('webui.common.account'),
+      v: t(
+        d.account.local
+          ? 'webui.admin.report_detail_panel.account_summary'
+          : 'webui.admin.report_detail_panel.account_summary_remote',
+        {
+          followers: t(
+            'webui.admin.report_detail_panel.follower_count',
+            { count: formatCount(d.account.followers_count) },
+            d.account.followers_count,
+          ),
+          posts: t(
+            'webui.admin.report_detail_panel.post_count',
+            { count: formatCount(d.account.statuses_count) },
+            d.account.statuses_count,
+          ),
+        },
+      ),
     })
   }
   if (d.network) {
     const asn = d.network.asn ? `AS${d.network.asn}${d.network.asn_name ? ` ${d.network.asn_name}` : ''}` : ''
-    rows.push({ k: 'Signup', v: [d.network.country, asn].filter(Boolean).join(' · ') })
+    rows.push({
+      k: t('webui.admin.report_detail_panel.fact_signup'),
+      v: [d.network.country, asn].filter(Boolean).join(' · '),
+    })
   }
   if (d.history) {
     const parts = [
-      d.history.reports ? pluralize(d.history.reports, 'other report', 'other reports') : '',
-      d.history.remote ? `${formatCount(d.history.remote)} from other servers` : '',
-      d.history.held ? `autospam held ${formatCount(d.history.held)}` : '',
-      d.history.warnings ? pluralize(d.history.warnings, 'past warning', 'past warnings') : '',
+      d.history.reports
+        ? t(
+            'webui.admin.report_detail_panel.history_reports',
+            { count: formatCount(d.history.reports) },
+            d.history.reports,
+          )
+        : '',
+      d.history.remote
+        ? t('webui.admin.report_detail_panel.history_remote', { count: formatCount(d.history.remote) })
+        : '',
+      d.history.held ? t('webui.admin.report_detail_panel.history_held', { count: formatCount(d.history.held) }) : '',
+      d.history.warnings
+        ? t(
+            'webui.admin.report_detail_panel.history_warnings',
+            { count: formatCount(d.history.warnings) },
+            d.history.warnings,
+          )
+        : '',
     ].filter(Boolean)
-    rows.push({ k: 'History', v: parts.length ? parts.join(' · ') : 'No past reports' })
+    rows.push({
+      k: t('webui.admin.report_detail_panel.fact_history'),
+      v: parts.length ? parts.join(' · ') : t('webui.admin.report_detail_panel.history_none'),
+    })
   }
   if (d.open > 0 && d.first_at) {
-    rows.push({ k: 'Waiting', v: timeAgo(d.first_at).replace(/ ago$/, '') })
+    rows.push({ k: t('webui.admin.report_detail_panel.fact_waiting'), v: timeAgo(d.first_at).replace(/ ago$/, '') })
   } else if (d.closed_at || d.last_at) {
-    rows.push({ k: 'Status', v: 'Closed' })
+    rows.push({
+      k: t('webui.admin.report_detail_panel.fact_status'),
+      v: t('webui.admin.report_detail_panel.status_closed'),
+    })
   }
   return rows
 })
@@ -199,11 +254,13 @@ function perform(action: ReportAction) {
         const closed = result.closed ?? 0
         emit(
           'done',
-          closed > 1 ? `${copy(action).done}. ${formatCount(closed)} reports closed.` : `${copy(action).done}.`,
+          closed > 1
+            ? t('webui.admin.report_detail_panel.done_closed', { done: copy(action).done, count: formatCount(closed) })
+            : t('webui.admin.report_detail_panel.done_sentence', { done: copy(action).done }),
         )
       },
       onError: (err) => {
-        error.value = getErrorMessage(err, 'That did not work. Try again.')
+        error.value = getErrorMessage(err, t('webui.admin.report_detail_panel.action_failed'))
       },
       onSettled: () => {
         pending.value = null
@@ -223,10 +280,17 @@ function closeFromReporter(reportId: string, reporter: string) {
   error.value = ''
   closeReporter.mutate(reportId, {
     onSuccess: (result) => {
-      emit('done', `Closed ${pluralize(result.closed, 'report', 'reports')} from @${reporter}.`)
+      emit(
+        'done',
+        t(
+          'webui.admin.report_detail_panel.closed_from_reporter',
+          { count: formatCount(result.closed), reporter },
+          result.closed,
+        ),
+      )
     },
     onError: (err) => {
-      error.value = getErrorMessage(err, 'Those reports could not be closed.')
+      error.value = getErrorMessage(err, t('webui.admin.report_detail_panel.close_failed'))
     },
     onSettled: () => {
       closingReporter.value = null
@@ -253,7 +317,7 @@ function closeFromReporter(reportId: string, reporter: string) {
     <div class="flex flex-wrap gap-6">
       <div class="flex min-w-0 flex-[1_1_280px] flex-col gap-3">
         <p v-if="detail.gone" class="rounded-[20px] bg-surface px-[18px] py-4 text-body text-ink-soft">
-          This {{ kindLabel.toLowerCase() }} is gone. Dismiss the reports to clear it.
+          {{ t('webui.admin.report_detail_panel.gone', { kind: kindLabel.toLowerCase() }) }}
         </p>
 
         <template v-for="status in statuses" :key="status.id">
@@ -263,12 +327,15 @@ function closeFromReporter(reportId: string, reporter: string) {
               v-if="status.spoiler_text"
               class="self-start rounded-full bg-tile px-2.5 py-0.5 text-caption font-semibold text-ink-soft"
             >
-              Warning:
+              {{ t('webui.admin.report_detail_panel.warning') }}
               <EmojiText :text="status.spoiler_text" :emojis="status.emojis" />
             </span>
             <p class="text-body-lg break-words whitespace-pre-line">
               <strong class="font-semibold">@{{ acct }}</strong>
-              <EmojiText :text="` ${status.text || 'No caption'}`" :emojis="status.emojis" />
+              <EmojiText
+                :text="` ${status.text || t('webui.admin.report_detail_panel.no_caption')}`"
+                :emojis="status.emojis"
+              />
             </p>
             <a
               v-if="status.url"
@@ -277,7 +344,9 @@ function closeFromReporter(reportId: string, reporter: string) {
               rel="noopener"
               class="inline-flex items-center gap-1 self-start text-small font-semibold text-accent"
             >
-              Open {{ status.in_reply_to_id ? 'comment' : 'post' }}
+              {{
+                status.in_reply_to_id ? t('webui.admin.report_detail_panel.open_comment') : t('webui.common.open_post')
+              }}
               <AppIcon name="open-outline" :size="14" />
             </a>
           </div>
@@ -286,10 +355,15 @@ function closeFromReporter(reportId: string, reporter: string) {
         <AdminMediaPreview v-if="storyMedia.length" :media="storyMedia" aspect="aspect-[9/16] max-h-[420px]" />
 
         <div v-if="detail.direct_message" class="flex flex-col gap-2 rounded-[20px] bg-surface px-[18px] py-4">
-          <span class="text-caption font-semibold text-mute">Direct message</span>
+          <span class="text-caption font-semibold text-mute">
+            {{ t('webui.admin.report_detail_panel.direct_message') }}
+          </span>
           <p class="text-body-lg break-words whitespace-pre-line">
             <strong class="font-semibold">@{{ acct }}</strong>
-            <EmojiText :text="` ${detail.direct_message.text || 'No text'}`" :emojis="detail.direct_message.emojis" />
+            <EmojiText
+              :text="` ${detail.direct_message.text || t('webui.admin.report_detail_panel.no_text')}`"
+              :emojis="detail.direct_message.emojis"
+            />
           </p>
         </div>
 
@@ -328,23 +402,41 @@ function closeFromReporter(reportId: string, reporter: string) {
       class="m-0 flex flex-col gap-1.5 rounded-[20px] bg-surface px-5 py-[18px]"
     >
       <blockquote class="m-0 text-body-lg break-words whitespace-pre-line">{{ detail.message }}</blockquote>
-      <figcaption class="text-small text-mute">Sent by {{ detail.instance ?? 'another server' }}</figcaption>
+      <figcaption class="text-small text-mute">
+        {{
+          t('webui.admin.report_detail_panel.sent_by', {
+            instance: detail.instance ?? t('webui.admin.report_detail_panel.another_server'),
+          })
+        }}
+      </figcaption>
     </figure>
 
-    <section v-if="reports.length" aria-label="Reports" class="flex flex-col gap-2">
+    <section
+      v-if="reports.length"
+      :aria-label="t('webui.admin.report_detail_panel.reports_label')"
+      class="flex flex-col gap-2"
+    >
       <div
         v-for="entry in visibleReports"
         :key="entry.id"
         class="flex flex-col gap-1.5 rounded-[20px] bg-surface px-5 py-4"
       >
         <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Avatar :src="entry.reporter?.avatar ?? null" :name="entry.reporter?.acct ?? 'Deleted account'" :size="24" />
-          <span class="font-semibold">@{{ entry.reporter?.acct ?? 'deleted account' }}</span>
+          <Avatar
+            :src="entry.reporter?.avatar ?? null"
+            :name="entry.reporter?.acct ?? t('webui.admin.report_detail_panel.deleted_account')"
+            :size="24"
+          />
+          <span class="font-semibold">
+            @{{ entry.reporter?.acct ?? t('webui.admin.report_detail_panel.deleted_account_acct') }}
+          </span>
           <span class="rounded-full bg-tile px-2.5 py-0.5 text-caption font-semibold text-ink-soft">
             {{ reasonLabel(entry.reason) }}
           </span>
           <span class="text-small text-mute">{{ timeAgo(entry.created_at) }}</span>
-          <span v-if="entry.closed_at" class="text-small text-mute">· Closed</span>
+          <span v-if="entry.closed_at" class="text-small text-mute">
+            {{ t('webui.admin.report_detail_panel.closed_suffix') }}
+          </span>
           <span class="flex-1" />
           <button
             v-if="entry.reporter && !entry.closed_at && !isRemote"
@@ -353,7 +445,7 @@ function closeFromReporter(reportId: string, reporter: string) {
             :disabled="closingReporter === entry.id"
             @click="closeFromReporter(entry.id, entry.reporter.acct)"
           >
-            Close all from @{{ entry.reporter.acct }}
+            {{ t('webui.admin.report_detail_panel.close_all_from', { name: entry.reporter.acct }) }}
           </button>
         </div>
         <blockquote v-if="entry.message" class="m-0 text-body-lg break-words whitespace-pre-line">
@@ -367,12 +459,16 @@ function closeFromReporter(reportId: string, reporter: string) {
         class="self-start"
         @click="showAllReports = !showAllReports"
       >
-        {{ showAllReports ? 'Show fewer' : `Show all ${formatCount(reports.length)} reports` }}
+        {{
+          showAllReports
+            ? t('webui.admin.report_detail_panel.show_fewer')
+            : t('webui.admin.report_detail_panel.show_all', { count: formatCount(reports.length) })
+        }}
       </button>
     </section>
 
     <p v-if="detail.protected" class="rounded-[18px] bg-surface px-[18px] py-3.5 text-body text-ink-soft">
-      This is a staff account. Only admins can act on it, so you can only dismiss these reports.
+      {{ t('webui.admin.report_detail_panel.staff_account') }}
     </p>
 
     <div class="flex flex-wrap items-center gap-2.5">
@@ -383,7 +479,7 @@ function closeFromReporter(reportId: string, reporter: string) {
         :disabled="act.isPending.value"
         @click="run(primary)"
       >
-        {{ pending === primary ? 'Working' : copy(primary).label }}
+        {{ pending === primary ? t('webui.admin.report_detail_panel.working') : copy(primary).label }}
       </button>
       <button
         v-for="action in secondary"
@@ -393,9 +489,9 @@ function closeFromReporter(reportId: string, reporter: string) {
         :disabled="act.isPending.value"
         @click="run(action)"
       >
-        {{ pending === action ? 'Working' : copy(action).label }}
+        {{ pending === action ? t('webui.admin.report_detail_panel.working') : copy(action).label }}
       </button>
-      <DropdownMenu v-if="more.length" label="More actions" :width="300">
+      <DropdownMenu v-if="more.length" :label="t('webui.admin.report_detail_panel.more_actions')" :width="300">
         <template #trigger="{ toggle, expanded }">
           <button
             type="button"
@@ -405,7 +501,7 @@ function closeFromReporter(reportId: string, reporter: string) {
             :disabled="act.isPending.value"
             @click="toggle"
           >
-            More
+            {{ t('webui.common.more') }}
             <AppIcon name="chevron-down" :size="16" />
           </button>
         </template>
@@ -426,9 +522,11 @@ function closeFromReporter(reportId: string, reporter: string) {
         :disabled="act.isPending.value"
         @click="run('dismiss')"
       >
-        {{ pending === 'dismiss' ? 'Dismissing' : 'Dismiss' }}
+        {{ pending === 'dismiss' ? t('webui.admin.report_detail_panel.dismissing') : t('webui.common.dismiss') }}
       </button>
-      <span v-if="!canDismiss && detail.open === 0" class="text-body text-mute">Every report here is closed.</span>
+      <span v-if="!canDismiss && detail.open === 0" class="text-body text-mute">
+        {{ t('webui.admin.report_detail_panel.all_closed') }}
+      </span>
     </div>
     <p v-if="error && !confirming" class="-mt-2 text-small text-like" role="alert">{{ error }}</p>
 
@@ -437,7 +535,7 @@ function closeFromReporter(reportId: string, reporter: string) {
       :title="confirmCopy.confirm ?? confirmCopy.label"
       :body="confirmCopy.body"
       :confirm-label="confirmCopy.confirm ?? confirmCopy.label"
-      pending-label="Working"
+      :pending-label="t('webui.admin.report_detail_panel.working')"
       :tone="confirmCopy.danger ? 'danger' : 'default'"
       :pending="act.isPending.value"
       :error="error"

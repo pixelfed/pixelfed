@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { blockDomain, fetchDomainBlocks, unblockDomain } from '@/api/relationships'
 import AppIcon from '@/components/AppIcon.vue'
@@ -10,6 +11,8 @@ import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import { useSettingsList } from '@/composables/useSettings'
 import { getErrorMessage } from '@/lib/http'
 import { inputClass, primaryButton, secondaryButton } from '@/utils/form'
+
+const { t } = useI18n()
 
 const queryClient = useQueryClient()
 const listKey = keys.settingsList('privacy', 'domains')
@@ -52,11 +55,11 @@ function submit() {
 <template>
   <SettingsPage
     page="Blocked servers"
-    title="Blocked servers"
-    description="Block a whole server to hide its posts and notifications and stop its accounts from following you."
+    :title="t('webui.settings.shared.blocked_servers')"
+    :description="t('webui.settings.privacy_domains.description')"
   >
-    <form aria-label="Block a server" @submit.prevent="submit">
-      <FormField label="Server" for="block-domain" :error="blockError">
+    <form :aria-label="t('webui.settings.privacy_domains.block_server')" @submit.prevent="submit">
+      <FormField :label="t('webui.common.server')" for="block-domain" :error="blockError">
         <div class="flex items-center gap-3">
           <input
             id="block-domain"
@@ -70,7 +73,7 @@ function submit() {
             :class="[inputClass, 'min-w-0 flex-1']"
           />
           <button type="submit" :class="primaryButton" :disabled="!canBlock">
-            {{ block.isPending.value ? 'Blocking' : 'Block' }}
+            {{ block.isPending.value ? t('webui.common.blocking') : t('webui.common.block') }}
           </button>
         </div>
       </FormField>
@@ -85,7 +88,7 @@ function submit() {
       :has-more="list.query.hasNextPage.value"
       :loading-more="list.query.isFetchingNextPage.value"
       :avatars="false"
-      empty="You haven't blocked any servers."
+      :empty="t('webui.settings.privacy_domains.empty')"
       @more="list.query.fetchNextPage()"
       @retry="list.query.refetch()"
     >
@@ -98,7 +101,7 @@ function submit() {
           :disabled="unblock.isPending.value && unblock.variables.value === item"
           @click="unblock.mutate(item)"
         >
-          Unblock
+          {{ t('webui.common.unblock') }}
         </button>
       </div>
     </SettingsList>

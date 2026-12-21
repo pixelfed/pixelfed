@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -15,47 +16,48 @@ import { getErrorMessage } from '@/lib/http'
 import type { AdminGroup, GroupAction, GroupFilter, GroupScope, RemoteGroupFilter } from '@/types/admin'
 import { compactNumber } from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 type GroupTab = GroupScope | 'settings'
 
-const TABS: { key: GroupTab; label: string }[] = [
-  { key: 'local', label: 'Groups here' },
-  { key: 'remote', label: 'From other servers' },
-  { key: 'settings', label: 'Settings' },
-]
+const TABS = computed<{ key: GroupTab; label: string }[]>(() => [
+  { key: 'local', label: t('webui.admin.groups.tab_local') },
+  { key: 'remote', label: t('webui.admin.groups.tab_remote') },
+  { key: 'settings', label: t('webui.common.settings') },
+])
 
-const FILTERS: { key: GroupFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'public', label: 'Public' },
-  { key: 'local', label: 'Server only' },
-  { key: 'private', label: 'Private' },
-  { key: 'federated', label: 'Federated' },
-  { key: 'flagged', label: 'Hidden or suspended' },
-  { key: 'reported', label: 'Reported' },
-]
+const FILTERS = computed<{ key: GroupFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'public', label: t('webui.common.public') },
+  { key: 'local', label: t('webui.admin.groups.server_only') },
+  { key: 'private', label: t('webui.common.private') },
+  { key: 'federated', label: t('webui.admin.groups.filter_federated') },
+  { key: 'flagged', label: t('webui.admin.groups.filter_flagged') },
+  { key: 'reported', label: t('webui.admin.groups.filter_reported') },
+])
 
-const REMOTE_FILTERS: { key: RemoteGroupFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
+const REMOTE_FILTERS = computed<{ key: RemoteGroupFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
   { key: 'lemmy', label: 'Lemmy' },
   { key: 'piefed', label: 'PieFed' },
   { key: 'mbin', label: 'Mbin' },
-  { key: 'other', label: 'Other' },
-  { key: 'flagged', label: 'Hidden or suspended' },
-]
+  { key: 'other', label: t('webui.common.other') },
+  { key: 'flagged', label: t('webui.admin.groups.filter_flagged') },
+])
 
-const MEMBERSHIP: Record<AdminGroup['membership'], string> = {
-  public: 'Anyone',
-  local: 'Server only',
-  private: 'Approval needed',
-}
+const MEMBERSHIP = computed<Record<AdminGroup['membership'], string>>(() => ({
+  public: t('webui.admin.groups.membership_public'),
+  local: t('webui.admin.groups.server_only'),
+  private: t('webui.admin.groups.membership_private'),
+}))
 
-const STATUS: Record<AdminGroup['status'], { label: string; dot: string }> = {
-  active: { label: 'Active', dot: 'bg-faint' },
-  hidden: { label: 'Hidden from Discover', dot: 'bg-mute' },
-  suspended: { label: 'Suspended', dot: 'bg-ink' },
-  removing: { label: 'Removing', dot: 'bg-like' },
-}
+const STATUS = computed<Record<AdminGroup['status'], { label: string; dot: string }>>(() => ({
+  active: { label: t('webui.common.active'), dot: 'bg-faint' },
+  hidden: { label: t('webui.admin.groups.status_hidden'), dot: 'bg-mute' },
+  suspended: { label: t('webui.admin.groups.status_suspended'), dot: 'bg-ink' },
+  removing: { label: t('webui.common.removing'), dot: 'bg-like' },
+}))
 
 const TONES = [
   'bg-[#e8c9a0]',
@@ -74,12 +76,12 @@ const { can } = useAdminSession()
 const tab = computed<GroupTab>({
   get: () => {
     const value = route.query.tab
-    return typeof value === 'string' && TABS.some((t) => t.key === value) ? (value as GroupTab) : 'local'
+    return typeof value === 'string' && TABS.value.some((t) => t.key === value) ? (value as GroupTab) : 'local'
   },
   set: (value) => setQuery({ tab: value === 'local' ? null : value, filter: null, q: null, page: null }),
 })
 const scope = computed<GroupScope>(() => (tab.value === 'remote' ? 'remote' : 'local'))
-const filters = computed(() => (scope.value === 'remote' ? REMOTE_FILTERS : FILTERS))
+const filters = computed(() => (scope.value === 'remote' ? REMOTE_FILTERS.value : FILTERS.value))
 const filter = computed<GroupFilter | RemoteGroupFilter>(() => {
   const value = route.query.filter
   return typeof value === 'string' && filters.value.some((f) => f.key === value)
@@ -111,16 +113,21 @@ const tiles = computed(() => {
     return []
   }
   return [
-    { label: 'Groups here', value: compactNumber(s.total), hint: `+${formatCount(s.week)} this week`, dark: true },
     {
-      label: 'From other servers',
-      value: compactNumber(s.remote),
-      hint: `${pluralize(s.remote_people, 'person', 'people')} here in them`,
+      label: t('webui.admin.groups.tab_local'),
+      value: compactNumber(s.total),
+      hint: t('webui.admin.groups.tile_week', { count: formatCount(s.week) }),
+      dark: true,
     },
     {
-      label: 'Active this week',
+      label: t('webui.admin.groups.tab_remote'),
+      value: compactNumber(s.remote),
+      hint: t('webui.admin.groups.tile_people', { count: formatCount(s.remote_people) }, s.remote_people),
+    },
+    {
+      label: t('webui.admin.groups.tile_active'),
       value: compactNumber(s.active),
-      hint: pluralize(s.interactions, 'post and comment', 'posts and comments'),
+      hint: t('webui.admin.groups.tile_interactions', { count: formatCount(s.interactions) }, s.interactions),
     },
   ]
 })
@@ -155,13 +162,16 @@ function run(group: AdminGroup, action: GroupAction) {
   }
   suspendError.value = ''
   const copy = {
-    hide: `${group.name} is hidden from Discover.`,
-    show: `${group.name} shows in Discover again.`,
-    suspend: `${group.name} is suspended.`,
-    unsuspend: `${group.name} is no longer suspended.`,
-    sync: `Syncing ${group.name} from ${group.remote?.host ?? 'its server'}.`,
-    images: `Copying images from ${group.name} in the background.`,
-    remove: `Removing ${group.name}. Everyone here leaves it, then its posts and images are deleted.`,
+    hide: t('webui.admin.groups.notice_hide', { name: group.name }),
+    show: t('webui.admin.groups.notice_show', { name: group.name }),
+    suspend: t('webui.admin.groups.notice_suspend', { name: group.name }),
+    unsuspend: t('webui.admin.groups.notice_unsuspend', { name: group.name }),
+    sync: t('webui.admin.groups.notice_sync', {
+      name: group.name,
+      host: group.remote?.host ?? t('webui.admin.groups.its_server'),
+    }),
+    images: t('webui.admin.groups.notice_images', { name: group.name }),
+    remove: t('webui.admin.groups.notice_remove', { name: group.name }),
   }[action]
   act.mutate(
     { id: group.id, action },
@@ -172,7 +182,7 @@ function run(group: AdminGroup, action: GroupAction) {
         showNotice(copy)
       },
       onError: (error) => {
-        const message = getErrorMessage(error, 'That change could not be saved.')
+        const message = getErrorMessage(error, t('webui.admin.groups.action_failed'))
         if (action === 'suspend' || action === 'remove') {
           suspendError.value = message
         } else {
@@ -197,7 +207,7 @@ watch(
 )
 
 function synced(value: string | null | undefined): string {
-  return value ? timeAgo(value) : 'Never'
+  return value ? timeAgo(value) : t('webui.common.never')
 }
 
 watch(search, (value) => {
@@ -221,13 +231,15 @@ onBeforeUnmount(() => {
 <template>
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-col gap-2">
-      <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Groups</h1>
-      <p class="text-body-lg text-ink-soft">Communities on {{ appConfig.domain }} and the ones people join elsewhere</p>
+      <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+        {{ t('webui.admin.groups.title') }}
+      </h1>
+      <p class="text-body-lg text-ink-soft">{{ t('webui.admin.groups.subtitle', { domain: appConfig.domain }) }}</p>
     </div>
 
     <p v-if="settings && !settings.enabled" class="rounded-[28px] bg-tile px-[22px] py-5" role="status">
-      <span class="block font-semibold">Groups are turned off</span>
-      <span class="text-body text-ink-soft">People cannot see or join groups. Turn them on in Settings.</span>
+      <span class="block font-semibold">{{ t('webui.admin.groups.off_title') }}</span>
+      <span class="text-body text-ink-soft">{{ t('webui.admin.groups.off_body') }}</span>
     </p>
 
     <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!stats">
@@ -247,8 +259,11 @@ onBeforeUnmount(() => {
           </span>
           <span class="text-small" :class="tile.dark ? 'opacity-75' : 'text-ink-soft'">{{ tile.hint }}</span>
         </section>
-        <section aria-label="Reported groups" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Reported groups</span>
+        <section
+          :aria-label="t('webui.admin.groups.reported_title')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.groups.reported_title') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
@@ -261,9 +276,9 @@ onBeforeUnmount(() => {
             class="mt-auto self-start"
             @click="setQuery({ tab: null, filter: 'reported', q: null, page: null })"
           >
-            Show them
+            {{ t('webui.admin.groups.show_them') }}
           </button>
-          <span v-else class="text-small text-ink-soft">No open reports inside groups</span>
+          <span v-else class="text-small text-ink-soft">{{ t('webui.admin.groups.no_reports') }}</span>
         </section>
       </template>
       <template v-else>
@@ -271,7 +286,7 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
-    <SegmentedTabs v-model="tab" :options="TABS" label="Groups here, from other servers, or settings" />
+    <SegmentedTabs v-model="tab" :options="TABS" :label="t('webui.admin.groups.tabs_label')" />
 
     <p
       v-if="notice"
@@ -294,8 +309,8 @@ onBeforeUnmount(() => {
         class="rounded-[24px] bg-tile px-5 py-4 text-body"
         role="status"
       >
-        <span class="font-semibold">Joining groups on other servers is off.</span>
-        These stay readable for the people in them, but they do not update until it is on again.
+        <span class="font-semibold">{{ t('webui.admin.groups.remote_off_title') }}</span>
+        {{ t('webui.admin.groups.remote_off_body') }}
       </p>
 
       <div class="flex flex-wrap items-center gap-2.5">
@@ -303,17 +318,23 @@ onBeforeUnmount(() => {
           class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[260px]"
         >
           <AppIcon name="search-outline" :size="18" />
-          <span class="sr-only">{{ tab === 'remote' ? 'Search groups or servers' : 'Search groups' }}</span>
+          <span class="sr-only">
+            {{ tab === 'remote' ? t('webui.admin.groups.search_label_remote') : t('webui.admin.groups.search_label') }}
+          </span>
           <input
             v-model="search"
             type="text"
             autocomplete="off"
             spellcheck="false"
-            :placeholder="tab === 'remote' ? 'Find a group or server' : 'Find a group'"
+            :placeholder="
+              tab === 'remote'
+                ? t('webui.admin.groups.search_placeholder_remote')
+                : t('webui.admin.groups.search_placeholder')
+            "
             class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
           />
         </label>
-        <div role="group" aria-label="Filter groups" class="flex flex-1 flex-wrap gap-1.5">
+        <div role="group" :aria-label="t('webui.admin.groups.filter_label')" class="flex flex-1 flex-wrap gap-1.5">
           <button
             v-for="f in filters"
             :key="f.key"
@@ -329,30 +350,36 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-        <p class="text-body-lg font-semibold">Groups could not be loaded.</p>
+        <p class="text-body-lg font-semibold">{{ t('webui.admin.groups.load_failed') }}</p>
         <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-        <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+        <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
       </div>
 
       <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
         <table class="w-full min-w-[760px] border-collapse text-[14px]" :data-admin-groups="scope">
           <thead>
             <tr v-if="scope === 'remote'" class="text-left text-caption font-semibold text-mute">
-              <th class="border-b border-line px-2 py-3">Group</th>
-              <th class="border-b border-line px-2 py-3">Software</th>
-              <th class="border-b border-line px-2 py-3 text-right">People here</th>
-              <th class="border-b border-line px-2 py-3 text-right">Members there</th>
-              <th class="border-b border-line px-2 py-3">Last synced</th>
-              <th class="border-b border-line px-2 py-3">Status</th>
-              <th class="w-10 border-b border-line px-1 py-3"><span class="sr-only">Actions</span></th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.groups.column_group') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.groups.column_software') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.admin.groups.column_people') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">
+                {{ t('webui.admin.groups.column_members_there') }}
+              </th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.groups.column_synced') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.groups.column_status') }}</th>
+              <th class="w-10 border-b border-line px-1 py-3">
+                <span class="sr-only">{{ t('webui.admin.groups.column_actions') }}</span>
+              </th>
             </tr>
             <tr v-else class="text-left text-caption font-semibold text-mute">
-              <th class="border-b border-line px-2 py-3">Group</th>
-              <th class="border-b border-line px-2 py-3">Who can join</th>
-              <th class="border-b border-line px-2 py-3 text-right">Members</th>
-              <th class="border-b border-line px-2 py-3 text-right">This week</th>
-              <th class="border-b border-line px-2 py-3">Status</th>
-              <th class="w-10 border-b border-line px-1 py-3"><span class="sr-only">Actions</span></th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.groups.column_group') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.groups.column_who_can_join') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.admin.groups.column_members') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.admin.groups.column_week') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.groups.column_status') }}</th>
+              <th class="w-10 border-b border-line px-1 py-3">
+                <span class="sr-only">{{ t('webui.admin.groups.column_actions') }}</span>
+              </th>
             </tr>
           </thead>
           <tbody v-if="!list.isPending.value">
@@ -373,11 +400,12 @@ onBeforeUnmount(() => {
                     <span v-if="group.remote" class="truncate text-caption text-mute">
                       !{{ group.remote.acct ?? group.remote.host }}
                       <template v-if="group.reports">
-                        · {{ pluralize(group.reports, 'open report', 'open reports') }}
+                        ·
+                        {{ t('webui.admin.groups.open_reports', { count: formatCount(group.reports) }, group.reports) }}
                       </template>
                     </span>
                     <span v-else class="truncate text-caption text-mute">
-                      Started by
+                      {{ t('webui.admin.groups.started_by') }}
                       <RouterLink
                         v-if="group.founder?.user_id && can('users.view')"
                         :to="{ name: 'adminUser', params: { id: group.founder.user_id } }"
@@ -385,10 +413,11 @@ onBeforeUnmount(() => {
                       >
                         @{{ group.founder.acct }}
                       </RouterLink>
-                      <span v-else>@{{ group.founder?.acct ?? 'unknown' }}</span>
+                      <span v-else>@{{ group.founder?.acct ?? t('webui.admin.groups.founder_unknown') }}</span>
                       <template v-if="group.handle">· !{{ group.handle }}</template>
                       <template v-if="group.reports">
-                        · {{ pluralize(group.reports, 'open report', 'open reports') }}
+                        ·
+                        {{ t('webui.admin.groups.open_reports', { count: formatCount(group.reports) }, group.reports) }}
                       </template>
                     </span>
                   </span>
@@ -396,13 +425,17 @@ onBeforeUnmount(() => {
               </td>
               <template v-if="group.remote">
                 <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
-                  {{ group.remote.software ?? 'Unknown' }}
+                  {{ group.remote.software ?? t('webui.admin.groups.unknown') }}
                 </td>
                 <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">
                   {{ formatCount(group.members) }}
                 </td>
                 <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">
-                  {{ group.remote.members_there === null ? 'Unknown' : compactNumber(group.remote.members_there) }}
+                  {{
+                    group.remote.members_there === null
+                      ? t('webui.admin.groups.unknown')
+                      : compactNumber(group.remote.members_there)
+                  }}
                 </td>
                 <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
                   {{ synced(group.remote.synced_at) }}
@@ -424,27 +457,34 @@ onBeforeUnmount(() => {
                 </span>
               </td>
               <td class="border-b border-line px-1 py-1 text-right">
-                <DropdownMenu v-if="group.status !== 'removing'" label="Group actions" :width="270" :title="group.name">
+                <DropdownMenu
+                  v-if="group.status !== 'removing'"
+                  :label="t('webui.admin.groups.group_actions')"
+                  :width="270"
+                  :title="group.name"
+                >
                   <template #trigger="{ toggle, expanded }">
                     <IconButton
                       icon="ellipsis-horizontal"
-                      :label="`Manage ${group.name}`"
+                      :label="t('webui.admin.groups.manage', { name: group.name })"
                       :size="20"
                       aria-haspopup="menu"
                       :aria-expanded="expanded"
                       @click="toggle"
                     />
                   </template>
-                  <DropdownItem :to="{ name: 'group', params: { id: group.id } }">Open group</DropdownItem>
+                  <DropdownItem :to="{ name: 'group', params: { id: group.id } }">
+                    {{ t('webui.common.open_group') }}
+                  </DropdownItem>
                   <template v-if="group.remote">
                     <DropdownItem v-if="group.remote.url" :href="group.remote.url" external>
-                      Open on {{ group.remote.host }}
+                      {{ t('webui.admin.groups.open_on', { host: group.remote.host }) }}
                     </DropdownItem>
                     <DropdownItem
                       v-if="group.status !== 'suspended' && settings?.federation_remote"
                       @select="run(group, 'sync')"
                     >
-                      Sync now
+                      {{ t('webui.admin.groups.sync_now') }}
                     </DropdownItem>
                     <DropdownItem
                       v-if="
@@ -452,21 +492,25 @@ onBeforeUnmount(() => {
                       "
                       @select="run(group, 'images')"
                     >
-                      Copy its images here
+                      {{ t('webui.admin.groups.copy_images') }}
                     </DropdownItem>
                   </template>
                   <template v-if="group.status !== 'suspended'">
                     <DropdownItem v-if="group.status === 'hidden'" @select="run(group, 'show')">
-                      Show in Discover
+                      {{ t('webui.admin.groups.show_in_discover') }}
                     </DropdownItem>
-                    <DropdownItem v-else @select="run(group, 'hide')">Hide from Discover</DropdownItem>
+                    <DropdownItem v-else @select="run(group, 'hide')">
+                      {{ t('webui.admin.groups.hide_from_discover') }}
+                    </DropdownItem>
                     <DropdownItem tone="danger" divided @select="((suspendError = ''), (suspending = group))">
-                      Suspend group
+                      {{ t('webui.admin.groups.suspend_group') }}
                     </DropdownItem>
                   </template>
-                  <DropdownItem v-else divided @select="run(group, 'unsuspend')">Lift suspension</DropdownItem>
+                  <DropdownItem v-else divided @select="run(group, 'unsuspend')">
+                    {{ t('webui.admin.groups.lift_suspension') }}
+                  </DropdownItem>
                   <DropdownItem v-if="group.remote" tone="danger" @select="((suspendError = ''), (removing = group))">
-                    Remove and leave for everyone
+                    {{ t('webui.admin.groups.remove_and_leave') }}
                   </DropdownItem>
                 </DropdownMenu>
               </td>
@@ -477,28 +521,28 @@ onBeforeUnmount(() => {
           <div v-for="n in 6" :key="n" class="h-[60px] rounded-[16px] bg-tile" />
         </div>
         <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-          <span class="font-display text-title">No groups</span>
+          <span class="font-display text-title">{{ t('webui.admin.groups.empty_title') }}</span>
           <span class="text-body text-mute">
             {{
               q || filter !== 'all'
-                ? 'Nothing matches this search or filter.'
+                ? t('webui.admin.groups.empty_filtered')
                 : scope === 'remote'
-                  ? 'Groups people here join on other servers show up here.'
-                  : 'Groups people start show up here.'
+                  ? t('webui.admin.groups.empty_remote')
+                  : t('webui.admin.groups.empty_local')
             }}
           </span>
         </div>
       </div>
 
       <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-        <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+        <span class="flex-1 text-small text-mute">{{ t('webui.admin.groups.page', { page: formatCount(page) }) }}</span>
         <button
           type="button"
           :class="secondaryButton"
           :disabled="page <= 1"
           @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
         >
-          Previous
+          {{ t('webui.common.previous') }}
         </button>
         <button
           type="button"
@@ -506,17 +550,17 @@ onBeforeUnmount(() => {
           :disabled="!meta?.has_more"
           @click="setQuery({ page: String(page + 1) })"
         >
-          Next
+          {{ t('webui.common.next') }}
         </button>
       </div>
     </div>
 
     <ConfirmModal
       v-if="suspending"
-      :title="`Suspend ${suspending.name}`"
-      body="The group and its posts are hidden from everyone, including its members. You can lift the suspension later."
-      confirm-label="Suspend"
-      pending-label="Suspending"
+      :title="t('webui.admin.groups.suspend_title', { name: suspending.name })"
+      :body="t('webui.admin.groups.suspend_body')"
+      :confirm-label="t('webui.admin.groups.suspend')"
+      :pending-label="t('webui.admin.groups.suspending')"
       tone="danger"
       :pending="act.isPending.value"
       :error="suspendError"
@@ -526,10 +570,10 @@ onBeforeUnmount(() => {
 
     <ConfirmModal
       v-if="removing"
-      :title="`Remove ${removing.name}`"
-      :body="`Everyone here leaves the group on ${removing.remote?.host ?? 'its server'}, and its posts, comments and images are deleted from this server. People can join it again later.`"
-      confirm-label="Remove"
-      pending-label="Removing"
+      :title="t('webui.admin.groups.remove_title', { name: removing.name })"
+      :body="t('webui.admin.groups.remove_body', { host: removing.remote?.host ?? t('webui.admin.groups.its_server') })"
+      :confirm-label="t('webui.common.remove')"
+      :pending-label="t('webui.common.removing')"
       tone="danger"
       :pending="act.isPending.value"
       :error="suspendError"

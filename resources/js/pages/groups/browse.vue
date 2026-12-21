@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import type { GroupSort } from '@/api/groups'
 import AppIcon from '@/components/AppIcon.vue'
@@ -15,8 +16,9 @@ import {
 import { useLayout } from '@/composables/useLayout'
 import { appConfig } from '@/lib/config'
 import type { GroupRanking, GroupScope } from '@/types/groups'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { rankingOf, scopeOf, topicIcon } from '@/utils/groupTopics'
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
@@ -63,51 +65,61 @@ const pending = computed(
 
 const title = computed(() => {
   if (props.mode === 'growing') {
-    return 'Growing this week'
+    return t('webui.groups.browse_page.growing_title')
   }
   if (props.mode === 'recent') {
-    return 'Just started'
+    return t('webui.groups.browse_page.recent_title')
   }
-  return category.value?.name ?? 'Topic'
+  return category.value?.name ?? t('webui.groups.browse_page.topic_fallback_title')
 })
 const subtitle = computed(() => {
   if (props.mode === 'growing') {
-    return `By ${by.value === 'posts' ? 'posts' : 'new members'} in the last 7 days`
+    return by.value === 'posts'
+      ? t('webui.groups.browse_page.growing_subtitle_posts')
+      : t('webui.groups.browse_page.growing_subtitle_members')
   }
   if (props.mode === 'recent') {
-    return `Groups started on ${appConfig.domain} in the last 30 days`
+    return t('webui.groups.browse_page.recent_subtitle', { domain: appConfig.domain })
   }
-  return topics.isSuccess.value ? `${pluralize(topicCount.value, 'group', 'groups')} on ${appConfig.domain}` : ''
+  return topics.isSuccess.value
+    ? t(
+        'webui.groups.browse_page.topic_subtitle',
+        { count: formatCount(topicCount.value), domain: appConfig.domain },
+        topicCount.value,
+      )
+    : ''
 })
 const empty = computed(() => {
   if (props.mode === 'growing') {
-    return scope.value === 'here' ? 'No groups to suggest here yet.' : 'No groups from other servers to suggest yet.'
+    return scope.value === 'here'
+      ? t('webui.groups.browse_page.empty_growing_here')
+      : t('webui.groups.browse_page.empty_growing_elsewhere')
   }
   if (props.mode === 'recent') {
-    return 'No new groups in the last 30 days.'
+    return t('webui.groups.browse_page.empty_recent')
   }
-  return `No ${category.value?.name ?? ''} groups to suggest yet.`
+  return t('webui.groups.browse_page.empty_topic', { name: category.value?.name ?? '' })
 })
 
-useDocumentTitle(() => (missing.value ? 'Topic not found' : title.value))
+useDocumentTitle(() => (missing.value ? t('webui.groups.browse_page.topic_not_found') : title.value))
 
 function setQuery(key: string, value: string) {
   router.replace({ query: { ...route.query, [key]: value } })
 }
 
-const sorts: { key: GroupSort; label: string }[] = [
-  { key: 'popular', label: 'Popular' },
-  { key: 'active', label: 'Active' },
-  { key: 'new', label: 'New' },
-]
-const scopes = computed<{ key: GroupScope; label: string }[]>(() => [
-  { key: 'here', label: `On ${appConfig.domain}` },
-  { key: 'elsewhere', label: 'Across the fediverse' },
+const sorts = computed<{ key: GroupSort; label: string }[]>(() => [
+  { key: 'popular', label: t('webui.common.popular') },
+  { key: 'active', label: t('webui.common.active') },
+  { key: 'new', label: t('webui.groups.browse_page.sort_new') },
 ])
-const rankings: { key: GroupRanking; label: string }[] = [
-  { key: 'posts', label: 'Posts' },
-  { key: 'members', label: 'New members' },
-]
+const scopes = computed<{ key: GroupScope; label: string }[]>(() => [
+  { key: 'here', label: t('webui.groups.browse_page.scope_here', { domain: appConfig.domain }) },
+  { key: 'elsewhere', label: t('webui.groups.browse_page.scope_elsewhere') },
+])
+const rankings = computed<{ key: GroupRanking; label: string }[]>(() => [
+  { key: 'posts', label: t('webui.common.posts') },
+  { key: 'members', label: t('webui.groups.browse_page.rank_members') },
+])
 
 const segment = 'inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full bg-tile p-1 [scrollbar-width:none]'
 const segmentButton = (on: boolean) =>
@@ -129,14 +141,14 @@ const segmentButton = (on: boolean) =>
       data-page-back
     >
       <AppIcon name="chevron-back" :size="18" class="text-mute" />
-      Groups
+      {{ t('webui.groups.browse_page.back') }}
     </RouterLink>
 
     <div v-if="missing" class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center">
       <AppIcon name="pricetag-outline" :size="28" class="text-mute" />
-      <h1 class="font-display text-title-sm">This topic does not exist</h1>
+      <h1 class="font-display text-title-sm">{{ t('webui.groups.browse_page.missing_title') }}</h1>
       <RouterLink :to="{ name: 'groupsDiscover' }" class="text-small font-semibold text-accent">
-        Browse groups
+        {{ t('webui.groups.browse_page.browse_groups') }}
       </RouterLink>
     </div>
 
@@ -160,7 +172,12 @@ const segmentButton = (on: boolean) =>
         </div>
       </header>
 
-      <div v-if="mode === 'topic'" role="radiogroup" aria-label="Sort groups" :class="[segment, 'self-start']">
+      <div
+        v-if="mode === 'topic'"
+        role="radiogroup"
+        :aria-label="t('webui.groups.browse_page.sort_label')"
+        :class="[segment, 'self-start']"
+      >
         <button
           v-for="option in sorts"
           :key="option.key"
@@ -175,7 +192,7 @@ const segmentButton = (on: boolean) =>
       </div>
 
       <div v-else-if="mode === 'growing'" class="flex flex-wrap items-center justify-between gap-3">
-        <div role="radiogroup" aria-label="Where" :class="segment">
+        <div role="radiogroup" :aria-label="t('webui.groups.browse_page.scope_label')" :class="segment">
           <button
             v-for="option in scopes"
             :key="option.key"
@@ -188,7 +205,7 @@ const segmentButton = (on: boolean) =>
             {{ option.label }}
           </button>
         </div>
-        <div role="radiogroup" aria-label="Rank groups by" :class="segment">
+        <div role="radiogroup" :aria-label="t('webui.groups.browse_page.rank_label')" :class="segment">
           <button
             v-for="option in rankings"
             :key="option.key"
@@ -213,7 +230,9 @@ const segmentButton = (on: boolean) =>
         </div>
       </div>
 
-      <p v-else-if="query.isError.value" class="py-10 text-center text-mute">Groups did not load.</p>
+      <p v-else-if="query.isError.value" class="py-10 text-center text-mute">
+        {{ t('webui.groups.browse_page.load_failed') }}
+      </p>
 
       <p v-else-if="groups.length === 0" class="py-10 text-center text-[15px] text-mute" data-groups-browse-empty>
         {{ empty }}
@@ -241,7 +260,7 @@ const segmentButton = (on: boolean) =>
         :disabled="query.isFetchingNextPage.value"
         @click="query.fetchNextPage()"
       >
-        {{ query.isFetchingNextPage.value ? 'Loading' : 'Show more' }}
+        {{ query.isFetchingNextPage.value ? t('webui.common.loading') : t('webui.common.show_more') }}
       </button>
     </template>
   </div>

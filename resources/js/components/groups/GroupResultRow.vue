@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
 import type { Group } from '@/types/groups'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { groupRoute, membershipLabel } from '@/utils/groups'
 
 const props = withDefaults(
@@ -19,11 +20,22 @@ const props = withDefaults(
   },
 )
 
-const members = computed(() => pluralize(props.group.member_count, 'member', 'members'))
+const { t } = useI18n()
+
+const members = computed(() =>
+  t(
+    'webui.groups.group_result_row.member_count',
+    { count: formatCount(props.group.member_count) },
+    props.group.member_count,
+  ),
+)
 const meta = computed(() =>
   props.group.remote
     ? [props.group.remote.host, props.group.remote.software, members.value].filter(Boolean).join(' · ')
-    : [`${membershipLabel(props.group.membership)} group`, members.value].join(' · '),
+    : [
+        t('webui.groups.group_result_row.membership_group', { membership: membershipLabel(props.group.membership) }),
+        members.value,
+      ].join(' · '),
 )
 </script>
 

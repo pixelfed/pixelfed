@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import PortfolioView from '@/portfolio/components/PortfolioView.vue'
 import type { PortfolioViewModel } from '@/portfolio/model'
 import { inertNav, NAV_KEY } from '@/portfolio/nav'
@@ -15,11 +16,12 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 provide(NAV_KEY, inertNav)
 
 const DEVICES = [
-  { key: 'desktop', label: 'Desktop', width: 1280 },
-  { key: 'phone', label: 'Phone', width: 390 },
+  { key: 'desktop', label: 'webui.settings.portfolio_preview.desktop', width: 1280 },
+  { key: 'phone', label: 'webui.settings.portfolio_preview.phone', width: 390 },
 ] as const
 
 const device = ref<(typeof DEVICES)[number]['key']>('desktop')
@@ -47,13 +49,19 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <section aria-label="Preview" class="flex flex-col gap-3 rounded-tile bg-tile p-4 sm:p-5">
+  <section :aria-label="t('webui.common.preview')" class="flex flex-col gap-3 rounded-tile bg-tile p-4 sm:p-5">
     <div class="flex items-center justify-between gap-3">
       <h3 class="flex items-center gap-2 text-small font-semibold text-mute">
-        Preview
-        <span v-if="props.loading" class="font-normal" role="status">Updating</span>
+        {{ t('webui.common.preview') }}
+        <span v-if="props.loading" class="font-normal" role="status">
+          {{ t('webui.settings.portfolio_preview.updating') }}
+        </span>
       </h3>
-      <div role="radiogroup" aria-label="Preview size" class="flex gap-1 rounded-full bg-screen p-1">
+      <div
+        role="radiogroup"
+        :aria-label="t('webui.settings.portfolio_preview.size')"
+        class="flex gap-1 rounded-full bg-screen p-1"
+      >
         <button
           v-for="item in DEVICES"
           :key="item.key"
@@ -64,7 +72,7 @@ onBeforeUnmount(() => observer?.disconnect())
           :class="device === item.key ? 'bg-ink text-bg' : 'text-ink hover:bg-tile'"
           @click="device = item.key"
         >
-          {{ item.label }}
+          {{ t(item.label) }}
         </button>
       </div>
     </div>

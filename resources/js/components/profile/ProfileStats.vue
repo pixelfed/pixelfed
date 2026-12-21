@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { FollowListKind } from '@/api/follows'
 import AppIcon from '@/components/AppIcon.vue'
 import FollowListModal from '@/components/FollowListModal.vue'
@@ -30,6 +31,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const list = ref<FollowListKind | null>(null)
 
 function followStat(kind: FollowListKind, fallback: number, label: (value: number) => string): Stat[] {
@@ -43,19 +45,13 @@ function followStat(kind: FollowListKind, fallback: number, label: (value: numbe
 
 const stats = computed<Stat[]>(() => [
   {
-    label: props.videos
-      ? props.account.statuses_count === 1
-        ? 'video'
-        : 'videos'
-      : props.account.statuses_count === 1
-        ? 'post'
-        : 'posts',
+    label: t(props.videos ? 'webui.profile.stat_videos' : 'webui.profile.stat_posts', props.account.statuses_count),
     value: props.account.statuses_count,
     list: null,
     mine: false,
   },
-  ...followStat('followers', props.account.followers_count, (value) => (value === 1 ? 'follower' : 'followers')),
-  ...followStat('following', props.account.following_count, () => 'following'),
+  ...followStat('followers', props.account.followers_count, (value) => t('webui.profile.stat_followers', value)),
+  ...followStat('following', props.account.following_count, () => t('webui.profile.stat_following')),
 ])
 const hasMine = computed(() => stats.value.some((stat) => stat.mine))
 
@@ -83,15 +79,15 @@ function open(kind: FollowListKind | null) {
           <strong class="font-semibold">{{ formatCount(stat.value) }}</strong>
           {{ stat.label }}
         </span>
-        <span v-if="stat.mine" class="text-mute" title="Only you can see this" data-stat-private>
+        <span v-if="stat.mine" class="text-mute" :title="t('webui.profile.stats.only_you')" data-stat-private>
           <AppIcon name="eye-off-outline" :size="15" />
-          <span class="sr-only">, hidden from others</span>
+          <span class="sr-only">{{ t('webui.profile.stats.hidden_suffix') }}</span>
         </span>
       </component>
     </div>
     <p v-if="hasMine" class="inline-flex items-center gap-1.5 text-caption text-mute">
       <AppIcon name="eye-off-outline" :size="14" />
-      Hidden from others
+      {{ t('webui.profile.stats.hidden_from_others') }}
     </p>
     <FollowListModal v-if="list" :account="account" :initial="list" @close="list = null" />
   </div>
@@ -124,11 +120,11 @@ function open(kind: FollowListKind | null) {
         <span
           v-if="stat.mine"
           class="ml-0.5 inline-flex align-middle text-mute"
-          title="Only you can see this"
+          :title="t('webui.profile.stats.only_you')"
           data-stat-private
         >
           <AppIcon name="eye-off-outline" :size="mode === 'stacked' ? 13 : 14" />
-          <span class="sr-only">, hidden from others</span>
+          <span class="sr-only">{{ t('webui.profile.stats.hidden_suffix') }}</span>
         </span>
       </strong>
       <span class="text-mute" :class="mode === 'stacked' ? 'text-caption' : 'text-small'">{{ stat.label }}</span>

@@ -2,11 +2,12 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useUpdateGroupPost } from '@/composables/useGroups'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import type { EditableMedia, MediaListEditor, RemovedMedia } from '@/composables/usePostEditor'
+import { i18n } from '@/i18n'
 import { readCameraExif } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
 import { canFit, fitPhoto, fittedNotice, tooLargeMessage } from '@/lib/photoFit'
 import type { GroupPost } from '@/types/groups'
-import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT } from '@/utils/groups'
+import { GROUP_PHOTO_TYPES, groupPhotoTypesText } from '@/utils/groups'
 import { isVideo } from '@/utils/media'
 import { decodeEntities } from '@/utils/statuses'
 
@@ -99,7 +100,7 @@ export function useGroupPostEditor(post: GroupPost) {
     }
     if (media.value.length >= GROUP_MAX_MEDIA) {
       removed.value.push(last)
-      addError.value = `A post can have up to ${GROUP_MAX_MEDIA} photos.`
+      addError.value = i18n.global.t('webui.groups.use_group_post_editor.max_photos', { count: GROUP_MAX_MEDIA })
       return
     }
     media.value.splice(Math.min(last.index, media.value.length), 0, last.item)
@@ -125,7 +126,7 @@ export function useGroupPostEditor(post: GroupPost) {
     } catch (error) {
       if (!controller.signal.aborted) {
         remove(id)
-        addError.value = getErrorMessage(error, 'One of those photos is too large.')
+        addError.value = getErrorMessage(error, i18n.global.t('webui.groups.use_group_post_editor.photo_too_large'))
       }
     } finally {
       if (fitting.get(id) === controller) {
@@ -139,11 +140,13 @@ export function useGroupPostEditor(post: GroupPost) {
     addNotice.value = ''
     for (const file of Array.from(list)) {
       if (media.value.length >= GROUP_MAX_MEDIA) {
-        addError.value = `A post can have up to ${GROUP_MAX_MEDIA} photos.`
+        addError.value = i18n.global.t('webui.groups.use_group_post_editor.max_photos', { count: GROUP_MAX_MEDIA })
         break
       }
       if (!ACCEPT.includes(file.type)) {
-        addError.value = `Photos must be ${GROUP_PHOTO_TYPES_TEXT}.`
+        addError.value = i18n.global.t('webui.groups.use_group_post_editor.photo_types', {
+          types: groupPhotoTypesText(),
+        })
         continue
       }
       const oversized = file.size > maxBytes.value

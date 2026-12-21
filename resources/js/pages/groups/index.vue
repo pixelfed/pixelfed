@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import CountBadge from '@/components/CountBadge.vue'
@@ -33,6 +34,7 @@ import type { GroupFeedLayout } from '@/types/groups'
 import { badgeLabel } from '@/utils/format'
 import { groupRoute } from '@/utils/groups'
 import type { IconName } from '@/utils/ionicons'
+const { t } = useI18n()
 
 type GroupsTab = GroupsStartTab | 'notifications'
 
@@ -129,14 +131,15 @@ const TAB_ROUTES: Record<GroupsStartTab, string> = {
 }
 
 const TABS: { key: GroupsStartTab; label: string; icon: IconName; activeIcon: IconName }[] = [
-  { key: 'discover', label: 'Discover', icon: 'compass-outline', activeIcon: 'compass' },
-  { key: 'feed', label: 'Your feed', icon: 'newspaper-outline', activeIcon: 'newspaper' },
-  { key: 'yours', label: 'Your groups', icon: 'people-outline', activeIcon: 'people' },
+  { key: 'discover', label: 'webui.groups.index_page.tab_discover', icon: 'compass-outline', activeIcon: 'compass' },
+  { key: 'feed', label: 'webui.groups.index_page.tab_feed', icon: 'newspaper-outline', activeIcon: 'newspaper' },
+  { key: 'yours', label: 'webui.groups.index_page.tab_yours', icon: 'people-outline', activeIcon: 'people' },
 ]
 
 const tabs = computed(() =>
   TABS.map((item) => ({
     ...item,
+    label: t(item.label),
     to: { name: item.key === startShows.value ? 'groups' : TAB_ROUTES[item.key] },
     active: shown.value === item.key,
     dot: item.key === 'yours' && hasNew.value,
@@ -152,23 +155,25 @@ const titleClass = computed(() =>
   <GroupUnavailable
     v-if="config.isError.value"
     :error="config.error.value"
-    title="Groups are not available on this server"
+    :title="t('webui.groups.index_page.unavailable_title')"
   />
 
   <div v-else class="@container/groups flex flex-col" :class="active === 'dock' ? 'gap-5' : 'gap-6 pt-8'">
     <header v-if="shown === 'notifications'" class="flex items-center gap-2" data-groups-notifications-head>
       <RouterLink
         :to="{ name: 'groups' }"
-        aria-label="Back to Groups"
+        :aria-label="t('webui.groups.index_page.back_label')"
         class="-ml-2.5 flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-tile"
         data-page-back
       >
         <AppIcon name="chevron-back" :size="24" />
       </RouterLink>
-      <h1 class="min-w-0 flex-1 truncate font-display" :class="titleClass">Notifications</h1>
+      <h1 class="min-w-0 flex-1 truncate font-display" :class="titleClass">
+        {{ t('webui.groups.index_page.notifications_title') }}
+      </h1>
       <RouterLink
         :to="{ name: 'groupsPreferences' }"
-        aria-label="Groups settings"
+        :aria-label="t('webui.groups.index_page.settings_label')"
         class="flex size-touch shrink-0 items-center justify-center rounded-full bg-tile hover:bg-hover"
         data-groups-settings-link
       >
@@ -177,11 +182,11 @@ const titleClass = computed(() =>
     </header>
 
     <header v-else class="flex items-center gap-2">
-      <h1 class="flex-1 font-display" :class="titleClass">Groups</h1>
+      <h1 class="flex-1 font-display" :class="titleClass">{{ t('webui.groups.index_page.title') }}</h1>
       <RouterLink
         v-if="!guest"
         :to="{ name: 'groupsPreferences' }"
-        aria-label="Groups settings"
+        :aria-label="t('webui.groups.index_page.settings_label')"
         class="flex size-touch shrink-0 items-center justify-center rounded-full bg-tile hover:bg-hover"
         data-groups-settings-link
       >
@@ -190,7 +195,7 @@ const titleClass = computed(() =>
       <RouterLink
         v-if="!guest"
         :to="{ name: 'groupsNotifications' }"
-        :aria-label="badgeLabel('Group notifications', bellCount)"
+        :aria-label="badgeLabel(t('webui.groups.index_page.bell_label'), bellCount)"
         class="flex size-touch shrink-0 items-center justify-center rounded-full bg-tile hover:bg-hover"
         data-groups-bell
       >
@@ -203,7 +208,7 @@ const titleClass = computed(() =>
         <RouterLink
           v-if="active === 'dock'"
           :to="{ name: 'groupsCreate' }"
-          aria-label="Create group"
+          :aria-label="t('webui.groups.index_page.create_group')"
           class="flex size-touch items-center justify-center rounded-full bg-ink text-bg"
         >
           <AppIcon name="add" :size="22" />
@@ -213,7 +218,7 @@ const titleClass = computed(() =>
           :to="{ name: 'groupsCreate' }"
           class="inline-flex h-touch items-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
         >
-          Create group
+          {{ t('webui.groups.index_page.create_group') }}
         </RouterLink>
       </template>
     </header>
@@ -225,7 +230,7 @@ const titleClass = computed(() =>
 
     <template v-else>
       <div v-if="!guest" class="flex gap-3" :class="active === 'dock' ? 'flex-col' : 'items-start'">
-        <GroupTabs label="Groups sections" :items="tabs" />
+        <GroupTabs :label="t('webui.groups.index_page.tabs_label')" :items="tabs" />
         <GroupFeedLayoutPicker
           v-if="shown === 'feed' && myGroups.length"
           :model-value="layout"
@@ -245,7 +250,7 @@ const titleClass = computed(() =>
       <template v-else>
         <section
           v-if="myGroups.length && shown === 'feed'"
-          aria-label="Your groups"
+          :aria-label="t('webui.groups.index_page.tab_yours')"
           class="-mx-1 flex [scrollbar-width:none] gap-3.5 overflow-x-auto px-1 pb-1 dock:-mr-4"
           :class="sidebar ? '@4xl/groups:hidden' : ''"
         >
@@ -278,12 +283,12 @@ const titleClass = computed(() =>
             class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"
           >
             <AppIcon name="people-outline" :size="32" class="text-mute" />
-            <p class="font-semibold">Posts from your groups show up here</p>
+            <p class="font-semibold">{{ t('webui.groups.index_page.feed_empty_title') }}</p>
             <p class="max-w-[340px] text-small text-pretty text-mute">
-              Join a group or two and catch up on everything in one place.
+              {{ t('webui.groups.index_page.feed_empty_hint') }}
             </p>
             <RouterLink :to="{ name: 'groupsDiscover' }" class="mt-2 text-small font-semibold text-accent">
-              Discover groups
+              {{ t('webui.groups.index_page.discover_groups') }}
             </RouterLink>
           </div>
 
@@ -298,22 +303,30 @@ const titleClass = computed(() =>
                 data-group-feed-filter
               >
                 <GroupAvatar :src="filteredGroup?.avatar ?? null" :name="filteredGroup?.name ?? ''" :size="32" />
-                <span class="min-w-0 flex-1 truncate text-[15px]">
-                  Only posts from
-                  <strong class="font-semibold">{{ filteredGroup?.name ?? 'one group' }}</strong>
-                </span>
+                <I18nT
+                  keypath="webui.groups.index_page.filter_label"
+                  tag="span"
+                  scope="global"
+                  class="min-w-0 flex-1 truncate text-[15px]"
+                >
+                  <template #name>
+                    <strong class="font-semibold">
+                      {{ filteredGroup?.name ?? t('webui.groups.index_page.filter_fallback') }}
+                    </strong>
+                  </template>
+                </I18nT>
                 <RouterLink
                   :to="groupRoute(feedGroup)"
                   class="shrink-0 px-2 text-small font-semibold hover:underline dock:hidden"
                 >
-                  Open group
+                  {{ t('webui.common.open_group') }}
                 </RouterLink>
                 <button
                   type="button"
                   class="inline-flex h-9 shrink-0 items-center rounded-full bg-surface px-4 text-[14px] font-semibold dark:bg-screen"
                   @click="filterFeed(null)"
                 >
-                  Show all
+                  {{ t('webui.groups.index_page.show_all') }}
                 </button>
               </div>
 
@@ -327,7 +340,7 @@ const titleClass = computed(() =>
                 can-interact
                 can-comment
                 show-group
-                :empty="feedGroup ? 'Nothing new in this group yet.' : 'Nothing new in your groups yet.'"
+                :empty="feedGroup ? t('webui.groups.index_page.empty_group') : t('webui.groups.index_page.empty_feed')"
                 @more="feed.fetchNextPage()"
               />
             </div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -8,7 +9,7 @@ import { useGroupInviteAction, useGroupInvites } from '@/composables/useGroupAdm
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupInvite } from '@/types/groups'
-import { pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { groupRoute, membershipLabel } from '@/utils/groups'
 
 const props = withDefaults(
@@ -20,6 +21,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const router = useRouter()
 const invites = useGroupInvites()
 const action = useGroupInviteAction()
@@ -41,7 +43,7 @@ function respond(invite: GroupInvite, accept: boolean) {
         }
       },
       onError: (error) => {
-        failure.value = getErrorMessage(error, 'That invite could not be updated.')
+        failure.value = getErrorMessage(error, t('webui.groups.group_invites_list.update_failed'))
       },
       onSettled: () => {
         acting.value = null
@@ -61,23 +63,27 @@ const small = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14p
 
 <template>
   <div v-if="!props.embedded || list.length || failure" class="flex flex-col gap-3">
-    <h2 v-if="props.embedded" class="text-small font-semibold text-mute">Invites</h2>
+    <h2 v-if="props.embedded" class="text-small font-semibold text-mute">
+      {{ t('webui.groups.group_invites_list.invites') }}
+    </h2>
     <p v-if="failure" class="text-caption text-like" role="alert">{{ failure }}</p>
 
     <div v-if="invites.isPending.value && !props.embedded" class="flex flex-col gap-3" aria-busy="true">
       <div v-for="index in 3" :key="index" class="h-[88px] rounded-tile bg-tile" />
     </div>
 
-    <p v-else-if="invites.isError.value" class="py-10 text-center text-mute">Invites did not load.</p>
+    <p v-else-if="invites.isError.value" class="py-10 text-center text-mute">
+      {{ t('webui.groups.group_invites_list.load_failed') }}
+    </p>
 
     <div
       v-else-if="list.length === 0 && !props.embedded"
       class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"
     >
       <AppIcon name="mail-outline" :size="32" class="text-mute" />
-      <p class="font-semibold">No invites right now</p>
+      <p class="font-semibold">{{ t('webui.groups.group_invites_list.empty_title') }}</p>
       <p class="max-w-[320px] text-small text-pretty text-mute">
-        When someone you know invites you to a group, it shows up here.
+        {{ t('webui.groups.group_invites_list.empty_hint') }}
       </p>
     </div>
 
@@ -93,15 +99,22 @@ const small = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14p
             <span class="truncate font-semibold">{{ invite.group.name }}</span>
             <span class="truncate text-small text-mute">
               {{ membershipLabel(invite.group.membership) }} ·
-              {{ pluralize(invite.group.member_count, 'member', 'members') }}
+              {{
+                t(
+                  'webui.groups.group_invites_list.member_count',
+                  { count: formatCount(invite.group.member_count) },
+                  invite.group.member_count,
+                )
+              }}
             </span>
             <span class="mt-1 flex items-center gap-1.5 text-small text-ink-soft">
               <Avatar :src="invite.account.avatar" :name="invite.account.username" :size="18" />
-              <span class="truncate">
-                <strong class="font-semibold">{{ invite.account.acct }}</strong>
-                invited you
-                {{ timeAgo(invite.created_at, 'short') }}
-              </span>
+              <I18nT keypath="webui.groups.group_invites_list.invited_you" tag="span" scope="global" class="truncate">
+                <template #account>
+                  <strong class="font-semibold">{{ invite.account.acct }}</strong>
+                </template>
+                <template #time>{{ timeAgo(invite.created_at, 'short') }}</template>
+              </I18nT>
             </span>
           </span>
         </RouterLink>
@@ -112,7 +125,7 @@ const small = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14p
             :disabled="acting === invite.id"
             @click="respond(invite, false)"
           >
-            Decline
+            {{ t('webui.groups.group_invites_list.decline') }}
           </button>
           <button
             type="button"
@@ -120,7 +133,11 @@ const small = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14p
             :disabled="acting === invite.id"
             @click="respond(invite, true)"
           >
-            {{ invite.group.membership === 'private' ? 'Accept' : 'Join' }}
+            {{
+              invite.group.membership === 'private'
+                ? t('webui.groups.group_invites_list.accept')
+                : t('webui.groups.group_invites_list.join')
+            }}
           </button>
         </div>
       </li>

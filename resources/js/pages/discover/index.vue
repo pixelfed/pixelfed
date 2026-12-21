@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import DiscoverGrid from '@/components/DiscoverGrid.vue'
@@ -29,6 +30,7 @@ const TRENDING = 'trending'
 const BLOCK = 12
 const BIG = [0, 7]
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { active, isCompact } = useLayout()
@@ -69,25 +71,29 @@ const blocked = computed(() => [home.error.value, posts.error.value].some(isForb
 const loading = computed(() => posts.isPending.value && !blocked.value)
 
 const chips = computed<{ value: string; label: string; icon?: IconName }[]>(() => [
-  { value: FOR_YOU, label: user.value ? 'Discover' : 'Popular', icon: 'sparkles-outline' },
-  { value: TRENDING, label: 'Trending', icon: 'flame-outline' },
+  {
+    value: FOR_YOU,
+    label: user.value ? t('webui.discover.title') : t('webui.common.popular'),
+    icon: 'sparkles-outline',
+  },
+  { value: TRENDING, label: t('webui.common.trending'), icon: 'flame-outline' },
   ...categories.value.map((item) => ({ value: item.slug, label: item.name })),
 ])
 
 const subtitle = computed(() => {
   if (feed.value === TRENDING) {
-    return `The most popular posts on ${server} this week`
+    return t('webui.discover.subtitle_trending', { server })
   }
   if (category.value) {
-    return `Popular in ${category.value.name}`
+    return t('webui.discover.subtitle_category', { category: category.value.name })
   }
   if (state.value === 'personal') {
-    return 'A curated feed of posts you might have missed'
+    return t('webui.discover.subtitle_personal')
   }
   if (state.value === 'learning') {
-    return `Popular on ${server} while it gets to know you`
+    return t('webui.discover.subtitle_learning', { server })
   }
-  return `Popular on ${server}`
+  return t('webui.discover.subtitle_popular', { server })
 })
 
 const hiddenAuthors = computed(
@@ -130,12 +136,12 @@ const dismissed = computed(() => {
 
 const emptyText = computed(() => {
   if (category.value) {
-    return `Nothing in ${category.value.name} right now. Check back soon.`
+    return t('webui.discover.empty_category', { category: category.value.name })
   }
   if (feed.value === TRENDING) {
-    return 'Nothing is trending this week yet.'
+    return t('webui.discover.empty_trending')
   }
-  return `Nothing to discover yet. Posts show up here once people on ${server} start sharing.`
+  return t('webui.discover.empty', { server })
 })
 
 watch(
@@ -153,7 +159,7 @@ const kitsLink = computed(() => [
   isDock.value ? 'h-[34px] pl-3 text-[13px]' : 'h-9 pl-3.5 text-[14px]',
 ])
 
-useDocumentTitle('Discover')
+useDocumentTitle(() => t('webui.discover.title'))
 
 useInfiniteScroll(sentinel, () => {
   if (posts.hasNextPage.value && !posts.isFetchingNextPage.value) {
@@ -192,14 +198,14 @@ function closeIntro() {
 function hide(status: Status, kind: DiscoverHideKind) {
   dismiss(status, kind, feed.value).catch(() => {
     toast.show({
-      message: kind === 'author' ? 'Their posts were not hidden. Try again.' : 'Post not hidden. Try again.',
+      message: kind === 'author' ? t('webui.discover.hide_author_failed') : t('webui.discover.hide_post_failed'),
     })
   })
 }
 
 function restore(status: Status, kind: DiscoverHideKind) {
   undo(status, kind).catch(() => {
-    toast.show({ message: 'Undo did not go through. Try again.' })
+    toast.show({ message: t('webui.discover.undo_failed') })
   })
 }
 
@@ -212,9 +218,9 @@ async function copy(status: Status) {
     ).href
   try {
     await navigator.clipboard.writeText(url)
-    toast.show({ message: 'Link copied', icon: 'link-outline' })
+    toast.show({ message: t('webui.common.link_copied'), icon: 'link-outline' })
   } catch {
-    toast.show({ message: 'Link not copied. Try again.' })
+    toast.show({ message: t('webui.discover.copy_failed') })
   }
 }
 </script>
@@ -222,12 +228,14 @@ async function copy(status: Status) {
 <template>
   <div class="flex flex-col" :class="isDock ? 'gap-3' : 'gap-[18px] pt-9'">
     <header v-if="isDock" class="flex min-h-12 items-center justify-between gap-2">
-      <h1 class="font-display text-[24px] leading-[1.15] font-bold tracking-[-0.03em]">Discover</h1>
+      <h1 class="font-display text-[24px] leading-[1.15] font-bold tracking-[-0.03em]">
+        {{ t('webui.discover.title') }}
+      </h1>
       <div class="-mr-2 flex items-center gap-0.5">
         <DiscoverLayoutSwitch v-model="layout" small />
         <button
           type="button"
-          aria-label="How Discover works"
+          :aria-label="t('webui.discover.how_it_works')"
           class="flex size-10 items-center justify-center rounded-full text-mute hover:bg-tile hover:text-ink"
           data-discover-info
           @click="intro = 'info'"
@@ -236,7 +244,7 @@ async function copy(status: Status) {
         </button>
         <RouterLink
           :to="{ name: 'search' }"
-          aria-label="Search"
+          :aria-label="t('webui.common.search')"
           class="flex size-10 items-center justify-center rounded-full hover:bg-tile"
           data-discover-search
         >
@@ -247,7 +255,9 @@ async function copy(status: Status) {
 
     <header v-else class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <div class="flex min-w-0 flex-col gap-1.5">
-        <h1 class="font-display text-[30px] leading-[1.1] font-bold tracking-[-0.03em]">Discover</h1>
+        <h1 class="font-display text-[30px] leading-[1.1] font-bold tracking-[-0.03em]">
+          {{ t('webui.discover.title') }}
+        </h1>
         <p class="text-[14px] text-mute" data-discover-subtitle>{{ subtitle }}</p>
       </div>
       <div class="flex items-center gap-1.5">
@@ -258,7 +268,7 @@ async function copy(status: Status) {
           @click="intro = 'info'"
         >
           <AppIcon name="information-circle-outline" :size="17" />
-          How Discover works
+          {{ t('webui.discover.how_it_works') }}
         </button>
         <DiscoverLayoutSwitch v-model="layout" />
       </div>
@@ -267,7 +277,7 @@ async function copy(status: Status) {
     <div v-if="!blocked" class="flex items-center gap-2">
       <div
         role="group"
-        aria-label="Feeds"
+        :aria-label="t('webui.discover.feeds')"
         class="flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
         :class="
           isCompact
@@ -280,7 +290,7 @@ async function copy(status: Status) {
       >
         <RouterLink v-if="kitsOn && isCompact" :to="{ name: 'starterKits' }" :class="kitsLink" data-discover-kits>
           <AppIcon name="people-outline" :size="15" />
-          Starter kits
+          {{ t('webui.discover.starter_kits') }}
           <AppIcon name="chevron-forward" :size="13" class="opacity-70" />
         </RouterLink>
         <button
@@ -304,7 +314,7 @@ async function copy(status: Status) {
         <span aria-hidden="true" class="h-[22px] w-px shrink-0 bg-line" />
         <RouterLink :to="{ name: 'starterKits' }" :class="kitsLink" data-discover-kits>
           <AppIcon name="people-outline" :size="16" />
-          Starter kits
+          {{ t('webui.discover.starter_kits') }}
           <AppIcon name="chevron-forward" :size="14" class="opacity-70" />
         </RouterLink>
       </template>
@@ -318,13 +328,13 @@ async function copy(status: Status) {
       <span class="flex size-16 items-center justify-center rounded-full bg-tile">
         <AppIcon name="compass-outline" :size="30" />
       </span>
-      <h2 class="font-display text-title">Log in to see Discover</h2>
-      <p class="text-[15px] text-pretty text-mute">A curated feed of posts you might have missed on {{ server }}.</p>
+      <h2 class="font-display text-title">{{ t('webui.discover.login_title') }}</h2>
+      <p class="text-[15px] text-pretty text-mute">{{ t('webui.discover.login_body', { server }) }}</p>
       <a
         :href="loginUrl(route.fullPath)"
         class="mt-2 inline-flex h-11 items-center rounded-full bg-ink px-6 text-[15px] font-semibold text-bg"
       >
-        Log in
+        {{ t('webui.common.log_in') }}
       </a>
     </div>
 
@@ -344,9 +354,9 @@ async function copy(status: Status) {
     </div>
 
     <div v-else-if="posts.isError.value" class="flex flex-col items-center gap-2 py-16 text-center">
-      <p class="text-mute">Discover did not load.</p>
+      <p class="text-mute">{{ t('webui.discover.load_failed') }}</p>
       <button type="button" class="min-h-touch text-small font-semibold text-accent" @click="posts.refetch()">
-        Try again
+        {{ t('webui.common.try_again') }}
       </button>
     </div>
 
@@ -368,7 +378,7 @@ async function copy(status: Status) {
         />
       </div>
       <p v-if="!posts.hasNextPage.value" class="py-8 text-center text-small text-mute" data-discover-end>
-        You're all caught up. Check back later for more.
+        {{ t('webui.discover.end') }}
       </p>
     </template>
 

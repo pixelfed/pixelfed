@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { fetchAccountSettings, fetchEmailSettings } from '@/api/settings'
 import SettingsCard from '@/components/Settings/SettingsCard.vue'
 import SettingsLinkRow from '@/components/Settings/SettingsLinkRow.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
-import { settingsGroup, settingsRoute, visiblePages } from '@/lib/settingsNav'
+import { pageLabel, settingsGroup, settingsRoute, visiblePages } from '@/lib/settingsNav'
 import type { SettingsNavPage } from '@/lib/settingsNav'
 import { formatBytes } from '@/utils/format'
+
+const { t } = useI18n()
 
 const account = useQuery({
   queryKey: keys.settings('account'),
@@ -52,12 +55,12 @@ function value(page: SettingsNavPage): string {
 </script>
 
 <template>
-  <SettingsPage page="Account" title="Account">
+  <SettingsPage page="Account" :title="t('webui.common.account')">
     <SettingsCard>
       <SettingsLinkRow
         v-for="page in signIn"
         :key="page.key"
-        :label="page.key"
+        :label="pageLabel(page.key)"
         :hint="page.hint"
         :value="value(page)"
         :to="settingsRoute(page.key)"
@@ -65,25 +68,30 @@ function value(page: SettingsNavPage): string {
       />
     </SettingsCard>
 
-    <SettingsCard v-if="moving.length" title="Moving accounts">
+    <SettingsCard v-if="moving.length" :title="t('webui.settings.account.moving_accounts')">
       <SettingsLinkRow
         v-for="page in moving"
         :key="page.key"
-        :label="page.key"
+        :label="pageLabel(page.key)"
         :hint="page.hint"
         :to="settingsRoute(page.key)"
         class="px-4 hover:bg-tile"
       />
     </SettingsCard>
 
-    <section v-if="storage" aria-label="Storage" data-setting="Storage" class="flex flex-col gap-2 px-1 pt-1">
-      <h2 class="text-small font-semibold text-mute">Storage</h2>
+    <section
+      v-if="storage"
+      :aria-label="t('webui.settings.account.storage')"
+      data-setting="Storage"
+      class="flex flex-col gap-2 px-1 pt-1"
+    >
+      <h2 class="text-small font-semibold text-mute">{{ t('webui.settings.account.storage') }}</h2>
       <div
         role="progressbar"
         :aria-valuenow="storage.percent"
         aria-valuemin="0"
         aria-valuemax="100"
-        aria-label="Storage used"
+        :aria-label="t('webui.settings.account.storage_used')"
         class="h-2 overflow-hidden rounded-full bg-tile"
       >
         <span
@@ -93,8 +101,15 @@ function value(page: SettingsNavPage): string {
         />
       </div>
       <p class="flex justify-between text-caption text-mute">
-        <span>{{ storage.percent }}% used</span>
-        <span>{{ formatBytes(storage.used) }} of {{ formatBytes(storage.limit) }}</span>
+        <span>{{ t('webui.settings.account.percent_used', { percent: storage.percent }) }}</span>
+        <span>
+          {{
+            t('webui.settings.account.used_of_limit', {
+              used: formatBytes(storage.used),
+              limit: formatBytes(storage.limit),
+            })
+          }}
+        </span>
       </p>
     </section>
   </SettingsPage>

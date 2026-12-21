@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import CollectionThumb from '@/components/CollectionThumb.vue'
 import IconButton from '@/components/IconButton.vue'
 import PinnedCollectionsPicker from '@/components/Settings/PinnedCollectionsPicker.vue'
 import { useSession } from '@/composables/useSession'
 import type { Collection } from '@/types/pixelfed'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { MAX_PINNED_COLLECTIONS } from '@/utils/profileDisplay'
 
 const props = defineProps<{
@@ -14,6 +15,7 @@ const props = defineProps<{
   loading?: boolean
 }>()
 
+const { t } = useI18n()
 const model = defineModel<string[]>({ required: true })
 
 const { user } = useSession()
@@ -55,7 +57,7 @@ function onPicked(ids: string[]) {
     <ol
       v-if="rows.length"
       class="flex flex-col rounded-2xl border border-line"
-      aria-label="Pinned collections, in order"
+      :aria-label="t('webui.settings.pinned_collections.list_label')"
     >
       <li
         v-for="(collection, index) in rows"
@@ -65,12 +67,24 @@ function onPicked(ids: string[]) {
       >
         <CollectionThumb :collection="collection" />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="truncate text-[15px] font-semibold">{{ collection.title || 'Untitled' }}</span>
-          <span class="text-caption text-mute">{{ pluralize(collection.post_count, 'post', 'posts') }}</span>
+          <span class="truncate text-[15px] font-semibold">{{ collection.title || t('webui.common.untitled') }}</span>
+          <span class="text-caption text-mute">
+            {{
+              t(
+                'webui.settings.pinned_collections.post_count',
+                { count: formatCount(collection.post_count) },
+                collection.post_count,
+              )
+            }}
+          </span>
         </span>
         <IconButton
           icon="chevron-up"
-          :label="`Move ${collection.title || 'Untitled'} earlier`"
+          :label="
+            t('webui.settings.pinned_collections.move_earlier', {
+              title: collection.title || t('webui.common.untitled'),
+            })
+          "
           :size="18"
           :disabled="index === 0"
           class="disabled:opacity-30 disabled:hover:bg-transparent"
@@ -78,7 +92,9 @@ function onPicked(ids: string[]) {
         />
         <IconButton
           icon="chevron-down"
-          :label="`Move ${collection.title || 'Untitled'} later`"
+          :label="
+            t('webui.settings.pinned_collections.move_later', { title: collection.title || t('webui.common.untitled') })
+          "
           :size="18"
           :disabled="index === rows.length - 1"
           class="disabled:opacity-30 disabled:hover:bg-transparent"
@@ -86,7 +102,9 @@ function onPicked(ids: string[]) {
         />
         <IconButton
           icon="close"
-          :label="`Unpin ${collection.title || 'Untitled'}`"
+          :label="
+            t('webui.settings.pinned_collections.unpin', { title: collection.title || t('webui.common.untitled') })
+          "
           :size="18"
           @click="remove(collection.id)"
         />
@@ -94,13 +112,13 @@ function onPicked(ids: string[]) {
     </ol>
 
     <div v-else-if="!loading && !hasPublic" class="flex flex-col items-start gap-2.5 rounded-2xl bg-tile p-4">
-      <span class="text-[15px]">You don't have any public collections yet.</span>
+      <span class="text-[15px]">{{ t('webui.settings.pinned_collections.none_public') }}</span>
       <RouterLink
         v-if="user"
         :to="{ name: 'profile', params: { username: user.username }, query: { tab: 'collections' } }"
         class="text-small font-semibold text-accent"
       >
-        Go to your collections
+        {{ t('webui.settings.pinned_collections.go_to_collections') }}
       </RouterLink>
     </div>
 
@@ -111,7 +129,7 @@ function onPicked(ids: string[]) {
       @click="picking = true"
     >
       <AppIcon name="add" :size="16" />
-      {{ rows.length ? 'Choose collections' : 'Pin collections' }}
+      {{ rows.length ? t('webui.settings.pinned_collections.choose') : t('webui.settings.pinned_collections.pin') }}
     </button>
 
     <PinnedCollectionsPicker
