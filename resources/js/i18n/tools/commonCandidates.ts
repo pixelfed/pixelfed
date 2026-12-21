@@ -20,11 +20,6 @@ function qualifies(text: string): boolean {
   return text.split(/\s+/).length <= MAX_WORDS && !PLACEHOLDER.test(text)
 }
 
-/**
- * Literals of at most three words, without placeholders, that appear in
- * components of at least three different folders. Sorted by folder count,
- * then occurrence count, then text.
- */
 export function commonCandidates(files: Record<string, string>): CommonCandidate[] {
   const seen = new Map<string, { folders: Set<string>; count: number }>()
   for (const [file, source] of Object.entries(files)) {

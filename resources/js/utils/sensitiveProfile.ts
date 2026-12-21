@@ -9,7 +9,6 @@ const SENSITIVE_LABEL_KEYS: { key: SensitiveLabel; text: string }[] = [
   { key: 'other', text: 'webui.common.other' },
 ]
 
-/** Labels resolve in the active locale when `label` is read. */
 export const SENSITIVE_LABELS: { key: SensitiveLabel; label: string }[] = SENSITIVE_LABEL_KEYS.map(({ key, text }) =>
   Object.defineProperties({ key } as { key: SensitiveLabel; label: string }, {
     label: { enumerable: true, get: () => i18n.global.t(text) },

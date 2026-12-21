@@ -27,7 +27,6 @@ function tr(key: string, named?: Record<string, unknown>, plural?: number): stri
   return plural === undefined ? i18n.global.t(key, named ?? {}) : i18n.global.t(key, named ?? {}, plural)
 }
 
-/** Copies `base` and adds text properties that resolve in the active locale each time they are read. */
 function lazy<T extends object, K extends string>(base: T, keys: Record<K, string>): T & Record<K, string> {
   const out = { ...base }
   for (const [prop, key] of Object.entries<string>(keys)) {

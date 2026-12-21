@@ -2,8 +2,6 @@ import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { duplicatedCommon } from '@/i18n/tools/placement'
 
-// **Validates: Requirements 1.2, 1.3, 9.8**
-
 const text = fc.constantFrom('Save', 'Cancel', 'Delete', 'Post', 'Follow', 'Share', 'Report')
 const name = fc.stringMatching(/^[a-z][a-z0-9]{0,5}$/)
 const flat = fc.dictionary(name, text, { minKeys: 0, maxKeys: 5 })

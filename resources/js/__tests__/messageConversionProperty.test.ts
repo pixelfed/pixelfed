@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { pluralRule } from '@/i18n/plural'
 
-// Mirrors App\Util\Localization\FrontendMessages::escape()/convert() for the supported message shapes.
 function escape(text: string): string {
   const named = text.replace(/(?<![\w:/]):([A-Za-z_][A-Za-z0-9_]*)/g, '{$1}')
   return named.replace(/\{[A-Za-z_][A-Za-z0-9_]*\}|[{}@|]/g, (m) => (m.length > 1 ? m : `{'${m}'}`))
@@ -60,7 +59,6 @@ function vueRender(converted: string, count: number, values: Record<string, stri
 
 describe('message conversion', () => {
   it('renders converted messages like Laravel and leaves no :name behind', () => {
-    // Validates: Requirements 2.1, 2.2, 2.3, 2.6
     fc.assert(
       fc.property(message, params, fc.integer({ min: 0, max: 1000 }), ({ forms, zero }, values, count) => {
         const converted = convert(forms)

@@ -2,7 +2,6 @@ import { describe, it } from 'vitest'
 import * as fc from 'fast-check'
 import { extractKeys, missingKeys } from '@/i18n/tools/keys'
 
-// Segments are prefixed so they never collide with each other or inherited object props.
 const segment = fc.stringMatching(/^[a-z][a-zA-Z0-9]{0,6}$/).map((s) => `k${s}`)
 const keyArb = fc.array(segment, { minLength: 2, maxLength: 4 }).map((parts) => parts.join('.'))
 

@@ -772,7 +772,6 @@ export const batches: Batch[] = [
   },
 ]
 
-/** Section a file may read keys from, picked by the longest matching folder or file prefix. */
 export function sectionFor(batch: Batch, file: string): string | undefined {
   let best: string | undefined
   for (const prefix of Object.keys(batch.sections)) {

@@ -47,11 +47,6 @@ function walk(node: AstNode, found: Hardcoded[]): void {
   }
 }
 
-/**
- * Finds user-facing literals in a component's template: text nodes and the
- * placeholder, title, alt, aria-label and label attributes. Accepts a full
- * single-file component or a bare template fragment.
- */
 export function findHardcoded(source: string): Hardcoded[] {
   const hasTemplate = /<template[\s>]/.test(source)
   const { descriptor } = parse(hasTemplate ? source : `<template>${source}</template>`)

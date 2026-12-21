@@ -142,4 +142,3 @@ Areas are converted in batches of at most 40 `.vue` files, listed in `i18n/tools
 5. In `batches.ts`, set the batch's `sections` and mark it `done: true`.
 6. Run `php artisan i18n:export --force` and commit the generated JSON. Fix any key the command reports as skipped.
 7. Run the PHP tests, `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`.
-8. Update `TODO.i18n.md` for the areas still open.

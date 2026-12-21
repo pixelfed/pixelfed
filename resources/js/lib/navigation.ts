@@ -16,10 +16,6 @@ export const NAV_LABEL_KEYS = {
   moreUnread: 'webui.layouts.nav.more_unread',
 } as const
 
-/**
- * Every name the main navigation shows or reads out. Each property resolves
- * in the active locale when it is read, so read it while rendering.
- */
 export const NAV_LABELS = Object.defineProperties(
   {},
   Object.fromEntries(

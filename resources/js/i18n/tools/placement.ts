@@ -2,11 +2,6 @@ import type { Messages } from './keys'
 
 const COMMON_PREFIX = 'webui.common.'
 
-/**
- * Keys that are neither in the shared common group nor in the file's own
- * section. The section is the first segment after `webui` and may itself be a
- * dotted prefix such as `settings.privacy`.
- */
 export function misplacedKeys(_file: string, keys: string[], ownSection: string): string[] {
   const own = `webui.${ownSection}.`
   return keys.filter((key) => !key.startsWith(COMMON_PREFIX) && !key.startsWith(own))
@@ -26,10 +21,6 @@ function isTree(value: unknown): value is Messages {
   return value !== null && typeof value === 'object'
 }
 
-/**
- * Page keys whose English text equals the text of a common key. Accepts either
- * the full message tree (with a `webui` root) or the tree under `webui`.
- */
 export function duplicatedCommon(messages: Messages): Array<{ key: string; common: string }> {
   const rooted = !('common' in messages) && isTree(messages.webui)
   const root = rooted ? (messages.webui as Messages) : messages
@@ -60,10 +51,6 @@ export const MAX_KEY_DEPTH = 3
 
 const SNAKE_CASE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/
 
-/**
- * Checks the key tree under `webui`: every segment is lowercase snake_case
- * and no key sits deeper than three levels. Returns the offending key paths.
- */
 export function invalidKeyNames(tree: Messages, maxDepth = MAX_KEY_DEPTH): string[] {
   const invalid: string[] = []
   const visit = (node: Messages, path: string[]): void => {
