@@ -67,10 +67,6 @@ A string belongs in `webui.common` only when all of these hold:
 3. It is a generic action, status or label whose meaning doesn't depend on the page (Log in, Save, Cancel, Follow, Loading…).
 4. The literal appears in `.vue` files of at least three different folders under `resources/js`.
 
-To list candidates with counts and folders, run:
-
-```sh
-npm run i18n:common
 ```
 
 If you meet a qualifying string that isn't in the section yet, add it and switch the files that already use their own copy. A page key whose English equals a common key fails the tests, which forces the switch.

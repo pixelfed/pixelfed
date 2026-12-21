@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { commonCandidates } from '@/i18n/tools/commonCandidates'
 import { duplicatedCommon, invalidKeyNames, isValidKeyTree, misplacedKeys } from '@/i18n/tools/placement'
 
 describe('misplacedKeys', () => {
@@ -35,28 +34,5 @@ describe('key tree validation', () => {
   it('rejects other casing and deeper nesting', () => {
     const tree = { Settings: { a: 'x' }, ok: { camelCase: 'y', a: { b: { c: 'z' } } } }
     expect(invalidKeyNames(tree)).toEqual(['Settings', 'ok.camelCase', 'ok.a.b.c'])
-  })
-})
-
-describe('commonCandidates', () => {
-  const page = (text: string) => `<template><button>${text}</button></template>`
-
-  it('keeps short placeholder-free strings seen in three folders', () => {
-    const files = {
-      'a/One.vue': page('Save'),
-      'b/Two.vue': page('Save'),
-      'c/Three.vue': page('Save'),
-      'a/Four.vue': page('Only two'),
-      'b/Five.vue': page('Only two'),
-      'a/Six.vue': page('One two three four'),
-      'b/Seven.vue': page('One two three four'),
-      'c/Eight.vue': page('One two three four'),
-    }
-    expect(commonCandidates(files)).toEqual([{ text: 'Save', folders: ['a', 'b', 'c'], count: 3 }])
-  })
-
-  it('counts a folder once for distinctness', () => {
-    const files = { 'a/One.vue': page('Save'), 'a/Two.vue': page('Save'), 'b/Three.vue': page('Save') }
-    expect(commonCandidates(files)).toEqual([])
   })
 })
