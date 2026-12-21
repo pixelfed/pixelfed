@@ -221,6 +221,12 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, wide: true, title: 'Archive' },
       },
       {
+        path: 'i/circles',
+        name: 'circles',
+        component: () => import('@/pages/circles/index.vue'),
+        meta: { requiresAuth: true, wide: true, title: 'Circles' },
+      },
+      {
         path: 'notifications',
         name: 'notifications',
         component: () => import('@/pages/notifications/index.vue'),
@@ -341,6 +347,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settingsQuotes',
             component: () => import('@/pages/settings/privacy/quotes.vue'),
             meta: { title: 'Quotes of your posts' },
+          },
+          {
+            path: 'privacy/comment-blocks',
+            name: 'settingsCommentBlocks',
+            component: () => import('@/pages/settings/privacy/comment-blocks.vue'),
+            meta: { title: 'Blocked from commenting' },
           },
           {
             path: 'security',

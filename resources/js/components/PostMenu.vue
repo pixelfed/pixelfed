@@ -8,6 +8,7 @@ import { pinStatus, unpinStatus } from '@/api/statuses'
 import AddToCollectionModal from '@/components/AddToCollectionModal.vue'
 import CameraDetailsModal from '@/components/camera/CameraDetailsModal.vue'
 import CollectedByModal from '@/components/CollectedByModal.vue'
+import CommentSettingsModal from '@/components/CommentSettingsModal.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import EmbedModal from '@/components/EmbedModal.vue'
@@ -19,6 +20,7 @@ import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useArchiveActions } from '@/composables/useArchive'
 import { useCameraView } from '@/composables/useCameraView'
 import { usePostModal } from '@/composables/usePostModal'
+import { isProtected } from '@/composables/useProtectedComments'
 import { prefetchModerationPost, useModeratePost, type ModerationAction } from '@/composables/usePostModeration'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
@@ -66,6 +68,7 @@ const reporting = ref(false)
 const collecting = ref(false)
 const collectedBy = ref(false)
 const editing = ref(false)
+const commentSettingsOpen = ref(false)
 const confirming = ref(false)
 const archiving = ref(false)
 const cameraOpen = ref(false)
@@ -323,6 +326,9 @@ async function copyLink() {
       </DropdownItem>
       <DropdownItem v-if="cameraMenu" icon="camera-outline" @select="cameraOpen = true">Camera details</DropdownItem>
       <DropdownItem v-if="editable" icon="create-outline" @select="editing = true">Edit</DropdownItem>
+      <DropdownItem v-if="isSelf && isProtected(post)" icon="chatbubbles-outline" @select="commentSettingsOpen = true">
+        Comment settings
+      </DropdownItem>
       <DropdownItem v-if="pinnable" icon="pin-outline" :disabled="pin.isPending.value" @select="pin.mutate()">
         {{ isPinned ? 'Unpin from profile' : 'Pin to profile' }}
       </DropdownItem>
@@ -369,6 +375,7 @@ async function copyLink() {
   </DropdownMenu>
 
   <PostEditModal v-if="editing" :status="post" @close="editing = false" />
+  <CommentSettingsModal v-if="commentSettingsOpen" :status="post" @close="commentSettingsOpen = false" />
   <CameraDetailsModal v-if="cameraOpen" :status="post" @close="cameraOpen = false" />
   <EmbedModal v-if="embedding" :target="embedTarget" :own="isSelf" @close="embedding = false" />
   <ConfirmModal

@@ -2,7 +2,9 @@
 
 namespace App\Util\Site;
 
+use App\Services\CircleService;
 use App\Services\EmbedService;
+use App\Services\GatedConversationService;
 use App\Services\Klipy\KlipyService;
 use App\Services\NewsroomService;
 use App\Services\RemoteStarterKitService;
@@ -102,6 +104,8 @@ class Config
                     'starter_kits' => StarterKitService::enabled(),
                     'remote_starter_kits' => RemoteStarterKitService::enabled(),
                     'gifs' => KlipyService::enabled(),
+                    'protected_comments' => GatedConversationService::enabled(),
+                    'circles' => CircleService::enabled(),
                     'embeds' => [
                         'post' => EmbedService::postsEnabled(),
                         'profile' => EmbedService::profilesEnabled(),

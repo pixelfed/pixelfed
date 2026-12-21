@@ -4,6 +4,7 @@ namespace App\Services\Federation;
 
 use App\Jobs\StatusPipeline\ReplyBackfillPipeline;
 use App\Models\Status;
+use App\Services\GatedConversationService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -71,6 +72,7 @@ class ReplyBackfillService
             && $host !== null
             && $root->reblog_of_id === null
             && in_array($root->scope, ThreadCollectionService::SCOPES, true)
+            && ! GatedConversationService::isProtected($root->id)
             && FederationPolicy::allows($host)
             && $root->created_at !== null
             && $root->created_at->lte(now()->subSeconds(max(0, (int) config('federation.activitypub.backfill.initial_wait'))));

@@ -9,6 +9,7 @@ use App\Services\AccountService;
 use App\Services\ActivityPubSignedFetchService;
 use App\Services\Federation\SignedFetchPolicy;
 use App\Services\Federation\ThreadCollectionService;
+use App\Services\GatedConversationService;
 use App\Services\HashidService;
 use App\Services\PublicContentService;
 use App\Services\Status\StatusFetcherService;
@@ -30,6 +31,10 @@ class StatusController extends Controller
     public function show(Request $request, string $username, string $id): View|JsonResponse|Response
     {
         if ($request->wantsJson() && (bool) config_cache('federation.activitypub.enabled')) {
+            if (self::isGatedId($id)) {
+                return app(GatedObjectController::class)->object($request, $username, $id);
+            }
+
             return $this->showActivityPub($request, $this->findForActivityPub($request, $username, $id));
         }
 
@@ -73,7 +78,7 @@ class StatusController extends Controller
             ->whereIn('scope', ['public', 'unlisted', 'private'])
             ->findOrFail($id);
 
-        abort_if($status->local_only, 404);
+        abort_if($status->local_only || GatedConversationService::isProtected($status->id), 404);
 
         $this->guardStatusVisibility($request, $user, $status);
 
@@ -94,6 +99,10 @@ class StatusController extends Controller
     {
         abort_unless((bool) config_cache('federation.activitypub.enabled'), 404);
 
+        if (self::isGatedId($id)) {
+            return app(GatedObjectController::class)->object($request, $username, $id);
+        }
+
         $user = Profile::whereNull('domain')->whereUsername($username)->firstOrFail();
 
         if ($user->status !== null) {
@@ -104,7 +113,7 @@ class StatusController extends Controller
             ->whereIn('scope', ['public', 'unlisted', 'private'])
             ->findOrFail($id);
 
-        abort_if($status->uri || $status->local_only, 404);
+        abort_if($status->uri || $status->local_only || GatedConversationService::isProtected($status->id), 404);
 
         $this->guardStatusVisibility($request, $user, $status);
 
@@ -143,6 +152,10 @@ class StatusController extends Controller
 
     public function context(Request $request, string $username, string $id): JsonResponse
     {
+        if (ctype_digit($id) && GatedConversationService::isProtected($id)) {
+            return app(GatedObjectController::class)->container($request, $username, $id);
+        }
+
         $status = $this->collectionStatus($request, $username, $id);
 
         abort_if($status->in_reply_to_id, 404);
@@ -184,6 +197,11 @@ class StatusController extends Controller
             'totalItems' => count($items),
             'first' => $page(1),
         ]);
+    }
+
+    protected static function isGatedId(string $id): bool
+    {
+        return ctype_digit($id) && (GatedConversationService::isProtected($id) || GatedConversationService::comment($id) !== null);
     }
 
     protected function collectionStatus(Request $request, string $username, string $id): Status

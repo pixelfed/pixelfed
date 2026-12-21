@@ -67,7 +67,7 @@ A string belongs in `webui.common` only when all of these hold:
 3. It is a generic action, status or label whose meaning doesn't depend on the page (Log in, Save, Cancel, Follow, Loading…).
 4. The literal appears in `.vue` files of at least three different folders under `resources/js`.
 
-```
+````
 
 If you meet a qualifying string that isn't in the section yet, add it and switch the files that already use their own copy. A page key whose English equals a common key fails the tests, which forces the switch.
 
@@ -91,7 +91,7 @@ Every other string gets its own key in the section of the page or area that uses
   ```ts
   const tabs = [{ id: 'blocked', label: 'webui.settings.privacy.blocked_title' }]
   // in the template: {{ t(tab.label) }}
-  ```
+````
 
 - Export a function that takes `t` and call it from `setup`:
 

@@ -55,6 +55,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\StoriesController as AdminStoriesV1Dot
 use App\Http\Controllers\Api\V1Dot2\Admin\TranslationModelsController as AdminTranslationModelsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\UsersController as AdminUsersV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\AnnouncementsController;
+use App\Http\Controllers\Api\V1Dot2\CirclesController;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
 use App\Http\Controllers\Api\V1Dot2\ComposeHashtagsController;
 use App\Http\Controllers\Api\V1Dot2\CountsController;
@@ -79,6 +80,7 @@ use App\Http\Controllers\Api\V1Dot2\NewsroomController as NewsroomPublicControll
 use App\Http\Controllers\Api\V1Dot2\PlaceController as PlaceApiController;
 use App\Http\Controllers\Api\V1Dot2\PortfolioController as PortfolioApiController;
 use App\Http\Controllers\Api\V1Dot2\ProfileController as ProfilePageController;
+use App\Http\Controllers\Api\V1Dot2\ProtectedCommentsController;
 use App\Http\Controllers\Api\V1Dot2\PublicContentController;
 use App\Http\Controllers\Api\V1Dot2\SearchController as SearchV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Settings\AccessibilityController as SettingsAccessibilityController;
@@ -606,6 +608,30 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('statuses/{id}/shares', [StatusSharesController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/quotes', [StatusQuotesController::class, 'index'])->whereNumber('id');
         Route::get('statuses/{id}/quote_approval', [StatusQuotesController::class, 'approval'])->whereNumber('id');
+        Route::get('statuses/{id}/comment-settings', [ProtectedCommentsController::class, 'settings'])->middleware($middleware)->whereNumber('id');
+        Route::patch('statuses/{id}/comment-settings', [ProtectedCommentsController::class, 'updateSettings'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
+        Route::get('statuses/{id}/comment-requests', [ProtectedCommentsController::class, 'requests'])->middleware($middleware)->whereNumber('id');
+        Route::delete('statuses/{id}/comments/{commentId}', [ProtectedCommentsController::class, 'remove'])->middleware($middleware)->middleware('throttle:120,1')->whereNumber(['id', 'commentId']);
+        Route::post('comment-requests/{id}/approve', [ProtectedCommentsController::class, 'approve'])->middleware($middleware)->middleware('throttle:120,1')->whereNumber('id');
+        Route::post('comment-requests/{id}/decline', [ProtectedCommentsController::class, 'decline'])->middleware($middleware)->middleware('throttle:120,1')->whereNumber('id');
+        Route::get('comment-blocks', [ProtectedCommentsController::class, 'blocks'])->middleware($middleware);
+        Route::post('comment-blocks', [ProtectedCommentsController::class, 'storeBlock'])->middleware($middleware)->middleware('throttle:60,1');
+        Route::delete('comment-blocks/{id}', [ProtectedCommentsController::class, 'destroyBlock'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
+        Route::get('compose/protected-reach', [ProtectedCommentsController::class, 'reach'])->middleware($middleware)->middleware('throttle:30,1');
+        Route::get('circles', [CirclesController::class, 'index'])->middleware($middleware);
+        Route::post('circles', [CirclesController::class, 'store'])->middleware($middleware)->middleware('throttle:30,1');
+        Route::get('circles/memberships', [CirclesController::class, 'memberships'])->middleware($middleware);
+        Route::get('circles/eligibility', [CirclesController::class, 'eligibility'])->middleware($middleware)->middleware('throttle:60,1');
+        Route::get('circles/{id}', [CirclesController::class, 'show'])->middleware($middleware)->whereNumber('id');
+        Route::patch('circles/{id}', [CirclesController::class, 'update'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
+        Route::delete('circles/{id}', [CirclesController::class, 'destroy'])->middleware($middleware)->middleware('throttle:30,1')->whereNumber('id');
+        Route::get('circles/{id}/members', [CirclesController::class, 'members'])->middleware($middleware)->whereNumber('id');
+        Route::post('circles/{id}/members', [CirclesController::class, 'addMembers'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
+        Route::delete('circles/{id}/members/{accountId}', [CirclesController::class, 'removeMember'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber(['id', 'accountId']);
+        Route::post('circles/{id}/leave', [CirclesController::class, 'leave'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
+        Route::post('circles/{id}/mute', [CirclesController::class, 'mute'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
+        Route::delete('circles/{id}/mute', [CirclesController::class, 'unmute'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
+        Route::get('timelines/circle/{id}', [CirclesController::class, 'timeline'])->middleware($middleware)->whereNumber('id');
 
         Route::middleware([...$middleware, QuotesApi::class])->group(function () {
             Route::get('timelines/home', [ApiV1Controller::class, 'timelineHome']);

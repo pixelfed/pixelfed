@@ -26,9 +26,11 @@ use App\Models\StatusView;
 use App\Services\Account\AccountStatService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
+use App\Services\Federation\GatedFederationService;
 use App\Services\Federation\OutboxService;
 use App\Services\Federation\StatusFederationGate;
 use App\Services\FractalService;
+use App\Services\GatedConversationService;
 use App\Services\NotificationService;
 use App\Services\QuotePostService;
 use App\Services\QuoteService;
@@ -101,7 +103,9 @@ class StatusDelete implements ShouldQueue
 
         StatusService::del($status->id, true);
 
-        $delivery = $this->buildDelivery($status, $profile);
+        $delivery = GatedConversationService::isGated($status)
+            ? GatedFederationService::deletion($status, $profile)
+            : $this->buildDelivery($status, $profile);
 
         $this->unlinkRemoveMedia($status);
 
@@ -176,13 +180,17 @@ class StatusDelete implements ShouldQueue
             MediaDeletePipeline::dispatch($m);
         });
 
-        if ($status->in_reply_to_id) {
+        $counted = ! GatedConversationService::isComment($status) || GatedConversationService::withdrawn($status);
+
+        if ($status->in_reply_to_id && $counted) {
             $parent = Status::find($status->in_reply_to_id);
             if ($parent) {
                 Status::whereId($parent->id)->where('reply_count', '>', 0)->decrement('reply_count');
                 StatusService::del($parent->id);
             }
         }
+
+        GatedConversationService::rootDeleted($status);
 
         Bookmark::whereStatusId($status->id)->delete();
         QuotePostService::statusDeleted($status);

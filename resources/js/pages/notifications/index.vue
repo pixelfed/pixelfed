@@ -14,6 +14,7 @@ import { seedFollowState } from '@/composables/useFollow'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useFollowRequests, useNotifications } from '@/composables/useNotifications'
+import { useProtectedCommentsAvailable } from '@/composables/useProtectedComments'
 import { readNotifications, useUnreadCounts } from '@/composables/useUnreadCounts'
 import { formatBadge, formatCount } from '@/utils/format'
 import { groupNotifications, idAfter, type NotificationEntry } from '@/utils/notifications'
@@ -24,6 +25,16 @@ const FILTERS = computed<{ key: NotificationFilter; label: string }[]>(() => [
   { key: 'mentions', label: t('webui.notifications.mentions') },
   { key: 'follows', label: t('webui.notifications.follows') },
 ])
+
+const protectedAvailable = useProtectedCommentsAvailable()
+const filters = computed(() =>
+  protectedAvailable.value
+    ? [
+        ...FILTERS.value,
+        { key: 'comment_requests' as NotificationFilter, label: t('webui.notifications.comment_requests') },
+      ]
+    : FILTERS.value,
+)
 
 const { active } = useLayout()
 const route = useRoute()
@@ -133,7 +144,7 @@ watch(() => notifications.data.value?.pages.length ?? 0, recheck, { flush: 'post
 
     <SegmentedTabs
       v-model="filter"
-      :options="FILTERS"
+      :options="filters"
       :label="t('webui.notifications.type_label')"
       :variant="active === 'dock' ? 'pill' : 'underline'"
     />

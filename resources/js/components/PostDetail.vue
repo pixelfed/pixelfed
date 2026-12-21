@@ -7,10 +7,12 @@ import Avatar from '@/components/Avatar.vue'
 import CameraInline from '@/components/camera/CameraInline.vue'
 import CommentComposer from '@/components/CommentComposer.vue'
 import CommentList from '@/components/CommentList.vue'
+import CommentRequestsPanel from '@/components/CommentRequestsPanel.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import LikesLine from '@/components/LikesLine.vue'
 import PostDetailHeader from '@/components/PostDetailHeader.vue'
 import PostMedia from '@/components/PostMedia.vue'
+import ProtectedLabel from '@/components/ProtectedLabel.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
 import RemoteVideoPlayer from '@/components/RemoteVideoPlayer.vue'
 import RichText from '@/components/RichText.vue'
@@ -20,6 +22,7 @@ import { useArchiveActions } from '@/composables/useArchive'
 import { useInlineCamera } from '@/composables/useCameraView'
 import { provideCommentThreads } from '@/composables/useCommentThreads'
 import { useHiddenNav } from '@/composables/useImmersive'
+import { isProtected, useCommentSettings } from '@/composables/useProtectedComments'
 import { useReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
 import { useStatusTranslation } from '@/composables/useTranslation'
@@ -27,6 +30,7 @@ import { loginHereUrl } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
 import type { Status } from '@/types/pixelfed'
 import { timeAgo } from '@/utils/format'
+import { closedReason, composerNote } from '@/utils/protectedComments'
 import { durationLabel, viewsLabel } from '@/utils/remoteVideo'
 import { isArchived } from '@/utils/statuses'
 
@@ -68,7 +72,23 @@ const profile = computed(() => ({ name: 'profile', params: { username: props.sta
 const hasCaption = computed(() => !!(props.status.content || props.status.content_text || props.status.quote))
 const isSelf = computed(() => user.value?.id === props.status.account.id)
 const archived = computed(() => isSelf.value && isArchived(props.status))
-const pinnedComposer = computed(() => !split.value && !!user.value && !archived.value && !commentsOff.value)
+const protectedPost = computed(() => isProtected(props.status))
+const commentSettings = useCommentSettings(
+  () => props.status.id,
+  () => protectedPost.value && !!user.value,
+)
+const ownerAcct = computed(() => props.status.account.acct)
+const closedNote = computed(() =>
+  protectedPost.value && !isSelf.value && commentSettings.data.value?.can_comment === 'no'
+    ? closedReason(commentSettings.data.value, ownerAcct.value)
+    : '',
+)
+const approvalNote = computed(() =>
+  protectedPost.value && !isSelf.value ? composerNote(commentSettings.data.value?.can_comment, ownerAcct.value) : '',
+)
+const pinnedComposer = computed(
+  () => !split.value && !!user.value && !archived.value && !commentsOff.value && !closedNote.value,
+)
 const { unarchive } = useArchiveActions()
 const { photo, camera } = useInlineCamera(() => props.status)
 const tr = useStatusTranslation(() => props.status)
@@ -200,9 +220,12 @@ defineExpose({ focusComposer })
             <time :datetime="status.created_at">{{ timeAgo(status.created_at, 'long') }}</time>
             <EditedLabel :status="status" />
             <VisibilityLabel :status="status" />
+            <ProtectedLabel v-if="protectedPost" />
           </p>
           <CameraInline v-if="camera" :camera="camera" class="mt-2.5" />
         </div>
+
+        <CommentRequestsPanel v-if="protectedPost && isSelf && !archived" :status="status" />
 
         <CommentList
           :status="status"
@@ -219,6 +242,7 @@ defineExpose({ focusComposer })
           <time :datetime="status.created_at">{{ timeAgo(status.created_at, 'long') }}</time>
           <EditedLabel :status="status" />
           <VisibilityLabel :status="status" />
+          <ProtectedLabel v-if="protectedPost" />
         </p>
         <CameraInline v-if="camera" :camera="camera" class="mt-2.5" />
       </div>
@@ -240,6 +264,16 @@ defineExpose({ focusComposer })
         Comments are turned off.
       </p>
 
+      <p
+        v-else-if="user && closedNote"
+        class="flex h-[60px] shrink-0 items-center gap-2 border-t border-line text-[15px] text-mute"
+        :class="split ? 'px-4' : ''"
+        data-protected-closed
+      >
+        <AppIcon name="lock-closed-outline" :size="16" class="shrink-0" />
+        {{ closedNote }}
+      </p>
+
       <div
         v-else-if="user"
         class="shrink-0 border-t border-line"
@@ -257,6 +291,14 @@ defineExpose({ focusComposer })
         >
           <AppIcon name="hourglass-outline" :size="14" class="shrink-0" />
           The uploader on {{ video.host }} approves comments before they show there.
+        </p>
+        <p
+          v-else-if="approvalNote"
+          class="flex items-center gap-1.5 pt-2.5 text-caption text-mute"
+          data-protected-approval-note
+        >
+          <AppIcon name="lock-closed-outline" :size="14" class="shrink-0" />
+          {{ approvalNote }}
         </p>
         <CommentComposer :form="reply" />
       </div>

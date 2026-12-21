@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQueryClient, type QueryClient } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
-import type { FeedType } from '@/api/timelines'
+import { hasSubFeed, type FeedType } from '@/api/timelines'
 import { mergeOwnPosts } from '@/composables/useOwnPosts'
 import { fetchFeedPage } from '@/lib/feedPage'
 import { keepPe } from '@/lib/pagination'
@@ -20,6 +20,9 @@ export function refreshHomeFeed(queryClient: QueryClient) {
 }
 
 export function timelineKey(feed: FeedType, tag: string | null = null): string {
+  if (feed === 'circles') {
+    return `feed-circle:${tag ?? ''}`
+  }
   return feed === 'tags' ? `feed-tag:${(tag ?? '').toLowerCase()}` : feed
 }
 
@@ -35,6 +38,6 @@ export function useTimeline(feed: MaybeRefOrGetter<FeedType> = 'home', tag: Mayb
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => keepPe(lastPage.next),
-    enabled: computed(() => toValue(feed) !== 'tags' || !!toValue(tag)),
+    enabled: computed(() => !hasSubFeed(toValue(feed)) || !!toValue(tag)),
   })
 }

@@ -11,8 +11,10 @@ use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\Account\AccountStatService;
 use App\Services\AdminShadowFilterService;
+use App\Services\CircleService;
 use App\Services\Federation\OutboxService;
 use App\Services\Federation\StatusFederationGate;
+use App\Services\GatedConversationService;
 use App\Services\Groups\GroupMentionService;
 use App\Services\PublicTimelineService;
 use App\Services\QuotePostService;
@@ -122,7 +124,32 @@ class StatusEntityLexer implements ShouldQueue
 
     public function storeEntities()
     {
-        $this->storeHashtags();
+        if (CircleService::isScope($this->status->scope)) {
+            $this->storeMentions();
+
+            return;
+        }
+
+        if (! GatedConversationService::isComment($this->status)) {
+            $this->storeHashtags();
+
+            return;
+        }
+
+        $admitted = GatedConversationService::isAdmittedComment($this->status->id);
+        $stored = Mention::whereStatusId($this->status->id)->get();
+
+        if ($stored->isEmpty()) {
+            if ($admitted || GatedConversationService::inRemoteConversation($this->status)) {
+                $this->storeMentions($admitted);
+            }
+
+            return;
+        }
+
+        if ($admitted) {
+            $stored->each(fn (Mention $mention) => MentionPipeline::dispatch($this->status, $mention));
+        }
     }
 
     public function storeHashtags()
@@ -167,7 +194,7 @@ class StatusEntityLexer implements ShouldQueue
         $this->storeMentions();
     }
 
-    public function storeMentions()
+    public function storeMentions(bool $notify = true)
     {
         $mentions = array_unique($this->entities['mentions']);
         $status = $this->status;
@@ -183,13 +210,19 @@ class StatusEntityLexer implements ShouldQueue
                 continue;
             }
 
-            DB::transaction(function () use ($status, $mentioned) {
+            if (CircleService::isScope($status->scope) && ! CircleService::isMember(CircleService::postCircle($status->id)['id'] ?? null, $mentioned->id)) {
+                continue;
+            }
+
+            DB::transaction(function () use ($status, $mentioned, $notify) {
                 $m = new Mention;
                 $m->status_id = $status->id;
                 $m->profile_id = $mentioned->id;
                 $m->save();
 
-                MentionPipeline::dispatch($status, $m);
+                if ($notify) {
+                    MentionPipeline::dispatch($status, $m);
+                }
             });
         }
     }

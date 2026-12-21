@@ -5,6 +5,7 @@ namespace App\Transformer\Api;
 use App\Models\CustomEmoji;
 use App\Models\Status;
 use App\Services\AccountService;
+use App\Services\GatedConversationService;
 use App\Services\HashidService;
 use App\Services\LikeService;
 use App\Services\MediaService;
@@ -60,6 +61,7 @@ class StatusStatelessTransformer extends Fractal\TransformerAbstract
             'pf_type' => $status->type ?? $status->setType(),
             'reply_count' => (int) $status->reply_count,
             'comments_disabled' => (bool) $status->comments_disabled,
+            'protected_comments' => GatedConversationService::summary($status->id),
             'thread' => false,
             'replies' => [],
             'parent' => [],

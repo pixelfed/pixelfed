@@ -2,12 +2,13 @@ import { getJson, postJson } from '@/lib/http'
 import { getPaginated, type Paginated } from '@/lib/pagination'
 import type { Account, Notification, Relationship } from '@/types/pixelfed'
 
-export type NotificationFilter = 'all' | 'mentions' | 'follows'
+export type NotificationFilter = 'all' | 'mentions' | 'follows' | 'comment_requests'
 
 const TYPE_PARAMS: Record<NotificationFilter, string> = {
   all: '',
   mentions: '&types[]=mention',
   follows: '&types[]=follow',
+  comment_requests: '&types[]=comment_request',
 }
 
 export function fetchNotifications(

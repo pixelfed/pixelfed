@@ -5885,9 +5885,16 @@
       }
     },
     "home": {
+      "circle_empty": "Nothing shared with this circle yet.",
+      "circle_empty_owner": "Nothing shared with this circle yet. Pick it under Audience when you post.",
+      "circles_failed": "Your circles did not load.",
+      "circles_text": "Make a circle of up to 25 people. What you share with it shows up here for them, and circles you're added to show up here for you.",
+      "circles_title": "Share with just a few people",
       "empty_tag": "No posts with #{tag} yet.",
       "feed_failed": "The feed did not load.",
       "find_hashtags": "Find hashtags",
+      "manage_circles": "Manage circles",
+      "new_circle": "New circle",
       "no_tags_text": "The newest posts from hashtags you follow show up in this feed.",
       "no_tags_title": "Follow a hashtag to see it here",
       "tags_failed": "Your hashtags did not load."
@@ -6138,6 +6145,7 @@
     },
     "notifications": {
       "caught_up": "You're caught up",
+      "comment_requests": "Comment requests",
       "earlier": "Earlier",
       "empty": "Nothing here yet.",
       "empty_filtered": "Nothing matches this filter yet.",
@@ -6435,6 +6443,13 @@
         "blocked_servers_hint": "Nobody from these servers can reach you",
         "muted_accounts_hint": "Their posts stay out of your feeds",
         "title": "Blocked and muted"
+      },
+      "comment_blocks": {
+        "all_posts": "All your posts",
+        "description": "People and servers here can't comment on your posts with protected comments. They can still follow you and see your posts.",
+        "empty": "Nobody is blocked from commenting.",
+        "one_post": "One post",
+        "whole_server": "Whole server ·"
       },
       "collection_style_picker": {
         "label": "Collection style"
@@ -7330,6 +7345,7 @@
         "account_activity": "Account activity",
         "applications": "Applications",
         "blocked_accounts": "Blocked accounts",
+        "blocked_from_commenting": "Blocked from commenting",
         "blocked_servers": "Blocked servers",
         "browser_on_platform": "{browser} on {platform}",
         "captions": "Captions",

@@ -102,7 +102,9 @@ export function useReply(postId: MaybeRefOrGetter<string>, awaitsApproval: Maybe
         return { ...old, pages }
       })
 
-      patchStatus(queryClient, parentId, (status) => ({ ...status, reply_count: (status.reply_count ?? 0) + 1 }))
+      if (!reply.comment_state) {
+        patchStatus(queryClient, parentId, (status) => ({ ...status, reply_count: (status.reply_count ?? 0) + 1 }))
+      }
     },
   })
 }

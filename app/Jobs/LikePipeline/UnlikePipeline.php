@@ -5,6 +5,7 @@ namespace App\Jobs\LikePipeline;
 use App\Models\Like;
 use App\Models\Notification;
 use App\Models\Status;
+use App\Services\Federation\GatedFederationService;
 use App\Services\FractalService;
 use App\Services\StatusService;
 use App\Transformer\ActivityPub\Verb\UndoLike as LikeTransformer;
@@ -100,7 +101,13 @@ class UnlikePipeline implements ShouldQueue
 
         $activity = FractalService::item($like, new LikeTransformer);
 
-        $url = $status->profile->sharedInbox ?? $status->profile->inbox_url;
+        $gated = GatedFederationService::likeInbox($status);
+
+        if ($gated === false) {
+            return;
+        }
+
+        $url = $gated ?? $status->profile->sharedInbox ?? $status->profile->inbox_url;
 
         Helpers::sendSignedObject($actor, $url, $activity);
     }

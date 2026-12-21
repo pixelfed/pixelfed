@@ -14,11 +14,14 @@ import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import SettingsSection from '@/components/Settings/SettingsSection.vue'
 import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import { useProtectedCommentsAvailable } from '@/composables/useProtectedComments'
 import { useSettingsResource } from '@/composables/useSettings'
 import { getErrorMessage } from '@/lib/http'
 import type { InteractionPolicy, PrivacySettings, PrivateMode } from '@/types/settings'
 
 const { t } = useI18n()
+
+const protectedAvailable = useProtectedCommentsAvailable()
 
 const POLICY_OPTIONS = computed<{ key: InteractionPolicy; label: string }[]>(() => [
   { key: 'everyone', label: t('webui.settings.privacy.policy_everyone') },
@@ -296,6 +299,11 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
       <SettingsSection :title="t('webui.settings.privacy.manage')">
         <SettingsLinkRow :label="t('webui.settings.shared.featured_collections')" :to="{ name: 'settingsFeatured' }" />
         <SettingsLinkRow :label="t('webui.settings.shared.quotes_of_your_posts')" :to="{ name: 'settingsQuotes' }" />
+        <SettingsLinkRow
+          v-if="protectedAvailable"
+          :label="t('webui.settings.shared.blocked_from_commenting')"
+          :to="{ name: 'settingsCommentBlocks' }"
+        />
       </SettingsSection>
     </template>
   </SettingsPage>

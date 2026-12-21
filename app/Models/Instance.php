@@ -107,6 +107,8 @@ class Instance extends Model
             'delivery_failed_at' => 'datetime',
             'nodeinfo_next_after' => 'datetime',
             'last_seen_at' => 'datetime',
+            'capabilities' => 'array',
+            'capabilities_checked_at' => 'datetime',
         ];
     }
 

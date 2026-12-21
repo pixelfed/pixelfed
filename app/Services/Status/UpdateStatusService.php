@@ -8,6 +8,7 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Models\StatusEdit;
 use App\Services\AdminShadowFilterService;
+use App\Services\CircleService;
 use App\Services\MediaService;
 use App\Services\MediaStorageService;
 use App\Services\NetworkTimelineService;
@@ -28,6 +29,10 @@ class UpdateStatusService
             StatusEntityReconciler::reconcile($status);
         }
         self::createEdit($status);
+
+        if (CircleService::isScope($status->scope)) {
+            return CircleService::viewable($status->id, (int) $status->profile_id);
+        }
 
         return StatusService::get($status->id, false);
     }

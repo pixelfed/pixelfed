@@ -26,7 +26,7 @@ class StatusArchiveService
 
     public static function archive(Status $status): Status
     {
-        if ($status->scope === 'archived') {
+        if (! in_array($status->scope, self::ARCHIVABLE_SCOPES, true)) {
             return $status;
         }
 

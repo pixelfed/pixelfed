@@ -9,6 +9,7 @@ import DropdownMenu from '@/components/DropdownMenu.vue'
 import IconButton from '@/components/IconButton.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import { useComposeModal } from '@/composables/useCompose'
+import { isProtected } from '@/composables/useProtectedComments'
 import { useReactionsModal } from '@/composables/useReactions'
 import { useBookmark, useFavourite, useShareToggle } from '@/composables/useStatusActions'
 import { requireSignIn } from '@/lib/auth'
@@ -69,9 +70,10 @@ const comments = computed(() => Math.max(0, props.status.reply_count ?? 0))
 const shares = computed(() => (props.counts ? Math.max(0, props.status.reblogs_count ?? 0) : 0))
 const quotes = computed(() => (props.counts ? Math.max(0, props.status.quotes_count ?? 0) : 0))
 const shareTotal = computed(() => shares.value + quotes.value)
-const shareable = computed(() => (props.status.visibility ?? 'public') === 'public')
+const shareable = computed(() => (props.status.visibility ?? 'public') === 'public' && !isProtected(props.status))
 const showComments = computed(() => props.counts && (comments.value > 0 || !rail.value))
 const commentsOff = computed(() => !!props.status.comments_disabled)
+const likeLocked = computed(() => props.status.circle?.can_interact === false)
 const commentInert = computed(() => commentsOff.value && props.detail)
 const commentLabel = computed(() => {
   const count = showComments.value ? `, ${pluralize(comments.value, 'comment', 'comments')}` : ''
@@ -98,11 +100,13 @@ const still = `flex h-[34px] items-center rounded-full ${focus}`
       <span :class="pill">
         <button
           type="button"
-          :aria-label="status.favourited ? 'Unlike' : 'Like'"
+          :aria-label="likeLocked ? 'Only people in the circle can like this' : status.favourited ? 'Unlike' : 'Like'"
           :aria-pressed="status.favourited"
+          :aria-disabled="likeLocked || undefined"
+          :title="likeLocked ? 'Only people in the circle can like this' : undefined"
           class="group/part"
-          :class="[part, status.favourited ? 'text-like' : '']"
-          @click="like.mutate(status)"
+          :class="[part, status.favourited ? 'text-like' : '', likeLocked ? 'cursor-default text-off' : '']"
+          @click="!likeLocked && like.mutate(status)"
         >
           <span :class="likes > 0 || (!rail && counts) ? [half, 'rounded-l-full pr-1 pl-2'] : [solo, 'px-2']">
             <AppIcon :name="status.favourited ? 'heart' : 'heart-outline'" :size="size.heart" />
@@ -192,6 +196,7 @@ const still = `flex h-[34px] items-center rounded-full ${focus}`
 
     <span v-if="rail" class="flex-1" />
     <IconButton
+      v-if="!status.circle"
       :icon="status.bookmarked ? 'bookmark' : 'bookmark-outline'"
       :label="status.bookmarked ? 'Remove bookmark' : 'Bookmark'"
       :pressed="!!status.bookmarked"

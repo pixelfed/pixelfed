@@ -8,6 +8,7 @@ import EmojiText from '@/components/EmojiText.vue'
 import FollowButton from '@/components/FollowButton.vue'
 import PostLink from '@/components/PostLink.vue'
 import StarterKitNotificationActions from '@/components/StarterKitNotificationActions.vue'
+import { useCircleDialogs } from '@/composables/useCircles'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { CustomEmoji } from '@/types/pixelfed'
 import { formatCount, timeAgo } from '@/utils/format'
@@ -28,6 +29,20 @@ const props = withDefaults(
 )
 
 const removed = ref(false)
+const { openSheet } = useCircleDialogs()
+const circle = computed(() =>
+  props.entry.type === 'circle_added' || props.entry.type === 'circle_left' ? props.entry.circle : undefined,
+)
+
+function openCircle() {
+  if (circle.value) {
+    openSheet({
+      id: circle.value.id,
+      name: circle.value.name,
+      owner: props.entry.type === 'circle_added' ? first.value : null,
+    })
+  }
+}
 const first = computed(() => props.entry.accounts[0])
 const second = computed(() => props.entry.accounts[1])
 const others = computed(() => props.entry.total - Math.min(2, props.entry.accounts.length))
@@ -105,6 +120,14 @@ const message = computed(() => {
       return props.entry.starterKit?.remote ? 'added you to their starter kit' : 'added you to the starter kit'
     case 'story_share':
       return `shared your ${noun.value} to ${props.entry.total > 1 ? 'their stories' : 'their story'}.`
+    case 'comment_request':
+      return `asked to comment on your ${noun.value}.`
+    case 'comment_approved':
+      return `let your comment in on their ${noun.value}.`
+    case 'circle_added':
+      return 'added you to their circle'
+    case 'circle_left':
+      return 'left your circle'
     case 'quote':
       return props.entry.total === 1 && excerpt.value
         ? `quoted your ${noun.value}: ${excerpt.value}`
@@ -145,6 +168,15 @@ const parts = computed<Part[]>(() => {
     out.push({
       text: collection.title?.trim() || 'Untitled',
       to: { name: 'collection', params: { id: collection.id } },
+    })
+    out.push({ text: '. ' })
+  }
+
+  if (circle.value) {
+    out.push({
+      text: circle.value.name,
+      to: { name: 'home', query: { feed: 'circles', circle: circle.value.id } },
+      isolate: true,
     })
     out.push({ text: '. ' })
   }
@@ -249,6 +281,17 @@ const parts = computed<Part[]>(() => {
       :variant="variant"
       @removed="removed = true"
     />
+
+    <button
+      v-else-if="circle"
+      type="button"
+      class="flex min-h-touch shrink-0 items-center pl-2 text-small font-semibold text-accent"
+      :aria-label="`About ${circle.name}`"
+      data-circle-notification
+      @click="openCircle"
+    >
+      View
+    </button>
 
     <a
       v-else-if="entry.type === 'newsroom' && entry.newsroom"

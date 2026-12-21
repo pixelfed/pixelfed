@@ -2,6 +2,7 @@
 
 namespace App\Transformer\Api;
 
+use App\Models\Circle;
 use App\Models\Collection;
 use App\Models\CollectionItem;
 use App\Models\DmMessage;
@@ -15,8 +16,10 @@ use App\Models\StarterKitItem;
 use App\Models\Status;
 use App\Models\StoryShare;
 use App\Services\AccountService;
+use App\Services\CircleService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageLikeService;
+use App\Services\GatedConversationService;
 use App\Services\RelationshipService;
 use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitModerationService;
@@ -45,7 +48,20 @@ class NotificationTransformer extends Fractal\TransformerAbstract
         }
 
         if ($n->item_id && in_array($n->item_type, ['App\Status', Status::class])) {
-            $res['status'] = StatusService::get($n->item_id, false);
+            $res['status'] = StatusService::get($n->item_id, false)
+                ?? GatedConversationService::viewableComment($n->item_id, (int) $n->profile_id)
+                ?? CircleService::viewable($n->item_id, (int) $n->profile_id);
+        }
+
+        if ($n->item_id && $n->item_type === Circle::class) {
+            $circle = CircleService::circle($n->item_id);
+
+            if ($circle) {
+                $res['circle'] = [
+                    'id' => (string) $circle['id'],
+                    'name' => $circle['name'],
+                ];
+            }
         }
 
         // Lets a client open the right conversation from the notification

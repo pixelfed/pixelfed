@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
+import CircleLabel from '@/components/CircleLabel.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import VisibilityCard from '@/components/VisibilityCard.vue'
 import { useLayout } from '@/composables/useLayout'
@@ -177,7 +178,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <span v-if="kind && meta" class="inline-flex items-center gap-1.5">
+  <CircleLabel
+    v-if="status.circle"
+    :circle="status.circle"
+    :owner="status.account"
+    :variant="variant"
+    :separator="separator"
+  />
+  <span v-else-if="kind && meta" class="inline-flex items-center gap-1.5">
     <span v-if="separator" aria-hidden="true">·</span>
     <button
       ref="anchor"
