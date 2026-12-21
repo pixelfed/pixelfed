@@ -4,7 +4,9 @@ namespace App\Jobs\StatusPipeline;
 
 use App\Models\Status;
 use App\Services\ActivityPubFanoutService;
+use App\Services\Federation\GatedFederationService;
 use App\Services\FractalService;
+use App\Services\GatedConversationService;
 use App\Services\Status\StatusAudienceService;
 use App\Transformer\ActivityPub\Verb\CreateNote;
 use App\Transformer\ActivityPub\Verb\CreateQuestion;
@@ -69,6 +71,12 @@ class StatusActivityPubDeliver implements ShouldQueue
         // }
 
         if ($status->local == false || $status->url || $status->uri || $status->local_only) {
+            return;
+        }
+
+        if (GatedConversationService::isGated($status)) {
+            GatedFederationService::deliverLocal($status);
+
             return;
         }
 

@@ -70,9 +70,18 @@ const quoteBlocked = computed(() =>
 )
 const accept = computed(() => uploadableTypes(limits.value.mimeTypes))
 const audience = computed(() => {
+  if (draft.visibility === 'circle') {
+    return draft.circle?.name ?? 'a circle'
+  }
   const label = VISIBILITIES.find((option) => option.value === draft.visibility)?.label ?? ''
   return draft.localOnly || draft.quote?.local_only ? `${label} on ${appConfig.domain}` : label
 })
+const circleMissing = computed(
+  () =>
+    !draft.circle &&
+    (draft.visibility === 'circle' ||
+      (draft.protectComments && draft.visibility !== 'private' && draft.commentPolicy === 'circle')),
+)
 const tooLong = computed(
   () => draft.caption.length > limits.value.captionLength || (draft.sensitive && draft.spoiler.length > SPOILER_LIMIT),
 )
@@ -83,6 +92,7 @@ const canShare = computed(
     !hasFailed.value &&
     !tooLong.value &&
     !quoteBlocked.value &&
+    !circleMissing.value &&
     altMissing.value === 0 &&
     !publish.isPending.value,
 )

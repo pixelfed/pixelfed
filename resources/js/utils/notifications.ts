@@ -24,6 +24,7 @@ export interface NotificationEntry {
   starterKit?: NotificationStarterKit
   starterKitStaff?: NotificationStarterKitStaff
   storyShare?: NotificationStoryShare
+  circle?: { id: string; name: string }
 }
 
 export interface NotificationSection {
@@ -91,6 +92,7 @@ export function groupNotifications(items: Notification[], now: number = Date.now
       starterKit: item.starter_kit,
       starterKitStaff: item.starter_kit_staff,
       storyShare: item.story_share,
+      circle: item.circle,
     })
   }
 

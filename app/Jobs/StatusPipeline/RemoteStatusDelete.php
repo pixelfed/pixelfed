@@ -23,6 +23,7 @@ use App\Services\Account\AccountStatService;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
+use App\Services\GatedConversationService;
 use App\Services\NotificationService;
 use App\Services\QuotePostService;
 use App\Services\RemoteVideos\RemoteVideoService;
@@ -122,13 +123,17 @@ class RemoteStatusDelete implements ShouldBeUniqueUntilProcessing, ShouldQueue
     public function unlinkRemoveMedia($status)
     {
 
-        if ($status->in_reply_to_id) {
+        $counted = ! GatedConversationService::isComment($status) || GatedConversationService::withdrawn($status);
+
+        if ($status->in_reply_to_id && $counted) {
             $parent = Status::find($status->in_reply_to_id);
             if ($parent) {
                 Status::whereId($parent->id)->where('reply_count', '>', 0)->decrement('reply_count');
                 StatusService::del($parent->id);
             }
         }
+
+        GatedConversationService::rootDeleted($status);
 
         AccountInterstitial::whereIn('item_type', ['App\Status', Status::class])
             ->where('item_id', $status->id)

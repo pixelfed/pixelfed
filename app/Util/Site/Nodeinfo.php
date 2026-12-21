@@ -2,7 +2,9 @@
 
 namespace App\Util\Site;
 
+use App\Models\InstanceActor;
 use App\Models\User;
+use App\Services\Federation\CapabilityService;
 use App\Services\InstanceService;
 use Illuminate\Support\Facades\Cache;
 
@@ -85,6 +87,10 @@ class Nodeinfo
                 [
                     'href' => config('pixelfed.nodeinfo.url'),
                     'rel' => 'http://nodeinfo.diaspora.software/ns/schema/2.0',
+                ],
+                [
+                    'href' => url(InstanceActor::PROFILE_BASE),
+                    'rel' => CapabilityService::APPLICATION_REL,
                 ],
             ],
         ];

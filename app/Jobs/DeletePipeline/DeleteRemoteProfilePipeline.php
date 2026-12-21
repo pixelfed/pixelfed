@@ -25,7 +25,9 @@ use App\Models\StoryView;
 use App\Models\UserFilter;
 use App\Services\AccountService;
 use App\Services\ActorKeyService;
+use App\Services\CircleService;
 use App\Services\DirectMessageService;
+use App\Services\GatedConversationService;
 use App\Services\ProfileFieldService;
 use App\Services\RemoteCollectionService;
 use App\Services\StarterKitService;
@@ -78,6 +80,8 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
         AccountService::del($pid);
         RemoteCollectionService::purgeForProfile($pid);
         StarterKitService::purgeProfile((int) $pid);
+        CircleService::purgeProfile((int) $pid);
+        GatedConversationService::purgeProfile((int) $pid);
 
         // Delete statuses. chunkById, not chunk: RemoteStatusDelete
         // soft-deletes the rows it is handed, so OFFSET paging would skip rows

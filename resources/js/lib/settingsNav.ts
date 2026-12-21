@@ -54,6 +54,7 @@ const ROUTES: Record<SettingsPageKey, string> = {
   'Blocked servers': 'settingsDomainBlocks',
   'Featured collections': 'settingsFeatured',
   'Quotes of your posts': 'settingsQuotes',
+  'Blocked from commenting': 'settingsCommentBlocks',
   Filters: 'settingsFilters',
   Relationships: 'settingsRelationships',
   'Parental controls': 'settingsParental',
@@ -96,6 +97,7 @@ const PARENTS: Partial<Record<SettingsPageKey, SettingsPageKey>> = {
   'Blocked servers': 'Blocked and muted',
   'Featured collections': 'Privacy',
   'Quotes of your posts': 'Privacy',
+  'Blocked from commenting': 'Privacy',
   Filters: 'Privacy and safety',
   Relationships: 'Privacy and safety',
   'Parental controls': 'Privacy and safety',
@@ -260,6 +262,7 @@ const PAGE_TERMS: Partial<Record<SettingsPageKey, string>> = {
   'Group notifications': 'groups likes comments levels mute',
   'Blocked accounts': 'block',
   'Muted accounts': 'mute silence',
+  'Blocked from commenting': 'protected comments block',
   'Blocked servers': 'block domains instances',
   Filters: 'keywords words block mute hide',
   Relationships: 'remove followers hashtags',
@@ -318,6 +321,7 @@ function entries(settings: AccountSettings | undefined): SearchEntry[] {
     'Blocked servers',
     'Featured collections',
     'Quotes of your posts',
+    'Blocked from commenting',
     'Group notifications',
   ] as const) {
     pages.push({ label: key, page: key, terms: PAGE_TERMS[key] })

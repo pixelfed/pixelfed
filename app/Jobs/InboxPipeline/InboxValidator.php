@@ -10,6 +10,7 @@ use App\Services\BlockSyncService;
 use App\Services\DeliveryHostService;
 use App\Services\Federation\FederationPolicy;
 use App\Services\FollowersSyncService;
+use App\Services\GatedConversationService;
 use App\Services\InstanceService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
@@ -143,6 +144,7 @@ class InboxValidator implements ShouldQueue
             isset($bodyDecoded['object'])
             && is_array($bodyDecoded['object'])
             && isset($bodyDecoded['object']['attributedTo'])
+            && ! self::relaysGatedComment($bodyDecoded)
         ) {
             $attr = Helpers::pluckval($bodyDecoded['object']['attributedTo']);
             if (is_array($attr)) {
@@ -195,6 +197,13 @@ class InboxValidator implements ShouldQueue
         }
 
         return $verified;
+    }
+
+    public static function relaysGatedComment(array $payload): bool
+    {
+        return ($payload['type'] ?? null) === 'Add'
+            && is_array($payload['object'] ?? null)
+            && ($payload['object']['type'] ?? null) === GatedConversationService::OBJECT_TYPE;
     }
 
     public static function actorOptionalFor(array $payload): bool

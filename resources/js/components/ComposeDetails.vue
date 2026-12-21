@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue'
-import { QUOTE_POLICIES, VISIBILITIES } from '@/api/compose'
+import { COMMENT_POLICIES, QUOTE_POLICIES, VISIBILITIES } from '@/api/compose'
 import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
 import CameraFields from '@/components/camera/CameraFields.vue'
+import CirclePicker from '@/components/CirclePicker.vue'
 import ComposeRecentTags from '@/components/ComposeRecentTags.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import FormField from '@/components/FormField.vue'
@@ -15,8 +16,10 @@ import SwitchTrack from '@/components/SwitchTrack.vue'
 import { useAltRequired } from '@/composables/useAltRequired'
 import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCameraView } from '@/composables/useCameraView'
+import { useCircleList, useCirclesAvailable } from '@/composables/useCircles'
 import { useSelfCollections } from '@/composables/useCollections'
 import { useCompose } from '@/composables/useCompose'
+import { useProtectedCommentsAvailable, useProtectedReach } from '@/composables/useProtectedComments'
 import { useDetectedLanguage, usePostingLanguage } from '@/composables/usePostLanguage'
 import { useSession } from '@/composables/useSession'
 import { appConfig } from '@/lib/config'
@@ -24,6 +27,8 @@ import { prepareLanguageDetection } from '@/lib/detectLanguage'
 import { languageName, languageOptions } from '@/lib/languages'
 import type { Quote } from '@/types/pixelfed'
 import { inputClass, textareaClass } from '@/utils/form'
+import { formatCount } from '@/utils/format'
+import { audienceHint } from '@/utils/circles'
 import { placeLabel as formatPlace } from '@/utils/places'
 import { SPOILER_LIMIT } from '@/utils/statuses'
 
@@ -160,6 +165,76 @@ function pickFiles(event: Event) {
 }
 
 const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
+
+const protectedAvailable = useProtectedCommentsAvailable()
+const circlesAvailable = useCirclesAvailable()
+const circleMode = computed(() => draft.visibility === 'circle')
+const protectable = computed(() => draft.visibility !== 'private' && !circleMode.value)
+const protecting = computed(() => protectedAvailable.value && draft.protectComments && protectable.value)
+const circlePolicy = computed(() => protecting.value && draft.commentPolicy === 'circle')
+const circleList = useCircleList(() => circlesAvailable.value && (circleMode.value || protecting.value))
+const ownCircles = circleList.owned
+const audienceOptions = computed(() =>
+  circlesAvailable.value && !draft.quote ? [...VISIBILITIES, { value: 'circle', label: 'Circle' }] : VISIBILITIES,
+)
+const commentOptions = computed(() =>
+  circlesAvailable.value ? [...COMMENT_POLICIES, { value: 'circle', label: 'People in a circle' }] : COMMENT_POLICIES,
+)
+const reachOptions = computed(() => {
+  const circle = draft.circle
+  if (!circle) {
+    return []
+  }
+  return [
+    {
+      value: 'members' as const,
+      label: `Only ${circle.name}`,
+      hint: audienceHint('members', circle.members_count, domain),
+    },
+    {
+      value: 'everyone' as const,
+      label: `Everyone on ${domain}`,
+      hint: audienceHint('everyone', circle.members_count, domain),
+    },
+  ]
+})
+const commentsHint = computed(() => {
+  if (circleMode.value) {
+    return draft.comments ? 'From people in the circle.' : 'Off locks comments. You can unlock them later.'
+  }
+  return protecting.value ? 'Off locks comments. You can unlock them later.' : ''
+})
+
+watch(
+  [() => circleMode.value || circlePolicy.value, ownCircles],
+  ([needed, list]) => {
+    const current = draft.circle
+    if (current && list.length && !list.some((circle) => circle.id === current.id)) {
+      draft.circle = list[0]
+      return
+    }
+    if (needed && !current && list.length) {
+      draft.circle = list[0]
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  () => draft.quote,
+  (quote) => {
+    if (quote && draft.visibility === 'circle') {
+      draft.visibility = 'public'
+    }
+  },
+)
+const reach = useProtectedReach(protecting)
+const reachText = computed(() => {
+  const value = reach.data.value
+  return value && value.followers > 0
+    ? `: ${formatCount(value.reachable)} of your ${formatCount(value.followers)} followers`
+    : ''
+})
 </script>
 
 <template>
@@ -281,7 +356,7 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
       </div>
 
       <label :class="row">
-        <AppIcon name="earth-outline" :size="22" />
+        <AppIcon :name="circleMode ? 'people-circle-outline' : 'earth-outline'" :size="22" />
         <span class="flex-1">Audience</span>
         <span class="relative flex items-center text-mute">
           <select
@@ -289,7 +364,9 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
             aria-label="Audience"
             class="h-touch cursor-pointer appearance-none bg-transparent pr-6 text-right outline-none focus-visible:text-ink"
           >
-            <option v-for="option in VISIBILITIES" :key="option.value" :value="option.value">{{ option.label }}</option>
+            <option v-for="option in audienceOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
           </select>
           <span class="pointer-events-none absolute right-0">
             <AppIcon name="chevron-down" :size="16" />
@@ -297,7 +374,33 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         </span>
       </label>
 
+      <div v-if="circleMode" class="flex flex-col" data-compose-circle>
+        <CirclePicker v-model="draft.circle" :circles="ownCircles" :loading="circleList.query.isPending.value" />
+        <fieldset v-if="reachOptions.length" class="flex flex-col gap-2 pb-4">
+          <legend class="mb-2 text-small font-semibold text-mute">Who can see it</legend>
+          <label
+            v-for="option in reachOptions"
+            :key="option.value"
+            class="flex cursor-pointer items-start gap-3 rounded-2xl border px-3.5 py-3"
+            :class="draft.circleAudience === option.value ? 'border-ink' : 'border-line'"
+          >
+            <input
+              v-model="draft.circleAudience"
+              type="radio"
+              name="compose-circle-reach"
+              :value="option.value"
+              class="mt-0.5 size-[18px] shrink-0 accent-[var(--color-ink)]"
+            />
+            <span class="flex min-w-0 flex-col gap-0.5">
+              <span class="truncate text-[15px] font-semibold">{{ option.label }}</span>
+              <span class="text-caption text-mute">{{ option.hint }}</span>
+            </span>
+          </label>
+        </fieldset>
+      </div>
+
       <button
+        v-if="!circleMode"
         type="button"
         role="switch"
         :aria-checked="localOnly"
@@ -342,7 +445,7 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         wrong.
       </p>
 
-      <label v-if="draft.visibility !== 'private'" :class="row">
+      <label v-if="draft.visibility !== 'private' && !circleMode" :class="row">
         <AppIcon name="quote" :size="22" />
         <span class="flex-1">Who can quote</span>
         <span class="relative flex items-center text-mute">
@@ -361,7 +464,7 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
         </span>
       </label>
 
-      <template v-if="ownCollections.length > 0 && items.length">
+      <template v-if="ownCollections.length > 0 && items.length && !circleMode">
         <button type="button" :class="row" :aria-expanded="collectionsOpen" @click="collectionsOpen = !collectionsOpen">
           <AppIcon name="albums-outline" :size="22" />
           <span class="flex-1">Add to collection</span>
@@ -430,7 +533,59 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
           />
         </FormField>
       </div>
-      <SwitchRow v-model="draft.comments" label="Allow comments" />
+      <template v-if="protectedAvailable && !circleMode">
+        <SwitchRow
+          v-model="draft.protectComments"
+          label="Protect comments"
+          :disabled="!protectable"
+          :hint="
+            protectable
+              ? 'You decide who can comment, and only comments you let in are shown.'
+              : 'Works on public and unlisted posts.'
+          "
+        />
+        <div v-if="protecting" class="flex flex-col pb-3" data-compose-protected>
+          <label :class="row">
+            <AppIcon name="chatbubbles-outline" :size="22" />
+            <span class="flex-1 whitespace-nowrap">Who can comment</span>
+            <span class="relative flex items-center text-mute">
+              <select
+                v-model="draft.commentPolicy"
+                aria-label="Who can comment"
+                class="h-touch cursor-pointer appearance-none bg-transparent pr-6 text-right outline-none focus-visible:text-ink"
+              >
+                <option v-for="option in commentOptions" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </option>
+              </select>
+              <span class="pointer-events-none absolute right-0">
+                <AppIcon name="chevron-down" :size="16" />
+              </span>
+            </span>
+          </label>
+          <CirclePicker
+            v-if="circlePolicy"
+            v-model="draft.circle"
+            :circles="ownCircles"
+            :loading="circleList.query.isPending.value"
+            legend="Which circle can comment"
+          />
+          <SwitchRow
+            v-model="draft.hideNewAccounts"
+            label="Hide comments from new accounts"
+            hint="Comments from accounts less than a week old wait for you."
+          />
+          <p
+            class="mt-1 rounded-2xl bg-tile px-3.5 py-3 text-caption leading-[1.45] text-ink-soft"
+            data-protected-reach
+          >
+            Fewer people will see this post. Only followers on servers that support protected comments get it{{
+              reachText
+            }}. This can't be turned off after you share.
+          </p>
+        </div>
+      </template>
+      <SwitchRow v-model="draft.comments" label="Allow comments" :hint="commentsHint" />
     </div>
   </div>
 </template>

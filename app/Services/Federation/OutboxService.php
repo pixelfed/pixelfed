@@ -2,6 +2,7 @@
 
 namespace App\Services\Federation;
 
+use App\Models\GatedConversation;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Services\FractalService;
@@ -89,6 +90,7 @@ class OutboxService
             ->where('scope', 'public')
             ->where('local_only', false)
             ->whereIn('type', self::TYPES)
+            ->whereNotIn('id', GatedConversation::query()->select('status_id')->where('profile_id', $profile->id))
             ->orderByDesc('id')
             ->limit(self::LIMIT)
             ->get();

@@ -8,6 +8,7 @@ use App\Models\Mention;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\StatusHashtag;
+use App\Services\CircleService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
 use App\Util\Lexer\Extractor;
@@ -19,9 +20,10 @@ class StatusEntityReconciler
     public static function reconcile(Status $status): void
     {
         $entities = Extractor::create()->extract($status->caption);
+        $circle = CircleService::isScope($status->scope) ? (CircleService::postCircle($status->id)['id'] ?? 0) : null;
 
-        self::reconcileMentions($status, $entities['mentions'] ?? []);
-        self::reconcileHashtags($status, $entities['hashtags'] ?? []);
+        self::reconcileMentions($status, $entities['mentions'] ?? [], $circle);
+        self::reconcileHashtags($status, $circle === null ? ($entities['hashtags'] ?? []) : []);
 
         $status->unsetRelation('mentions');
         $status->unsetRelation('hashtags');
@@ -29,7 +31,7 @@ class StatusEntityReconciler
         StatusService::del($status->id);
     }
 
-    protected static function reconcileMentions(Status $status, array $mentions): void
+    protected static function reconcileMentions(Status $status, array $mentions, ?int $circle = null): void
     {
         $desired = [];
 
@@ -37,6 +39,10 @@ class StatusEntityReconciler
             $mentioned = Profile::whereUsername($mention)->first();
 
             if (empty($mentioned) || ! isset($mentioned->id)) {
+                continue;
+            }
+
+            if ($circle !== null && ! CircleService::isMember($circle, $mentioned->id)) {
                 continue;
             }
 

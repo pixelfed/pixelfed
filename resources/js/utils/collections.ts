@@ -27,7 +27,7 @@ export function collectionVeil(collection: Collection, aspect = 1): string | nul
 }
 
 export function canCollect(status: Status, viewerId: string | null | undefined): boolean {
-  if (!viewerId || status.reblog || !status.media_attachments?.length) {
+  if (!viewerId || status.reblog || status.circle || !status.media_attachments?.length) {
     return false
   }
   if (status.pf_type && !COLLECTIBLE_TYPES.includes(status.pf_type)) {

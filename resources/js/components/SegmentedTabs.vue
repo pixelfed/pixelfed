@@ -18,7 +18,11 @@ const model = defineModel<T>({ required: true })
     role="tablist"
     :aria-label="label"
     class="flex"
-    :class="variant === 'pill' ? 'gap-1 self-start rounded-full bg-tile p-1' : 'gap-6 border-b border-line'"
+    :class="
+      variant === 'pill'
+        ? 'max-w-full [scrollbar-width:none] gap-1 self-start overflow-x-auto rounded-full bg-tile p-1 [&::-webkit-scrollbar]:hidden'
+        : 'gap-6 border-b border-line'
+    "
   >
     <button
       v-for="option in options"
@@ -26,10 +30,10 @@ const model = defineModel<T>({ required: true })
       type="button"
       role="tab"
       :aria-selected="model === option.key"
-      class="flex h-touch items-center text-[15px]"
+      class="flex h-touch shrink-0 items-center text-[15px] whitespace-nowrap"
       :class="
         variant === 'pill'
-          ? ['rounded-full px-5 font-semibold', model === option.key ? 'bg-ink text-bg' : 'hover:bg-screen']
+          ? ['rounded-full px-4 font-semibold', model === option.key ? 'bg-ink text-bg' : 'hover:bg-screen']
           : model === option.key
             ? 'font-semibold shadow-[inset_0_-2px_0_var(--color-ink)]'
             : 'font-medium text-mute'

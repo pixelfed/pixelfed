@@ -70,3 +70,7 @@ $schedule->command('app:instance-update-total-local-posts')->twiceDailyAt(1, 13,
 if ((bool) config('federation.activitypub.block_sync.enabled', true)) {
     $schedule->command('federation:block-sync-reconcile')->dailyAt('03:40')->onOneServer()->withoutOverlapping(120);
 }
+
+if ((bool) config('federation.protected_comments.enabled', true)) {
+    $schedule->command('protected-comments:sync')->hourlyAt(17)->onOneServer()->withoutOverlapping(60);
+}

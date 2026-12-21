@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\CircleService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -12,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property int $profile_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $muted_at
  *
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CircleProfile newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CircleProfile newQuery()
@@ -28,4 +31,30 @@ use Illuminate\Support\Carbon;
 class CircleProfile extends Model
 {
     protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'owner_id' => 'integer',
+            'circle_id' => 'integer',
+            'profile_id' => 'integer',
+            'muted_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(fn (self $membership) => CircleService::forget($membership->circle_id));
+        static::deleted(fn (self $membership) => CircleService::forget($membership->circle_id));
+    }
+
+    public function circle(): BelongsTo
+    {
+        return $this->belongsTo(Circle::class);
+    }
+
+    public function profile(): BelongsTo
+    {
+        return $this->belongsTo(Profile::class);
+    }
 }

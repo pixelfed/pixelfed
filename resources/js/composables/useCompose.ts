@@ -1,6 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref } from 'vue'
-import { createStatus, type QuotePolicy, type Visibility } from '@/api/compose'
+import {
+  createStatus,
+  type CircleAudience,
+  type ComposeAudience,
+  type ComposeCommentPolicy,
+  type QuotePolicy,
+} from '@/api/compose'
 import { keys } from '@/api/keys'
 import { readMediaCamera, updateMedia, uploadMedia } from '@/api/media'
 import { createCameraEditor } from '@/composables/useCameraEditor'
@@ -29,7 +35,7 @@ import {
   type VideoEdits,
   type VideoInfo,
 } from '@/lib/videoTools'
-import type { MediaFocus, Place, Status } from '@/types/pixelfed'
+import type { Circle, MediaFocus, Place, Status } from '@/types/pixelfed'
 
 export interface ComposeVideo {
   info: VideoInfo | null
@@ -75,7 +81,7 @@ const selectedKey = ref<string | null>(null)
 const notice = ref('')
 const draft = reactive({
   caption: '',
-  visibility: 'public' as Visibility,
+  visibility: 'public' as ComposeAudience,
   sensitive: false,
   spoiler: '',
   comments: true,
@@ -86,6 +92,11 @@ const draft = reactive({
   quotePolicy: 'default' as QuotePolicy,
   language: null as string | null,
   localOnly: false,
+  protectComments: false,
+  commentPolicy: 'followers' as ComposeCommentPolicy,
+  hideNewAccounts: false,
+  circle: null as Circle | null,
+  circleAudience: 'members' as CircleAudience,
 })
 const camera = createCameraEditor()
 
@@ -567,6 +578,11 @@ function reset() {
   draft.quotePolicy = 'default'
   draft.language = null
   draft.localOnly = false
+  draft.protectComments = false
+  draft.commentPolicy = 'followers'
+  draft.hideNewAccounts = false
+  draft.circle = null
+  draft.circleAudience = 'members'
   camera.clear()
 }
 
@@ -587,6 +603,11 @@ export function useComposeModal() {
     },
     openQuote: (status: Status) => {
       draft.quote = status.reblog ?? status
+      isOpen.value = true
+    },
+    openCircle: (circle: Circle) => {
+      draft.visibility = 'circle'
+      draft.circle = circle
       isOpen.value = true
     },
     close: () => {
@@ -633,6 +654,9 @@ export function useCompose() {
       queryClient.invalidateQueries({ queryKey: keys.accounts() })
       queryClient.invalidateQueries({ queryKey: keys.collections() })
       queryClient.invalidateQueries({ queryKey: keys.recentHashtags() })
+      if (status.circle) {
+        queryClient.invalidateQueries({ queryKey: keys.circleList() })
+      }
     },
   })
 
@@ -667,19 +691,42 @@ export function useCompose() {
 
     const language = draft.language ?? (await languageFor(draft.caption, posting.value))
 
-    return createStatus({
+    const base = {
       status: draft.caption.trim(),
       media_ids: ready.map((item) => item.mediaId as string),
-      visibility: draft.visibility,
       sensitive: draft.sensitive,
       ...(draft.sensitive && draft.spoiler.trim() ? { spoiler_text: draft.spoiler.trim() } : {}),
       comments_disabled: !draft.comments,
       ...(draft.place ? { place_id: draft.place.id } : {}),
+      language,
+    }
+
+    if (draft.visibility === 'circle' && draft.circle) {
+      return createStatus({
+        ...base,
+        visibility: 'circle',
+        circle_id: draft.circle.id,
+        circle_audience: draft.circleAudience,
+      })
+    }
+
+    const circlePolicy = draft.commentPolicy === 'circle'
+
+    return createStatus({
+      ...base,
+      visibility: draft.visibility,
       ...(draft.collectionIds.length > 0 ? { collection_ids: [...draft.collectionIds] } : {}),
       ...(draft.quote ? { quoted_status_id: draft.quote.id } : {}),
       ...(draft.quotePolicy !== 'default' ? { quote_approval_policy: draft.quotePolicy } : {}),
       ...(draft.localOnly || draft.quote?.local_only ? { local_only: true } : {}),
-      language,
+      ...(draft.protectComments && draft.visibility !== 'private'
+        ? {
+            protected_comments: true,
+            comment_policy: draft.commentPolicy,
+            hide_new_accounts: draft.hideNewAccounts,
+            ...(circlePolicy && draft.circle ? { circle_id: draft.circle.id } : {}),
+          }
+        : {}),
     })
   }
 

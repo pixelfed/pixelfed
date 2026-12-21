@@ -24,6 +24,16 @@ class StatusService
         return self::CACHE_KEY.$p.$id;
     }
 
+    public static function gatedKey($id): string
+    {
+        return self::CACHE_KEY.'gated:'.$id;
+    }
+
+    public static function circleKey($id): string
+    {
+        return self::CACHE_KEY.'circle:'.$id;
+    }
+
     public static function get(
         $id,
         $publicOnly = true,
@@ -42,29 +52,7 @@ class StatusService
                 ])->find($id);
             }
 
-            if (! $status) {
-                return null;
-            }
-
-            $fractal = new Fractal\Manager;
-            $fractal->setSerializer(new ArraySerializer);
-
-            $resource = new Fractal\Resource\Item(
-                $status,
-                new StatusStatelessTransformer
-            );
-
-            $res = $fractal->createData($resource)->toArray();
-
-            $res['_pid'] = isset($res['account'], $res['account']['id'])
-                ? $res['account']['id']
-                : null;
-
-            if (isset($res['_pid'])) {
-                unset($res['account']);
-            }
-
-            return $res;
+            return self::build($status);
         });
 
         if (! $res) {
@@ -91,6 +79,66 @@ class StatusService
             }
         }
 
+        return self::finish($res, $mastodonMode);
+    }
+
+    public static function getGated($id, $mastodonMode = false)
+    {
+        $res = Cache::remember(self::gatedKey($id), 21600, function () use ($id) {
+            return self::build(Status::whereScope(GatedConversationService::SCOPE)->find($id));
+        });
+
+        return $res ? self::finish($res, $mastodonMode) : null;
+    }
+
+    public static function getMastodonGated($id)
+    {
+        return self::mastodon(self::getGated($id, true));
+    }
+
+    public static function getCircle($id, $mastodonMode = false)
+    {
+        $res = Cache::remember(self::circleKey($id), 21600, function () use ($id) {
+            return self::build(Status::whereIn('scope', CircleService::SCOPES)->find($id));
+        });
+
+        return $res ? self::finish($res, $mastodonMode) : null;
+    }
+
+    public static function getMastodonCircle($id)
+    {
+        return self::mastodon(self::getCircle($id, true));
+    }
+
+    private static function build(?Status $status): ?array
+    {
+        if (! $status) {
+            return null;
+        }
+
+        $fractal = new Fractal\Manager;
+        $fractal->setSerializer(new ArraySerializer);
+
+        $resource = new Fractal\Resource\Item(
+            $status,
+            new StatusStatelessTransformer
+        );
+
+        $res = $fractal->createData($resource)->toArray();
+
+        $res['_pid'] = isset($res['account'], $res['account']['id'])
+            ? $res['account']['id']
+            : null;
+
+        if (isset($res['_pid'])) {
+            unset($res['account']);
+        }
+
+        return $res;
+    }
+
+    private static function finish(array $res, $mastodonMode): array
+    {
         if (isset($res['_pid'])) {
             $res['account'] = $mastodonMode === true
                 ? AccountService::getMastodon($res['_pid'], true)
@@ -126,13 +174,16 @@ class StatusService
         $publicOnly = true,
         $viewerProfileId = null
     ) {
-        $status = self::get(
+        return self::mastodon(self::get(
             $id,
             $publicOnly,
             true,
             $viewerProfileId
-        );
+        ));
+    }
 
+    private static function mastodon(?array $status): ?array
+    {
         if (! $status || ! isset($status['account'])) {
             return null;
         }
@@ -365,6 +416,8 @@ class StatusService
         }
 
         Cache::forget(self::key($id, false));
+        Cache::forget(self::gatedKey($id));
+        Cache::forget(self::circleKey($id));
         CameraService::forget($id);
 
         return Cache::forget(self::key($id));
