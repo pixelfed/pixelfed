@@ -41,6 +41,13 @@ it('keeps server only files out of the web app', function () {
     }
 });
 
+it('exports en-US without skipping any key', function () {
+    $warnings = [];
+    FrontendMessages::forLocale('en-US', $warnings);
+
+    expect($warnings)->toBe([]);
+});
+
 it('has up to date web app message files for every locale', function () {
     $locales = collect(File::directories(lang_path()))
         ->map(fn (string $dir) => basename($dir))
