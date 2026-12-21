@@ -29,6 +29,11 @@ class StatusService
         return self::CACHE_KEY.'gated:'.$id;
     }
 
+    public static function circleKey($id): string
+    {
+        return self::CACHE_KEY.'circle:'.$id;
+    }
+
     public static function get(
         $id,
         $publicOnly = true,
@@ -89,6 +94,20 @@ class StatusService
     public static function getMastodonGated($id)
     {
         return self::mastodon(self::getGated($id, true));
+    }
+
+    public static function getCircle($id, $mastodonMode = false)
+    {
+        $res = Cache::remember(self::circleKey($id), 21600, function () use ($id) {
+            return self::build(Status::whereIn('scope', CircleService::SCOPES)->find($id));
+        });
+
+        return $res ? self::finish($res, $mastodonMode) : null;
+    }
+
+    public static function getMastodonCircle($id)
+    {
+        return self::mastodon(self::getCircle($id, true));
     }
 
     private static function build(?Status $status): ?array
@@ -398,6 +417,7 @@ class StatusService
 
         Cache::forget(self::key($id, false));
         Cache::forget(self::gatedKey($id));
+        Cache::forget(self::circleKey($id));
         CameraService::forget($id);
 
         return Cache::forget(self::key($id));

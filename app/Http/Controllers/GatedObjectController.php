@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Circle;
 use App\Models\GatedComment;
 use App\Models\GatedConversation;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Services\AccountService;
 use App\Services\ActivityPubSignedFetchService;
+use App\Services\CircleService;
+use App\Services\Federation\CircleFederationService;
 use App\Services\Federation\GatedFederationService;
 use App\Services\Federation\ThreadCollectionService;
 use App\Services\GatedConversationService;
@@ -131,6 +134,17 @@ class GatedObjectController extends Controller
         return $this->json(GatedFederationService::stampObject($gated, $root, $owner));
     }
 
+    public function circle(Request $request, string $username, string $id): JsonResponse
+    {
+        $signer = $this->signer($request);
+        $owner = $this->owner($username);
+        $circle = ctype_digit($id) ? Circle::query()->whereNull('remote_url')->where('profile_id', $owner->id)->find((int) $id) : null;
+
+        abort_unless($circle && CircleFederationService::servesTo($circle->id, (int) $owner->id, $signer), 404);
+
+        return $this->json(CircleFederationService::collection($circle));
+    }
+
     private function commentRoot(GatedConversation $conversation, GatedComment $gated, Profile $signer): Status
     {
         $root = $this->root($conversation);
@@ -148,6 +162,7 @@ class GatedObjectController extends Controller
         $fromOwner = $owner && $owner->domain && strcasecmp((string) $signer->domain, $owner->domain) === 0;
 
         abort_unless($root && ($gated->isAdmitted() || ($gated->isPending() && $fromOwner)), 404);
+        abort_if($this->circleOnly($conversation) && ! $fromOwner && ! $this->servesMember($conversation, $signer), 404);
         abort_if(
             AccountService::blocksDomain($comment->profile_id, (string) $signer->domain)
                 || in_array((string) $signer->id, array_map('strval', (array) UserFilterService::blocks($comment->profile_id)), true),
@@ -189,12 +204,31 @@ class GatedObjectController extends Controller
 
         $root = Status::query()->whereNull('uri')->whereNull('reblog_of_id')->find($conversation->status_id);
 
-        return $root && in_array($root->scope, GatedConversationService::ROOT_SCOPES, true) && ! $root->local_only ? $root : null;
+        return $root && GatedConversationService::isRootScope($root->scope) && ! $root->local_only ? $root : null;
     }
 
     private function guard(GatedConversation $conversation, Profile $signer): void
     {
         abort_if(GatedConversationService::blocked(GatedConversationService::present($conversation), $signer), 404);
+        abort_if($this->circleOnly($conversation) && ! CircleFederationService::servesTo($conversation->circle_id, (int) $conversation->profile_id, $signer), 404);
+    }
+
+    private function servesMember(GatedConversation $conversation, Profile $signer): bool
+    {
+        if (CircleFederationService::servesTo($conversation->circle_id, null, $signer)) {
+            return true;
+        }
+
+        $circle = Circle::query()->find($conversation->circle_id);
+
+        return $circle && ! $circle->isLocal() && CircleFederationService::refresh($circle)
+            && CircleFederationService::servesTo($conversation->circle_id, null, $signer);
+    }
+
+    private function circleOnly(GatedConversation $conversation): bool
+    {
+        return $conversation->circle_id !== null
+            && CircleService::isScope(Status::query()->whereKey($conversation->status_id)->value('scope'));
     }
 
     private function json(array $data): JsonResponse

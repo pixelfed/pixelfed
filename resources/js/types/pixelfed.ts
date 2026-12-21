@@ -89,6 +89,26 @@ export interface ProtectedCommentsSummary {
   comments_count: number
 }
 
+export interface StatusCircle {
+  id: string
+  name: string
+  audience: 'members' | 'everyone'
+  can_interact?: boolean
+}
+
+export interface Circle {
+  id: string
+  name: string
+  owner: Account | null
+  members_count: number
+  avatars: string[]
+  is_owner: boolean
+  muted: boolean
+  local: boolean
+  last_status_at: string | null
+  created_at: string | null
+}
+
 export interface Status {
   id: string
   content: string
@@ -124,6 +144,7 @@ export interface Status {
   approval?: 'pending' | null
   protected_comments?: ProtectedCommentsSummary | null
   comment_state?: CommentState
+  circle?: StatusCircle | null
   [key: string]: any
 }
 
@@ -589,6 +610,7 @@ export interface Notification {
   starter_kit?: NotificationStarterKit
   starter_kit_staff?: NotificationStarterKitStaff
   story_share?: NotificationStoryShare
+  circle?: { id: string; name: string }
 }
 
 export interface NotificationStarterKitStaff {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CircleService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -48,7 +49,31 @@ class Circle extends Model
         return [
             'profile_id' => 'integer',
             'members_count' => 'integer',
+            'last_status_at' => 'datetime',
+            'fetched_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(fn (self $circle) => CircleService::forgetCircle($circle->id));
+        static::deleted(fn (self $circle) => CircleService::forgetCircle($circle->id));
+    }
+
+    public function isLocal(): bool
+    {
+        return $this->remote_url === null;
+    }
+
+    public function collectionUrl(): ?string
+    {
+        if (! $this->isLocal()) {
+            return $this->remote_url;
+        }
+
+        $owner = $this->owner;
+
+        return $owner ? $owner->permalink('/circles/'.$this->id) : null;
     }
 
     public function members()

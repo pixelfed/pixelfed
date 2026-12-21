@@ -8,6 +8,7 @@ use App\Models\Mention;
 use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\AccountService;
+use App\Services\CircleService;
 use App\Services\CustomEmojiService;
 use App\Services\GatedConversationService;
 use App\Services\StatusService;
@@ -86,7 +87,7 @@ class StatusTagsPipeline implements ShouldQueue
         }
 
         // Hashtags
-        $gated = GatedConversationService::isComment($status);
+        $gated = GatedConversationService::isComment($status) || CircleService::isScope($status->scope);
 
         $tags->filter(function ($tag) use ($gated) {
             return ! $gated && is_array($tag) && ($tag['type'] ?? null) == 'Hashtag' && isset($tag['href'], $tag['name']);
@@ -131,7 +132,7 @@ class StatusTagsPipeline implements ShouldQueue
             });
 
         // Mentions
-        if ($gated && ! GatedConversationService::isAdmittedComment($status->id)) {
+        if (GatedConversationService::isComment($status) && ! GatedConversationService::isAdmittedComment($status->id)) {
             StatusService::del($status->id);
 
             return;
@@ -142,9 +143,15 @@ class StatusTagsPipeline implements ShouldQueue
             ->map(fn ($id) => (int) $id)
             ->all();
 
+        $circle = CircleService::isScope($status->scope) ? CircleService::postCircle($status->id) : null;
+
         foreach (self::mentionHrefs($tags->all()) as $href) {
             $pid = self::mentionProfileId($href);
             if (! $pid || in_array($pid, $known, true)) {
+                continue;
+            }
+
+            if (CircleService::isScope($status->scope) && ! CircleService::isMember($circle['id'] ?? null, $pid)) {
                 continue;
             }
             $known[] = $pid;

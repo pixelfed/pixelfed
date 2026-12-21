@@ -205,7 +205,7 @@ class GatedConversationHandler
             return null;
         }
 
-        if (! in_array($status->scope, GatedConversationService::ROOT_SCOPES, true) || ! GatedConversationService::isProtected($status->id)) {
+        if (! GatedConversationService::isRootScope($status->scope) || ! GatedConversationService::isProtected($status->id)) {
             return null;
         }
 

@@ -240,11 +240,12 @@ class GatedConversationService
         return self::get($id);
     }
 
-    public static function protect(Status $root, string $policy, bool $hideNewAccounts, bool $locked): GatedConversation
+    public static function protect(Status $root, string $policy, bool $hideNewAccounts, bool $locked, ?int $circleId = null): GatedConversation
     {
         $conversation = GatedConversation::create([
             'status_id' => $root->id,
             'profile_id' => $root->profile_id,
+            'circle_id' => $circleId,
             'reply_policy' => GatedConversation::POLICIES[$policy] ?? GatedConversation::POLICY_FOLLOWERS,
             'hide_new_accounts' => $hideNewAccounts,
             'locked_at' => $locked ? now() : null,
@@ -257,7 +258,7 @@ class GatedConversationService
 
     public static function updateSettings(GatedConversation $conversation, array $changes): GatedConversation
     {
-        if (isset($changes['policy']) && in_array($changes['policy'], self::SETTABLE_POLICIES, true)) {
+        if (isset($changes['policy']) && in_array($changes['policy'], self::SETTABLE_POLICIES, true) && ! $conversation->circle_id) {
             $conversation->reply_policy = GatedConversation::POLICIES[$changes['policy']];
         }
 
@@ -548,7 +549,29 @@ class GatedConversationService
             self::clearRequest($conversation, (int) $gated->profile_id);
         }
 
+        if (self::authorGone((int) $gated->profile_id)) {
+            $gated->delete();
+            self::forgetComment($status->id);
+        }
+
         return $wasAdmitted;
+    }
+
+    public static function purgeProfile(int $profileId): void
+    {
+        GatedBlock::query()
+            ->where('owner_profile_id', $profileId)
+            ->orWhere('target_profile_id', $profileId)
+            ->delete();
+
+        GatedComment::query()
+            ->where('profile_id', $profileId)
+            ->whereIn('state', [GatedComment::STATE_DECLINED, GatedComment::STATE_REMOVED, GatedComment::STATE_WITHDRAWN])
+            ->get()
+            ->each(function (GatedComment $gated) {
+                $gated->delete();
+                self::forgetComment($gated->status_id);
+            });
     }
 
     public static function rootDeleted(Status $root): void
@@ -646,17 +669,42 @@ class GatedConversationService
             return null;
         }
 
-        $root = $viewerId !== null
-            ? StatusService::get($info['root_id'], false, false, $viewerId)
-            : PublicContentService::status($info['root_id'], false);
+        $root = self::viewableRoot($info['root_id'], $viewerId);
 
-        if (! is_array($root) || ! in_array($root['visibility'] ?? null, self::ROOT_SCOPES, true)) {
+        if (! is_array($root)) {
             return null;
         }
 
         $entity = $mastodon ? StatusService::getMastodonGated($statusId) : StatusService::getGated($statusId);
 
         return is_array($entity) ? self::presentComment($entity, $root['visibility'], $info) : null;
+    }
+
+    public static function viewableRoot(int|string $rootId, ?int $viewerId): ?array
+    {
+        $root = $viewerId !== null
+            ? StatusService::get($rootId, false, false, $viewerId)
+            : PublicContentService::status($rootId, false);
+
+        if (is_array($root) && in_array($root['visibility'] ?? null, self::ROOT_SCOPES, true)) {
+            return $root;
+        }
+
+        return $root === null ? CircleService::viewable($rootId, $viewerId) : null;
+    }
+
+    public static function isRootScope(mixed $scope): bool
+    {
+        return in_array($scope, self::ROOT_SCOPES, true) || CircleService::isScope($scope);
+    }
+
+    public static function rootVisibleTo(Status $root, int $profileId): bool
+    {
+        if (CircleService::isScope($root->scope)) {
+            return CircleService::viewable($root->id, $profileId) !== null;
+        }
+
+        return StatusService::isVisibleTo($root->profile_id, $root->scope, $profileId);
     }
 
     public static function admittedComment(int|string $statusId, bool $mastodon = false): ?array
@@ -738,6 +786,13 @@ class GatedConversationService
         GatedConversation::query()->whereKey($conversation['id'])->increment('comments_count');
         self::forget($conversation['status_id']);
         StatusService::del($conversation['status_id']);
+    }
+
+    private static function authorGone(int $profileId): bool
+    {
+        $profile = Profile::withTrashed()->find($profileId);
+
+        return ! $profile || $profile->trashed() || $profile->status === 'delete';
     }
 
     private static function uncountAdmitted(array $conversation): void

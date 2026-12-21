@@ -217,6 +217,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('results', [WebUiController::class, 'searchResults']);
         Route::get('welcome', [WebUiController::class, 'show'])->middleware('auth');
         Route::get('archive', [WebUiController::class, 'show'])->middleware('auth');
+        Route::get('circles', [WebUiController::class, 'show'])->middleware('auth');
 
         Route::prefix('report')->group(function () {
             Route::get('/', [ReportController::class, 'showForm'])->name('report.form');
@@ -410,6 +411,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('{username}/stamps/{id}', [FederationController::class, 'userFeatureAuthorization'])->where('id', '[0-9]+');
         Route::get('{username}/quote_authorizations/{id}', [FederationController::class, 'userQuoteAuthorization'])->where('id', '[0-9]+');
         Route::get('{username}/reply_authorizations/{id}', [GatedObjectController::class, 'stamp'])->where('id', '[0-9]+');
+        Route::get('{username}/circles/{id}', [GatedObjectController::class, 'circle'])->where('id', '[0-9]+');
         Route::get('{username}', [ProfileController::class, 'permalinkRedirect']);
     });
 

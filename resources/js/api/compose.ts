@@ -14,6 +14,12 @@ export const QUOTE_POLICIES: { value: QuotePolicy; label: string }[] = [
 
 export type SettableCommentPolicy = Exclude<CommentPolicy, 'circle' | 'open'>
 
+export type ComposeCommentPolicy = SettableCommentPolicy | 'circle'
+
+export type ComposeAudience = Visibility | 'circle'
+
+export type CircleAudience = 'members' | 'everyone'
+
 export const COMMENT_POLICIES: { value: SettableCommentPolicy; label: string; hint: string }[] = [
   { value: 'anyone', label: 'Anyone', hint: 'You approve each comment first.' },
   { value: 'followers', label: 'Followers', hint: 'Everyone else asks first.' },
@@ -30,7 +36,7 @@ export const VISIBILITIES: { value: Visibility; label: string }[] = [
 export interface StatusInput {
   status: string
   media_ids: string[]
-  visibility: Visibility
+  visibility: ComposeAudience
   sensitive: boolean
   spoiler_text?: string
   comments_disabled: boolean
@@ -41,8 +47,10 @@ export interface StatusInput {
   language?: string
   local_only?: boolean
   protected_comments?: boolean
-  comment_policy?: SettableCommentPolicy
+  comment_policy?: ComposeCommentPolicy
   hide_new_accounts?: boolean
+  circle_id?: string
+  circle_audience?: CircleAudience
 }
 
 export function createStatus(input: StatusInput): Promise<Status> {

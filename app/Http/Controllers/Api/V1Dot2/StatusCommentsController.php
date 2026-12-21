@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ReplyApproval;
 use App\Models\Status;
 use App\Services\BookmarkService;
+use App\Services\CircleService;
 use App\Services\Federation\FederationPolicy;
 use App\Services\Federation\GatedRemoteService;
 use App\Services\Federation\ReplyBackfillService;
@@ -48,7 +49,8 @@ class StatusCommentsController extends Controller
 
         $pid = $viewer ? (int) $viewer->profile_id : null;
         $parent = ($pid ? $this->viewableStatus($id, $pid) : PublicContentService::status($id))
-            ?? GatedConversationService::viewableComment($id, $pid);
+            ?? GatedConversationService::viewableComment($id, $pid)
+            ?? CircleService::viewable($id, $pid);
 
         abort_if($parent === null, 404, 'Record not found');
 

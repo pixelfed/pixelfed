@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Circle;
 use App\Services\ContentCredentials\ContentCredentialService;
 use Illuminate\Support\Str;
 
@@ -39,6 +40,12 @@ class AppService
                     'enabled' => GatedConversationService::enabled(),
                     'api_version' => '1.2',
                     'policies' => GatedConversationService::SETTABLE_POLICIES,
+                ],
+                'circles' => [
+                    'enabled' => CircleService::enabled(),
+                    'api_version' => '1.2',
+                    'max_members' => Circle::MAX_MEMBERS,
+                    'max_circles' => CircleService::MAX_OWNED,
                 ],
                 'content_credentials' => [
                     'enabled' => ContentCredentialService::enabled(),

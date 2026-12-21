@@ -4,6 +4,8 @@ import { loadRouteLocation, RouterView, useRoute, useRouter, type RouteLocationN
 import AnnouncementModal from '@/components/AnnouncementModal.vue'
 import AppearanceModal from '@/components/AppearanceModal.vue'
 import AppToast from '@/components/AppToast.vue'
+import CircleEditorModal from '@/components/CircleEditorModal.vue'
+import CircleSheet from '@/components/CircleSheet.vue'
 import ComposeModal from '@/components/ComposeModal.vue'
 import DockHeader from '@/components/DockHeader.vue'
 import FeedCustomizeModal from '@/components/FeedCustomizeModal.vue'
@@ -19,6 +21,7 @@ import StoryComposer from '@/components/StoryComposer.vue'
 import StoryViewer from '@/components/StoryViewer.vue'
 import TranslateDownloadDialog from '@/components/TranslateDownloadDialog.vue'
 import { useAppearance } from '@/composables/useAppearance'
+import { useCircleDialogs } from '@/composables/useCircles'
 import { useComposeModal } from '@/composables/useCompose'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { useFeedSpacing, type FeedSpacing } from '@/composables/useFeedSpacing'
@@ -51,6 +54,7 @@ const feedSettings = useFeedSettings()
 const reactions = useReactionsModal()
 const viewer = useMediaViewer()
 const composer = useComposeModal()
+const circleDialogs = useCircleDialogs()
 const stories = useStoryViewerState()
 const storyComposer = useStoryComposerState()
 const toast = useToast()
@@ -151,6 +155,8 @@ const showGuest = computed(() => !!view.value?.meta.guestStandalone && !user.val
   <AppearanceModal v-if="appearance.isOpen.value" />
   <FeedCustomizeModal v-if="feedSettings.customizing.value && user" />
   <ComposeModal v-if="composer.isOpen.value" />
+  <CircleSheet v-if="circleDialogs.sheet.value && user" />
+  <CircleEditorModal v-if="circleDialogs.editor.value && user" :key="circleDialogs.editor.value.circle?.id ?? 'new'" />
   <StoryViewer v-if="stories.isOpen.value" />
   <StoryComposer v-if="storyComposer.isOpen.value && user" />
   <ReactionsModal v-if="reactions.status.value" />

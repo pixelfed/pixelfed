@@ -55,6 +55,8 @@ class NotificationService
         'story_share',
         GatedConversationService::REQUEST_ACTION,
         GatedConversationService::APPROVED_ACTION,
+        CircleService::ADDED_ACTION,
+        CircleService::LEFT_ACTION,
     ];
 
     /** Mastodon types that are meaningless without an attached status. */
@@ -165,6 +167,8 @@ class NotificationService
             'starter_kit',
             'starter_kit_staff',
             'story_share',
+            CircleService::ADDED_ACTION,
+            CircleService::LEFT_ACTION,
         ]);
 
         return function ($n) use ($statusTypes, $otherTypes) {
@@ -190,6 +194,10 @@ class NotificationService
             }
 
             if ($type === 'starter_kit' && empty($n['starter_kit'])) {
+                return null;
+            }
+
+            if (in_array($type, [CircleService::ADDED_ACTION, CircleService::LEFT_ACTION], true) && empty($n['circle'])) {
                 return null;
             }
 
@@ -435,7 +443,8 @@ class NotificationService
             unset($n['tagged']);
         } elseif (isset($n['status']['id'])) {
             $n['status'] = StatusService::getMastodon($n['status']['id'], false)
-                ?? GatedConversationService::admittedComment($n['status']['id'], true);
+                ?? GatedConversationService::admittedComment($n['status']['id'], true)
+                ?? CircleService::rendered($n['status']['id'], true);
         }
 
         if ((in_array($n['type'], self::MASTODON_STATUS_TYPES) || $n['type'] === 'quote') && empty($n['status'])) {

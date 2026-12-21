@@ -15,6 +15,7 @@ export interface FeedSettings {
   local: boolean
   network: boolean
   hashtags: boolean
+  circles: boolean
 }
 
 const STORAGE_KEY = 'pf:feed-settings'
@@ -39,6 +40,7 @@ export const FEED_DEFAULTS: FeedSettings = {
   local: true,
   network: true,
   hashtags: true,
+  circles: true,
 }
 
 function read(): FeedSettings {
@@ -64,6 +66,7 @@ function read(): FeedSettings {
       'local',
       'network',
       'hashtags',
+      'circles',
     ] as const) {
       if (typeof values[key] === 'boolean') {
         out[key] = values[key]

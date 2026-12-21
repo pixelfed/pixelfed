@@ -11,6 +11,7 @@ use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\Account\AccountStatService;
 use App\Services\AdminShadowFilterService;
+use App\Services\CircleService;
 use App\Services\Federation\OutboxService;
 use App\Services\Federation\StatusFederationGate;
 use App\Services\GatedConversationService;
@@ -123,6 +124,12 @@ class StatusEntityLexer implements ShouldQueue
 
     public function storeEntities()
     {
+        if (CircleService::isScope($this->status->scope)) {
+            $this->storeMentions();
+
+            return;
+        }
+
         if (! GatedConversationService::isComment($this->status)) {
             $this->storeHashtags();
 
@@ -200,6 +207,10 @@ class StatusEntityLexer implements ShouldQueue
             }
             $blocks = UserFilterService::blocks($mentioned->id);
             if ($blocks && in_array($status->profile_id, $blocks)) {
+                continue;
+            }
+
+            if (CircleService::isScope($status->scope) && ! CircleService::isMember(CircleService::postCircle($status->id)['id'] ?? null, $mentioned->id)) {
                 continue;
             }
 

@@ -18,6 +18,7 @@ export function canArchive(status: Status, viewerId: string | null | undefined):
   return (
     !!viewerId &&
     !status.reblog &&
+    !status.circle &&
     !status.in_reply_to_id &&
     status.local !== false &&
     status.account.id === viewerId &&

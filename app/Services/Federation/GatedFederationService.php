@@ -3,11 +3,13 @@
 namespace App\Services\Federation;
 
 use App\Jobs\Federation\DeliverGatedActivity;
+use App\Models\Circle;
 use App\Models\GatedComment;
 use App\Models\GatedConversation;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Services\ActivityPubFanoutService;
+use App\Services\CircleService;
 use App\Services\FractalService;
 use App\Services\GatedConversationService;
 use App\Services\Status\StatusAudienceService;
@@ -74,6 +76,8 @@ class GatedFederationService
         unset($note['inReplyTo']);
 
         return array_merge(['id' => $note['id'], 'type' => GatedConversationService::OBJECT_TYPE], $note, [
+            'to' => self::audience($root, 'to'),
+            'cc' => self::audience($root, 'cc'),
             'context' => self::containerUrl($root),
             'interactionPolicy' => self::interactionPolicy($root, $conversation),
         ]);
@@ -107,13 +111,32 @@ class GatedFederationService
 
     public static function audience(Status $root, string $field): array
     {
+        if (CircleService::isScope($root->scope)) {
+            $collection = self::circleCollection($root);
+
+            return match (true) {
+                $collection === null => [],
+                $root->scope === CircleService::PUBLIC_SCOPE => $field === 'to' ? [self::PUBLIC] : [$collection],
+                default => $field === 'to' ? [$collection] : [],
+            };
+        }
+
         return array_values(array_filter((array) $root->scopeToAudience($field), 'is_string'));
+    }
+
+    public static function circleCollection(Status $root): ?string
+    {
+        $circle = CircleService::postCircle($root->id);
+        $model = $circle ? Circle::query()->find($circle['id']) : null;
+
+        return $model?->collectionUrl();
     }
 
     public static function interactionPolicy(Status $root, GatedConversation $conversation): array
     {
         $owner = $root->profile;
         $self = [$owner->permalink()];
+        $circle = $conversation->circle_id ? self::circleCollection($root) : null;
 
         [$automatic, $manual] = $conversation->isLocked() || $root->comments_disabled
             ? [$self, []]
@@ -122,12 +145,15 @@ class GatedFederationService
                 'followers' => [[$owner->permalink('/followers')], [self::PUBLIC]],
                 'following' => [[$owner->permalink('/following')], [self::PUBLIC]],
                 'mentioned' => [array_values(array_unique([...$self, ...$root->mentions->map(fn ($profile) => $profile->permalink())->all()])), []],
+                'circle' => [array_values(array_filter([...$self, $circle])), []],
                 default => [$self, []],
             };
 
+        $likes = CircleService::isScope($root->scope) ? array_values(array_filter([...$self, $circle])) : [self::PUBLIC];
+
         return [
             'canReply' => ['automaticApproval' => $automatic, 'manualApproval' => $manual],
-            'canLike' => ['automaticApproval' => [self::PUBLIC], 'manualApproval' => []],
+            'canLike' => ['automaticApproval' => $likes, 'manualApproval' => []],
             'canAnnounce' => ['automaticApproval' => $self, 'manualApproval' => []],
             'canQuote' => ['automaticApproval' => $self, 'manualApproval' => []],
         ];
@@ -263,7 +289,25 @@ class GatedFederationService
 
     public static function rootInboxes(Status $root): array
     {
+        if (CircleService::isScope($root->scope)) {
+            return self::circleInboxes(CircleService::postCircle($root->id));
+        }
+
         return self::supported(StatusAudienceService::inboxes($root, $root->profile));
+    }
+
+    public static function circleInboxes(?array $circle): array
+    {
+        if (! $circle) {
+            return [];
+        }
+
+        return self::supported(Profile::query()
+            ->whereIn('id', CircleService::memberIds($circle['id']))
+            ->whereNotNull('domain')
+            ->whereNull('status')
+            ->pluck('inbox_url')
+            ->all());
     }
 
     public static function relayInboxes(Status $root, GatedComment $gated, ?Status $comment): array
@@ -271,6 +315,10 @@ class GatedFederationService
         $commenter = Profile::query()->find($gated->profile_id);
         $direct = $commenter && $commenter->domain !== null ? [self::inbox($commenter)] : [];
         $others = [];
+
+        if (CircleService::isScope($root->scope)) {
+            return array_values(array_unique(array_filter([...self::rootInboxes($root), ...$direct])));
+        }
 
         if ($comment && $comment->in_reply_to_profile_id && (int) $comment->in_reply_to_profile_id !== (int) $root->profile_id) {
             $others[] = self::inbox(Profile::query()->find($comment->in_reply_to_profile_id));
@@ -496,7 +544,7 @@ class GatedFederationService
         return $conversation !== null
             && $conversation->isLocal()
             && ! $root->local_only
-            && in_array($root->scope, GatedConversationService::ROOT_SCOPES, true);
+            && GatedConversationService::isRootScope($root->scope);
     }
 
     private static function localContext(GatedComment $gated): ?array

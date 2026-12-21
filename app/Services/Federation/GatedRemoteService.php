@@ -8,16 +8,22 @@ use App\Jobs\Federation\DeliverGatedActivity;
 use App\Jobs\Federation\SyncGatedContainer;
 use App\Jobs\StatusPipeline\StatusRemoteUpdatePipeline;
 use App\Jobs\StatusPipeline\StatusTagsPipeline;
+use App\Models\Circle;
 use App\Models\GatedComment;
 use App\Models\GatedConversation;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Services\ActivityPubFetchService;
+use App\Services\CircleService;
 use App\Services\GatedConversationService;
+use App\Services\PostLanguageService;
+use App\Services\QuotePostService;
+use App\Services\SanitizeService;
 use App\Services\StatusService;
 use App\Util\ActivityPub\Helpers;
 use Carbon\CarbonInterface;
 use Closure;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -64,13 +70,23 @@ class GatedRemoteService
         $cc = ReplyRequestValidator::addresses($object['cc'] ?? []);
         $published = $object['published'] ?? null;
 
-        if ($to === null || $cc === null || ! in_array(GatedFederationService::PUBLIC, [...$to, ...$cc], true) || ! is_string($published) || ! Helpers::validateTimestamp($published)) {
+        if ($to === null || $cc === null || ! is_string($published) || ! Helpers::validateTimestamp($published)) {
             return;
         }
 
         if (! is_array($object['interactionPolicy'] ?? null)) {
             return;
         }
+
+        $public = in_array(GatedFederationService::PUBLIC, [...$to, ...$cc], true);
+        $circle = self::circleFor([...$to, ...$cc], $object['interactionPolicy'], $signer);
+
+        if (! $public && ! $circle) {
+            return;
+        }
+
+        $automatic = ReplyRequestValidator::addresses($object['interactionPolicy']['canReply']['automaticApproval'] ?? []) ?? [];
+        $commentCircle = $circle ?? self::circleFor($automatic, $object['interactionPolicy'], $signer);
 
         foreach (['content', 'summary'] as $field) {
             if (isset($object[$field]) && ! is_string($object[$field])) {
@@ -87,21 +103,29 @@ class GatedRemoteService
             return;
         }
 
-        $scope = Helpers::getScope($object, $url);
+        $scope = $circle
+            ? ($public ? CircleService::PUBLIC_SCOPE : CircleService::SCOPE)
+            : Helpers::getScope($object, $url);
 
         if ($signer->unlisted && $scope === 'public') {
             $scope = 'unlisted';
         }
 
-        if (! in_array($scope, GatedConversationService::ROOT_SCOPES, true)) {
+        if (! GatedConversationService::isRootScope($scope)) {
             return;
         }
 
         $sensitive = Helpers::getSensitive($object, $url) || (bool) $signer->cw;
         [$policy, $locked] = self::policy($object['interactionPolicy'], $signer);
 
-        $status = DB::transaction(function () use ($url, $signer, $id, $object, $published, $sensitive, $scope, $context, $policy, $locked) {
-            $status = Helpers::createOrUpdateStatus($url, $signer, $id, $object, $published, null, $sensitive, $scope, false);
+        if ($commentCircle) {
+            $policy = GatedConversation::POLICY_CIRCLE;
+        }
+
+        $status = DB::transaction(function () use ($url, $signer, $id, $object, $published, $sensitive, $scope, $context, $policy, $locked, $circle, $commentCircle) {
+            $status = $circle
+                ? self::insertCircleRoot($url, $signer, $id, $object, $published, $sensitive, $scope)
+                : Helpers::createOrUpdateStatus($url, $signer, $id, $object, $published, null, $sensitive, $scope, false);
 
             if (! $status) {
                 return null;
@@ -110,6 +134,7 @@ class GatedRemoteService
             GatedConversation::create([
                 'status_id' => $status->id,
                 'profile_id' => $signer->id,
+                'circle_id' => $commentCircle?->id,
                 'container_url' => $context,
                 'audience' => ['to' => $object['to'] ?? [], 'cc' => $object['cc'] ?? []],
                 'reply_policy' => $policy,
@@ -129,7 +154,70 @@ class GatedRemoteService
             StatusTagsPipeline::dispatch($object, $status);
         }
 
+        if ($circle) {
+            CircleService::posted($circle->id);
+
+            return;
+        }
+
         Helpers::handleStatusPostProcessing($status, $signer->id, $url);
+    }
+
+    private static function circleFor(array $addresses, array $interactionPolicy, Profile $owner): ?Circle
+    {
+        $automatic = ReplyRequestValidator::addresses($interactionPolicy['canReply']['automaticApproval'] ?? []) ?? [];
+        $host = ReplyRequestValidator::host((string) $owner->remote_url);
+        $skip = array_filter([GatedFederationService::PUBLIC, $owner->remote_url, $owner->followers_url, $owner->remote_url.'/followers']);
+
+        foreach (array_values(array_intersect($addresses, $automatic)) as $address) {
+            if (in_array($address, $skip, true) || ReplyRequestValidator::host($address) !== $host) {
+                continue;
+            }
+
+            $discover = str_contains((string) parse_url($address, PHP_URL_PATH), '/circles/');
+            $circle = CircleFederationService::remoteCircle($address, $owner, $discover);
+
+            if ($circle) {
+                return $circle;
+            }
+        }
+
+        return null;
+    }
+
+    private static function insertCircleRoot(string $url, Profile $owner, string $id, array $object, string $published, bool $sensitive, string $scope): ?Status
+    {
+        $sanitize = app(SanitizeService::class);
+        $html = $sanitize->html((string) ($object['content'] ?? ''));
+        $summary = $sensitive && isset($object['summary']) ? strip_tags($sanitize->html($object['summary'])) : null;
+
+        $status = new Status;
+        $status->forceFill([
+            'profile_id' => $owner->id,
+            'uri' => $url,
+            'url' => $url,
+            'object_url' => $id,
+            'caption' => strip_tags($html),
+            'rendered' => $html,
+            'created_at' => Carbon::parse($published)->utc(),
+            'local' => false,
+            'is_nsfw' => $sensitive,
+            'cw_summary' => $summary,
+            'scope' => $scope,
+            'visibility' => CircleService::VISIBILITY,
+            'type' => 'text',
+            'comments_disabled' => false,
+            'quote_policy' => QuotePostService::remotePolicyFlags($object, $owner),
+            'language' => PostLanguageService::fromObject($object),
+        ]);
+
+        try {
+            $status->save();
+        } catch (UniqueConstraintViolationException) {
+            return null;
+        }
+
+        return $status;
     }
 
     public static function updateRoot(array $payload, ?Profile $signer): bool
@@ -159,7 +247,7 @@ class GatedRemoteService
 
         if (is_array($object['interactionPolicy'] ?? null)) {
             [$policy, $locked] = self::policy($object['interactionPolicy'], $signer);
-            $conversation->reply_policy = $policy;
+            $conversation->reply_policy = $conversation->circle_id ? GatedConversation::POLICY_CIRCLE : $policy;
             $conversation->locked_at = $locked ? ($conversation->locked_at ?? now()) : null;
         }
 

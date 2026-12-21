@@ -27,6 +27,7 @@ use App\Jobs\StatusPipeline\StatusDelete;
 use App\Jobs\VideoPipeline\VideoThumbnail;
 use App\Models\Avatar;
 use App\Models\Bookmark;
+use App\Models\Circle;
 use App\Models\CustomFilter;
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
@@ -51,6 +52,7 @@ use App\Services\Admin\StaffService;
 use App\Services\AdminShadowFilterService;
 use App\Services\BookmarkService;
 use App\Services\BouncerService;
+use App\Services\CircleService;
 use App\Services\CollectionService;
 use App\Services\CustomEmojiService;
 use App\Services\DirectMessageLikeService;
@@ -987,7 +989,7 @@ class ApiV1Controller extends Controller
                 fn ($q) => $q->whereIn('id', RemoteVideoChannelService::statusIds($profileId)),
                 fn ($q) => $q->where('profile_id', $profileId)
             )
-            ->whereIn('scope', $allowedScopes);
+            ->whereIn('scope', [...$allowedScopes, CircleService::PUBLIC_SCOPE, ...($isOwner ? [CircleService::SCOPE] : [])]);
 
         if ($excludeReplies) {
             $query->whereNull('in_reply_to_id');
@@ -1106,6 +1108,8 @@ class ApiV1Controller extends Controller
                         false,
                         $viewerId
                     );
+
+                $status ??= CircleService::viewable($statusId, $viewerId, ! $napi);
             } catch (\Throwable $e) {
                 Log::warning(
                     'Failed to serialize account status',
@@ -1128,7 +1132,7 @@ class ApiV1Controller extends Controller
                 continue;
             }
 
-            if (! in_array(
+            if (! array_key_exists('circle', $status) && ! in_array(
                 $status['visibility'] ?? null,
                 $allowedScopes,
                 true
@@ -1900,7 +1904,7 @@ class ApiV1Controller extends Controller
 
         AccountService::setLastActive($user->id);
 
-        if (intval($spid) !== intval($user->profile_id)) {
+        if (intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)) {
             if ($status['visibility'] == 'private') {
                 abort_if(! FollowerService::follows($user->profile_id, $spid), 403);
             } else {
@@ -1970,9 +1974,14 @@ class ApiV1Controller extends Controller
 
     protected function likeableComment($id, int $pid, bool $napi): ?array
     {
-        return GatedConversationService::isAdmittedComment($id)
-            ? GatedConversationService::viewableComment($id, $pid, ! $napi)
-            : null;
+        if (GatedConversationService::isAdmittedComment($id)) {
+            $comment = GatedConversationService::viewableComment($id, $pid, ! $napi);
+            $circle = $comment ? CircleService::postCircle(GatedConversationService::comment($id)['root_id'] ?? null) : null;
+
+            return $circle && ! CircleService::canInteract($circle, (int) $circle['profile_id'], $pid) ? null : $comment;
+        }
+
+        return CircleService::interactable($id, $pid, ! $napi);
     }
 
     /**
@@ -2008,7 +2017,7 @@ class ApiV1Controller extends Controller
 
         AccountService::setLastActive($user->id);
 
-        if (intval($spid) !== intval($user->profile_id)) {
+        if (intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)) {
             if ($status['visibility'] == 'private') {
                 abort_if(! FollowerService::follows($user->profile_id, $spid), 403);
             } else {
@@ -3858,7 +3867,7 @@ class ApiV1Controller extends Controller
 
         $res = $request->has(self::PF_API_ENTITY_KEY) ? StatusService::get($id, false) : StatusService::getMastodon($id, false);
 
-        if (! $res && ($comment = GatedConversationService::viewableComment($id, (int) $pid, ! $request->has(self::PF_API_ENTITY_KEY)))) {
+        if (! $res && ($comment = GatedConversationService::viewableComment($id, (int) $pid, ! $request->has(self::PF_API_ENTITY_KEY)) ?? CircleService::viewable($id, (int) $pid, ! $request->has(self::PF_API_ENTITY_KEY)))) {
             $comment['favourited'] = LikeService::liked($pid, $comment['id']);
             $comment['reblogged'] = false;
             $comment['bookmarked'] = BookmarkService::get($pid, $comment['id']);
@@ -3931,7 +3940,8 @@ class ApiV1Controller extends Controller
             $id,
             false,
             $pid
-        ) ?? GatedConversationService::viewableComment($id, (int) $pid, true);
+        ) ?? GatedConversationService::viewableComment($id, (int) $pid, true)
+            ?? CircleService::viewable($id, (int) $pid, true);
 
         if (! $status || ! isset($status['account'])) {
             $direct = app(DirectMessagePayloadService::class)->mastodonContext($id, $pid);
@@ -4295,7 +4305,7 @@ class ApiV1Controller extends Controller
             'in_reply_to_id' => 'nullable',
             'media_ids' => 'sometimes|array|max:'.(int) config_cache('pixelfed.max_album_length'),
             'sensitive' => 'nullable',
-            'visibility' => 'string|in:private,unlisted,public,direct',
+            'visibility' => 'string|in:private,unlisted,public,direct,circle',
             'spoiler_text' => 'sometimes|max:140',
             'place_id' => ['sometimes', 'integer', 'min:1', new UsablePlace],
             'collection_ids' => 'sometimes|array|max:'.CollectionService::MAX_COLLECTIONS_PER_POST,
@@ -4305,8 +4315,10 @@ class ApiV1Controller extends Controller
             'language' => PostLanguageService::INPUT_RULE,
             'local_only' => 'sometimes|boolean',
             'protected_comments' => 'sometimes|boolean',
-            'comment_policy' => 'sometimes|string|in:'.implode(',', GatedConversationService::SETTABLE_POLICIES),
+            'comment_policy' => 'sometimes|string|in:'.implode(',', [...GatedConversationService::SETTABLE_POLICIES, 'circle']),
             'hide_new_accounts' => 'sometimes|boolean',
+            'circle_id' => 'sometimes|integer|min:1',
+            'circle_audience' => 'sometimes|string|in:members,everyone',
             '_pe' => 'sometimes',
         ]);
 
@@ -4325,7 +4337,8 @@ class ApiV1Controller extends Controller
             $existing = Cache::get($idempotencyKey);
             if (is_numeric($existing)) {
                 $res = ($pe ? StatusService::get($existing, false) : StatusService::getMastodon($existing, false))
-                    ?? GatedConversationService::viewableComment($existing, (int) $request->user()->profile_id, ! $pe);
+                    ?? GatedConversationService::viewableComment($existing, (int) $request->user()->profile_id, ! $pe)
+                    ?? CircleService::viewable($existing, (int) $request->user()->profile_id, ! $pe);
                 if ($res) {
                     return $this->json($this->decorateNewStatus($res));
                 }
@@ -4364,7 +4377,7 @@ class ApiV1Controller extends Controller
             'in_reply_to_id' => 'nullable',
             'media_ids' => 'sometimes|array|max:'.(int) config_cache('pixelfed.max_album_length'),
             'sensitive' => 'nullable',
-            'visibility' => 'string|in:private,unlisted,public,direct',
+            'visibility' => 'string|in:private,unlisted,public,direct,circle',
             'spoiler_text' => 'sometimes|max:140',
             'place_id' => ['sometimes', 'integer', 'min:1', new UsablePlace],
             'collection_ids' => 'sometimes|array|max:'.CollectionService::MAX_COLLECTIONS_PER_POST,
@@ -4374,8 +4387,10 @@ class ApiV1Controller extends Controller
             'language' => PostLanguageService::INPUT_RULE,
             'local_only' => 'sometimes|boolean',
             'protected_comments' => 'sometimes|boolean',
-            'comment_policy' => 'sometimes|string|in:'.implode(',', GatedConversationService::SETTABLE_POLICIES),
+            'comment_policy' => 'sometimes|string|in:'.implode(',', [...GatedConversationService::SETTABLE_POLICIES, 'circle']),
             'hide_new_accounts' => 'sometimes|boolean',
+            'circle_id' => 'sometimes|integer|min:1',
+            'circle_audience' => 'sometimes|string|in:members,everyone',
             '_pe' => 'sometimes',
         ]);
 
@@ -4457,10 +4472,31 @@ class ApiV1Controller extends Controller
 
         abort_if($localOnly && $quoted && ! $quoted->local, 422, 'Posts that stay on '.config('pixelfed.domain.app').' can only quote posts from here.');
 
-        $protected = $request->boolean('protected_comments') && ! $in_reply_to_id;
+        $circleAudience = $request->input('visibility') === 'circle' && ! $in_reply_to_id;
+        $circle = null;
+
+        if ($circleAudience || ($request->boolean('protected_comments') && $request->input('comment_policy') === 'circle' && ! $in_reply_to_id)) {
+            abort_unless(CircleService::enabled(), 422, 'Circles are not available on this server.');
+
+            $circle = Circle::query()
+                ->whereKey((int) $request->input('circle_id'))
+                ->where('profile_id', $profile->id)
+                ->whereNull('remote_url')
+                ->first();
+
+            abort_unless($circle, 422, 'Pick one of your circles.');
+        }
+
+        if ($circleAudience) {
+            abort_if($quoted, 422, 'Circle posts can\'t quote other posts.');
+
+            $visibility = $request->input('circle_audience') === 'everyone' ? CircleService::PUBLIC_SCOPE : CircleService::SCOPE;
+        }
+
+        $protected = ($request->boolean('protected_comments') || $circleAudience) && ! $in_reply_to_id;
 
         abort_if($protected && ! GatedConversationService::enabled(), 422, 'Protected comments are not available on this server.');
-        abort_if($protected && ! in_array($visibility, GatedConversationService::ROOT_SCOPES, true), 422, 'Protected comments only work on public and unlisted posts for now.');
+        abort_if($protected && ! GatedConversationService::isRootScope($visibility), 422, 'Protected comments only work on public and unlisted posts for now.');
 
         $gated = null;
         $gatedDecision = null;
@@ -4574,7 +4610,7 @@ class ApiV1Controller extends Controller
 
             $status->quote_policy = $quotePolicy;
             $status->scope = $visibility;
-            $status->visibility = $gated ? GatedConversationService::VISIBILITY : $visibility;
+            $status->visibility = $gated || CircleService::isScope($visibility) ? GatedConversationService::VISIBILITY : $visibility;
             $status->type = StatusController::mimeTypeCheck($mimes);
             $status->save();
         }
@@ -4603,10 +4639,15 @@ class ApiV1Controller extends Controller
         if ($protected) {
             GatedConversationService::protect(
                 $status,
-                (string) $request->input('comment_policy', 'followers'),
+                $circle ? 'circle' : (string) $request->input('comment_policy', 'followers'),
                 $request->boolean('hide_new_accounts'),
-                $request->boolean('comments_disabled')
+                $request->boolean('comments_disabled'),
+                $circle?->id
             );
+        }
+
+        if ($circleAudience) {
+            CircleService::posted($circle->id);
         }
 
         LocalOnlyService::remember($status);
@@ -4638,13 +4679,15 @@ class ApiV1Controller extends Controller
             QuotePostService::sendRequest($quote);
         }
 
-        if ($request->filled('collection_ids') && $ids && ! $gated) {
+        if ($request->filled('collection_ids') && $ids && ! $gated && ! $circleAudience) {
             CollectionService::addStatusToCollections($status, $profile, (array) $request->input('collection_ids'));
         }
 
-        $res = $gated
-            ? GatedConversationService::viewableComment($status->id, (int) $user->profile_id, ! $pe)
-            : ($pe ? StatusService::get($status->id, false) : StatusService::getMastodon($status->id, false));
+        $res = match (true) {
+            (bool) $gated => GatedConversationService::viewableComment($status->id, (int) $user->profile_id, ! $pe),
+            $circleAudience => CircleService::viewable($status->id, (int) $user->profile_id, ! $pe),
+            default => $pe ? StatusService::get($status->id, false) : StatusService::getMastodon($status->id, false),
+        };
 
         return $this->json($this->decorateNewStatus($res));
     }
@@ -4655,7 +4698,7 @@ class ApiV1Controller extends Controller
 
         abort_unless(
             $isRoot
-                ? StatusService::isVisibleTo($parent->profile_id, $parent->scope, $profile->id)
+                ? GatedConversationService::rootVisibleTo($parent, (int) $profile->id)
                 : GatedConversationService::isAdmittedComment($parent->id) && GatedConversationService::viewableComment($parent->id, (int) $profile->id) !== null,
             404
         );

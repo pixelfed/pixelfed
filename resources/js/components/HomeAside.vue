@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AccountRow from '@/components/AccountRow.vue'
+import CircleAside from '@/components/CircleAside.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import Suggestions from '@/components/Suggestions.vue'
+import { useFeed } from '@/composables/useFeed'
 import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
 import { useSession } from '@/composables/useSession'
 import { useSuggestionsVisible } from '@/composables/useSuggestionsVisible'
@@ -11,6 +13,7 @@ import { appConfig } from '@/lib/config'
 const { user } = useSession()
 const { othersUnread } = useLinkedAccounts()
 const { visible } = useSuggestionsVisible()
+const { feed } = useFeed()
 const menuOpen = ref(false)
 </script>
 
@@ -41,7 +44,8 @@ const menuOpen = ref(false)
       </div>
     </AccountRow>
 
-    <Suggestions v-if="visible" variant="list" :limit="4" />
+    <CircleAside v-if="user && feed === 'circles'" />
+    <Suggestions v-else-if="visible" variant="list" :limit="4" />
 
     <nav
       aria-label="Footer"

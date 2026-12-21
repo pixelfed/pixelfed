@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\AdminShadowFilterService;
+use App\Services\CircleService;
 use App\Services\GatedConversationService;
 use App\Services\HashtagService;
 use App\Services\LandingContentService;
@@ -102,7 +103,7 @@ class PublicContentController extends Controller
     {
         $this->guard();
 
-        $status = PublicContentService::status($id) ?? $this->sensitive($id);
+        $status = PublicContentService::status($id) ?? $this->sensitive($id) ?? CircleService::viewable($id, null);
 
         abort_unless($status, 404, 'Record not found');
 
@@ -113,7 +114,7 @@ class PublicContentController extends Controller
     {
         $this->guard();
 
-        $status = PublicContentService::status($id) ?? $this->sensitive($id);
+        $status = PublicContentService::status($id) ?? $this->sensitive($id) ?? CircleService::viewable($id, null);
 
         abort_unless($status, 404, 'Record not found');
 

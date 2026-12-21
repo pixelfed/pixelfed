@@ -7,6 +7,7 @@ use App\Federation\Handlers\GroupInboxHandler;
 use App\Jobs\InboxPipeline\DeleteWorker;
 use App\Jobs\InboxPipeline\InboxValidator;
 use App\Jobs\InboxPipeline\InboxWorker;
+use App\Models\Circle;
 use App\Models\DmMessage;
 use App\Models\FeatureAuthorization;
 use App\Models\Group;
@@ -310,6 +311,7 @@ class FederationController extends Controller
         }
 
         return Status::whereObjectUrl($id)->exists()
+            || Circle::query()->where('remote_url', $id)->exists()
             || DmMessage::whereObjectUri($id)->exists()
             || CollectionInboxService::isKnown($id)
             || GroupContentHandler::known($id);

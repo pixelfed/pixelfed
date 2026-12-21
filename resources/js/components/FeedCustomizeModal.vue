@@ -23,7 +23,7 @@ import type { MediaFit } from '@/utils/media'
 
 const queryClient = useQueryClient()
 const { settings, update, closeCustomize } = useFeedSettings()
-const { feed, tag } = useFeed()
+const { feed, tag, circle } = useFeed()
 const { postStyle } = useLayout()
 const { fit, setFit } = useMediaFit()
 const { config } = useSiteConfig()
@@ -73,6 +73,12 @@ const FEEDS_SHOWN: Toggle[] = [
   { key: 'hashtags', label: 'Hashtags', hint: 'Posts from hashtags you follow' },
 ]
 
+const CIRCLES_SHOWN: Toggle = { key: 'circles', label: 'Circles', hint: "Posts shared with circles you're in" }
+
+const feedToggles = computed(() =>
+  config.value?.features?.circles === true ? [...FEEDS_SHOWN, CIRCLES_SHOWN] : FEEDS_SHOWN,
+)
+
 const CARD_ONLY: Toggle['key'][] = ['counts', 'likedBy', 'altBadges']
 
 function unavailable(key: Toggle['key']): string | null {
@@ -90,7 +96,7 @@ function toggle(key: Toggle['key'], value: boolean) {
 }
 
 function cachedPosts(): Status[] {
-  const current = keys.timeline(timelineKey(feed.value, tag.value))
+  const current = keys.timeline(timelineKey(feed.value, feed.value === 'circles' ? circle.value : tag.value))
   const exact = queryClient.getQueryData<InfiniteData<Paginated<Status>>>(current)
   const pages =
     exact?.pages ??
@@ -230,7 +236,7 @@ const storiesEnabled = computed(() => config.value?.features?.stories === true)
           <section class="flex flex-col" aria-labelledby="customize-feeds">
             <h3 id="customize-feeds" class="text-small font-semibold text-mute">Feeds in the menu</h3>
             <SwitchRow
-              v-for="option in FEEDS_SHOWN"
+              v-for="option in feedToggles"
               :key="option.key"
               :model-value="settings[option.key]"
               :label="option.label"

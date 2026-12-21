@@ -5,6 +5,8 @@ namespace App\Util\ActivityPub\Inbox;
 use App\Federation\Handlers\DirectMessageHandler;
 use App\Jobs\LikePipeline\LikePipeline;
 use App\Models\Like;
+use App\Models\Status;
+use App\Services\CircleService;
 use App\Services\FollowerService;
 use App\Services\GatedConversationService;
 use App\Util\ActivityPub\Helpers;
@@ -54,6 +56,11 @@ trait HandlesLikes
                 || $conversation['container_url'] !== null
                 || GatedConversationService::blocked($conversation, $profile)
                 || (GatedConversationService::isComment($status) && ! GatedConversationService::isAdmittedComment($status->id))
+                || (
+                    $conversation['circle_id']
+                    && ! CircleService::canInteract(CircleService::circle($conversation['circle_id']), (int) $conversation['profile_id'], (int) $profile->id)
+                    && CircleService::isScope(Status::query()->whereKey($conversation['status_id'])->value('scope'))
+                )
             ) {
                 return;
             }

@@ -9,6 +9,7 @@ use App\Models\GatedConversation;
 use App\Models\Profile;
 use App\Models\User;
 use App\Services\AccountService;
+use App\Services\CircleService;
 use App\Services\GatedConversationService;
 use App\Services\StatusService;
 use App\Util\ActivityPub\Helpers;
@@ -26,7 +27,7 @@ class ProtectedCommentsController extends Controller
         $user = $this->viewer($request, 'read');
         $pid = (int) $user->profile_id;
 
-        abort_unless(StatusService::get($id, false, false, $pid), 404, 'Record not found');
+        abort_unless(StatusService::get($id, false, false, $pid) ?? CircleService::viewable($id, $pid), 404, 'Record not found');
 
         $conversation = GatedConversationService::get($id);
 
