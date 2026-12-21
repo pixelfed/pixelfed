@@ -245,7 +245,7 @@ class FederationController extends Controller
                     }
                 }
 
-                if ($obj['object']['type'] === 'Tombstone') {
+                if (in_array($obj['object']['type'], ['Tombstone', 'GatedNote'], true)) {
                     if ($this->isKnownTombstone($obj['object']['id'])) {
                         dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('delete');
 
@@ -367,7 +367,7 @@ class FederationController extends Controller
                     }
                 }
 
-                if ($obj['object']['type'] === 'Tombstone') {
+                if (in_array($obj['object']['type'], ['Tombstone', 'GatedNote'], true)) {
                     if ($this->isKnownTombstone($obj['object']['id'])) {
                         dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
 

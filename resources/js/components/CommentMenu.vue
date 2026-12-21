@@ -5,8 +5,9 @@ import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
-import { useCommentPostOwner } from '@/composables/useCommentPostOwner'
+import { useCommentPostOwner, useCommentProtection } from '@/composables/useCommentPostOwner'
 import { usePostModal } from '@/composables/usePostModal'
+import { useBlockFromComments, useRemoveComment } from '@/composables/useProtectedComments'
 import { useSession } from '@/composables/useSession'
 import { useDeleteStatus } from '@/composables/useStatusActions'
 import { getErrorMessage } from '@/lib/http'
@@ -25,7 +26,10 @@ const emit = defineEmits<{
 const { user } = useSession()
 const { open } = usePostModal()
 const postOwner = useCommentPostOwner()
+const protection = useCommentProtection()
 const remove = useDeleteStatus()
+const removeProtected = useRemoveComment(() => protection.value?.rootId ?? '')
+const block = useBlockFromComments()
 
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
 const copied = ref(false)
@@ -35,14 +39,38 @@ const confirming = ref(false)
 const isOwn = computed(() => !!user.value && user.value.id === props.comment.account.id)
 const canReport = computed(() => !!user.value && !isOwn.value)
 const editable = computed(() => canEdit(props.comment, user.value?.id))
-const canDelete = computed(() => isOwn.value || (!!user.value && user.value.id === postOwner.value))
+const isPostOwner = computed(() => !!user.value && user.value.id === postOwner.value)
+const moderates = computed(() => !!protection.value && isPostOwner.value && !isOwn.value)
+const canDelete = computed(() => isOwn.value || isPostOwner.value)
+const remoteHost = computed(() => {
+  const acct = props.comment.account.acct
+  return acct.includes('@') ? acct.slice(acct.lastIndexOf('@') + 1) : ''
+})
+const removing = computed(() => (moderates.value ? removeProtected : remove))
 
 function onDelete() {
-  remove.mutate(props.comment, {
+  const done = {
     onSuccess: () => {
       confirming.value = false
     },
-  })
+  }
+  if (moderates.value) {
+    removeProtected.mutate(props.comment, done)
+  } else {
+    remove.mutate(props.comment, done)
+  }
+}
+
+function blockFrom(scope: 'post' | 'all' | 'server') {
+  const rootId = protection.value?.rootId
+  if (!rootId) {
+    return
+  }
+  block.mutate(
+    scope === 'server'
+      ? { domain: remoteHost.value }
+      : { account_id: props.comment.account.id, ...(scope === 'post' ? { status_id: rootId } : {}) },
+  )
 }
 const origin = computed(() => remoteOrigin(props.comment.url))
 
@@ -87,24 +115,37 @@ async function copyLink() {
     <DropdownItem v-if="canReport" icon="flag-outline" tone="danger" divided @select="reporting = true">
       Report
     </DropdownItem>
+    <template v-if="moderates">
+      <DropdownItem icon="person-remove-outline" divided @select="blockFrom('post')">
+        Block {{ comment.account.acct }} from this post
+      </DropdownItem>
+      <DropdownItem icon="ban-outline" @select="blockFrom('all')">
+        Block {{ comment.account.acct }} from all your posts
+      </DropdownItem>
+      <DropdownItem v-if="remoteHost" icon="server-outline" @select="blockFrom('server')">
+        Block {{ remoteHost }} from your posts
+      </DropdownItem>
+    </template>
     <DropdownItem v-if="canDelete" icon="trash-outline" tone="danger" :divided="!canReport" @select="confirming = true">
-      Delete comment
+      {{ moderates ? 'Remove comment' : 'Delete comment' }}
     </DropdownItem>
   </DropdownMenu>
 
   <ConfirmModal
     v-if="confirming"
-    title="Delete comment"
+    :title="moderates ? 'Remove comment' : 'Delete comment'"
     :body="
       isOwn
         ? 'Your comment will be deleted. This cannot be undone.'
-        : `${comment.account.acct}'s comment will be removed from your post.`
+        : moderates
+          ? `${comment.account.acct}'s comment will be removed from your post. Only they will still see it.`
+          : `${comment.account.acct}'s comment will be removed from your post.`
     "
-    confirm-label="Delete"
-    pending-label="Deleting"
+    :confirm-label="moderates ? 'Remove' : 'Delete'"
+    :pending-label="moderates ? 'Removing' : 'Deleting'"
     tone="danger"
-    :pending="remove.isPending.value"
-    :error="remove.isError.value ? getErrorMessage(remove.error.value) : ''"
+    :pending="removing.isPending.value"
+    :error="removing.isError.value ? getErrorMessage(removing.error.value) : ''"
     @confirm="onDelete"
     @close="confirming = false"
   />

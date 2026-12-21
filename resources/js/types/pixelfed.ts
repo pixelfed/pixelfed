@@ -78,6 +78,17 @@ export interface MediaAttachment {
   [key: string]: any
 }
 
+export type CommentPolicy = 'anyone' | 'followers' | 'following' | 'mentioned' | 'circle' | 'open'
+
+export type CommentState = 'pending' | 'declined' | 'removed' | 'withdrawn'
+
+export interface ProtectedCommentsSummary {
+  enabled: boolean
+  policy: CommentPolicy
+  locked: boolean
+  comments_count: number
+}
+
 export interface Status {
   id: string
   content: string
@@ -111,6 +122,8 @@ export interface Status {
   filtered?: StatusFilterResult[] | null
   video?: RemoteVideo | null
   approval?: 'pending' | null
+  protected_comments?: ProtectedCommentsSummary | null
+  comment_state?: CommentState
   [key: string]: any
 }
 

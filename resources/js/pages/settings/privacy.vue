@@ -13,6 +13,7 @@ import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import SettingsSection from '@/components/Settings/SettingsSection.vue'
 import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import { useProtectedCommentsAvailable } from '@/composables/useProtectedComments'
 import { useSettingsResource } from '@/composables/useSettings'
 import { getErrorMessage } from '@/lib/http'
 import type { InteractionPolicy, PrivacySettings, PrivateMode } from '@/types/settings'
@@ -22,6 +23,8 @@ const POLICY_OPTIONS: { key: InteractionPolicy; label: string }[] = [
   { key: 'followers', label: 'Followers' },
   { key: 'nobody', label: 'Nobody' },
 ]
+
+const protectedAvailable = useProtectedCommentsAvailable()
 
 const MODE_OPTIONS: { value: PrivateMode; label: string; hint: string }[] = [
   { value: 'keep-all', label: 'Keep all followers', hint: 'Everyone who follows you now keeps seeing your posts.' },
@@ -281,6 +284,11 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
       <SettingsSection title="Manage">
         <SettingsLinkRow label="Featured collections" :to="{ name: 'settingsFeatured' }" />
         <SettingsLinkRow label="Quotes of your posts" :to="{ name: 'settingsQuotes' }" />
+        <SettingsLinkRow
+          v-if="protectedAvailable"
+          label="Blocked from commenting"
+          :to="{ name: 'settingsCommentBlocks' }"
+        />
       </SettingsSection>
     </template>
   </SettingsPage>

@@ -35,6 +35,11 @@ class AppService
                     'media' => true,
                     'remote_authorizations' => true,
                 ],
+                'protected_comments' => [
+                    'enabled' => GatedConversationService::enabled(),
+                    'api_version' => '1.2',
+                    'policies' => GatedConversationService::SETTABLE_POLICIES,
+                ],
                 'content_credentials' => [
                     'enabled' => ContentCredentialService::enabled(),
                     'signing' => ContentCredentialService::signingEnabled(),

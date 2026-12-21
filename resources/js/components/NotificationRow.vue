@@ -105,6 +105,10 @@ const message = computed(() => {
       return props.entry.starterKit?.remote ? 'added you to their starter kit' : 'added you to the starter kit'
     case 'story_share':
       return `shared your ${noun.value} to ${props.entry.total > 1 ? 'their stories' : 'their story'}.`
+    case 'comment_request':
+      return `asked to comment on your ${noun.value}.`
+    case 'comment_approved':
+      return `let your comment in on their ${noun.value}.`
     case 'quote':
       return props.entry.total === 1 && excerpt.value
         ? `quoted your ${noun.value}: ${excerpt.value}`

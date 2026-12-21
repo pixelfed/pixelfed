@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue'
-import { QUOTE_POLICIES, VISIBILITIES } from '@/api/compose'
+import { COMMENT_POLICIES, QUOTE_POLICIES, VISIBILITIES } from '@/api/compose'
 import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -17,6 +17,7 @@ import { useAutocomplete } from '@/composables/useAutocomplete'
 import { useCameraView } from '@/composables/useCameraView'
 import { useSelfCollections } from '@/composables/useCollections'
 import { useCompose } from '@/composables/useCompose'
+import { useProtectedCommentsAvailable, useProtectedReach } from '@/composables/useProtectedComments'
 import { useDetectedLanguage, usePostingLanguage } from '@/composables/usePostLanguage'
 import { useSession } from '@/composables/useSession'
 import { appConfig } from '@/lib/config'
@@ -24,6 +25,7 @@ import { prepareLanguageDetection } from '@/lib/detectLanguage'
 import { languageName, languageOptions } from '@/lib/languages'
 import type { Quote } from '@/types/pixelfed'
 import { inputClass, textareaClass } from '@/utils/form'
+import { formatCount } from '@/utils/format'
 import { placeLabel as formatPlace } from '@/utils/places'
 import { SPOILER_LIMIT } from '@/utils/statuses'
 
@@ -160,6 +162,17 @@ function pickFiles(event: Event) {
 }
 
 const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
+
+const protectedAvailable = useProtectedCommentsAvailable()
+const protectable = computed(() => draft.visibility !== 'private')
+const protecting = computed(() => protectedAvailable.value && draft.protectComments && protectable.value)
+const reach = useProtectedReach(protecting)
+const reachText = computed(() => {
+  const value = reach.data.value
+  return value && value.followers > 0
+    ? `: ${formatCount(value.reachable)} of your ${formatCount(value.followers)} followers`
+    : ''
+})
 </script>
 
 <template>
@@ -430,7 +443,56 @@ const row = 'flex min-h-14 w-full items-center gap-3 text-left text-[15px]'
           />
         </FormField>
       </div>
-      <SwitchRow v-model="draft.comments" label="Allow comments" />
+      <template v-if="protectedAvailable">
+        <SwitchRow
+          v-model="draft.protectComments"
+          label="Protect comments"
+          :disabled="!protectable"
+          :hint="
+            protectable
+              ? 'You decide who can comment, and only comments you let in are shown.'
+              : 'Works on public and unlisted posts.'
+          "
+        />
+        <div v-if="protecting" class="flex flex-col pb-3" data-compose-protected>
+          <label :class="row">
+            <AppIcon name="chatbubbles-outline" :size="22" />
+            <span class="flex-1 whitespace-nowrap">Who can comment</span>
+            <span class="relative flex items-center text-mute">
+              <select
+                v-model="draft.commentPolicy"
+                aria-label="Who can comment"
+                class="h-touch cursor-pointer appearance-none bg-transparent pr-6 text-right outline-none focus-visible:text-ink"
+              >
+                <option v-for="option in COMMENT_POLICIES" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </option>
+              </select>
+              <span class="pointer-events-none absolute right-0">
+                <AppIcon name="chevron-down" :size="16" />
+              </span>
+            </span>
+          </label>
+          <SwitchRow
+            v-model="draft.hideNewAccounts"
+            label="Hide comments from new accounts"
+            hint="Comments from accounts less than a week old wait for you."
+          />
+          <p
+            class="mt-1 rounded-2xl bg-tile px-3.5 py-3 text-caption leading-[1.45] text-ink-soft"
+            data-protected-reach
+          >
+            Fewer people will see this post. Only followers on servers that support protected comments get it{{
+              reachText
+            }}. This can't be turned off after you share.
+          </p>
+        </div>
+      </template>
+      <SwitchRow
+        v-model="draft.comments"
+        label="Allow comments"
+        :hint="protecting ? 'Off locks comments. You can unlock them later.' : ''"
+      />
     </div>
   </div>
 </template>

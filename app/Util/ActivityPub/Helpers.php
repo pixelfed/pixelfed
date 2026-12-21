@@ -29,6 +29,7 @@ use App\Services\Federation\FederationPolicy;
 use App\Services\Federation\RemoteProfileCountsService;
 use App\Services\FetchCacheService;
 use App\Services\FollowersSyncService;
+use App\Services\GatedConversationService;
 use App\Services\InstanceService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
@@ -1625,6 +1626,10 @@ class Helpers
      */
     private static function parentRefusesReplyFrom(Status $parent, Profile $profile): bool
     {
+        if (GatedConversationService::isGated($parent)) {
+            return true;
+        }
+
         if ((string) $parent->profile_id === (string) $profile->id) {
             return false;
         }

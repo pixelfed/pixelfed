@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1Dot2\Concerns\ViewsStatuses;
 use App\Http\Controllers\Controller;
 use App\Models\QuotePost;
 use App\Models\Status;
+use App\Services\GatedConversationService;
 use App\Services\PublicContentService;
 use App\Services\QuotePostService;
 use App\Services\StatusService;
@@ -41,6 +42,7 @@ class StatusQuotesController extends Controller
             $quoted = Status::query()->find((int) $request->input('quoted_status_id'));
 
             abort_unless($quoted && $profile && StatusService::isVisibleTo($quoted->profile_id, $quoted->scope, $profile->id), 404, 'Record not found');
+            abort_if(GatedConversationService::isGated($quoted), 422, 'Posts with protected comments can\'t be quoted yet.');
             abort_if(QuotePostService::decision($quoted, $profile) === QuotePostService::DENIED, 403, 'You can\'t quote this post.');
 
             $request->attributes->set('pf_quote_target', $quoted);

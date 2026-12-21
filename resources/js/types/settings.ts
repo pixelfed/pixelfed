@@ -21,6 +21,7 @@ export type SettingsPageKey =
   | 'Blocked servers'
   | 'Featured collections'
   | 'Quotes of your posts'
+  | 'Blocked from commenting'
   | 'Filters'
   | 'Relationships'
   | 'Parental controls'

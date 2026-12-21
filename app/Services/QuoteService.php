@@ -359,7 +359,7 @@ class QuoteService
      */
     public static function canQuote(Status $status, Profile $actor): bool
     {
-        if (! self::isQuotable($status)) {
+        if (! self::isQuotable($status) || GatedConversationService::isProtected($status->id)) {
             return false;
         }
 

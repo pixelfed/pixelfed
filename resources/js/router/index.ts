@@ -343,6 +343,12 @@ const routes: RouteRecordRaw[] = [
             meta: { title: 'Quotes of your posts' },
           },
           {
+            path: 'privacy/comment-blocks',
+            name: 'settingsCommentBlocks',
+            component: () => import('@/pages/settings/privacy/comment-blocks.vue'),
+            meta: { title: 'Blocked from commenting' },
+          },
+          {
             path: 'security',
             name: 'settingsSecurity',
             component: () => import('@/pages/settings/security.vue'),

@@ -11,7 +11,7 @@ import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import { focusFromQuery, provideCommentFocus, withoutFocus } from '@/composables/useCommentFocus'
 import { useLinkedComment } from '@/composables/useCommentLink'
-import { provideCommentPostOwner } from '@/composables/useCommentPostOwner'
+import { provideCommentPostOwner, provideCommentProtection } from '@/composables/useCommentPostOwner'
 import { useCommentThreads } from '@/composables/useCommentThreads'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { motionReduced } from '@/composables/useMotion'
@@ -41,6 +41,11 @@ const emit = defineEmits<{
 }>()
 
 provideCommentPostOwner(() => (props.status.in_reply_to_id ? null : props.status.account.id))
+provideCommentProtection(() =>
+  props.status.protected_comments?.enabled && !props.status.in_reply_to_id
+    ? { rootId: props.status.id, owner: props.status.account.acct }
+    : null,
+)
 
 const SORTS: { value: CommentSort; label: string }[] = [
   { value: 'oldest', label: 'Oldest first' },

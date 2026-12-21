@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\AdminShadowFilterService;
+use App\Services\GatedConversationService;
 use App\Services\HashtagService;
 use App\Services\LandingContentService;
 use App\Services\PublicContentService;
@@ -116,22 +117,26 @@ class PublicContentController extends Controller
 
         abort_unless($status, 404, 'Record not found');
 
+        $scopes = GatedConversationService::isProtected($status['id'])
+            ? ['public', 'unlisted', GatedConversationService::SCOPE]
+            : ['public', 'unlisted'];
+
         $direct = Status::query()
             ->where('in_reply_to_id', $status['id'])
-            ->whereIn('scope', ['public', 'unlisted'])
+            ->whereIn('scope', $scopes)
             ->orderBy('id')
             ->limit(40)
             ->pluck('id');
 
         $nested = $direct->isEmpty() ? collect() : Status::query()
             ->whereIn('in_reply_to_id', $direct->all())
-            ->whereIn('scope', ['public', 'unlisted'])
+            ->whereIn('scope', $scopes)
             ->orderBy('id')
             ->limit(100)
             ->pluck('id');
 
         $descendants = $direct->merge($nested)
-            ->map(fn ($sid) => PublicContentService::status($sid))
+            ->map(fn ($sid) => PublicContentService::status($sid) ?? GatedConversationService::viewableComment($sid, null))
             ->filter()
             ->values()
             ->all();

@@ -8,7 +8,9 @@ use App\Models\ReplyApproval;
 use App\Models\Status;
 use App\Services\BookmarkService;
 use App\Services\Federation\FederationPolicy;
+use App\Services\Federation\GatedRemoteService;
 use App\Services\Federation\ReplyBackfillService;
+use App\Services\GatedConversationService;
 use App\Services\LikeService;
 use App\Services\PublicContentService;
 use App\Services\ReblogService;
@@ -45,7 +47,8 @@ class StatusCommentsController extends Controller
         abort_if(! $viewer && PublicContentService::restricted(), 403, 'This server requires an account');
 
         $pid = $viewer ? (int) $viewer->profile_id : null;
-        $parent = $pid ? $this->viewableStatus($id, $pid) : PublicContentService::status($id);
+        $parent = ($pid ? $this->viewableStatus($id, $pid) : PublicContentService::status($id))
+            ?? GatedConversationService::viewableComment($id, $pid);
 
         abort_if($parent === null, 404, 'Record not found');
 
@@ -114,6 +117,12 @@ class StatusCommentsController extends Controller
         $banned = FederationPolicy::bannedDomains();
         $federates = FederationPolicy::statusGate();
         $scopes = $pid ? ['public', 'unlisted', 'private'] : ['public', 'unlisted'];
+
+        if (GatedConversationService::isProtected($parent['id']) || GatedConversationService::comment($parent['id']) !== null) {
+            $scopes[] = GatedConversationService::SCOPE;
+            GatedRemoteService::touch($parent['id']);
+        }
+
         $data = [];
 
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
@@ -129,11 +138,16 @@ class StatusCommentsController extends Controller
 
             foreach ($rows as $index => $row) {
                 $boundary = $this->boundaryOf($sort, $row);
-                $waiting = in_array((int) $row->id, $pending, true);
-                $comment = $waiting && (int) $row->profile_id !== $pid ? null : $this->present($row, $parent, $pid, $domains, $banned, $federates);
 
-                if ($comment !== null && $waiting) {
-                    $comment['approval'] = ReplyApproval::STATE_PENDING;
+                if ($row->scope === GatedConversationService::SCOPE) {
+                    $comment = GatedConversationService::listable($row->id, $pid) ? $this->presentGated($row, $pid, $domains, $banned) : null;
+                } else {
+                    $waiting = in_array((int) $row->id, $pending, true);
+                    $comment = $waiting && (int) $row->profile_id !== $pid ? null : $this->present($row, $parent, $pid, $domains, $banned, $federates);
+
+                    if ($comment !== null && $waiting) {
+                        $comment['approval'] = ReplyApproval::STATE_PENDING;
+                    }
                 }
 
                 if ($comment === null) {
@@ -196,6 +210,34 @@ class StatusCommentsController extends Controller
         return $sort === 'popular'
             ? ((int) $row->likes_count).':'.$row->id
             : (string) $row->id;
+    }
+
+    /**
+     * @param  array<int, string>  $domains
+     * @param  array<int, string>  $banned
+     * @return array<string, mixed>|null
+     */
+    private function presentGated(object $row, ?int $pid, array $domains, array $banned): ?array
+    {
+        $status = GatedConversationService::viewableComment($row->id, $pid);
+
+        if (! is_array($status) || ! isset($status['id'], $status['account']['id'])) {
+            return null;
+        }
+
+        $host = parse_url((string) ($status['account']['url'] ?? ''), PHP_URL_HOST);
+
+        if ($host && (in_array($host, $banned, true) || in_array($host, $domains, true))) {
+            return null;
+        }
+
+        if ($pid !== null) {
+            $status['favourited'] = (bool) LikeService::liked($pid, $status['id']);
+            $status['reblogged'] = false;
+            $status['bookmarked'] = (bool) BookmarkService::get($pid, $status['id']);
+        }
+
+        return $status;
     }
 
     /**

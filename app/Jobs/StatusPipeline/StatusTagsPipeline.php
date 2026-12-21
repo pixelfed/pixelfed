@@ -9,6 +9,7 @@ use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\AccountService;
 use App\Services\CustomEmojiService;
+use App\Services\GatedConversationService;
 use App\Services\StatusService;
 use App\Services\TrendingHashtagService;
 use App\Util\ActivityPub\Helpers;
@@ -85,8 +86,10 @@ class StatusTagsPipeline implements ShouldQueue
         }
 
         // Hashtags
-        $tags->filter(function ($tag) {
-            return is_array($tag) && ($tag['type'] ?? null) == 'Hashtag' && isset($tag['href'], $tag['name']);
+        $gated = GatedConversationService::isComment($status);
+
+        $tags->filter(function ($tag) use ($gated) {
+            return ! $gated && is_array($tag) && ($tag['type'] ?? null) == 'Hashtag' && isset($tag['href'], $tag['name']);
         })
             ->map(fn ($tag) => self::hashtagName($tag['name']))
             ->filter()
@@ -128,6 +131,12 @@ class StatusTagsPipeline implements ShouldQueue
             });
 
         // Mentions
+        if ($gated && ! GatedConversationService::isAdmittedComment($status->id)) {
+            StatusService::del($status->id);
+
+            return;
+        }
+
         $known = Mention::whereStatusId($status->id)
             ->pluck('profile_id')
             ->map(fn ($id) => (int) $id)

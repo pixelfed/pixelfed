@@ -100,6 +100,7 @@ These are primarily invoked by the scheduler (see `bootstrap/app.php`) rather th
 | `app:collections-prune-remote`             | Remove remote collections nobody opened in 90 days (`--days`), or whose owner or server is gone. |
 | `app:starter-kits-prune-remote`           | Remove starter kits from other servers nobody opened in 30 days (`--days`), or whose owner is gone. Hidden, staff-marked and reported kits are kept. |
 | `federation:block-sync-reconcile`          | FEP-070c: reconcile blocks received from peers.         |
+| `protected-comments:sync`                  | FEP-3a95: refresh comments on protected posts from other servers. |
 | `gc:sessions`                              | Garbage-collect database sessions.                      |
 | `gc:failedjobs`                            | Delete failed jobs older than one month.                |
 | `app:hashtag-cached-count-update`          | Update cached hashtag counters (`--limit`).             |

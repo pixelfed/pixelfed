@@ -6,6 +6,7 @@ use App\Federation\Handlers\DirectMessageHandler;
 use App\Jobs\LikePipeline\LikePipeline;
 use App\Models\Like;
 use App\Services\FollowerService;
+use App\Services\GatedConversationService;
 use App\Util\ActivityPub\Helpers;
 
 trait HandlesLikes
@@ -45,7 +46,18 @@ trait HandlesLikes
             return;
         }
 
-        if (($status->local || $status->uri === null) && $status->scope !== 'public' && $status->scope !== 'unlisted') {
+        $conversation = GatedConversationService::conversationFor($status);
+
+        if ($conversation !== null || GatedConversationService::isComment($status)) {
+            if (
+                $conversation === null
+                || $conversation['container_url'] !== null
+                || GatedConversationService::blocked($conversation, $profile)
+                || (GatedConversationService::isComment($status) && ! GatedConversationService::isAdmittedComment($status->id))
+            ) {
+                return;
+            }
+        } elseif (($status->local || $status->uri === null) && $status->scope !== 'public' && $status->scope !== 'unlisted') {
             if ($status->scope === 'private') {
                 if (! FollowerService::follows($profile->id, $status->profile_id)) {
                     return;

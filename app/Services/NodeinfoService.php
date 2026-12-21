@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Federation\CapabilityService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
@@ -9,15 +10,17 @@ use Illuminate\Support\Facades\Log;
 
 class NodeinfoService
 {
+    public const SCHEMA_REL = 'http://nodeinfo.diaspora.software/ns/schema/';
+
     public static function get($domain)
     {
-        $version = config('pixelfed.version');
-        $appUrl = config('app.url');
-        $headers = [
-            'Accept' => 'application/json',
-            'User-Agent' => "(Pixelfed/{$version}; +{$appUrl})",
-        ];
+        $links = self::links($domain);
 
+        return $links === null ? false : self::document($links);
+    }
+
+    public static function links($domain): ?array
+    {
         $url = 'https://'.$domain;
         $wk = $url.'/.well-known/nodeinfo';
 
@@ -25,44 +28,59 @@ class NodeinfoService
             $res = Http::withOptions([
                 'allow_redirects' => false,
             ])
-                ->withHeaders($headers)
+                ->withHeaders(self::headers())
                 ->timeout(5)
                 ->get($wk);
         } catch (RequestException|ConnectionException|\Exception $e) {
-            return false;
+            return null;
         }
 
         if (! $res) {
-            return false;
+            return null;
         }
 
         $json = $res->json();
 
-        if (! isset($json['links'])) {
-            return false;
+        if (! is_array($json) || ! isset($json['links']) || ! is_array($json['links'])) {
+            return null;
         }
 
-        if (is_array($json['links'])) {
-            if (isset($json['links']['href'])) {
-                $href = $json['links']['href'];
-            } elseif (isset($json['links'][0]['href'])) {
-                $href = $json['links'][0]['href'];
-            } else {
-                Log::debug('NodeinfoService: malformed links array', [
-                    'domain' => $domain,
-                    'links' => $json['links'],
-                ]);
+        $links = isset($json['links']['href']) ? [$json['links']] : $json['links'];
+        $host = parse_url($url, PHP_URL_HOST);
+        $valid = [];
 
-                return false;
+        foreach ($links as $link) {
+            if (! is_array($link) || ! is_string($link['href'] ?? null)) {
+                continue;
             }
-        } else {
-            return false;
+
+            if (parse_url($link['href'], PHP_URL_HOST) !== $host) {
+                continue;
+            }
+
+            $valid[] = [
+                'rel' => is_string($link['rel'] ?? null) ? $link['rel'] : null,
+                'href' => $link['href'],
+            ];
         }
 
-        $domain = parse_url($url, PHP_URL_HOST);
-        $hrefDomain = parse_url($href, PHP_URL_HOST);
+        if ($valid === []) {
+            Log::debug('NodeinfoService: malformed links array', [
+                'domain' => $domain,
+                'links' => $json['links'],
+            ]);
 
-        if ($domain !== $hrefDomain) {
+            return null;
+        }
+
+        return $valid;
+    }
+
+    public static function document(array $links)
+    {
+        $href = self::nodeinfoHref($links);
+
+        if ($href === null) {
             return false;
         }
 
@@ -70,7 +88,7 @@ class NodeinfoService
             $res = Http::withOptions([
                 'allow_redirects' => false,
             ])
-                ->withHeaders($headers)
+                ->withHeaders(self::headers())
                 ->timeout(5)
                 ->get($href);
         } catch (RequestException|ConnectionException|\Exception) {
@@ -78,5 +96,49 @@ class NodeinfoService
         }
 
         return $res->json();
+    }
+
+    public static function nodeinfoHref(array $links): ?string
+    {
+        $schemas = array_values(array_filter(
+            $links,
+            fn (array $link) => is_string($link['rel']) && str_starts_with($link['rel'], self::SCHEMA_REL)
+        ));
+
+        if ($schemas !== []) {
+            usort($schemas, fn (array $a, array $b) => strnatcmp($b['rel'], $a['rel']));
+
+            return $schemas[0]['href'];
+        }
+
+        foreach ($links as $link) {
+            if ($link['rel'] !== CapabilityService::APPLICATION_REL) {
+                return $link['href'];
+            }
+        }
+
+        return null;
+    }
+
+    public static function applicationHref(array $links): ?string
+    {
+        foreach ($links as $link) {
+            if ($link['rel'] === CapabilityService::APPLICATION_REL) {
+                return $link['href'];
+            }
+        }
+
+        return null;
+    }
+
+    private static function headers(): array
+    {
+        $version = config('pixelfed.version');
+        $appUrl = config('app.url');
+
+        return [
+            'Accept' => 'application/json',
+            'User-Agent' => "(Pixelfed/{$version}; +{$appUrl})",
+        ];
     }
 }

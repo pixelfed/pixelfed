@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property string $scope
  * @property int $bcc
  * @property int $active
+ * @property int $members_count
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, Profile> $members
@@ -37,7 +39,17 @@ use Illuminate\Support\Carbon;
  */
 class Circle extends Model
 {
+    public const MAX_MEMBERS = 25;
+
     protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'profile_id' => 'integer',
+            'members_count' => 'integer',
+        ];
+    }
 
     public function members()
     {
@@ -49,6 +61,11 @@ class Circle extends Model
             'id',
             'profile_id'
         );
+    }
+
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(CircleProfile::class);
     }
 
     public function owner()

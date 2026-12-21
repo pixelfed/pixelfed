@@ -136,6 +136,7 @@ class InboxWorker implements ShouldQueue
             isset($bodyDecoded['object'])
             && is_array($bodyDecoded['object'])
             && isset($bodyDecoded['object']['attributedTo'])
+            && ! InboxValidator::relaysGatedComment($bodyDecoded)
         ) {
             $attr = self::actorUrl($bodyDecoded['object']['attributedTo']);
             if (! $attr || parse_url($attr, PHP_URL_HOST) !== $keyDomain) {

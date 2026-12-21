@@ -9,6 +9,7 @@ import DropdownMenu from '@/components/DropdownMenu.vue'
 import IconButton from '@/components/IconButton.vue'
 import PostMenu from '@/components/PostMenu.vue'
 import { useComposeModal } from '@/composables/useCompose'
+import { isProtected } from '@/composables/useProtectedComments'
 import { useReactionsModal } from '@/composables/useReactions'
 import { useBookmark, useFavourite, useShareToggle } from '@/composables/useStatusActions'
 import { requireSignIn } from '@/lib/auth'
@@ -69,7 +70,7 @@ const comments = computed(() => Math.max(0, props.status.reply_count ?? 0))
 const shares = computed(() => (props.counts ? Math.max(0, props.status.reblogs_count ?? 0) : 0))
 const quotes = computed(() => (props.counts ? Math.max(0, props.status.quotes_count ?? 0) : 0))
 const shareTotal = computed(() => shares.value + quotes.value)
-const shareable = computed(() => (props.status.visibility ?? 'public') === 'public')
+const shareable = computed(() => (props.status.visibility ?? 'public') === 'public' && !isProtected(props.status))
 const showComments = computed(() => props.counts && (comments.value > 0 || !rail.value))
 const commentsOff = computed(() => !!props.status.comments_disabled)
 const commentInert = computed(() => commentsOff.value && props.detail)

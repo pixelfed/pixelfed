@@ -1,5 +1,5 @@
 import { getJson, postJson } from '@/lib/http'
-import type { Account, Hashtag, Place, Status } from '@/types/pixelfed'
+import type { Account, CommentPolicy, Hashtag, Place, Status } from '@/types/pixelfed'
 
 export type Visibility = 'public' | 'unlisted' | 'private'
 
@@ -10,6 +10,15 @@ export const QUOTE_POLICIES: { value: QuotePolicy; label: string }[] = [
   { value: 'public', label: 'Anyone' },
   { value: 'followers', label: 'Followers' },
   { value: 'nobody', label: 'Just me' },
+]
+
+export type SettableCommentPolicy = Exclude<CommentPolicy, 'circle' | 'open'>
+
+export const COMMENT_POLICIES: { value: SettableCommentPolicy; label: string; hint: string }[] = [
+  { value: 'anyone', label: 'Anyone', hint: 'You approve each comment first.' },
+  { value: 'followers', label: 'Followers', hint: 'Everyone else asks first.' },
+  { value: 'following', label: 'People you follow', hint: 'Everyone else asks first.' },
+  { value: 'mentioned', label: 'Only people you mention', hint: 'Nobody else can comment or ask.' },
 ]
 
 export const VISIBILITIES: { value: Visibility; label: string }[] = [
@@ -31,6 +40,9 @@ export interface StatusInput {
   quote_approval_policy?: Exclude<QuotePolicy, 'default'>
   language?: string
   local_only?: boolean
+  protected_comments?: boolean
+  comment_policy?: SettableCommentPolicy
+  hide_new_accounts?: boolean
 }
 
 export function createStatus(input: StatusInput): Promise<Status> {

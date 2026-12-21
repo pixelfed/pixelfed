@@ -6,6 +6,7 @@ use App\Jobs\PushNotificationPipeline\LikePushNotifyPipeline;
 use App\Models\Like;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Federation\GatedFederationService;
 use App\Services\FractalService;
 use App\Services\NotificationAppGatewayService;
 use App\Services\NotificationService;
@@ -119,7 +120,13 @@ class LikePipeline implements ShouldQueue
 
         $activity = FractalService::item($like, new LikeTransformer);
 
-        $url = $status->profile->sharedInbox ?? $status->profile->inbox_url;
+        $gated = GatedFederationService::likeInbox($status);
+
+        if ($gated === false) {
+            return;
+        }
+
+        $url = $gated ?? $status->profile->sharedInbox ?? $status->profile->inbox_url;
 
         Helpers::sendSignedObject($actor, $url, $activity);
     }

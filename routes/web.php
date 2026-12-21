@@ -17,6 +17,7 @@ use App\Http\Controllers\CuratedRegisterController;
 use App\Http\Controllers\DiscoverController;
 use App\Http\Controllers\EmbedController;
 use App\Http\Controllers\FederationController;
+use App\Http\Controllers\GatedObjectController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\GroupFederationController;
 use App\Http\Controllers\Groups\GroupsTopicController;
@@ -408,6 +409,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('{username}/featured_collections', [FederationController::class, 'userFeaturedCollections']);
         Route::get('{username}/stamps/{id}', [FederationController::class, 'userFeatureAuthorization'])->where('id', '[0-9]+');
         Route::get('{username}/quote_authorizations/{id}', [FederationController::class, 'userQuoteAuthorization'])->where('id', '[0-9]+');
+        Route::get('{username}/reply_authorizations/{id}', [GatedObjectController::class, 'stamp'])->where('id', '[0-9]+');
         Route::get('{username}', [ProfileController::class, 'permalinkRedirect']);
     });
 

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref } from 'vue'
-import { createStatus, type QuotePolicy, type Visibility } from '@/api/compose'
+import { createStatus, type QuotePolicy, type SettableCommentPolicy, type Visibility } from '@/api/compose'
 import { keys } from '@/api/keys'
 import { readMediaCamera, updateMedia, uploadMedia } from '@/api/media'
 import { createCameraEditor } from '@/composables/useCameraEditor'
@@ -86,6 +86,9 @@ const draft = reactive({
   quotePolicy: 'default' as QuotePolicy,
   language: null as string | null,
   localOnly: false,
+  protectComments: false,
+  commentPolicy: 'followers' as SettableCommentPolicy,
+  hideNewAccounts: false,
 })
 const camera = createCameraEditor()
 
@@ -567,6 +570,9 @@ function reset() {
   draft.quotePolicy = 'default'
   draft.language = null
   draft.localOnly = false
+  draft.protectComments = false
+  draft.commentPolicy = 'followers'
+  draft.hideNewAccounts = false
   camera.clear()
 }
 
@@ -679,6 +685,13 @@ export function useCompose() {
       ...(draft.quote ? { quoted_status_id: draft.quote.id } : {}),
       ...(draft.quotePolicy !== 'default' ? { quote_approval_policy: draft.quotePolicy } : {}),
       ...(draft.localOnly || draft.quote?.local_only ? { local_only: true } : {}),
+      ...(draft.protectComments && draft.visibility !== 'private'
+        ? {
+            protected_comments: true,
+            comment_policy: draft.commentPolicy,
+            hide_new_accounts: draft.hideNewAccounts,
+          }
+        : {}),
       language,
     })
   }

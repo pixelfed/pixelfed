@@ -2,6 +2,7 @@
 
 namespace App\Util\ActivityPub;
 
+use App\Federation\Handlers\GatedInboxHandler;
 use App\Federation\Handlers\GroupInboxHandler;
 use App\Util\ActivityPub\Inbox\HandlesAnnouncements;
 use App\Util\ActivityPub\Inbox\HandlesBlocks;
@@ -75,6 +76,10 @@ class Inbox
     public function handleVerb()
     {
         $verb = (string) $this->payload['type'];
+
+        if (GatedInboxHandler::process($this->payload, fn () => $this->signingProfile())) {
+            return;
+        }
 
         if (GroupInboxHandler::process($this->payload)) {
             return;
