@@ -178,6 +178,7 @@ class DeleteWorker implements ShouldQueue
         if (
             ! $keyDomain || ! $idDomain || ! $actorDomain
             || $keyDomain !== $idDomain || $keyDomain !== $actorDomain
+            || Helpers::isLocalDomain($keyDomain)
         ) {
             return false;
         }

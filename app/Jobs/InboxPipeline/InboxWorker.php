@@ -3,6 +3,7 @@
 namespace App\Jobs\InboxPipeline;
 
 use App\Jobs\InboxPipeline\Concerns\MatchesActorUrl;
+use App\Jobs\InboxPipeline\Concerns\RejectsReplays;
 use App\Jobs\InboxPipeline\Concerns\RetriesWhenActorUnavailable;
 use App\Services\ActorKeyService;
 use App\Services\BlockSyncService;
@@ -24,7 +25,10 @@ class InboxWorker implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
     use MatchesActorUrl;
+    use RejectsReplays;
     use RetriesWhenActorUnavailable;
+
+    protected const int SIGNATURE_MAX_AGE = 86400;
 
     protected $headers;
 
@@ -72,6 +76,10 @@ class InboxWorker implements ShouldQueue
         $payload = json_decode($this->payload, true, 8);
 
         if ($this->verifySignature($headers, $payload) == true) {
+            if (self::isReplay($headers, $this->payload)) {
+                return;
+            }
+
             if (isset($payload['id'])) {
                 $lockKey = 'pf:ap:user-inbox:activity:'.hash('sha256', $payload['id']);
                 if (! Cache::add($lockKey, 1, 3600)) {
@@ -106,7 +114,7 @@ class InboxWorker implements ShouldQueue
         if (! $signature) {
             return false;
         }
-        if (! HttpSignature::isFresh($signature, $headers, 86400)) {
+        if (! HttpSignature::isFresh($signature, $headers, self::SIGNATURE_MAX_AGE)) {
             return false;
         }
         if (! isset($bodyDecoded['id']) || ! isset($bodyDecoded['actor'])) {
@@ -146,6 +154,7 @@ class InboxWorker implements ShouldQueue
         if (
             ! $keyDomain || ! $idDomain || ! $actorDomain
             || $keyDomain !== $idDomain || $keyDomain !== $actorDomain
+            || Helpers::isLocalDomain($keyDomain)
             || ! FederationPolicy::allows($keyDomain)
         ) {
             return false;
@@ -176,8 +185,8 @@ class InboxWorker implements ShouldQueue
             return false;
         }
         $verified = HttpSignature::verifyRequest($key, $signature, $headers, 'post', $this->inboxPath, $body, [
-            'max_age' => 86400,
-            'skew' => 86400,
+            'max_age' => self::SIGNATURE_MAX_AGE,
+            'skew' => self::SIGNATURE_MAX_AGE,
             'check_expires' => false,
         ]);
 

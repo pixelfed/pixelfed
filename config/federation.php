@@ -15,6 +15,7 @@ return [
         'outbox' => env('AP_OUTBOX', true),
         'inbox' => env('AP_INBOX', true),
         'sharedInbox' => env('AP_SHAREDINBOX', true),
+        'max_payload_size' => env('AP_MAX_PAYLOAD_SIZE', 1048576),
 
         'remoteFollow' => env('AP_REMOTE_FOLLOW', true),
 
