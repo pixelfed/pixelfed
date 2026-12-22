@@ -4,6 +4,7 @@ import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import { dangerButton, inputClass, primaryButton, secondaryButton } from '@/utils/form'
+import { useI18n } from 'vue-i18n'
 
 const props = withDefaults(
   defineProps<{
@@ -27,13 +28,14 @@ const props = withDefaults(
     pending: false,
     error: '',
     requirePassword: false,
-    passwordLabel: 'Password',
     acknowledge: '',
     disabled: false,
-    cancelLabel: 'Cancel',
   },
 )
 
+const { t } = useI18n()
+const passwordText = computed(() => props.passwordLabel ?? t('webui.common.password'))
+const cancelText = computed(() => props.cancelLabel ?? t('webui.common.cancel'))
 const emit = defineEmits<{
   confirm: [payload: { password: string }]
   close: []
@@ -62,7 +64,7 @@ function submit() {
     <form class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface" @submit.prevent="submit">
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
         <h2 class="truncate font-display text-title-sm">{{ title }}</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
 
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
@@ -74,7 +76,7 @@ function submit() {
           <span class="text-pretty">{{ acknowledge }}</span>
         </label>
 
-        <FormField v-if="requirePassword" :label="passwordLabel" for="confirm-password">
+        <FormField v-if="requirePassword" :label="passwordText" for="confirm-password">
           <input
             id="confirm-password"
             v-model="password"
@@ -87,8 +89,8 @@ function submit() {
 
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
         <span v-if="error" class="mr-auto text-caption text-like" role="alert">{{ error }}</span>
-        <button v-if="cancelLabel" type="button" :class="secondaryButton" @click="emit('close')">
-          {{ cancelLabel }}
+        <button v-if="cancelText" type="button" :class="secondaryButton" @click="emit('close')">
+          {{ cancelText }}
         </button>
         <button type="submit" :class="tone === 'danger' ? dangerButton : primaryButton" :disabled="!canConfirm">
           {{ pending ? pendingLabel || confirmLabel : confirmLabel }}

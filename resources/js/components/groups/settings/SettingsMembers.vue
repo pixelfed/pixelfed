@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { MemberFilter } from '@/api/groups'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -21,8 +22,9 @@ import { useSession } from '@/composables/useSession'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { Group, GroupMember, GroupRole } from '@/types/groups'
-import { formatDate, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, formatDate, timeAgo } from '@/utils/format'
 import { roleLabel } from '@/utils/groups'
+const { t } = useI18n()
 
 const props = defineProps<{
   group: Group
@@ -66,11 +68,11 @@ const restrictingLimits = computed(
   () => limits.data.value?.find((entry) => entry.account.id === restricting.value?.account.id)?.limits ?? null,
 )
 
-const filters: { key: MemberFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'admin', label: 'Admins' },
-  { key: 'moderator', label: 'Moderators' },
-]
+const filters = computed<{ key: MemberFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'admin', label: t('webui.groups.settings_members.filter_admins') },
+  { key: 'moderator', label: t('webui.groups.settings_members.filter_moderators') },
+])
 
 function editable(member: GroupMember): boolean {
   if (member.account.id === user.value?.id || member.role === 'founder') {
@@ -85,10 +87,12 @@ function isRemote(member: GroupMember): boolean {
 
 function roleChoices(member: GroupMember): { role: Exclude<GroupRole, 'founder'>; label: string }[] {
   const choices: { role: Exclude<GroupRole, 'founder'>; label: string }[] = [
-    { role: 'moderator', label: 'Moderator' },
-    { role: 'member', label: 'Member' },
+    { role: 'moderator', label: t('webui.groups.settings_members.role_moderator') },
+    { role: 'member', label: t('webui.common.member') },
   ]
-  return isFounder.value && !isRemote(member) ? [{ role: 'admin', label: 'Admin' }, ...choices] : choices
+  return isFounder.value && !isRemote(member)
+    ? [{ role: 'admin', label: t('webui.common.admin') }, ...choices]
+    : choices
 }
 
 function ask(member: GroupMember, kind: 'remove' | 'block') {
@@ -98,9 +102,11 @@ function ask(member: GroupMember, kind: 'remove' | 'block') {
 
 function meta(member: GroupMember): string {
   if (member.role === 'founder') {
-    return `${member.account.acct} · Created this group`
+    return `${member.account.acct} · ${t('webui.groups.settings_members.created_group')}`
   }
-  return member.date ? `${member.account.acct} · Joined ${formatDate(member.date)}` : member.account.acct
+  return member.date
+    ? `${member.account.acct} · ${t('webui.groups.settings_members.joined_on', { date: formatDate(member.date) })}`
+    : member.account.acct
 }
 
 function changeRole(member: GroupMember, role: Exclude<GroupRole, 'founder'>) {
@@ -109,7 +115,7 @@ function changeRole(member: GroupMember, role: Exclude<GroupRole, 'founder'>) {
     { member, role },
     {
       onError: (error) => {
-        failure.value = getErrorMessage(error, 'That role could not be changed.')
+        failure.value = getErrorMessage(error, t('webui.groups.settings_members.role_failed'))
       },
     },
   )
@@ -127,7 +133,7 @@ function respond(member: GroupMember, verdict: 'approve' | 'reject') {
         }
       },
       onError: (error) => {
-        failure.value = getErrorMessage(error, 'That request could not be updated.')
+        failure.value = getErrorMessage(error, t('webui.groups.settings_members.request_failed'))
       },
       onSettled: () => {
         acting.value = null
@@ -174,8 +180,16 @@ const pillButton =
       aria-labelledby="settings-requests"
     >
       <div class="flex min-h-12 items-center justify-between gap-3">
-        <h2 id="settings-requests" class="font-semibold">Join requests</h2>
-        <span class="text-small text-mute">{{ pluralize(requestList.length, 'request', 'requests') }}</span>
+        <h2 id="settings-requests" class="font-semibold">{{ t('webui.groups.settings_members.requests_title') }}</h2>
+        <span class="text-small text-mute">
+          {{
+            t(
+              'webui.groups.settings_members.request_count',
+              { count: formatCount(requestList.length) },
+              requestList.length,
+            )
+          }}
+        </span>
       </div>
       <div
         v-for="member in requestList"
@@ -191,7 +205,9 @@ const pillButton =
             <span class="truncate font-semibold">{{ member.account.username }}</span>
             <span class="truncate text-small text-mute">
               {{ member.account.acct }}
-              <template v-if="member.date">· asked {{ timeAgo(member.date) }}</template>
+              <template v-if="member.date">
+                · {{ t('webui.groups.settings_members.asked_ago', { time: timeAgo(member.date) }) }}
+              </template>
             </span>
           </span>
         </RouterLink>
@@ -202,7 +218,7 @@ const pillButton =
             :disabled="acting === member.account.id"
             @click="respond(member, 'approve')"
           >
-            Approve
+            {{ t('webui.common.approve') }}
           </button>
           <button
             type="button"
@@ -210,7 +226,7 @@ const pillButton =
             :disabled="acting === member.account.id"
             @click="respond(member, 'reject')"
           >
-            Decline
+            {{ t('webui.groups.settings_members.decline') }}
           </button>
         </div>
       </div>
@@ -220,7 +236,7 @@ const pillButton =
         class="min-h-12 border-t border-line text-small font-semibold text-accent"
         @click="requests.fetchNextPage()"
       >
-        Show more requests
+        {{ t('webui.groups.settings_members.more_requests') }}
       </button>
     </section>
 
@@ -229,16 +245,20 @@ const pillButton =
         class="flex h-11 min-w-[200px] flex-1 items-center gap-2 rounded-full bg-tile px-4 text-mute focus-within:text-ink"
       >
         <AppIcon name="search-outline" :size="18" />
-        <span class="sr-only">Search members</span>
+        <span class="sr-only">{{ t('webui.groups.settings_members.search_label') }}</span>
         <input
           v-model="term"
           type="search"
           autocomplete="off"
-          placeholder="Search members"
+          :placeholder="t('webui.groups.settings_members.search_label')"
           class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
         />
       </label>
-      <div role="radiogroup" aria-label="Filter members" class="flex gap-1 rounded-full bg-tile p-1">
+      <div
+        role="radiogroup"
+        :aria-label="t('webui.groups.settings_members.filter_label')"
+        class="flex gap-1 rounded-full bg-tile p-1"
+      >
         <button
           v-for="item in filters"
           :key="item.key"
@@ -263,10 +283,10 @@ const pillButton =
       </div>
     </div>
 
-    <p v-else-if="members.isError.value" class="py-6 text-mute">Members did not load.</p>
+    <p v-else-if="members.isError.value" class="py-6 text-mute">{{ t('webui.groups.settings_members.load_failed') }}</p>
 
     <p v-else-if="memberList.length === 0" class="py-6 text-center text-mute">
-      {{ query ? 'No members match that name.' : 'Nobody here yet.' }}
+      {{ query ? t('webui.groups.settings_members.no_match') : t('webui.groups.settings_members.empty') }}
     </p>
 
     <ul v-else class="flex flex-col">
@@ -289,7 +309,11 @@ const pillButton =
           </span>
         </RouterLink>
 
-        <DropdownMenu v-if="editable(member)" label="Change role" :title="member.account.acct">
+        <DropdownMenu
+          v-if="editable(member)"
+          :label="t('webui.groups.settings_members.change_role')"
+          :title="member.account.acct"
+        >
           <template #trigger="{ toggle, expanded }">
             <button
               type="button"
@@ -312,8 +336,7 @@ const pillButton =
             {{ choice.label }}
           </DropdownItem>
           <p v-if="isRemote(member)" class="max-w-[260px] px-3 pt-1.5 pb-2 text-caption text-pretty text-mute">
-            People on other servers can remove, lock, pin and block. Only people on {{ appConfig.domain }} can be
-            admins.
+            {{ t('webui.groups.settings_members.remote_role_hint', { domain: appConfig.domain }) }}
           </p>
         </DropdownMenu>
         <span
@@ -323,28 +346,38 @@ const pillButton =
           {{ roleLabel(member.role) }}
         </span>
 
-        <DropdownMenu v-if="editable(member)" label="Member options" :title="member.account.acct">
+        <DropdownMenu
+          v-if="editable(member)"
+          :label="t('webui.groups.settings_members.member_options')"
+          :title="member.account.acct"
+        >
           <template #trigger="{ toggle, expanded }">
             <IconButton
               icon="ellipsis-horizontal"
-              label="Member options"
+              :label="t('webui.groups.settings_members.member_options')"
               :size="20"
               aria-haspopup="menu"
               :aria-expanded="expanded"
               @click="toggle"
             />
           </template>
-          <DropdownItem icon="hand-left-outline" @select="restricting = member">Interaction limits</DropdownItem>
-          <DropdownItem icon="person-remove-outline" divided @select="ask(member, 'remove')">
-            Remove from group
+          <DropdownItem icon="hand-left-outline" @select="restricting = member">
+            {{ t('webui.groups.settings_members.interaction_limits') }}
           </DropdownItem>
-          <DropdownItem icon="ban-outline" tone="danger" @select="ask(member, 'block')">Block from group</DropdownItem>
+          <DropdownItem icon="person-remove-outline" divided @select="ask(member, 'remove')">
+            {{ t('webui.groups.settings_members.remove_from_group') }}
+          </DropdownItem>
+          <DropdownItem icon="ban-outline" tone="danger" @select="ask(member, 'block')">
+            {{ t('webui.groups.settings_members.block_from_group') }}
+          </DropdownItem>
         </DropdownMenu>
         <span v-else class="size-touch shrink-0" aria-hidden="true" />
       </li>
     </ul>
 
-    <p v-if="members.isFetchingNextPage.value" class="py-4 text-center text-small text-mute">Loading more</p>
+    <p v-if="members.isFetchingNextPage.value" class="py-4 text-center text-small text-mute">
+      {{ t('webui.common.loading_more') }}
+    </p>
     <div ref="sentinel" class="h-px" />
 
     <GroupLimitsModal
@@ -357,14 +390,24 @@ const pillButton =
 
     <ConfirmModal
       v-if="confirming"
-      :title="confirming.kind === 'remove' ? 'Remove member' : 'Block from group'"
+      :title="
+        confirming.kind === 'remove'
+          ? t('webui.groups.settings_members.remove_title')
+          : t('webui.groups.settings_members.block_from_group')
+      "
       :body="
         confirming.kind === 'remove'
-          ? `${confirming.member.account.acct} will be removed from ${group.name}. They can ask to join again later.`
-          : `${confirming.member.account.acct} will be removed and will not be able to see or join ${group.name}.`
+          ? t('webui.groups.settings_members.remove_body', {
+              account: confirming.member.account.acct,
+              group: group.name,
+            })
+          : t('webui.groups.settings_members.block_body', {
+              account: confirming.member.account.acct,
+              group: group.name,
+            })
       "
-      :confirm-label="confirming.kind === 'remove' ? 'Remove' : 'Block'"
-      :pending-label="confirming.kind === 'remove' ? 'Removing' : 'Blocking'"
+      :confirm-label="confirming.kind === 'remove' ? t('webui.common.remove') : t('webui.common.block')"
+      :pending-label="confirming.kind === 'remove' ? t('webui.common.removing') : t('webui.common.blocking')"
       tone="danger"
       :pending="remove.isPending.value || block.isPending.value"
       :error="confirmError"
@@ -378,8 +421,8 @@ const pillButton =
       >
         <input v-model="removeContent" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-[var(--color-ink)]" />
         <span class="flex flex-col gap-0.5">
-          <span class="text-[15px] font-semibold">Also remove their posts and comments</span>
-          <span class="text-small text-mute">Everything they shared in this group</span>
+          <span class="text-[15px] font-semibold">{{ t('webui.groups.settings_members.remove_content') }}</span>
+          <span class="text-small text-mute">{{ t('webui.groups.settings_members.remove_content_hint') }}</span>
         </span>
       </label>
     </ConfirmModal>

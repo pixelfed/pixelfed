@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import CollectionCover from '@/components/CollectionCover.vue'
@@ -11,7 +12,7 @@ import LinkCardJoin from '@/components/linkcards/LinkCardJoin.vue'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import type { LinkCard } from '@/types/direct'
 import { blurhashUrl } from '@/utils/blurhash'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import type { IconName } from '@/utils/ionicons'
 import { cardRoute, groupMeta, unavailableTitle } from '@/utils/linkCards'
 
@@ -33,6 +34,7 @@ const emit = defineEmits<{
   remove: []
 }>()
 
+const { t } = useI18n()
 const { settings } = useFeedSettings()
 
 const ICONS: Record<LinkCard['type'], IconName> = {
@@ -67,7 +69,7 @@ const thumb = computed(() => {
 const text = computed(() => {
   const card = props.card
   if (!card.data) {
-    return { title: unavailableTitle(card.type), sub: 'It was deleted, or you can’t see it.' }
+    return { title: unavailableTitle(card.type, t), sub: t('webui.linkcards.unavailable_sub') }
   }
   switch (card.type) {
     case 'link':
@@ -78,23 +80,31 @@ const text = computed(() => {
         sub: card.data.sensitive && card.data.spoiler_text ? card.data.spoiler_text : (card.data.content_text ?? ''),
       }
     case 'group':
-      return { title: card.data.name, sub: groupMeta(card.data) }
+      return { title: card.data.name, sub: groupMeta(card.data, t) }
     case 'group_post':
       return {
         title: card.data.post.title || card.data.post.account.acct,
-        sub: `In ${card.data.group.name} · ${card.data.post.content_text}`,
+        sub: t('webui.linkcards.group_post_sub', { group: card.data.group.name, text: card.data.post.content_text }),
       }
     case 'collection':
       return {
-        title: card.data.title?.trim() || 'Untitled',
-        sub: `Collection · ${card.data.account.acct} · ${pluralize(card.data.post_count, 'post', 'posts')}`,
+        title: card.data.title?.trim() || t('webui.common.untitled'),
+        sub: t(
+          'webui.linkcards.collection_row_sub',
+          { account: card.data.account.acct, count: formatCount(card.data.post_count) },
+          card.data.post_count,
+        ),
       }
     case 'starter_kit':
       return {
         title: card.data.name,
-        sub: ['Starter kit', card.data.account?.acct, pluralize(card.data.item_count, 'person', 'people')]
-          .filter(Boolean)
-          .join(' · '),
+        sub: card.data.account?.acct
+          ? t(
+              'webui.linkcards.kit_row_sub_owner',
+              { account: card.data.account.acct, count: formatCount(card.data.item_count) },
+              card.data.item_count,
+            )
+          : t('webui.linkcards.kit_row_sub', { count: formatCount(card.data.item_count) }, card.data.item_count),
       }
     case 'account':
       return { title: card.data.display_name || card.data.username, sub: `@${card.data.acct}` }
@@ -186,7 +196,7 @@ const label = computed(() => (props.card.data ? `${text.value.title}, ${text.val
     <button
       v-if="removable"
       type="button"
-      aria-label="Remove preview"
+      :aria-label="t('webui.linkcards.remove_preview')"
       class="relative flex size-8 shrink-0 items-center justify-center rounded-full text-mute hover:bg-hover hover:text-ink"
       @click="emit('remove')"
     >

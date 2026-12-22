@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -12,22 +13,29 @@ import { compactNumber } from '@/utils/admin'
 import { primaryButton, secondaryButton, textButton } from '@/utils/form'
 import { formatCount, timeAgo } from '@/utils/format'
 import { placeArea } from '@/utils/places'
+const { t } = useI18n()
 
-const TABS: { key: AdminPlaceTab; label: string; count?: 'review' | 'suggestions' | 'community' }[] = [
-  { key: 'review', label: 'Waiting for review', count: 'review' },
-  { key: 'suggestions', label: 'Suggested edits', count: 'suggestions' },
-  { key: 'community', label: 'Community', count: 'community' },
-  { key: 'official', label: 'Official' },
-  { key: 'all', label: 'All places' },
-]
+const TABS = computed<{ key: AdminPlaceTab; label: string; count?: 'review' | 'suggestions' | 'community' }[]>(() => [
+  { key: 'review', label: t('webui.admin.places.tab_review'), count: 'review' },
+  { key: 'suggestions', label: t('webui.admin.places.tab_suggestions'), count: 'suggestions' },
+  { key: 'community', label: t('webui.admin.places.tab_community'), count: 'community' },
+  { key: 'official', label: t('webui.admin.places.tab_official') },
+  { key: 'all', label: t('webui.admin.places.tab_all') },
+])
 
-const EMPTY: Record<AdminPlaceTab, { title: string; text: string }> = {
-  review: { title: 'All caught up', text: 'New places people add show up here.' },
-  suggestions: { title: 'No suggestions', text: 'Edits people suggest for places show up here.' },
-  community: { title: 'No community places yet', text: 'Places people add show up here once approved.' },
-  official: { title: 'No places', text: 'Nothing matches this search.' },
-  all: { title: 'No places', text: 'Nothing matches this search.' },
-}
+const EMPTY = computed<Record<AdminPlaceTab, { title: string; text: string }>>(() => ({
+  review: { title: t('webui.admin.places.empty_review_title'), text: t('webui.admin.places.empty_review_text') },
+  suggestions: {
+    title: t('webui.admin.places.empty_suggestions_title'),
+    text: t('webui.admin.places.empty_suggestions_text'),
+  },
+  community: {
+    title: t('webui.admin.places.empty_community_title'),
+    text: t('webui.admin.places.empty_community_text'),
+  },
+  official: { title: t('webui.admin.places.empty_title'), text: t('webui.admin.places.empty_text') },
+  all: { title: t('webui.admin.places.empty_title'), text: t('webui.admin.places.empty_text') },
+}))
 
 const route = useRoute()
 const router = useRouter()
@@ -35,7 +43,7 @@ const { can } = useAdminSession()
 
 const tab = computed<AdminPlaceTab>(() => {
   const value = route.query.tab
-  return typeof value === 'string' && TABS.some((t) => t.key === value) ? (value as AdminPlaceTab) : 'review'
+  return typeof value === 'string' && TABS.value.some((t) => t.key === value) ? (value as AdminPlaceTab) : 'review'
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
@@ -90,10 +98,10 @@ function done(message: string, next: string | null) {
 function change(item: AdminPlaceSuggestion): string[] {
   const lines: string[] = []
   if (item.name && item.name !== item.place?.name) {
-    lines.push(`Name: ${item.name}`)
+    lines.push(t('webui.admin.places.change_name', { name: item.name }))
   }
   if (item.country_code) {
-    lines.push(`Area: ${[item.state, item.country].filter(Boolean).join(', ')}`)
+    lines.push(t('webui.admin.places.change_area', { area: [item.state, item.country].filter(Boolean).join(', ') }))
   }
   return lines
 }
@@ -103,11 +111,15 @@ function settle(item: AdminPlaceSuggestion, action: 'accept' | 'dismiss') {
     return
   }
   busy.value = [...busy.value, item.id]
-  const name = item.place?.name ?? 'the place'
+  const name = item.place?.name ?? t('webui.admin.places.place_fallback')
   const options = {
     onSuccess: () =>
-      showNotice(action === 'accept' ? `The edit to ${name} is saved.` : `The suggestion for ${name} is dismissed.`),
-    onError: (error: unknown) => showNotice(getErrorMessage(error, 'That change could not be saved.')),
+      showNotice(
+        action === 'accept'
+          ? t('webui.admin.places.notice_accepted', { name })
+          : t('webui.admin.places.notice_dismissed', { name }),
+      ),
+    onError: (error: unknown) => showNotice(getErrorMessage(error, t('webui.admin.places.settle_failed'))),
     onSettled: () => {
       busy.value = busy.value.filter((id) => id !== item.id)
     },
@@ -139,12 +151,14 @@ onBeforeUnmount(() => {
 <template>
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-col gap-2">
-      <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Places</h1>
-      <p class="text-body-lg text-ink-soft">Check places people add, merge duplicates and fix names or spots</p>
+      <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+        {{ t('webui.admin.places.title') }}
+      </h1>
+      <p class="text-body-lg text-ink-soft">{{ t('webui.admin.places.subtitle') }}</p>
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
-      <div role="group" aria-label="Show places" class="flex flex-1 flex-wrap gap-1.5">
+      <div role="group" :aria-label="t('webui.admin.places.show_label')" class="flex flex-1 flex-wrap gap-1.5">
         <button
           v-for="t in TABS"
           :key="t.key"
@@ -163,13 +177,13 @@ onBeforeUnmount(() => {
         class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[300px]"
       >
         <AppIcon name="search-outline" :size="18" />
-        <span class="sr-only">Search places</span>
+        <span class="sr-only">{{ t('webui.admin.places.search_label') }}</span>
         <input
           v-model="search"
           type="text"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Find a place or ID"
+          :placeholder="t('webui.admin.places.search_placeholder')"
           class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
         />
       </label>
@@ -184,9 +198,9 @@ onBeforeUnmount(() => {
     </p>
 
     <div v-if="list.isError.value && empty" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Places could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.places.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div
@@ -200,8 +214,8 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-else-if="empty" class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-          <span class="font-display text-title">{{ q ? 'No places' : EMPTY[tab].title }}</span>
-          <span class="text-body text-mute">{{ q ? 'Nothing matches this search.' : EMPTY[tab].text }}</span>
+          <span class="font-display text-title">{{ q ? t('webui.admin.places.empty_title') : EMPTY[tab].title }}</span>
+          <span class="text-body text-mute">{{ q ? t('webui.admin.places.empty_text') : EMPTY[tab].text }}</span>
         </div>
 
         <ul v-else-if="isSuggestions" class="flex flex-col gap-3" data-place-suggestions>
@@ -219,7 +233,7 @@ onBeforeUnmount(() => {
                 >
                   {{ item.place.name }}
                 </RouterLink>
-                <span v-else class="font-semibold">Removed place</span>
+                <span v-else class="font-semibold">{{ t('webui.admin.places.removed_place') }}</span>
                 <span v-if="item.place && placeArea(item.place)" class="text-small text-mute">
                   {{ placeArea(item.place) }}
                 </span>
@@ -230,10 +244,12 @@ onBeforeUnmount(() => {
                   {{ line }}
                 </li>
               </ul>
-              <p v-if="item.note" class="text-body text-ink-soft">“{{ item.note }}”</p>
+              <p v-if="item.note" class="text-body text-ink-soft">
+                {{ t('webui.admin.places.quote_note', { note: item.note }) }}
+              </p>
               <span class="flex items-center gap-2 text-caption text-mute">
                 <Avatar v-if="item.by" :src="item.by.avatar" :name="item.by.acct" :size="20" />
-                {{ item.by ? `@${item.by.acct}` : 'Deleted account' }}
+                {{ item.by ? `@${item.by.acct}` : t('webui.admin.places.deleted_account') }}
                 <template v-if="item.created_at">· {{ timeAgo(item.created_at) }}</template>
               </span>
             </div>
@@ -244,7 +260,7 @@ onBeforeUnmount(() => {
                 :disabled="busy.includes(item.id)"
                 @click="settle(item, 'dismiss')"
               >
-                Dismiss
+                {{ t('webui.common.dismiss') }}
               </button>
               <button
                 v-if="change(item).length"
@@ -253,7 +269,7 @@ onBeforeUnmount(() => {
                 :disabled="busy.includes(item.id) || !item.place"
                 @click="settle(item, 'accept')"
               >
-                Accept
+                {{ t('webui.admin.places.accept') }}
               </button>
             </div>
           </li>
@@ -263,10 +279,16 @@ onBeforeUnmount(() => {
           <table class="w-full min-w-[640px] border-collapse text-[14px]" data-place-table>
             <thead>
               <tr class="text-left text-caption font-semibold text-mute">
-                <th class="border-b border-line px-2 py-3">Place</th>
-                <th class="border-b border-line px-2 py-3">{{ tab === 'review' ? 'Added by' : 'Source' }}</th>
-                <th class="border-b border-line px-2 py-3 text-right">Posts</th>
-                <th v-if="tab === 'review'" class="border-b border-line px-2 py-3">Looks like</th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.places.column_place') }}</th>
+                <th class="border-b border-line px-2 py-3">
+                  {{
+                    tab === 'review' ? t('webui.admin.places.column_added_by') : t('webui.admin.places.column_source')
+                  }}
+                </th>
+                <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.common.posts') }}</th>
+                <th v-if="tab === 'review'" class="border-b border-line px-2 py-3">
+                  {{ t('webui.admin.places.column_looks_like') }}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -290,10 +312,10 @@ onBeforeUnmount(() => {
                         v-if="item.approximate"
                         class="rounded-full border border-edge px-2 py-0.5 text-[11px] leading-4 font-semibold text-mute"
                       >
-                        Approximate
+                        {{ t('webui.admin.places.approximate') }}
                       </span>
                     </span>
-                    <span class="text-caption text-mute">{{ placeArea(item) || 'No area' }}</span>
+                    <span class="text-caption text-mute">{{ placeArea(item) || t('webui.admin.places.no_area') }}</span>
                   </button>
                 </td>
                 <td class="border-b border-line px-2 py-2.5">
@@ -305,8 +327,12 @@ onBeforeUnmount(() => {
                     </span>
                   </span>
                   <span v-else class="text-ink-soft">
-                    {{ item.source === 'community' ? 'Community' : 'Official' }}
-                    <template v-if="item.status === 'pending'">· waiting</template>
+                    {{
+                      item.source === 'community'
+                        ? t('webui.admin.places.tab_community')
+                        : t('webui.admin.places.tab_official')
+                    }}
+                    <template v-if="item.status === 'pending'">{{ t('webui.admin.places.source_waiting') }}</template>
                   </span>
                 </td>
                 <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">
@@ -317,7 +343,7 @@ onBeforeUnmount(() => {
                     <span class="font-semibold">{{ item.looks_like.name }}</span>
                     <span class="text-caption text-mute">{{ placeArea(item.looks_like) }}</span>
                   </span>
-                  <span v-else class="text-mute">No close match</span>
+                  <span v-else class="text-mute">{{ t('webui.admin.places.no_match') }}</span>
                 </td>
               </tr>
             </tbody>
@@ -335,14 +361,14 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-      <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+      <span class="flex-1 text-small text-mute">{{ t('webui.admin.places.page', { page: formatCount(page) }) }}</span>
       <button
         type="button"
         :class="secondaryButton"
         :disabled="page <= 1"
         @click="setQuery({ page: page > 2 ? String(page - 1) : null, place: null })"
       >
-        Previous
+        {{ t('webui.common.previous') }}
       </button>
       <button
         type="button"
@@ -350,7 +376,7 @@ onBeforeUnmount(() => {
         :disabled="!meta?.has_more"
         @click="setQuery({ page: String(page + 1), place: null })"
       >
-        Next
+        {{ t('webui.common.next') }}
       </button>
     </div>
   </div>

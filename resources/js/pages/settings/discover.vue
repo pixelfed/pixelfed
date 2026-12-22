@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fetchDiscoverSettings, resetDiscover, updateDiscoverSettings } from '@/api/discover'
 import { keys } from '@/api/keys'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -16,6 +17,8 @@ import { useToast } from '@/composables/useToast'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import { secondaryButton } from '@/utils/form'
+
+const { t } = useI18n()
 
 const queryClient = useQueryClient()
 const toast = useToast()
@@ -43,7 +46,7 @@ const reset = useMutation({
     clearDiscoverDismissals()
     refreshDiscover()
     confirming.value = false
-    toast.show({ message: 'Discover is starting over', icon: 'refresh-outline' })
+    toast.show({ message: t('webui.settings.discover.restarting'), icon: 'refresh-outline' })
   },
 })
 
@@ -57,46 +60,48 @@ function ask() {
 </script>
 
 <template>
-  <SettingsPage page="Discover" title="Discover" :status="discover.status.value">
+  <SettingsPage page="Discover" :title="t('webui.settings.discover.title')" :status="discover.status.value">
     <SettingsSkeleton v-if="discover.query.isPending.value" :rows="2" />
     <SettingsLoadError v-else-if="discover.query.isError.value" @retry="discover.query.refetch()" />
 
     <template v-else-if="settings">
-      <SettingsSection title="Navigation">
+      <SettingsSection :title="t('webui.settings.discover.navigation')">
         <SwitchRow
           :model-value="settings.in_navigation ?? false"
-          label="Show Discover in the navigation"
-          hint="Puts Discover next to Search. Trending posts are always in Search."
+          :label="t('webui.settings.discover.show_in_nav')"
+          :hint="t('webui.settings.discover.show_in_nav_hint')"
           data-discover-nav
           @update:model-value="(value) => discover.save({ in_navigation: value })"
         />
       </SettingsSection>
-      <SettingsSection :footer="`What Discover learns is only used for Discover and stays on ${server}.`">
+      <SettingsSection :footer="t('webui.settings.discover.footer', { server })">
         <SwitchRow
           :model-value="settings.personalized && settings.available"
           :disabled="!settings.available"
-          label="Personalize Discover"
+          :label="t('webui.settings.discover.personalize')"
           :hint="
             settings.available
-              ? `Picks posts from what you like, bookmark and add to collections here. When it's off, Discover shows what's popular on ${server}.`
-              : `${server} shows everyone what's popular in Discover for now.`
+              ? t('webui.settings.discover.personalize_hint_on', { server })
+              : t('webui.settings.discover.personalize_hint_off', { server })
           "
           @update:model-value="(value) => discover.save({ personalized: value })"
         />
         <SwitchRow
           :model-value="settings.show_own_posts ?? true"
-          label="Show my posts"
-          hint="Your own posts can show up in Discover when they're popular."
+          :label="t('webui.settings.discover.show_own_posts')"
+          :hint="t('webui.settings.discover.show_own_posts_hint')"
           @update:model-value="(value) => discover.save({ show_own_posts: value })"
         />
         <div class="flex min-h-[72px] items-center gap-3 py-2">
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="text-[15px] font-semibold">Start over</span>
+            <span class="text-[15px] font-semibold">{{ t('webui.settings.discover.start_over') }}</span>
             <span class="text-caption text-pretty text-mute">
-              Forget what Discover learned about you, including posts you hid.
+              {{ t('webui.settings.discover.start_over_hint') }}
             </span>
           </div>
-          <button type="button" :class="secondaryButton" data-discover-reset @click="ask">Reset</button>
+          <button type="button" :class="secondaryButton" data-discover-reset @click="ask">
+            {{ t('webui.common.reset') }}
+          </button>
         </div>
       </SettingsSection>
     </template>
@@ -104,10 +109,10 @@ function ask() {
 
   <ConfirmModal
     v-if="confirming"
-    title="Start Discover over?"
-    body="Discover forgets what it learned about you, and posts and people you hid can show up again."
-    confirm-label="Reset"
-    pending-label="Resetting"
+    :title="t('webui.settings.discover.reset_title')"
+    :body="t('webui.settings.discover.reset_body')"
+    :confirm-label="t('webui.common.reset')"
+    :pending-label="t('webui.settings.discover.resetting')"
     :pending="reset.isPending.value"
     :error="reset.isError.value ? getErrorMessage(reset.error.value) : ''"
     @confirm="reset.mutate()"

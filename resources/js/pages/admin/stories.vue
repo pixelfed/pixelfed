@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Avatar from '@/components/Avatar.vue'
 import AdminSwitch from '@/components/admin/AdminSwitch.vue'
@@ -9,13 +10,14 @@ import { getErrorMessage, getErrorStatus } from '@/lib/http'
 import type { AdminStory, StoryFilter } from '@/types/admin'
 import { compactNumber } from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
-import { formatBytes, formatCount, pluralize } from '@/utils/format'
+import { formatBytes, formatCount } from '@/utils/format'
+const { t } = useI18n()
 
-const FILTERS: { key: StoryFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'local', label: 'Local' },
-  { key: 'remote', label: 'Other servers' },
-]
+const FILTERS = computed<{ key: StoryFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'local', label: t('webui.admin.stories.filter_local') },
+  { key: 'remote', label: t('webui.admin.stories.filter_remote') },
+])
 
 const route = useRoute()
 const router = useRouter()
@@ -73,33 +75,53 @@ const tiles = computed(() => {
   const perStory = Math.round(s.views_today / Math.max(1, s.live))
   return [
     {
-      label: 'Live now',
+      label: t('webui.admin.stories.live_now'),
       value: compactNumber(s.live),
-      hint: s.accounts ? `from ${pluralize(s.accounts, 'account', 'accounts')}` : 'Nobody has a story up',
+      hint: s.accounts
+        ? t('webui.admin.stories.tile_accounts', { count: formatCount(s.accounts) }, s.accounts)
+        : t('webui.admin.stories.tile_accounts_none'),
       dark: true,
     },
     {
-      label: 'Posted today',
+      label: t('webui.admin.stories.tile_today'),
       value: compactNumber(s.posted_today),
-      hint: s.video_share == null ? 'None in the last 24 hours' : `${s.video_share}% are videos`,
+      hint:
+        s.video_share == null
+          ? t('webui.admin.stories.tile_today_none')
+          : t('webui.admin.stories.tile_videos', { percent: s.video_share }),
     },
     {
-      label: 'Views today',
+      label: t('webui.admin.stories.tile_views'),
       value: compactNumber(s.views_today),
-      hint: s.views_today && s.live ? `about ${formatCount(perStory)} per live story` : 'No views yet',
+      hint:
+        s.views_today && s.live
+          ? t('webui.admin.stories.tile_views_per', { count: formatCount(perStory) })
+          : t('webui.admin.stories.tile_views_none'),
     },
-    { label: 'Storage', value: formatBytes(s.storage), hint: 'Local stories, including archived ones' },
+    {
+      label: t('webui.admin.stories.tile_storage'),
+      value: formatBytes(s.storage),
+      hint: t('webui.admin.stories.tile_storage_hint'),
+    },
   ]
 })
 
 const switches = computed(() => [
-  { key: 'enabled' as const, label: 'Stories', hint: 'Let people post stories' },
+  {
+    key: 'enabled' as const,
+    label: t('webui.admin.stories.title'),
+    hint: t('webui.admin.stories.switch_enabled_hint'),
+  },
   {
     key: 'federation' as const,
-    label: 'From other servers',
-    hint: 'Show stories from people they follow elsewhere. Turning this off hides the ones already here.',
+    label: t('webui.admin.stories.switch_federation'),
+    hint: t('webui.admin.stories.switch_federation_hint'),
   },
-  { key: 'replies' as const, label: 'Replies', hint: 'Replies arrive as direct messages' },
+  {
+    key: 'replies' as const,
+    label: t('webui.admin.stories.switch_replies'),
+    hint: t('webui.admin.stories.switch_replies_hint'),
+  },
 ])
 
 function setQuery(patch: Record<string, string | null>) {
@@ -123,7 +145,9 @@ function timeLeft(story: AdminStory): string {
     return ''
   }
   const minutes = Math.max(0, Math.round((new Date(story.expires_at).getTime() - now.value) / 60000))
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}h left` : `${Math.max(1, minutes)}m left`
+  return t('webui.admin.stories.time_left', {
+    time: minutes >= 60 ? `${Math.floor(minutes / 60)}h` : `${Math.max(1, minutes)}m`,
+  })
 }
 
 function clearUndo() {
@@ -138,7 +162,11 @@ function removeOne(story: AdminStory) {
   remove.mutate(story.id, {
     onSuccess: (result) => {
       clearUndo()
-      undo.value = { id: story.id, acct: story.account.acct ?? 'someone', left: result.undo_seconds }
+      undo.value = {
+        id: story.id,
+        acct: story.account.acct ?? t('webui.admin.stories.someone'),
+        left: result.undo_seconds,
+      }
       undoTimer = setInterval(() => {
         if (!undo.value) {
           return
@@ -149,7 +177,7 @@ function removeOne(story: AdminStory) {
         }
       }, 1000)
     },
-    onError: (error) => showNotice(getErrorMessage(error, 'The story could not be removed.')),
+    onError: (error) => showNotice(getErrorMessage(error, t('webui.admin.stories.remove_failed'))),
   })
 }
 
@@ -160,12 +188,12 @@ function runUndo() {
   }
   clearUndo()
   restore.mutate(target.id, {
-    onSuccess: () => showNotice(`Brought back @${target.acct}'s story.`),
+    onSuccess: () => showNotice(t('webui.admin.stories.notice_restored', { acct: target.acct })),
     onError: (error) =>
       showNotice(
         getErrorStatus(error) === 410
-          ? 'Too late to undo. The story was already deleted.'
-          : getErrorMessage(error, 'The story could not be brought back.'),
+          ? t('webui.admin.stories.undo_too_late')
+          : getErrorMessage(error, t('webui.admin.stories.restore_failed')),
       ),
   })
 }
@@ -183,7 +211,7 @@ function submitSettings() {
         settingsSaved.value = true
       },
       onError: (error) => {
-        settingsError.value = getErrorMessage(error, 'The settings could not be saved.')
+        settingsError.value = getErrorMessage(error, t('webui.admin.stories.settings_failed'))
       },
     },
   )
@@ -217,13 +245,15 @@ onBeforeUnmount(() => {
 <template>
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-col gap-2">
-      <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Stories</h1>
-      <p class="text-body-lg text-ink-soft">Photos and videos that disappear after 24 hours</p>
+      <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+        {{ t('webui.admin.stories.title') }}
+      </h1>
+      <p class="text-body-lg text-ink-soft">{{ t('webui.admin.stories.subtitle') }}</p>
     </div>
 
     <p v-if="settings && !settings.enabled" class="rounded-[28px] bg-tile px-[22px] py-5" role="status">
-      <span class="block font-semibold">Stories are turned off</span>
-      <span class="text-body text-ink-soft">People cannot post or see stories. Turn them on in Settings.</span>
+      <span class="block font-semibold">{{ t('webui.admin.stories.off_title') }}</span>
+      <span class="text-body text-ink-soft">{{ t('webui.admin.stories.off_body') }}</span>
     </p>
 
     <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!stats">
@@ -252,15 +282,15 @@ onBeforeUnmount(() => {
     <div class="flex flex-wrap items-start gap-5">
       <section aria-labelledby="stories-live" class="flex min-w-0 flex-[2_1_600px] flex-col gap-3.5">
         <div class="flex flex-wrap items-center gap-2.5">
-          <h2 id="stories-live" class="flex-1 text-title">Live now</h2>
+          <h2 id="stories-live" class="flex-1 text-title">{{ t('webui.admin.stories.live_now') }}</h2>
           <span
             v-if="undo"
             role="status"
             class="inline-flex h-9 items-center gap-1 rounded-full bg-tile pr-1.5 pl-3.5 text-small font-semibold"
           >
-            Removed @{{ undo.acct }}'s story
+            {{ t('webui.admin.stories.removed_notice', { acct: undo.acct }) }}
             <button type="button" class="h-7 px-2.5 font-semibold text-accent" @click="runUndo">
-              Undo ({{ undo.left }})
+              {{ t('webui.admin.stories.undo_countdown', { count: undo.left }) }}
             </button>
           </span>
           <span
@@ -270,7 +300,7 @@ onBeforeUnmount(() => {
           >
             {{ notice }}
           </span>
-          <div role="group" aria-label="Filter stories" class="flex gap-1.5">
+          <div role="group" :aria-label="t('webui.admin.stories.filter_label')" class="flex gap-1.5">
             <button
               v-for="f in FILTERS"
               :key="f.key"
@@ -286,9 +316,9 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="list.isError.value && !stories.length" class="rounded-[32px] bg-tile p-8">
-          <p class="text-body-lg font-semibold">Stories could not be loaded.</p>
+          <p class="text-body-lg font-semibold">{{ t('webui.admin.stories.load_failed') }}</p>
           <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-          <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+          <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
         </div>
         <div
           v-else-if="list.isPending.value"
@@ -301,12 +331,12 @@ onBeforeUnmount(() => {
           v-else-if="!stories.length"
           class="flex flex-col items-center gap-1.5 rounded-[32px] bg-tile p-12 text-center"
         >
-          <span class="font-display text-title">No live stories</span>
-          <span class="text-body text-mute">Stories show up here while they are live.</span>
+          <span class="font-display text-title">{{ t('webui.admin.stories.empty_title') }}</span>
+          <span class="text-body text-mute">{{ t('webui.admin.stories.empty_body') }}</span>
         </div>
         <ul
           v-else
-          aria-label="Live stories"
+          :aria-label="t('webui.admin.stories.list_label')"
           class="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-[repeat(auto-fill,minmax(138px,1fr))] sm:gap-2.5"
           :aria-busy="list.isFetching.value"
         >
@@ -346,7 +376,7 @@ onBeforeUnmount(() => {
                       v-if="story.type === 'video'"
                       class="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#111113]"
                     >
-                      Video
+                      {{ t('webui.common.video') }}
                     </span>
                   </span>
                 </span>
@@ -374,28 +404,32 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div class="flex items-center justify-between gap-1.5 px-1 text-caption text-mute">
-              <span class="truncate">{{ pluralize(story.views, 'view', 'views') }}</span>
+              <span class="truncate">
+                {{ t('webui.admin.stories.view_count', { count: formatCount(story.views) }, story.views) }}
+              </span>
               <button
                 type="button"
                 class="py-1 font-semibold text-accent disabled:opacity-40"
-                :aria-label="`Remove @${story.account.acct}'s story`"
+                :aria-label="t('webui.admin.stories.remove_story', { acct: story.account.acct })"
                 :disabled="remove.isPending.value"
                 @click="removeOne(story)"
               >
-                Remove
+                {{ t('webui.common.remove') }}
               </button>
             </div>
           </li>
         </ul>
         <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-          <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+          <span class="flex-1 text-small text-mute">
+            {{ t('webui.admin.stories.page', { page: formatCount(page) }) }}
+          </span>
           <button
             type="button"
             :class="secondaryButton"
             :disabled="page <= 1"
             @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
           >
-            Previous
+            {{ t('webui.common.previous') }}
           </button>
           <button
             type="button"
@@ -403,7 +437,7 @@ onBeforeUnmount(() => {
             :disabled="!meta?.has_more"
             @click="setQuery({ page: String(page + 1) })"
           >
-            Next
+            {{ t('webui.common.next') }}
           </button>
         </div>
       </section>
@@ -412,7 +446,7 @@ onBeforeUnmount(() => {
         aria-labelledby="stories-settings"
         class="flex min-w-0 flex-[1_1_300px] flex-col rounded-[28px] bg-tile p-[22px]"
       >
-        <h2 id="stories-settings" class="mb-2 text-title">Settings</h2>
+        <h2 id="stories-settings" class="mb-2 text-title">{{ t('webui.common.settings') }}</h2>
         <form v-if="settings" class="flex flex-col" @submit.prevent="submitSettings">
           <div v-for="item in switches" :key="item.key" class="flex items-center gap-3.5 border-t border-line py-3">
             <span class="flex flex-1 flex-col">
@@ -422,20 +456,20 @@ onBeforeUnmount(() => {
             <AdminSwitch :checked="form[item.key]" :label="item.label" @toggle="form[item.key] = !form[item.key]" />
           </div>
           <label class="flex items-center gap-3.5 border-t border-line py-3 font-semibold">
-            <span class="flex-1">Longest video</span>
+            <span class="flex-1">{{ t('webui.admin.stories.longest_video') }}</span>
             <select
               v-model.number="form.max_video_seconds"
               class="h-10 shrink-0 rounded-[12px] border border-edge bg-surface pr-8 pl-3 text-[15px] font-normal"
             >
               <option v-for="seconds in settings.video_limits" :key="seconds" :value="seconds">
-                {{ seconds }} seconds
+                {{ t('webui.admin.stories.seconds_option', { count: seconds }) }}
               </option>
             </select>
           </label>
           <label class="flex items-center gap-3.5 border-t border-line py-3 font-semibold">
             <span class="flex flex-1 flex-col">
-              Stories per day
-              <span class="text-small font-normal text-mute">Per person, in any 24 hours. 1 to 100.</span>
+              {{ t('webui.admin.stories.per_day') }}
+              <span class="text-small font-normal text-mute">{{ t('webui.admin.stories.per_day_hint') }}</span>
             </span>
             <input
               v-model.number="form.max_per_day"
@@ -448,13 +482,13 @@ onBeforeUnmount(() => {
             />
           </label>
           <p v-if="settingsError" class="text-small text-like" role="alert">{{ settingsError }}</p>
-          <p v-else-if="settingsSaved" class="text-small text-ink-soft" role="status">Saved.</p>
+          <p v-else-if="settingsSaved" class="text-small text-ink-soft" role="status">{{ t('webui.common.saved') }}</p>
           <button
             type="submit"
             class="mt-2 h-12 rounded-full bg-ink font-semibold text-bg disabled:opacity-40"
             :disabled="!dirty || !perDayValid || saveSettings.isPending.value"
           >
-            {{ saveSettings.isPending.value ? 'Saving' : 'Save' }}
+            {{ saveSettings.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
           </button>
         </form>
         <div v-else class="flex flex-col gap-2" aria-busy="true">

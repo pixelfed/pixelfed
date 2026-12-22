@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import SegmentedTabs from '@/components/SegmentedTabs.vue'
@@ -17,23 +18,24 @@ import type { AllowServersResult, BlocklistImportResult, ServerDetail, ServerFil
 import { compactNumber, formatSpan, SERVER_STATE_DOTS, serverStateLabel, softwareLabel, toneFor } from '@/utils/admin'
 import { saveText } from '@/utils/download'
 import { primaryButton, secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 type Tab = 'servers' | 'profiles'
 
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'servers', label: 'Servers' },
-  { key: 'profiles', label: 'Profile rules' },
-]
+const TABS = computed<{ key: Tab; label: string }[]>(() => [
+  { key: 'servers', label: t('webui.admin.servers.tab_servers') },
+  { key: 'profiles', label: t('webui.admin.servers.tab_profiles') },
+])
 
-const FILTERS: { key: ServerFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'healthy', label: 'Healthy' },
-  { key: 'paused', label: 'Paused' },
-  { key: 'limited', label: 'Limited' },
-  { key: 'blocked', label: 'Blocked' },
-  { key: 'allowed', label: 'Allowed' },
-]
+const FILTERS = computed<{ key: ServerFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'healthy', label: t('webui.admin.servers.filter_healthy') },
+  { key: 'paused', label: t('webui.admin.servers.filter_paused') },
+  { key: 'limited', label: t('webui.admin.servers.filter_limited') },
+  { key: 'blocked', label: t('webui.common.blocked') },
+  { key: 'allowed', label: t('webui.admin.servers.filter_allowed') },
+])
 
 const SOFTWARE_TONES = ['bg-ink', 'bg-ink-soft', 'bg-mute', 'bg-faint', 'bg-line']
 
@@ -47,7 +49,7 @@ const tab = computed<Tab>({
 })
 const filter = computed<ServerFilter>(() => {
   const value = route.query.filter
-  return typeof value === 'string' && FILTERS.some((f) => f.key === value) ? (value as ServerFilter) : 'all'
+  return typeof value === 'string' && FILTERS.value.some((f) => f.key === value) ? (value as ServerFilter) : 'all'
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
@@ -79,7 +81,7 @@ const software = computed(() => {
   }
   const top = s.software.map((item) => ({ label: softwareLabel(item.name), count: item.count }))
   const other = s.software_total - top.reduce((sum, item) => sum + item.count, 0)
-  const items = other > 0 ? [...top, { label: 'Other', count: other }] : top
+  const items = other > 0 ? [...top, { label: t('webui.common.other'), count: other }] : top
   return items.map((item, index) => ({
     ...item,
     tone: SOFTWARE_TONES[index] ?? 'bg-line',
@@ -93,7 +95,7 @@ const pausedHint = computed(() => {
   if (!b) {
     return ''
   }
-  return `Delivery pauses after ${b.threshold} failures in a row and tries again within ${formatSpan(b.max_backoff)}`
+  return t('webui.admin.servers.paused_hint', { threshold: b.threshold, span: formatSpan(b.max_backoff) })
 })
 
 const backlogAge = computed(() => {
@@ -145,10 +147,10 @@ function retryAll() {
     onSuccess: (result) =>
       showNotice(
         result.retried
-          ? `${pluralize(result.retried, 'server', 'servers')} will get deliveries again.`
-          : 'No servers were paused.',
+          ? t('webui.admin.servers.notice_retried', { count: formatCount(result.retried) }, result.retried)
+          : t('webui.admin.servers.notice_none_paused'),
       ),
-    onError: (error) => showNotice(getErrorMessage(error, 'Paused servers could not be retried.')),
+    onError: (error) => showNotice(getErrorMessage(error, t('webui.admin.servers.retry_failed'))),
   })
 }
 
@@ -161,7 +163,7 @@ async function download() {
     const data = await exportServers()
     saveText(JSON.stringify(data, null, 4), 'pixelfed-instances-mod.json')
   } catch (error) {
-    showNotice(getErrorMessage(error, 'The export could not be made.'))
+    showNotice(getErrorMessage(error, t('webui.admin.servers.export_failed')))
   } finally {
     exporting.value = false
   }
@@ -169,7 +171,11 @@ async function download() {
 
 function blocked(server: ServerDetail) {
   blocking.value = false
-  showNotice(server.blocked ? `${server.domain} is blocked.` : `${server.domain} is limited.`)
+  showNotice(
+    server.blocked
+      ? t('webui.admin.servers.notice_blocked', { domain: server.domain })
+      : t('webui.admin.servers.notice_limited', { domain: server.domain }),
+  )
 }
 
 function allowed(result: AllowServersResult) {
@@ -177,17 +183,21 @@ function allowed(result: AllowServersResult) {
   const changed = result.allowed.length + result.updated.length
   showNotice(
     changed
-      ? `${pluralize(changed, 'server', 'servers')} allowed.`
+      ? t('webui.admin.servers.notice_allowed', { count: formatCount(changed) }, changed)
       : result.already.length
-        ? 'Those servers were already allowed.'
-        : 'Nothing was allowed.',
+        ? t('webui.admin.servers.notice_already')
+        : t('webui.admin.servers.notice_none_allowed'),
   )
 }
 
 function imported(result: BlocklistImportResult) {
   importing.value = false
   const changed = result.created + result.updated
-  showNotice(changed ? `Blocklist imported. ${pluralize(changed, 'server', 'servers')} changed.` : 'Nothing changed.')
+  showNotice(
+    changed
+      ? t('webui.admin.servers.notice_imported', { count: formatCount(changed) }, changed)
+      : t('webui.admin.servers.notice_unchanged'),
+  )
 }
 
 watch(search, (value) => {
@@ -212,17 +222,25 @@ onBeforeUnmount(() => {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
       <div class="flex flex-[1_1_420px] flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Servers</h1>
-        <p class="text-body-lg text-ink-soft">Every server {{ appConfig.domain }} has talked to</p>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.servers.tab_servers') }}
+        </h1>
+        <p class="text-body-lg text-ink-soft">{{ t('webui.admin.servers.subtitle', { domain: appConfig.domain }) }}</p>
       </div>
       <div class="flex flex-wrap gap-2.5">
-        <button type="button" :class="secondaryButton" @click="importing = true">Import blocklist</button>
-        <button type="button" :class="secondaryButton" @click="allowing = true">Allow servers</button>
-        <button type="button" :class="primaryButton" @click="blocking = true">Block a server</button>
+        <button type="button" :class="secondaryButton" @click="importing = true">
+          {{ t('webui.admin.servers.import_blocklist') }}
+        </button>
+        <button type="button" :class="secondaryButton" @click="allowing = true">
+          {{ t('webui.admin.servers.allow_servers') }}
+        </button>
+        <button type="button" :class="primaryButton" @click="blocking = true">
+          {{ t('webui.admin.servers.block_server') }}
+        </button>
       </div>
     </div>
 
-    <SegmentedTabs v-model="tab" :options="TABS" label="Servers or profile rules" />
+    <SegmentedTabs v-model="tab" :options="TABS" :label="t('webui.admin.servers.tabs_label')" />
 
     <p
       v-if="notice"
@@ -239,32 +257,37 @@ onBeforeUnmount(() => {
 
       <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!stats">
         <template v-if="stats">
-          <section aria-label="Known servers" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-            <span class="text-small font-semibold text-mute">Known</span>
+          <section
+            :aria-label="t('webui.admin.servers.tile_known_label')"
+            class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+          >
+            <span class="text-small font-semibold text-mute">{{ t('webui.admin.servers.tile_known') }}</span>
             <span
               class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
             >
               {{ compactNumber(stats.known) }}
             </span>
-            <span class="text-small text-ink-soft">+{{ formatCount(stats.week) }} this week</span>
+            <span class="text-small text-ink-soft">
+              {{ t('webui.admin.servers.tile_known_week', { count: formatCount(stats.week) }) }}
+            </span>
           </section>
           <section
-            aria-label="Active servers"
+            :aria-label="t('webui.admin.servers.tile_active_label')"
             class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
-            <span class="text-small font-semibold text-mute">Active this month</span>
+            <span class="text-small font-semibold text-mute">{{ t('webui.admin.servers.tile_active') }}</span>
             <span
               class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
             >
               {{ compactNumber(stats.active) }}
             </span>
-            <span class="text-small text-ink-soft">Sent us something in the last 30 days</span>
+            <span class="text-small text-ink-soft">{{ t('webui.admin.servers.tile_active_hint') }}</span>
           </section>
           <section
-            aria-label="Paused servers"
+            :aria-label="t('webui.admin.servers.tile_paused_label')"
             class="flex flex-col gap-1.5 rounded-[28px] bg-ink p-[22px] text-bg sm:p-[26px]"
           >
-            <span class="text-small font-semibold opacity-75">Paused</span>
+            <span class="text-small font-semibold opacity-75">{{ t('webui.admin.servers.filter_paused') }}</span>
             <span
               class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
             >
@@ -273,24 +296,28 @@ onBeforeUnmount(() => {
             <span class="text-small opacity-75">{{ pausedHint }}</span>
           </section>
           <section
-            aria-label="Blocked servers"
+            :aria-label="t('webui.admin.servers.tile_blocked_label')"
             class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
-            <span class="text-small font-semibold text-mute">Blocked</span>
+            <span class="text-small font-semibold text-mute">{{ t('webui.common.blocked') }}</span>
             <span
               class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
             >
               {{ compactNumber(stats.blocked) }}
             </span>
             <span class="text-small text-ink-soft">
-              {{ stats.limited ? `${formatCount(stats.limited)} more are limited` : 'None are limited' }}
+              {{
+                stats.limited
+                  ? t('webui.admin.servers.tile_limited', { count: formatCount(stats.limited) })
+                  : t('webui.admin.servers.tile_limited_none')
+              }}
             </span>
           </section>
           <section
             aria-labelledby="servers-software"
             class="col-span-2 flex flex-col gap-3.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
-            <h2 id="servers-software" class="text-title">Software</h2>
+            <h2 id="servers-software" class="text-title">{{ t('webui.admin.servers.software_title') }}</h2>
             <template v-if="software.length">
               <span class="flex h-3 overflow-hidden rounded-full" aria-hidden="true">
                 <span v-for="item in software" :key="item.label" :class="item.tone" :style="{ width: item.width }" />
@@ -303,24 +330,26 @@ onBeforeUnmount(() => {
                 </li>
               </ul>
             </template>
-            <span v-else class="text-small text-mute">No server has told us its software yet.</span>
+            <span v-else class="text-small text-mute">{{ t('webui.admin.servers.software_empty') }}</span>
           </section>
           <section
             aria-labelledby="servers-backlog"
             class="col-span-2 flex flex-wrap items-end gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
             <div class="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5">
-              <h2 id="servers-backlog" class="text-title">Delivery backlog</h2>
+              <h2 id="servers-backlog" class="text-title">{{ t('webui.admin.servers.backlog_title') }}</h2>
               <span
                 class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
               >
-                {{ backlog?.size == null ? 'Unknown' : formatCount(backlog.size) }}
+                {{ backlog?.size == null ? t('webui.admin.servers.backlog_unknown') : formatCount(backlog.size) }}
               </span>
               <span class="text-small text-ink-soft">
-                <template v-if="backlog?.size == null">The queue size is not available here</template>
+                <template v-if="backlog?.size == null">{{ t('webui.admin.servers.backlog_unavailable') }}</template>
                 <template v-else>
-                  {{ backlog.size === 1 ? 'job waiting' : 'jobs waiting' }}
-                  <template v-if="backlogAge">· oldest {{ backlogAge }}</template>
+                  {{ t('webui.admin.servers.backlog_waiting', { count: formatCount(backlog.size) }, backlog.size) }}
+                  <template v-if="backlogAge">
+                    {{ t('webui.admin.servers.backlog_oldest', { age: backlogAge }) }}
+                  </template>
                 </template>
               </span>
             </div>
@@ -331,9 +360,13 @@ onBeforeUnmount(() => {
                 :disabled="!stats.paused || retryPaused.isPending.value"
                 @click="retryAll"
               >
-                {{ retryPaused.isPending.value ? 'Retrying' : 'Retry paused now' }}
+                {{
+                  retryPaused.isPending.value
+                    ? t('webui.admin.servers.retrying')
+                    : t('webui.admin.servers.retry_paused')
+                }}
               </button>
-              <a v-if="horizon" :href="horizon" :class="textButton">Open queues</a>
+              <a v-if="horizon" :href="horizon" :class="textButton">{{ t('webui.admin.servers.open_queues') }}</a>
             </div>
           </section>
         </template>
@@ -350,7 +383,7 @@ onBeforeUnmount(() => {
             class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[260px]"
           >
             <AppIcon name="search-outline" :size="18" />
-            <span class="sr-only">Search servers</span>
+            <span class="sr-only">{{ t('webui.admin.servers.search_label') }}</span>
             <input
               v-model="search"
               type="text"
@@ -358,11 +391,11 @@ onBeforeUnmount(() => {
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
-              placeholder="Search by domain"
+              :placeholder="t('webui.admin.servers.search_placeholder')"
               class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
             />
           </label>
-          <div role="group" aria-label="Filter servers" class="flex flex-1 flex-wrap gap-1.5">
+          <div role="group" :aria-label="t('webui.admin.servers.filter_label')" class="flex flex-1 flex-wrap gap-1.5">
             <button
               v-for="f in FILTERS"
               :key="f.key"
@@ -377,26 +410,30 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <button type="button" :class="textButton" :disabled="exporting" @click="download">
-            {{ exporting ? 'Exporting' : 'Export blocklist' }}
+            {{ exporting ? t('webui.admin.servers.exporting') : t('webui.admin.servers.export_blocklist') }}
           </button>
         </div>
 
         <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-          <p class="text-body-lg font-semibold">Servers could not be loaded.</p>
+          <p class="text-body-lg font-semibold">{{ t('webui.admin.servers.load_failed') }}</p>
           <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-          <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+          <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
         </div>
 
         <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
           <table class="w-full min-w-[820px] border-collapse text-[14px]">
             <thead>
               <tr class="text-left text-caption font-semibold text-mute">
-                <th class="border-b border-line px-2 py-3">Server</th>
-                <th class="border-b border-line px-2 py-3">Software</th>
-                <th class="border-b border-line px-2 py-3 text-right">Followed here</th>
-                <th class="border-b border-line px-2 py-3">Last activity</th>
-                <th class="border-b border-line px-2 py-3">Delivery</th>
-                <th class="w-20 border-b border-line px-2 py-3"><span class="sr-only">Manage</span></th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.common.server') }}</th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.servers.software_title') }}</th>
+                <th class="border-b border-line px-2 py-3 text-right">
+                  {{ t('webui.admin.servers.column_followed') }}
+                </th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.servers.column_activity') }}</th>
+                <th class="border-b border-line px-2 py-3">{{ t('webui.admin.servers.column_delivery') }}</th>
+                <th class="w-20 border-b border-line px-2 py-3">
+                  <span class="sr-only">{{ t('webui.admin.servers.column_manage') }}</span>
+                </th>
               </tr>
             </thead>
             <tbody v-if="!list.isPending.value">
@@ -414,7 +451,11 @@ onBeforeUnmount(() => {
                       class="shrink-0 rounded-full bg-tile px-2.5 py-0.5 text-caption font-semibold text-ink-soft"
                       data-allowed-pill
                     >
-                      {{ server.allow_subdomains ? 'Allowed with subdomains' : 'Allowed' }}
+                      {{
+                        server.allow_subdomains
+                          ? t('webui.admin.servers.allowed_subdomains')
+                          : t('webui.admin.servers.filter_allowed')
+                      }}
                     </span>
                   </span>
                 </td>
@@ -425,7 +466,11 @@ onBeforeUnmount(() => {
                   {{ formatCount(server.follows) }}
                 </td>
                 <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
-                  {{ server.last_seen_at ? timeAgo(server.last_seen_at, 'long', now) : 'Not yet' }}
+                  {{
+                    server.last_seen_at
+                      ? timeAgo(server.last_seen_at, 'long', now)
+                      : t('webui.admin.servers.last_activity_none')
+                  }}
                 </td>
                 <td class="border-b border-line px-2 py-2.5">
                   <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap">
@@ -436,10 +481,10 @@ onBeforeUnmount(() => {
                 <td class="border-b border-line px-2 py-2.5 text-right">
                   <RouterLink
                     :to="{ name: 'adminServer', params: { domain: server.domain } }"
-                    :aria-label="`Manage ${server.domain}`"
+                    :aria-label="t('webui.admin.servers.manage', { domain: server.domain })"
                     class="font-semibold"
                   >
-                    Manage
+                    {{ t('webui.admin.servers.column_manage') }}
                   </RouterLink>
                 </td>
               </tr>
@@ -449,14 +494,14 @@ onBeforeUnmount(() => {
             <div v-for="n in 8" :key="n" class="h-[56px] rounded-[16px] bg-tile" />
           </div>
           <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-            <span class="font-display text-title">No servers</span>
+            <span class="font-display text-title">{{ t('webui.admin.servers.empty_title') }}</span>
             <span class="text-body text-mute">
               {{
                 filter === 'allowed' && !q
-                  ? 'No servers are allowed yet. Island mode only federates with allowed servers.'
+                  ? t('webui.admin.servers.empty_allowed')
                   : q || filter !== 'all'
-                    ? 'Nothing matches this search or filter.'
-                    : 'Servers show up here once people here follow someone elsewhere.'
+                    ? t('webui.admin.servers.empty_filtered')
+                    : t('webui.admin.servers.empty_body')
               }}
             </span>
             <button
@@ -466,7 +511,7 @@ onBeforeUnmount(() => {
               class="self-center"
               @click="allowing = true"
             >
-              {{ q ? `Allow ${q}` : 'Allow servers' }}
+              {{ q ? t('webui.admin.servers.allow_query', { query: q }) : t('webui.admin.servers.allow_servers') }}
             </button>
             <button
               v-if="q && !rows.length && filter === 'all'"
@@ -475,20 +520,22 @@ onBeforeUnmount(() => {
               class="self-center"
               @click="blocking = true"
             >
-              Block {{ q }}
+              {{ t('webui.admin.servers.block_query', { query: q }) }}
             </button>
           </div>
         </div>
 
         <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-          <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+          <span class="flex-1 text-small text-mute">
+            {{ t('webui.admin.servers.page', { page: formatCount(page) }) }}
+          </span>
           <button
             type="button"
             :class="secondaryButton"
             :disabled="page <= 1"
             @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
           >
-            Previous
+            {{ t('webui.common.previous') }}
           </button>
           <button
             type="button"
@@ -496,7 +543,7 @@ onBeforeUnmount(() => {
             :disabled="!meta?.has_more"
             @click="setQuery({ page: String(page + 1) })"
           >
-            Next
+            {{ t('webui.common.next') }}
           </button>
         </div>
       </div>

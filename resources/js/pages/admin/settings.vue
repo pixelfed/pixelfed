@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import FormField from '@/components/FormField.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -22,44 +23,53 @@ import type {
   SettingsUpdate,
 } from '@/types/admin'
 import { inputClass, primaryButton, secondaryButton, selectClass, textareaClass, textButton } from '@/utils/form'
+const { t } = useI18n()
 
 type Form = Omit<AdminSettings, 'banner' | 'options' | 'email' | 'changed'>
 
-const SECTIONS: { key: SettingsSection; label: string }[] = [
-  { key: 'general', label: 'General' },
-  { key: 'landing', label: 'Landing page' },
-  { key: 'appearance', label: 'Appearance' },
-  { key: 'registration', label: 'Registration' },
-  { key: 'media', label: 'Posts and media' },
-  { key: 'federation', label: 'Federation' },
-  { key: 'moderation', label: 'Moderation' },
-  { key: 'email', label: 'Email' },
-  { key: 'storage', label: 'Storage' },
-  { key: 'advanced', label: 'Advanced' },
-]
+const SECTIONS = computed<{ key: SettingsSection; label: string }[]>(() => [
+  { key: 'general', label: t('webui.admin.settings.section_general') },
+  { key: 'landing', label: t('webui.admin.settings.section_landing') },
+  { key: 'appearance', label: t('webui.admin.settings.section_appearance') },
+  { key: 'registration', label: t('webui.admin.settings.section_registration') },
+  { key: 'media', label: t('webui.admin.settings.section_media') },
+  { key: 'federation', label: t('webui.admin.settings.section_federation') },
+  { key: 'moderation', label: t('webui.admin.settings.section_moderation') },
+  { key: 'email', label: t('webui.common.email') },
+  { key: 'storage', label: t('webui.admin.settings.section_storage') },
+  { key: 'advanced', label: t('webui.admin.settings.section_advanced') },
+])
 
-const MODES: { key: RegistrationModeSetting; label: string; hint: string }[] = [
-  { key: 'open', label: 'Open', hint: 'Anyone can create an account.' },
-  { key: 'approval', label: 'With approval', hint: 'New accounts wait in Onboarding until staff approve them.' },
-  { key: 'closed', label: 'Closed', hint: 'Nobody can sign up. Invites still work.' },
-]
+const MODES = computed<{ key: RegistrationModeSetting; label: string; hint: string }[]>(() => [
+  { key: 'open', label: t('webui.common.open'), hint: t('webui.admin.settings.registration_open_hint') },
+  {
+    key: 'approval',
+    label: t('webui.admin.settings.registration_approval'),
+    hint: t('webui.admin.settings.registration_approval_hint'),
+  },
+  {
+    key: 'closed',
+    label: t('webui.admin.settings.registration_closed'),
+    hint: t('webui.admin.settings.registration_closed_hint'),
+  },
+])
 
-const CAMERA_MODES: { key: SettingsMedia['camera_details']; label: string; hint: string }[] = [
-  { key: 'shown', label: 'Shown', hint: 'Everyone shows camera details unless they hide them.' },
-  { key: 'optin', label: 'Opt-in', hint: 'Camera details stay hidden unless someone turns them on.' },
-  { key: 'off', label: 'Off', hint: 'Camera details are not read from photos or shown anywhere.' },
-]
+const CAMERA_MODES = computed<{ key: SettingsMedia['camera_details']; label: string; hint: string }[]>(() => [
+  { key: 'shown', label: t('webui.admin.settings.camera_shown'), hint: t('webui.admin.settings.camera_shown_hint') },
+  { key: 'optin', label: t('webui.admin.settings.camera_optin'), hint: t('webui.admin.settings.camera_optin_hint') },
+  { key: 'off', label: t('webui.common.off'), hint: t('webui.admin.settings.camera_off_hint') },
+])
 
 const CAPTCHA_NAMES: Record<CaptchaDriver, string> = { hcaptcha: 'hCaptcha', turnstile: 'Turnstile', cap: 'Cap' }
 
-const CAPTCHA_PLACES: Record<CaptchaPlace, string> = {
-  login: 'Sign in',
-  register: 'Sign up',
-  curated_register: 'Signup applications',
-  forgot_password: 'Forgot password',
-  password_reset: 'Password reset',
-  forgot_email: 'Forgot email',
-}
+const CAPTCHA_PLACES = computed<Record<CaptchaPlace, string>>(() => ({
+  login: t('webui.admin.settings.captcha_login'),
+  register: t('webui.admin.settings.captcha_register'),
+  curated_register: t('webui.admin.settings.captcha_curated_register'),
+  forgot_password: t('webui.admin.settings.captcha_forgot_password'),
+  password_reset: t('webui.admin.settings.captcha_password_reset'),
+  forgot_email: t('webui.admin.settings.captcha_forgot_email'),
+}))
 
 const FORMATS: Record<string, string> = {
   'image/jpeg': 'JPEG',
@@ -162,49 +172,49 @@ const problems = computed(() => {
   }
   const list: string[] = []
   if (!f.general.name.trim()) {
-    list.push('Add a server name.')
+    list.push(t('webui.admin.settings.problem_name'))
   }
   if (f.general.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.general.contact_email)) {
-    list.push('The contact email does not look right.')
+    list.push(t('webui.admin.settings.problem_email'))
   }
   if (f.general.rules.some((rule) => rule.trim().length < 5)) {
-    list.push('Rules need at least 5 characters.')
+    list.push(t('webui.admin.settings.problem_rules'))
   }
   if (!inRange(f.landing.min_likes, 0, 100000)) {
-    list.push('Minimum likes must be from 0 to 100,000.')
+    list.push(t('webui.admin.settings.problem_min_likes'))
   }
   if (!inRange(f.registration.min_age, 13, 99)) {
-    list.push('Minimum age must be from 13 to 99.')
+    list.push(t('webui.admin.settings.problem_min_age'))
   }
   if (!inRange(f.media.max_photo_size, 100, 1000000)) {
-    list.push('Largest photo must be from 0.1 to 1,000 MB.')
+    list.push(t('webui.admin.settings.problem_max_photo'))
   }
   if (!inRange(f.media.max_album_length, 1, 20)) {
-    list.push('Photos per post must be from 1 to 20.')
+    list.push(t('webui.admin.settings.problem_photos_per_post'))
   }
   if (!inRange(f.media.max_caption_length, 5, 10000)) {
-    list.push('Caption length must be from 5 to 10,000.')
+    list.push(t('webui.admin.settings.problem_caption_length'))
   }
   if (!inRange(f.media.max_altext_length, 5, 40000)) {
-    list.push('Alt text length must be from 5 to 40,000.')
+    list.push(t('webui.admin.settings.problem_alt_length'))
   }
   if (!inRange(f.media.image_quality, 1, 100)) {
-    list.push('Image quality must be from 1 to 100.')
+    list.push(t('webui.admin.settings.problem_image_quality'))
   }
   if (!f.media.media_types.some((type) => type.startsWith('image/'))) {
-    list.push('Allow at least one photo format.')
+    list.push(t('webui.admin.settings.problem_photo_format'))
   }
   for (const key of ['max_user_blocks', 'max_user_mutes', 'max_domain_blocks'] as const) {
     if (!inRange(f.moderation[key], 0, 5000)) {
-      list.push('Limits per person must be from 0 to 5,000.')
+      list.push(t('webui.admin.settings.problem_user_limits'))
       break
     }
   }
   if (f.moderation.autofollow && !f.moderation.autofollow_accounts.length) {
-    list.push('Pick at least one account for new people to follow.')
+    list.push(t('webui.admin.settings.problem_follow_accounts'))
   }
   if (f.storage.enforce_limit && !inRange(f.storage.max_account_size, 50000, 1000000000)) {
-    list.push('Storage per account must be at least 0.05 GB.')
+    list.push(t('webui.admin.settings.problem_storage_per_account'))
   }
   return list
 })
@@ -310,10 +320,10 @@ function submit() {
     onSuccess: (result) => {
       form.value = pick(result)
       base.value = pick(result)
-      showNotice(result.changed ? 'Settings saved.' : 'Nothing changed.')
+      showNotice(result.changed ? t('webui.admin.settings.notice_saved') : t('webui.admin.settings.notice_unchanged'))
     },
     onError: (error) => {
-      saveError.value = getErrorMessage(error, 'The settings could not be saved.')
+      saveError.value = getErrorMessage(error, t('webui.admin.settings.save_failed'))
     },
   })
 }
@@ -322,8 +332,9 @@ function sendTest() {
   emailNotice.value = ''
   emailError.value = ''
   testEmail.mutate(undefined, {
-    onSuccess: (result) => (emailNotice.value = `Sent to ${result.sent_to}. Check that inbox.`),
-    onError: (error) => (emailError.value = getErrorMessage(error, 'The test email could not be sent.')),
+    onSuccess: (result) =>
+      (emailNotice.value = t('webui.admin.settings.notice_test_email', { address: result.sent_to })),
+    onError: (error) => (emailError.value = getErrorMessage(error, t('webui.admin.settings.test_email_failed'))),
   })
 }
 
@@ -384,7 +395,7 @@ watch(
     }
     await nextTick()
     const wanted = route.query.section
-    if (typeof wanted === 'string' && SECTIONS.some((s) => s.key === wanted)) {
+    if (typeof wanted === 'string' && SECTIONS.value.some((s) => s.key === wanted)) {
       active.value = wanted as SettingsSection
       sectionEls.get(wanted as SettingsSection)?.scrollIntoView({ block: 'start' })
     }
@@ -428,13 +439,15 @@ onBeforeUnmount(() => {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="-mx-1 flex flex-wrap items-end gap-x-6 gap-y-4 bg-bg px-1 pt-1 pb-3 sm:sticky sm:top-0 sm:z-20">
       <div class="flex flex-[1_1_420px] flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Settings</h1>
-        <p class="text-body-lg text-ink-soft">How {{ appConfig.domain }} looks, who can join and what they can post</p>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.common.settings') }}
+        </h1>
+        <p class="text-body-lg text-ink-soft">{{ t('webui.admin.settings.subtitle', { domain: appConfig.domain }) }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2.5">
-        <span v-if="dirty" class="text-small text-mute">Unsaved changes</span>
+        <span v-if="dirty" class="text-small text-mute">{{ t('webui.admin.settings.unsaved') }}</span>
         <button type="button" :class="secondaryButton" :disabled="!dirty || save.isPending.value" @click="discard">
-          Discard
+          {{ t('webui.common.discard') }}
         </button>
         <button
           type="button"
@@ -442,7 +455,7 @@ onBeforeUnmount(() => {
           :disabled="!dirty || problems.length > 0 || save.isPending.value"
           @click="submit"
         >
-          {{ save.isPending.value ? 'Saving' : 'Save changes' }}
+          {{ save.isPending.value ? t('webui.common.saving') : t('webui.common.save_changes') }}
         </button>
       </div>
       <p v-if="saveError" class="basis-full rounded-[18px] bg-tile px-4 py-3 text-body text-like" role="alert">
@@ -461,9 +474,9 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="settings.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Settings could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.settings.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(settings.error.value) }}</p>
-      <button type="button" :class="textButton" @click="settings.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="settings.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else-if="!form || !data || !options" class="flex gap-5" aria-busy="true">
@@ -474,7 +487,10 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-else class="flex items-start gap-6">
-      <nav aria-label="Settings sections" class="sticky top-[150px] hidden w-[220px] shrink-0 flex-col gap-0.5 lg:flex">
+      <nav
+        :aria-label="t('webui.common.settings_sections')"
+        class="sticky top-[150px] hidden w-[220px] shrink-0 flex-col gap-0.5 lg:flex"
+      >
         <a
           v-for="section in SECTIONS"
           :key="section.key"
@@ -496,8 +512,8 @@ onBeforeUnmount(() => {
           aria-labelledby="st-general"
           class="flex scroll-mt-[160px] flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <h2 id="st-general" class="text-title">General</h2>
-          <FormField label="Server name" for="st-name">
+          <h2 id="st-general" class="text-title">{{ t('webui.admin.settings.section_general') }}</h2>
+          <FormField :label="t('webui.admin.settings.server_name')" for="st-name">
             <input
               id="st-name"
               v-model="form.general.name"
@@ -507,7 +523,12 @@ onBeforeUnmount(() => {
               class="bg-surface"
             />
           </FormField>
-          <FormField label="Short description" for="st-short" :count="form.general.short_description.length" :max="500">
+          <FormField
+            :label="t('webui.admin.settings.short_description')"
+            for="st-short"
+            :count="form.general.short_description.length"
+            :max="500"
+          >
             <textarea
               id="st-short"
               v-model="form.general.short_description"
@@ -517,8 +538,13 @@ onBeforeUnmount(() => {
               class="resize-y bg-surface"
             />
           </FormField>
-          <p class="-mt-2 text-small text-mute">Shown on the landing page and in server directories.</p>
-          <FormField label="About page" for="st-about" :count="form.general.description.length" :max="10000">
+          <p class="-mt-2 text-small text-mute">{{ t('webui.admin.settings.short_description_hint') }}</p>
+          <FormField
+            :label="t('webui.admin.settings.about_page')"
+            for="st-about"
+            :count="form.general.description.length"
+            :max="10000"
+          >
             <textarea
               id="st-about"
               v-model="form.general.description"
@@ -529,7 +555,7 @@ onBeforeUnmount(() => {
             />
           </FormField>
           <div class="grid gap-3.5 sm:grid-cols-2">
-            <FormField label="Contact email" for="st-email">
+            <FormField :label="t('webui.admin.settings.contact_email')" for="st-email">
               <input
                 id="st-email"
                 v-model="form.general.contact_email"
@@ -539,9 +565,9 @@ onBeforeUnmount(() => {
                 class="bg-surface"
               />
             </FormField>
-            <FormField label="Admin account" for="st-admin">
+            <FormField :label="t('webui.admin.settings.admin_account')" for="st-admin">
               <select id="st-admin" v-model="form.general.admin" :class="selectClass" class="bg-surface">
-                <option :value="null">Nobody listed</option>
+                <option :value="null">{{ t('webui.admin.settings.admin_none') }}</option>
                 <option v-for="admin in options.admins" :key="admin.profile_id" :value="admin.profile_id">
                   @{{ admin.username }}
                 </option>
@@ -551,19 +577,21 @@ onBeforeUnmount(() => {
           <div class="flex flex-col">
             <AdminSwitchRow
               v-model="form.general.restricted"
-              label="Require an account to see anything"
-              hint="People who are signed out only get the sign in, sign up and legal pages, and other servers have to sign their requests. Photos and videos stay reachable by their direct links."
+              :label="t('webui.admin.settings.restricted_label')"
+              :hint="t('webui.admin.settings.restricted_hint')"
             />
             <AdminSwitchRow
               v-model="form.general.show_directory"
-              label="Show the people directory"
-              hint="On the landing page for people who are signed out"
+              :label="t('webui.admin.settings.directory_label')"
+              :hint="t('webui.admin.settings.directory_hint')"
             />
           </div>
           <div class="flex flex-col gap-2.5 border-t border-line pt-4">
             <div class="flex flex-col">
-              <h3 class="text-body-lg font-semibold">Rules</h3>
-              <span class="text-small text-mute">Up to {{ options.max_rules }}, in the order people see them</span>
+              <h3 class="text-body-lg font-semibold">{{ t('webui.admin.settings.rules_title') }}</h3>
+              <span class="text-small text-mute">
+                {{ t('webui.admin.settings.rules_hint', { count: options.max_rules }) }}
+              </span>
             </div>
             <SettingsRules
               v-model="form.general.rules"
@@ -581,12 +609,12 @@ onBeforeUnmount(() => {
           class="flex scroll-mt-[160px] flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
           <div class="flex flex-col gap-1">
-            <h2 id="st-landing" class="text-title">Landing page</h2>
+            <h2 id="st-landing" class="text-title">{{ t('webui.admin.settings.section_landing') }}</h2>
             <p class="text-small text-mute">
               {{
                 form.general.restricted
-                  ? `Not shown while an account is required. People who are signed out go to the sign in page.`
-                  : `What people see at ${options.domain} before they sign in`
+                  ? t('webui.admin.settings.landing_restricted')
+                  : t('webui.admin.settings.landing_subtitle', { domain: options.domain })
               }}
             </p>
           </div>
@@ -610,23 +638,27 @@ onBeforeUnmount(() => {
           class="flex scroll-mt-[160px] flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
           <div class="flex flex-col gap-1">
-            <h2 id="st-appearance" class="text-title">Appearance</h2>
-            <p class="text-small text-mute">How {{ options.domain }} looks before people pick their own settings</p>
+            <h2 id="st-appearance" class="text-title">{{ t('webui.admin.settings.section_appearance') }}</h2>
+            <p class="text-small text-mute">
+              {{ t('webui.admin.settings.appearance_subtitle', { domain: options.domain }) }}
+            </p>
           </div>
           <SettingsBanner :banner="data?.banner ?? null" @notice="showNotice" />
           <div class="flex flex-col">
             <AdminSwitchRow
               v-model="form.appearance.static_header"
-              label="Static header"
-              hint="Keeps the top bar in view while scrolling, for signed-out visitors and anyone who hasn't changed it in Appearance. Applies to the Dock and Pill layouts."
+              :label="t('webui.admin.settings.static_header')"
+              :hint="t('webui.admin.settings.static_header_hint')"
             />
             <AdminSwitchRow
               v-model="form.appearance.static_header_locked"
-              label="Use it for everyone"
+              :label="t('webui.admin.settings.static_header_locked')"
               :hint="
                 form.appearance.static_header_locked
-                  ? `Everyone gets the header ${form.appearance.static_header ? 'pinned' : 'scrolling away'}, and the switch is hidden from Appearance.`
-                  : 'People can still turn it on or off for themselves in Appearance.'
+                  ? form.appearance.static_header
+                    ? t('webui.admin.settings.static_header_locked_pinned')
+                    : t('webui.admin.settings.static_header_locked_scrolling')
+                  : t('webui.admin.settings.static_header_unlocked')
               "
             />
           </div>
@@ -640,13 +672,15 @@ onBeforeUnmount(() => {
           class="flex scroll-mt-[160px] flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
           <div class="flex flex-wrap items-center gap-3">
-            <h2 id="st-reg" class="flex-1 text-title">Registration</h2>
+            <h2 id="st-reg" class="flex-1 text-title">{{ t('webui.admin.settings.section_registration') }}</h2>
             <RouterLink v-if="can('signups')" :to="{ name: 'adminSignups' }" :class="textButton">
-              Signup protection rules
+              {{ t('webui.admin.settings.signup_rules_link') }}
             </RouterLink>
           </div>
           <div class="flex flex-col gap-2">
-            <span id="st-mode" class="text-small font-semibold text-mute">Who can join</span>
+            <span id="st-mode" class="text-small font-semibold text-mute">
+              {{ t('webui.admin.settings.who_can_join') }}
+            </span>
             <div
               role="radiogroup"
               aria-labelledby="st-mode"
@@ -670,14 +704,14 @@ onBeforeUnmount(() => {
           <div class="flex flex-col">
             <AdminSwitchRow
               v-model="form.registration.email_verification"
-              label="Require email verification"
-              hint="People confirm their email before they can post"
+              :label="t('webui.admin.settings.email_verification')"
+              :hint="t('webui.admin.settings.email_verification_hint')"
             />
             <div class="flex items-center gap-3.5 border-t border-line py-3">
               <label for="st-age" class="flex min-w-0 flex-1 flex-col">
-                <span class="font-semibold">Minimum age</span>
+                <span class="font-semibold">{{ t('webui.admin.settings.min_age') }}</span>
                 <span class="text-small text-mute">
-                  People confirm they are at least this old when they sign up, here and in the apps
+                  {{ t('webui.admin.settings.min_age_hint') }}
                 </span>
               </label>
               <input
@@ -693,12 +727,12 @@ onBeforeUnmount(() => {
             </div>
             <AdminSwitchRow
               v-model="form.registration.app_signup"
-              label="Sign up in the mobile apps"
-              hint="Lets people create an account from the Pixelfed apps when signups are open"
+              :label="t('webui.admin.settings.app_signup')"
+              :hint="t('webui.admin.settings.app_signup_hint')"
             />
             <div v-if="form.registration.app_signup" class="grid grid-cols-2 gap-3 pb-3 sm:grid-cols-4">
               <label class="flex flex-col gap-1.5 text-small font-semibold">
-                Sign up tries
+                {{ t('webui.admin.settings.app_signup_tries') }}
                 <input
                   v-model.number="form.registration.app_signup_attempts"
                   type="number"
@@ -707,11 +741,11 @@ onBeforeUnmount(() => {
                 />
               </label>
               <label class="flex flex-col gap-1.5 text-small font-semibold">
-                Per minutes
+                {{ t('webui.admin.settings.per_minutes') }}
                 <input v-model.number="signupMinutes" type="number" min="1" :class="numberClass" />
               </label>
               <label class="flex flex-col gap-1.5 text-small font-semibold">
-                Confirm tries
+                {{ t('webui.admin.settings.app_confirm_tries') }}
                 <input
                   v-model.number="form.registration.app_confirm_attempts"
                   type="number"
@@ -720,7 +754,7 @@ onBeforeUnmount(() => {
                 />
               </label>
               <label class="flex flex-col gap-1.5 text-small font-semibold">
-                Per minutes
+                {{ t('webui.admin.settings.per_minutes') }}
                 <input v-model.number="confirmMinutes" type="number" min="1" :class="numberClass" />
               </label>
             </div>
@@ -728,11 +762,11 @@ onBeforeUnmount(() => {
           <div class="flex flex-col gap-3 rounded-[20px] bg-surface p-4">
             <AdminSwitchRow
               v-model="form.registration.captcha.enabled"
-              label="Captcha"
-              hint="Ask for a captcha on the pages you pick below"
+              :label="t('webui.admin.settings.captcha_label')"
+              :hint="t('webui.admin.settings.captcha_hint')"
             />
             <div class="grid gap-3 sm:grid-cols-2">
-              <FormField label="Provider" for="st-captcha-driver">
+              <FormField :label="t('webui.admin.settings.captcha_provider')" for="st-captcha-driver">
                 <select id="st-captcha-driver" v-model="form.registration.captcha.driver" :class="selectClass">
                   <option v-for="driver in options.captcha_drivers" :key="driver" :value="driver">
                     {{ CAPTCHA_NAMES[driver] }}
@@ -740,10 +774,10 @@ onBeforeUnmount(() => {
                 </select>
               </FormField>
               <template v-if="form.registration.captcha.driver === 'hcaptcha'">
-                <FormField label="Site key" for="st-hc-site">
+                <FormField :label="t('webui.admin.settings.captcha_site_key')" for="st-hc-site">
                   <input id="st-hc-site" v-model="form.registration.captcha.hcaptcha_sitekey" :class="inputClass" />
                 </FormField>
-                <FormField label="Secret" for="st-hc-secret">
+                <FormField :label="t('webui.admin.settings.captcha_secret')" for="st-hc-secret">
                   <input
                     id="st-hc-secret"
                     v-model="form.registration.captcha.hcaptcha_secret"
@@ -753,10 +787,10 @@ onBeforeUnmount(() => {
                 </FormField>
               </template>
               <template v-else-if="form.registration.captcha.driver === 'turnstile'">
-                <FormField label="Site key" for="st-ts-site">
+                <FormField :label="t('webui.admin.settings.captcha_site_key')" for="st-ts-site">
                   <input id="st-ts-site" v-model="form.registration.captcha.turnstile_sitekey" :class="inputClass" />
                 </FormField>
-                <FormField label="Secret" for="st-ts-secret">
+                <FormField :label="t('webui.admin.settings.captcha_secret')" for="st-ts-secret">
                   <input
                     id="st-ts-secret"
                     v-model="form.registration.captcha.turnstile_secret"
@@ -766,7 +800,7 @@ onBeforeUnmount(() => {
                 </FormField>
               </template>
               <template v-else>
-                <FormField label="Server address" for="st-cap-endpoint">
+                <FormField :label="t('webui.admin.settings.captcha_server_address')" for="st-cap-endpoint">
                   <input
                     id="st-cap-endpoint"
                     v-model="form.registration.captcha.cap_endpoint"
@@ -775,10 +809,10 @@ onBeforeUnmount(() => {
                     :class="inputClass"
                   />
                 </FormField>
-                <FormField label="Site key" for="st-cap-site">
+                <FormField :label="t('webui.admin.settings.captcha_site_key')" for="st-cap-site">
                   <input id="st-cap-site" v-model="form.registration.captcha.cap_sitekey" :class="inputClass" />
                 </FormField>
-                <FormField label="Secret" for="st-cap-secret">
+                <FormField :label="t('webui.admin.settings.captcha_secret')" for="st-cap-secret">
                   <input
                     id="st-cap-secret"
                     v-model="form.registration.captcha.cap_secret"
@@ -789,7 +823,9 @@ onBeforeUnmount(() => {
               </template>
             </div>
             <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
-              <legend class="mb-2 text-small font-semibold text-mute">Ask on</legend>
+              <legend class="mb-2 text-small font-semibold text-mute">
+                {{ t('webui.admin.settings.captcha_ask_on') }}
+              </legend>
               <div class="flex flex-wrap gap-x-5 gap-y-2">
                 <label v-for="place in options.captcha_places" :key="place" class="flex items-center gap-2 text-[15px]">
                   <input
@@ -803,8 +839,7 @@ onBeforeUnmount(() => {
               </div>
             </fieldset>
             <p class="m-0 text-small text-mute">
-              Secrets show only their first and last characters. Leave them as they are to keep them. After turning
-              captcha on for sign in, try it in a private window before you sign out.
+              {{ t('webui.admin.settings.captcha_note') }}
             </p>
           </div>
         </section>
@@ -816,10 +851,10 @@ onBeforeUnmount(() => {
           aria-labelledby="st-media"
           class="flex scroll-mt-[160px] flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <h2 id="st-media" class="text-title">Posts and media</h2>
+          <h2 id="st-media" class="text-title">{{ t('webui.admin.settings.section_media') }}</h2>
           <div class="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
             <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Largest photo, MB
+              {{ t('webui.admin.settings.max_photo') }}
               <input
                 v-model.number="photoMb"
                 type="number"
@@ -830,7 +865,7 @@ onBeforeUnmount(() => {
               />
             </label>
             <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Photos per post
+              {{ t('webui.admin.settings.photos_per_post') }}
               <input
                 v-model.number="form.media.max_album_length"
                 type="number"
@@ -841,7 +876,7 @@ onBeforeUnmount(() => {
               />
             </label>
             <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Caption length
+              {{ t('webui.admin.settings.caption_length') }}
               <input
                 v-model.number="form.media.max_caption_length"
                 type="number"
@@ -852,7 +887,7 @@ onBeforeUnmount(() => {
               />
             </label>
             <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Alt text length
+              {{ t('webui.admin.settings.alt_length') }}
               <input
                 v-model.number="form.media.max_altext_length"
                 type="number"
@@ -864,7 +899,9 @@ onBeforeUnmount(() => {
             </label>
           </div>
           <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend class="mb-2 text-small font-semibold text-mute">Allowed formats</legend>
+            <legend class="mb-2 text-small font-semibold text-mute">
+              {{ t('webui.admin.settings.allowed_formats') }}
+            </legend>
             <div class="flex flex-wrap gap-1.5">
               <button
                 v-for="type in options.media_types"
@@ -886,28 +923,28 @@ onBeforeUnmount(() => {
           <div class="flex flex-col">
             <AdminSwitchRow
               v-model="form.media.optimize_image"
-              label="Optimize photos"
-              hint="Resize and compress photos when they are uploaded. This also removes location data from the files. Off keeps photos exactly as uploaded."
+              :label="t('webui.admin.settings.optimize_photos')"
+              :hint="t('webui.admin.settings.optimize_photos_hint')"
             >
               <label v-if="form.media.optimize_image" class="mt-2 flex items-center gap-2 text-small font-semibold">
-                Quality
+                {{ t('webui.admin.settings.quality') }}
                 <input
                   v-model.number="form.media.image_quality"
-                  aria-label="Image quality"
+                  :aria-label="t('webui.admin.settings.quality_label')"
                   type="number"
                   min="1"
                   max="100"
                   class="h-10 w-[76px] rounded-xl border border-edge bg-surface px-3 text-[15px] font-normal tabular-nums"
                   :aria-invalid="!inRange(form.media.image_quality, 1, 100)"
                 />
-                <span class="font-normal text-mute">out of 100</span>
+                <span class="font-normal text-mute">{{ t('webui.admin.settings.quality_suffix') }}</span>
               </label>
             </AdminSwitchRow>
             <div data-camera-admin class="flex flex-col gap-2 border-t border-line py-3">
               <span class="flex flex-col">
-                <span id="st-camera" class="font-semibold">Camera details</span>
+                <span id="st-camera" class="font-semibold">{{ t('webui.admin.settings.camera_details') }}</span>
                 <span class="text-small text-mute">
-                  Show the camera, lens and settings from photos on posts. People can always hide their own.
+                  {{ t('webui.admin.settings.camera_details_hint') }}
                 </span>
               </span>
               <div
@@ -934,48 +971,50 @@ onBeforeUnmount(() => {
             </div>
             <AdminSwitchRow
               v-model="form.media.optimize_video"
-              label="Optimize videos"
-              hint="Convert uploads that some browsers can’t play, like iPhone HEVC, to H.264"
+              :label="t('webui.admin.settings.optimize_videos')"
+              :hint="t('webui.admin.settings.optimize_videos_hint')"
             />
             <AdminSwitchRow
               v-model="form.media.post_embeds"
-              label="Post embeds"
-              hint="Let people embed public posts on other websites"
+              :label="t('webui.admin.settings.post_embeds')"
+              :hint="t('webui.admin.settings.post_embeds_hint')"
             />
             <AdminSwitchRow
               v-model="form.media.profile_embeds"
-              label="Profile embeds"
-              hint="Let people embed their profile on other websites"
+              :label="t('webui.admin.settings.profile_embeds')"
+              :hint="t('webui.admin.settings.profile_embeds_hint')"
             />
             <AdminSwitchRow
               v-model="form.media.gifs"
-              label="GIFs and stickers"
-              hint="Let people add GIFs from KLIPY to comments, group posts, messages and story replies"
+              :label="t('webui.admin.settings.gifs')"
+              :hint="t('webui.admin.settings.gifs_hint')"
               data-klipy-admin
             />
             <div v-if="form.media.gifs" class="flex flex-col gap-2 pb-3">
-              <FormField label="KLIPY API key" for="st-klipy-key">
+              <FormField :label="t('webui.admin.settings.klipy_key')" for="st-klipy-key">
                 <input
                   id="st-klipy-key"
                   v-model="form.media.klipy_key"
                   autocomplete="off"
                   spellcheck="false"
-                  placeholder="Paste your key"
+                  :placeholder="t('webui.admin.settings.klipy_key_placeholder')"
                   :class="inputClass"
                 />
               </FormField>
               <span class="text-small text-mute">
-                <template v-if="!form.media.klipy_key">GIFs stay hidden until a key is added.</template>
-                Get a free key at
-                <a
-                  href="https://partner.klipy.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="font-semibold text-ink underline-offset-2 hover:underline"
-                >
-                  partner.klipy.com
-                </a>
-                . The content rating is set on the key. Ads from KLIPY are never shown.
+                <template v-if="!form.media.klipy_key">{{ t('webui.admin.settings.klipy_hidden') }}</template>
+                <I18nT keypath="webui.admin.settings.klipy_hint" tag="span" scope="global">
+                  <template #link>
+                    <a
+                      href="https://partner.klipy.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="font-semibold text-ink underline-offset-2 hover:underline"
+                    >
+                      partner.klipy.com
+                    </a>
+                  </template>
+                </I18nT>
               </span>
             </div>
           </div>
@@ -988,57 +1027,61 @@ onBeforeUnmount(() => {
           aria-labelledby="st-federation"
           class="flex scroll-mt-[160px] flex-col gap-2 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <h2 id="st-federation" class="mb-2 text-title">Federation</h2>
+          <h2 id="st-federation" class="mb-2 text-title">{{ t('webui.admin.settings.section_federation') }}</h2>
           <AdminSwitchRow
             v-model="form.federation.activitypub"
-            label="Federation"
-            hint="Follow and be followed by people on other servers. Off makes this server stand alone."
+            :label="t('webui.admin.settings.section_federation')"
+            :hint="t('webui.admin.settings.federation_hint')"
           />
           <AdminSwitchRow
             v-model="form.federation.authorized_fetch"
-            label="Only answer signed requests"
-            hint="Other servers must sign requests to read posts, collections and full profiles, so blocks apply to them too. A few older servers can't fetch from here. When off, people can still turn it on for their own account."
+            :label="t('webui.admin.settings.authorized_fetch')"
+            :hint="t('webui.admin.settings.authorized_fetch_hint')"
           />
           <AdminSwitchRow
             v-model="form.federation.backfill_replies"
-            label="Fetch missing replies"
-            hint="When someone opens a post from another server, check that server for replies we haven't seen yet"
+            :label="t('webui.admin.settings.backfill_replies')"
+            :hint="t('webui.admin.settings.backfill_replies_hint')"
           />
           <AdminSwitchRow
             v-model="form.federation.backfill_profiles"
-            label="Fetch recent posts"
-            hint="When someone opens or follows a profile from another server, load its latest posts from that server"
+            :label="t('webui.admin.settings.backfill_profiles')"
+            :hint="t('webui.admin.settings.backfill_profiles_hint')"
           />
           <AdminSwitchRow
             v-model="form.federation.migration"
-            label="Account moves"
-            hint="Let people move their account here from another server, and away from here"
+            :label="t('webui.admin.settings.migration')"
+            :hint="t('webui.admin.settings.migration_hint')"
           />
           <SettingsTranslation
             v-model:enabled="form.federation.translation"
             v-model:source="form.federation.translation_source"
           />
           <p class="flex flex-col gap-0.5 border-t border-line pt-3 text-small" data-island-note>
-            <span class="font-semibold">Island mode is {{ data?.federation.island ? 'on' : 'off' }}</span>
+            <span class="font-semibold">
+              {{ data?.federation.island ? t('webui.admin.settings.island_on') : t('webui.admin.settings.island_off') }}
+            </span>
             <span class="text-mute">
               {{
                 data?.federation.island
-                  ? 'Only allowed servers can federate with this server, and every server has to sign its requests.'
-                  : 'Turn it on from the Servers page to only federate with servers you allow.'
+                  ? t('webui.admin.settings.island_on_hint')
+                  : t('webui.admin.settings.island_off_hint')
               }}
             </span>
           </p>
           <div class="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3">
             <RouterLink v-if="can('delivery')" :to="{ name: 'adminDelivery' }" :class="textButton">
-              Delivery settings
+              {{ t('webui.admin.settings.delivery_link') }}
             </RouterLink>
             <RouterLink v-if="can('servers')" :to="{ name: 'adminServers' }" :class="textButton">
-              Servers and Island mode
+              {{ t('webui.admin.settings.servers_link') }}
             </RouterLink>
             <RouterLink v-if="can('emoji')" :to="{ name: 'adminEmoji' }" :class="textButton">
-              Custom emoji from other servers
+              {{ t('webui.admin.settings.emoji_link') }}
             </RouterLink>
-            <RouterLink v-if="can('stories')" :to="{ name: 'adminStories' }" :class="textButton">Stories</RouterLink>
+            <RouterLink v-if="can('stories')" :to="{ name: 'adminStories' }" :class="textButton">
+              {{ t('webui.admin.settings.stories_link') }}
+            </RouterLink>
           </div>
         </section>
 
@@ -1049,10 +1092,10 @@ onBeforeUnmount(() => {
           aria-labelledby="st-moderation"
           class="flex scroll-mt-[160px] flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <h2 id="st-moderation" class="text-title">Moderation</h2>
+          <h2 id="st-moderation" class="text-title">{{ t('webui.admin.settings.section_moderation') }}</h2>
           <div class="grid gap-3.5 sm:grid-cols-3">
             <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Blocks per person
+              {{ t('webui.admin.settings.max_blocks') }}
               <input
                 v-model.number="form.moderation.max_user_blocks"
                 type="number"
@@ -1062,7 +1105,7 @@ onBeforeUnmount(() => {
               />
             </label>
             <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Mutes per person
+              {{ t('webui.admin.settings.max_mutes') }}
               <input
                 v-model.number="form.moderation.max_user_mutes"
                 type="number"
@@ -1072,7 +1115,7 @@ onBeforeUnmount(() => {
               />
             </label>
             <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Blocked servers per person
+              {{ t('webui.admin.settings.max_domain_blocks') }}
               <input
                 v-model.number="form.moderation.max_domain_blocks"
                 type="number"
@@ -1085,8 +1128,8 @@ onBeforeUnmount(() => {
           <div class="flex flex-col">
             <AdminSwitchRow
               v-model="form.moderation.autofollow"
-              label="Follow accounts on sign up"
-              :hint="`New people follow up to ${options.max_autofollow} accounts you pick, like a news or help account`"
+              :label="t('webui.admin.settings.autofollow')"
+              :hint="t('webui.admin.settings.autofollow_hint', { count: options.max_autofollow })"
             />
             <div class="flex flex-col gap-2 pb-1">
               <div v-if="form.moderation.autofollow_accounts.length" class="flex flex-wrap gap-1.5">
@@ -1099,7 +1142,7 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     class="flex size-7 items-center justify-center rounded-full text-mute hover:bg-tile"
-                    :aria-label="`Stop following @${name} on sign up`"
+                    :aria-label="t('webui.admin.settings.autofollow_remove', { name })"
                     @click="removeAutofollow(name)"
                   >
                     ×
@@ -1111,7 +1154,7 @@ onBeforeUnmount(() => {
                 class="flex gap-2"
                 @submit.prevent="addAutofollow"
               >
-                <label for="st-autofollow" class="sr-only">Username to follow on sign up</label>
+                <label for="st-autofollow" class="sr-only">{{ t('webui.admin.settings.autofollow_label') }}</label>
                 <input
                   id="st-autofollow"
                   v-model="autofollowDraft"
@@ -1126,17 +1169,17 @@ onBeforeUnmount(() => {
                   class="inline-flex h-11 items-center rounded-full bg-surface px-4 text-small font-semibold disabled:opacity-40"
                   :disabled="!autofollowDraft.trim()"
                 >
-                  Add
+                  {{ t('webui.common.add') }}
                 </button>
               </form>
             </div>
           </div>
           <div class="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3">
             <RouterLink v-if="can('autospam')" :to="{ name: 'adminAutospam' }" :class="textButton">
-              Autospam settings
+              {{ t('webui.admin.settings.autospam_link') }}
             </RouterLink>
             <RouterLink v-if="can('signups')" :to="{ name: 'adminSignups' }" :class="textButton">
-              Signup protection
+              {{ t('webui.admin.settings.signups_link') }}
             </RouterLink>
           </div>
         </section>
@@ -1148,17 +1191,17 @@ onBeforeUnmount(() => {
           aria-labelledby="st-email-h"
           class="flex scroll-mt-[160px] flex-col gap-3 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <h2 id="st-email-h" class="text-title">Email</h2>
+          <h2 id="st-email-h" class="text-title">{{ t('webui.common.email') }}</h2>
           <dl class="m-0 flex flex-col">
             <div class="flex items-center justify-between gap-3 border-t border-line py-2.5 text-[15px]">
-              <dt class="text-mute">Sends with</dt>
-              <dd class="m-0 font-semibold">{{ data.email.mailer || 'Not set' }}</dd>
+              <dt class="text-mute">{{ t('webui.admin.settings.email_mailer') }}</dt>
+              <dd class="m-0 font-semibold">{{ data.email.mailer || t('webui.admin.settings.email_not_set') }}</dd>
             </div>
             <div
               v-if="data.email.host"
               class="flex items-center justify-between gap-3 border-t border-line py-2.5 text-[15px]"
             >
-              <dt class="text-mute">Mail server</dt>
+              <dt class="text-mute">{{ t('webui.admin.settings.email_host') }}</dt>
               <dd class="m-0 min-w-0 truncate font-semibold">
                 {{ data.email.host }}
                 <template v-if="data.email.port">:{{ data.email.port }}</template>
@@ -1166,20 +1209,20 @@ onBeforeUnmount(() => {
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3 border-t border-line py-2.5 text-[15px]">
-              <dt class="text-mute">From</dt>
+              <dt class="text-mute">{{ t('webui.admin.settings.email_from') }}</dt>
               <dd class="m-0 min-w-0 truncate font-semibold">
                 {{
                   data.email.from_name
                     ? `${data.email.from_name} <${data.email.from_address}>`
-                    : data.email.from_address || 'Not set'
+                    : data.email.from_address || t('webui.admin.settings.email_not_set')
                 }}
               </dd>
             </div>
           </dl>
-          <p class="m-0 text-small text-mute">Email is set up in your server's .env file.</p>
+          <p class="m-0 text-small text-mute">{{ t('webui.admin.settings.email_note') }}</p>
           <div class="flex flex-wrap items-center gap-3">
             <button type="button" :class="secondaryButton" :disabled="testEmail.isPending.value" @click="sendTest">
-              {{ testEmail.isPending.value ? 'Sending' : 'Send a test email' }}
+              {{ testEmail.isPending.value ? t('webui.common.sending') : t('webui.admin.settings.email_send_test') }}
             </button>
             <span v-if="emailNotice" class="text-small text-ink-soft" role="status">{{ emailNotice }}</span>
             <span v-if="emailError" class="text-small text-like" role="alert">{{ emailError }}</span>
@@ -1193,9 +1236,11 @@ onBeforeUnmount(() => {
           aria-labelledby="st-storage"
           class="flex scroll-mt-[160px] flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <h2 id="st-storage" class="text-title">Storage</h2>
+          <h2 id="st-storage" class="text-title">{{ t('webui.admin.settings.section_storage') }}</h2>
           <div class="flex flex-col gap-2">
-            <span id="st-primary" class="text-small font-semibold text-mute">New uploads go to</span>
+            <span id="st-primary" class="text-small font-semibold text-mute">
+              {{ t('webui.admin.settings.storage_primary') }}
+            </span>
             <div
               role="radiogroup"
               aria-labelledby="st-primary"
@@ -1212,38 +1257,44 @@ onBeforeUnmount(() => {
                 :disabled="where === 'cloud' && !data.storage.cloud_ready && !form.storage.cloud.key"
                 @click="form.storage.primary = where"
               >
-                {{ where === 'local' ? 'This server' : 'Cloud storage' }}
+                {{
+                  where === 'local' ? t('webui.admin.settings.storage_local') : t('webui.admin.settings.storage_cloud')
+                }}
               </button>
             </div>
             <span class="text-small text-mute">
               {{
                 form.storage.primary === 'cloud'
-                  ? 'Media is copied to your bucket after upload.'
-                  : "Media stays on this server's disk."
+                  ? t('webui.admin.settings.storage_cloud_hint')
+                  : t('webui.admin.settings.storage_local_hint')
               }}
             </span>
           </div>
           <fieldset class="m-0 flex flex-col gap-3 rounded-[20px] bg-surface p-4">
-            <legend class="sr-only">Cloud storage</legend>
+            <legend class="sr-only">{{ t('webui.admin.settings.storage_cloud') }}</legend>
             <div class="flex flex-col">
               <span class="font-semibold">
-                Cloud storage ({{ data.storage.cloud_disk === 'spaces' ? 'Spaces' : 'S3' }})
+                {{
+                  t('webui.admin.settings.storage_cloud_disk', {
+                    disk: data.storage.cloud_disk === 'spaces' ? 'Spaces' : 'S3',
+                  })
+                }}
               </span>
               <span class="text-small text-mute">
-                The credentials are checked with a test upload before they are saved.
+                {{ t('webui.admin.settings.storage_cloud_checked') }}
               </span>
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
-              <FormField label="Access key" for="st-s3-key">
+              <FormField :label="t('webui.admin.settings.storage_access_key')" for="st-s3-key">
                 <input id="st-s3-key" v-model="form.storage.cloud.key" autocomplete="off" :class="inputClass" />
               </FormField>
-              <FormField label="Secret key" for="st-s3-secret">
+              <FormField :label="t('webui.admin.settings.storage_secret_key')" for="st-s3-secret">
                 <input id="st-s3-secret" v-model="form.storage.cloud.secret" autocomplete="off" :class="inputClass" />
               </FormField>
-              <FormField label="Bucket" for="st-s3-bucket">
+              <FormField :label="t('webui.admin.settings.storage_bucket')" for="st-s3-bucket">
                 <input id="st-s3-bucket" v-model="form.storage.cloud.bucket" :class="inputClass" />
               </FormField>
-              <FormField label="Region" for="st-s3-region">
+              <FormField :label="t('webui.admin.settings.storage_region')" for="st-s3-region">
                 <input
                   id="st-s3-region"
                   v-model="form.storage.cloud.region"
@@ -1251,7 +1302,7 @@ onBeforeUnmount(() => {
                   :class="inputClass"
                 />
               </FormField>
-              <FormField label="Endpoint" for="st-s3-endpoint">
+              <FormField :label="t('webui.admin.settings.storage_endpoint')" for="st-s3-endpoint">
                 <input
                   id="st-s3-endpoint"
                   v-model="form.storage.cloud.endpoint"
@@ -1260,7 +1311,7 @@ onBeforeUnmount(() => {
                   :class="inputClass"
                 />
               </FormField>
-              <FormField label="Public address, optional" for="st-s3-url">
+              <FormField :label="t('webui.admin.settings.storage_public_url')" for="st-s3-url">
                 <input
                   id="st-s3-url"
                   v-model="form.storage.cloud.url"
@@ -1269,29 +1320,29 @@ onBeforeUnmount(() => {
                   :class="inputClass"
                 />
               </FormField>
-              <FormField label="Visibility" for="st-s3-visibility">
+              <FormField :label="t('webui.admin.settings.storage_visibility')" for="st-s3-visibility">
                 <select id="st-s3-visibility" v-model="form.storage.cloud.visibility" :class="selectClass">
-                  <option value="public">Public</option>
-                  <option value="private">Private</option>
+                  <option value="public">{{ t('webui.common.public') }}</option>
+                  <option value="private">{{ t('webui.common.private') }}</option>
                 </select>
               </FormField>
             </div>
             <AdminSwitchRow
               v-model="form.storage.cloud.path_style"
-              label="Path style addresses"
-              hint="Needed by MinIO and some other S3 compatible services"
+              :label="t('webui.admin.settings.storage_path_style')"
+              :hint="t('webui.admin.settings.storage_path_style_hint')"
             />
           </fieldset>
           <AdminSwitchRow
             v-model="form.storage.enforce_limit"
-            label="Limit storage per account"
-            hint="Uploads stop when someone reaches the limit"
+            :label="t('webui.admin.settings.storage_enforce')"
+            :hint="t('webui.admin.settings.storage_enforce_hint')"
           >
             <label v-if="form.storage.enforce_limit" class="mt-2 flex items-center gap-2 text-small font-semibold">
-              Limit
+              {{ t('webui.admin.settings.storage_limit') }}
               <input
                 v-model.number="storageGb"
-                aria-label="Storage limit in GB"
+                :aria-label="t('webui.admin.settings.storage_limit_label')"
                 type="number"
                 min="0.05"
                 step="0.05"
@@ -1309,22 +1360,22 @@ onBeforeUnmount(() => {
           aria-labelledby="st-advanced"
           class="flex scroll-mt-[160px] flex-col gap-2 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <h2 id="st-advanced" class="mb-2 text-title">Advanced</h2>
+          <h2 id="st-advanced" class="mb-2 text-title">{{ t('webui.admin.settings.section_advanced') }}</h2>
           <AdminSwitchRow
             :model-value="form.advanced.oauth"
-            label="Apps and the API"
-            hint="Needed for the Pixelfed apps and third party apps"
+            :label="t('webui.admin.settings.oauth')"
+            :hint="t('webui.admin.settings.oauth_hint')"
             @update:model-value="setOauth"
           />
           <AdminSwitchRow
             v-model="form.advanced.instagram_import"
-            label="Instagram import"
-            hint="Let people bring their posts over from an Instagram export"
+            :label="t('webui.admin.settings.instagram_import')"
+            :hint="t('webui.admin.settings.instagram_import_hint')"
           />
           <AdminSwitchRow
             v-model="form.advanced.show_custom_css"
-            label="Custom CSS"
-            hint="Applies to the sign in, sign up and other classic pages, not the new web app"
+            :label="t('webui.admin.settings.custom_css')"
+            :hint="t('webui.admin.settings.custom_css_hint')"
           />
           <FormField label="CSS" for="st-css" :count="form.advanced.custom_css.length" :max="5000">
             <textarea
@@ -1345,32 +1396,36 @@ onBeforeUnmount(() => {
       v-if="dirty && form"
       class="sticky bottom-3 z-20 flex items-center gap-2 self-stretch rounded-full bg-ink py-2 pr-2 pl-5 text-bg shadow-lg sm:hidden"
     >
-      <span class="min-w-0 flex-1 text-small font-semibold">{{ problems[0] ?? 'Unsaved changes' }}</span>
-      <button type="button" class="h-10 rounded-full px-4 text-small font-semibold" @click="discard">Discard</button>
+      <span class="min-w-0 flex-1 text-small font-semibold">
+        {{ problems[0] ?? t('webui.admin.settings.unsaved') }}
+      </span>
+      <button type="button" class="h-10 rounded-full px-4 text-small font-semibold" @click="discard">
+        {{ t('webui.common.discard') }}
+      </button>
       <button
         type="button"
         class="h-10 rounded-full bg-bg px-4 text-small font-semibold text-ink disabled:opacity-40"
         :disabled="problems.length > 0 || save.isPending.value"
         @click="submit"
       >
-        {{ save.isPending.value ? 'Saving' : 'Save' }}
+        {{ save.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
       </button>
     </div>
 
     <ConfirmModal
       v-if="leaving"
-      title="Leave without saving"
-      body="Your changes to the settings are not saved yet."
-      confirm-label="Leave"
+      :title="t('webui.admin.settings.leave_title')"
+      :body="t('webui.admin.settings.leave_body')"
+      :confirm-label="t('webui.common.leave')"
       tone="danger"
       @confirm="leave"
       @close="leaving = null"
     />
     <ConfirmModal
       v-if="confirmOauth"
-      title="Turn off apps and the API"
-      body="Everyone is signed out of the Pixelfed apps and third party apps, and nobody can sign in to one until you turn this back on. It takes effect when you save."
-      confirm-label="Turn off"
+      :title="t('webui.admin.settings.oauth_off_title')"
+      :body="t('webui.admin.settings.oauth_off_body')"
+      :confirm-label="t('webui.common.turn_off')"
       tone="danger"
       @confirm="((confirmOauth = false), form && (form.advanced.oauth = false))"
       @close="confirmOauth = false"

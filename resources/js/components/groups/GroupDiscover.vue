@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupDiscoverRow from '@/components/groups/GroupDiscoverRow.vue'
@@ -12,7 +13,7 @@ import { useGroupsPrefs } from '@/composables/useGroupsPrefs'
 import { useLayout } from '@/composables/useLayout'
 import { appConfig } from '@/lib/config'
 import type { Group, GroupRanking, GroupScope } from '@/types/groups'
-import { pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { groupRoute } from '@/utils/groups'
 import { growingRoute } from '@/utils/groupTopics'
 
@@ -27,6 +28,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const guest = appConfig.guest
 const { isCompact } = useLayout()
 const { hideJoined, setHideJoined } = useGroupsPrefs()
@@ -60,12 +62,17 @@ const nothing = computed(
 
 const charts = computed(() => {
   const out: { key: GroupScope; title: string; items: Group[]; pending: boolean }[] = [
-    { key: 'here', title: `On ${appConfig.domain}`, items: hereList.value, pending: here.isPending.value },
+    {
+      key: 'here',
+      title: t('webui.groups.group_discover.on_domain', { domain: appConfig.domain }),
+      items: hereList.value,
+      pending: here.isPending.value,
+    },
   ]
   if (elsewhere.isPending.value || hasElsewhere.value) {
     out.push({
       key: 'elsewhere',
-      title: 'Across the fediverse',
+      title: t('webui.groups.group_discover.across_fediverse'),
       items: elsewhereList.value,
       pending: elsewhere.isPending.value,
     })
@@ -76,12 +83,15 @@ const shownChart = computed(() => charts.value.find((chart) => chart.key === sco
 const visibleCharts = computed(() => (wide.value ? charts.value : [shownChart.value]))
 
 const rankings = computed<{ key: GroupRanking; label: string }[]>(() => [
-  { key: 'posts', label: 'Posts' },
-  { key: 'members', label: wide.value ? 'New members' : 'Members' },
+  { key: 'posts', label: t('webui.common.posts') },
+  {
+    key: 'members',
+    label: wide.value ? t('webui.groups.group_discover.new_members') : t('webui.groups.group_discover.members'),
+  },
 ])
 const scopes = computed<{ key: GroupScope; label: string }[]>(() => [
-  { key: 'here', label: `On ${appConfig.domain}` },
-  { key: 'elsewhere', label: 'Fediverse' },
+  { key: 'here', label: t('webui.groups.group_discover.on_domain', { domain: appConfig.domain }) },
+  { key: 'elsewhere', label: t('webui.groups.group_discover.fediverse') },
 ])
 
 const segment = 'inline-flex gap-0.5 rounded-full bg-tile p-1'
@@ -97,8 +107,8 @@ const segmentButton = (on: boolean) =>
     <div v-if="!guest" class="-mb-4 rounded-2xl bg-tile px-4" data-groups-hide-joined>
       <SwitchRow
         :model-value="hideJoined"
-        label="Hide groups you're in"
-        hint="Saved in this browser"
+        :label="t('webui.groups.group_discover.hide_joined')"
+        :hint="t('webui.groups.group_discover.hide_joined_hint')"
         @update:model-value="setHideJoined"
       />
     </div>
@@ -108,23 +118,36 @@ const segmentButton = (on: boolean) =>
       class="flex flex-col gap-3.5"
       aria-labelledby="groups-topics-heading"
     >
-      <h2 id="groups-topics-heading" class="font-display text-title">Browse by topic</h2>
+      <h2 id="groups-topics-heading" class="font-display text-title">
+        {{ t('webui.groups.group_discover.browse_topics') }}
+      </h2>
       <GroupTopicTiles :topics="topicList" :loading="topics.isPending.value" />
     </section>
 
     <section v-if="!nothing" class="flex flex-col gap-4" aria-labelledby="groups-growing-heading" data-groups-growing>
       <div class="flex items-end justify-between gap-4">
         <div class="flex min-w-0 flex-col gap-0.5">
-          <h2 id="groups-growing-heading" class="font-display text-title">Growing this week</h2>
+          <h2 id="groups-growing-heading" class="font-display text-title">
+            {{ t('webui.groups.group_discover.growing') }}
+          </h2>
           <p v-if="wide" class="text-small text-mute">
             {{
               guest || !hideJoined
-                ? `Ranked by ${by === 'posts' ? 'posts' : 'new members'} in the last 7 days`
-                : `Groups you are not in yet, by ${by === 'posts' ? 'posts' : 'new members'} in the last 7 days`
+                ? by === 'posts'
+                  ? t('webui.groups.group_discover.ranked_posts')
+                  : t('webui.groups.group_discover.ranked_members')
+                : by === 'posts'
+                  ? t('webui.groups.group_discover.unjoined_posts')
+                  : t('webui.groups.group_discover.unjoined_members')
             }}
           </p>
         </div>
-        <div role="radiogroup" aria-label="Rank groups by" :class="segment" data-groups-ranking>
+        <div
+          role="radiogroup"
+          :aria-label="t('webui.groups.group_discover.rank_by')"
+          :class="segment"
+          data-groups-ranking
+        >
           <button
             v-for="option in rankings"
             :key="option.key"
@@ -139,7 +162,12 @@ const segmentButton = (on: boolean) =>
         </div>
       </div>
 
-      <div v-if="!wide && hasElsewhere" role="radiogroup" aria-label="Where" :class="[segment, 'self-start']">
+      <div
+        v-if="!wide && hasElsewhere"
+        role="radiogroup"
+        :aria-label="t('webui.groups.group_discover.where')"
+        :class="[segment, 'self-start']"
+      >
         <button
           v-for="option in scopes"
           :key="option.key"
@@ -167,9 +195,13 @@ const segmentButton = (on: boolean) =>
             <RouterLink
               :to="growingRoute(chart.key, by)"
               class="text-small font-semibold text-ink-soft hover:underline"
-              :aria-label="`See all groups growing ${chart.key === 'here' ? `on ${appConfig.domain}` : 'across the fediverse'}`"
+              :aria-label="
+                chart.key === 'here'
+                  ? t('webui.groups.group_discover.see_all_here', { domain: appConfig.domain })
+                  : t('webui.groups.group_discover.see_all_elsewhere')
+              "
             >
-              See all
+              {{ t('webui.common.see_all') }}
             </RouterLink>
           </div>
           <div v-if="chart.pending" class="flex flex-col" aria-busy="true">
@@ -183,7 +215,11 @@ const segmentButton = (on: boolean) =>
             </div>
           </div>
           <p v-else-if="chart.items.length === 0" class="py-6 text-[15px] text-mute">
-            {{ guest || !hideJoined ? 'No groups here yet.' : 'No new groups to suggest.' }}
+            {{
+              guest || !hideJoined
+                ? t('webui.groups.group_discover.empty_here')
+                : t('webui.groups.group_discover.empty_unjoined')
+            }}
           </p>
           <ol v-else class="flex flex-col">
             <li v-for="(group, index) in chart.items" :key="group.id">
@@ -195,7 +231,7 @@ const segmentButton = (on: boolean) =>
             :to="growingRoute(chart.key, by)"
             class="self-start pt-2 text-small font-semibold text-ink-soft hover:underline"
           >
-            See all
+            {{ t('webui.common.see_all') }}
           </RouterLink>
         </section>
       </div>
@@ -209,11 +245,15 @@ const segmentButton = (on: boolean) =>
     >
       <div class="flex items-end justify-between gap-4">
         <div class="flex flex-col gap-0.5">
-          <h2 id="groups-recent-heading" class="font-display text-title">Just started</h2>
-          <p class="text-small text-mute">New groups on {{ appConfig.domain }}</p>
+          <h2 id="groups-recent-heading" class="font-display text-title">
+            {{ t('webui.groups.group_discover.just_started') }}
+          </h2>
+          <p class="text-small text-mute">
+            {{ t('webui.groups.group_discover.new_on_domain', { domain: appConfig.domain }) }}
+          </p>
         </div>
         <RouterLink :to="{ name: 'groupsRecent' }" class="text-small font-semibold text-ink-soft hover:underline">
-          See all
+          {{ t('webui.common.see_all') }}
         </RouterLink>
       </div>
       <div v-if="wide" class="grid grid-cols-3 gap-3.5">
@@ -237,8 +277,15 @@ const segmentButton = (on: boolean) =>
             <span class="flex min-w-0 flex-col leading-[1.3]">
               <span class="truncate text-[14.5px] font-semibold">{{ group.name }}</span>
               <span class="truncate text-caption text-mute">
-                <template v-if="group.self?.is_member">You're in ·</template>
-                Started {{ timeAgo(group.created_at) }} · {{ pluralize(group.member_count, 'member', 'members') }}
+                <template v-if="group.self?.is_member">{{ t('webui.groups.group_discover.youre_in') }} ·</template>
+                {{ t('webui.groups.group_discover.started', { time: timeAgo(group.created_at) }) }} ·
+                {{
+                  t(
+                    'webui.groups.group_discover.member_count',
+                    { count: formatCount(group.member_count) },
+                    group.member_count,
+                  )
+                }}
               </span>
             </span>
           </RouterLink>
@@ -247,11 +294,11 @@ const segmentButton = (on: boolean) =>
             <RouterLink
               v-if="group.self?.is_member"
               :to="groupRoute(group.id)"
-              :aria-label="`Open ${group.name}`"
+              :aria-label="t('webui.groups.group_discover.open_named', { name: group.name })"
               class="inline-flex h-9 shrink-0 items-center rounded-full bg-tile px-4 text-[14px] font-semibold hover:bg-hover"
               data-discover-open
             >
-              Open
+              {{ t('webui.common.open') }}
             </RouterLink>
             <GroupJoinButton v-else :group="group" size="sm" tone="outline" :menu="false" />
           </div>
@@ -264,9 +311,9 @@ const segmentButton = (on: boolean) =>
 
     <div v-if="nothing" class="flex flex-col items-center gap-2 py-12 text-center" data-groups-discover-empty>
       <AppIcon name="people-outline" :size="32" class="text-mute" />
-      <p class="font-semibold">No groups to discover yet</p>
+      <p class="font-semibold">{{ t('webui.groups.group_discover.empty') }}</p>
       <RouterLink v-if="props.canCreate" :to="{ name: 'groupsCreate' }" class="text-small font-semibold text-accent">
-        Start one
+        {{ t('webui.groups.group_discover.start_one') }}
       </RouterLink>
     </div>
   </div>

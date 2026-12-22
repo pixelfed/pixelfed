@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import { fetchSharedStory } from '@/api/stories'
@@ -13,6 +14,7 @@ const props = defineProps<{
   id?: string
 }>()
 
+const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const queryClient = useQueryClient()
@@ -77,11 +79,15 @@ watch(
 
 <template>
   <section class="flex flex-col items-start gap-3 py-16">
-    <p v-if="stories.isPending.value || node || sharing" class="text-mute">Loading stories.</p>
+    <p v-if="stories.isPending.value || node || sharing" class="text-mute">
+      {{ t('webui.stories.loading') }}
+    </p>
     <template v-else>
-      <h1 class="font-display text-display">No stories to show.</h1>
-      <p class="text-mute">These stories may have expired or been deleted.</p>
-      <RouterLink :to="{ name: 'home' }" class="text-small font-semibold text-accent">Go home</RouterLink>
+      <h1 class="font-display text-display">{{ t('webui.stories.empty_title') }}</h1>
+      <p class="text-mute">{{ t('webui.stories.empty_body') }}</p>
+      <RouterLink :to="{ name: 'home' }" class="text-small font-semibold text-accent">
+        {{ t('webui.common.go_home') }}
+      </RouterLink>
     </template>
   </section>
 </template>

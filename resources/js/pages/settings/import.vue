@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fetchImportConfig, fetchImportCounts, fetchImportedFiles, fetchImportedPosts } from '@/api/import'
 import { keys } from '@/api/keys'
 import AppIcon from '@/components/AppIcon.vue'
@@ -14,6 +15,8 @@ import { getErrorMessage } from '@/lib/http'
 import type { Status } from '@/types/pixelfed'
 import { formatCount, formatDate } from '@/utils/format'
 import { primaryBlockButton, primaryButton, secondaryButton, textButton } from '@/utils/form'
+
+const { t } = useI18n()
 
 const SELECT_LIMIT = 300
 
@@ -74,7 +77,7 @@ async function startImport() {
   try {
     await importer.start()
   } catch (error) {
-    importer.error.value = getErrorMessage(error, 'The import did not finish. Try again.')
+    importer.error.value = getErrorMessage(error, t('webui.settings.import.did_not_finish'))
   } finally {
     queryClient.invalidateQueries({ queryKey: keys.settingsList('import', 'counts') })
   }
@@ -97,8 +100,8 @@ function thumb(status: Status): string | null {
 <template>
   <SettingsPage
     page="Import"
-    :title="reviewing ? 'Imported posts' : 'Import'"
-    :back="reviewing ? { to: { name: 'settingsImport' }, label: 'Import' } : null"
+    :title="reviewing ? t('webui.settings.import.imported_posts') : t('webui.settings.import.title')"
+    :back="reviewing ? { to: { name: 'settingsImport' }, label: t('webui.settings.import.title') } : null"
   >
     <input
       ref="fileInput"
@@ -106,7 +109,7 @@ function thumb(status: Status): string | null {
       accept=".zip,application/zip"
       class="sr-only"
       tabindex="-1"
-      aria-label="Instagram export"
+      :aria-label="t('webui.settings.import.instagram_export')"
       @change="onFile"
     />
 
@@ -114,20 +117,19 @@ function thumb(status: Status): string | null {
     <SettingsLoadError v-else-if="config.isError.value" @retry="config.refetch()" />
 
     <SettingsNotice v-else-if="!config.data.value?.enabled">
-      <p>Importing isn't turned on for this server.</p>
+      <p>{{ t('webui.settings.import.disabled') }}</p>
     </SettingsNotice>
 
     <SettingsNotice v-else-if="!config.data.value?.allowed">
       <p>
-        Your account can't import posts right now. Some servers limit importing by account age or followers, or you may
-        have reached the import limit.
-        <a href="/site/kb/import" class="font-semibold text-accent">Learn more</a>
+        {{ t('webui.settings.import.not_allowed') }}
+        <a href="/site/kb/import" class="font-semibold text-accent">{{ t('webui.settings.import.learn_more') }}</a>
       </p>
     </SettingsNotice>
 
     <template v-else-if="reviewing">
       <SettingsSkeleton v-if="imported.isPending.value" :rows="3" />
-      <p v-else-if="importedPosts.length === 0" class="py-4 text-mute">No imported posts yet.</p>
+      <p v-else-if="importedPosts.length === 0" class="py-4 text-mute">{{ t('webui.settings.import.no_imported') }}</p>
       <template v-else>
         <ul class="grid grid-cols-3 gap-1">
           <li v-for="status in importedPosts" :key="status.id">
@@ -155,19 +157,21 @@ function thumb(status: Status): string | null {
           :disabled="imported.isFetchingNextPage.value"
           @click="imported.fetchNextPage()"
         >
-          {{ imported.isFetchingNextPage.value ? 'Loading' : 'Load more' }}
+          {{ imported.isFetchingNextPage.value ? t('webui.common.loading') : t('webui.common.load_more') }}
         </button>
       </template>
     </template>
 
     <template v-else-if="importer.phase.value === 'idle'">
-      <section aria-label="Import from Instagram" class="flex flex-col gap-4 rounded-tile bg-tile p-6">
+      <section
+        :aria-label="t('webui.settings.import.from_instagram')"
+        class="flex flex-col gap-4 rounded-tile bg-tile p-6"
+      >
         <AppIcon name="cloud-upload-outline" :size="32" />
         <div class="flex flex-col gap-1">
-          <h3 class="font-display text-title-sm">Import from Instagram</h3>
+          <h3 class="font-display text-title-sm">{{ t('webui.settings.import.from_instagram') }}</h3>
           <p class="text-pretty text-mute">
-            Download your information from Instagram as JSON, then choose the .zip file here. Everything is read on your
-            device, and only the posts you pick are uploaded.
+            {{ t('webui.settings.import.from_instagram_body') }}
           </p>
         </div>
         <button
@@ -175,10 +179,10 @@ function thumb(status: Status): string | null {
           :class="isDock ? primaryBlockButton : [primaryButton, 'self-start']"
           @click="fileInput?.click()"
         >
-          Choose .zip file
+          {{ t('webui.settings.import.choose_zip') }}
         </button>
         <a href="/site/kb/import" class="self-start text-small font-semibold text-accent">
-          How to get your Instagram export
+          {{ t('webui.settings.import.how_to') }}
         </a>
       </section>
 
@@ -186,13 +190,13 @@ function thumb(status: Status): string | null {
 
       <section
         v-if="counts.data.value && (counts.data.value.processing_count || counts.data.value.finished_count)"
-        aria-label="Your imports"
+        :aria-label="t('webui.settings.import.your_imports')"
         class="flex flex-col divide-y divide-line border-y border-line"
       >
         <div v-if="counts.data.value.processing_count" class="flex min-h-14 items-center justify-between gap-3 py-2">
           <span class="flex flex-col gap-0.5">
-            <span class="text-[15px]">Processing</span>
-            <span class="text-caption text-mute">Posts waiting to be published.</span>
+            <span class="text-[15px]">{{ t('webui.settings.import.processing') }}</span>
+            <span class="text-caption text-mute">{{ t('webui.settings.import.processing_hint') }}</span>
           </span>
           <span class="text-[15px] font-semibold">{{ formatCount(counts.data.value.processing_count) }}</span>
         </div>
@@ -203,8 +207,8 @@ function thumb(status: Status): string | null {
           @click="reviewing = true"
         >
           <span class="flex flex-col gap-0.5">
-            <span class="text-[15px]">Imported</span>
-            <span class="text-caption text-mute">Posts already published from your imports.</span>
+            <span class="text-[15px]">{{ t('webui.settings.import.imported') }}</span>
+            <span class="text-caption text-mute">{{ t('webui.settings.import.imported_hint') }}</span>
           </span>
           <span class="flex items-center gap-1.5 text-mute">
             <span class="text-[15px] font-semibold text-ink">{{ formatCount(counts.data.value.finished_count) }}</span>
@@ -215,7 +219,7 @@ function thumb(status: Status): string | null {
     </template>
 
     <div v-else-if="importer.phase.value === 'reading'" class="flex flex-col gap-3" role="status">
-      <p class="text-mute">Reading {{ importer.fileName.value }}</p>
+      <p class="text-mute">{{ t('webui.settings.import.reading', { file: importer.fileName.value }) }}</p>
       <SettingsSkeleton :rows="2" />
     </div>
 
@@ -225,15 +229,17 @@ function thumb(status: Status): string | null {
           <span class="text-[15px] font-semibold">
             {{
               selectedCount
-                ? `${formatCount(selectedCount)} selected`
-                : `${formatCount(importer.candidates.value.length)} posts found`
+                ? t('webui.settings.import.selected', { count: formatCount(selectedCount) })
+                : t('webui.settings.import.posts_found', { count: formatCount(importer.candidates.value.length) })
             }}
           </span>
           <span class="text-caption text-mute">
-            {{ limitHit ? `You can import up to ${limit} posts at a time.` : 'Tap posts to include them.' }}
+            {{ limitHit ? t('webui.settings.import.limit_hit', { limit }) : t('webui.settings.import.tap_hint') }}
           </span>
         </div>
-        <button v-if="selectedCount" type="button" :class="textButton" @click="importer.clear()">Clear</button>
+        <button v-if="selectedCount" type="button" :class="textButton" @click="importer.clear()">
+          {{ t('webui.common.clear') }}
+        </button>
         <button
           v-else
           type="button"
@@ -241,13 +247,13 @@ function thumb(status: Status): string | null {
           :disabled="!importer.candidates.value.length"
           @click="importer.selectFirst(limit)"
         >
-          Select first {{ Math.min(limit, importer.candidates.value.length) }}
+          {{ t('webui.settings.import.select_first', { count: Math.min(limit, importer.candidates.value.length) }) }}
         </button>
       </div>
 
       <p v-if="importer.error.value" class="text-small text-like" role="alert">{{ importer.error.value }}</p>
       <p v-if="!importer.candidates.value.length" class="py-4 text-mute">
-        There's nothing new to import from this file. Posts you already imported are skipped.
+        {{ t('webui.settings.import.nothing_new') }}
       </p>
 
       <ul v-else class="grid grid-cols-3 gap-1">
@@ -255,7 +261,7 @@ function thumb(status: Status): string | null {
           <button
             type="button"
             :aria-pressed="importer.selected.value.has(candidate.key)"
-            :aria-label="`Post from ${postDate(candidate.takenAt) || 'Instagram'}`"
+            :aria-label="t('webui.settings.import.post_from', { date: postDate(candidate.takenAt) || 'Instagram' })"
             class="relative block aspect-square overflow-hidden rounded-md bg-tile"
             :class="importer.selected.value.has(candidate.key) ? 'ring-[3px] ring-accent ring-inset' : ''"
             @click="toggle(candidate.key)"
@@ -285,27 +291,27 @@ function thumb(status: Status): string | null {
         class="flex items-center gap-3 bg-bg py-3"
         :class="isDock ? 'flex-col-reverse items-stretch' : 'sticky bottom-0 z-10 justify-end'"
       >
-        <button type="button" :class="secondaryButton" @click="importer.reset()">Cancel</button>
+        <button type="button" :class="secondaryButton" @click="importer.reset()">{{ t('webui.common.cancel') }}</button>
         <button type="button" :class="primaryButton" :disabled="!selectedCount" @click="startImport">
-          Import {{ selectedCount ? formatCount(selectedCount) : '' }} {{ selectedCount === 1 ? 'post' : 'posts' }}
+          {{ t('webui.settings.import.import_posts', { count: formatCount(selectedCount) }, selectedCount) }}
         </button>
       </div>
     </template>
 
     <section
       v-else-if="importer.phase.value === 'uploading'"
-      aria-label="Uploading"
+      :aria-label="t('webui.common.uploading')"
       class="flex flex-col gap-3"
       role="status"
     >
-      <h3 class="font-display text-title-sm">Uploading your posts</h3>
-      <p class="text-mute">Keep this page open until it finishes.</p>
+      <h3 class="font-display text-title-sm">{{ t('webui.settings.import.uploading_title') }}</h3>
+      <p class="text-mute">{{ t('webui.settings.import.keep_open') }}</p>
       <div
         role="progressbar"
         :aria-valuenow="progressPercent"
         aria-valuemin="0"
         aria-valuemax="100"
-        aria-label="Upload progress"
+        :aria-label="t('webui.settings.import.upload_progress')"
         class="h-2 overflow-hidden rounded-full bg-tile"
       >
         <span
@@ -314,19 +320,26 @@ function thumb(status: Status): string | null {
         />
       </div>
       <p class="text-caption text-mute">
-        {{ formatCount(importer.progress.value.done) }} of {{ formatCount(importer.progress.value.total) }} files
+        {{
+          t('webui.settings.import.files_progress', {
+            done: formatCount(importer.progress.value.done),
+            total: formatCount(importer.progress.value.total),
+          })
+        }}
       </p>
     </section>
 
     <template v-else-if="importer.phase.value === 'done'">
       <SettingsNotice icon="checkmark-circle">
-        <p class="font-semibold">{{ importer.result.value?.message || 'Your posts are on their way.' }}</p>
-        <p>They'll appear on your profile once they finish processing.</p>
+        <p class="font-semibold">{{ importer.result.value?.message || t('webui.settings.import.on_their_way') }}</p>
+        <p>{{ t('webui.settings.import.appear_on_profile') }}</p>
         <ul v-if="importer.result.value?.errors.length" class="list-disc pl-5 text-mute">
           <li v-for="(entry, index) in importer.result.value.errors" :key="index">{{ entry }}</li>
         </ul>
       </SettingsNotice>
-      <button type="button" :class="[secondaryButton, 'self-start']" @click="importer.reset()">Done</button>
+      <button type="button" :class="[secondaryButton, 'self-start']" @click="importer.reset()">
+        {{ t('webui.common.done') }}
+      </button>
     </template>
   </SettingsPage>
 </template>

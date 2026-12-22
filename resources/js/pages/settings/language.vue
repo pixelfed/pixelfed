@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fetchAccountSettings, updateAccountSettings } from '@/api/settings'
 import FormField from '@/components/FormField.vue'
 import SelectInput from '@/components/Settings/SelectInput.vue'
@@ -10,6 +11,8 @@ import { useSettingsResource } from '@/composables/useSettings'
 import { setLocale } from '@/i18n'
 import { getValidationErrors } from '@/lib/http'
 import { languageName, languageOptions, localeLanguage } from '@/lib/languages'
+
+const { t } = useI18n()
 
 const account = useSettingsResource({
   section: 'account',
@@ -44,7 +47,12 @@ const options = computed(() =>
 )
 const interfaceLanguage = computed(() => languageName(localeLanguage(language.value)))
 const postOptions = computed(() => [
-  { value: '', label: interfaceLanguage.value ? `Same as above (${interfaceLanguage.value})` : 'Same as above' },
+  {
+    value: '',
+    label: interfaceLanguage.value
+      ? t('webui.settings.language.same_as_above_named', { language: interfaceLanguage.value })
+      : t('webui.settings.language.same_as_above'),
+  },
   ...languageOptions([account.data.value?.post_language], true),
 ])
 const errors = computed(() => getValidationErrors(account.mutation.error.value))
@@ -66,15 +74,19 @@ function onPostChange(value: string) {
 </script>
 
 <template>
-  <SettingsPage page="Language" title="Language" :status="error ? null : account.status.value">
+  <SettingsPage page="Language" :title="t('webui.common.language')" :status="error ? null : account.status.value">
     <SettingsSkeleton v-if="account.query.isPending.value" :rows="2" :avatars="false" />
     <SettingsLoadError v-else-if="account.query.isError.value" @retry="account.query.refetch()" />
     <div v-else class="flex flex-col gap-6">
-      <FormField label="Language" for="settings-language" :error="errors.language?.[0]">
+      <FormField :label="t('webui.common.language')" for="settings-language" :error="errors.language?.[0]">
         <SelectInput id="settings-language" :model-value="language" :options="options" @update:model-value="onChange" />
-        <span class="text-caption text-mute">The language Pixelfed uses for you.</span>
+        <span class="text-caption text-mute">{{ t('webui.settings.language.interface_hint') }}</span>
       </FormField>
-      <FormField label="Posts I write are in" for="settings-post-language" :error="errors.post_language?.[0]">
+      <FormField
+        :label="t('webui.settings.language.post_language')"
+        for="settings-post-language"
+        :error="errors.post_language?.[0]"
+      >
         <SelectInput
           id="settings-post-language"
           :model-value="postLanguage"
@@ -82,8 +94,7 @@ function onPostChange(value: string) {
           @update:model-value="onPostChange"
         />
         <span class="text-caption leading-[1.45] text-mute">
-          New posts, comments and messages start in this language. You can change it on each post, and Pixelfed switches
-          it when your text is clearly another language.
+          {{ t('webui.settings.language.post_language_hint') }}
         </span>
       </FormField>
     </div>

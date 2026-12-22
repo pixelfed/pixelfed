@@ -1,3 +1,5 @@
+import { i18n } from '@/i18n'
+
 export type LandingLayoutKey = 'gallery' | 'server' | 'feed' | 'spotlight'
 
 export interface LandingSectionDef {
@@ -13,7 +15,6 @@ export interface LandingCopyDef {
   max: number
   fallback: (domain: string, description: string) => string
   long?: boolean
-  i18n?: string
 }
 
 export interface LandingLayoutDef {
@@ -32,7 +33,70 @@ export interface LandingLayoutConfig {
 
 export type LandingLayouts = Record<LandingLayoutKey, LandingLayoutConfig>
 
-const TAGLINE = 'Share your photography with a community that values creativity, authenticity, and privacy.'
+function t(key: string, values: Record<string, unknown> = {}): string {
+  return i18n.global.t(key, values)
+}
+
+function sec(key: string, label: () => string, hint: () => string, title?: string): LandingSectionDef {
+  return {
+    key,
+    get label() {
+      return label()
+    },
+    get hint() {
+      return hint()
+    },
+    title,
+  }
+}
+
+function field(
+  key: string,
+  label: () => string,
+  max: number,
+  fallback: LandingCopyDef['fallback'],
+  long?: boolean,
+): LandingCopyDef {
+  return {
+    key,
+    get label() {
+      return label()
+    },
+    max,
+    fallback,
+    long,
+  }
+}
+
+function layout(
+  key: LandingLayoutKey,
+  label: () => string,
+  hint: () => string,
+  sections: LandingSectionDef[],
+  copy: LandingCopyDef[],
+): LandingLayoutDef {
+  return {
+    key,
+    get label() {
+      return label()
+    },
+    get hint() {
+      return hint()
+    },
+    sections,
+    copy,
+  }
+}
+
+const creators = () => t('webui.landing.copy.creators')
+const guidelines = () => t('webui.landing.copy.guidelines')
+const popularPhotos = () => t('webui.landing.sections.popular_photos')
+const headline = () => t('webui.landing.fields.headline')
+const heading = () => t('webui.landing.fields.heading')
+const tagline = () => t('webui.landing.fields.tagline')
+
+const tagFallback: LandingCopyDef['fallback'] = (_domain, description) => description || t('webui.landing.copy.tagline')
+const domainOnly: LandingCopyDef['fallback'] = (domain) => domain
 
 export const LOGO_GRADIENT =
   'linear-gradient(118deg, #ffb000 0%, #ff7725 14%, #ff5c34 26%, #eb0256 40%, #ff257e 50%, #a63fdb 62%, #0087ff 78%, #00fff0 90%, #03ff6e 100%)'
@@ -42,211 +106,168 @@ export const LANDING_GRADIENT = [
   LOGO_GRADIENT,
 ].join(', ')
 
-export const WHY_CARDS = [
-  {
-    icon: 'time-outline',
-    title: 'Your feed, in order',
-    text: 'Posts from people you follow, newest first. Nothing reshuffled.',
-  },
-  {
-    icon: 'eye-off-outline',
-    title: 'No ads, no tracking',
-    text: 'Nothing is sold, and no third party watches what you look at.',
-  },
-  {
-    icon: 'earth-outline',
-    title: 'Part of the fediverse',
-    text: 'Follow people on Mastodon and other servers from the same account.',
-  },
-] as const
+export const WHY_CARDS = [{ icon: 'time-outline' }, { icon: 'eye-off-outline' }, { icon: 'earth-outline' }] as const
 
 export const LANDING_LAYOUTS: LandingLayoutDef[] = [
-  {
-    key: 'gallery',
-    label: 'Gallery',
-    hint: 'Photos fill the screen behind a sign up card',
-    sections: [
-      {
-        key: 'popular',
-        label: 'Popular photos',
-        hint: 'Fill the background behind the sign up card',
-        title: 'popular_title',
-      },
-      {
-        key: 'creators',
-        label: 'Featured Creators',
-        hint: 'Below the sign up card, with their newest photo',
-        title: 'creators_title',
-      },
-      { key: 'about', label: 'About', hint: 'Your server description and numbers', title: 'about_title' },
-      {
-        key: 'guidelines',
-        label: 'Community Guidelines',
-        hint: 'The first three, with a link to the rest',
-        title: 'guidelines_title',
-      },
+  layout(
+    'gallery',
+    () => t('webui.landing.layouts.gallery'),
+    () => t('webui.landing.layouts.gallery_hint'),
+    [
+      sec('popular', popularPhotos, () => t('webui.landing.sections.popular_gallery_hint'), 'popular_title'),
+      sec('creators', creators, () => t('webui.landing.sections.creators_gallery_hint'), 'creators_title'),
+      sec(
+        'about',
+        () => t('webui.common.about'),
+        () => t('webui.landing.sections.about_hint'),
+        'about_title',
+      ),
+      sec('guidelines', guidelines, () => t('webui.landing.sections.guidelines_gallery_hint'), 'guidelines_title'),
     ],
-    copy: [
-      { key: 'headline', label: 'Headline', max: 80, fallback: (domain) => domain },
-      {
-        key: 'tagline',
-        label: 'Tagline',
-        max: 300,
-        fallback: (_domain, description) => description || TAGLINE,
-        long: true,
-        i18n: 'tagline',
-      },
-      {
-        key: 'popular_title',
-        label: 'Caption',
-        max: 80,
-        fallback: (domain) => `Popular on ${domain} this week`,
-        i18n: 'popular_on_domain',
-      },
-      { key: 'creators_title', label: 'Heading', max: 60, fallback: () => 'Featured Creators', i18n: 'creators' },
-      { key: 'about_title', label: 'Heading', max: 60, fallback: (domain) => `About ${domain}.`, i18n: 'about' },
-      {
-        key: 'guidelines_title',
-        label: 'Heading',
-        max: 60,
-        fallback: () => 'Community Guidelines',
-        i18n: 'guidelines',
-      },
+    [
+      field('headline', headline, 80, domainOnly),
+      field('tagline', tagline, 300, tagFallback, true),
+      field(
+        'popular_title',
+        () => t('webui.landing.fields.caption'),
+        80,
+        (domain) => t('webui.landing.copy.popular_on_domain', { domain }),
+      ),
+      field('creators_title', heading, 60, () => t('webui.landing.copy.creators')),
+      field('about_title', heading, 60, (domain) => t('webui.landing.copy.about', { domain })),
+      field('guidelines_title', heading, 60, () => t('webui.landing.copy.guidelines')),
     ],
-  },
-  {
-    key: 'server',
-    label: 'Server',
-    hint: 'Your banner, numbers and who runs it',
-    sections: [
-      { key: 'banner', label: 'Banner', hint: 'Your server banner across the top' },
-      { key: 'details', label: 'Server details', hint: 'Members, posts and how long you have been running' },
-      { key: 'run_by', label: 'Run by', hint: 'Who visitors see running this server' },
-      { key: 'popular', label: 'Popular photos', hint: 'A grid beside your Featured Creators', title: 'popular_title' },
-      {
-        key: 'creators',
-        label: 'Featured Creators',
-        hint: 'In the sidebar with a link to each profile',
-        title: 'creators_title',
-      },
-      {
-        key: 'guidelines',
-        label: 'Community Guidelines',
-        hint: 'In the sidebar, the first three',
-        title: 'guidelines_title',
-      },
+  ),
+  layout(
+    'server',
+    () => t('webui.common.server'),
+    () => t('webui.landing.layouts.server_hint'),
+    [
+      sec(
+        'banner',
+        () => t('webui.landing.sections.banner'),
+        () => t('webui.landing.sections.banner_hint'),
+      ),
+      sec(
+        'details',
+        () => t('webui.landing.sections.server_details'),
+        () => t('webui.landing.sections.details_hint'),
+      ),
+      sec(
+        'run_by',
+        () => t('webui.landing.sections.run_by'),
+        () => t('webui.landing.sections.run_by_hint'),
+      ),
+      sec('popular', popularPhotos, () => t('webui.landing.sections.popular_server_hint'), 'popular_title'),
+      sec('creators', creators, () => t('webui.landing.sections.creators_server_hint'), 'creators_title'),
+      sec('guidelines', guidelines, () => t('webui.landing.sections.guidelines_sidebar_hint'), 'guidelines_title'),
     ],
-    copy: [
-      { key: 'headline', label: 'Headline', max: 80, fallback: (domain) => domain },
-      {
-        key: 'tagline',
-        label: 'Tagline',
-        max: 300,
-        fallback: (_domain, description) => description || TAGLINE,
-        long: true,
-        i18n: 'tagline',
-      },
-      { key: 'popular_title', label: 'Heading', max: 60, fallback: () => 'Popular this week', i18n: 'popular' },
-      { key: 'creators_title', label: 'Heading', max: 60, fallback: () => 'Featured Creators', i18n: 'creators' },
-      {
-        key: 'guidelines_title',
-        label: 'Heading',
-        max: 60,
-        fallback: () => 'Community Guidelines',
-        i18n: 'guidelines',
-      },
+    [
+      field('headline', headline, 80, domainOnly),
+      field('tagline', tagline, 300, tagFallback, true),
+      field('popular_title', heading, 60, () => t('webui.landing.copy.popular')),
+      field('creators_title', heading, 60, () => t('webui.landing.copy.creators')),
+      field('guidelines_title', heading, 60, () => t('webui.landing.copy.guidelines')),
     ],
-  },
-  {
-    key: 'feed',
-    label: 'Preview feed',
-    hint: 'A feed visitors can scroll first',
-    sections: [
-      { key: 'popular', label: 'Popular tab', hint: 'Most liked photos from the past week' },
-      { key: 'featured', label: 'Featured tab', hint: 'Recent posts from your Featured Creators' },
-      { key: 'server', label: 'Server card', hint: 'Banner, description, numbers and sign up' },
-      { key: 'creators', label: 'Featured Creators', hint: 'In the sidebar', title: 'creators_title' },
-      {
-        key: 'guidelines',
-        label: 'Community Guidelines',
-        hint: 'In the sidebar, the first three',
-        title: 'guidelines_title',
-      },
+  ),
+  layout(
+    'feed',
+    () => t('webui.landing.layouts.feed'),
+    () => t('webui.landing.layouts.feed_hint'),
+    [
+      sec(
+        'popular',
+        () => t('webui.landing.sections.popular_tab'),
+        () => t('webui.landing.sections.popular_tab_hint'),
+      ),
+      sec(
+        'featured',
+        () => t('webui.landing.sections.featured_tab'),
+        () => t('webui.landing.sections.featured_tab_hint'),
+      ),
+      sec(
+        'server',
+        () => t('webui.landing.sections.server_card'),
+        () => t('webui.landing.sections.server_card_hint'),
+      ),
+      sec('creators', creators, () => t('webui.landing.sections.creators_feed_hint'), 'creators_title'),
+      sec('guidelines', guidelines, () => t('webui.landing.sections.guidelines_sidebar_hint'), 'guidelines_title'),
     ],
-    copy: [
-      { key: 'headline', label: 'Headline', max: 80, fallback: (domain) => domain },
-      {
-        key: 'tagline',
-        label: 'Tagline',
-        max: 300,
-        fallback: (_domain, description) => description || TAGLINE,
-        long: true,
-        i18n: 'tagline',
-      },
-      { key: 'creators_title', label: 'Heading', max: 60, fallback: () => 'Featured Creators', i18n: 'creators' },
-      {
-        key: 'guidelines_title',
-        label: 'Heading',
-        max: 60,
-        fallback: () => 'Community Guidelines',
-        i18n: 'guidelines',
-      },
+    [
+      field('headline', headline, 80, domainOnly),
+      field('tagline', tagline, 300, tagFallback, true),
+      field('creators_title', heading, 60, () => t('webui.landing.copy.creators')),
+      field('guidelines_title', heading, 60, () => t('webui.landing.copy.guidelines')),
     ],
-  },
-  {
-    key: 'spotlight',
-    label: 'Spotlight',
-    hint: 'One creator up top, editorial',
-    sections: [
-      { key: 'spotlight', label: 'Spotlight', hint: 'One Featured Creator with a big photo at the top' },
-      { key: 'popular', label: 'Popular photos', hint: 'A strip of six under the spotlight', title: 'popular_title' },
-      { key: 'why', label: 'Why Pixelfed', hint: 'Three cards about what makes this place different' },
-      { key: 'creators', label: 'Featured Creators', hint: 'Everyone else on your list', title: 'creators_title' },
-      { key: 'join', label: 'Join band', hint: 'A closing sign up band with your numbers', title: 'join_title' },
+  ),
+  layout(
+    'spotlight',
+    () => t('webui.landing.layouts.spotlight'),
+    () => t('webui.landing.layouts.spotlight_hint'),
+    [
+      sec(
+        'spotlight',
+        () => t('webui.landing.layouts.spotlight'),
+        () => t('webui.landing.sections.spotlight_hint'),
+      ),
+      sec('popular', popularPhotos, () => t('webui.landing.sections.popular_spotlight_hint'), 'popular_title'),
+      sec(
+        'why',
+        () => t('webui.landing.sections.why_pixelfed'),
+        () => t('webui.landing.sections.why_hint'),
+      ),
+      sec('creators', creators, () => t('webui.landing.sections.creators_spotlight_hint'), 'creators_title'),
+      sec(
+        'join',
+        () => t('webui.landing.sections.join_band'),
+        () => t('webui.landing.sections.join_hint'),
+        'join_title',
+      ),
     ],
-    copy: [
-      {
-        key: 'headline',
-        label: 'Headline',
-        max: 120,
-        fallback: () => 'Share your photography with a community that values creativity, authenticity, and privacy.',
-        i18n: 'tagline',
-      },
-      {
-        key: 'tagline',
-        label: 'Tagline',
-        max: 300,
-        fallback: (domain) => `No ads, no third-party tracking. ${domain} is one of many Pixelfed servers.`,
-        long: true,
-        i18n: 'spotlight_tagline',
-      },
-      { key: 'popular_title', label: 'Heading', max: 60, fallback: () => 'Popular this week', i18n: 'popular' },
-      ...WHY_CARDS.flatMap((card, index) => [
-        {
-          key: `why_${index + 1}_title`,
-          label: `Card ${index + 1} title`,
-          max: 60,
-          fallback: () => card.title,
-          i18n: `why_${index + 1}_title`,
-        },
-        {
-          key: `why_${index + 1}_text`,
-          label: `Card ${index + 1} text`,
-          max: 200,
-          fallback: () => card.text,
-          i18n: `why_${index + 1}_text`,
-        },
-      ]),
-      {
-        key: 'creators_title',
-        label: 'Heading',
-        max: 60,
-        fallback: () => 'More Featured Creators',
-        i18n: 'more_creators',
-      },
-      { key: 'join_title', label: 'Heading', max: 80, fallback: (domain) => `Join ${domain}.`, i18n: 'join' },
+    [
+      field('headline', headline, 120, () => t('webui.landing.copy.tagline')),
+      field('tagline', tagline, 300, (domain) => t('webui.landing.copy.spotlight_tagline', { domain }), true),
+      field('popular_title', heading, 60, () => t('webui.landing.copy.popular')),
+      field(
+        'why_1_title',
+        () => t('webui.landing.fields.card_title', { number: 1 }),
+        60,
+        () => t('webui.landing.copy.why_1_title'),
+      ),
+      field(
+        'why_1_text',
+        () => t('webui.landing.fields.card_text', { number: 1 }),
+        200,
+        () => t('webui.landing.copy.why_1_text'),
+      ),
+      field(
+        'why_2_title',
+        () => t('webui.landing.fields.card_title', { number: 2 }),
+        60,
+        () => t('webui.landing.copy.why_2_title'),
+      ),
+      field(
+        'why_2_text',
+        () => t('webui.landing.fields.card_text', { number: 2 }),
+        200,
+        () => t('webui.landing.copy.why_2_text'),
+      ),
+      field(
+        'why_3_title',
+        () => t('webui.landing.fields.card_title', { number: 3 }),
+        60,
+        () => t('webui.landing.copy.why_3_title'),
+      ),
+      field(
+        'why_3_text',
+        () => t('webui.landing.fields.card_text', { number: 3 }),
+        200,
+        () => t('webui.landing.copy.why_3_text'),
+      ),
+      field('creators_title', heading, 60, () => t('webui.landing.copy.more_creators')),
+      field('join_title', heading, 80, (domain) => t('webui.landing.copy.join', { domain })),
     ],
-  },
+  ),
 ]
 
 export const GRID_SIZES = [6, 9, 12] as const
@@ -259,29 +280,18 @@ export function copyDef(layout: string, key: string): LandingCopyDef | undefined
   return layoutDef(layout).copy.find((item) => item.key === key)
 }
 
-export type CopyTranslator = (key: string, values: { domain: string }) => string
-
 export function copyText(
   layout: string,
   copy: Record<string, string> | undefined,
   key: string,
   domain: string,
   description = '',
-  translate?: CopyTranslator,
 ): string {
   const custom = copy?.[key]?.trim()
   if (custom) {
     return custom
   }
-  const def = copyDef(layout, key)
-  if (!def) {
-    return ''
-  }
-  const fallback = def.fallback(domain, description)
-  if (!def.i18n || !translate || fallback !== def.fallback(domain, '')) {
-    return fallback
-  }
-  return translate(def.i18n, { domain })
+  return copyDef(layout, key)?.fallback(domain, description) ?? ''
 }
 
 export interface LandingDraft {

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupResultRow from '@/components/groups/GroupResultRow.vue'
 import { useDebounced } from '@/composables/useDebounced'
 import { useGroupSearch } from '@/composables/useGroups'
 import { appConfig } from '@/lib/config'
+const { t } = useI18n()
 
 withDefaults(
   defineProps<{
@@ -41,11 +43,15 @@ const empty = computed(() => !loading.value && !remote.value && groups.value.len
       class="flex h-12 items-center gap-2.5 rounded-full bg-tile px-4 has-[:focus-visible]:ring-[1.5px] has-[:focus-visible]:ring-ink"
     >
       <AppIcon name="search-outline" :size="18" class="shrink-0 text-ink-soft" />
-      <span class="sr-only">Search groups</span>
+      <span class="sr-only">{{ t('webui.groups.group_search.search_label') }}</span>
       <input
         v-model="model"
         type="search"
-        :placeholder="federation ? 'Search groups, or paste a handle or link' : 'Search groups'"
+        :placeholder="
+          federation
+            ? t('webui.groups.group_search.search_placeholder_federated')
+            : t('webui.groups.group_search.search_label')
+        "
         autocomplete="off"
         class="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-mute [&::-webkit-search-cancel-button]:hidden"
         data-group-search
@@ -54,7 +60,7 @@ const empty = computed(() => !loading.value && !remote.value && groups.value.len
         v-if="model"
         type="button"
         class="flex size-8 shrink-0 items-center justify-center rounded-full text-mute hover:bg-screen hover:text-ink"
-        aria-label="Clear search"
+        :aria-label="t('webui.common.clear_search')"
         @click="model = ''"
       >
         <AppIcon name="close" :size="16" />
@@ -63,22 +69,26 @@ const empty = computed(() => !loading.value && !remote.value && groups.value.len
         v-else-if="federation"
         type="button"
         class="-mr-2 flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-small font-semibold text-ink-soft hover:bg-screen hover:text-ink"
-        aria-label="Join a group on another server"
+        :aria-label="t('webui.groups.group_search.join_label')"
         data-group-remote-join-open
         @click="emit('join')"
       >
         <AppIcon name="globe-outline" :size="16" />
-        <span class="dock:hidden" aria-hidden="true">Join from another server</span>
+        <span class="dock:hidden" aria-hidden="true">{{ t('webui.groups.group_search.join_text') }}</span>
       </button>
     </label>
 
     <div v-if="active" class="flex flex-col gap-5" aria-live="polite" data-group-search-results>
-      <p v-if="loading" class="text-small text-mute">Searching</p>
+      <p v-if="loading" class="text-small text-mute">{{ t('webui.common.searching') }}</p>
 
       <template v-else>
         <section v-if="remote" class="flex flex-col gap-2.5" aria-labelledby="group-search-remote">
           <h2 id="group-search-remote" class="text-caption font-bold tracking-[0.02em] text-mute uppercase">
-            {{ remote.remote ? 'On another server' : `On ${appConfig.domain}` }}
+            {{
+              remote.remote
+                ? t('webui.groups.group_search.on_other_server')
+                : t('webui.groups.group_search.on_domain', { domain: appConfig.domain })
+            }}
           </h2>
           <div class="rounded-[20px] p-3.5 ring-1 ring-line ring-inset">
             <GroupResultRow :group="remote" join />
@@ -87,7 +97,11 @@ const empty = computed(() => !loading.value && !remote.value && groups.value.len
 
         <section v-if="groups.length" class="flex flex-col gap-2" aria-labelledby="group-search-local">
           <h2 id="group-search-local" class="text-caption font-bold tracking-[0.02em] text-mute uppercase">
-            {{ remote ? `More on ${appConfig.domain}` : `On ${appConfig.domain}` }}
+            {{
+              remote
+                ? t('webui.groups.group_search.more_on_domain', { domain: appConfig.domain })
+                : t('webui.groups.group_search.on_domain', { domain: appConfig.domain })
+            }}
           </h2>
           <ul class="flex flex-col gap-1">
             <li v-for="group in groups" :key="group.id" class="py-1.5">
@@ -97,16 +111,22 @@ const empty = computed(() => !loading.value && !remote.value && groups.value.len
         </section>
 
         <p v-if="empty && looksRemote" class="text-[15px] text-ink-soft" data-group-search-missing>
-          We could not find a group at {{ term }}. Check the handle, or try a link to the group.
+          {{ t('webui.groups.group_search.not_found', { term }) }}
         </p>
-        <p v-else-if="empty" class="text-[15px] text-ink-soft">No groups match that search.</p>
+        <p v-else-if="empty" class="text-[15px] text-ink-soft">{{ t('webui.groups.group_search.no_match') }}</p>
 
-        <p v-if="federation && !looksRemote" class="text-small text-pretty text-mute" data-group-search-hint>
-          Looking for a group on Lemmy, PieFed, Smithereen, Friendica or another Pixelfed server? Search for its handle,
-          like
-          <strong class="font-semibold text-ink">!fediverse@lemmy.world</strong>
-          , or paste a link to it.
-        </p>
+        <I18nT
+          v-if="federation && !looksRemote"
+          keypath="webui.groups.group_search.remote_hint"
+          tag="p"
+          scope="global"
+          class="text-small text-pretty text-mute"
+          data-group-search-hint
+        >
+          <template #handle>
+            <strong class="font-semibold text-ink">!fediverse@lemmy.world</strong>
+          </template>
+        </I18nT>
       </template>
     </div>
   </div>

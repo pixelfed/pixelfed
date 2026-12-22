@@ -31,7 +31,7 @@ const secondary = computed(() =>
 
 <template>
   <div class="flex gap-2.5" :class="stack ? 'w-full flex-col' : 'flex-wrap items-center'">
-    <a v-if="canRegister" href="/register" :class="[base, primary]">{{ t('web.landing.create_account') }}</a>
-    <a href="/login" :class="[base, canRegister ? secondary : primary]">{{ t('webui.landing.log_in') }}</a>
+    <a v-if="canRegister" href="/register" :class="[base, primary]">{{ t('webui.common.create_account') }}</a>
+    <a href="/login" :class="[base, canRegister ? secondary : primary]">{{ t('webui.common.log_in') }}</a>
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { fetchPortfolioItems, updatePortfolioItems } from '@/api/portfolio'
 import AppIcon from '@/components/AppIcon.vue'
@@ -34,6 +35,7 @@ const emit = defineEmits<{
   saved: [count: number]
 }>()
 
+const { t } = useI18n()
 const queryClient = useQueryClient()
 const { user } = useSession()
 const statuses = useAccountStatuses(() => user.value?.id, 'posts')
@@ -61,7 +63,8 @@ function fromPortfolio(post: PortfolioPost): Pick {
   return {
     id: post.id,
     thumb: media?.preview_url ?? '',
-    label: post.caption?.split('\n')[0] || (media?.type === 'video' ? 'Video' : 'Photo'),
+    label:
+      post.caption?.split('\n')[0] || (media?.type === 'video' ? t('webui.common.video') : t('webui.common.photo')),
     video: media?.type === 'video',
   }
 }
@@ -71,7 +74,9 @@ function fromStatus(status: Status): Pick {
   return {
     id: status.id,
     thumb: media?.preview_url || media?.url || '',
-    label: status.content_text?.trim().split('\n')[0] || (isVideo(media) ? 'Video' : 'Photo'),
+    label:
+      status.content_text?.trim().split('\n')[0] ||
+      (isVideo(media) ? t('webui.common.video') : t('webui.common.photo')),
     video: isVideo(media),
   }
 }
@@ -152,19 +157,29 @@ useInfiniteScroll(
 </script>
 
 <template>
-  <ModalShell label="Curate posts" panel="w-full max-w-[1040px]" @close="emit('close')">
+  <ModalShell
+    :label="t('webui.settings.portfolio_curate_modal.title')"
+    panel="w-full max-w-[1040px]"
+    @close="emit('close')"
+  >
     <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Curate posts</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.settings.portfolio_curate_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
 
       <div class="flex min-h-0 flex-wrap overflow-y-auto">
         <section class="flex min-w-0 flex-[999_1_460px] flex-col gap-3.5 px-6 py-5">
           <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <h3 class="text-small font-semibold text-mute">Your public posts</h3>
+            <h3 class="text-small font-semibold text-mute">
+              {{ t('webui.settings.portfolio_curate_modal.public_posts') }}
+            </h3>
             <p class="text-caption text-mute">
-              {{ full ? `You can pick up to ${formatCount(limit)} posts.` : 'Select to add, select again to remove.' }}
+              {{
+                full
+                  ? t('webui.settings.portfolio_curate_modal.limit_reached', { limit: formatCount(limit) })
+                  : t('webui.settings.portfolio_curate_modal.select_hint')
+              }}
             </p>
           </div>
 
@@ -175,9 +190,11 @@ useInfiniteScroll(
           >
             <span v-for="n in 10" :key="n" class="aspect-square rounded-md bg-tile" />
           </div>
-          <p v-else-if="statuses.isError.value" class="py-6 text-center text-mute">Your posts did not load.</p>
+          <p v-else-if="statuses.isError.value" class="py-6 text-center text-mute">
+            {{ t('webui.settings.portfolio_curate_modal.load_failed') }}
+          </p>
           <p v-else-if="!posts.length && !statuses.hasNextPage.value" class="py-6 text-center text-mute">
-            You don't have any public photo or video posts yet.
+            {{ t('webui.settings.portfolio_curate_modal.none') }}
           </p>
 
           <ul v-else class="grid grid-cols-4 gap-1.5 sm:grid-cols-5">
@@ -185,7 +202,14 @@ useInfiniteScroll(
               <button
                 type="button"
                 :aria-pressed="order.has(status.id)"
-                :aria-label="`${status.content_text?.trim() || 'Post'}${order.has(status.id) ? `, selected ${order.get(status.id)}` : ''}`"
+                :aria-label="
+                  order.has(status.id)
+                    ? t('webui.settings.portfolio_curate_modal.post_selected', {
+                        label: status.content_text?.trim() || t('webui.settings.portfolio_curate_modal.post_fallback'),
+                        number: order.get(status.id),
+                      })
+                    : status.content_text?.trim() || t('webui.settings.portfolio_curate_modal.post_fallback')
+                "
                 :disabled="!order.has(status.id) && full"
                 class="relative block aspect-square w-full overflow-hidden rounded-md bg-tile disabled:opacity-40"
                 :class="order.has(status.id) ? 'ring-[3px] ring-accent ring-inset' : ''"
@@ -215,18 +239,26 @@ useInfiniteScroll(
           </ul>
           <div ref="sentinel" class="h-px" />
           <p v-if="statuses.isFetchingNextPage.value" class="text-center text-caption text-mute" role="status">
-            Loading
+            {{ t('webui.common.loading') }}
           </p>
         </section>
 
         <aside class="flex min-w-0 flex-[1_1_300px] flex-col gap-2 border-line px-5 py-5 md:max-w-[360px] md:border-l">
           <div class="flex items-center justify-between gap-3">
-            <h3 class="text-small font-semibold text-mute">Selected, in order</h3>
-            <button v-if="selected.length" type="button" :class="textButton" @click="selected = []">Clear</button>
+            <h3 class="text-small font-semibold text-mute">
+              {{ t('webui.settings.portfolio_curate_modal.selected_title') }}
+            </h3>
+            <button v-if="selected.length" type="button" :class="textButton" @click="selected = []">
+              {{ t('webui.common.clear') }}
+            </button>
           </div>
-          <p v-if="items.isPending.value" class="py-4 text-small text-mute" role="status">Loading</p>
-          <p v-else-if="!selected.length" class="py-4 text-small text-mute">Nothing selected yet.</p>
-          <ol v-else aria-label="Selected posts" class="flex flex-col">
+          <p v-if="items.isPending.value" class="py-4 text-small text-mute" role="status">
+            {{ t('webui.common.loading') }}
+          </p>
+          <p v-else-if="!selected.length" class="py-4 text-small text-mute">
+            {{ t('webui.settings.portfolio_curate_modal.none_selected') }}
+          </p>
+          <ol v-else :aria-label="t('webui.settings.portfolio_curate_modal.selected_list_label')" class="flex flex-col">
             <li
               v-for="(item, index) in selected"
               :key="item.id"
@@ -249,7 +281,7 @@ useInfiniteScroll(
               <span class="flex shrink-0">
                 <button
                   type="button"
-                  :aria-label="`Move ${item.label} up`"
+                  :aria-label="t('webui.settings.portfolio_curate_modal.move_up', { label: item.label })"
                   class="flex size-9 items-center justify-center rounded-full hover:bg-tile disabled:opacity-30"
                   :disabled="index === 0"
                   @click="move(index, index - 1)"
@@ -258,7 +290,7 @@ useInfiniteScroll(
                 </button>
                 <button
                   type="button"
-                  :aria-label="`Move ${item.label} down`"
+                  :aria-label="t('webui.settings.portfolio_curate_modal.move_down', { label: item.label })"
                   class="flex size-9 items-center justify-center rounded-full hover:bg-tile disabled:opacity-30"
                   :disabled="index === selected.length - 1"
                   @click="move(index, index + 1)"
@@ -267,7 +299,7 @@ useInfiniteScroll(
                 </button>
                 <button
                   type="button"
-                  :aria-label="`Remove ${item.label}`"
+                  :aria-label="t('webui.settings.portfolio_curate_modal.remove_item', { label: item.label })"
                   class="flex size-9 items-center justify-center rounded-full text-mute hover:bg-tile"
                   @click="remove(item.id)"
                 >
@@ -276,7 +308,9 @@ useInfiniteScroll(
               </span>
             </li>
           </ol>
-          <p v-if="selected.length > 1" class="pt-1 text-caption text-mute">Drag a row or use the arrows to reorder.</p>
+          <p v-if="selected.length > 1" class="pt-1 text-caption text-mute">
+            {{ t('webui.settings.portfolio_curate_modal.reorder_hint') }}
+          </p>
         </aside>
       </div>
 
@@ -286,11 +320,14 @@ useInfiniteScroll(
           :class="failure ? 'text-like' : 'text-mute'"
           :role="failure ? 'alert' : 'status'"
         >
-          {{ failure || `${formatCount(selected.length)} selected` }}
+          {{
+            failure ||
+            t('webui.settings.portfolio_curate_modal.selected_count', { count: formatCount(selected.length) })
+          }}
         </span>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
         <button type="button" :class="primaryButton" :disabled="!ready || save.isPending.value" @click="submit">
-          {{ save.isPending.value ? 'Saving' : 'Save' }}
+          {{ save.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
         </button>
       </footer>
     </div>

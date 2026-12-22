@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { usePortfolioNav } from '../../nav'
 import type { PortfolioPost } from '../../types'
 import PfIcon from '../PfIcon.vue'
@@ -24,6 +25,7 @@ const emit = defineEmits<{
   change: [index: number]
 }>()
 
+const { t } = useI18n()
 const nav = usePortfolioNav()
 const index = ref(Math.max(0, props.start))
 const revealed = ref<Record<string, boolean>>({})
@@ -196,7 +198,12 @@ const arrow =
 </script>
 
 <template>
-  <section v-if="current && media" aria-roledescription="slideshow" aria-label="Slideshow" class="flex flex-col gap-4">
+  <section
+    v-if="current && media"
+    aria-roledescription="slideshow"
+    :aria-label="t('webui.portfolio.slideshow_layout.label')"
+    class="flex flex-col gap-4"
+  >
     <div
       ref="stage"
       class="relative flex h-[min(76vh,860px)] min-h-72 items-center justify-center overflow-hidden select-none"
@@ -213,7 +220,7 @@ const arrow =
         class="relative flex shrink-0 cursor-[inherit] items-center justify-center"
         :class="photoSize ? '' : 'size-full'"
         :style="photoSize"
-        :aria-label="media.description || current.caption || 'Open photo'"
+        :aria-label="media.description || current.caption || t('webui.portfolio.slideshow_layout.open_photo')"
         data-slideshow-photo
         @click="onPhotoClick"
       >
@@ -242,14 +249,14 @@ const arrow =
         <PfIcon name="eye-off" :size="26" />
         <span class="text-[15px] font-semibold">
           <PfText v-if="current.spoiler_text" :text="current.spoiler_text" :emojis="current.emojis" />
-          <template v-else>Sensitive content</template>
+          <template v-else>{{ t('webui.common.sensitive_content') }}</template>
         </span>
-        <span class="text-[13px] underline underline-offset-4">Show</span>
+        <span class="text-[13px] underline underline-offset-4">{{ t('webui.common.show') }}</span>
       </button>
       <button
         v-if="index > 0"
         type="button"
-        aria-label="Previous photo"
+        :aria-label="t('webui.common.previous_photo')"
         :class="[overlay, 'left-3']"
         data-slideshow-prev
         @click="go(-1)"
@@ -259,7 +266,7 @@ const arrow =
       <button
         v-if="index < posts.length - 1"
         type="button"
-        aria-label="Next photo"
+        :aria-label="t('webui.common.next_photo')"
         :class="[overlay, 'right-3']"
         data-slideshow-next
         @click="go(1)"
@@ -269,18 +276,34 @@ const arrow =
     </div>
 
     <div class="flex items-center justify-between gap-4 @2xl:justify-center">
-      <button type="button" aria-label="Previous photo" :class="arrow" :disabled="index === 0" @click="go(-1)">
+      <button
+        type="button"
+        :aria-label="t('webui.common.previous_photo')"
+        :class="arrow"
+        :disabled="index === 0"
+        @click="go(-1)"
+      >
         <PfIcon name="chevron-back" :size="22" />
       </button>
       <p class="min-w-0 truncate text-center text-[13px] text-(--pf-mute)" aria-live="polite">
-        <span class="font-semibold text-(--pf-ink)">{{ index + 1 }}</span>
-        of {{ total }}
+        <I18nT keypath="webui.portfolio.slideshow_layout.position" tag="span" scope="global">
+          <template #current>
+            <span class="font-semibold text-(--pf-ink)">{{ index + 1 }}</span>
+          </template>
+          <template #total>{{ total }}</template>
+        </I18nT>
         <template v-if="current.caption">
           <span aria-hidden="true">&#183;</span>
           <PfText :text="` ${current.caption}`" :emojis="current.emojis" />
         </template>
       </p>
-      <button type="button" aria-label="Next photo" :class="arrow" :disabled="index >= posts.length - 1" @click="go(1)">
+      <button
+        type="button"
+        :aria-label="t('webui.common.next_photo')"
+        :class="arrow"
+        :disabled="index >= posts.length - 1"
+        @click="go(1)"
+      >
         <PfIcon name="chevron-forward" :size="22" />
       </button>
     </div>

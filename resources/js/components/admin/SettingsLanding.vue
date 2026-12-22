@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -42,6 +43,7 @@ const LIST_SECTION: Record<LandingLayoutKey, string> = {
   spotlight: 'spotlight',
 }
 
+const { t } = useI18n()
 const router = useRouter()
 const info = ref(new Map<string, LandingCreatorRow>())
 const likes = ref(model.value.min_likes)
@@ -103,18 +105,21 @@ const who = computed<'rotate' | 'first'>({
 const qualifyingText = computed(() => {
   const count = qualifying.data.value?.count
   if (count === undefined || !props.likesValid) {
-    return 'In the past week.'
+    return t('webui.admin.settings_landing.qualifying_none')
   }
-  const base = `In the past week. ${formatCount(count)} ${count === 1 ? 'photo qualifies' : 'photos qualify'} right now.`
   return model.value.layout === 'gallery' && count < props.mosaicMinimum
-    ? `${base} The mosaic needs ${props.mosaicMinimum}, so the page shows your banner or a gradient until then.`
-    : base
+    ? t(
+        'webui.admin.settings_landing.qualifying_mosaic',
+        { count: formatCount(count), minimum: props.mosaicMinimum },
+        count,
+      )
+    : t('webui.admin.settings_landing.qualifying', { count: formatCount(count) }, count)
 })
 
 const whoHint = computed(() =>
   who.value === 'first'
-    ? 'Always the first person on your Featured Creators list'
-    : 'A different Featured Creator each day',
+    ? t('webui.admin.settings_landing.who_hint_first')
+    : t('webui.admin.settings_landing.who_hint_rotate'),
 )
 
 function isOn(key: string): boolean {
@@ -205,7 +210,7 @@ function onFound(row: LandingCreatorRow) {
 <template>
   <div class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center justify-between gap-x-3">
-      <h3 id="st-landing-layout" class="text-body-lg font-semibold">Layout</h3>
+      <h3 id="st-landing-layout" class="text-body-lg font-semibold">{{ t('webui.admin.settings_landing.layout') }}</h3>
       <a
         :href="previewHref"
         target="pf-landing-preview"
@@ -214,7 +219,7 @@ function onFound(row: LandingCreatorRow) {
         class="gap-1.5 text-[15px]"
         @click="openPreview"
       >
-        Preview {{ current.label }}
+        {{ t('webui.admin.settings_landing.preview', { layout: current.label }) }}
         <AppIcon name="open-outline" :size="16" />
       </a>
     </div>
@@ -246,8 +251,8 @@ function onFound(row: LandingCreatorRow) {
 
   <div class="flex flex-col gap-3.5 border-t border-line pt-4">
     <div class="flex flex-col">
-      <h3 class="text-body-lg font-semibold">Text</h3>
-      <span class="text-small text-mute">Leave a field empty to use the text shown in it</span>
+      <h3 class="text-body-lg font-semibold">{{ t('webui.common.text') }}</h3>
+      <span class="text-small text-mute">{{ t('webui.admin.settings_landing.text_hint') }}</span>
     </div>
     <FormField
       :label="field('headline').label"
@@ -282,12 +287,12 @@ function onFound(row: LandingCreatorRow) {
       />
     </FormField>
     <p v-if="model.layout !== 'spotlight'" class="-mt-1.5 text-small text-mute">
-      Leave it empty to show your short description from General.
+      {{ t('webui.admin.settings_landing.description_hint') }}
     </p>
   </div>
 
   <div class="flex flex-col border-t border-line pt-4">
-    <h3 class="pb-1 text-body-lg font-semibold">Sections</h3>
+    <h3 class="pb-1 text-body-lg font-semibold">{{ t('webui.admin.settings_landing.sections') }}</h3>
     <div v-for="section in current.sections" :key="`${model.layout}-${section.key}`" class="flex flex-col">
       <AdminSwitchRow
         :model-value="isOn(section.key)"
@@ -315,7 +320,7 @@ function onFound(row: LandingCreatorRow) {
         <template v-if="section.key === 'popular'">
           <div class="flex items-center gap-3.5">
             <label for="st-min-likes" class="flex min-w-0 flex-1 flex-col">
-              <span class="font-semibold">Minimum likes</span>
+              <span class="font-semibold">{{ t('webui.admin.settings_landing.minimum_likes') }}</span>
               <span class="text-small text-mute" aria-live="polite">{{ qualifyingText }}</span>
             </label>
             <input
@@ -330,10 +335,10 @@ function onFound(row: LandingCreatorRow) {
             />
           </div>
           <div v-if="model.layout === 'server'" class="flex flex-wrap items-center justify-between gap-3">
-            <span id="st-landing-grid" class="font-semibold">Grid size</span>
+            <span id="st-landing-grid" class="font-semibold">{{ t('webui.admin.settings_landing.grid_size') }}</span>
             <AdminChoice
               v-model="grid"
-              label="Grid size"
+              :label="t('webui.admin.settings_landing.grid_size')"
               :options="GRID_SIZES.map((size) => ({ key: size, label: String(size) }))"
             />
           </div>
@@ -352,16 +357,22 @@ function onFound(row: LandingCreatorRow) {
           </span>
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="font-semibold tabular-nums" data-landing-creator-count>
-              {{ model.creators.length }} of {{ max }} picked
+              {{ t('webui.admin.settings_landing.picked', { count: model.creators.length, max }) }}
             </span>
-            <span class="text-small text-mute">Shared by every layout</span>
+            <span class="text-small text-mute">{{ t('webui.admin.settings_landing.shared') }}</span>
           </span>
-          <button type="button" :class="textButton" class="text-[15px]" @click="editing = true">Edit list</button>
+          <button type="button" :class="textButton" class="text-[15px]" @click="editing = true">
+            {{ t('webui.admin.settings_landing.edit_list') }}
+          </button>
         </div>
 
-        <FormField v-if="model.layout === 'server' && section.key === 'run_by'" label="Account" for="st-landing-run-by">
+        <FormField
+          v-if="model.layout === 'server' && section.key === 'run_by'"
+          :label="t('webui.common.account')"
+          for="st-landing-run-by"
+        >
           <select id="st-landing-run-by" v-model="runBy" :class="selectClass" class="bg-surface">
-            <option v-if="!admins.length" value="">No admin accounts</option>
+            <option v-if="!admins.length" value="">{{ t('webui.admin.settings_landing.no_admins') }}</option>
             <option v-for="admin in admins" :key="admin.profile_id" :value="admin.profile_id">
               @{{ admin.username }}
             </option>
@@ -372,26 +383,26 @@ function onFound(row: LandingCreatorRow) {
           v-if="model.layout === 'feed' && section.key === 'featured' && isOn('popular')"
           class="flex flex-wrap items-center justify-between gap-3"
         >
-          <span class="font-semibold">Open on</span>
+          <span class="font-semibold">{{ t('webui.admin.settings_landing.open_on') }}</span>
           <AdminChoice
             v-model="openOn"
-            label="Open on"
+            :label="t('webui.admin.settings_landing.open_on')"
             :options="[
-              { key: 'popular', label: 'Popular' },
-              { key: 'featured', label: 'Featured' },
+              { key: 'popular', label: t('webui.common.popular') },
+              { key: 'featured', label: t('webui.admin.settings_landing.featured') },
             ]"
           />
         </div>
 
         <div v-if="model.layout === 'spotlight' && section.key === 'spotlight'" class="flex flex-col gap-2">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <span class="font-semibold">Who</span>
+            <span class="font-semibold">{{ t('webui.admin.settings_landing.who') }}</span>
             <AdminChoice
               v-model="who"
-              label="Who is in the spotlight"
+              :label="t('webui.admin.settings_landing.who_label')"
               :options="[
-                { key: 'rotate', label: 'Rotate daily' },
-                { key: 'first', label: 'First on the list' },
+                { key: 'rotate', label: t('webui.admin.settings_landing.who_rotate') },
+                { key: 'first', label: t('webui.admin.settings_landing.who_first') },
               ]"
             />
           </div>
@@ -427,8 +438,7 @@ function onFound(row: LandingCreatorRow) {
       </div>
     </div>
     <p class="pt-3 text-small text-mute">
-      Minimum likes and the Featured Creators list are the same on every layout. Sections with nothing to show stay
-      hidden.
+      {{ t('webui.admin.settings_landing.footer') }}
     </p>
   </div>
 

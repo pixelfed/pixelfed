@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
@@ -15,12 +17,16 @@ const props = withDefaults(
 
 const status = computed(() => (isAxiosError(props.error) ? props.error.response?.status : undefined))
 const heading = computed(
-  () => props.title || (status.value === 404 ? 'This group is not available' : 'Something went wrong'),
+  () =>
+    props.title ||
+    (status.value === 404
+      ? t('webui.groups.group_unavailable.not_available_title')
+      : t('webui.groups.group_unavailable.error_title')),
 )
 const text = computed(() =>
   status.value === 404
-    ? 'It may have been removed, or the link is wrong.'
-    : 'We could not load this group. Try again in a moment.',
+    ? t('webui.groups.group_unavailable.not_available_text')
+    : t('webui.groups.group_unavailable.error_text'),
 )
 </script>
 
@@ -29,6 +35,8 @@ const text = computed(() =>
     <AppIcon name="people-outline" :size="36" class="text-mute" />
     <h1 class="font-display text-title">{{ heading }}</h1>
     <p class="max-w-[360px] text-[15px] text-pretty text-mute">{{ text }}</p>
-    <RouterLink :to="{ name: 'groups' }" class="mt-2 text-small font-semibold text-accent">Go to Groups</RouterLink>
+    <RouterLink :to="{ name: 'groups' }" class="mt-2 text-small font-semibold text-accent">
+      {{ t('webui.groups.group_unavailable.go_to_groups') }}
+    </RouterLink>
   </div>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRemoveServerBanner, useUploadServerBanner } from '@/composables/useAdminServer'
 import { getErrorMessage } from '@/lib/http'
 import { LANDING_GRADIENT } from '@/lib/landingLayouts'
@@ -11,6 +12,7 @@ const MAX_BYTES = 5_000_000
 const props = defineProps<{ banner: string | null }>()
 const emit = defineEmits<{ notice: [message: string] }>()
 
+const { t } = useI18n()
 const upload = useUploadServerBanner()
 const remove = useRemoveServerBanner()
 const input = ref<HTMLInputElement | null>(null)
@@ -30,13 +32,16 @@ function pick(event: Event) {
   }
   error.value = ''
   if (file.size > MAX_BYTES) {
-    error.value = `That image is ${formatBytes(file.size)}. The limit is ${formatBytes(MAX_BYTES)}.`
+    error.value = t('webui.admin.settings_banner.too_large', {
+      size: formatBytes(file.size),
+      limit: formatBytes(MAX_BYTES),
+    })
     return
   }
   upload.mutate(file, {
-    onSuccess: () => emit('notice', 'Banner image updated.'),
+    onSuccess: () => emit('notice', t('webui.admin.settings_banner.updated_notice')),
     onError: (err) => {
-      error.value = getErrorMessage(err, 'The banner image could not be uploaded.')
+      error.value = getErrorMessage(err, t('webui.admin.settings_banner.upload_failed'))
     },
   })
 }
@@ -44,9 +49,9 @@ function pick(event: Event) {
 function clear() {
   error.value = ''
   remove.mutate(undefined, {
-    onSuccess: () => emit('notice', 'Banner image removed.'),
+    onSuccess: () => emit('notice', t('webui.admin.settings_banner.removed_notice')),
     onError: (err) => {
-      error.value = getErrorMessage(err, 'The banner image could not be removed.')
+      error.value = getErrorMessage(err, t('webui.admin.settings_banner.remove_failed'))
     },
   })
 }
@@ -61,31 +66,32 @@ function clear() {
         v-if="busy"
         class="absolute inset-0 flex items-center justify-center bg-black/45 text-small font-semibold text-white"
       >
-        {{ upload.isPending.value ? 'Uploading' : 'Removing' }}
+        {{ upload.isPending.value ? t('webui.common.uploading') : t('webui.common.removing') }}
       </span>
     </div>
     <div class="flex flex-wrap items-center gap-3">
       <span class="flex min-w-[200px] flex-1 flex-col">
-        <span class="font-semibold">Banner image</span>
+        <span class="font-semibold">{{ t('webui.admin.settings_banner.title') }}</span>
         <span class="text-small text-mute">
-          Shown on the landing page, the About page and your directory listing. At least 1500 by 500, JPEG or PNG, up to
-          5 MB.
+          {{ t('webui.admin.settings_banner.hint') }}
         </span>
         <span v-if="missing" class="text-small text-like">
-          The current banner file is missing. Upload a new one or remove it.
+          {{ t('webui.admin.settings_banner.missing') }}
         </span>
         <span v-if="error" class="text-small text-like" role="alert">{{ error }}</span>
       </span>
       <input ref="input" type="file" accept="image/jpeg,image/png" class="sr-only" @change="pick" />
       <div class="flex items-center gap-3">
-        <button v-if="banner" type="button" :class="textButton" :disabled="busy" @click="clear">Remove</button>
+        <button v-if="banner" type="button" :class="textButton" :disabled="busy" @click="clear">
+          {{ t('webui.common.remove') }}
+        </button>
         <button
           type="button"
           class="inline-flex h-10 items-center rounded-full bg-surface px-4 text-small font-semibold hover:bg-hover disabled:opacity-40"
           :disabled="busy"
           @click="input?.click()"
         >
-          {{ banner ? 'Change' : 'Upload' }}
+          {{ banner ? t('webui.admin.settings_banner.change') : t('webui.admin.settings_banner.upload') }}
         </button>
       </div>
     </div>

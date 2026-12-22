@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   done: [posts: DirectoryPost[]]
 }>()
 
+const { t } = useI18n()
 const search = ref('')
 const q = ref('')
 const picked = ref<DirectoryPost[]>([...props.selected])
@@ -50,46 +52,52 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <ModalShell label="Featured posts" panel="w-full max-w-[720px]" @close="emit('close')">
+  <ModalShell :label="t('webui.admin.directory_posts_modal.title')" panel="w-full max-w-[720px]" @close="emit('close')">
     <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Featured posts</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.admin.directory_posts_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
         <p class="m-0 text-body text-ink-soft">
-          Pick {{ min }} to {{ max }} public photo posts from people here. They show on your directory listing.
+          {{ t('webui.admin.directory_posts_modal.intro', { min, max }) }}
         </p>
         <label
           class="flex h-11 items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink"
         >
           <AppIcon name="search-outline" :size="18" />
-          <span class="sr-only">Find a post by link or ID</span>
+          <span class="sr-only">{{ t('webui.admin.directory_posts_modal.search_label') }}</span>
           <input
             v-model="search"
             type="text"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Paste a post link or ID, or pick from the most liked"
+            :placeholder="t('webui.admin.directory_posts_modal.search_placeholder')"
             class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
           />
         </label>
         <p v-if="posts.isError.value" class="m-0 text-small text-like" role="alert">
-          {{ getErrorMessage(posts.error.value, 'Posts could not be loaded.') }}
+          {{ getErrorMessage(posts.error.value, t('webui.admin.directory_posts_modal.load_error')) }}
         </p>
         <div v-else-if="posts.isPending.value" class="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-busy="true">
           <div v-for="n in 8" :key="n" class="aspect-square rounded-[14px] bg-tile" />
         </div>
         <p v-else-if="!results.length" class="m-0 rounded-[18px] bg-tile px-4 py-6 text-center text-body text-mute">
-          {{ q ? 'No public photo post from here matches that.' : 'No public photo posts yet.' }}
+          {{ q ? t('webui.admin.directory_posts_modal.no_match') : t('webui.admin.directory_posts_modal.empty') }}
         </p>
-        <ul v-else class="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4" aria-label="Posts to feature">
+        <ul
+          v-else
+          class="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-4"
+          :aria-label="t('webui.admin.directory_posts_modal.list_label')"
+        >
           <li v-for="post in results" :key="post.id">
             <button
               type="button"
               role="checkbox"
               :aria-checked="isPicked(post)"
-              :aria-label="`Post by @${post.acct}, ${formatCount(post.likes)} likes`"
+              :aria-label="
+                t('webui.admin.directory_posts_modal.post_label', { acct: post.acct, count: formatCount(post.likes) })
+              "
               :disabled="!isPicked(post) && full"
               class="relative block aspect-square w-full overflow-hidden rounded-[14px] bg-tile disabled:opacity-40"
               :class="isPicked(post) ? 'ring-[3px] ring-ink ring-offset-2 ring-offset-surface' : ''"
@@ -113,10 +121,14 @@ onBeforeUnmount(() => clearTimeout(timer))
         </ul>
       </div>
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
-        <span class="mr-auto text-caption text-mute">{{ picked.length }} of {{ max }} picked</span>
-        <button v-if="picked.length" type="button" :class="textButton" @click="picked = []">Clear</button>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
-        <button type="button" :class="primaryButton" @click="emit('done', picked)">Done</button>
+        <span class="mr-auto text-caption text-mute">
+          {{ t('webui.admin.directory_posts_modal.picked_count', { picked: picked.length, max }) }}
+        </span>
+        <button v-if="picked.length" type="button" :class="textButton" @click="picked = []">
+          {{ t('webui.common.clear') }}
+        </button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
+        <button type="button" :class="primaryButton" @click="emit('done', picked)">{{ t('webui.common.done') }}</button>
       </footer>
     </div>
   </ModalShell>

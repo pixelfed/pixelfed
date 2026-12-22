@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -22,6 +23,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const pinned = useGroupPinned(() => props.group.id)
 const posts = computed(() => pinned.data.value ?? [])
 const layout = computed(() => props.group.pinned_layout ?? 'shelf')
@@ -37,7 +39,7 @@ function headline(post: GroupPost): string {
   if (post.title) {
     return post.title
   }
-  return lines(post)[0] ?? (post.media_attachments.length > 1 ? 'Photos' : 'Photo')
+  return lines(post)[0] ?? (post.media_attachments.length > 1 ? t('webui.common.photos') : t('webui.common.photo'))
 }
 
 function excerpt(post: GroupPost): string {
@@ -64,7 +66,7 @@ function thumb(post: GroupPost): string | null {
       :class="layout === 'full' ? 'sr-only' : ''"
     >
       <AppIcon name="pin" :size="16" />
-      Pinned
+      {{ t('webui.common.pinned') }}
     </h2>
 
     <ul v-if="layout === 'shelf'" class="-mx-1 flex snap-x [scrollbar-width:none] gap-2 overflow-x-auto px-1 pb-1">

@@ -1,3 +1,5 @@
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import { plainText } from './emoji'
 import { focusPosition } from './focus'
 import type {
@@ -53,8 +55,8 @@ export function displayStatement(model: Pick<PortfolioViewModel, 'settings' | 'g
 
 export const CV_LABEL = 'CV'
 
-export function cvLabel(settings: Pick<PortfolioDisplaySettings, 'cv_label'>): string {
-  return settings.cv_label?.trim() || CV_LABEL
+export function cvLabel(settings: Pick<PortfolioDisplaySettings, 'cv_label'>, t: Translate = i18n.global.t): string {
+  return settings.cv_label?.trim() || t('webui.portfolio.model.cv_label')
 }
 
 export function profileHandle(model: Pick<PortfolioViewModel, 'account' | 'urls'>): string | null {
@@ -72,16 +74,19 @@ export function displayAvatar(model: Pick<PortfolioViewModel, 'account' | 'setti
   return model.settings.show_avatar ? model.account.avatar : null
 }
 
-export function portfolioLinks(model: Pick<PortfolioViewModel, 'account' | 'settings' | 'urls'>): PortfolioLink[] {
+export function portfolioLinks(
+  model: Pick<PortfolioViewModel, 'account' | 'settings' | 'urls'>,
+  t: Translate = i18n.global.t,
+): PortfolioLink[] {
   const links: PortfolioLink[] = []
   if (model.settings.show_profile_button && model.urls.profile) {
-    links.push({ key: 'profile', label: profileHandle(model) ?? 'Profile', href: model.urls.profile })
+    links.push({ key: 'profile', label: profileHandle(model) ?? t('webui.common.profile'), href: model.urls.profile })
   }
   if (model.settings.show_website && model.account.website) {
-    links.push({ key: 'website', label: 'Website', href: model.account.website })
+    links.push({ key: 'website', label: t('webui.common.website'), href: model.account.website })
   }
   if (model.settings.cv) {
-    links.push({ key: 'cv', label: cvLabel(model.settings), href: '' })
+    links.push({ key: 'cv', label: cvLabel(model.settings, t), href: '' })
   }
   if (model.settings.rss_enabled && model.settings.show_rss_button && model.urls.rss) {
     links.push({ key: 'rss', label: 'RSS', href: model.urls.rss })

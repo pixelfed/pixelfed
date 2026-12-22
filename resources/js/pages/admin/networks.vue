@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { useAdminSession } from '@/composables/useAdmin'
@@ -8,14 +9,27 @@ import { getErrorMessage } from '@/lib/http'
 import type { AdminNetworkRow, NetworkRange } from '@/types/admin'
 import { compactNumber } from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
-const RANGES: { key: NetworkRange; label: string; span: string }[] = [
-  { key: '7', label: '7 days', span: 'in the last 7 days' },
-  { key: '30', label: '30 days', span: 'in the last 30 days' },
-  { key: '90', label: '90 days', span: 'in the last 90 days' },
-  { key: 'all', label: 'All time', span: 'all time' },
-]
+const RANGES = computed<{ key: NetworkRange; label: string; span: string }[]>(() => [
+  {
+    key: '7',
+    label: t('webui.admin.networks.range_days', { count: 7 }),
+    span: t('webui.admin.networks.span_days', { count: 7 }),
+  },
+  {
+    key: '30',
+    label: t('webui.admin.networks.range_days', { count: 30 }),
+    span: t('webui.admin.networks.span_days', { count: 30 }),
+  },
+  {
+    key: '90',
+    label: t('webui.admin.networks.range_days', { count: 90 }),
+    span: t('webui.admin.networks.span_days', { count: 90 }),
+  },
+  { key: 'all', label: t('webui.admin.networks.range_all'), span: t('webui.admin.networks.span_all') },
+])
 
 const route = useRoute()
 const router = useRouter()
@@ -23,7 +37,7 @@ const { can } = useAdminSession()
 
 const range = computed<NetworkRange>(() => {
   const value = route.query.range
-  return typeof value === 'string' && RANGES.some((r) => r.key === value) ? (value as NetworkRange) : '30'
+  return typeof value === 'string' && RANGES.value.some((r) => r.key === value) ? (value as NetworkRange) : '30'
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
@@ -36,7 +50,7 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined
 const rows = computed(() => list.data.value?.data ?? [])
 const meta = computed(() => list.data.value?.meta ?? null)
 const summary = computed(() => list.data.value?.summary ?? null)
-const span = computed(() => RANGES.find((r) => r.key === range.value)?.span ?? '')
+const span = computed(() => RANGES.value.find((r) => r.key === range.value)?.span ?? '')
 
 const footer = computed(() => {
   const m = meta.value
@@ -45,7 +59,11 @@ const footer = computed(() => {
   }
   const start = (m.page - 1) * m.per_page + 1
   const end = Math.min(m.total, start + rows.value.length - 1)
-  return `Showing ${formatCount(start)} to ${formatCount(end)} of ${formatCount(m.total)}`
+  return t('webui.admin.networks.footer', {
+    start: formatCount(start),
+    end: formatCount(end),
+    total: formatCount(m.total),
+  })
 })
 
 function update(patch: Record<string, string | null>) {
@@ -76,9 +94,9 @@ function ruleLabel(row: AdminNetworkRow): string {
     return ''
   }
   if (row.rule.status === 'active') {
-    return row.rule.block_logins ? 'Signups and sign ins blocked' : 'Signups blocked'
+    return row.rule.block_logins ? t('webui.admin.networks.rule_blocked_all') : t('webui.admin.networks.rule_blocked')
   }
-  return row.rule.status === 'expired' ? 'Block expired' : 'Block paused'
+  return row.rule.status === 'expired' ? t('webui.admin.networks.rule_expired') : t('webui.admin.networks.rule_paused')
 }
 
 watch(search, (value) => {
@@ -101,33 +119,43 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Networks</h1>
-        <p class="text-body-lg text-ink-soft">Where new accounts sign up from, grouped by network (ASN)</p>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.networks.title') }}
+        </h1>
+        <p class="text-body-lg text-ink-soft">{{ t('webui.admin.networks.subtitle') }}</p>
       </div>
       <RouterLink v-if="can('signups')" :to="{ name: 'adminSignups' }" :class="secondaryButton">
-        Signup protection
+        {{ t('webui.admin.networks.signup_protection') }}
       </RouterLink>
     </div>
 
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" :aria-busy="!summary">
       <template v-if="summary">
         <section
-          aria-label="Signups"
+          :aria-label="t('webui.admin.networks.tile_signups_label')"
           class="col-span-2 flex flex-col gap-1.5 rounded-[28px] bg-ink px-[22px] py-5 text-bg sm:col-span-1"
         >
-          <span class="text-small font-semibold opacity-75">Signups {{ span }}</span>
+          <span class="text-small font-semibold opacity-75">
+            {{ t('webui.admin.networks.tile_signups', { span }) }}
+          </span>
           <span class="font-display text-[32px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
             {{ compactNumber(summary.signups) }}
           </span>
         </section>
-        <section aria-label="Networks" class="flex flex-col gap-1.5 rounded-[28px] bg-tile px-[22px] py-5">
-          <span class="text-small font-semibold text-mute">Networks</span>
+        <section
+          :aria-label="t('webui.admin.networks.title')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile px-[22px] py-5"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.networks.title') }}</span>
           <span class="font-display text-[32px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
             {{ compactNumber(summary.networks) }}
           </span>
         </section>
-        <section aria-label="Unknown network" class="flex flex-col gap-1.5 rounded-[28px] bg-tile px-[22px] py-5">
-          <span class="text-small font-semibold text-mute">Unknown network</span>
+        <section
+          :aria-label="t('webui.admin.networks.tile_unknown')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile px-[22px] py-5"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.networks.tile_unknown') }}</span>
           <span class="font-display text-[32px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
             {{ compactNumber(summary.unknown) }}
           </span>
@@ -144,9 +172,11 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       role="status"
     >
       <span class="min-w-[min(100%,280px)] flex-1 text-body text-ink-soft">
-        Networks come from IP data. Load it to see where new accounts come from.
+        {{ t('webui.admin.networks.ip_hint') }}
       </span>
-      <RouterLink v-if="can('settings')" :to="{ name: 'adminIpData' }" :class="textButton">Load IP data</RouterLink>
+      <RouterLink v-if="can('settings')" :to="{ name: 'adminIpData' }" :class="textButton">
+        {{ t('webui.admin.networks.load_ip') }}
+      </RouterLink>
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
@@ -154,17 +184,17 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[360px]"
       >
         <AppIcon name="search-outline" :size="18" />
-        <span class="sr-only">Search networks</span>
+        <span class="sr-only">{{ t('webui.admin.networks.search_label') }}</span>
         <input
           v-model="search"
           type="text"
           autocomplete="off"
           spellcheck="false"
-          placeholder="AS number, organization or domain"
+          :placeholder="t('webui.admin.networks.search_placeholder')"
           class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
         />
       </label>
-      <div role="group" aria-label="Time range" class="flex flex-1 flex-wrap gap-1.5">
+      <div role="group" :aria-label="t('webui.admin.networks.range_label')" class="flex flex-1 flex-wrap gap-1.5">
         <button
           v-for="r in RANGES"
           :key="r.key"
@@ -177,25 +207,29 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           {{ r.label }}
         </button>
       </div>
-      <span class="text-small text-mute">Most signups first</span>
+      <span class="text-small text-mute">{{ t('webui.admin.networks.sort_note') }}</span>
     </div>
 
     <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Networks could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.networks.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
       <table class="w-full min-w-[860px] border-collapse text-body">
         <thead>
           <tr class="text-left text-caption font-semibold text-mute">
-            <th class="border-b border-line px-2 py-3">Network</th>
-            <th class="border-b border-line px-2 py-3 text-right">Signups</th>
-            <th class="border-b border-line px-2 py-3 text-right">Still active</th>
-            <th class="w-[200px] border-b border-line px-2 py-3">Removed</th>
-            <th class="border-b border-line px-2 py-3">Last signup</th>
-            <th class="border-b border-line px-2 py-3"><span class="sr-only">Accounts</span></th>
+            <th class="border-b border-line px-2 py-3">{{ t('webui.admin.networks.column_network') }}</th>
+            <th class="border-b border-line px-2 py-3 text-right">
+              {{ t('webui.admin.networks.tile_signups_label') }}
+            </th>
+            <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.admin.networks.column_active') }}</th>
+            <th class="w-[200px] border-b border-line px-2 py-3">{{ t('webui.admin.networks.column_removed') }}</th>
+            <th class="border-b border-line px-2 py-3">{{ t('webui.admin.networks.column_last') }}</th>
+            <th class="border-b border-line px-2 py-3">
+              <span class="sr-only">{{ t('webui.common.accounts') }}</span>
+            </th>
           </tr>
         </thead>
         <tbody v-if="!list.isPending.value">
@@ -216,7 +250,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
                   </span>
                 </span>
                 <span class="max-w-[360px] truncate text-small text-mute">
-                  {{ [row.label ?? 'Unknown organization', row.domain].filter(Boolean).join(' · ') }}
+                  {{ [row.label ?? t('webui.admin.networks.unknown_org'), row.domain].filter(Boolean).join(' · ') }}
                 </span>
               </RouterLink>
             </td>
@@ -234,7 +268,11 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
                   />
                 </span>
                 <span class="text-small whitespace-nowrap text-ink-soft tabular-nums">
-                  {{ row.removed ? `${formatCount(row.removed)} (${Math.round(removedShare(row) * 100)}%)` : 'None' }}
+                  {{
+                    row.removed
+                      ? `${formatCount(row.removed)} (${Math.round(removedShare(row) * 100)}%)`
+                      : t('webui.common.none')
+                  }}
                 </span>
               </span>
             </td>
@@ -245,9 +283,15 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
               <RouterLink
                 :to="{ name: 'adminUsers', query: { network: String(row.asn) } }"
                 :class="textButton"
-                :aria-label="`See ${pluralize(row.total, 'account', 'accounts')} from AS${row.asn}`"
+                :aria-label="
+                  t(
+                    'webui.admin.networks.see_accounts_label',
+                    { count: formatCount(row.total), asn: `AS${row.asn}` },
+                    row.total,
+                  )
+                "
               >
-                See accounts
+                {{ t('webui.admin.networks.see_accounts') }}
               </RouterLink>
             </td>
           </tr>
@@ -257,17 +301,21 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         <div v-for="n in 8" :key="n" class="h-[58px] rounded-[16px] bg-tile" />
       </div>
       <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-        <span class="font-display text-title">No networks</span>
+        <span class="font-display text-title">{{ t('webui.admin.networks.empty_title') }}</span>
         <span class="text-body text-mute">
-          {{ q ? 'No network matches this search.' : `No signups with a known network ${span}.` }}
+          {{ q ? t('webui.admin.networks.empty_search') : t('webui.admin.networks.empty_none', { span }) }}
         </span>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
       <span class="flex-1 text-small text-mute">{{ footer }}</span>
-      <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="goPage(page - 1)">Previous</button>
-      <button type="button" :class="secondaryButton" :disabled="!meta?.has_more" @click="goPage(page + 1)">Next</button>
+      <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="goPage(page - 1)">
+        {{ t('webui.common.previous') }}
+      </button>
+      <button type="button" :class="secondaryButton" :disabled="!meta?.has_more" @click="goPage(page + 1)">
+        {{ t('webui.common.next') }}
+      </button>
     </div>
   </div>
 </template>

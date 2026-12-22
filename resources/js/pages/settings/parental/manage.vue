@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import { cancelChildInvite, stopManagingChild, updateChildPermissions } from '@/api/settings'
@@ -20,6 +21,8 @@ import { getErrorMessage, getValidationErrors } from '@/lib/http'
 import type { ChildPermissions, ManagedChild } from '@/types/settings'
 import { formatDate } from '@/utils/format'
 import { primaryBlockButton } from '@/utils/form'
+
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
@@ -54,10 +57,10 @@ const dirty = computed(() => {
 const steps = computed(() => {
   const status = child.value?.status
   return [
-    { label: 'Invite created', done: true },
-    { label: 'Invite emailed', done: true },
-    { label: 'Child joined', done: status === 'joined' || status === 'active' },
-    { label: 'Account active', done: status === 'active' },
+    { label: t('webui.settings.parental_manage.step_created'), done: true },
+    { label: t('webui.settings.parental_manage.step_emailed'), done: true },
+    { label: t('webui.settings.parental_manage.step_joined'), done: status === 'joined' || status === 'active' },
+    { label: t('webui.settings.parental_manage.step_active'), done: status === 'active' },
   ]
 })
 
@@ -111,16 +114,16 @@ function passwordError(error: unknown): string {
 <template>
   <SettingsPage
     page="Parental controls"
-    :title="child ? childTitle(child) : 'Child account'"
-    :back="{ to: { name: 'settingsParental' }, label: 'Parental controls' }"
-    :status="saved && !dirty ? { label: 'Saved', tone: 'mute' } : null"
+    :title="child ? childTitle(child) : t('webui.settings.parental_manage.child_account_fallback')"
+    :back="{ to: { name: 'settingsParental' }, label: t('webui.settings.shared.parental_controls') }"
+    :status="saved && !dirty ? { label: t('webui.common.saved_status'), tone: 'mute' } : null"
   >
     <SettingsSkeleton v-if="query.isPending.value" :rows="4" />
 
     <SettingsNotice v-else-if="missing">
-      <p>This child account wasn't found. It may have been removed.</p>
+      <p>{{ t('webui.settings.parental_manage.not_found') }}</p>
       <RouterLink :to="{ name: 'settingsParental' }" class="font-semibold text-accent">
-        Back to parental controls
+        {{ t('webui.settings.parental_manage.back_to_parental') }}
       </RouterLink>
     </SettingsNotice>
 
@@ -153,11 +156,11 @@ function passwordError(error: unknown): string {
           :to="`/@${child.account.acct}`"
           class="shrink-0 text-small font-semibold text-accent"
         >
-          View profile
+          {{ t('webui.common.view_profile') }}
         </RouterLink>
       </div>
 
-      <ol class="flex flex-col gap-2" aria-label="Setup progress">
+      <ol class="flex flex-col gap-2" :aria-label="t('webui.settings.parental_manage.setup_progress')">
         <li v-for="step in steps" :key="step.label" class="flex items-center gap-3 text-[15px]">
           <AppIcon
             :name="step.done ? 'checkmark-circle' : 'time-outline'"
@@ -165,37 +168,41 @@ function passwordError(error: unknown): string {
             :class="step.done ? 'text-ink' : 'text-dim'"
           />
           <span :class="step.done ? '' : 'text-mute'">{{ step.label }}</span>
-          <span class="sr-only">{{ step.done ? 'Done' : 'Not yet' }}</span>
+          <span class="sr-only">
+            {{ step.done ? t('webui.common.done') : t('webui.settings.parental_manage.not_yet') }}
+          </span>
         </li>
       </ol>
 
       <ChildPermissionsEditor v-model="draft" />
 
-      <button type="button" :class="primaryBlockButton" :disabled="!dirty" @click="open('save')">Save changes</button>
+      <button type="button" :class="primaryBlockButton" :disabled="!dirty" @click="open('save')">
+        {{ t('webui.common.save_changes') }}
+      </button>
 
-      <SettingsSection title="Details">
+      <SettingsSection :title="t('webui.settings.parental_manage.details')">
         <div class="flex min-h-14 items-center justify-between gap-4 py-2 text-[15px]">
-          <span class="text-mute">Invite email</span>
+          <span class="text-mute">{{ t('webui.settings.parental_manage.invite_email') }}</span>
           <span class="min-w-0 truncate font-semibold">{{ child.email }}</span>
         </div>
         <div v-if="child.invited_at" class="flex min-h-14 items-center justify-between gap-4 py-2 text-[15px]">
-          <span class="text-mute">Invited</span>
+          <span class="text-mute">{{ t('webui.settings.parental_manage.invited') }}</span>
           <span class="font-semibold">{{ formatDate(child.invited_at) }}</span>
         </div>
       </SettingsSection>
 
-      <SettingsSection v-if="child.status !== 'joined'" title="Danger zone">
+      <SettingsSection v-if="child.status !== 'joined'" :title="t('webui.common.danger_zone')">
         <SettingsLinkRow
           v-if="child.status === 'invited'"
-          label="Cancel invite"
-          hint="The invite link stops working and no account can be created from it."
+          :label="t('webui.settings.parental_manage.cancel_invite')"
+          :hint="t('webui.settings.parental_manage.cancel_invite_hint')"
           tone="danger"
           @click="open('cancel')"
         />
         <SettingsLinkRow
           v-else
-          label="Stop managing"
-          hint="Turns this into a regular account without any limits."
+          :label="t('webui.settings.parental_manage.stop_managing')"
+          :hint="t('webui.settings.parental_manage.stop_managing_hint')"
           tone="danger"
           @click="open('stop')"
         />
@@ -205,10 +212,10 @@ function passwordError(error: unknown): string {
 
   <ConfirmModal
     v-if="dialog === 'save' && child && draft"
-    title="Save changes"
-    body="Enter your password to update what this account can do."
-    confirm-label="Save"
-    pending-label="Saving"
+    :title="t('webui.common.save_changes')"
+    :body="t('webui.settings.parental_manage.save_body')"
+    :confirm-label="t('webui.common.save')"
+    :pending-label="t('webui.common.saving')"
     require-password
     :pending="save.isPending.value"
     :error="save.isError.value ? passwordError(save.error.value) : ''"
@@ -218,10 +225,10 @@ function passwordError(error: unknown): string {
 
   <ConfirmModal
     v-if="dialog === 'cancel' && child"
-    title="Cancel invite"
-    :body="`The invite sent to ${child.email} will stop working.`"
+    :title="t('webui.settings.parental_manage.cancel_invite')"
+    :body="t('webui.settings.parental_manage.cancel_body', { email: child.email })"
     confirm-label="Cancel invite"
-    pending-label="Cancelling"
+    :pending-label="t('webui.common.cancelling')"
     tone="danger"
     :pending="cancel.isPending.value"
     :error="cancel.isError.value ? getErrorMessage(cancel.error.value) : ''"
@@ -231,13 +238,13 @@ function passwordError(error: unknown): string {
 
   <ConfirmModal
     v-if="dialog === 'stop' && child"
-    title="Stop managing"
-    :body="`${childTitle(child)} becomes a regular account. Every limit you set is removed and you can't manage it again.`"
+    :title="t('webui.settings.parental_manage.stop_managing')"
+    :body="t('webui.settings.parental_manage.stop_body', { name: childTitle(child) })"
     confirm-label="Stop managing"
-    pending-label="Stopping"
+    :pending-label="t('webui.settings.parental_manage.stopping')"
     tone="danger"
     require-password
-    acknowledge="I understand this can't be undone"
+    :acknowledge="t('webui.settings.parental_manage.acknowledge')"
     :pending="stop.isPending.value"
     :error="stop.isError.value ? passwordError(stop.error.value) : ''"
     @confirm="({ password }) => stop.mutate({ id: child!.id, password })"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import IconButton from '@/components/IconButton.vue'
@@ -9,7 +10,7 @@ import { useCloseStarterKitReports, useStarterKitReports } from '@/composables/u
 import { getErrorMessage } from '@/lib/http'
 import type { AdminStarterKit, StarterKitAction } from '@/types/admin'
 import { primaryButton, secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 
 const props = defineProps<{
   kit: AdminStarterKit
@@ -23,6 +24,7 @@ const emit = defineEmits<{
   block: []
 }>()
 
+const { t } = useI18n()
 const { can } = useAdminSession()
 const details = useStarterKitReports(() => props.kit.id)
 const dismiss = useCloseStarterKitReports()
@@ -40,27 +42,46 @@ const danger =
 </script>
 
 <template>
-  <ModalShell :label="`Reports for ${kit.name}`" panel="w-full max-w-[520px]" @close="emit('close')">
+  <ModalShell
+    :label="t('webui.admin.starter_kit_reports_panel.label', { name: kit.name })"
+    panel="w-full max-w-[520px]"
+    @close="emit('close')"
+  >
     <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface" data-kit-reports>
       <header class="flex shrink-0 items-center gap-3 border-b border-line py-3 pr-3 pl-6">
         <span class="flex min-w-0 flex-1 flex-col leading-[1.3]">
           <h2 class="truncate font-display text-title-sm">{{ kit.name }}</h2>
           <span class="truncate text-small text-mute">
-            by @{{ kit.owner?.acct ?? 'unknown' }} · {{ pluralize(kit.people, 'person', 'people') }} ·
-            {{ pluralize(kit.follows, 'follow', 'follows') }}
+            {{
+              t('webui.admin.starter_kit_reports_panel.summary', {
+                owner: kit.owner?.acct ?? t('webui.admin.starter_kit_reports_panel.unknown_owner'),
+                people: t(
+                  'webui.admin.starter_kit_reports_panel.people_count',
+                  { count: formatCount(kit.people) },
+                  kit.people,
+                ),
+                follows: t(
+                  'webui.admin.starter_kit_reports_panel.follow_count',
+                  { count: formatCount(kit.follows) },
+                  kit.follows,
+                ),
+              })
+            }}
           </span>
         </span>
         <RouterLink
           :to="{ name: 'starterKit', params: { id: kit.id } }"
           class="shrink-0 px-2 text-small font-semibold text-accent"
         >
-          Open kit
+          {{ t('webui.admin.starter_kit_reports_panel.open_kit') }}
         </RouterLink>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
 
       <div class="flex min-h-0 flex-col gap-3 overflow-y-auto px-6 py-4">
-        <span class="text-small font-semibold text-mute">{{ pluralize(open, 'open report', 'open reports') }}</span>
+        <span class="text-small font-semibold text-mute">
+          {{ t('webui.admin.starter_kit_reports_panel.open_reports', { count: formatCount(open) }, open) }}
+        </span>
 
         <div v-if="details.isPending.value" class="flex flex-col gap-2" aria-busy="true">
           <span class="h-8 w-2/3 rounded-full bg-tile" />
@@ -68,7 +89,7 @@ const danger =
         </div>
 
         <p v-else-if="details.isError.value" class="text-small text-like" role="alert">
-          {{ getErrorMessage(details.error.value, 'The reports did not load.') }}
+          {{ getErrorMessage(details.error.value, t('webui.admin.starter_kit_reports_panel.load_failed')) }}
         </p>
 
         <template v-else-if="data">
@@ -100,8 +121,17 @@ const danger =
                   >
                     {{ report.reporter.acct }}
                   </RouterLink>
-                  <b v-else class="font-semibold">{{ report.reporter?.acct ?? 'Someone' }}</b>
-                  <span class="text-mute">· {{ report.label }} · {{ timeAgo(report.created_at, 'short') }}</span>
+                  <b v-else class="font-semibold">
+                    {{ report.reporter?.acct ?? t('webui.admin.starter_kit_reports_panel.someone') }}
+                  </b>
+                  <span class="text-mute">
+                    {{
+                      t('webui.admin.starter_kit_reports_panel.report_meta', {
+                        label: report.label,
+                        time: timeAgo(report.created_at, 'short'),
+                      })
+                    }}
+                  </span>
                 </span>
                 <span v-if="report.note" class="text-[14px] break-words whitespace-pre-line">{{ report.note }}</span>
               </span>
@@ -110,14 +140,18 @@ const danger =
 
           <p v-if="!data.reports.length" class="flex items-center gap-2 text-small text-mute">
             <AppIcon name="checkmark-circle" :size="16" />
-            No open reports left.
+            {{ t('webui.admin.starter_kit_reports_panel.none_left') }}
           </p>
         </template>
       </div>
 
       <footer class="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-6 py-3.5">
         <button v-if="!kit.hidden" type="button" :class="primaryButton" :disabled="busy" @click="emit('act', 'hide')">
-          {{ kit.remote ? 'Hide it here' : 'Hide it' }}
+          {{
+            kit.remote
+              ? t('webui.admin.starter_kit_reports_panel.hide_here')
+              : t('webui.admin.starter_kit_reports_panel.hide')
+          }}
         </button>
         <button
           v-if="!kit.sensitive_by_staff"
@@ -126,7 +160,11 @@ const danger =
           :disabled="busy"
           @click="emit('act', 'sensitive')"
         >
-          {{ kit.remote ? 'Mark sensitive here' : 'Mark sensitive' }}
+          {{
+            kit.remote
+              ? t('webui.admin.starter_kit_reports_panel.sensitive_here')
+              : t('webui.admin.starter_kit_reports_panel.sensitive')
+          }}
         </button>
         <button
           v-if="kit.remote && !kit.server_blocked"
@@ -135,10 +173,10 @@ const danger =
           :disabled="busy"
           @click="emit('block')"
         >
-          Block {{ kit.domain }}
+          {{ t('webui.admin.starter_kit_reports_panel.block_domain', { domain: kit.domain }) }}
         </button>
         <button v-else-if="!kit.remote" type="button" :class="danger" :disabled="busy" @click="emit('remove')">
-          Remove kit
+          {{ t('webui.admin.starter_kit_reports_panel.remove_kit') }}
         </button>
         <button
           v-if="open"
@@ -149,10 +187,10 @@ const danger =
           data-kit-reports-dismiss
           @click="closeReports"
         >
-          Close without action
+          {{ t('webui.admin.starter_kit_reports_panel.close_without_action') }}
         </button>
         <p v-if="dismiss.isError.value" class="w-full text-small text-like" role="alert">
-          {{ getErrorMessage(dismiss.error.value, 'The reports could not be closed.') }}
+          {{ getErrorMessage(dismiss.error.value, t('webui.admin.starter_kit_reports_panel.close_failed')) }}
         </p>
       </footer>
     </div>

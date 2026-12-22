@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
@@ -16,7 +17,7 @@ import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupPost } from '@/types/groups'
 import { primaryButton, secondaryButton, textareaClass } from '@/utils/form'
-import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
+import { GROUP_PHOTO_TYPES, groupPhotoTypesText, groupTakesTitles } from '@/utils/groups'
 import { takePastedImages } from '@/utils/paste'
 import { MAX_EDITS } from '@/utils/statuses'
 
@@ -28,6 +29,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const editor = useGroupPostEditor(props.post)
 const postGroup = useGroup(() => props.post.group_id)
 const titles = computed(() => groupTakesTitles(postGroup.data.value))
@@ -98,25 +100,25 @@ const canPreview = computed(() => !empty.value)
 const failure = computed(() => (update.isError.value ? getErrorMessage(update.error.value) : addError.value))
 const hint = computed(() => {
   if (editsLeft.value <= 0) {
-    return "This post can't be edited again."
+    return t('webui.groups.group_post_edit_modal.no_edits_left')
   }
   if (empty.value) {
-    return 'Write something or add a photo to save.'
+    return t('webui.groups.group_post_edit_modal.empty_hint')
   }
   if (altTooLong.value) {
-    return 'Shorten the alt text to save.'
+    return t('webui.groups.group_post_edit_modal.alt_too_long')
   }
   if (altMissing.value) {
     return altHint(altMissing.value, photoCount.value, 'save')
   }
   if (optimizing.value) {
-    return 'Optimizing photo'
+    return t('webui.groups.group_post_edit_modal.optimizing')
   }
   if (addNotice.value) {
     return addNotice.value
   }
   if (editsLeft.value <= 3) {
-    return `${editsLeft.value} ${editsLeft.value === 1 ? 'edit' : 'edits'} left on this post.`
+    return t('webui.groups.group_post_edit_modal.edits_left', { count: editsLeft.value }, editsLeft.value)
   }
   return ''
 })
@@ -178,7 +180,7 @@ async function showIssue(start: number, end: number) {
 
 <template>
   <ModalShell
-    label="Edit post"
+    :label="t('webui.common.edit_post')"
     :panel="hasMedia ? 'w-full max-w-[1040px]' : 'w-full max-w-[600px]'"
     @close="requestClose"
   >
@@ -189,8 +191,8 @@ async function showIssue(start: number, end: number) {
       @paste="onPaste"
     >
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Edit post</h2>
-        <IconButton icon="close" label="Close" @click="requestClose" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.common.edit_post') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="requestClose" />
       </header>
 
       <div class="flex min-h-0 flex-wrap overflow-y-auto">
@@ -199,7 +201,7 @@ async function showIssue(start: number, end: number) {
             <button
               v-if="canAdd"
               type="button"
-              aria-label="Add photos"
+              :aria-label="t('webui.groups.group_post_edit_modal.add_photos')"
               class="flex size-[68px] items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-edge text-mute hover:border-ink hover:text-ink"
               @click="pick"
             >
@@ -218,26 +220,34 @@ async function showIssue(start: number, end: number) {
               <span class="truncate text-[15px] font-semibold">{{ post.account.username }}</span>
             </div>
             <div v-if="titleOpen" class="flex items-center gap-1 border-b border-line" data-group-title-field>
-              <label for="group-edit-title" class="sr-only">Title</label>
+              <label for="group-edit-title" class="sr-only">{{ t('webui.common.title') }}</label>
               <input
                 id="group-edit-title"
                 ref="titleInput"
                 v-model="title"
                 type="text"
                 :maxlength="GROUP_TITLE_MAX"
-                :placeholder="post.poll ? 'Question' : 'Title'"
+                :placeholder="post.poll ? t('webui.groups.group_post_edit_modal.question') : t('webui.common.title')"
                 class="h-11 min-w-0 flex-1 bg-transparent text-[17px] font-semibold outline-none placeholder:font-normal placeholder:text-mute"
               />
-              <IconButton v-if="!post.poll" icon="close" label="Remove title" :size="18" @click="removeTitle" />
+              <IconButton
+                v-if="!post.poll"
+                icon="close"
+                :label="t('webui.groups.group_post_edit_modal.remove_title')"
+                :size="18"
+                @click="removeTitle"
+              />
             </div>
             <GroupFormatBar v-model="caption" :textarea="captionInput" />
-            <label for="group-edit-text" class="sr-only">Post text</label>
+            <label for="group-edit-text" class="sr-only">
+              {{ t('webui.groups.group_post_edit_modal.text_label') }}
+            </label>
             <textarea
               id="group-edit-text"
               ref="captionInput"
               v-model="caption"
               rows="5"
-              placeholder="Write something"
+              :placeholder="t('webui.groups.group_post_edit_modal.text_placeholder')"
               class="block w-full resize-none bg-transparent text-[16px] leading-[1.45] outline-none placeholder:text-mute"
             />
             <span class="self-end text-caption" :class="captionTooLong ? 'text-like' : 'text-mute'">
@@ -247,7 +257,11 @@ async function showIssue(start: number, end: number) {
 
           <div v-if="selected" class="border-t border-line py-4">
             <FormField
-              :label="`Alt text for photo ${selectedIndex + 1}${altRequired && selected.kind === 'image' ? ' (required)' : ''}`"
+              :label="
+                altRequired && selected.kind === 'image'
+                  ? t('webui.groups.group_post_edit_modal.alt_label_required', { number: selectedIndex + 1 })
+                  : t('webui.groups.group_post_edit_modal.alt_label', { number: selectedIndex + 1 })
+              "
               for="group-edit-alt"
               :count="selected.description.length"
               :max="limits.altTextLength"
@@ -257,7 +271,7 @@ async function showIssue(start: number, end: number) {
                 v-model="selected.description"
                 :aria-required="altRequired && selected.kind === 'image'"
                 rows="2"
-                placeholder="Describe this for people who can't see it"
+                :placeholder="t('webui.groups.group_post_edit_modal.alt_placeholder')"
                 :class="textareaClass"
               />
             </FormField>
@@ -272,8 +286,10 @@ async function showIssue(start: number, end: number) {
             >
               <AppIcon name="text-outline" :size="22" />
               <span class="flex flex-col">
-                Add a title
-                <span class="text-caption font-normal text-mute">Shown above the text, here and on other servers</span>
+                {{ t('webui.groups.group_post_edit_modal.add_title') }}
+                <span class="text-caption font-normal text-mute">
+                  {{ t('webui.groups.group_post_edit_modal.add_title_hint') }}
+                </span>
               </span>
             </button>
           </div>
@@ -282,9 +298,14 @@ async function showIssue(start: number, end: number) {
             <button type="button" class="flex min-h-14 w-full items-center gap-3 text-left font-semibold" @click="pick">
               <AppIcon name="image-outline" :size="22" />
               <span class="flex flex-col">
-                Add photos
+                {{ t('webui.groups.group_post_edit_modal.add_photos') }}
                 <span class="text-caption font-normal text-mute">
-                  Up to {{ GROUP_MAX_MEDIA }}, {{ GROUP_PHOTO_TYPES_TEXT }}
+                  {{
+                    t('webui.groups.group_post_edit_modal.add_photos_hint', {
+                      count: GROUP_MAX_MEDIA,
+                      types: groupPhotoTypesText(),
+                    })
+                  }}
                 </span>
               </span>
             </button>
@@ -313,7 +334,7 @@ async function showIssue(start: number, end: number) {
           {{ failure || hint }}
         </span>
         <button type="button" :class="secondaryButton" :disabled="update.isPending.value" @click="requestClose">
-          Cancel
+          {{ t('webui.common.cancel') }}
         </button>
         <button
           type="button"
@@ -323,10 +344,10 @@ async function showIssue(start: number, end: number) {
           @click="previewing = true"
         >
           <AppIcon name="eye-outline" :size="17" />
-          Preview
+          {{ t('webui.common.preview') }}
         </button>
         <button type="submit" :class="primaryButton" :disabled="!canSave">
-          {{ update.isPending.value ? 'Saving' : 'Save' }}
+          {{ update.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
         </button>
       </footer>
     </form>
@@ -339,8 +360,8 @@ async function showIssue(start: number, end: number) {
     :title="previewTitle"
     :photos="previewPhotos"
     :poll-options="post.poll?.options.map((option) => option.title) ?? []"
-    submit-label="Save"
-    busy-label="Saving"
+    :submit-label="t('webui.common.save')"
+    :busy-label="t('webui.common.saving')"
     :can-submit="canSave"
     :busy="update.isPending.value"
     :failure="update.isError.value ? failure : ''"
@@ -351,9 +372,9 @@ async function showIssue(start: number, end: number) {
 
   <ConfirmModal
     v-if="confirmDiscard"
-    title="Discard changes?"
-    body="Your edits to this post won't be saved."
-    confirm-label="Discard"
+    :title="t('webui.groups.group_post_edit_modal.discard_title')"
+    :body="t('webui.groups.group_post_edit_modal.discard_body')"
+    :confirm-label="t('webui.common.discard')"
     tone="danger"
     @confirm="emit('close')"
     @close="confirmDiscard = false"

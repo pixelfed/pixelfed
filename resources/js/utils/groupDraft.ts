@@ -1,3 +1,5 @@
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import type { GroupDraftFix, GroupDraftIssue } from '@/types/groups'
 
 export type GroupDraftKind = 'post' | 'comment'
@@ -31,49 +33,51 @@ export function issueLabel(issue: GroupDraftIssue): string {
   return issue.text.length > 32 ? `${issue.text.slice(0, 32)}…` : issue.text
 }
 
-function markerName(marker: string | null): string {
-  return marker === '`' ? 'backtick' : (marker ?? '')
+function markerName(marker: string | null, t: Translate): string {
+  return marker === '`' ? t('webui.groups.group_draft.marker_backtick') : (marker ?? '')
 }
 
-export function issueMessage(issue: GroupDraftIssue, kind: GroupDraftKind = 'post'): string {
+export function issueMessage(
+  issue: GroupDraftIssue,
+  kind: GroupDraftKind = 'post',
+  t: Translate = i18n.global.t,
+): string {
   switch (issue.kind) {
     case 'unpaired':
-      return `has no closing ${markerName(issue.marker)}, so it shows as typed.`
+      return t('webui.groups.group_draft.unpaired', { marker: markerName(issue.marker, t) })
     case 'fence':
-      return 'starts a code block that is never closed, so everything after it shows as code.'
+      return t('webui.groups.group_draft.fence')
     case 'link':
-      return 'is missing its closing ), so it won’t become a link.'
+      return t('webui.groups.group_draft.link')
     case 'link_space':
-      return 'has a space between ] and (, so it won’t become a link.'
+      return t('webui.groups.group_draft.link_space')
     case 'list':
-      return `needs a space after ${issue.marker ?? '-'} to be a list item.`
+      return t('webui.groups.group_draft.list', { marker: issue.marker ?? '-' })
     case 'heading':
-      return `needs a space after ${issue.marker ?? '#'} to be a heading.`
+      return t('webui.groups.group_draft.heading', { marker: issue.marker ?? '#' })
     case 'image':
-      return kind === 'comment'
-        ? 'won’t show. Images in text are left out, so add a photo instead.'
-        : 'won’t show. Images in text are left out, so add photos instead.'
+      return kind === 'comment' ? t('webui.groups.group_draft.image_comment') : t('webui.groups.group_draft.image_post')
     case 'mention':
-      return 'wasn’t found. It won’t link or notify anyone.'
+      return t('webui.groups.group_draft.mention')
     case 'remote_mention':
-      return 'isn’t known on this server yet, so it won’t link.'
+      return t('webui.groups.group_draft.remote_mention')
     case 'group':
-      return 'isn’t a group here, so it won’t link.'
+      return t('webui.groups.group_draft.group')
     case 'remote_group':
-      return 'will be looked up after you post.'
+      return t('webui.groups.group_draft.remote_group')
   }
 }
 
-export function fixLabel(issue: GroupDraftIssue): string {
+export function fixLabel(issue: GroupDraftIssue, t: Translate = i18n.global.t): string {
   switch (issue.kind) {
     case 'link':
-      return 'Add )'
+      return t('webui.groups.group_draft.fix_link')
     case 'link_space':
-      return 'Remove space'
+      return t('webui.groups.group_draft.fix_link_space')
     case 'fence':
-      return 'Close it'
+      return t('webui.groups.group_draft.fix_fence')
     default:
-      return 'Add space'
+      return t('webui.groups.group_draft.fix_space')
   }
 }
 

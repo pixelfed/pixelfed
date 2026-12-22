@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import type { FeedType } from '@/api/timelines'
 import AnnouncementBanner from '@/components/AnnouncementBanner.vue'
@@ -52,6 +53,7 @@ const FEED_QUERY: Record<string, FeedType> = {
   circles: 'circles',
 }
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { active, postStyle, isCompact } = useLayout()
@@ -151,14 +153,12 @@ const loading = computed(
 )
 const emptyLabel = computed(() => {
   if (activeTag.value) {
-    return `No posts with #${activeTag.value} yet.`
+    return t('webui.home.empty_tag', { tag: activeTag.value })
   }
   if (activeCircle.value) {
-    return activeCircle.value.is_owner
-      ? 'Nothing shared with this circle yet. Pick it under Audience when you post.'
-      : 'Nothing shared with this circle yet.'
+    return activeCircle.value.is_owner ? t('webui.home.circle_empty_owner') : t('webui.home.circle_empty')
   }
-  return 'No posts yet.'
+  return t('webui.common.no_posts_yet')
 })
 
 function pickTag(name: string) {
@@ -270,8 +270,8 @@ watch(lastPosted, (posted) => {
       <RouterLink
         v-if="onCircles"
         :to="{ name: 'circles' }"
-        aria-label="Manage circles"
-        title="Manage circles"
+        :aria-label="t('webui.home.manage_circles')"
+        :title="t('webui.home.manage_circles')"
         class="-mr-2.5 flex size-touch items-center justify-center rounded-full hover:bg-tile"
       >
         <AppIcon name="settings-outline" :size="22" />
@@ -337,61 +337,58 @@ watch(lastPosted, (posted) => {
   </div>
 
   <div v-if="noTags" class="flex flex-col items-start gap-3 py-10">
-    <p class="font-semibold">Follow a hashtag to see it here</p>
-    <p class="text-pretty text-mute">The newest posts from hashtags you follow show up in this feed.</p>
+    <p class="font-semibold">{{ t('webui.home.no_tags_title') }}</p>
+    <p class="text-pretty text-mute">{{ t('webui.home.no_tags_text') }}</p>
     <RouterLink
       :to="{ name: 'search' }"
       class="inline-flex h-touch items-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
     >
-      Find hashtags
+      {{ t('webui.home.find_hashtags') }}
     </RouterLink>
   </div>
 
   <div v-else-if="noCircles" class="flex flex-col items-start gap-3 py-10" data-circles-empty>
-    <p class="font-semibold">Share with just a few people</p>
-    <p class="text-pretty text-mute">
-      Make a circle of up to 25 people. What you share with it shows up here for them, and circles you're added to show
-      up here for you.
-    </p>
+    <p class="font-semibold">{{ t('webui.home.circles_title') }}</p>
+    <p class="text-pretty text-mute">{{ t('webui.home.circles_text') }}</p>
     <button
       type="button"
       class="inline-flex h-touch items-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
       @click="openEditor()"
     >
-      New circle
+      {{ t('webui.home.new_circle') }}
     </button>
   </div>
 
   <div v-else-if="circlesFailed" class="flex flex-col items-start gap-3 py-10">
-    <p class="text-mute">Your circles did not load.</p>
+    <p class="text-mute">{{ t('webui.home.circles_failed') }}</p>
     <button
       type="button"
       class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
       @click="circleQuery.refetch()"
     >
-      Try again
+      {{ t('webui.common.try_again') }}
     </button>
   </div>
 
   <div v-else-if="tagsFailed" class="flex flex-col items-start gap-3 py-10">
-    <p class="text-mute">Your hashtags did not load.</p>
+    <p class="text-mute">{{ t('webui.home.tags_failed') }}</p>
     <button
       type="button"
       class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
       @click="tagQuery.refetch()"
     >
-      Try again
+      {{ t('webui.common.try_again') }}
     </button>
   </div>
 
   <div v-else-if="timeline.isError.value" class="flex flex-col items-start gap-3 py-10">
-    <p class="text-mute">The feed did not load.</p>
+    <p class="text-mute">{{ t('webui.home.feed_failed') }}</p>
     <button
       type="button"
       class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
       @click="timeline.refetch()"
     >
-      Try again
+      {{ t('webui.common.try_again') }}
     </button>
   </div>
 

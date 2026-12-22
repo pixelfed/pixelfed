@@ -1,6 +1,7 @@
 import { BlobReader, BlobWriter, TextWriter, ZipReader, type Entry, type FileEntry } from '@zip.js/zip.js'
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { submitImportPosts, uploadImportMedia, type ImportConfig, type InstagramPost } from '@/api/import'
+import { i18n } from '@/i18n'
 
 const POST_INDEXES = [
   'content/posts_1.json',
@@ -102,9 +103,7 @@ export function useInstagramImport() {
 
       const index = POST_INDEXES.map((path) => files.get(path)).find(Boolean)
       if (!index) {
-        throw new Error(
-          "This file doesn't look like an Instagram export. Download your data from Instagram in JSON format and try again.",
-        )
+        throw new Error(i18n.global.t('webui.settings.import.not_instagram_export'))
       }
 
       const raw = await index.getData(new TextWriter())
@@ -149,7 +148,8 @@ export function useInstagramImport() {
       loadPreviews()
     } catch (cause) {
       await closeReader()
-      error.value = cause instanceof Error && cause.message ? cause.message : 'We could not read that file.'
+      error.value =
+        cause instanceof Error && cause.message ? cause.message : i18n.global.t('webui.settings.import.read_failed')
       phase.value = 'idle'
     }
   }
@@ -245,7 +245,7 @@ export function useInstagramImport() {
       await closeReader()
       phase.value = 'done'
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : 'The import did not finish.'
+      error.value = cause instanceof Error ? cause.message : i18n.global.t('webui.settings.import.did_not_finish_short')
       phase.value = 'selecting'
       throw cause
     }

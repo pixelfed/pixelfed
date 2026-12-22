@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -13,21 +14,22 @@ import { getErrorMessage } from '@/lib/http'
 import type { AdminHashtag, HashtagFilter, HashtagFlags, HashtagSort } from '@/types/admin'
 import { compactNumber } from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
+const { t } = useI18n()
 
-const FILTERS: { key: HashtagFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'trending', label: 'Can trend' },
-  { key: 'kept', label: 'Kept out of trending' },
-  { key: 'sensitive', label: 'Sensitive' },
-  { key: 'hidden', label: 'Hidden' },
-]
+const FILTERS = computed<{ key: HashtagFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'trending', label: t('webui.admin.hashtags.can_trend') },
+  { key: 'kept', label: t('webui.admin.hashtags.kept_out') },
+  { key: 'sensitive', label: t('webui.common.sensitive') },
+  { key: 'hidden', label: t('webui.admin.hashtags.filter_hidden') },
+])
 
-const SORTS: { key: HashtagSort; label: string }[] = [
-  { key: 'posts', label: 'Most posts' },
-  { key: 'newest', label: 'Newest' },
-  { key: 'name', label: 'A to Z' },
-]
+const SORTS = computed<{ key: HashtagSort; label: string }[]>(() => [
+  { key: 'posts', label: t('webui.admin.hashtags.sort_posts') },
+  { key: 'newest', label: t('webui.common.newest') },
+  { key: 'name', label: t('webui.admin.hashtags.sort_name') },
+])
 
 const TREND_SIZES = [40, 34, 30, 26, 24]
 
@@ -37,11 +39,11 @@ const { can } = useAdminSession()
 
 const filter = computed<HashtagFilter>(() => {
   const value = route.query.filter
-  return typeof value === 'string' && FILTERS.some((f) => f.key === value) ? (value as HashtagFilter) : 'all'
+  return typeof value === 'string' && FILTERS.value.some((f) => f.key === value) ? (value as HashtagFilter) : 'all'
 })
 const sort = computed<HashtagSort>(() => {
   const value = route.query.sort
-  return typeof value === 'string' && SORTS.some((s) => s.key === value) ? (value as HashtagSort) : 'posts'
+  return typeof value === 'string' && SORTS.value.some((s) => s.key === value) ? (value as HashtagSort) : 'posts'
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
@@ -69,13 +71,28 @@ const tiles = computed(() => {
     return []
   }
   return [
-    { label: 'Tags', value: compactNumber(s.total), hint: `+${compactNumber(s.week)} this week`, filter: null },
-    { label: 'Kept out of trending', value: compactNumber(s.kept), hint: 'Still searchable', filter: 'kept' as const },
-    { label: 'Marked sensitive', value: compactNumber(s.sensitive), hint: 'Never trend', filter: 'sensitive' as const },
     {
-      label: 'Hidden everywhere',
+      label: t('webui.admin.hashtags.tile_tags'),
+      value: compactNumber(s.total),
+      hint: t('webui.admin.hashtags.tile_week', { count: compactNumber(s.week) }),
+      filter: null,
+    },
+    {
+      label: t('webui.admin.hashtags.kept_out'),
+      value: compactNumber(s.kept),
+      hint: t('webui.admin.hashtags.tile_kept_hint'),
+      filter: 'kept' as const,
+    },
+    {
+      label: t('webui.admin.hashtags.tile_sensitive'),
+      value: compactNumber(s.sensitive),
+      hint: t('webui.admin.hashtags.tile_sensitive_hint'),
+      filter: 'sensitive' as const,
+    },
+    {
+      label: t('webui.admin.hashtags.hidden_everywhere'),
       value: compactNumber(s.hidden),
-      hint: 'No trending, no search',
+      hint: t('webui.admin.hashtags.tile_hidden_hint'),
       filter: 'hidden' as const,
     },
   ]
@@ -126,7 +143,7 @@ function save(tag: AdminHashtag, flags: HashtagFlags, done: string) {
         showNotice(done)
       },
       onError: (error) => {
-        const message = getErrorMessage(error, 'That change could not be saved.')
+        const message = getErrorMessage(error, t('webui.admin.hashtags.save_failed'))
         if (hiding.value) {
           hideError.value = message
         } else {
@@ -144,9 +161,15 @@ function toggle(tag: AdminHashtag, key: 'can_trend' | 'can_search' | 'is_nsfw') 
   const next = !tag[key]
   const name = `#${tag.name}`
   const copy = {
-    can_trend: next ? `${name} can trend again.` : `${name} is kept out of trending.`,
-    can_search: next ? `${name} shows in search again.` : `${name} is hidden from search.`,
-    is_nsfw: next ? `${name} is marked sensitive.` : `${name} is no longer marked sensitive.`,
+    can_trend: next
+      ? t('webui.admin.hashtags.notice_trend_on', { tag: name })
+      : t('webui.admin.hashtags.notice_trend_off', { tag: name }),
+    can_search: next
+      ? t('webui.admin.hashtags.notice_search_on', { tag: name })
+      : t('webui.admin.hashtags.notice_search_off', { tag: name }),
+    is_nsfw: next
+      ? t('webui.admin.hashtags.notice_sensitive_on', { tag: name })
+      : t('webui.admin.hashtags.notice_sensitive_off', { tag: name }),
   }[key]
   save(tag, { [key]: next }, copy)
 }
@@ -172,11 +195,13 @@ onBeforeUnmount(() => {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-4">
       <div class="flex min-w-0 flex-1 flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Hashtags</h1>
-        <p class="text-body-lg text-ink-soft">Choose what can trend, what shows up in search and what is sensitive</p>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.common.hashtags') }}
+        </h1>
+        <p class="text-body-lg text-ink-soft">{{ t('webui.admin.hashtags.subtitle') }}</p>
       </div>
       <RouterLink v-if="can('discover')" :to="{ name: 'adminDiscover', hash: '#categories' }" :class="secondaryButton">
-        Discover categories
+        {{ t('webui.admin.hashtags.discover_categories') }}
       </RouterLink>
     </div>
 
@@ -186,7 +211,9 @@ onBeforeUnmount(() => {
           aria-labelledby="hashtags-trending"
           class="col-span-2 flex flex-col gap-1.5 rounded-[32px] bg-ink p-7 text-bg lg:row-span-2"
         >
-          <h2 id="hashtags-trending" class="mb-2.5 text-small font-semibold opacity-75">Trending now</h2>
+          <h2 id="hashtags-trending" class="mb-2.5 text-small font-semibold opacity-75">
+            {{ t('webui.admin.hashtags.trending_title') }}
+          </h2>
           <a
             v-for="(tag, index) in trending"
             :key="tag.id"
@@ -202,10 +229,12 @@ onBeforeUnmount(() => {
             >
               #{{ tag.name }}
             </span>
-            <span class="text-small whitespace-nowrap opacity-75">{{ pluralize(tag.posts, 'post', 'posts') }}</span>
+            <span class="text-small whitespace-nowrap opacity-75">
+              {{ t('webui.admin.hashtags.post_count', { count: formatCount(tag.posts) }, tag.posts) }}
+            </span>
           </a>
           <p v-if="!trending.length" class="border-t border-bg/15 pt-3 text-body opacity-75">
-            Nothing is trending right now.
+            {{ t('webui.admin.hashtags.trending_empty') }}
           </p>
         </section>
         <component
@@ -239,17 +268,17 @@ onBeforeUnmount(() => {
         class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[300px]"
       >
         <AppIcon name="search-outline" :size="18" />
-        <span class="sr-only">Search hashtags</span>
+        <span class="sr-only">{{ t('webui.admin.hashtags.search_label') }}</span>
         <input
           v-model="search"
           type="text"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Find a hashtag"
+          :placeholder="t('webui.admin.hashtags.search_placeholder')"
           class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
         />
       </label>
-      <div role="group" aria-label="Filter hashtags" class="flex flex-1 flex-wrap gap-1.5">
+      <div role="group" :aria-label="t('webui.admin.hashtags.filter_label')" class="flex flex-1 flex-wrap gap-1.5">
         <button
           v-for="f in FILTERS"
           :key="f.key"
@@ -262,7 +291,7 @@ onBeforeUnmount(() => {
           {{ f.label }}
         </button>
       </div>
-      <label class="sr-only" for="hashtags-sort">Sort hashtags</label>
+      <label class="sr-only" for="hashtags-sort">{{ t('webui.admin.hashtags.sort_label') }}</label>
       <select
         id="hashtags-sort"
         :value="sort"
@@ -290,22 +319,24 @@ onBeforeUnmount(() => {
     </p>
 
     <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Hashtags could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.hashtags.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
       <table class="w-full min-w-[860px] border-collapse text-[14px]">
         <thead>
           <tr class="text-left text-caption font-semibold text-mute">
-            <th class="border-b border-line px-2 py-3">Hashtag</th>
-            <th class="border-b border-line px-2 py-3 text-right">Posts</th>
-            <th class="border-b border-line px-2 py-3">Last 7 days</th>
-            <th class="border-b border-line px-2 py-3 text-center">Can trend</th>
-            <th class="border-b border-line px-2 py-3 text-center">In search</th>
-            <th class="border-b border-line px-2 py-3 text-center">Sensitive</th>
-            <th class="w-10 border-b border-line px-1 py-3"><span class="sr-only">Actions</span></th>
+            <th class="border-b border-line px-2 py-3">{{ t('webui.admin.hashtags.column_hashtag') }}</th>
+            <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.common.posts') }}</th>
+            <th class="border-b border-line px-2 py-3">{{ t('webui.admin.hashtags.column_week') }}</th>
+            <th class="border-b border-line px-2 py-3 text-center">{{ t('webui.admin.hashtags.can_trend') }}</th>
+            <th class="border-b border-line px-2 py-3 text-center">{{ t('webui.admin.hashtags.in_search') }}</th>
+            <th class="border-b border-line px-2 py-3 text-center">{{ t('webui.common.sensitive') }}</th>
+            <th class="w-10 border-b border-line px-1 py-3">
+              <span class="sr-only">{{ t('webui.admin.hashtags.column_actions') }}</span>
+            </th>
           </tr>
         </thead>
         <tbody v-if="!list.isPending.value">
@@ -313,7 +344,9 @@ onBeforeUnmount(() => {
             <td class="border-b border-line px-2 py-2.5">
               <span class="flex flex-col leading-tight">
                 <a :href="tag.url" target="_blank" rel="noopener" class="font-semibold">#{{ tag.name }}</a>
-                <span v-if="tag.is_banned" class="text-caption text-mute">Hidden everywhere</span>
+                <span v-if="tag.is_banned" class="text-caption text-mute">
+                  {{ t('webui.admin.hashtags.hidden_everywhere') }}
+                </span>
               </span>
             </td>
             <td class="border-b border-line px-2 py-2.5 text-right tabular-nums">{{ compactNumber(tag.posts) }}</td>
@@ -329,13 +362,15 @@ onBeforeUnmount(() => {
                     stroke-linecap="round"
                   />
                 </svg>
-                <span class="whitespace-nowrap text-mute">{{ pluralize(weekTotal(tag), 'post', 'posts') }}</span>
+                <span class="whitespace-nowrap text-mute">
+                  {{ t('webui.admin.hashtags.post_count', { count: formatCount(weekTotal(tag)) }, weekTotal(tag)) }}
+                </span>
               </span>
             </td>
             <td class="border-b border-line px-2 py-2.5 text-center">
               <AdminSwitch
                 :checked="tag.can_trend && !tag.is_nsfw && !tag.is_banned"
-                :label="`Can trend for #${tag.name}`"
+                :label="t('webui.admin.hashtags.switch_trend', { tag: `#${tag.name}` })"
                 :disabled="!canAct || tag.is_banned || tag.is_nsfw || busy.includes(tag.id)"
                 @toggle="toggle(tag, 'can_trend')"
               />
@@ -343,7 +378,7 @@ onBeforeUnmount(() => {
             <td class="border-b border-line px-2 py-2.5 text-center">
               <AdminSwitch
                 :checked="tag.can_search && !tag.is_banned"
-                :label="`In search for #${tag.name}`"
+                :label="t('webui.admin.hashtags.switch_search', { tag: `#${tag.name}` })"
                 :disabled="!canAct || tag.is_banned || busy.includes(tag.id)"
                 @toggle="toggle(tag, 'can_search')"
               />
@@ -351,17 +386,17 @@ onBeforeUnmount(() => {
             <td class="border-b border-line px-2 py-2.5 text-center">
               <AdminSwitch
                 :checked="tag.is_nsfw"
-                :label="`Sensitive for #${tag.name}`"
+                :label="t('webui.admin.hashtags.switch_sensitive', { tag: `#${tag.name}` })"
                 :disabled="!canAct || busy.includes(tag.id)"
                 @toggle="toggle(tag, 'is_nsfw')"
               />
             </td>
             <td class="border-b border-line px-1 py-1 text-right">
-              <DropdownMenu label="Hashtag actions" :width="240" :title="`#${tag.name}`">
+              <DropdownMenu :label="t('webui.admin.hashtags.hashtag_actions')" :width="240" :title="`#${tag.name}`">
                 <template #trigger="{ toggle: open, expanded }">
                   <IconButton
                     icon="ellipsis-horizontal"
-                    :label="`More actions for #${tag.name}`"
+                    :label="t('webui.admin.hashtags.more_actions', { tag: `#${tag.name}` })"
                     :size="20"
                     aria-haspopup="menu"
                     :aria-expanded="expanded"
@@ -369,19 +404,21 @@ onBeforeUnmount(() => {
                   />
                 </template>
                 <DropdownItem v-if="can('posts')" :to="{ name: 'adminPosts', query: { q: `#${tag.name}` } }">
-                  See posts
+                  {{ t('webui.admin.hashtags.see_posts') }}
                 </DropdownItem>
-                <DropdownItem :href="tag.url">Open hashtag page</DropdownItem>
+                <DropdownItem :href="tag.url">{{ t('webui.admin.hashtags.open_page') }}</DropdownItem>
                 <template v-if="canAct">
                   <DropdownItem
                     v-if="tag.is_banned"
                     divided
-                    @select="save(tag, { is_banned: false }, `#${tag.name} is visible again.`)"
+                    @select="
+                      save(tag, { is_banned: false }, t('webui.admin.hashtags.notice_visible', { tag: `#${tag.name}` }))
+                    "
                   >
-                    Show everywhere again
+                    {{ t('webui.admin.hashtags.show_again') }}
                   </DropdownItem>
                   <DropdownItem v-else tone="danger" divided @select="((hideError = ''), (hiding = tag))">
-                    Hide everywhere
+                    {{ t('webui.admin.hashtags.hide_everywhere') }}
                   </DropdownItem>
                 </template>
               </DropdownMenu>
@@ -393,20 +430,20 @@ onBeforeUnmount(() => {
         <div v-for="n in 8" :key="n" class="h-[52px] rounded-[16px] bg-tile" />
       </div>
       <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-        <span class="font-display text-title">No hashtags</span>
-        <span class="text-body text-mute">Nothing matches this search or filter.</span>
+        <span class="font-display text-title">{{ t('webui.admin.hashtags.empty_title') }}</span>
+        <span class="text-body text-mute">{{ t('webui.admin.hashtags.empty_body') }}</span>
       </div>
     </div>
 
     <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-      <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+      <span class="flex-1 text-small text-mute">{{ t('webui.admin.hashtags.page', { page: formatCount(page) }) }}</span>
       <button
         type="button"
         :class="secondaryButton"
         :disabled="page <= 1"
         @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
       >
-        Previous
+        {{ t('webui.common.previous') }}
       </button>
       <button
         type="button"
@@ -414,20 +451,20 @@ onBeforeUnmount(() => {
         :disabled="!meta?.has_more"
         @click="setQuery({ page: String(page + 1) })"
       >
-        Next
+        {{ t('webui.common.next') }}
       </button>
     </div>
 
     <ConfirmModal
       v-if="hiding"
-      :title="`Hide #${hiding.name} everywhere`"
-      body="It stops trending and showing in search, and its hashtag page shows nothing. Posts that use it are not changed."
-      confirm-label="Hide"
-      pending-label="Hiding"
+      :title="t('webui.admin.hashtags.hide_title', { tag: `#${hiding.name}` })"
+      :body="t('webui.admin.hashtags.hide_body')"
+      :confirm-label="t('webui.common.hide')"
+      :pending-label="t('webui.admin.hashtags.hiding')"
       tone="danger"
       :pending="update.isPending.value"
       :error="hideError"
-      @confirm="save(hiding, { is_banned: true }, `#${hiding.name} is hidden everywhere.`)"
+      @confirm="save(hiding, { is_banned: true }, t('webui.admin.hashtags.notice_hidden', { tag: `#${hiding.name}` }))"
       @close="hiding = null"
     />
   </div>

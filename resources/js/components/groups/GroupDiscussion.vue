@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAside from '@/components/groups/GroupAside.vue'
 import GroupComposer from '@/components/groups/GroupComposer.vue'
@@ -14,6 +15,7 @@ const props = defineProps<{
   group: Group
 }>()
 
+const { t } = useI18n()
 const posts = useGroupPosts(() => props.group.id)
 const pinned = useGroupPinned(() => props.group.id)
 const topics = useGroupTopics(() => props.group.id)
@@ -33,7 +35,7 @@ const onlyPinned = computed(
 <template>
   <div class="@container">
     <div class="flex items-start gap-10">
-      <section class="flex min-w-0 flex-1 flex-col gap-6" aria-label="Discussion">
+      <section class="flex min-w-0 flex-1 flex-col gap-6" :aria-label="t('webui.groups.group_discussion.discussion')">
         <p
           v-if="group.remote"
           class="flex items-start gap-2.5 rounded-2xl bg-tile px-4 py-3.5 text-[14px] leading-[1.45] text-ink-soft"
@@ -41,8 +43,8 @@ const onlyPinned = computed(
         >
           <AppIcon name="information-circle-outline" :size="18" class="mt-px shrink-0" />
           <span>
-            This group lives on {{ group.remote.host }}. Its admins and rules are there.
-            <template v-if="!self?.is_member">Showing recent posts; join to see new ones as they arrive.</template>
+            {{ t('webui.groups.group_discussion.remote_notice', { host: group.remote.host }) }}
+            <template v-if="!self?.is_member">{{ t('webui.groups.group_discussion.remote_preview') }}</template>
           </span>
         </p>
 
@@ -50,14 +52,16 @@ const onlyPinned = computed(
           <GroupComposer :group="group" />
           <p class="px-4 text-caption text-pretty text-mute" data-group-remote-hint>
             <template v-if="group.remote.style === 'wall'">
-              Posts go on the group's wall on {{ group.remote.host }}. Comments load when you open a post.
+              {{ t('webui.groups.group_discussion.hint_wall', { host: group.remote.host }) }}
             </template>
             <template v-else-if="group.remote.style === 'boost'">
-              Posts mention
-              <strong class="font-semibold text-ink">@{{ group.acct }}</strong>
-              so the group shares them with its members.
+              <I18nT keypath="webui.groups.group_discussion.hint_boost" tag="span" scope="global">
+                <template #handle>
+                  <strong class="font-semibold text-ink">@{{ group.acct }}</strong>
+                </template>
+              </I18nT>
             </template>
-            <template v-else>Posts go to {{ group.remote.host }} and follow its rules.</template>
+            <template v-else>{{ t('webui.groups.group_discussion.hint_host', { host: group.remote.host }) }}</template>
           </p>
         </div>
         <GroupComposer v-else-if="canPost" :group="group" />
@@ -70,11 +74,11 @@ const onlyPinned = computed(
             {{
               self?.requested
                 ? group.remote
-                  ? `Waiting for ${group.remote.host} to confirm.`
-                  : 'Waiting for an admin to approve your request.'
+                  ? t('webui.groups.group_discussion.waiting_host', { host: group.remote.host })
+                  : t('webui.groups.group_discussion.waiting_admin')
                 : group.open_interactions
-                  ? 'Join to post. Anyone signed in can comment and like.'
-                  : 'Join to post, comment and like.'
+                  ? t('webui.groups.group_discussion.join_open')
+                  : t('webui.groups.group_discussion.join_closed')
             }}
           </p>
           <GroupJoinButton :group="group" size="sm" />
@@ -83,8 +87,8 @@ const onlyPinned = computed(
         <p v-else class="rounded-tile bg-tile px-5 py-4 text-[15px] text-ink-soft">
           {{
             group.remote?.posting_restricted
-              ? 'Only moderators can post in this group.'
-              : 'Posting is paused for your account in this group.'
+              ? t('webui.groups.group_discussion.posting_restricted')
+              : t('webui.groups.group_discussion.posting_paused')
           }}
         </p>
 
@@ -110,8 +114,14 @@ const onlyPinned = computed(
         >
           <template #empty>
             <span class="flex flex-col items-center gap-1">
-              <strong class="font-semibold text-ink">No posts yet</strong>
-              <span>{{ canPost ? 'Start the conversation with the first post.' : 'Check back soon.' }}</span>
+              <strong class="font-semibold text-ink">{{ t('webui.groups.group_discussion.empty_title') }}</strong>
+              <span>
+                {{
+                  canPost
+                    ? t('webui.groups.group_discussion.empty_can_post')
+                    : t('webui.groups.group_discussion.empty_check_back')
+                }}
+              </span>
             </span>
           </template>
         </GroupPostList>

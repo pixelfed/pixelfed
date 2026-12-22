@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import { appConfig } from '@/lib/config'
 import type { IslandState } from '@/types/admin'
 import { primaryButton, secondaryButton } from '@/utils/form'
-import { formatCount, pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 
 const props = defineProps<{
   state: IslandState
@@ -18,6 +19,16 @@ const emit = defineEmits<{
   confirm: [seed: boolean]
 }>()
 
+const { t } = useI18n()
+
+function accountCount(count: number): string {
+  return t('webui.admin.island_modal.account_count', { count: formatCount(count) }, count)
+}
+
+function serverCount(count: number): string {
+  return t('webui.admin.island_modal.server_count', { count: formatCount(count) }, count)
+}
+
 const seed = ref(props.state.seed.servers > 0)
 
 const rest = computed(() => Math.max(0, props.state.seed.servers - props.state.seed.sample.length))
@@ -26,43 +37,56 @@ const cutOff = computed(() => !seed.value && (props.state.followers.accounts > 0
 </script>
 
 <template>
-  <ModalShell label="Turn on Island mode" panel="w-full max-w-[560px]" @close="emit('close')">
+  <ModalShell :label="t('webui.admin.island_modal.label')" panel="w-full max-w-[560px]" @close="emit('close')">
     <form
       class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface"
       data-island-modal
       @submit.prevent="emit('confirm', seed)"
     >
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Turn on Island mode?</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.admin.island_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
         <p class="text-body text-ink-soft">
-          Only allowed servers can follow people on {{ appConfig.domain }}, send posts here or read posts from here.
-          Posts and people from other servers are hidden, not deleted, and come back if you turn it off.
+          {{ t('webui.admin.island_modal.intro', { domain: appConfig.domain }) }}
         </p>
 
         <ul class="m-0 flex list-none flex-col gap-2 p-0" data-island-impact>
           <li class="flex items-start gap-3 rounded-[18px] bg-tile px-4 py-3" data-impact="followers">
             <span class="flex flex-col">
               <span class="font-semibold">
-                {{ pluralize(state.followers.accounts, 'account', 'accounts') }} on
-                {{ pluralize(state.followers.servers, 'server', 'servers') }} follow people here
+                {{
+                  t('webui.admin.island_modal.followers_title', {
+                    accounts: accountCount(state.followers.accounts),
+                    servers: serverCount(state.followers.servers),
+                  })
+                }}
               </span>
               <span class="text-small text-mute">
-                {{ seed && state.followers.accounts ? 'Their servers get allowed below.' : 'They stop getting posts.' }}
+                {{
+                  seed && state.followers.accounts
+                    ? t('webui.admin.island_modal.servers_allowed')
+                    : t('webui.admin.island_modal.followers_stop')
+                }}
               </span>
             </span>
           </li>
           <li class="flex items-start gap-3 rounded-[18px] bg-tile px-4 py-3" data-impact="following">
             <span class="flex flex-col">
               <span class="font-semibold">
-                People here follow {{ pluralize(state.following.accounts, 'account', 'accounts') }} on
-                {{ pluralize(state.following.servers, 'server', 'servers') }}
+                {{
+                  t('webui.admin.island_modal.following_title', {
+                    accounts: accountCount(state.following.accounts),
+                    servers: serverCount(state.following.servers),
+                  })
+                }}
               </span>
               <span class="text-small text-mute">
                 {{
-                  seed && state.following.accounts ? 'Their servers get allowed below.' : 'Their posts stop showing up.'
+                  seed && state.following.accounts
+                    ? t('webui.admin.island_modal.servers_allowed')
+                    : t('webui.admin.island_modal.following_stop')
                 }}
               </span>
             </span>
@@ -74,10 +98,9 @@ const cutOff = computed(() => !seed.value && (props.state.followers.accounts > 0
           <span class="flex min-w-0 flex-col gap-2">
             <span class="flex flex-col">
               <span class="font-semibold">
-                First allow the {{ pluralize(state.seed.servers, 'server', 'servers') }} with follows to or from people
-                here
+                {{ t('webui.admin.island_modal.seed_title', { servers: serverCount(state.seed.servers) }) }}
               </span>
-              <span class="text-small text-mute">Subdomains stay off. You can remove any of them later.</span>
+              <span class="text-small text-mute">{{ t('webui.admin.island_modal.seed_hint') }}</span>
             </span>
             <span class="flex flex-wrap gap-1.5">
               <span
@@ -89,7 +112,7 @@ const cutOff = computed(() => !seed.value && (props.state.followers.accounts > 0
                 <span class="font-normal text-mute tabular-nums">{{ formatCount(item.accounts) }}</span>
               </span>
               <span v-if="rest" class="rounded-full px-1 py-1 text-small text-mute">
-                and {{ formatCount(rest) }} more
+                {{ t('webui.admin.island_modal.and_more', { count: formatCount(rest) }) }}
               </span>
             </span>
           </span>
@@ -101,20 +124,20 @@ const cutOff = computed(() => !seed.value && (props.state.followers.accounts > 0
           role="note"
           data-island-empty
         >
-          No servers are allowed yet, so nothing federates until you allow some.
+          {{ t('webui.admin.island_modal.nobody_allowed') }}
         </p>
         <p v-else-if="cutOff" class="text-small text-mute" data-island-cutoff>
-          Follows between people here and servers that aren't allowed stay saved, but nothing moves between them.
+          {{ t('webui.admin.island_modal.cut_off') }}
         </p>
         <p v-else class="text-small text-mute" data-island-kept>
-          Everyone people here follow or are followed by stays reachable.
+          {{ t('webui.admin.island_modal.kept') }}
         </p>
       </div>
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
         <span v-if="error" class="mr-auto text-caption text-like" role="alert">{{ error }}</span>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
         <button type="submit" :class="primaryButton" :disabled="pending">
-          {{ pending ? 'Turning on' : 'Turn on' }}
+          {{ pending ? t('webui.admin.island_modal.turning_on') : t('webui.admin.island_modal.turn_on') }}
         </button>
       </footer>
     </form>

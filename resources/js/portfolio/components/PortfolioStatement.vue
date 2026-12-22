@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { PortfolioEmoji } from '../types'
 import PfLinkText from './PfLinkText.vue'
 
@@ -22,6 +23,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const body = ref<HTMLElement | null>(null)
 const open = ref(false)
 const overflows = ref(false)
@@ -81,7 +83,7 @@ onBeforeUnmount(() => observer?.disconnect())
       :aria-expanded="open"
       @click="open = !open"
     >
-      {{ open ? 'Less' : 'More' }}
+      {{ open ? t('webui.portfolio.portfolio_statement.less') : t('webui.common.more') }}
     </button>
   </div>
 </template>

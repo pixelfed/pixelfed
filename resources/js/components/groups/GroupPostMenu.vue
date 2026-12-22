@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
@@ -31,6 +32,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const { user } = useSession()
 const { config } = useSiteConfig()
 const storyComposer = useStoryComposerState()
@@ -82,8 +84,14 @@ function togglePin() {
   pin.mutate(
     { post: props.post, pinned },
     {
-      onSuccess: () => toast.show({ message: pinned ? 'Pinned to the top' : 'Unpinned', icon: 'pin-outline' }),
-      onError: (error) => toast.show({ message: getErrorMessage(error, 'That post could not be pinned.') }),
+      onSuccess: () =>
+        toast.show({
+          message: pinned
+            ? t('webui.groups.group_post_menu.pinned_toast')
+            : t('webui.groups.group_post_menu.unpinned_toast'),
+          icon: 'pin-outline',
+        }),
+      onError: (error) => toast.show({ message: getErrorMessage(error, t('webui.groups.group_post_menu.pin_failed')) }),
     },
   )
 }
@@ -94,8 +102,14 @@ function toggleLock() {
     { post: props.post, locked },
     {
       onSuccess: () =>
-        toast.show({ message: locked ? 'Comments turned off' : 'Comments turned on', icon: 'lock-closed-outline' }),
-      onError: (error) => toast.show({ message: getErrorMessage(error, 'That did not work. Try again.') }),
+        toast.show({
+          message: locked
+            ? t('webui.groups.group_post_menu.comments_off_toast')
+            : t('webui.groups.group_post_menu.comments_on_toast'),
+          icon: 'lock-closed-outline',
+        }),
+      onError: (error) =>
+        toast.show({ message: getErrorMessage(error, t('webui.groups.group_post_menu.action_failed')) }),
     },
   )
 }
@@ -112,7 +126,10 @@ function onBlock() {
     {
       onSuccess: () => {
         blocking.value = false
-        toast.show({ message: `${props.post.account.username} is blocked from this group`, icon: 'ban-outline' })
+        toast.show({
+          message: t('webui.groups.group_post_menu.blocked_toast', { name: props.post.account.username }),
+          icon: 'ban-outline',
+        })
         if (removeContent.value && props.detail) {
           router.replace(groupRoute(props.post.group_id))
         }
@@ -142,11 +159,15 @@ function onDelete() {
 </script>
 
 <template>
-  <DropdownMenu ref="dropdown" label="Post options" :title="`Post by ${post.account.acct}`">
+  <DropdownMenu
+    ref="dropdown"
+    :label="t('webui.groups.group_post_menu.options')"
+    :title="t('webui.groups.group_post_menu.menu_title', { name: post.account.acct })"
+  >
     <template #trigger="{ toggle, expanded }">
       <IconButton
         icon="ellipsis-horizontal"
-        label="Post options"
+        :label="t('webui.groups.group_post_menu.options')"
         :size="20"
         aria-haspopup="menu"
         :aria-expanded="expanded"
@@ -155,11 +176,11 @@ function onDelete() {
     </template>
 
     <DropdownItem v-if="!detail" icon="open-outline" :to="groupPostRoute(post.group_id, post.id)">
-      Go to post
+      {{ t('webui.groups.group_post_menu.go_to_post') }}
     </DropdownItem>
-    <DropdownItem icon="person-outline" :to="profileRoute">View profile</DropdownItem>
+    <DropdownItem icon="person-outline" :to="profileRoute">{{ t('webui.common.view_profile') }}</DropdownItem>
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
-      {{ copied ? 'Link copied' : 'Copy link' }}
+      {{ copied ? t('webui.common.link_copied') : t('webui.common.copy_link') }}
     </DropdownItem>
     <DropdownItem
       v-if="storyShareable"
@@ -167,26 +188,32 @@ function onDelete() {
       data-group-story-share
       @select="storyComposer.openWithGroupPost(post.id)"
     >
-      Add to your story
+      {{ t('webui.groups.group_post_menu.add_to_story') }}
     </DropdownItem>
-    <DropdownItem v-if="isAuthor" icon="create-outline" @select="editing = true">Edit</DropdownItem>
+    <DropdownItem v-if="isAuthor" icon="create-outline" @select="editing = true">
+      {{ t('webui.common.edit') }}
+    </DropdownItem>
     <DropdownItem v-if="canEndPoll" icon="hourglass-outline" data-group-end-poll @select="ending = true">
-      End poll
+      {{ t('webui.groups.group_post_menu.end_poll') }}
     </DropdownItem>
     <DropdownItem v-if="canModerate" icon="pin-outline" divided data-group-pin-toggle @select="togglePin">
-      {{ post.pinned ? 'Unpin' : 'Pin to top' }}
+      {{ post.pinned ? t('webui.groups.group_post_menu.unpin') : t('webui.groups.group_post_menu.pin_to_top') }}
     </DropdownItem>
     <DropdownItem v-if="canModerate" icon="lock-closed-outline" data-group-lock-toggle @select="toggleLock">
-      {{ post.comments_disabled ? 'Turn on comments' : 'Turn off comments' }}
+      {{
+        post.comments_disabled
+          ? t('webui.groups.group_post_menu.turn_on_comments')
+          : t('webui.groups.group_post_menu.turn_off_comments')
+      }}
     </DropdownItem>
     <DropdownItem v-if="canReport && !isAuthor" icon="flag-outline" divided @select="reporting = true">
-      Report post
+      {{ t('webui.groups.group_post_menu.report_post') }}
     </DropdownItem>
     <DropdownItem v-if="canModerate && !isAuthor" icon="ban-outline" tone="danger" divided @select="openBlock">
-      Block {{ post.account.username }} from group
+      {{ t('webui.groups.group_post_menu.block_from_group', { name: post.account.username }) }}
     </DropdownItem>
     <DropdownItem v-if="canDelete" icon="trash-outline" tone="danger" divided @select="confirming = true">
-      Delete
+      {{ t('webui.common.delete') }}
     </DropdownItem>
   </DropdownMenu>
 
@@ -202,10 +229,10 @@ function onDelete() {
 
   <ConfirmModal
     v-if="blocking"
-    title="Block from group"
-    :body="`${post.account.acct} will be removed and will not be able to see, join or post in this group.`"
-    confirm-label="Block"
-    pending-label="Blocking"
+    :title="t('webui.groups.group_post_menu.block_title')"
+    :body="t('webui.groups.group_post_menu.block_body', { name: post.account.acct })"
+    :confirm-label="t('webui.common.block')"
+    :pending-label="t('webui.common.blocking')"
     tone="danger"
     :pending="block.isPending.value"
     :error="block.isError.value ? getErrorMessage(block.error.value) : ''"
@@ -215,18 +242,18 @@ function onDelete() {
     <label class="flex cursor-pointer items-start gap-3 rounded-2xl bg-tile px-4 py-3" data-group-block-remove>
       <input v-model="removeContent" type="checkbox" class="mt-0.5 size-5 shrink-0 accent-[var(--color-ink)]" />
       <span class="flex flex-col gap-0.5">
-        <span class="text-[15px] font-semibold">Also remove their posts and comments</span>
-        <span class="text-small text-mute">Everything they shared in this group</span>
+        <span class="text-[15px] font-semibold">{{ t('webui.groups.group_post_menu.remove_content') }}</span>
+        <span class="text-small text-mute">{{ t('webui.groups.group_post_menu.remove_content_hint') }}</span>
       </span>
     </label>
   </ConfirmModal>
 
   <ConfirmModal
     v-if="ending"
-    title="End poll"
-    body="Voting stops now and everyone sees the final results."
-    confirm-label="End poll"
-    pending-label="Ending"
+    :title="t('webui.groups.group_post_menu.end_poll')"
+    :body="t('webui.groups.group_post_menu.end_poll_body')"
+    :confirm-label="t('webui.groups.group_post_menu.end_poll')"
+    :pending-label="t('webui.groups.group_post_menu.ending')"
     :pending="endPoll.isPending.value"
     :error="endPoll.isError.value ? getErrorMessage(endPoll.error.value) : ''"
     @confirm="onEndPoll"
@@ -235,10 +262,10 @@ function onDelete() {
 
   <ConfirmModal
     v-if="confirming"
-    title="Delete post"
-    body="This post and its comments will be removed from the group."
-    confirm-label="Delete"
-    pending-label="Deleting"
+    :title="t('webui.groups.group_post_menu.delete_title')"
+    :body="t('webui.groups.group_post_menu.delete_body')"
+    :confirm-label="t('webui.common.delete')"
+    :pending-label="t('webui.common.deleting')"
     tone="danger"
     :pending="remove.isPending.value"
     :error="remove.isError.value ? getErrorMessage(remove.error.value) : ''"

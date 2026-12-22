@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
 import { watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { fetchWelcomeKits, markWelcomeSeen } from '@/api/starterKits'
 import WelcomeKitCard from '@/components/WelcomeKitCard.vue'
 import { useSession } from '@/composables/useSession'
 import { appConfig } from '@/lib/config'
 
+const { t } = useI18n()
 const router = useRouter()
 const { user } = useSession()
 
@@ -45,16 +47,24 @@ watch(
     <div class="flex w-full max-w-[560px] flex-col gap-6">
       <header class="flex flex-col gap-2 sm:items-center sm:text-center">
         <span class="text-small font-semibold text-mute">
-          Welcome to {{ appConfig.domain }}
-          <template v-if="user">, {{ user.username }}</template>
+          {{
+            user
+              ? t('webui.welcome.title_user', { domain: appConfig.domain, username: user.username })
+              : t('webui.welcome.title', { domain: appConfig.domain })
+          }}
         </span>
         <h1 class="font-display text-[30px] leading-[1.06] font-bold tracking-[-0.035em] sm:text-[38px]">
-          Find people to follow
+          {{ t('webui.welcome.heading') }}
         </h1>
-        <p class="text-[15px] text-ink-soft">Starter kits picked by the {{ appConfig.domain }} team</p>
+        <p class="text-[15px] text-ink-soft">{{ t('webui.welcome.subheading', { domain: appConfig.domain }) }}</p>
       </header>
 
-      <div v-if="query.isPending.value" class="flex flex-col gap-3" aria-busy="true" aria-label="Loading starter kits">
+      <div
+        v-if="query.isPending.value"
+        class="flex flex-col gap-3"
+        aria-busy="true"
+        :aria-label="t('webui.welcome.loading_kits')"
+      >
         <div v-for="index in 2" :key="index" class="flex flex-col gap-3 rounded-[22px] bg-tile p-3.5">
           <span class="aspect-[3.2/1] rounded-[14px] bg-screen" />
           <span class="h-4 w-1/2 rounded-full bg-screen" />
@@ -76,10 +86,10 @@ watch(
           data-welcome-continue
           @click="finish"
         >
-          Continue to your feed
+          {{ t('webui.welcome.continue') }}
         </button>
         <button type="button" class="min-h-touch px-3 text-small font-semibold text-mute" @click="finish">
-          Skip for now
+          {{ t('webui.welcome.skip') }}
         </button>
       </div>
     </div>

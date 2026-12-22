@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation } from '@tanstack/vue-query'
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { fetchFeaturedCollections, removeFeaturedCollection } from '@/api/settings'
 import AppIcon from '@/components/AppIcon.vue'
@@ -13,6 +14,8 @@ import { getErrorMessage } from '@/lib/http'
 import type { FeaturedCollection } from '@/types/settings'
 import { timeAgo } from '@/utils/format'
 import { secondaryButton } from '@/utils/form'
+
+const { t } = useI18n()
 
 const list = useSettingsList(keys.settingsList('privacy', 'featured'), fetchFeaturedCollections)
 const pending = ref<FeaturedCollection | null>(null)
@@ -47,8 +50,8 @@ function confirmPending() {
 <template>
   <SettingsPage
     page="Featured collections"
-    title="Featured collections"
-    description="Collections on other servers that feature your account. Removing yourself asks the owner to drop you."
+    :title="t('webui.settings.shared.featured_collections')"
+    :description="t('webui.settings.privacy_featured.description')"
   >
     <SettingsList
       :pending="list.query.isPending.value"
@@ -57,7 +60,7 @@ function confirmPending() {
       :has-more="list.query.hasNextPage.value"
       :loading-more="list.query.isFetchingNextPage.value"
       :avatars="false"
-      empty="You aren't featured in any collections."
+      :empty="t('webui.settings.privacy_featured.empty')"
       @more="list.query.fetchNextPage()"
       @retry="list.query.refetch()"
     >
@@ -70,7 +73,7 @@ function confirmPending() {
             class="truncate text-[15px] font-semibold"
             data-featured-open
           >
-            {{ item.collection_name || 'Untitled collection' }}
+            {{ item.collection_name || t('webui.settings.privacy_featured.untitled') }}
           </RouterLink>
           <a
             v-else
@@ -82,21 +85,23 @@ function confirmPending() {
             {{ item.collection_name || 'Untitled collection' }}
           </a>
           <span class="truncate text-caption text-mute">
-            <template v-if="item.account">by {{ item.account.acct }} ·</template>
-            added {{ timeAgo(item.created_at) }}
+            <template v-if="item.account">
+              {{ t('webui.settings.privacy_featured.by_account', { acct: item.account.acct }) }}
+            </template>
+            {{ t('webui.settings.privacy_featured.added_time', { time: timeAgo(item.created_at) }) }}
           </span>
         </div>
-        <button type="button" :class="secondaryButton" @click="ask(item)">Remove</button>
+        <button type="button" :class="secondaryButton" @click="ask(item)">{{ t('webui.common.remove') }}</button>
       </div>
     </SettingsList>
   </SettingsPage>
 
   <ConfirmModal
     v-if="pending"
-    title="Remove from collection"
-    body="The owner is asked to drop you, and this collection can't add you again unless you change who can feature you."
-    confirm-label="Remove"
-    pending-label="Removing"
+    :title="t('webui.settings.privacy_featured.remove_title')"
+    :body="t('webui.settings.privacy_featured.remove_body')"
+    :confirm-label="t('webui.common.remove')"
+    :pending-label="t('webui.common.removing')"
     tone="danger"
     :pending="remove.isPending.value"
     :error="remove.isError.value ? getErrorMessage(remove.error.value) : ''"

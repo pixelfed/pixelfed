@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import IconButton from '@/components/IconButton.vue'
@@ -9,7 +10,7 @@ import { useGroup, useGroupDraftPreview } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import type { GroupDraftIssue } from '@/types/groups'
 import { primaryButton, secondaryButton } from '@/utils/form'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import {
   applyFix,
   fixLabel,
@@ -40,8 +41,6 @@ const props = withDefaults(
     spoiler: null,
     photos: () => [],
     pollOptions: () => [],
-    submitLabel: 'Post',
-    busyLabel: 'Posting',
     canSubmit: true,
     busy: false,
     failure: '',
@@ -56,6 +55,7 @@ const emit = defineEmits<{
   show: [start: number, end: number]
 }>()
 
+const { t } = useI18n()
 const { user } = useSession()
 const group = useGroup(() => props.groupId)
 const preview = useGroupDraftPreview(() => props.groupId, text)
@@ -75,21 +75,37 @@ const name = computed(() => user.value?.username ?? '')
 const options = computed(() => props.pollOptions.map((option) => option.trim()).filter(Boolean))
 const notifiedText = computed(() => {
   const names = notified.value.map((item) => `@${item.acct}`)
-  if (names.length <= 2) {
-    return `${names.join(' and ')} will be notified.`
+  if (names.length <= 1) {
+    return t('webui.groups.group_draft_preview_sheet.notified_one', { first: names[0] ?? '' })
   }
-  return `${names.slice(0, 2).join(', ')} and ${pluralize(names.length - 2, 'other', 'others')} will be notified.`
+  if (names.length === 2) {
+    return t('webui.groups.group_draft_preview_sheet.notified_two', { first: names[0], second: names[1] })
+  }
+  const rest = names.length - 2
+  return t(
+    'webui.groups.group_draft_preview_sheet.notified_many',
+    { first: names[0], second: names[1], count: formatCount(rest) },
+    rest,
+  )
 })
 const checksTitle = computed(() =>
   warnings.value.length
-    ? pluralize(warnings.value.length, 'thing to check', 'things to check')
-    : 'Formatting looks right',
+    ? t(
+        'webui.groups.group_draft_preview_sheet.checks_title',
+        { count: formatCount(warnings.value.length) },
+        warnings.value.length,
+      )
+    : t('webui.groups.group_draft_preview_sheet.checks_ok'),
 )
+const submitName = computed(() => props.submitLabel ?? t('webui.groups.group_draft_preview_sheet.submit_default'))
+const busyName = computed(() => props.busyLabel ?? t('webui.groups.group_draft_preview_sheet.busy_default'))
 const submitText = computed(() => {
   if (props.busy) {
-    return props.busyLabel
+    return busyName.value
   }
-  return warnings.value.length ? `${props.submitLabel} anyway` : props.submitLabel
+  return warnings.value.length
+    ? t('webui.groups.group_draft_preview_sheet.submit_anyway', { label: submitName.value })
+    : submitName.value
 })
 
 function show(issue: GroupDraftIssue) {
@@ -112,7 +128,7 @@ function blockLinks(event: MouseEvent) {
 
 <template>
   <ModalShell
-    label="Preview"
+    :label="t('webui.common.preview')"
     padding="p-0 sm:p-6"
     panel="h-full w-full sm:h-auto sm:max-h-full sm:max-w-[600px]"
     @close="emit('close')"
@@ -122,10 +138,18 @@ function blockLinks(event: MouseEvent) {
       data-group-draft-preview
     >
       <header class="flex h-16 shrink-0 items-center gap-2 border-b border-line pr-5 pl-2.5">
-        <IconButton icon="close" label="Close preview" @click="emit('close')" />
-        <h2 class="min-w-0 flex-1 truncate font-display text-title-sm">Preview</h2>
+        <IconButton
+          icon="close"
+          :label="t('webui.groups.group_draft_preview_sheet.close_preview')"
+          @click="emit('close')"
+        />
+        <h2 class="min-w-0 flex-1 truncate font-display text-title-sm">{{ t('webui.common.preview') }}</h2>
         <span class="shrink-0 text-caption text-mute">
-          How the {{ kind === 'comment' ? 'comment' : 'group' }} will look
+          {{
+            kind === 'comment'
+              ? t('webui.groups.group_draft_preview_sheet.how_comment')
+              : t('webui.groups.group_draft_preview_sheet.how_post')
+          }}
         </span>
       </header>
 
@@ -137,7 +161,7 @@ function blockLinks(event: MouseEvent) {
             data-group-draft-checking
           >
             <span class="size-4 shrink-0 rounded-full border-2 border-line border-t-ink motion-safe:animate-spin" />
-            Checking the formatting
+            {{ t('webui.groups.group_draft_preview_sheet.checking') }}
           </p>
 
           <div
@@ -146,8 +170,12 @@ function blockLinks(event: MouseEvent) {
             data-group-draft-failed
           >
             <AppIcon name="cloud-offline-outline" :size="18" class="shrink-0" />
-            <span class="flex-1">Couldn’t check this draft. You can still {{ submitLabel.toLowerCase() }} it.</span>
-            <button type="button" class="font-semibold text-accent" @click="preview.refetch()">Try again</button>
+            <span class="flex-1">
+              {{ t('webui.groups.group_draft_preview_sheet.check_failed', { action: submitName.toLowerCase() }) }}
+            </span>
+            <button type="button" class="font-semibold text-accent" @click="preview.refetch()">
+              {{ t('webui.common.try_again') }}
+            </button>
           </div>
 
           <section
@@ -177,7 +205,7 @@ function blockLinks(event: MouseEvent) {
                 />
                 <span class="min-w-0 flex-1 text-[13.5px] leading-[1.45] wrap-anywhere">
                   <code class="rounded-[5px] bg-tile px-1 py-px font-mono text-[12.5px]">{{ issueLabel(issue) }}</code>
-                  {{ issueMessage(issue, kind) }}
+                  {{ issueMessage(issue, kind, t) }}
                 </span>
                 <span class="flex shrink-0 items-center gap-3 pt-px">
                   <button
@@ -188,16 +216,16 @@ function blockLinks(event: MouseEvent) {
                     data-issue-fix
                     @click="fix(issue)"
                   >
-                    {{ fixLabel(issue) }}
+                    {{ fixLabel(issue, t) }}
                   </button>
                   <button
                     type="button"
                     class="text-[13px] font-semibold text-accent hover:underline"
-                    :aria-label="`Show ${issueLabel(issue)} in the text`"
+                    :aria-label="t('webui.groups.group_draft_preview_sheet.show_in_text', { label: issueLabel(issue) })"
                     data-issue-show
                     @click="show(issue)"
                   >
-                    Show
+                    {{ t('webui.common.show') }}
                   </button>
                 </span>
               </li>
@@ -219,7 +247,7 @@ function blockLinks(event: MouseEvent) {
             <span class="flex min-w-0 flex-1 flex-col leading-[1.3]">
               <span class="truncate font-semibold">{{ name }}</span>
               <span class="truncate text-small text-mute">
-                Now
+                {{ t('webui.groups.group_draft_preview_sheet.now') }}
                 <template v-if="group.data.value">· {{ group.data.value.name }}</template>
               </span>
             </span>
@@ -251,7 +279,12 @@ function blockLinks(event: MouseEvent) {
             class="text-[15px] leading-[1.45]"
             data-group-draft-body
           />
-          <ul v-if="options.length" class="flex flex-col gap-2" aria-label="Poll options" data-group-draft-poll>
+          <ul
+            v-if="options.length"
+            class="flex flex-col gap-2"
+            :aria-label="t('webui.groups.group_draft_preview_sheet.poll_options')"
+            data-group-draft-poll
+          >
             <li
               v-for="(option, index) in options"
               :key="index"
@@ -312,7 +345,7 @@ function blockLinks(event: MouseEvent) {
               :alt="photos[0].alt"
               class="max-h-[240px] w-fit max-w-full rounded-2xl bg-tile object-cover"
             />
-            <span class="pl-3.5 text-caption text-mute">Now</span>
+            <span class="pl-3.5 text-caption text-mute">{{ t('webui.groups.group_draft_preview_sheet.now') }}</span>
           </span>
         </article>
       </div>
@@ -331,7 +364,7 @@ function blockLinks(event: MouseEvent) {
       >
         <button type="button" :class="[secondaryButton, 'flex-1 gap-1.5']" data-group-draft-keep @click="emit('close')">
           <AppIcon name="create-outline" :size="17" />
-          Keep editing
+          {{ t('webui.groups.group_draft_preview_sheet.keep_editing') }}
         </button>
         <button
           type="button"

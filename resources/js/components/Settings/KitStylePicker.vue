@@ -2,12 +2,19 @@
 import AppIcon from '@/components/AppIcon.vue'
 import type { ProfileKitStyle } from '@/types/pixelfed'
 import { KIT_STYLES } from '@/utils/starterKits'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
 const model = defineModel<ProfileKitStyle>({ required: true })
 </script>
 
 <template>
-  <div role="radiogroup" aria-label="Starter kits style" data-kit-style-picker class="grid grid-cols-3 gap-2">
+  <div
+    role="radiogroup"
+    :aria-label="t('webui.settings.kit_style_picker.label')"
+    data-kit-style-picker
+    class="grid grid-cols-3 gap-2"
+  >
     <button
       v-for="option in KIT_STYLES"
       :key="option.key"
@@ -56,7 +63,7 @@ const model = defineModel<ProfileKitStyle>({ required: true })
         </span>
       </span>
       <span class="flex items-center justify-between gap-1 px-0.5 text-small font-semibold">
-        <span class="truncate">{{ option.label }}</span>
+        <span class="truncate">{{ t(option.labelKey) }}</span>
         <AppIcon v-if="model === option.key" name="checkmark-circle" :size="16" class="shrink-0" />
       </span>
     </button>

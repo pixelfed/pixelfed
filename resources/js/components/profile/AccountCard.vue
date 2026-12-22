@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -23,6 +24,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const { user, isAuthenticated } = useSession()
 
 const account = computed(() => props.card.account)
@@ -40,7 +42,9 @@ const since = computed(() => {
   if (!date) {
     return ''
   }
-  return account.value.acct.includes('@') ? `First seen here ${date}` : `Joined ${date}`
+  return account.value.acct.includes('@')
+    ? t('webui.profile.card.first_seen', { date })
+    : t('webui.profile.card.joined', { date })
 })
 
 function shown(hidden: boolean | undefined, count: number): boolean {
@@ -51,16 +55,16 @@ const stats = computed(() => {
   const value = account.value
   const hidden = props.card.stats
   return [
-    { key: 'posts', count: value.statuses_count, label: value.statuses_count === 1 ? 'post' : 'posts' },
+    { key: 'posts', count: value.statuses_count, label: t('webui.profile.stat_posts', value.statuses_count) },
     shown(hidden?.followers.hidden, value.followers_count)
       ? {
           key: 'followers',
           count: value.followers_count,
-          label: value.followers_count === 1 ? 'follower' : 'followers',
+          label: t('webui.profile.stat_followers', value.followers_count),
         }
       : null,
     shown(hidden?.following.hidden, value.following_count)
-      ? { key: 'following', count: value.following_count, label: 'following' }
+      ? { key: 'following', count: value.following_count, label: t('webui.profile.stat_following') }
       : null,
   ].filter((stat) => stat !== null)
 })
@@ -75,22 +79,27 @@ const stats = computed(() => {
     <div v-if="account.moved" class="flex flex-col gap-2.5 rounded-[14px] bg-tile p-3" data-account-card-moved>
       <p class="flex items-center gap-2 text-small">
         <AppIcon name="swap-horizontal-outline" :size="16" class="shrink-0" />
-        <span class="min-w-0 wrap-anywhere">
-          This account moved to
-          <b class="font-semibold">@{{ account.moved.acct }}</b>
-        </span>
+        <I18nT keypath="webui.profile.card.moved_to" tag="span" scope="global" class="min-w-0 wrap-anywhere">
+          <template #account>
+            <b class="font-semibold">@{{ account.moved.acct }}</b>
+          </template>
+        </I18nT>
       </p>
       <RouterLink
         :to="{ name: 'profile', params: { username: account.moved.acct } }"
         class="inline-flex h-[34px] items-center justify-center rounded-full bg-ink text-small font-semibold text-bg"
       >
-        Go to new account
+        {{ t('webui.profile.card.go_to_new_account') }}
       </RouterLink>
     </div>
 
     <div class="flex flex-col gap-3" :class="account.moved ? 'opacity-50' : ''">
       <div class="flex items-start justify-between gap-3">
-        <RouterLink :to="profileRoute" class="shrink-0 rounded-full" :aria-label="`View ${account.acct}`">
+        <RouterLink
+          :to="profileRoute"
+          class="shrink-0 rounded-full"
+          :aria-label="t('webui.profile.card.view_account', { acct: account.acct })"
+        >
           <Avatar :src="account.avatar" :name="account.username" :size="56" />
         </RouterLink>
         <template v-if="canFollow && !sheet">
@@ -98,7 +107,7 @@ const stats = computed(() => {
             v-if="pending"
             class="h-[34px] w-[76px] shrink-0 rounded-full bg-tile"
             aria-busy="true"
-            aria-label="Loading follow status"
+            :aria-label="t('webui.profile.card.loading_follow_status')"
             data-follow-pending
           />
           <FollowButton v-else :account="account" variant="small" />
@@ -111,7 +120,7 @@ const stats = computed(() => {
             <EmojiText :text="name" :emojis="account.emojis" />
           </b>
           <AppIcon v-if="account.locked" name="lock-closed-outline" :size="15" class="shrink-0 text-mute" />
-          <span v-if="account.locked" class="sr-only">Private account</span>
+          <span v-if="account.locked" class="sr-only">{{ t('webui.profile.private_account') }}</span>
         </RouterLink>
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-mute">
           <span class="wrap-anywhere">
@@ -122,7 +131,7 @@ const stats = computed(() => {
             v-if="relationship.data.value?.followed_by"
             class="inline-flex h-5 items-center rounded-md bg-tile px-1.5 text-caption font-semibold text-ink-soft"
           >
-            Follows you
+            {{ t('webui.profile.follows_you') }}
           </span>
         </p>
       </div>
@@ -156,7 +165,7 @@ const stats = computed(() => {
             v-if="pending"
             class="h-touch flex-1 rounded-full bg-tile"
             aria-busy="true"
-            aria-label="Loading follow status"
+            :aria-label="t('webui.profile.card.loading_follow_status')"
             data-follow-pending
           />
           <FollowButton v-else :account="account" variant="pill" class="flex-1" />
@@ -165,7 +174,7 @@ const stats = computed(() => {
           :to="profileRoute"
           class="inline-flex h-touch flex-1 items-center justify-center rounded-full bg-tile text-[15px] font-semibold"
         >
-          View profile
+          {{ t('webui.common.view_profile') }}
         </RouterLink>
       </div>
     </div>

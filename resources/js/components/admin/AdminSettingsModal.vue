@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -15,6 +16,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const { preference, setPreference } = useTheme()
 const refresh = useAdminRefresh()
 const counts = useAdminCounts()
@@ -22,24 +24,24 @@ const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
 
 const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
-  { key: 'system', label: 'System', icon: 'desktop-outline' },
-  { key: 'light', label: 'Light', icon: 'sunny-outline' },
-  { key: 'dark', label: 'Dark', icon: 'moon-outline' },
+  { key: 'system', label: 'webui.admin.admin_settings_modal.theme_system', icon: 'desktop-outline' },
+  { key: 'light', label: 'webui.admin.admin_settings_modal.theme_light', icon: 'sunny-outline' },
+  { key: 'dark', label: 'webui.admin.admin_settings_modal.theme_dark', icon: 'moon-outline' },
 ]
 
 const sections = computed(() => [
   {
     key: 'counts',
-    title: 'Auto refresh counts',
-    hint: 'Counts also refresh when you come back to this tab, and right away when you handle something in another tab.',
+    title: t('webui.admin.admin_settings_modal.counts_title'),
+    hint: t('webui.admin.admin_settings_modal.counts_hint'),
     options: COUNTS_REFRESH_MINUTES,
     value: refresh.counts.value,
     set: refresh.setCounts,
   },
   {
     key: 'overview',
-    title: 'Auto refresh overview',
-    hint: 'The numbers on the Overview page, while it is open. Both refresh choices are saved on this device.',
+    title: t('webui.admin.admin_settings_modal.overview_title'),
+    hint: t('webui.admin.admin_settings_modal.overview_hint'),
     options: OVERVIEW_REFRESH_MINUTES,
     value: refresh.overview.value,
     set: refresh.setOverview,
@@ -48,11 +50,11 @@ const sections = computed(() => [
 
 const updated = computed(() => {
   const at = counts.dataUpdatedAt.value
-  return at ? `Counts updated ${timeAgo(at, 'long', now.value)}` : ''
+  return at ? t('webui.admin.admin_settings_modal.counts_updated', { time: timeAgo(at, 'long', now.value) }) : ''
 })
 
 function minutesLabel(minutes: number): string {
-  return minutes === 0 ? 'Off' : `${minutes} min`
+  return minutes === 0 ? t('webui.common.off') : t('webui.admin.admin_settings_modal.minutes_short', { minutes })
 }
 
 function pickTheme(key: ThemePreference, event: MouseEvent) {
@@ -81,16 +83,20 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <ModalShell label="Admin settings" @close="emit('close')">
+  <ModalShell :label="t('webui.admin.admin_settings_modal.title')" @close="emit('close')">
     <div class="flex w-full flex-col gap-6 overflow-y-auto rounded-tile bg-surface px-7 pt-6 pb-7">
       <div class="flex items-center justify-between">
-        <h2 class="font-display text-title">Admin settings</h2>
-        <IconButton icon="close" label="Close" class="-mr-2.5" @click="emit('close')" />
+        <h2 class="font-display text-title">{{ t('webui.admin.admin_settings_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" class="-mr-2.5" @click="emit('close')" />
       </div>
 
       <div class="flex flex-col gap-3">
-        <h3 class="text-small font-semibold text-mute">Theme</h3>
-        <div role="radiogroup" aria-label="Theme" class="flex gap-1 rounded-full bg-tile p-1">
+        <h3 class="text-small font-semibold text-mute">{{ t('webui.admin.admin_settings_modal.theme') }}</h3>
+        <div
+          role="radiogroup"
+          :aria-label="t('webui.admin.admin_settings_modal.theme')"
+          class="flex gap-1 rounded-full bg-tile p-1"
+        >
           <button
             v-for="option in THEMES"
             :key="option.key"
@@ -102,10 +108,12 @@ onBeforeUnmount(() => clearInterval(timer))
             @click="pickTheme(option.key, $event)"
           >
             <AppIcon :name="option.icon" :size="18" />
-            {{ option.label }}
+            {{ t(option.label) }}
           </button>
         </div>
-        <p class="text-caption text-mute">Changes the theme everywhere on {{ appConfig.domain }} in this browser.</p>
+        <p class="text-caption text-mute">
+          {{ t('webui.admin.admin_settings_modal.theme_note', { domain: appConfig.domain }) }}
+        </p>
       </div>
 
       <div v-for="section in sections" :key="section.key" class="flex flex-col gap-3">
@@ -147,7 +155,7 @@ onBeforeUnmount(() => clearInterval(timer))
             :size="16"
             :class="counts.isFetching.value ? 'motion-safe:animate-spin' : ''"
           />
-          Refresh now
+          {{ t('webui.admin.admin_settings_modal.refresh_now') }}
         </button>
       </div>
     </div>

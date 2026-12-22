@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import AuthCard from '@/components/auth/AuthCard.vue'
 import { normalizeMastodonDomain, useMastodonRedirect, useMastodonServers } from '@/composables/useMastodonAuth'
 import { getErrorMessage } from '@/lib/http'
 import { inputClass, primaryButton } from '@/utils/form'
 
+const { t } = useI18n()
 const servers = useMastodonServers()
 const redirect = useMastodonRedirect()
 
@@ -36,7 +38,7 @@ function choose(domain: string) {
 function submitOther() {
   const domain = normalizeMastodonDomain(other.value)
   if (!domain) {
-    otherError.value = 'Enter a server name, like mastodon.social.'
+    otherError.value = t('webui.auth.start.enter_server')
     return
   }
   otherError.value = ''
@@ -48,13 +50,18 @@ function submitOther() {
 <template>
   <AuthCard>
     <header class="mb-7 flex flex-col gap-2">
-      <h1 class="font-display text-title">Sign in with Mastodon</h1>
+      <h1 class="font-display text-title">{{ t('webui.auth.start.title') }}</h1>
       <p class="text-[15px] leading-[1.45] text-mute">
-        Choose the server your Mastodon account is on. You'll approve the sign in there, then come back here.
+        {{ t('webui.auth.start.intro') }}
       </p>
     </header>
 
-    <div v-if="servers.isPending.value" class="flex flex-col gap-2" aria-busy="true" aria-label="Loading servers">
+    <div
+      v-if="servers.isPending.value"
+      class="flex flex-col gap-2"
+      aria-busy="true"
+      :aria-label="t('webui.auth.start.loading_servers')"
+    >
       <span v-for="n in 3" :key="n" class="h-14 animate-pulse rounded-2xl bg-tile motion-reduce:animate-none" />
     </div>
 
@@ -63,8 +70,10 @@ function submitOther() {
       role="alert"
       class="flex flex-col items-start gap-3 rounded-2xl bg-tile px-4 py-4"
     >
-      <p class="text-[15px]">Mastodon sign in isn't available right now.</p>
-      <button type="button" class="text-small font-semibold text-accent" @click="servers.refetch()">Try again</button>
+      <p class="text-[15px]">{{ t('webui.auth.start.unavailable') }}</p>
+      <button type="button" class="text-small font-semibold text-accent" @click="servers.refetch()">
+        {{ t('webui.common.try_again') }}
+      </button>
     </div>
 
     <template v-else>
@@ -77,7 +86,7 @@ function submitOther() {
         <span>{{ redirectError }}</span>
       </p>
 
-      <ul v-if="domains.length" class="flex flex-col gap-2" aria-label="Mastodon servers">
+      <ul v-if="domains.length" class="flex flex-col gap-2" :aria-label="t('webui.auth.start.servers_label')">
         <li v-for="domain in domains" :key="domain">
           <button
             type="button"
@@ -101,7 +110,7 @@ function submitOther() {
       </ul>
 
       <p v-else-if="!allowOther" class="rounded-2xl bg-tile px-4 py-4 text-[15px] text-mute">
-        No Mastodon servers are available right now.
+        {{ t('webui.auth.start.no_servers') }}
       </p>
 
       <form
@@ -112,7 +121,7 @@ function submitOther() {
         @submit.prevent="submitOther"
       >
         <label for="mastodon-domain" class="text-small font-semibold text-mute">
-          {{ domains.length ? 'Use a different server' : 'Your Mastodon server' }}
+          {{ domains.length ? t('webui.auth.start.use_other_server') : t('webui.auth.start.your_server') }}
         </label>
         <div class="flex gap-2">
           <input
@@ -129,14 +138,18 @@ function submitOther() {
             :class="[inputClass, otherError ? 'border-like' : '']"
             :disabled="busy"
           />
-          <button type="submit" :class="primaryButton" :disabled="busy || !other.trim()">Continue</button>
+          <button type="submit" :class="primaryButton" :disabled="busy || !other.trim()">
+            {{ t('webui.common.continue') }}
+          </button>
         </div>
         <p v-if="otherError" id="mastodon-domain-error" class="text-caption text-like">{{ otherError }}</p>
       </form>
     </template>
 
     <template #after>
-      <a href="/login" class="font-semibold text-ink hover:underline">Back to log in</a>
+      <a href="/login" class="font-semibold text-ink hover:underline">
+        {{ t('webui.auth.back_to_log_in') }}
+      </a>
     </template>
   </AuthCard>
 </template>

@@ -1,3 +1,5 @@
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import { getJson, patchJson, postJson } from '@/lib/http'
 import type {
   DiscoverHideKind,
@@ -11,11 +13,13 @@ import type {
 
 export type DiscoverRange = 'daily' | 'monthly' | 'yearly'
 
-export const RANGES: { value: DiscoverRange; label: string }[] = [
-  { value: 'daily', label: 'Today' },
-  { value: 'monthly', label: 'This month' },
-  { value: 'yearly', label: 'This year' },
-]
+export function rangeOptions(t: Translate = i18n.global.t): { value: DiscoverRange; label: string }[] {
+  return [
+    { value: 'daily', label: t('webui.search.range_today') },
+    { value: 'monthly', label: t('webui.search.range_month') },
+    { value: 'yearly', label: t('webui.search.range_year') },
+  ]
+}
 
 export type TrendingKind = 'photos' | 'text'
 

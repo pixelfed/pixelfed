@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GifLoop from '@/components/GifLoop.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
@@ -17,6 +18,7 @@ const props = defineProps<{
   item: MediaAttachment
 }>()
 
+const { t } = useI18n()
 const viewer = useMediaViewer()
 
 watch(
@@ -40,7 +42,13 @@ function onLoad(event: Event) {
 <template>
   <button
     type="button"
-    :aria-label="isGif(item) ? 'View GIF' : isVideo(item) ? 'Play video' : 'View photo'"
+    :aria-label="
+      isGif(item)
+        ? t('webui.groups.group_comment_photo.view_gif')
+        : isVideo(item)
+          ? t('webui.groups.group_comment_photo.play_video')
+          : t('webui.groups.group_comment_photo.view_photo')
+    "
     :data-hero="`media:${item.id}`"
     data-comment-photo
     class="relative block w-full overflow-hidden bg-screen has-[img[data-loaded]]:bg-transparent"
@@ -96,7 +104,7 @@ function onLoad(event: Event) {
       aria-hidden="true"
       class="absolute bottom-2 left-2 flex h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
     >
-      ALT
+      {{ t('webui.groups.group_comment_photo.alt_badge') }}
     </span>
   </button>
 </template>

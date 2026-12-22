@@ -1,12 +1,26 @@
 <script setup lang="ts">
 import type { GroupPinnedLayout } from '@/types/groups'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const model = defineModel<GroupPinnedLayout>({ required: true })
 
 const OPTIONS: { value: GroupPinnedLayout; title: string; text: string }[] = [
-  { value: 'shelf', title: 'Shelf', text: 'Small cards above the feed, new posts stay near the top' },
-  { value: 'full', title: 'Full posts', text: 'Pinned posts in full at the top of Discussion' },
-  { value: 'lines', title: 'One line each', text: 'A title and author per post, like a forum' },
+  {
+    value: 'shelf',
+    title: 'webui.groups.pinned_layout_picker.shelf_title',
+    text: 'webui.groups.pinned_layout_picker.shelf_text',
+  },
+  {
+    value: 'full',
+    title: 'webui.groups.pinned_layout_picker.full_title',
+    text: 'webui.groups.pinned_layout_picker.full_text',
+  },
+  {
+    value: 'lines',
+    title: 'webui.groups.pinned_layout_picker.lines_title',
+    text: 'webui.groups.pinned_layout_picker.lines_text',
+  },
 ]
 
 const block = 'rounded-[3px] bg-ink/25'
@@ -15,7 +29,9 @@ const line = 'h-[5px] rounded-full bg-ink/15'
 
 <template>
   <fieldset class="flex flex-col gap-2" data-group-pinned-layout>
-    <legend class="pb-2 font-display text-[18px] font-bold tracking-[-0.03em]">Pinned posts</legend>
+    <legend class="pb-2 font-display text-[18px] font-bold tracking-[-0.03em]">
+      {{ t('webui.groups.pinned_layout_picker.legend') }}
+    </legend>
     <label
       v-for="option in OPTIONS"
       :key="option.value"
@@ -29,8 +45,8 @@ const line = 'h-[5px] rounded-full bg-ink/15'
         :class="model === option.value ? 'border-[6px] border-ink' : 'border-[1.5px] border-edge'"
       />
       <span class="flex min-w-0 flex-1 flex-col leading-[1.3]">
-        <span class="font-semibold">{{ option.title }}</span>
-        <span class="text-small text-mute">{{ option.text }}</span>
+        <span class="font-semibold">{{ t(option.title) }}</span>
+        <span class="text-small text-mute">{{ t(option.text) }}</span>
       </span>
       <span aria-hidden="true" class="flex h-12 w-[72px] shrink-0 flex-col gap-[3px] overflow-hidden rounded-md">
         <template v-if="option.value === 'shelf'">

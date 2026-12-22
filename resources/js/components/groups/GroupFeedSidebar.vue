@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   select: [group: string | null]
 }>()
 
+const { t } = useI18n()
 const expanded = ref(false)
 
 const shown = computed(() => {
@@ -37,9 +39,16 @@ const heading = 'px-2.5 pb-2 font-display text-[17px] font-bold tracking-[-0.02e
 </script>
 
 <template>
-  <aside class="flex w-[300px] flex-col gap-4" aria-label="Your groups" data-group-feed-sidebar>
-    <nav class="flex flex-col gap-0.5 rounded-tile bg-tile px-2.5 pt-4 pb-2.5" aria-label="Filter your feed">
-      <h2 :class="heading">Your groups</h2>
+  <aside
+    class="flex w-[300px] flex-col gap-4"
+    :aria-label="t('webui.groups.group_feed_sidebar.your_groups')"
+    data-group-feed-sidebar
+  >
+    <nav
+      class="flex flex-col gap-0.5 rounded-tile bg-tile px-2.5 pt-4 pb-2.5"
+      :aria-label="t('webui.groups.group_feed_sidebar.filter_label')"
+    >
+      <h2 :class="heading">{{ t('webui.groups.group_feed_sidebar.your_groups') }}</h2>
       <button
         type="button"
         :class="[item, selected === null ? on : 'font-medium']"
@@ -48,7 +57,7 @@ const heading = 'px-2.5 pb-2 font-display text-[17px] font-bold tracking-[-0.02e
         @click="emit('select', null)"
       >
         <span class="flex size-7 items-center justify-center"><AppIcon name="people-outline" :size="18" /></span>
-        <span class="min-w-0 flex-1 truncate">All your groups</span>
+        <span class="min-w-0 flex-1 truncate">{{ t('webui.groups.group_feed_sidebar.all_groups') }}</span>
       </button>
       <div v-if="loading && !groups.length" class="flex flex-col gap-1.5 px-2.5 py-1" aria-busy="true">
         <span v-for="index in 3" :key="index" class="h-8 rounded-lg bg-hover" />
@@ -74,7 +83,11 @@ const heading = 'px-2.5 pb-2 font-display text-[17px] font-bold tracking-[-0.02e
         class="h-10 px-2.5 text-left text-small font-semibold text-accent"
         @click="expanded = !expanded"
       >
-        {{ expanded ? 'Show fewer' : `Show all ${groups.length}` }}
+        {{
+          expanded
+            ? t('webui.groups.group_feed_sidebar.show_fewer')
+            : t('webui.groups.group_feed_sidebar.show_all', { count: groups.length })
+        }}
       </button>
     </nav>
 
@@ -84,7 +97,7 @@ const heading = 'px-2.5 pb-2 font-display text-[17px] font-bold tracking-[-0.02e
       aria-labelledby="group-feed-popular"
       data-group-feed-popular
     >
-      <h2 id="group-feed-popular" :class="heading">Popular groups</h2>
+      <h2 id="group-feed-popular" :class="heading">{{ t('webui.groups.group_feed_sidebar.popular_groups') }}</h2>
       <div v-for="group in popular" :key="group.id" class="flex items-center gap-2.5 px-2.5 py-1.5">
         <RouterLink :to="groupRoute(group.id)" tabindex="-1" aria-hidden="true" class="shrink-0">
           <GroupAvatar :src="group.avatar" :name="group.name" :size="36" />
@@ -94,7 +107,13 @@ const heading = 'px-2.5 pb-2 font-display text-[17px] font-bold tracking-[-0.02e
             {{ group.name }}
           </RouterLink>
           <span class="truncate text-caption text-mute">
-            {{ formatCount(group.member_count) }} {{ group.member_count === 1 ? 'member' : 'members' }}
+            {{
+              t(
+                'webui.groups.group_feed_sidebar.member_count',
+                { count: formatCount(group.member_count) },
+                group.member_count,
+              )
+            }}
           </span>
         </span>
         <GroupJoinButton :group="group" size="sm" tone="outline" :menu="false" />

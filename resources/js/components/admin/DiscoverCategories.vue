@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import DiscoverCategoryModal from '@/components/admin/DiscoverCategoryModal.vue'
 import IconButton from '@/components/IconButton.vue'
 import { useDiscoverCategories, useOrderDiscoverCategories } from '@/composables/useAdminTools'
@@ -12,6 +13,7 @@ const emit = defineEmits<{
   ready: []
 }>()
 
+const { t } = useI18n()
 const categories = useDiscoverCategories()
 const order = useOrderDiscoverCategories()
 
@@ -36,7 +38,9 @@ function move(index: number, by: -1 | 1) {
     return
   }
   ;[ids[index], ids[target]] = [ids[target], ids[index]]
-  order.mutate(ids, { onError: (failure) => emit('notice', getErrorMessage(failure, 'The order could not be saved.')) })
+  order.mutate(ids, {
+    onError: (failure) => emit('notice', getErrorMessage(failure, t('webui.admin.discover_categories.order_error'))),
+  })
 }
 
 function saved(message: string) {
@@ -49,12 +53,14 @@ function saved(message: string) {
   <section aria-labelledby="discover-categories" class="flex scroll-mt-6 flex-col gap-3">
     <div class="flex flex-wrap items-center gap-3">
       <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h2 id="discover-categories" class="text-title">Categories</h2>
+        <h2 id="discover-categories" class="text-title">{{ t('webui.admin.discover_categories.title') }}</h2>
         <p class="m-0 text-small text-mute">
-          Curated groups of hashtags. They show as chips on Discover when they have posts.
+          {{ t('webui.admin.discover_categories.intro') }}
         </p>
       </div>
-      <button type="button" :class="secondaryButton" @click="editing = 'new'">New category</button>
+      <button type="button" :class="secondaryButton" @click="editing = 'new'">
+        {{ t('webui.admin.discover_categories.new') }}
+      </button>
     </div>
     <div
       v-if="categories.isPending.value"
@@ -65,13 +71,15 @@ function saved(message: string) {
     </div>
     <p v-else-if="categories.isError.value" class="m-0 text-body text-mute">
       {{ getErrorMessage(categories.error.value) }}
-      <button type="button" :class="textButton" @click="categories.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="categories.refetch()">{{ t('webui.common.try_again') }}</button>
     </p>
-    <p v-else-if="!rows.length" class="m-0 rounded-[20px] bg-tile px-5 py-6 text-body text-mute">No categories yet.</p>
+    <p v-else-if="!rows.length" class="m-0 rounded-[20px] bg-tile px-5 py-6 text-body text-mute">
+      {{ t('webui.admin.discover_categories.empty') }}
+    </p>
     <ul
       v-else
       class="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3"
-      aria-label="Discover categories"
+      :aria-label="t('webui.admin.discover_categories.list_label')"
     >
       <li
         v-for="(category, index) in rows"
@@ -94,17 +102,21 @@ function saved(message: string) {
               v-if="!category.active"
               class="shrink-0 rounded-full bg-surface px-2 text-[11px] font-semibold text-mute"
             >
-              Off
+              {{ t('webui.common.off') }}
             </span>
           </span>
           <span class="truncate text-caption text-mute">
-            {{ category.hashtags.length ? category.hashtags.map((t) => `#${t}`).join(' ') : 'No hashtags yet' }}
+            {{
+              category.hashtags.length
+                ? category.hashtags.map((tag) => `#${tag}`).join(' ')
+                : t('webui.admin.discover_categories.no_hashtags')
+            }}
           </span>
         </span>
         <span class="flex shrink-0 flex-col">
           <IconButton
             icon="chevron-down"
-            :label="`Move ${category.name} earlier`"
+            :label="t('webui.admin.discover_categories.move_earlier', { name: category.name })"
             :size="16"
             class="size-8 rotate-180"
             :disabled="index === 0 || order.isPending.value"
@@ -112,7 +124,7 @@ function saved(message: string) {
           />
           <IconButton
             icon="chevron-down"
-            :label="`Move ${category.name} later`"
+            :label="t('webui.admin.discover_categories.move_later', { name: category.name })"
             :size="16"
             class="size-8"
             :disabled="index === rows.length - 1 || order.isPending.value"
@@ -122,10 +134,10 @@ function saved(message: string) {
         <button
           type="button"
           class="h-9 shrink-0 rounded-full bg-surface px-3.5 text-caption font-semibold"
-          :aria-label="`Edit ${category.name}`"
+          :aria-label="t('webui.admin.discover_categories.edit_name', { name: category.name })"
           @click="editing = category"
         >
-          Edit
+          {{ t('webui.common.edit') }}
         </button>
       </li>
     </ul>

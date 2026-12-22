@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import type { CameraDetails } from '@/types/pixelfed'
 import { cameraRows, cameraStats, cameraSubtitle, cameraTitle } from '@/utils/camera'
@@ -16,10 +17,11 @@ const props = withDefaults(
   },
 )
 
-const title = computed(() => cameraTitle(props.camera))
+const { t } = useI18n()
+const title = computed(() => cameraTitle(props.camera, t))
 const subtitle = computed(() => cameraSubtitle(props.camera))
-const stats = computed(() => cameraStats(props.camera))
-const rows = computed(() => cameraRows(props.camera))
+const stats = computed(() => cameraStats(props.camera, t))
+const rows = computed(() => cameraRows(props.camera, t))
 const dark = computed(() => props.tone === 'dark')
 const mute = computed(() => (dark.value ? 'text-[#a1a1a6]' : 'text-mute'))
 </script>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import AdminChoice from '@/components/admin/AdminChoice.vue'
@@ -35,18 +36,20 @@ const SOFTWARE_NAMES: Record<string, string> = {
 const SOFTWARE_PATTERN = /^[a-z0-9_.-]{1,64}(:\d+(\.\d+){0,3})?$/
 const SOFTWARE_LIMIT = 20
 
-const BUSY: { key: GroupBusyLevel; label: string }[] = [
-  { key: 'fewer', label: 'Fewer' },
-  { key: 'normal', label: 'Normal' },
-  { key: 'more', label: 'More' },
-]
+const { t } = useI18n()
 
-const KEEP: { key: GroupImageKeepDays; label: string }[] = [
-  { key: 30, label: '30 days' },
-  { key: 90, label: '90 days' },
-  { key: 365, label: '1 year' },
-  { key: 0, label: 'Never' },
-]
+const BUSY = computed<{ key: GroupBusyLevel; label: string }[]>(() => [
+  { key: 'fewer', label: t('webui.admin.group_settings_panel.busy_fewer') },
+  { key: 'normal', label: t('webui.admin.group_settings_panel.busy_normal') },
+  { key: 'more', label: t('webui.common.more') },
+])
+
+const KEEP = computed<{ key: GroupImageKeepDays; label: string }[]>(() => [
+  { key: 30, label: t('webui.admin.group_settings_panel.keep_30_days') },
+  { key: 90, label: t('webui.admin.group_settings_panel.keep_90_days') },
+  { key: 365, label: t('webui.admin.group_settings_panel.keep_1_year') },
+  { key: 0, label: t('webui.common.never') },
+])
 
 const save = useGroupSettings()
 const images = useGroupImages()
@@ -59,10 +62,13 @@ const error = ref('')
 const saved = ref(false)
 
 const modes = computed<{ key: GroupCreateMode; label: string }[]>(() => [
-  { key: 'everyone', label: 'Everyone' },
-  { key: 'established', label: `Accounts older than ${props.settings.established_days} days` },
-  { key: 'staff', label: 'Staff only' },
-  { key: 'nobody', label: 'Nobody' },
+  { key: 'everyone', label: t('webui.admin.group_settings_panel.mode_everyone') },
+  {
+    key: 'established',
+    label: t('webui.admin.group_settings_panel.mode_established', { days: props.settings.established_days }),
+  },
+  { key: 'staff', label: t('webui.admin.group_settings_panel.mode_staff') },
+  { key: 'nobody', label: t('webui.admin.group_settings_panel.mode_nobody') },
 ])
 
 const createMaxValid = computed(
@@ -72,11 +78,11 @@ const memberMaxValid = computed(
   () => Number.isInteger(form.value.member_max) && form.value.member_max >= 0 && form.value.member_max <= 1000000,
 )
 const storages = computed<{ key: GroupImageStorage; label: string; disabled?: boolean }[]>(() => [
-  { key: 'off', label: 'Off' },
-  { key: 'local', label: 'This server' },
+  { key: 'off', label: t('webui.common.off') },
+  { key: 'local', label: t('webui.admin.group_settings_panel.storage_local') },
   {
     key: 'cloud',
-    label: 'Cloud storage',
+    label: t('webui.admin.group_settings_panel.storage_cloud'),
     disabled: !props.settings.cloud_ready && props.settings.images_storage !== 'cloud',
   },
 ])
@@ -87,19 +93,28 @@ const busyImages = computed(
 )
 const where = computed(() =>
   props.settings.images_storage === 'cloud'
-    ? 'on Cloud storage'
+    ? t('webui.admin.group_settings_panel.where_cloud')
     : props.settings.images_storage === 'local'
-      ? 'on this server'
-      : 'stored',
+      ? t('webui.admin.group_settings_panel.where_local')
+      : t('webui.admin.group_settings_panel.where_stored'),
 )
+const clearBody = computed(() => {
+  const key =
+    props.settings.images_storage === 'cloud'
+      ? 'webui.admin.group_settings_panel.clear_body_cloud'
+      : props.settings.images_storage === 'local'
+        ? 'webui.admin.group_settings_panel.clear_body_local'
+        : 'webui.admin.group_settings_panel.clear_body_stored'
+  return t(key, { count: formatCount(stats.value.count) })
+})
 const dirty = computed(() => JSON.stringify(form.value) !== JSON.stringify(pick(props.settings)))
 const valid = computed(() => createMaxValid.value && memberMaxValid.value)
 const busyHint = computed(
   () =>
     ({
-      fewer: 'Posts need twice the usual activity before people hear they are taking off.',
-      normal: 'The usual bar, which rises with group size.',
-      more: 'Posts need half the usual activity. Good for small, quiet servers.',
+      fewer: t('webui.admin.group_settings_panel.busy_fewer_hint'),
+      normal: t('webui.admin.group_settings_panel.busy_normal_hint'),
+      more: t('webui.admin.group_settings_panel.busy_more_hint'),
     })[form.value.busy_level],
 )
 
@@ -125,7 +140,7 @@ function pick(value: GroupSettings): GroupSettingsInput {
 function softwareLabel(entry: string): string {
   const [name, version] = entry.split(':')
   const label = SOFTWARE_NAMES[name] ?? name.charAt(0).toUpperCase() + name.slice(1)
-  return version ? `${label} ${version} and newer` : label
+  return version ? t('webui.admin.group_settings_panel.software_version', { label, version }) : label
 }
 
 function addSoftware() {
@@ -135,16 +150,16 @@ function addSoftware() {
     return
   }
   if (!SOFTWARE_PATTERN.test(value)) {
-    softwareError.value = 'Use a software name, with an optional version like lemmy:1.0.'
+    softwareError.value = t('webui.admin.group_settings_panel.software_invalid')
     return
   }
   const name = value.split(':')[0]
   if (form.value.private_software.some((entry) => entry.split(':')[0] === name)) {
-    softwareError.value = `${softwareLabel(name)} is already on the list.`
+    softwareError.value = t('webui.admin.group_settings_panel.software_duplicate', { name: softwareLabel(name) })
     return
   }
   if (form.value.private_software.length >= SOFTWARE_LIMIT) {
-    softwareError.value = `Up to ${SOFTWARE_LIMIT} entries.`
+    softwareError.value = t('webui.admin.group_settings_panel.software_limit', { max: SOFTWARE_LIMIT })
     return
   }
   form.value.private_software = [...form.value.private_software, value]
@@ -174,7 +189,7 @@ function submit() {
         saved.value = true
       },
       onError: (failure) => {
-        error.value = getErrorMessage(failure, 'The settings could not be saved.')
+        error.value = getErrorMessage(failure, t('webui.admin.group_settings_panel.save_error'))
       },
     },
   )
@@ -184,7 +199,7 @@ function copyImages() {
   imagesError.value = ''
   images.copy.mutate(undefined, {
     onError: (failure) => {
-      imagesError.value = getErrorMessage(failure, 'Copying could not start.')
+      imagesError.value = getErrorMessage(failure, t('webui.admin.group_settings_panel.copy_error'))
     },
   })
 }
@@ -196,7 +211,7 @@ function clearImages() {
       clearing.value = false
     },
     onError: (failure) => {
-      imagesError.value = getErrorMessage(failure, 'Clearing could not start.')
+      imagesError.value = getErrorMessage(failure, t('webui.admin.group_settings_panel.clear_error'))
     },
   })
 }
@@ -223,23 +238,29 @@ const field =
     <div class="grid items-start gap-4 lg:grid-cols-2">
       <div class="flex flex-col gap-4">
         <section :class="card" aria-labelledby="group-settings-general">
-          <h2 id="group-settings-general" class="mb-2 text-title">General</h2>
+          <h2 id="group-settings-general" class="mb-2 text-title">
+            {{ t('webui.admin.group_settings_panel.general') }}
+          </h2>
           <div :class="row">
             <span class="flex flex-1 flex-col">
-              <span class="font-semibold">Groups</span>
-              <span class="text-small text-mute">Turn off to hide groups everywhere</span>
+              <span class="font-semibold">{{ t('webui.admin.group_settings_panel.groups') }}</span>
+              <span class="text-small text-mute">{{ t('webui.admin.group_settings_panel.groups_hint') }}</span>
             </span>
-            <AdminSwitch :checked="form.enabled" label="Groups" @toggle="form.enabled = !form.enabled" />
+            <AdminSwitch
+              :checked="form.enabled"
+              :label="t('webui.admin.group_settings_panel.groups')"
+              @toggle="form.enabled = !form.enabled"
+            />
           </div>
           <label class="flex flex-col gap-1.5 border-t border-line py-3 font-semibold">
-            Who can start a group
+            {{ t('webui.admin.group_settings_panel.create_mode') }}
             <select v-model="form.create_mode" :class="selectClass" class="bg-surface font-normal">
               <option v-for="mode in modes" :key="mode.key" :value="mode.key">{{ mode.label }}</option>
             </select>
           </label>
           <div class="grid grid-cols-2 items-end gap-2.5 border-t border-line py-3">
             <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Groups per person
+              {{ t('webui.admin.group_settings_panel.create_max') }}
               <input
                 v-model.number="form.create_max"
                 type="number"
@@ -251,7 +272,7 @@ const field =
               />
             </label>
             <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Members per group
+              {{ t('webui.admin.group_settings_panel.member_max') }}
               <input
                 v-model.number="form.member_max"
                 type="number"
@@ -263,52 +284,53 @@ const field =
               />
             </label>
             <p class="col-span-2 text-small text-mute">
-              Groups per person is how many one person can start. Admins have no limit. 0 members means no limit, and
-              the member limit applies when people join or get approved.
+              {{ t('webui.admin.group_settings_panel.limits_hint') }}
             </p>
           </div>
         </section>
 
         <section :class="card" aria-labelledby="group-settings-federation">
-          <h2 id="group-settings-federation" class="mb-2 text-title">Federation</h2>
+          <h2 id="group-settings-federation" class="mb-2 text-title">
+            {{ t('webui.admin.group_settings_panel.federation') }}
+          </h2>
           <p v-if="!settings.activitypub" class="mb-2 rounded-[16px] bg-surface px-4 py-3 text-small" role="status">
-            Federation is off for this whole server, so these take effect once it is on again.
+            {{ t('webui.admin.group_settings_panel.federation_off') }}
           </p>
           <div :class="row">
             <span class="flex flex-1 flex-col">
-              <span class="font-semibold">Groups here federate</span>
+              <span class="font-semibold">{{ t('webui.admin.group_settings_panel.federate') }}</span>
               <span class="text-small text-mute">
-                Groups started here get a handle like !photography@{{ appConfig.domain }} and take members and posts
-                from other servers
+                {{ t('webui.admin.group_settings_panel.federate_hint', { domain: appConfig.domain }) }}
               </span>
             </span>
             <AdminSwitch
               :checked="form.federation"
-              label="Groups here federate"
+              :label="t('webui.admin.group_settings_panel.federate')"
               @toggle="form.federation = !form.federation"
             />
           </div>
           <div :class="row">
             <span class="flex flex-1 flex-col">
-              <span class="font-semibold">Join groups on other servers</span>
+              <span class="font-semibold">{{ t('webui.admin.group_settings_panel.join_remote') }}</span>
               <span class="text-small text-mute">
-                People here can join Lemmy, PieFed and Mbin communities. Off keeps the ones people joined readable, but
-                they stop updating.
+                {{ t('webui.admin.group_settings_panel.join_remote_hint') }}
               </span>
             </span>
             <AdminSwitch
               :checked="form.federation_remote"
-              label="Join groups on other servers"
+              :label="t('webui.admin.group_settings_panel.join_remote')"
               @toggle="form.federation_remote = !form.federation_remote"
             />
           </div>
           <div class="flex flex-col gap-2 border-t border-line py-3" data-group-private-software>
-            <span class="font-semibold">Private groups share posts with</span>
+            <span class="font-semibold">{{ t('webui.admin.group_settings_panel.private_software') }}</span>
             <span class="text-small text-mute">
-              Only servers running this software get posts from private groups, since they keep them private. Add a
-              version to require it or newer, like lemmy:1.0.
+              {{ t('webui.admin.group_settings_panel.private_software_hint') }}
             </span>
-            <ul class="flex flex-wrap gap-1.5" aria-label="Software that gets private group posts">
+            <ul
+              class="flex flex-wrap gap-1.5"
+              :aria-label="t('webui.admin.group_settings_panel.private_software_list')"
+            >
               <li
                 v-for="entry in form.private_software"
                 :key="entry"
@@ -318,14 +340,14 @@ const field =
                 <button
                   type="button"
                   class="flex size-6 items-center justify-center rounded-full hover:bg-tile"
-                  :aria-label="`Remove ${softwareLabel(entry)}`"
+                  :aria-label="t('webui.admin.group_settings_panel.remove_software', { name: softwareLabel(entry) })"
                   @click="removeSoftware(entry)"
                 >
                   <AppIcon name="close" :size="14" />
                 </button>
               </li>
               <li v-if="!form.private_software.length" class="text-small text-mute">
-                Nobody. Private groups stay on this server.
+                {{ t('webui.admin.group_settings_panel.private_software_none') }}
               </li>
             </ul>
             <div class="flex gap-2">
@@ -334,35 +356,41 @@ const field =
                 type="text"
                 autocomplete="off"
                 spellcheck="false"
-                placeholder="Software, like mbin or lemmy:1.0"
-                aria-label="Add software"
+                :placeholder="t('webui.admin.group_settings_panel.software_placeholder')"
+                :aria-label="t('webui.admin.group_settings_panel.add_software')"
                 :class="field"
                 class="min-w-0 flex-1"
                 @keydown.enter.prevent="addSoftware"
               />
-              <button type="button" :class="secondaryButton" @click="addSoftware">Add</button>
+              <button type="button" :class="secondaryButton" @click="addSoftware">{{ t('webui.common.add') }}</button>
             </div>
             <p v-if="softwareError" class="text-small text-like" role="alert">{{ softwareError }}</p>
           </div>
         </section>
 
         <section :class="card" aria-labelledby="group-settings-notifications">
-          <h2 id="group-settings-notifications" class="mb-2 text-title">Notifications</h2>
+          <h2 id="group-settings-notifications" class="mb-2 text-title">
+            {{ t('webui.admin.group_settings_panel.notifications') }}
+          </h2>
           <div :class="row" class="flex-wrap">
             <span class="flex min-w-[220px] flex-1 flex-col">
-              <span class="font-semibold">Busy post alerts</span>
+              <span class="font-semibold">{{ t('webui.admin.group_settings_panel.busy_alerts') }}</span>
               <span class="text-small text-mute">{{ busyHint }}</span>
             </span>
-            <AdminChoice v-model="form.busy_level" :options="BUSY" label="Busy post alerts" />
+            <AdminChoice
+              v-model="form.busy_level"
+              :options="BUSY"
+              :label="t('webui.admin.group_settings_panel.busy_alerts')"
+            />
           </div>
           <div :class="row">
             <span class="flex flex-1 flex-col">
-              <span class="font-semibold">Member milestones</span>
-              <span class="text-small text-mute">Tell founders and admins at 100, 500, 1k members and up</span>
+              <span class="font-semibold">{{ t('webui.admin.group_settings_panel.milestones') }}</span>
+              <span class="text-small text-mute">{{ t('webui.admin.group_settings_panel.milestones_hint') }}</span>
             </span>
             <AdminSwitch
               :checked="form.milestones"
-              label="Member milestones"
+              :label="t('webui.admin.group_settings_panel.milestones')"
               @toggle="form.milestones = !form.milestones"
             />
           </div>
@@ -371,73 +399,85 @@ const field =
 
       <div class="flex flex-col gap-4">
         <section :class="card" aria-labelledby="group-settings-images" data-group-images>
-          <h2 id="group-settings-images" class="text-title">Images from other servers</h2>
-          <p class="mb-2 text-small text-mute">Off links straight to the other server.</p>
+          <h2 id="group-settings-images" class="text-title">{{ t('webui.admin.group_settings_panel.images') }}</h2>
+          <p class="mb-2 text-small text-mute">{{ t('webui.admin.group_settings_panel.images_hint') }}</p>
           <div :class="row" class="flex-wrap">
             <span class="flex min-w-[200px] flex-1 flex-col">
-              <span class="font-semibold">Keep a copy</span>
-              <span class="text-small text-mute">Avatars, headers and photos from groups people here joined</span>
+              <span class="font-semibold">{{ t('webui.admin.group_settings_panel.keep_copy') }}</span>
+              <span class="text-small text-mute">{{ t('webui.admin.group_settings_panel.keep_copy_hint') }}</span>
             </span>
-            <AdminChoice v-model="form.images_storage" :options="storages" label="Keep a copy" />
+            <AdminChoice
+              v-model="form.images_storage"
+              :options="storages"
+              :label="t('webui.admin.group_settings_panel.keep_copy')"
+            />
           </div>
           <p v-if="!settings.cloud_ready && settings.images_storage !== 'cloud'" class="pb-3 text-small text-mute">
-            Cloud storage needs to be set up in Storage settings first.
+            {{ t('webui.admin.group_settings_panel.cloud_needed') }}
           </p>
           <fieldset :disabled="!copying" class="flex flex-col disabled:opacity-50">
-            <legend class="sr-only">What to copy</legend>
+            <legend class="sr-only">{{ t('webui.admin.group_settings_panel.what_to_copy') }}</legend>
             <div :class="row">
               <span class="flex flex-1 flex-col">
-                <span class="font-semibold">Avatars and headers</span>
+                <span class="font-semibold">{{ t('webui.admin.group_settings_panel.avatars') }}</span>
                 <span class="text-small text-mute">
-                  Resized to 400px and 1500px wide. Kept while anyone here is in the group
+                  {{ t('webui.admin.group_settings_panel.avatars_hint') }}
                 </span>
               </span>
               <AdminSwitch
                 :checked="form.images_avatars"
                 :disabled="!copying"
-                label="Avatars and headers"
+                :label="t('webui.admin.group_settings_panel.avatars')"
                 @toggle="form.images_avatars = !form.images_avatars"
               />
             </div>
             <div :class="row">
               <span class="flex flex-1 flex-col">
-                <span class="font-semibold">Photos in posts and comments</span>
-                <span class="text-small text-mute">Up to the largest photo size in Posts and media</span>
+                <span class="font-semibold">{{ t('webui.admin.group_settings_panel.photos') }}</span>
+                <span class="text-small text-mute">{{ t('webui.admin.group_settings_panel.photos_hint') }}</span>
               </span>
               <AdminSwitch
                 :checked="form.images_photos"
                 :disabled="!copying"
-                label="Photos in posts and comments"
+                :label="t('webui.admin.group_settings_panel.photos')"
                 @toggle="form.images_photos = !form.images_photos"
               />
             </div>
             <div :class="row">
               <span class="flex flex-1 flex-col">
-                <span class="font-semibold">Link previews</span>
-                <span class="text-small text-mute">Images on link cards from Lemmy and PieFed posts</span>
+                <span class="font-semibold">{{ t('webui.admin.group_settings_panel.links') }}</span>
+                <span class="text-small text-mute">{{ t('webui.admin.group_settings_panel.links_hint') }}</span>
               </span>
               <AdminSwitch
                 :checked="form.images_links"
                 :disabled="!copying"
-                label="Link previews"
+                :label="t('webui.admin.group_settings_panel.links')"
                 @toggle="form.images_links = !form.images_links"
               />
             </div>
             <div class="flex flex-col gap-2 border-t border-line py-3">
               <span class="flex flex-col">
-                <span class="font-semibold">Remove photo copies after</span>
+                <span class="font-semibold">{{ t('webui.admin.group_settings_panel.keep_days') }}</span>
                 <span class="text-small text-mute">
-                  Counted from when the copy was made. After that, photos load from the other server again
+                  {{ t('webui.admin.group_settings_panel.keep_days_hint') }}
                 </span>
               </span>
-              <AdminChoice v-model="form.images_keep_days" :options="KEEP" label="Remove photo copies after" />
+              <AdminChoice
+                v-model="form.images_keep_days"
+                :options="KEEP"
+                :label="t('webui.admin.group_settings_panel.keep_days')"
+              />
             </div>
           </fieldset>
 
-          <div class="grid grid-cols-3 gap-2 border-t border-line pt-3" aria-label="Copies" role="group">
+          <div
+            class="grid grid-cols-3 gap-2 border-t border-line pt-3"
+            :aria-label="t('webui.admin.group_settings_panel.copies')"
+            role="group"
+          >
             <div class="flex flex-col gap-0.5 rounded-[16px] bg-surface px-3.5 py-3">
               <b class="font-display text-[18px] tabular-nums">{{ formatCount(stats.count) }}</b>
-              <span class="text-caption text-mute">images kept</span>
+              <span class="text-caption text-mute">{{ t('webui.admin.group_settings_panel.images_kept') }}</span>
             </div>
             <div class="flex flex-col gap-0.5 rounded-[16px] bg-surface px-3.5 py-3">
               <b class="font-display text-[18px] tabular-nums">{{ formatBytes(stats.bytes) }}</b>
@@ -445,7 +485,7 @@ const field =
             </div>
             <div class="flex flex-col gap-0.5 rounded-[16px] bg-surface px-3.5 py-3">
               <b class="font-display text-[18px] tabular-nums">{{ formatCount(stats.failed) }}</b>
-              <span class="text-caption text-mute">could not copy</span>
+              <span class="text-caption text-mute">{{ t('webui.admin.group_settings_panel.could_not_copy') }}</span>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 pt-3">
@@ -455,7 +495,7 @@ const field =
               :disabled="dirty || busyImages || settings.images_storage === 'off'"
               @click="copyImages"
             >
-              Copy existing images
+              {{ t('webui.admin.group_settings_panel.copy_existing') }}
             </button>
             <button
               type="button"
@@ -463,17 +503,22 @@ const field =
               :disabled="dirty || busyImages || stats.count + stats.failed === 0"
               @click="((imagesError = ''), (clearing = true))"
             >
-              Clear copies
+              {{ t('webui.admin.group_settings_panel.clear_copies') }}
             </button>
             <span v-if="stats.state" class="text-small text-ink-soft" role="status">
-              {{ stats.state === 'copying' ? 'Copying images in the background' : 'Clearing copies in the background' }}
+              {{
+                stats.state === 'copying'
+                  ? t('webui.admin.group_settings_panel.state_copying')
+                  : t('webui.admin.group_settings_panel.state_clearing')
+              }}
             </span>
-            <span v-else-if="dirty" class="text-small text-mute">Save your changes first</span>
+            <span v-else-if="dirty" class="text-small text-mute">
+              {{ t('webui.admin.group_settings_panel.save_first') }}
+            </span>
           </div>
           <p v-if="imagesError && !clearing" class="pt-2 text-small text-like" role="alert">{{ imagesError }}</p>
           <p class="pt-3 text-small text-mute">
-            While a copy exists, people's browsers load it from here instead of the other server. Copies already made
-            stay where they are if you change these settings, until they are removed or cleared.
+            {{ t('webui.admin.group_settings_panel.copies_note') }}
           </p>
         </section>
       </div>
@@ -481,21 +526,21 @@ const field =
 
     <div class="flex flex-wrap items-center justify-end gap-2.5">
       <p v-if="error" class="mr-auto text-small text-like" role="alert">{{ error }}</p>
-      <p v-else-if="saved" class="mr-auto text-small text-ink-soft" role="status">Saved.</p>
+      <p v-else-if="saved" class="mr-auto text-small text-ink-soft" role="status">{{ t('webui.common.saved') }}</p>
       <button type="button" :class="secondaryButton" :disabled="!dirty || save.isPending.value" @click="discard">
-        Discard
+        {{ t('webui.common.discard') }}
       </button>
       <button type="submit" :class="primaryButton" :disabled="!dirty || !valid || save.isPending.value">
-        {{ save.isPending.value ? 'Saving' : 'Save changes' }}
+        {{ save.isPending.value ? t('webui.common.saving') : t('webui.common.save_changes') }}
       </button>
     </div>
 
     <ConfirmModal
       v-if="clearing"
-      title="Clear image copies"
-      :body="`This deletes ${formatCount(stats.count)} copies ${where}. Avatars, headers and photos load from the other servers again until new copies are made.`"
-      confirm-label="Clear copies"
-      pending-label="Clearing"
+      :title="t('webui.admin.group_settings_panel.clear_title')"
+      :body="clearBody"
+      :confirm-label="t('webui.admin.group_settings_panel.clear_copies')"
+      :pending-label="t('webui.admin.group_settings_panel.clearing')"
       tone="danger"
       :pending="images.clear.isPending.value"
       :error="imagesError"

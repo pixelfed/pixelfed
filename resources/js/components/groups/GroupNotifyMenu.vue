@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import GroupNotifyTypesModal from '@/components/groups/GroupNotifyTypesModal.vue'
 import { useUpdateGroupNotify } from '@/composables/useGroupNotifications'
 import type { GroupNotifyLevel } from '@/types/groups'
-import { NOTIFY_LEVELS, notifyLevelIcon, notifyLevelLabel } from '@/utils/groupNotifications'
+import { notifyLevelIcon, notifyLevelLabel, notifyLevels } from '@/utils/groupNotifications'
 
 const props = withDefaults(
   defineProps<{
@@ -19,11 +20,18 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const update = useUpdateGroupNotify()
 const choosing = ref(false)
 
 const icon = computed(() => notifyLevelIcon(props.level))
-const label = computed(() => `Notifications for ${props.group.name}: ${notifyLevelLabel(props.level)}`)
+const label = computed(() =>
+  t('webui.groups.group_notify_menu.trigger_label', {
+    name: props.group.name,
+    level: notifyLevelLabel(props.level, t),
+  }),
+)
+const options = computed(() => notifyLevels(t))
 
 function pick(level: GroupNotifyLevel) {
   if (level !== props.level) {
@@ -33,7 +41,11 @@ function pick(level: GroupNotifyLevel) {
 </script>
 
 <template>
-  <DropdownMenu :label="`Notifications for ${group.name}`" :title="group.name" :width="320">
+  <DropdownMenu
+    :label="t('webui.groups.group_notify_menu.menu_label', { name: group.name })"
+    :title="group.name"
+    :width="320"
+  >
     <template #trigger="{ toggle, expanded }">
       <button
         v-if="variant === 'pill'"
@@ -46,7 +58,7 @@ function pick(level: GroupNotifyLevel) {
         @click="toggle"
       >
         <AppIcon :name="icon" :size="16" />
-        {{ notifyLevelLabel(level) }}
+        {{ notifyLevelLabel(level, t) }}
         <AppIcon name="chevron-down" :size="14" />
       </button>
       <button
@@ -63,7 +75,7 @@ function pick(level: GroupNotifyLevel) {
       </button>
     </template>
     <DropdownItem
-      v-for="option in NOTIFY_LEVELS"
+      v-for="option in options"
       :key="option.key"
       :sub="option.hint"
       :checked="level === option.key"
@@ -74,11 +86,11 @@ function pick(level: GroupNotifyLevel) {
     <DropdownItem
       icon="settings-outline"
       divided
-      :sub="level === 'custom' ? 'Custom for this group' : ''"
+      :sub="level === 'custom' ? t('webui.groups.group_notify_menu.custom_hint') : ''"
       :checked="level === 'custom'"
       @select="choosing = true"
     >
-      Choose types for this group
+      {{ t('webui.groups.group_notify_menu.choose_types') }}
     </DropdownItem>
   </DropdownMenu>
 

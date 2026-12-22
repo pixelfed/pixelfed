@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fetchGroupMentions } from '@/api/groups'
 import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   done: []
 }>()
 
+const { t } = useI18n()
 const config = useGroupsConfig()
 const update = useUpdateGroupComment(() => props.groupId)
 
@@ -116,7 +118,7 @@ function submit() {
     {
       onSuccess: () => emit('done'),
       onError: (error) => {
-        failure.value = getErrorMessage(error, 'Your edit was not saved.')
+        failure.value = getErrorMessage(error, t('webui.groups.group_comment_editor.save_failed'))
       },
     },
   )
@@ -136,7 +138,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
   <form
     ref="form"
     class="flex w-full flex-col gap-1"
-    aria-label="Edit comment"
+    :aria-label="t('webui.groups.group_comment_editor.form_label')"
     data-group-comment-editor
     @submit.prevent="submit"
     @focusout="onFocusOut"
@@ -150,8 +152,8 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           v-model="spoiler"
           type="text"
           :maxlength="maxWarning"
-          placeholder="Content warning, what is this about?"
-          aria-label="Content warning"
+          :placeholder="t('webui.groups.group_comment_editor.warning_placeholder')"
+          :aria-label="t('webui.groups.group_comment_editor.warning_label')"
           class="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none placeholder:font-normal placeholder:text-mute"
           @keydown="onKeydown"
         />
@@ -168,8 +170,8 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           :aria-expanded="suggest.open.value"
           :aria-controls="`${suggest.uid}-list`"
           :aria-activedescendant="suggest.activeId.value"
-          aria-label="Comment"
-          placeholder="Write a comment…"
+          :aria-label="t('webui.common.comment')"
+          :placeholder="t('webui.groups.group_comment_editor.write_placeholder')"
           class="block [field-sizing:content] max-h-60 min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
           @input="suggest.detect"
           @click="suggest.detect"
@@ -185,12 +187,16 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           <button
             type="button"
             :aria-expanded="editingAlt"
-            :aria-label="needsAlt ? 'Add alt text, required' : undefined"
+            :aria-label="needsAlt ? t('webui.groups.group_comment_editor.alt_required_label') : undefined"
             class="absolute bottom-1 left-1 flex h-[18px] items-center rounded-[5px] px-1.5 text-[10px] font-bold tracking-[0.04em] text-white"
             :class="needsAlt ? 'bg-black/80 ring-2 ring-white' : 'bg-black/60'"
             @click="editingAlt = !editingAlt"
           >
-            {{ alt ? 'ALT' : '+ ALT' }}
+            {{
+              alt
+                ? t('webui.groups.group_comment_editor.alt_badge')
+                : t('webui.groups.group_comment_editor.alt_add_badge')
+            }}
           </button>
         </div>
         <input
@@ -198,21 +204,21 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           v-model="alt"
           type="text"
           :maxlength="maxAlt"
-          placeholder="Describe this photo for people who can't see it"
-          aria-label="Alt text"
+          :placeholder="t('webui.groups.group_comment_editor.alt_placeholder')"
+          :aria-label="t('webui.groups.group_comment_editor.alt_label')"
           :aria-required="needsAlt || undefined"
           class="h-9 rounded-[10px] border border-edge bg-surface px-3 text-[14px] outline-none focus:border-ink"
           @keydown.enter.prevent="editingAlt = false"
         />
         <p v-if="needsAlt" class="text-caption text-mute" data-group-comment-alt-hint>
-          Add alt text to save this photo.
+          {{ t('webui.groups.group_comment_editor.alt_hint') }}
         </p>
       </div>
 
       <div class="flex items-center gap-0.5 px-1.5 pb-1.5">
         <button
           type="button"
-          aria-label="Content warning"
+          :aria-label="t('webui.groups.group_comment_editor.warning_label')"
           :aria-pressed="spoiler !== null"
           :class="[tool, spoiler !== null ? 'bg-hover text-ink' : 'text-mute hover:text-ink']"
           @click="toggleWarning"
@@ -221,8 +227,8 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
         </button>
         <button
           type="button"
-          aria-label="Preview"
-          title="Preview"
+          :aria-label="t('webui.common.preview')"
+          :title="t('webui.common.preview')"
           :disabled="!text.trim()"
           :class="[tool, 'text-mute hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent']"
           data-group-preview-open
@@ -234,7 +240,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
         <span
           class="mr-2 text-caption tabular-nums"
           :class="remaining < 0 ? 'font-semibold text-like' : remaining <= 100 ? 'text-ink-soft' : 'text-mute'"
-          :aria-label="`${remaining} characters left`"
+          :aria-label="t('webui.groups.group_comment_editor.characters_left', { count: remaining })"
         >
           {{ remaining }}
         </span>
@@ -243,7 +249,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           class="h-8 rounded-full px-3 text-small font-semibold text-ink-soft hover:bg-hover"
           @click="emit('done')"
         >
-          Cancel
+          {{ t('webui.common.cancel') }}
         </button>
         <button
           type="submit"
@@ -251,12 +257,12 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           class="h-8 rounded-full px-4 text-small font-semibold"
           :class="canSave ? 'bg-accent text-on-accent' : 'bg-screen text-mute'"
         >
-          {{ update.isPending.value ? 'Saving' : 'Save' }}
+          {{ update.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
         </button>
       </div>
     </div>
     <p v-if="failure" class="pl-3 text-caption text-like" role="alert">{{ failure }}</p>
-    <p v-else class="pl-3 text-caption text-mute">Escape to cancel. Control or Command and Enter saves.</p>
+    <p v-else class="pl-3 text-caption text-mute">{{ t('webui.groups.group_comment_editor.keys_hint') }}</p>
     <GroupDraftPreviewSheet
       v-if="previewing"
       v-model:text="text"
@@ -264,8 +270,8 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
       :group-id="groupId"
       :spoiler="spoiler"
       :photos="photo ? [{ url: photo.preview_url || photo.url, alt }] : []"
-      submit-label="Save"
-      busy-label="Saving"
+      :submit-label="t('webui.common.save')"
+      :busy-label="t('webui.common.saving')"
       :can-submit="canSave"
       :busy="update.isPending.value"
       :failure="failure"

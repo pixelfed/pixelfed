@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import { useEmojiCatalog } from '@/composables/useEmojiCatalog'
 import { SUGGESTED_EMOJI, useEmojiPreferences } from '@/composables/useEmojiPreferences'
@@ -44,6 +45,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const { catalog, failed, load, custom } = useEmojiCatalog()
 const { frequent, tone, setTone, sync } = useEmojiPreferences()
 
@@ -99,18 +101,22 @@ const customSections = computed(() => {
   return [...byCategory]
 })
 
+function groupLabel(index: number): string {
+  const group = GROUPS[index]
+  return group ? t(group.label) : ''
+}
 const browseSections = computed<Section[]>(() => {
   const list: Section[] = [
     {
       id: 'frequent',
-      label: learned.value.length ? 'Frequently used' : 'Suggested',
+      label: learned.value.length ? t('webui.emoji.frequently_used') : t('webui.emoji.suggested'),
       tab: 'frequent',
       items: frequentItems.value,
     },
   ]
   catalog.value?.groups.forEach((items, index) => {
     if (items.length) {
-      list.push({ id: `group-${index}`, label: GROUPS[index]?.label ?? '', tab: `group-${index}`, items })
+      list.push({ id: `group-${index}`, label: groupLabel(index), tab: `group-${index}`, items })
     }
   })
   for (const [category, items] of customSections.value) {
@@ -128,17 +134,32 @@ const sections = computed<Section[]>(() => {
   const own = results.value.filter((item) => item.kind === 'custom')
   const system = results.value.filter((item) => item.kind === 'system')
   return [
-    { id: 'custom-results', label: 'Custom', tab: '', items: own },
-    { id: 'system-results', label: own.length ? 'Emoji' : 'Results', tab: '', items: system },
+    { id: 'custom-results', label: t('webui.emoji.custom'), tab: '', items: own },
+    {
+      id: 'system-results',
+      label: own.length ? t('webui.emoji.label') : t('webui.emoji.results'),
+      tab: '',
+      items: system,
+    },
   ].filter((section) => section.items.length)
 })
 
 const tabs = computed<Tab[]>(() => [
-  { id: 'frequent', label: browseSections.value[0]?.label ?? 'Frequently used', icon: 'time-outline', image: null },
-  ...GROUPS.map((group, index) => ({ id: `group-${index}`, label: group.label, icon: group.icon, image: null })).filter(
-    (tab) => browseSections.value.some((section) => section.tab === tab.id),
-  ),
-  ...(custom.value[0] ? [{ id: 'custom', label: 'Custom emoji', icon: null, image: custom.value[0].url }] : []),
+  {
+    id: 'frequent',
+    label: browseSections.value[0]?.label ?? t('webui.emoji.frequently_used'),
+    icon: 'time-outline',
+    image: null,
+  },
+  ...GROUPS.map((group, index) => ({
+    id: `group-${index}`,
+    label: t(group.label),
+    icon: group.icon,
+    image: null,
+  })).filter((tab) => browseSections.value.some((section) => section.tab === tab.id)),
+  ...(custom.value[0]
+    ? [{ id: 'custom', label: t('webui.emoji.custom_emoji'), icon: null, image: custom.value[0].url }]
+    : []),
 ])
 
 const layout = computed(() => {
@@ -548,8 +569,8 @@ defineExpose({ focus: () => search.value?.focus({ preventScroll: true }) })
           ref="search"
           v-model="query"
           type="search"
-          placeholder="Search emoji"
-          aria-label="Search emoji"
+          :placeholder="t('webui.emoji.search')"
+          :aria-label="t('webui.emoji.search')"
           :aria-controls="`${uid}-grid`"
           autocomplete="off"
           spellcheck="false"
@@ -560,7 +581,7 @@ defineExpose({ focus: () => search.value?.focus({ preventScroll: true }) })
         <button
           v-if="query"
           type="button"
-          aria-label="Clear search"
+          :aria-label="t('webui.common.clear_search')"
           class="flex size-6 shrink-0 items-center justify-center text-mute hover:text-ink"
           @click="query = ''"
         >
@@ -599,8 +620,8 @@ defineExpose({ focus: () => search.value?.focus({ preventScroll: true }) })
         v-else-if="failed && !layout.items.length"
         class="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-small text-mute"
       >
-        Emoji could not load.
-        <button type="button" class="font-semibold text-accent" @click="load">Try again</button>
+        {{ t('webui.emoji.load_failed') }}
+        <button type="button" class="font-semibold text-accent" @click="load">{{ t('webui.common.try_again') }}</button>
       </div>
       <div
         v-else-if="searching && !layout.items.length"
@@ -608,14 +629,14 @@ defineExpose({ focus: () => search.value?.focus({ preventScroll: true }) })
         class="flex h-full flex-col items-center justify-center gap-1.5 px-6 pb-4 text-center text-[14px] text-mute"
       >
         <span class="font-emoji text-[30px] leading-none" aria-hidden="true">&#x1F50D;</span>
-        No emoji match “{{ query.trim() }}”
+        {{ t('webui.emoji.no_match', { query: query.trim() }) }}
       </div>
       <div
         v-else
         :id="`${uid}-grid`"
         ref="grid"
         role="grid"
-        :aria-label="searching ? 'Search results' : 'Emoji'"
+        :aria-label="searching ? t('webui.emoji.search_results') : t('webui.emoji.label')"
         :aria-rowcount="layout.rows.length"
         class="relative w-full"
         :style="{ height: `${layout.height}px` }"
@@ -677,7 +698,7 @@ defineExpose({ focus: () => search.value?.focus({ preventScroll: true }) })
         <div
           v-if="variants"
           role="group"
-          aria-label="Skin tones"
+          :aria-label="t('webui.emoji.skin_tones')"
           class="absolute z-10 flex gap-0.5 rounded-2xl border border-line bg-surface p-1.5 shadow-dock"
           :style="{ top: `${variants.top}px`, left: `${variants.left}px` }"
           data-emoji-variants
@@ -686,7 +707,9 @@ defineExpose({ focus: () => search.value?.focus({ preventScroll: true }) })
             v-for="(text, position) in variantList(variants.index)"
             :key="text"
             type="button"
-            :aria-label="position === 0 ? 'No skin tone' : `Skin tone ${position}`"
+            :aria-label="
+              position === 0 ? t('webui.emoji.no_skin_tone') : t('webui.emoji.skin_tone_number', { number: position })
+            "
             class="flex size-10 items-center justify-center rounded-[10px] hover:bg-tile focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             @click.stop="chooseVariant(text)"
           >
@@ -698,13 +721,15 @@ defineExpose({ focus: () => search.value?.focus({ preventScroll: true }) })
 
     <div class="flex h-[58px] shrink-0 items-center gap-2.5 border-t border-line px-3.5">
       <template v-if="toneMenu">
-        <span class="text-caption font-semibold text-mute">Skin tone</span>
+        <span class="text-caption font-semibold text-mute">{{ t('webui.emoji.skin_tone') }}</span>
         <span class="ml-auto flex gap-0.5">
           <button
             v-for="value in 6"
             :key="value"
             type="button"
-            :aria-label="value === 1 ? 'No skin tone' : `Skin tone ${value - 1}`"
+            :aria-label="
+              value === 1 ? t('webui.emoji.no_skin_tone') : t('webui.emoji.skin_tone_number', { number: value - 1 })
+            "
             :aria-pressed="tone === value - 1"
             class="flex size-9 items-center justify-center rounded-[10px] hover:bg-tile"
             :class="tone === value - 1 ? 'bg-tile' : ''"
@@ -727,18 +752,24 @@ defineExpose({ focus: () => search.value?.focus({ preventScroll: true }) })
           <span class="flex min-w-0 flex-col leading-[1.25]">
             <b class="truncate text-[14px]">{{ preview.kind === 'custom' ? preview.shortcode : preview.name }}</b>
             <span class="truncate text-caption text-mute">
-              {{ preview.kind === 'custom' ? `${shortcodeOf(preview)} · custom` : shortcodeOf(preview) }}
+              {{
+                preview.kind === 'custom'
+                  ? t('webui.emoji.custom_shortcode', { shortcode: shortcodeOf(preview) })
+                  : shortcodeOf(preview)
+              }}
             </span>
           </span>
         </template>
         <button
           type="button"
           :aria-expanded="toneMenu"
-          :aria-label="`Skin tone: ${tone === 0 ? 'none' : tone}`"
+          :aria-label="
+            tone === 0 ? t('webui.emoji.skin_tone_current_none') : t('webui.emoji.skin_tone_current', { number: tone })
+          "
           class="ml-auto flex h-9 shrink-0 items-center gap-1.5 rounded-full pr-1.5 pl-2.5 text-caption text-mute hover:bg-tile hover:text-ink"
           @click="toneMenu = true"
         >
-          Skin tone
+          {{ t('webui.emoji.skin_tone') }}
           <span class="font-emoji text-[20px] leading-none" aria-hidden="true">{{ toneGlyph(tone) }}</span>
         </button>
       </template>

@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import CollectionThumb from '@/components/CollectionThumb.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import type { Collection } from '@/types/pixelfed'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { primaryButton, secondaryButton } from '@/utils/form'
 import { MAX_PINNED_COLLECTIONS } from '@/utils/profileDisplay'
 
+const { t } = useI18n()
 const props = defineProps<{
   collections: Collection[]
   selected: string[]
@@ -43,19 +45,19 @@ function toggle(collection: Collection) {
 </script>
 
 <template>
-  <ModalShell label="Pin collections" @close="emit('close')">
+  <ModalShell :label="t('webui.settings.pinned_collections.pin')" @close="emit('close')">
     <div class="flex max-h-full w-full max-w-[480px] flex-col overflow-hidden rounded-tile bg-surface" data-pin-picker>
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-6">
-        <h2 class="truncate font-display text-title-sm">Pin collections</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.settings.pinned_collections.pin') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
       <p class="px-6 pt-4 pb-2 text-small text-pretty text-mute">
-        Pick up to {{ MAX_PINNED_COLLECTIONS }}. They show above the tabs on your profile, in the order you pick them.
+        {{ t('webui.settings.pinned_collections.picker_intro', { max: MAX_PINNED_COLLECTIONS }) }}
       </p>
       <ul
         v-if="pinnable.length"
         class="flex min-h-0 flex-col overflow-y-auto py-1"
-        aria-label="Your public collections"
+        :aria-label="t('webui.settings.pinned_collections.public_list_label')"
       >
         <li v-for="collection in pinnable" :key="collection.id">
           <button
@@ -68,10 +70,20 @@ function toggle(collection: Collection) {
           >
             <CollectionThumb :collection="collection" />
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="truncate text-[15px] font-semibold">{{ collection.title || 'Untitled' }}</span>
+              <span class="truncate text-[15px] font-semibold">
+                {{ collection.title || t('webui.common.untitled') }}
+              </span>
               <span class="text-caption text-mute">
-                {{ collection.post_count > 0 ? pluralize(collection.post_count, 'post', 'posts') : 'No posts yet' }}
-                <template v-if="collection.sensitive">· Sensitive</template>
+                {{
+                  collection.post_count > 0
+                    ? t(
+                        'webui.settings.pinned_collections.post_count',
+                        { count: formatCount(collection.post_count) },
+                        collection.post_count,
+                      )
+                    : t('webui.settings.pinned_collections.no_posts')
+                }}
+                <template v-if="collection.sensitive">· {{ t('webui.common.sensitive') }}</template>
               </span>
             </span>
             <span
@@ -84,18 +96,21 @@ function toggle(collection: Collection) {
           </button>
         </li>
       </ul>
-      <p v-else class="px-6 py-8 text-center text-mute">You don't have any public collections yet.</p>
+      <p v-else class="px-6 py-8 text-center text-mute">{{ t('webui.settings.pinned_collections.none_public') }}</p>
       <p v-if="hiddenCount" class="px-6 pt-1 pb-3 text-caption text-mute">
-        Followers-only and draft collections can't be pinned, so
-        {{ hiddenCount === 1 ? '1 is' : `${hiddenCount} are` }} hidden here.
+        {{ t('webui.settings.pinned_collections.hidden_note', { count: formatCount(hiddenCount) }, hiddenCount) }}
       </p>
       <footer class="flex shrink-0 items-center justify-between gap-3 border-t border-line px-6 py-3">
         <span class="text-small text-mute" role="status">
-          {{ picked.length }} of {{ MAX_PINNED_COLLECTIONS }} pinned
+          {{
+            t('webui.settings.pinned_collections.pinned_count', { count: picked.length, max: MAX_PINNED_COLLECTIONS })
+          }}
         </span>
         <span class="flex gap-2">
-          <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
-          <button type="button" :class="primaryButton" @click="emit('done', picked)">Done</button>
+          <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
+          <button type="button" :class="primaryButton" @click="emit('done', picked)">
+            {{ t('webui.common.done') }}
+          </button>
         </span>
       </footer>
     </div>

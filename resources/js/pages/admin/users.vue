@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -30,27 +31,28 @@ import {
   userSortDirection,
 } from '@/utils/admin'
 import { secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
-const FILTERS: { key: UserFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'new', label: 'New' },
-  { key: 'staff', label: 'Staff' },
-  { key: 'limited', label: 'Limited' },
-  { key: 'suspended', label: 'Suspended' },
-  { key: 'unverified', label: 'Unverified email' },
-]
+const FILTERS = computed<{ key: UserFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'new', label: t('webui.admin.users.filter_new') },
+  { key: 'staff', label: t('webui.admin.users.filter_staff') },
+  { key: 'limited', label: t('webui.admin.users.filter_limited') },
+  { key: 'suspended', label: t('webui.admin.users.filter_suspended') },
+  { key: 'unverified', label: t('webui.admin.users.filter_unverified') },
+])
 
-const BULK_BUTTONS: { key: UserBulkAction; label: string; danger?: boolean }[] = [
-  { key: 'verify_email', label: 'Verify email' },
-  { key: 'limit', label: 'Limit' },
-  { key: 'suspend', label: 'Suspend' },
-]
+const BULK_BUTTONS = computed<{ key: UserBulkAction; label: string; danger?: boolean }[]>(() => [
+  { key: 'verify_email', label: t('webui.admin.users.bulk_verify') },
+  { key: 'limit', label: t('webui.admin.users.bulk_limit') },
+  { key: 'suspend', label: t('webui.admin.users.bulk_suspend') },
+])
 
-const DELETE_BUTTONS: { key: UserBulkAction; label: string; danger?: boolean }[] = [
-  { key: 'delete', label: 'Delete', danger: true },
-  { key: 'block_delete', label: 'Delete and block', danger: true },
-]
+const DELETE_BUTTONS = computed<{ key: UserBulkAction; label: string; danger?: boolean }[]>(() => [
+  { key: 'delete', label: t('webui.common.delete'), danger: true },
+  { key: 'block_delete', label: t('webui.admin.users.bulk_block_delete'), danger: true },
+])
 
 const CONFIRMED_BULK: UserBulkAction[] = ['suspend', 'limit', 'delete', 'block_delete']
 
@@ -60,10 +62,10 @@ const PER_PAGE_OPTIONS = [25, 50, 100] as const
 
 const PER_PAGE_KEY = 'pf:admin:users:per-page'
 
-const SCOPES: { key: 'local' | 'remote'; label: string }[] = [
-  { key: 'local', label: 'On this server' },
-  { key: 'remote', label: 'From other servers' },
-]
+const SCOPES = computed<{ key: 'local' | 'remote'; label: string }[]>(() => [
+  { key: 'local', label: t('webui.admin.users.scope_local') },
+  { key: 'remote', label: t('webui.admin.users.scope_remote') },
+])
 
 const route = useRoute()
 const router = useRouter()
@@ -101,7 +103,7 @@ const { session, can } = useAdminSession()
 
 const filter = computed<UserFilter>(() => {
   const value = route.query.filter
-  return typeof value === 'string' && FILTERS.some((f) => f.key === value) ? (value as UserFilter) : 'all'
+  return typeof value === 'string' && FILTERS.value.some((f) => f.key === value) ? (value as UserFilter) : 'all'
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
@@ -149,7 +151,9 @@ const rows = computed(() => list.data.value?.data ?? [])
 const meta = computed(() => list.data.value?.meta ?? null)
 const stats = computed(() => list.data.value?.stats ?? null)
 const canAct = computed(() => can('users.act'))
-const bulkButtons = computed(() => (list.data.value?.can?.delete ? [...BULK_BUTTONS, ...DELETE_BUTTONS] : BULK_BUTTONS))
+const bulkButtons = computed(() =>
+  list.data.value?.can?.delete ? [...BULK_BUTTONS.value, ...DELETE_BUTTONS.value] : BULK_BUTTONS.value,
+)
 const chips = computed<Record<'network' | 'country', string>>(() => {
   const filters = list.data.value?.filters
   const label = filters?.network?.asn === Number(network.value) ? filters.network.label : null
@@ -167,18 +171,18 @@ const tiles = computed(() => {
     return []
   }
   const out: { label: string; value: string; dark?: boolean; filter?: UserFilter; to?: string }[] = [
-    { label: 'New today', value: compactNumber(s.new_today), dark: true, filter: 'new' },
-    { label: 'Active this month', value: compactNumber(s.active_month) },
+    { label: t('webui.admin.users.tile_new'), value: compactNumber(s.new_today), dark: true, filter: 'new' },
+    { label: t('webui.admin.users.tile_active'), value: compactNumber(s.active_month) },
   ]
   if (s.waiting !== undefined) {
     out.push({
-      label: 'Waiting for approval',
+      label: t('webui.common.waiting_for_approval'),
       value: compactNumber(s.waiting),
       to: can('onboarding') ? '/i/admin/onboarding' : undefined,
     })
   }
-  out.push({ label: 'Limited', value: compactNumber(s.limited), filter: 'limited' })
-  out.push({ label: 'Suspended', value: compactNumber(s.suspended), filter: 'suspended' })
+  out.push({ label: t('webui.admin.users.filter_limited'), value: compactNumber(s.limited), filter: 'limited' })
+  out.push({ label: t('webui.admin.users.filter_suspended'), value: compactNumber(s.suspended), filter: 'suspended' })
   return out
 })
 
@@ -189,7 +193,11 @@ const footer = computed(() => {
   }
   const start = (m.page - 1) * m.per_page + 1
   const end = Math.min(m.total, start + rows.value.length - 1)
-  return `Showing ${formatCount(start)} to ${formatCount(end)} of ${formatCount(m.total)}`
+  return t('webui.admin.users.footer', {
+    start: formatCount(start),
+    end: formatCount(end),
+    total: formatCount(m.total),
+  })
 })
 
 const selectable = computed(() => rows.value.filter((row) => !row.is_admin))
@@ -205,34 +213,35 @@ const confirmCopy = computed(() => {
     return null
   }
   if ('bulk' in target) {
-    const people = pluralize(selected.value.length, 'account', 'accounts')
+    const count = formatCount(selected.value.length)
+    const size = selected.value.length
     switch (target.bulk) {
       case 'suspend':
         return {
-          title: `Suspend ${people}`,
-          body: "They are signed out of apps and can't post. Their profiles and posts are hidden until you lift the suspension. Nothing is deleted, and they can appeal.",
-          confirm: 'Suspend',
+          title: t('webui.admin.users.suspend_title', { count }, size),
+          body: t('webui.admin.users.suspend_body'),
+          confirm: t('webui.admin.users.bulk_suspend'),
           danger: false,
         }
       case 'delete':
         return {
-          title: `Delete ${people}`,
-          body: 'Removes them, their posts and all media. Other servers are told to delete their copies. This cannot be undone.',
-          confirm: `Delete ${people}`,
+          title: t('webui.admin.users.delete_title', { count }, size),
+          body: t('webui.admin.users.delete_body'),
+          confirm: t('webui.admin.users.delete_title', { count }, size),
           danger: true,
         }
       case 'block_delete':
         return {
-          title: `Delete and block ${people}`,
-          body: 'Deletes them and blocks their usernames and the IP addresses they joined from. Accounts with no signup IP on record are deleted without a block. Other servers are told to delete their copies. This cannot be undone.',
-          confirm: `Delete and block ${people}`,
+          title: t('webui.admin.users.block_delete_title', { count }, size),
+          body: t('webui.admin.users.block_delete_body'),
+          confirm: t('webui.admin.users.block_delete_title', { count }, size),
           danger: true,
         }
       default:
         return {
-          title: `Limit ${people}`,
-          body: 'They get the Limited member role. You can change what Limited allows on the Roles page.',
-          confirm: 'Limit',
+          title: t('webui.admin.users.limit_title', { count }, size),
+          body: t('webui.admin.users.limit_body'),
+          confirm: t('webui.admin.users.bulk_limit'),
           danger: false,
         }
     }
@@ -341,16 +350,14 @@ function bulkSummary(action: UserBulkAction, done: number, skipped: number, unbl
   const deleting = action === 'delete' || action === 'block_delete'
   const parts = [
     deleting
-      ? `Deleting ${pluralize(done, 'account', 'accounts')}.`
-      : `Updated ${pluralize(done, 'account', 'accounts')}.`,
+      ? t('webui.admin.users.summary_deleting', { count: formatCount(done) }, done)
+      : t('webui.admin.users.summary_updated', { count: formatCount(done) }, done),
   ]
   if (unblocked) {
-    parts.push(
-      `${pluralize(unblocked, 'account had no signup IP and was', 'accounts had no signup IP and were')} deleted without a block.`,
-    )
+    parts.push(t('webui.admin.users.summary_unblocked', { count: formatCount(unblocked) }, unblocked))
   }
   if (skipped) {
-    parts.push(`${pluralize(skipped, 'account was', 'accounts were')} skipped.`)
+    parts.push(t('webui.admin.users.summary_skipped', { count: formatCount(skipped) }, skipped))
   }
   return parts.join(' ')
 }
@@ -379,7 +386,7 @@ async function performBulk(action: UserBulkAction) {
     showNotice(bulkSummary(action, done, skipped, unblocked))
   } catch (error) {
     selected.value = selected.value.filter((id) => !processed.has(id))
-    const message = getErrorMessage(error, 'That did not work. Try again.')
+    const message = getErrorMessage(error, t('webui.admin.users.action_failed'))
     const full = processed.size ? `${bulkSummary(action, done, skipped, unblocked)} ${message}` : message
     if (confirming.value) {
       confirmError.value = full
@@ -409,7 +416,7 @@ function performRow(row: AdminUserRow, action: UserAction) {
         showNotice(`${userActionCopy(action, row.username).done}.`)
       },
       onError: (error) => {
-        const message = getErrorMessage(error, 'That did not work. Try again.')
+        const message = getErrorMessage(error, t('webui.admin.users.action_failed'))
         if (confirming.value) {
           confirmError.value = message
         } else {
@@ -456,14 +463,16 @@ onBeforeUnmount(() => {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Users</h1>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.users.title') }}
+        </h1>
         <p class="text-body-lg text-ink-soft">
           {{
             scope === 'remote'
-              ? 'People from other servers that this server knows about'
+              ? t('webui.admin.users.subtitle_remote')
               : stats
-                ? `${pluralize(stats.total, 'person has', 'people have')} an account on ${domain}`
-                : 'Accounts on this server'
+                ? t('webui.admin.users.subtitle_local', { count: formatCount(stats.total), domain }, stats.total)
+                : t('webui.admin.users.subtitle_fallback')
           }}
         </p>
       </div>
@@ -475,7 +484,7 @@ onBeforeUnmount(() => {
           class="gap-2"
           @click="emailChecksOpen = true"
         >
-          Email checks
+          {{ t('webui.admin.users.email_checks') }}
           <span
             v-if="counts.data.value?.email"
             class="rounded-full bg-accent px-2 text-caption leading-5 text-on-accent tabular-nums"
@@ -483,7 +492,9 @@ onBeforeUnmount(() => {
             {{ formatCount(counts.data.value.email) }}
           </span>
         </button>
-        <button type="button" :class="secondaryButton" @click="feedFiltersOpen = true">Filtered from feeds</button>
+        <button type="button" :class="secondaryButton" @click="feedFiltersOpen = true">
+          {{ t('webui.admin.users.feed_filters') }}
+        </button>
       </template>
       <a
         v-if="session?.is_admin && scope === 'local'"
@@ -491,11 +502,11 @@ onBeforeUnmount(() => {
         :class="secondaryButton"
         download
       >
-        Export
+        {{ t('webui.admin.users.export') }}
       </a>
     </div>
 
-    <SegmentedTabs v-model="scope" :options="SCOPES" label="Local or remote accounts" />
+    <SegmentedTabs v-model="scope" :options="SCOPES" :label="t('webui.admin.users.scope_label')" />
 
     <RemoteAccounts v-if="scope === 'remote'" />
 
@@ -530,17 +541,17 @@ onBeforeUnmount(() => {
           class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[360px]"
         >
           <AppIcon name="search-outline" :size="18" />
-          <span class="sr-only">Search users</span>
+          <span class="sr-only">{{ t('webui.admin.users.search_label') }}</span>
           <input
             v-model="search"
             type="text"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Username, name, email, bio: or website:"
+            :placeholder="t('webui.admin.users.search_placeholder')"
             class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
           />
         </label>
-        <div role="group" aria-label="Filter users" class="flex flex-1 flex-wrap gap-1.5">
+        <div role="group" :aria-label="t('webui.admin.users.filter_label')" class="flex flex-1 flex-wrap gap-1.5">
           <button
             v-for="f in FILTERS"
             :key="f.key"
@@ -555,8 +566,12 @@ onBeforeUnmount(() => {
         </div>
         <UserSortMenu :model-value="sort" @update:model-value="pickSort" />
       </div>
-      <div role="group" aria-label="Signup network" class="-mt-3 flex flex-wrap items-center gap-1.5">
-        <span class="mr-1 text-small text-mute">Signed up from</span>
+      <div
+        role="group"
+        :aria-label="t('webui.admin.users.network_label')"
+        class="-mt-3 flex flex-wrap items-center gap-1.5"
+      >
+        <span class="mr-1 text-small text-mute">{{ t('webui.admin.users.signed_up_from') }}</span>
         <template v-for="kind in ['network', 'country'] as const" :key="kind">
           <span
             v-if="chips[kind]"
@@ -568,7 +583,9 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-bg/15"
-              :aria-label="kind === 'network' ? 'Remove network filter' : 'Remove country filter'"
+              :aria-label="
+                kind === 'network' ? t('webui.admin.users.remove_network') : t('webui.admin.users.remove_country')
+              "
               @click="setNetworkFilter(kind, null)"
             >
               <AppIcon name="close-outline" :size="16" />
@@ -581,7 +598,7 @@ onBeforeUnmount(() => {
             @click="picking = kind"
           >
             <AppIcon name="add-outline" :size="16" />
-            {{ kind === 'network' ? 'Network' : 'Country' }}
+            {{ kind === 'network' ? t('webui.admin.users.add_network') : t('webui.common.country') }}
           </button>
         </template>
         <RouterLink
@@ -589,7 +606,7 @@ onBeforeUnmount(() => {
           :to="{ name: 'adminNetwork', params: { asn: network } }"
           class="inline-flex h-9 items-center px-2 text-small font-semibold text-accent"
         >
-          Network page
+          {{ t('webui.admin.users.network_page') }}
         </RouterLink>
       </div>
 
@@ -604,10 +621,12 @@ onBeforeUnmount(() => {
       <div
         v-if="selected.length && canAct"
         role="region"
-        aria-label="Bulk actions"
+        :aria-label="t('webui.admin.users.bulk_actions')"
         class="flex flex-wrap items-center gap-2 rounded-[28px] bg-ink py-2 pr-2 pl-[22px] text-bg sm:rounded-full"
       >
-        <span class="flex-1 font-semibold">{{ formatCount(selected.length) }} selected</span>
+        <span class="flex-1 font-semibold">
+          {{ t('webui.admin.users.selected_count', { count: formatCount(selected.length) }) }}
+        </span>
         <button
           v-for="action in bulkButtons"
           :key="action.key"
@@ -620,14 +639,14 @@ onBeforeUnmount(() => {
           {{ action.label }}
         </button>
         <button type="button" class="h-10 px-4 text-body font-semibold text-accent" @click="selected = []">
-          Clear
+          {{ t('webui.common.clear') }}
         </button>
       </div>
 
       <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-        <p class="text-body-lg font-semibold">Users could not be loaded.</p>
+        <p class="text-body-lg font-semibold">{{ t('webui.admin.users.load_failed') }}</p>
         <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-        <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+        <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
       </div>
 
       <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
@@ -640,7 +659,7 @@ onBeforeUnmount(() => {
                   type="button"
                   role="checkbox"
                   :aria-checked="allChecked ? 'true' : someChecked ? 'mixed' : 'false'"
-                  aria-label="Select everyone on this page"
+                  :aria-label="t('webui.admin.users.select_all')"
                   class="flex size-[22px] items-center justify-center rounded-[7px]"
                   :class="allChecked || someChecked ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
                   @click="toggleAll"
@@ -649,24 +668,30 @@ onBeforeUnmount(() => {
                   <span v-else-if="someChecked" class="block h-0.5 w-2.5 rounded bg-bg" />
                 </button>
               </th>
-              <th class="border-b border-line px-2 py-3">Account</th>
-              <th class="border-b border-line px-2 py-3">Role</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.common.account') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.users.column_role') }}</th>
               <SortHeader
-                label="Posts"
+                :label="t('webui.common.posts')"
                 align="right"
                 :direction="userSortDirection(sort, 'posts')"
                 @sort="sortBy('posts')"
               />
               <SortHeader
-                label="Followers"
+                :label="t('webui.common.followers')"
                 align="right"
                 :direction="userSortDirection(sort, 'followers')"
                 @sort="sortBy('followers')"
               />
-              <SortHeader label="Joined" :direction="userSortDirection(sort, 'joined')" @sort="sortBy('joined')" />
-              <th class="border-b border-line px-2 py-3">Signed up from</th>
-              <th class="border-b border-line px-2 py-3">Status</th>
-              <th class="border-b border-line px-2 py-3"><span class="sr-only">Actions</span></th>
+              <SortHeader
+                :label="t('webui.common.joined')"
+                :direction="userSortDirection(sort, 'joined')"
+                @sort="sortBy('joined')"
+              />
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.users.signed_up_from') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.users.column_status') }}</th>
+              <th class="border-b border-line px-2 py-3">
+                <span class="sr-only">{{ t('webui.admin.users.column_actions') }}</span>
+              </th>
             </tr>
           </thead>
           <tbody v-if="!list.isPending.value">
@@ -677,7 +702,7 @@ onBeforeUnmount(() => {
                   type="button"
                   role="checkbox"
                   :aria-checked="selected.includes(row.id)"
-                  :aria-label="`Select @${row.username}`"
+                  :aria-label="t('webui.admin.users.select_user', { name: row.username })"
                   class="flex size-[22px] items-center justify-center rounded-[7px]"
                   :class="selected.includes(row.id) ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
                   @click="toggle(row)"
@@ -714,7 +739,7 @@ onBeforeUnmount(() => {
                     v-if="row.network.country"
                     type="button"
                     class="hover:text-ink hover:underline"
-                    :title="`Show accounts from ${row.network.country}`"
+                    :title="t('webui.admin.users.filter_country', { country: row.network.country })"
                     :disabled="!row.network.country_code"
                     @click="row.network.country_code && setNetworkFilter('country', row.network.country_code)"
                   >
@@ -727,15 +752,18 @@ onBeforeUnmount(() => {
                     class="tabular-nums hover:text-ink hover:underline"
                     :title="
                       row.network.asn_name
-                        ? `Show accounts from AS${row.network.asn} ${row.network.asn_name}`
-                        : `Show accounts from AS${row.network.asn}`
+                        ? t('webui.admin.users.filter_network_named', {
+                            asn: `AS${row.network.asn}`,
+                            name: row.network.asn_name,
+                          })
+                        : t('webui.admin.users.filter_network', { asn: `AS${row.network.asn}` })
                     "
                     @click="setNetworkFilter('network', String(row.network.asn))"
                   >
                     AS{{ row.network.asn }}
                   </button>
                 </span>
-                <template v-else>Unknown</template>
+                <template v-else>{{ t('webui.admin.users.network_unknown') }}</template>
               </td>
               <td class="border-b border-line px-2 py-2.5">
                 <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap">
@@ -744,34 +772,44 @@ onBeforeUnmount(() => {
                 </span>
               </td>
               <td class="border-b border-line px-2 py-1 text-right">
-                <DropdownMenu label="Account actions" :width="260" :title="`@${row.username}`">
+                <DropdownMenu :label="t('webui.admin.users.account_actions')" :width="260" :title="`@${row.username}`">
                   <template #trigger="{ toggle: open, expanded }">
                     <IconButton
                       icon="ellipsis-horizontal"
-                      :label="`More actions for @${row.username}`"
+                      :label="t('webui.admin.users.more_actions', { name: row.username })"
                       :size="20"
                       aria-haspopup="menu"
                       :aria-expanded="expanded"
                       @click="open"
                     />
                   </template>
-                  <DropdownItem :to="{ name: 'adminUser', params: { id: row.id } }">Open account</DropdownItem>
+                  <DropdownItem :to="{ name: 'adminUser', params: { id: row.id } }">
+                    {{ t('webui.admin.users.open_account') }}
+                  </DropdownItem>
                   <template v-if="canAct && !row.is_admin">
                     <DropdownItem v-if="!row.email_verified" @select="rowAction(row, 'verify_email')">
-                      Mark email as verified
+                      {{ t('webui.admin.users.mark_verified') }}
                     </DropdownItem>
                     <DropdownItem
                       v-if="row.member_role !== 'parental'"
                       @select="rowAction(row, row.member_role === 'limited' ? 'unlimit' : 'limit')"
                     >
-                      {{ row.member_role === 'limited' ? 'Remove limit' : 'Limit' }}
+                      {{
+                        row.member_role === 'limited'
+                          ? t('webui.admin.users.remove_limit')
+                          : t('webui.admin.users.bulk_limit')
+                      }}
                     </DropdownItem>
                     <DropdownItem
                       v-if="row.status !== 'deleting'"
                       :tone="row.status === 'suspended' ? 'default' : 'danger'"
                       @select="rowAction(row, row.status === 'suspended' ? 'unsuspend' : 'suspend')"
                     >
-                      {{ row.status === 'suspended' ? 'Lift suspension' : 'Suspend' }}
+                      {{
+                        row.status === 'suspended'
+                          ? t('webui.admin.users.lift_suspension')
+                          : t('webui.admin.users.bulk_suspend')
+                      }}
                     </DropdownItem>
                   </template>
                 </DropdownMenu>
@@ -783,8 +821,8 @@ onBeforeUnmount(() => {
           <div v-for="n in 8" :key="n" class="h-[58px] rounded-[16px] bg-tile" />
         </div>
         <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-          <span class="font-display text-title">Nobody here</span>
-          <span class="text-body text-mute">No accounts match this search or filter.</span>
+          <span class="font-display text-title">{{ t('webui.admin.users.empty_title') }}</span>
+          <span class="text-body text-mute">{{ t('webui.admin.users.empty_body') }}</span>
           <button
             v-if="network || country"
             type="button"
@@ -792,15 +830,15 @@ onBeforeUnmount(() => {
             class="self-center"
             @click="update({ network: null, country: null, page: null })"
           >
-            Clear network filters
+            {{ t('webui.admin.users.clear_network') }}
           </button>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
         <span class="flex-1 text-small text-mute">{{ footer }}</span>
-        <div role="group" aria-label="Accounts per page" class="flex items-center gap-1.5">
-          <span class="mr-1 text-small text-mute">Show</span>
+        <div role="group" :aria-label="t('webui.admin.users.per_page_label')" class="flex items-center gap-1.5">
+          <span class="mr-1 text-small text-mute">{{ t('webui.common.show') }}</span>
           <button
             v-for="size in PER_PAGE_OPTIONS"
             :key="size"
@@ -813,9 +851,11 @@ onBeforeUnmount(() => {
             {{ size }}
           </button>
         </div>
-        <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="goPage(page - 1)">Previous</button>
+        <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="goPage(page - 1)">
+          {{ t('webui.common.previous') }}
+        </button>
         <button type="button" :class="secondaryButton" :disabled="!meta?.has_more" @click="goPage(page + 1)">
-          Next
+          {{ t('webui.common.next') }}
         </button>
       </div>
     </template>
@@ -826,7 +866,7 @@ onBeforeUnmount(() => {
       :body="confirmCopy.body"
       :confirm-label="confirmCopy.confirm"
       :tone="confirmCopy.danger ? 'danger' : 'default'"
-      pending-label="Working"
+      :pending-label="t('webui.admin.users.working')"
       :pending="bulkRunning || act.isPending.value"
       :error="confirmError"
       @confirm="confirmRun"

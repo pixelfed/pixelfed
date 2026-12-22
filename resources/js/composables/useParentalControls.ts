@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { keys } from '@/api/keys'
 import { fetchManagedChild, fetchParentalControls } from '@/api/settings'
+import { i18n } from '@/i18n'
 import type { ManagedChild } from '@/types/settings'
 
 function notFound(error: unknown): boolean {
@@ -41,10 +42,10 @@ export function childTitle(child: ManagedChild): string {
 
 export function childStatus(child: ManagedChild): string {
   if (child.status === 'active') {
-    return 'Active'
+    return i18n.global.t('webui.common.active')
   }
   if (child.status === 'joined') {
-    return 'Finishing sign up'
+    return i18n.global.t('webui.settings.parental.status_joined')
   }
-  return 'Invite sent'
+  return i18n.global.t('webui.settings.parental.status_invited')
 }

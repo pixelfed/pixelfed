@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import PfRoot from '../components/PfRoot.vue'
 import PortfolioPostView from '../components/PortfolioPostView.vue'
@@ -8,6 +9,7 @@ import { plainTitle, type PortfolioViewModel } from '../model'
 import { cachedDetail, feedState, loadDetail, loadMore, store } from '../store'
 import MissingPage from './MissingPage.vue'
 
+const { t } = useI18n()
 const route = useRoute()
 
 const id = computed(() => String(route.params.id ?? ''))
@@ -51,14 +53,16 @@ watchEffect(() => {
   const post = detail.value?.post
   const caption = post?.caption ? plainText(post.caption, post.emojis).split('\n')[0] : ''
   const name = plainTitle(model.value)
-  document.title = `${caption ? caption.slice(0, 70) : 'Photo'} | ${name}`
+  document.title = `${caption ? caption.slice(0, 70) : t('webui.common.photo')} | ${name}`
 })
 </script>
 
 <template>
   <PortfolioPostView v-if="detail" :model="model" :detail="detail" />
   <PfRoot v-else-if="pending || detail === undefined" :settings="store.boot.settings">
-    <p class="flex min-h-dvh items-center justify-center text-(--pf-mute)" role="status">Loading</p>
+    <p class="flex min-h-dvh items-center justify-center text-(--pf-mute)" role="status">
+      {{ t('webui.common.loading') }}
+    </p>
   </PfRoot>
   <MissingPage v-else />
 </template>

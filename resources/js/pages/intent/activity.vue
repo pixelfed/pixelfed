@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { fetchAccount, followAccount } from '@/api/accounts'
 import { resolveIntentObject, type IntentPage } from '@/api/activityIntents'
@@ -25,6 +26,7 @@ import type { IconName } from '@/utils/ionicons'
 
 const props = defineProps<{ type: IntentPage }>()
 
+const { t } = useI18n()
 const route = useRoute()
 const { user } = useSession()
 const { limits } = useSiteConfig()
@@ -86,7 +88,7 @@ const text = computed(() => {
     return ''
   }
   if (value.spoiler_text) {
-    return `Content warning: ${value.spoiler_text}`
+    return t('webui.intent.content_warning', { text: value.spoiler_text })
   }
   return (
     value.content_text ??
@@ -123,13 +125,13 @@ const already = computed(() => {
 
 const blocked = computed(() => {
   if (props.type === 'follow') {
-    return isSelf.value ? 'This is your account.' : ''
+    return isSelf.value ? t('webui.intent.own_account') : ''
   }
   if (props.type === 'announce' && post.value && (post.value.visibility ?? 'public') !== 'public') {
-    return 'Only public posts can be shared.'
+    return t('webui.intent.only_public')
   }
   if (props.type === 'create' && post.value?.comments_disabled) {
-    return `Replies are turned off for this ${noun.value}.`
+    return noun.value === 'comment' ? t('webui.intent.replies_off_comment') : t('webui.intent.replies_off_post')
   }
   return ''
 })
@@ -137,16 +139,24 @@ const blocked = computed(() => {
 const heading = computed(() => {
   switch (props.type) {
     case 'follow':
-      return `Follow ${person.value?.display_name || who.value}?`
+      return t('webui.intent.heading_follow', { name: person.value?.display_name || who.value })
     case 'announce':
-      return `Share this ${noun.value}?`
+      return noun.value === 'comment' ? t('webui.intent.heading_share_comment') : t('webui.intent.heading_share_post')
     case 'create':
-      return `Reply to ${who.value}`
+      return t('webui.intent.heading_reply', { name: who.value })
     default:
-      return `Like this ${noun.value}?`
+      return noun.value === 'comment' ? t('webui.intent.heading_like_comment') : t('webui.intent.heading_like_post')
   }
 })
-const verb = computed(() => ({ follow: 'Follow', like: 'Like', announce: 'Share', create: 'Reply' })[props.type])
+const verb = computed(
+  () =>
+    ({
+      follow: t('webui.common.follow'),
+      like: t('webui.common.like'),
+      announce: t('webui.common.share'),
+      create: t('webui.intent.reply'),
+    })[props.type],
+)
 const verbIcon = computed<IconName>(
   () =>
     ({ follow: 'person-add-outline', like: 'heart', announce: 'sync', create: 'chatbubble-outline' } as const)[
@@ -154,7 +164,9 @@ const verbIcon = computed<IconName>(
     ],
 )
 
-useDocumentTitle(() => (ready.value ? heading.value.replace(/\?$/, '') : failed.value ? 'Not found' : null))
+useDocumentTitle(() =>
+  ready.value ? heading.value.replace(/\?$/, '') : failed.value ? t('webui.common.not_found') : null,
+)
 
 const busy = ref(false)
 const error = ref('')
@@ -191,19 +203,19 @@ async function confirm() {
   try {
     if (props.type === 'follow' && person.value) {
       const result = await followAccount(person.value.id)
-      completed(result.requested && !result.following ? 'Requested' : 'Following')
+      completed(result.requested && !result.following ? t('webui.intent.requested') : t('webui.common.following'))
     } else if (props.type === 'like' && post.value) {
       await favourite(post.value.id)
-      completed('Liked')
+      completed(t('webui.intent.liked'))
     } else if (props.type === 'announce' && post.value) {
       await reblog(post.value.id)
-      completed('Shared')
+      completed(t('webui.intent.shared'))
     } else if (props.type === 'create' && post.value) {
       await postReply(post.value.id, { status: draft.value.trim(), visibility: replyVisibility.value })
-      completed('Reply posted')
+      completed(t('webui.intent.reply_posted'))
     }
   } catch (failure) {
-    error.value = getErrorMessage(failure, 'That didn’t work. Try again.')
+    error.value = getErrorMessage(failure, t('webui.intent.action_failed'))
   } finally {
     busy.value = false
   }
@@ -212,11 +224,11 @@ async function confirm() {
 const alreadyTitle = computed(() =>
   props.type === 'follow'
     ? relationship.data.value?.requested && !relationship.data.value?.following
-      ? 'Already requested'
-      : 'Already following'
+      ? t('webui.intent.already_requested')
+      : t('webui.intent.already_following')
     : props.type === 'announce'
-      ? 'Already shared'
-      : 'Already liked',
+      ? t('webui.intent.already_shared')
+      : t('webui.intent.already_liked'),
 )
 
 const back = computed(() => {
@@ -255,11 +267,13 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
     </div>
 
     <div v-else-if="failed" class="flex flex-col items-center gap-2 text-center" data-intent-missing>
-      <h1 class="font-display text-title">This isn’t available</h1>
+      <h1 class="font-display text-title">{{ t('webui.intent.unavailable_title') }}</h1>
       <p class="text-[15px] text-mute">
-        The link may be broken, or the {{ type === 'follow' ? 'account' : 'post' }} may be private or removed.
+        {{ type === 'follow' ? t('webui.intent.unavailable_account') : t('webui.intent.unavailable_post') }}
       </p>
-      <RouterLink to="/" :class="[big, 'mt-5 bg-tile']">Go to {{ appConfig.name }}</RouterLink>
+      <RouterLink to="/" :class="[big, 'mt-5 bg-tile']">
+        {{ t('webui.intent.go_to', { name: appConfig.name }) }}
+      </RouterLink>
     </div>
 
     <div v-else-if="outcome" class="flex flex-col gap-4" data-intent-outcome>
@@ -270,32 +284,50 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
         >
           <AppIcon :name="outcome === 'done' ? verbIcon : 'close'" :size="30" />
         </span>
-        <h1 class="font-display text-title-sm">{{ outcome === 'done' ? doneTitle : 'Nothing changed' }}</h1>
+        <h1 class="font-display text-title-sm">
+          {{ outcome === 'done' ? doneTitle : t('webui.intent.nothing_changed') }}
+        </h1>
         <p class="text-[15px] text-mute">
           <template v-if="type === 'follow'">@{{ person ? fullHandle(person) : '' }}</template>
-          <template v-else>{{ who }}’s {{ noun }} on {{ server }}</template>
+          <template v-else>
+            {{
+              noun === 'comment'
+                ? t('webui.intent.comment_on_server', { who, server })
+                : t('webui.intent.post_on_server', { who, server })
+            }}
+          </template>
         </p>
       </div>
 
       <template v-if="back">
         <div class="flex flex-col gap-2.5 rounded-2xl bg-tile p-4" data-intent-leaving>
-          <p class="text-[15px] font-semibold">Leaving {{ appConfig.name }}</p>
-          <p class="text-small text-mute">{{ back.host }} asked to send you back to:</p>
+          <p class="text-[15px] font-semibold">{{ t('webui.intent.leaving', { name: appConfig.name }) }}</p>
+          <p class="text-small text-mute">{{ t('webui.intent.asked_back', { host: back.host }) }}</p>
           <code class="rounded-lg bg-bg px-2.5 py-2 text-caption break-all">{{ back.url }}</code>
         </div>
         <a :href="back.url" rel="noopener noreferrer" :class="[big, 'bg-ink text-bg']">
-          Go back to {{ back.host }}
+          {{ t('webui.intent.go_back', { host: back.host }) }}
           <AppIcon name="open-outline" :size="17" />
         </a>
-        <RouterLink :to="stay" :class="[big, 'bg-tile']">Stay on {{ appConfig.name }}</RouterLink>
+        <RouterLink :to="stay" :class="[big, 'bg-tile']">
+          {{ t('webui.intent.stay_on', { name: appConfig.name }) }}
+        </RouterLink>
       </template>
 
       <template v-else>
         <p v-if="closing && closeFailed" class="text-center text-[15px] text-mute" data-intent-close-hint>
-          You can close this tab now.
+          {{ t('webui.intent.close_tab') }}
         </p>
         <RouterLink :to="stay" :class="[big, 'bg-ink text-bg']">
-          {{ post ? `View ${noun}` : person ? 'View profile' : `Go to ${appConfig.name}` }}
+          {{
+            post
+              ? noun === 'comment'
+                ? t('webui.intent.view_comment')
+                : t('webui.intent.view_post')
+              : person
+                ? t('webui.common.view_profile')
+                : t('webui.intent.go_to', { name: appConfig.name })
+          }}
         </RouterLink>
       </template>
     </div>
@@ -303,7 +335,13 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
     <div v-else class="flex flex-col gap-4" data-intent-confirm>
       <p class="flex items-center gap-1.5 text-small text-mute">
         <AppIcon name="globe-outline" :size="14" />
-        {{ type === 'follow' ? 'Profile on' : noun === 'comment' ? 'Comment from' : 'Post from' }} {{ server }}
+        {{
+          type === 'follow'
+            ? t('webui.intent.profile_on', { server })
+            : noun === 'comment'
+              ? t('webui.intent.comment_from', { server })
+              : t('webui.intent.post_from', { server })
+        }}
       </p>
       <h1 class="font-display text-title-sm wrap-anywhere">{{ already ? alreadyTitle : heading }}</h1>
 
@@ -315,7 +353,7 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
         <p class="text-small wrap-anywhere text-mute">@{{ fullHandle(person) }}</p>
         <p class="text-small">
           <strong class="font-semibold">{{ formatCount(person.followers_count) }}</strong>
-          {{ person.followers_count === 1 ? 'follower' : 'followers' }}
+          {{ t('webui.intent.followers_label', person.followers_count) }}
         </p>
       </div>
 
@@ -335,7 +373,9 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
 
       <template v-if="type === 'create' && !blocked">
         <div class="flex flex-col gap-1.5">
-          <label for="intent-reply" class="text-small font-semibold text-mute">Your reply</label>
+          <label for="intent-reply" class="text-small font-semibold text-mute">
+            {{ t('webui.intent.your_reply') }}
+          </label>
           <textarea
             id="intent-reply"
             v-model="draft"
@@ -345,13 +385,12 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
           />
           <p class="flex justify-between gap-3 text-caption text-mute">
             <span>
-              Visible to
               {{
                 audience === 'followers'
-                  ? 'your followers'
+                  ? t('webui.intent.visible_followers')
                   : audience === 'unlisted'
-                    ? 'anyone with the link'
-                    : 'everyone'
+                    ? t('webui.intent.visible_unlisted')
+                    : t('webui.intent.visible_everyone')
               }}
             </span>
             <span :class="remaining < 0 ? 'text-like' : ''">{{ remaining }}</span>
@@ -369,7 +408,7 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
 
       <div v-if="already" class="flex flex-col gap-3">
         <button type="button" :class="[big, 'bg-ink text-bg']" data-intent-continue @click="completed(alreadyTitle)">
-          Continue
+          {{ t('webui.common.continue') }}
         </button>
       </div>
       <div v-else class="flex gap-3">
@@ -380,7 +419,7 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
           data-intent-cancel
           @click="finish('cancelled')"
         >
-          Cancel
+          {{ t('webui.common.cancel') }}
         </button>
         <button
           v-if="!blocked"
@@ -403,8 +442,8 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
       <p class="flex items-start gap-2 text-caption leading-[1.45] text-mute">
         <AppIcon name="shield-checkmark-outline" :size="14" class="mt-0.5 shrink-0" />
         <span>
-          Another site sent you here. Nothing happens until you tap {{ already ? 'Continue' : verb }}.
-          <template v-if="user">You’re logged in as @{{ user.username }}.</template>
+          {{ t('webui.intent.tap_notice', { action: already ? t('webui.common.continue') : verb }) }}
+          <template v-if="user">{{ t('webui.intent.logged_in_as_sentence', { username: user.username }) }}</template>
         </span>
       </p>
     </div>

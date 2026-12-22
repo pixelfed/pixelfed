@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import { blockAccount, muteAccount, unblockAccount, unmuteAccount } from '@/api/relationships'
@@ -44,6 +45,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const queryClient = useQueryClient()
 const router = useRouter()
 const { user } = useSession()
@@ -111,9 +113,13 @@ const mute = useMutation({
   mutationFn: () => (muting.value ? unmuteAccount(props.account.id) : muteAccount(props.account.id)),
   onSuccess: (next) => {
     saveRelationship(next)
-    toast.show({ message: next.muting ? `Muted ${props.account.acct}` : `Unmuted ${props.account.acct}` })
+    toast.show({
+      message: next.muting
+        ? t('webui.profile.menu.muted', { acct: props.account.acct })
+        : t('webui.profile.menu.unmuted', { acct: props.account.acct }),
+    })
   },
-  onError: () => toast.show({ message: 'That did not work. Try again.' }),
+  onError: () => toast.show({ message: t('webui.profile.menu.action_failed') }),
 })
 
 const block = useMutation({
@@ -121,7 +127,11 @@ const block = useMutation({
   onSuccess: (next) => {
     saveRelationship(next)
     confirmBlock.value = false
-    toast.show({ message: next.blocking ? `Blocked ${props.account.acct}` : `Unblocked ${props.account.acct}` })
+    toast.show({
+      message: next.blocking
+        ? t('webui.profile.menu.blocked', { acct: props.account.acct })
+        : t('webui.profile.menu.unblocked', { acct: props.account.acct }),
+    })
   },
 })
 
@@ -172,9 +182,12 @@ function startKit() {
 function onKitCreated(kit: StarterKit) {
   kitCreating.value = false
   toast.show({
-    message: `Created ${kit.name}`,
+    message: t('webui.profile.menu.kit_created', { name: kit.name }),
     icon: 'checkmark',
-    action: { label: 'View kit', run: () => router.push({ name: 'starterKit', params: { id: kit.id } }) },
+    action: {
+      label: t('webui.profile.menu.view_kit'),
+      run: () => router.push({ name: 'starterKit', params: { id: kit.id } }),
+    },
   })
 }
 
@@ -192,7 +205,7 @@ function onBlock() {
   <div v-if="isSelf" class="relative">
     <IconButton
       icon="ellipsis-horizontal"
-      label="More"
+      :label="t('webui.common.more')"
       :size="20"
       aria-haspopup="menu"
       :aria-expanded="selfOpen"
@@ -203,21 +216,23 @@ function onBlock() {
       <template #top="{ item, close }">
         <button type="button" role="menuitem" :class="item" @click="openDetails">
           <AppIcon name="information-circle-outline" :size="22" />
-          Account details
+          {{ t('webui.profile.account_details') }}
         </button>
         <RouterLink :to="{ name: 'settingsProfileLayout' }" role="menuitem" :class="item" @click="close">
           <AppIcon name="grid-outline" :size="22" />
-          Change layout
+          {{ t('webui.profile.menu.change_layout') }}
         </RouterLink>
         <button type="button" role="menuitem" :class="item" @click="copyLink">
           <AppIcon name="link-outline" :size="22" />
-          {{ copied ? 'Link copied' : 'Copy link' }}
+          {{ copied ? t('webui.common.link_copied') : t('webui.common.copy_link') }}
         </button>
         <button v-if="embeddable" type="button" role="menuitem" :class="item" @click="openEmbed">
           <AppIcon name="code-slash-outline" :size="22" />
-          Embed profile
+          {{ t('webui.profile.menu.embed_profile') }}
         </button>
-        <p role="presentation" class="px-3 pt-2 pb-1 text-caption font-semibold text-mute">Always show text posts</p>
+        <p role="presentation" class="px-3 pt-2 pb-1 text-caption font-semibold text-mute">
+          {{ t('webui.profile.menu.always_show_text') }}
+        </p>
         <button
           type="button"
           role="menuitemcheckbox"
@@ -227,7 +242,7 @@ function onBlock() {
           @click="textPosts.toggleAccount(account.id)"
         >
           <AppIcon name="person-outline" :size="22" />
-          <span class="flex-1">On my profile</span>
+          <span class="flex-1">{{ t('webui.profile.menu.on_my_profile') }}</span>
           <AppIcon v-if="textHere" name="checkmark" :size="20" />
         </button>
         <button
@@ -238,18 +253,24 @@ function onBlock() {
           @click="textPosts.toggleAll()"
         >
           <AppIcon name="people-outline" :size="22" />
-          <span class="flex-1">For all accounts</span>
+          <span class="flex-1">{{ t('webui.profile.menu.for_all_accounts') }}</span>
           <AppIcon v-if="textAll" name="checkmark" :size="20" />
         </button>
       </template>
     </MoreMenu>
   </div>
 
-  <DropdownMenu v-else ref="dropdown" label="Profile options" :title="account.acct" @open="wantKits">
+  <DropdownMenu
+    v-else
+    ref="dropdown"
+    :label="t('webui.profile.menu.profile_options')"
+    :title="account.acct"
+    @open="wantKits"
+  >
     <template #trigger="{ toggle, expanded }">
       <IconButton
         icon="ellipsis-horizontal"
-        label="More options"
+        :label="t('webui.profile.menu.more_options')"
         :size="20"
         aria-haspopup="menu"
         :aria-expanded="expanded"
@@ -260,21 +281,31 @@ function onBlock() {
       />
     </template>
 
-    <DropdownItem icon="information-circle-outline" @select="openDetails">Account details</DropdownItem>
+    <DropdownItem icon="information-circle-outline" @select="openDetails">
+      {{ t('webui.profile.account_details') }}
+    </DropdownItem>
     <DropdownItem v-if="kitItem" icon="person-add-outline" :reason="kitItem.reason" @select="openKits">
-      Add to starter kit
+      {{ t('webui.profile.menu.add_to_starter_kit') }}
     </DropdownItem>
-    <DropdownItem v-if="portfolio" icon="images-outline" :href="portfolio">Portfolio</DropdownItem>
+    <DropdownItem v-if="portfolio" icon="images-outline" :href="portfolio">
+      {{ t('webui.profile.portfolio') }}
+    </DropdownItem>
     <DropdownItem icon="link-outline" keep-open @select="copyLink">
-      {{ copied ? 'Link copied' : 'Copy link' }}
+      {{ copied ? t('webui.common.link_copied') : t('webui.common.copy_link') }}
     </DropdownItem>
-    <DropdownItem v-if="canShare" icon="share-outline" @select="share">Share profile</DropdownItem>
-    <DropdownItem v-if="embeddable" icon="code-slash-outline" @select="openEmbed">Embed profile</DropdownItem>
+    <DropdownItem v-if="canShare" icon="share-outline" @select="share">
+      {{ t('webui.profile.menu.share_profile') }}
+    </DropdownItem>
+    <DropdownItem v-if="embeddable" icon="code-slash-outline" @select="openEmbed">
+      {{ t('webui.profile.menu.embed_profile') }}
+    </DropdownItem>
     <DropdownItem v-if="origin" icon="earth-outline" :href="origin.url" :sub="origin.host" external>
-      View original profile
+      {{ t('webui.profile.view_original_profile') }}
     </DropdownItem>
     <div role="separator" class="mx-3 my-1.5 h-px bg-line" />
-    <p role="presentation" class="px-3 pt-1 pb-1 text-caption font-semibold text-mute">Always show text posts</p>
+    <p role="presentation" class="px-3 pt-1 pb-1 text-caption font-semibold text-mute">
+      {{ t('webui.profile.menu.always_show_text') }}
+    </p>
     <DropdownItem
       icon="person-outline"
       :checked="textHere"
@@ -282,28 +313,30 @@ function onBlock() {
       keep-open
       @select="textPosts.toggleAccount(account.id)"
     >
-      For this account
+      {{ t('webui.profile.menu.for_this_account') }}
     </DropdownItem>
     <DropdownItem icon="people-outline" :checked="textAll" keep-open @select="textPosts.toggleAll()">
-      For all accounts
+      {{ t('webui.profile.menu.for_all_accounts') }}
     </DropdownItem>
     <template v-if="signedIn">
       <DropdownItem icon="volume-mute-outline" divided :disabled="mute.isPending.value" @select="mute.mutate()">
-        {{ muting ? 'Unmute' : 'Mute' }}
+        {{ muting ? t('webui.common.unmute') : t('webui.common.mute') }}
       </DropdownItem>
       <DropdownItem icon="ban-outline" tone="danger" :disabled="block.isPending.value" @select="onBlock">
-        {{ blocking ? 'Unblock' : 'Block' }}
+        {{ blocking ? t('webui.common.unblock') : t('webui.common.block') }}
       </DropdownItem>
-      <DropdownItem icon="flag-outline" tone="danger" @select="reporting = true">Report</DropdownItem>
+      <DropdownItem icon="flag-outline" tone="danger" @select="reporting = true">
+        {{ t('webui.common.report') }}
+      </DropdownItem>
     </template>
   </DropdownMenu>
 
   <ConfirmModal
     v-if="confirmBlock"
-    :title="`Block ${account.acct}?`"
-    body="They will not be able to follow you or see your posts, and you will not see theirs. They will not be told."
-    confirm-label="Block"
-    pending-label="Blocking"
+    :title="t('webui.profile.menu.block_title', { acct: account.acct })"
+    :body="t('webui.profile.menu.block_body')"
+    :confirm-label="t('webui.common.block')"
+    :pending-label="t('webui.common.blocking')"
     tone="danger"
     :pending="block.isPending.value"
     :error="block.isError.value ? getErrorMessage(block.error.value) : ''"

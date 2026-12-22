@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { fetchMigration, startMigration } from '@/api/settings'
 import AccountRow from '@/components/AccountRow.vue'
@@ -16,6 +17,8 @@ import { appConfig } from '@/lib/config'
 import { getErrorMessage, getValidationErrors } from '@/lib/http'
 import { copyText } from '@/utils/download'
 import { inputClass, primaryBlockButton, primaryButton, textButton } from '@/utils/form'
+
+const { t } = useI18n()
 
 const { active } = useLayout()
 const { user } = useSession()
@@ -78,17 +81,21 @@ function confirmMove() {
 </script>
 
 <template>
-  <SettingsPage page="Move account" title="Move to another account">
+  <SettingsPage page="Move account" :title="t('webui.settings.migration.title')">
     <SettingsSkeleton v-if="query.isPending.value" :rows="3" />
     <SettingsLoadError v-else-if="query.isError.value" @retry="query.refetch()" />
 
     <SettingsNotice v-else-if="settings && !settings.enabled">
-      <p>Account migration isn't turned on for this server.</p>
+      <p>{{ t('webui.settings.migration.disabled') }}</p>
     </SettingsNotice>
 
     <template v-else-if="settings">
-      <section v-if="settings.moved_to" aria-label="Current move" class="flex flex-col gap-2">
-        <h3 class="text-small font-semibold text-mute">This account has moved to</h3>
+      <section
+        v-if="settings.moved_to"
+        :aria-label="t('webui.settings.migration.current_move')"
+        class="flex flex-col gap-2"
+      >
+        <h3 class="text-small font-semibold text-mute">{{ t('webui.settings.migration.moved_to') }}</h3>
         <AccountRow
           :name="settings.moved_to.acct"
           :avatar="settings.moved_to.avatar"
@@ -100,13 +107,12 @@ function confirmMove() {
       </section>
 
       <SettingsNotice v-if="settings.recently_migrated" icon="time-outline">
-        <p>You moved this account in the last 30 days. You can only move once every 30 days.</p>
+        <p>{{ t('webui.settings.migration.recently_migrated') }}</p>
       </SettingsNotice>
 
       <template v-else>
         <p class="text-pretty">
-          Moving redirects this profile to your new account and asks your followers to follow it instead. Your posts
-          stay here.
+          {{ t('webui.settings.migration.intro') }}
         </p>
 
         <ol class="flex flex-col gap-4">
@@ -117,13 +123,13 @@ function confirmMove() {
               1
             </span>
             <div class="flex min-w-0 flex-col gap-1.5">
-              <span class="text-[15px]">On your new account, add this account as an alias.</span>
+              <span class="text-[15px]">{{ t('webui.settings.migration.step_alias') }}</span>
               <code class="truncate rounded-lg bg-tile px-3 py-2 font-mono text-small">{{ handle }}</code>
               <span class="text-caption text-mute">
-                Some servers ask for the full address instead: {{ settings.profile_url }}
+                {{ t('webui.settings.migration.full_address', { url: settings.profile_url }) }}
               </span>
               <button type="button" :class="[textButton, 'self-start']" @click="copyHandle">
-                {{ copied ? 'Copied' : 'Copy handle' }}
+                {{ copied ? t('webui.common.copied') : t('webui.common.copy_handle') }}
               </button>
             </div>
           </li>
@@ -133,12 +139,16 @@ function confirmMove() {
             >
               2
             </span>
-            <span class="text-[15px]">Enter the new account below and confirm with your password.</span>
+            <span class="text-[15px]">{{ t('webui.settings.migration.step_confirm') }}</span>
           </li>
         </ol>
 
-        <form aria-label="Move account" class="flex flex-col gap-5" @submit.prevent="submit">
-          <FormField label="New account" for="migration-acct" :error="errors.acct?.[0]">
+        <form
+          :aria-label="t('webui.settings.migration.move_account')"
+          class="flex flex-col gap-5"
+          @submit.prevent="submit"
+        >
+          <FormField :label="t('webui.settings.migration.new_account')" for="migration-acct" :error="errors.acct?.[0]">
             <input
               id="migration-acct"
               v-model="form.acct"
@@ -151,7 +161,11 @@ function confirmMove() {
             />
           </FormField>
 
-          <FormField label="Current password" for="migration-password" :error="errors.password?.[0]">
+          <FormField
+            :label="t('webui.settings.shared.current_password')"
+            for="migration-password"
+            :error="errors.password?.[0]"
+          >
             <input
               id="migration-password"
               v-model="form.password"
@@ -168,7 +182,7 @@ function confirmMove() {
             :class="isDock ? primaryBlockButton : [primaryButton, 'self-end']"
             :disabled="!canSubmit"
           >
-            {{ migrate.isPending.value ? 'Moving' : 'Move account' }}
+            {{ migrate.isPending.value ? t('webui.settings.migration.moving') : 'Move account' }}
           </button>
         </form>
       </template>
@@ -177,8 +191,8 @@ function confirmMove() {
 
   <ConfirmModal
     v-if="confirming"
-    title="Move account"
-    :body="`This account will redirect to ${form.acct.trim()}, and your followers will be moved there. You won't be able to move again for 30 days.`"
+    :title="t('webui.settings.migration.move_account')"
+    :body="t('webui.settings.migration.confirm_body', { account: form.acct.trim() })"
     confirm-label="Move account"
     pending-label="Moving"
     tone="danger"

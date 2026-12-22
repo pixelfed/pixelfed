@@ -1,4 +1,6 @@
 import type { RouteLocationRaw } from 'vue-router'
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
 import type { AccountSettings, SettingsPageKey } from '@/types/settings'
 import type { IconName } from '@/utils/ionicons'
 
@@ -25,6 +27,7 @@ export interface SettingsSearchResult {
 
 interface SearchEntry {
   label: string
+  labelKey: string
   page: SettingsPageKey
   terms?: string
   setting?: boolean
@@ -32,6 +35,16 @@ interface SearchEntry {
 }
 
 export const SETTING_QUERY = 'setting'
+
+function navPage(key: SettingsPageKey, hintKey: string, when?: Visible): SettingsNavPage {
+  return {
+    key,
+    get hint() {
+      return i18n.global.t(hintKey)
+    },
+    when,
+  }
+}
 
 const ROUTES: Record<SettingsPageKey, string> = {
   Settings: 'settings',
@@ -75,6 +88,50 @@ const ROUTES: Record<SettingsPageKey, string> = {
   Developers: 'settingsDevelopers',
   Import: 'settingsImport',
   Export: 'settingsExport',
+}
+
+const PAGE_LABELS: Record<SettingsPageKey, string> = {
+  Settings: 'webui.common.settings',
+  Account: 'webui.common.account',
+  Email: 'webui.common.email',
+  Password: 'webui.common.password',
+  Language: 'webui.common.language',
+  'Account aliases': 'webui.settings.aliases.title',
+  'Move account': 'webui.settings.migration.move_account',
+  Profile: 'webui.common.profile',
+  'Edit profile': 'webui.settings.profile_edit.title',
+  Links: 'webui.common.links',
+  'Profile layout': 'webui.settings.profile_layout.title',
+  Portfolio: 'webui.settings.portfolio.title',
+  'Privacy and safety': 'webui.settings.nav.privacy_and_safety',
+  Privacy: 'webui.common.privacy',
+  'Blocked and muted': 'webui.settings.blocked_muted.title',
+  'Blocked accounts': 'webui.settings.shared.blocked_accounts',
+  'Muted accounts': 'webui.settings.shared.muted_accounts',
+  'Blocked servers': 'webui.settings.shared.blocked_servers',
+  'Featured collections': 'webui.settings.shared.featured_collections',
+  'Quotes of your posts': 'webui.settings.shared.quotes_of_your_posts',
+  'Blocked from commenting': 'webui.settings.shared.blocked_from_commenting',
+  Filters: 'webui.settings.filters.title',
+  Relationships: 'webui.settings.relationships.title',
+  'Parental controls': 'webui.settings.shared.parental_controls',
+  Security: 'webui.settings.security.title',
+  'Two-factor authentication': 'webui.settings.shared.two_factor',
+  "Where you're signed in": 'webui.settings.shared.where_signed_in',
+  'Account activity': 'webui.settings.shared.account_activity',
+  Notifications: 'webui.settings.notifications.title',
+  'Group notifications': 'webui.settings.notifications.group_notifications',
+  'Feeds and media': 'webui.settings.nav.feeds_and_media',
+  Timelines: 'webui.settings.timelines.title',
+  Discover: 'webui.settings.discover.title',
+  Media: 'webui.settings.media.title',
+  Accessibility: 'webui.settings.accessibility.title',
+  Translation: 'webui.settings.translation.title',
+  'Apps and data': 'webui.settings.nav.apps_and_data',
+  Applications: 'webui.settings.shared.applications',
+  Developers: 'webui.settings.developers.title',
+  Import: 'webui.settings.import.title',
+  Export: 'webui.settings.export.title',
 }
 
 const PARENTS: Partial<Record<SettingsPageKey, SettingsPageKey>> = {
@@ -130,40 +187,40 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
     key: 'Account',
     icon: 'person-circle-outline',
     pages: [
-      { key: 'Email', hint: 'The address you sign in with' },
-      { key: 'Password', hint: 'Change your password' },
-      { key: 'Language', hint: 'For Pixelfed and for your posts' },
-      { key: 'Account aliases', hint: 'Add your old account before moving here', when: hasAliases },
-      { key: 'Move account', hint: 'Redirect this account and its followers', when: hasMigration },
+      navPage('Email', 'webui.settings.nav.email_hint'),
+      navPage('Password', 'webui.settings.security.change_password_hint'),
+      navPage('Language', 'webui.settings.nav.language_hint'),
+      navPage('Account aliases', 'webui.settings.nav.account_aliases_hint', hasAliases),
+      navPage('Move account', 'webui.settings.nav.move_account_hint', hasMigration),
     ],
   },
   {
     key: 'Profile',
     icon: 'person-outline',
     pages: [
-      { key: 'Edit profile', hint: 'Photo, name, links, bio and pronouns' },
-      { key: 'Profile layout', hint: 'The header, posts and tabs people see' },
-      { key: 'Portfolio', hint: 'A simple site for your public photos' },
+      navPage('Edit profile', 'webui.settings.nav.edit_profile_hint'),
+      navPage('Profile layout', 'webui.settings.nav.profile_layout_hint'),
+      navPage('Portfolio', 'webui.settings.nav.portfolio_hint'),
     ],
   },
   {
     key: 'Privacy and safety',
     icon: 'lock-closed-outline',
     pages: [
-      { key: 'Privacy', hint: 'Private account, discoverability, messages and sharing' },
-      { key: 'Blocked and muted', hint: 'Accounts and servers you have hidden' },
-      { key: 'Filters', hint: 'Hide posts with certain words' },
-      { key: 'Relationships', hint: 'Followers, following and hashtags' },
-      { key: 'Parental controls', hint: 'Accounts you manage for your children', when: hasParental },
+      navPage('Privacy', 'webui.settings.nav.privacy_hint'),
+      navPage('Blocked and muted', 'webui.settings.nav.blocked_and_muted_hint'),
+      navPage('Filters', 'webui.settings.nav.filters_hint'),
+      navPage('Relationships', 'webui.settings.nav.relationships_hint'),
+      navPage('Parental controls', 'webui.settings.nav.parental_controls_hint', hasParental),
     ],
   },
   {
     key: 'Security',
     icon: 'shield-checkmark-outline',
     pages: [
-      { key: 'Two-factor authentication', hint: 'A second step when you sign in' },
-      { key: "Where you're signed in", hint: 'Recent sign-ins by browser and network' },
-      { key: 'Account activity', hint: 'Sign-ins and changes to your account' },
+      navPage('Two-factor authentication', 'webui.settings.nav.two_factor_authentication_hint'),
+      navPage("Where you're signed in", 'webui.settings.security.sessions_hint'),
+      navPage('Account activity', 'webui.settings.security.account_activity_hint'),
     ],
   },
   {
@@ -175,84 +232,259 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
     key: 'Feeds and media',
     icon: 'images-outline',
     pages: [
-      { key: 'Timelines', hint: 'What shows up in your home feed' },
-      { key: 'Discover', hint: 'How Discover picks posts for you' },
-      { key: 'Media', hint: 'Descriptions, licenses and camera details' },
-      { key: 'Accessibility', hint: 'Motion, contrast and autoplay' },
-      { key: 'Translation', hint: 'Languages you read and auto translate' },
+      navPage('Timelines', 'webui.settings.nav.timelines_hint'),
+      navPage('Discover', 'webui.settings.nav.discover_hint'),
+      navPage('Media', 'webui.settings.nav.media_hint'),
+      navPage('Accessibility', 'webui.settings.nav.accessibility_hint'),
+      navPage('Translation', 'webui.settings.nav.translation_hint'),
     ],
   },
   {
     key: 'Apps and data',
     icon: 'apps-outline',
     pages: [
-      { key: 'Applications', hint: 'Apps signed in to your account' },
-      { key: 'Developers', hint: 'Your own apps and access tokens', when: hasDevelopers },
-      { key: 'Import', hint: 'Bring your posts from Instagram' },
-      { key: 'Export', hint: 'Download a copy of your data' },
+      navPage('Applications', 'webui.settings.nav.applications_hint'),
+      navPage('Developers', 'webui.settings.nav.developers_hint', hasDevelopers),
+      navPage('Import', 'webui.settings.nav.import_hint'),
+      navPage('Export', 'webui.settings.nav.export_hint'),
     ],
   },
 ]
 
 const SETTINGS: SearchEntry[] = [
-  { label: 'Storage', page: 'Account', terms: 'space quota usage disk' },
-  { label: 'Sign out everywhere else', page: 'Password', terms: 'log out sessions devices' },
-  { label: 'Posts I write are in', page: 'Language', terms: 'posting language default compose' },
-  { label: 'Profile photo', page: 'Edit profile', terms: 'avatar picture image' },
-  { label: 'Name', page: 'Edit profile', terms: 'display name' },
-  { label: 'Website', page: 'Links', terms: 'link url homepage' },
-  { label: 'Fields', page: 'Links', terms: 'links profile fields mastodon verified check rel me' },
-  { label: 'Verify links', page: 'Links', terms: 'verified green check rel me' },
-  { label: 'Bio', page: 'Edit profile', terms: 'about description' },
-  { label: 'Pronouns', page: 'Edit profile', terms: 'he she they' },
-  { label: 'Show your first pinned post bigger', page: 'Profile layout', terms: 'pinned large' },
-  { label: 'Start on', page: 'Profile layout', terms: 'default tab' },
-  { label: 'Show the Shares tab', page: 'Profile layout', terms: 'reblogs boosts' },
-  { label: 'Let visitors switch views', page: 'Profile layout', terms: 'grid list' },
-  { label: 'Show my portfolio', page: 'Portfolio', terms: 'site website gallery' },
-  { label: 'Theme', page: 'Portfolio', terms: 'dark light' },
-  { label: 'Title font', page: 'Portfolio', terms: 'typeface' },
-  { label: 'Tagline', page: 'Portfolio' },
-  { label: 'RSS feed', page: 'Portfolio', terms: 'feed' },
-  { label: 'Private account', page: 'Privacy', terms: 'locked lock approve followers requests' },
-  { label: 'Search engine indexing', page: 'Privacy', terms: 'google crawl seo' },
-  { label: 'Show posts in search', page: 'Privacy', terms: 'indexable' },
-  { label: 'Suggest my account', page: 'Privacy', terms: 'suggestions recommended' },
-  { label: 'Messages from anyone', page: 'Privacy', terms: 'direct messages dm' },
-  { label: 'Show followers', page: 'Privacy', terms: 'count hide' },
-  { label: 'Show following', page: 'Privacy', terms: 'count hide' },
-  { label: 'Allow embeds', page: 'Privacy', terms: 'embed iframe' },
-  { label: 'Atom feed', page: 'Privacy', terms: 'rss' },
-  { label: 'Who can feature you', page: 'Privacy', terms: 'featured collections' },
-  { label: 'Who can quote your posts', page: 'Privacy', terms: 'quotes' },
-  { label: 'Who can add your posts to collections', page: 'Privacy', terms: 'collect' },
-  { label: 'Deactivate account', page: 'Security', terms: 'disable pause hide' },
-  { label: 'Delete account', page: 'Security', terms: 'remove close' },
-  { label: 'Recovery codes', page: 'Two-factor authentication', terms: 'backup codes' },
-  { label: 'Likes', page: 'Notifications' },
-  { label: 'Comments', page: 'Notifications', terms: 'replies' },
-  { label: 'Mentions', page: 'Notifications' },
-  { label: 'Follows', page: 'Notifications', terms: 'followers' },
-  { label: 'Collections', page: 'Notifications' },
-  { label: 'Starter kits', page: 'Notifications' },
-  { label: 'Push notifications', page: 'Notifications', terms: 'browser device' },
-  { label: 'When likes arrive', page: 'Group notifications', terms: 'groups daily summary bundle' },
-  { label: 'Muted posts', page: 'Group notifications', terms: 'groups mute' },
-  { label: 'Show shares', page: 'Timelines', terms: 'reblogs boosts' },
-  { label: 'Only photo shares', page: 'Timelines', terms: 'reblogs boosts' },
-  { label: 'Personalize Discover', page: 'Discover', terms: 'recommendations' },
-  { label: 'Default license', page: 'Media', terms: 'creative commons copyright' },
-  { label: 'Require image descriptions', page: 'Media', terms: 'alt text' },
-  { label: 'Show camera details on my posts', page: 'Media', terms: 'exif metadata' },
-  { label: 'Include date taken', page: 'Media', terms: 'exif' },
-  { label: 'Show camera details', page: 'Media', terms: 'exif metadata' },
-  { label: 'Reduce motion', page: 'Accessibility', terms: 'animations' },
-  { label: 'Languages I read', page: 'Translation', terms: 'translate language' },
-  { label: 'Translate automatically', page: 'Translation', terms: 'auto translation captions' },
-  { label: 'Downloaded to this device', page: 'Translation', terms: 'translation models storage' },
-  { label: 'High contrast', page: 'Accessibility' },
-  { label: 'Screen reader mode', page: 'Accessibility', terms: 'voiceover' },
-  { label: 'Turn off video autoplay', page: 'Accessibility', terms: 'videos' },
+  { label: 'Storage', labelKey: 'webui.settings.account.storage', page: 'Account', terms: 'space quota usage disk' },
+  {
+    label: 'Sign out everywhere else',
+    labelKey: 'webui.settings.password.sign_out_everywhere',
+    page: 'Password',
+    terms: 'log out sessions devices',
+  },
+  {
+    label: 'Posts I write are in',
+    labelKey: 'webui.settings.language.post_language',
+    page: 'Language',
+    terms: 'posting language default compose',
+  },
+  {
+    label: 'Profile photo',
+    labelKey: 'webui.settings.profile_edit.profile_photo',
+    page: 'Edit profile',
+    terms: 'avatar picture image',
+  },
+  { label: 'Name', labelKey: 'webui.common.name', page: 'Edit profile', terms: 'display name' },
+  { label: 'Website', labelKey: 'webui.common.website', page: 'Links', terms: 'link url homepage' },
+  {
+    label: 'Fields',
+    labelKey: 'webui.settings.nav.fields',
+    page: 'Links',
+    terms: 'links profile fields mastodon verified check rel me',
+  },
+  {
+    label: 'Verify links',
+    labelKey: 'webui.settings.nav.verify_links',
+    page: 'Links',
+    terms: 'verified green check rel me',
+  },
+  { label: 'Bio', labelKey: 'webui.common.bio', page: 'Edit profile', terms: 'about description' },
+  { label: 'Pronouns', labelKey: 'webui.settings.profile_edit.pronouns', page: 'Edit profile', terms: 'he she they' },
+  {
+    label: 'Show your first pinned post bigger',
+    labelKey: 'webui.settings.profile_layout.show_pin_bigger',
+    page: 'Profile layout',
+    terms: 'pinned large',
+  },
+  {
+    label: 'Start on',
+    labelKey: 'webui.settings.profile_layout.start_on',
+    page: 'Profile layout',
+    terms: 'default tab',
+  },
+  {
+    label: 'Show the Shares tab',
+    labelKey: 'webui.settings.profile_layout.show_shares',
+    page: 'Profile layout',
+    terms: 'reblogs boosts',
+  },
+  {
+    label: 'Let visitors switch views',
+    labelKey: 'webui.settings.profile_layout.switch_views',
+    page: 'Profile layout',
+    terms: 'grid list',
+  },
+  {
+    label: 'Show my portfolio',
+    labelKey: 'webui.settings.portfolio.show_portfolio',
+    page: 'Portfolio',
+    terms: 'site website gallery',
+  },
+  { label: 'Theme', labelKey: 'webui.settings.nav.theme', page: 'Portfolio', terms: 'dark light' },
+  { label: 'Title font', labelKey: 'webui.settings.portfolio.title_font', page: 'Portfolio', terms: 'typeface' },
+  { label: 'Tagline', labelKey: 'webui.settings.portfolio.tagline', page: 'Portfolio' },
+  { label: 'RSS feed', labelKey: 'webui.settings.portfolio.rss_feed', page: 'Portfolio', terms: 'feed' },
+  {
+    label: 'Private account',
+    labelKey: 'webui.settings.privacy.private_account',
+    page: 'Privacy',
+    terms: 'locked lock approve followers requests',
+  },
+  {
+    label: 'Search engine indexing',
+    labelKey: 'webui.settings.privacy.search_indexing',
+    page: 'Privacy',
+    terms: 'google crawl seo',
+  },
+  {
+    label: 'Show posts in search',
+    labelKey: 'webui.settings.privacy.show_in_search',
+    page: 'Privacy',
+    terms: 'indexable',
+  },
+  {
+    label: 'Suggest my account',
+    labelKey: 'webui.settings.privacy.suggest_account',
+    page: 'Privacy',
+    terms: 'suggestions recommended',
+  },
+  {
+    label: 'Messages from anyone',
+    labelKey: 'webui.settings.privacy.messages_from_anyone',
+    page: 'Privacy',
+    terms: 'direct messages dm',
+  },
+  { label: 'Show followers', labelKey: 'webui.settings.privacy.show_followers', page: 'Privacy', terms: 'count hide' },
+  { label: 'Show following', labelKey: 'webui.settings.privacy.show_following', page: 'Privacy', terms: 'count hide' },
+  { label: 'Allow embeds', labelKey: 'webui.settings.privacy.allow_embeds', page: 'Privacy', terms: 'embed iframe' },
+  { label: 'Atom feed', labelKey: 'webui.settings.privacy.atom_feed', page: 'Privacy', terms: 'rss' },
+  {
+    label: 'Who can feature you',
+    labelKey: 'webui.settings.privacy.who_can_feature',
+    page: 'Privacy',
+    terms: 'featured collections',
+  },
+  {
+    label: 'Who can quote your posts',
+    labelKey: 'webui.settings.privacy.who_can_quote',
+    page: 'Privacy',
+    terms: 'quotes',
+  },
+  {
+    label: 'Who can add your posts to collections',
+    labelKey: 'webui.settings.privacy.who_can_collect',
+    page: 'Privacy',
+    terms: 'collect',
+  },
+  {
+    label: 'Deactivate account',
+    labelKey: 'webui.settings.security.deactivate',
+    page: 'Security',
+    terms: 'disable pause hide',
+  },
+  { label: 'Delete account', labelKey: 'webui.settings.security.delete', page: 'Security', terms: 'remove close' },
+  {
+    label: 'Recovery codes',
+    labelKey: 'webui.settings.security_two_factor.recovery_codes',
+    page: 'Two-factor authentication',
+    terms: 'backup codes',
+  },
+  { label: 'Likes', labelKey: 'webui.common.likes', page: 'Notifications' },
+  { label: 'Comments', labelKey: 'webui.common.comments', page: 'Notifications', terms: 'replies' },
+  { label: 'Mentions', labelKey: 'webui.settings.shared.mentions', page: 'Notifications' },
+  { label: 'Follows', labelKey: 'webui.settings.notifications.follow', page: 'Notifications', terms: 'followers' },
+  { label: 'Collections', labelKey: 'webui.common.collections', page: 'Notifications' },
+  { label: 'Starter kits', labelKey: 'webui.settings.shared.starter_kits', page: 'Notifications' },
+  {
+    label: 'Push notifications',
+    labelKey: 'webui.settings.notifications.push',
+    page: 'Notifications',
+    terms: 'browser device',
+  },
+  {
+    label: 'When likes arrive',
+    labelKey: 'webui.settings.group_notifications.when_likes_arrive',
+    page: 'Group notifications',
+    terms: 'groups daily summary bundle',
+  },
+  {
+    label: 'Muted posts',
+    labelKey: 'webui.settings.group_notifications.muted_posts',
+    page: 'Group notifications',
+    terms: 'groups mute',
+  },
+  {
+    label: 'Show shares',
+    labelKey: 'webui.settings.timelines.show_shares',
+    page: 'Timelines',
+    terms: 'reblogs boosts',
+  },
+  {
+    label: 'Only photo shares',
+    labelKey: 'webui.settings.timelines.photo_shares',
+    page: 'Timelines',
+    terms: 'reblogs boosts',
+  },
+  {
+    label: 'Personalize Discover',
+    labelKey: 'webui.settings.discover.personalize',
+    page: 'Discover',
+    terms: 'recommendations',
+  },
+  {
+    label: 'Default license',
+    labelKey: 'webui.settings.media.default_license',
+    page: 'Media',
+    terms: 'creative commons copyright',
+  },
+  {
+    label: 'Require image descriptions',
+    labelKey: 'webui.settings.media.require_descriptions',
+    page: 'Media',
+    terms: 'alt text',
+  },
+  {
+    label: 'Show camera details on my posts',
+    labelKey: 'webui.settings.media.show_camera_posts',
+    page: 'Media',
+    terms: 'exif metadata',
+  },
+  { label: 'Include date taken', labelKey: 'webui.settings.media.include_date', page: 'Media', terms: 'exif' },
+  { label: 'Show camera details', labelKey: 'webui.settings.media.show_camera', page: 'Media', terms: 'exif metadata' },
+  {
+    label: 'Reduce motion',
+    labelKey: 'webui.settings.accessibility.reduce_motion',
+    page: 'Accessibility',
+    terms: 'animations',
+  },
+  {
+    label: 'Languages I read',
+    labelKey: 'webui.settings.translation.languages_read',
+    page: 'Translation',
+    terms: 'translate language',
+  },
+  {
+    label: 'Translate automatically',
+    labelKey: 'webui.settings.translation.translate_auto',
+    page: 'Translation',
+    terms: 'auto translation captions',
+  },
+  {
+    label: 'Downloaded to this device',
+    labelKey: 'webui.settings.translation.downloaded_to_device',
+    page: 'Translation',
+    terms: 'translation models storage',
+  },
+  { label: 'High contrast', labelKey: 'webui.settings.accessibility.high_contrast', page: 'Accessibility' },
+  {
+    label: 'Screen reader mode',
+    labelKey: 'webui.settings.accessibility.screen_reader',
+    page: 'Accessibility',
+    terms: 'voiceover',
+  },
+  {
+    label: 'Turn off video autoplay',
+    labelKey: 'webui.settings.accessibility.video_autoplay_off',
+    page: 'Accessibility',
+    terms: 'videos',
+  },
 ]
 
 const PAGE_TERMS: Partial<Record<SettingsPageKey, string>> = {
@@ -276,13 +508,17 @@ const PAGE_TERMS: Partial<Record<SettingsPageKey, string>> = {
   Export: 'download backup data',
 }
 
+export function pageLabel(key: SettingsPageKey, t: Translate = i18n.global.t): string {
+  return t(PAGE_LABELS[key])
+}
+
 export function settingsRoute(key: SettingsPageKey): RouteLocationRaw {
   return { name: ROUTES[key] }
 }
 
 export function settingsParent(key: SettingsPageKey): { to: RouteLocationRaw; label: string } | null {
   const parent = PARENTS[key]
-  return parent ? { to: settingsRoute(parent), label: parent } : null
+  return parent ? { to: settingsRoute(parent), label: pageLabel(parent) } : null
 }
 
 export function settingsGroup(key: SettingsPageKey): SettingsNavGroup | undefined {
@@ -294,10 +530,10 @@ export function visiblePages(group: SettingsNavGroup, settings: AccountSettings 
 }
 
 function trail(key: SettingsPageKey, includeSelf: boolean): string {
-  const parts: string[] = includeSelf ? [key] : []
+  const parts: string[] = includeSelf ? [pageLabel(key)] : []
   let current = PARENTS[key]
   while (current && current !== 'Settings') {
-    parts.unshift(current)
+    parts.unshift(pageLabel(current))
     current = PARENTS[current]
   }
   return parts.join(' › ')
@@ -306,10 +542,11 @@ function trail(key: SettingsPageKey, includeSelf: boolean): string {
 function entries(settings: AccountSettings | undefined): SearchEntry[] {
   const pages: SearchEntry[] = []
   for (const group of SETTINGS_GROUPS) {
-    pages.push({ label: group.key, page: group.key })
+    pages.push({ label: group.key, labelKey: PAGE_LABELS[group.key], page: group.key })
     for (const page of visiblePages(group, settings)) {
       pages.push({
         label: page.key,
+        labelKey: PAGE_LABELS[page.key],
         page: page.key,
         terms: [page.hint, PAGE_TERMS[page.key]].filter(Boolean).join(' '),
       })
@@ -324,7 +561,7 @@ function entries(settings: AccountSettings | undefined): SearchEntry[] {
     'Blocked from commenting',
     'Group notifications',
   ] as const) {
-    pages.push({ label: key, page: key, terms: PAGE_TERMS[key] })
+    pages.push({ label: key, labelKey: PAGE_LABELS[key], page: key, terms: PAGE_TERMS[key] })
   }
   return [...pages, ...SETTINGS.map((entry) => ({ ...entry, setting: true }))].filter(
     (entry) => !entry.when || entry.when(settings),
@@ -340,7 +577,8 @@ function normalize(value: string): string {
 }
 
 function rank(entry: SearchEntry, query: string, words: string[]): number | null {
-  const label = normalize(entry.label)
+  const text = i18n.global.t(entry.labelKey)
+  const label = normalize(text)
   if (label === query) {
     return -1
   }
@@ -353,7 +591,7 @@ function rank(entry: SearchEntry, query: string, words: string[]): number | null
   if (label.includes(query)) {
     return 2
   }
-  const haystack = normalize(`${entry.label} ${entry.terms ?? ''} ${trail(entry.page, true)}`)
+  const haystack = normalize(`${text} ${entry.terms ?? ''} ${trail(entry.page, true)}`)
   const tokens = haystack.split(/[\s›]+/)
   return words.every((word) => tokens.some((token) => token.startsWith(word))) ? 3 : null
 }
@@ -371,12 +609,17 @@ export function searchSettings(
   return entries(settings)
     .map((entry, index) => ({ entry, index, score: rank(entry, normalized, words) }))
     .filter((item): item is { entry: SearchEntry; index: number; score: number } => item.score !== null)
-    .toSorted((a, b) => a.score - b.score || a.entry.label.length - b.entry.label.length || a.index - b.index)
+    .toSorted(
+      (a, b) =>
+        a.score - b.score ||
+        i18n.global.t(a.entry.labelKey).length - i18n.global.t(b.entry.labelKey).length ||
+        a.index - b.index,
+    )
     .slice(0, limit)
     .map(({ entry }) => ({
       id: `${entry.page}:${entry.label}`,
-      label: entry.label,
-      trail: entry.setting ? trail(entry.page, true) : trail(entry.page, false) || 'Settings',
+      label: i18n.global.t(entry.labelKey),
+      trail: entry.setting ? trail(entry.page, true) : trail(entry.page, false) || pageLabel('Settings'),
       to: entry.setting
         ? { name: ROUTES[entry.page], query: { [SETTING_QUERY]: entry.label } }
         : settingsRoute(entry.page),

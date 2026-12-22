@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import AnnouncementCard from '@/components/AnnouncementCard.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -18,6 +19,7 @@ import type { NewsroomAction, NewsroomInput, NewsroomPost, NewsroomState } from 
 import type { AnnouncementStyle } from '@/types/pixelfed'
 import { inputClass, primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
 import { formatCount, formatDate, formatDateTime, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 type Form = {
   title: string
@@ -30,12 +32,12 @@ type Form = {
   at: string
 }
 
-const STATES: Record<NewsroomState, { label: string; dot: string }> = {
-  live: { label: 'Live', dot: 'bg-accent' },
-  scheduled: { label: 'Scheduled', dot: 'bg-mute' },
-  draft: { label: 'Draft', dot: 'bg-faint' },
-  archived: { label: 'Archived', dot: 'bg-faint' },
-}
+const STATES = computed<Record<NewsroomState, { label: string; dot: string }>>(() => ({
+  live: { label: t('webui.admin.newsroom.state_live'), dot: 'bg-accent' },
+  scheduled: { label: t('webui.admin.newsroom.state_scheduled'), dot: 'bg-mute' },
+  draft: { label: t('webui.admin.newsroom.state_draft'), dot: 'bg-faint' },
+  archived: { label: t('webui.admin.newsroom.state_archived'), dot: 'bg-faint' },
+}))
 
 const route = useRoute()
 const router = useRouter()
@@ -76,18 +78,18 @@ const minAt = computed(() => toLocalInput(new Date(Date.now() + 5 * 60_000).toIS
 
 const problem = computed(() => {
   if (!form.title.trim()) {
-    return 'Add a title.'
+    return t('webui.admin.newsroom.problem_title')
   }
   if (!published.value && form.when === 'later') {
     if (!form.at) {
-      return 'Pick when to publish.'
+      return t('webui.admin.newsroom.problem_when')
     }
     const at = new Date(form.at).getTime()
     if (!Number.isFinite(at) || at < Date.now()) {
-      return 'Pick a time in the future.'
+      return t('webui.admin.newsroom.problem_future')
     }
     if (at > Date.now() + 365 * 86_400_000) {
-      return 'Pick a time within the next year.'
+      return t('webui.admin.newsroom.problem_year')
     }
   }
   return ''
@@ -95,12 +97,12 @@ const problem = computed(() => {
 
 const primaryLabel = computed(() => {
   if (save.isPending.value) {
-    return 'Saving'
+    return t('webui.common.saving')
   }
   if (published.value) {
-    return 'Save changes'
+    return t('webui.common.save_changes')
   }
-  return form.when === 'later' ? 'Schedule' : 'Publish'
+  return form.when === 'later' ? t('webui.admin.newsroom.schedule') : t('webui.admin.newsroom.publish')
 })
 
 const stateLine = computed(() => {
@@ -110,37 +112,37 @@ const stateLine = computed(() => {
   }
   switch (p.state) {
     case 'live':
-      return `Live since ${formatDateTime(p.published_at)}`
+      return t('webui.admin.newsroom.state_line_live', { date: formatDateTime(p.published_at) })
     case 'archived':
-      return `Published ${formatDateTime(p.published_at)}. Not shown in the app.`
+      return t('webui.admin.newsroom.state_line_archived', { date: formatDateTime(p.published_at) })
     case 'scheduled':
-      return `Scheduled for ${formatDateTime(p.published_at)}`
+      return t('webui.admin.newsroom.state_line_scheduled', { date: formatDateTime(p.published_at) })
     default:
-      return `Draft, saved ${timeAgo(p.updated_at)}`
+      return t('webui.admin.newsroom.state_line_draft', { time: timeAgo(p.updated_at) })
   }
 })
 
 const notifyHint = computed(() => {
   if (current.value?.notified_at) {
-    return `Sent ${timeAgo(current.value.notified_at)}. It can't be taken back.`
+    return t('webui.admin.newsroom.notify_sent', { time: timeAgo(current.value.notified_at) })
   }
   if (published.value && form.notify && !current.value?.notify) {
-    return 'Sends as soon as you save.'
+    return t('webui.admin.newsroom.notify_hint_save')
   }
-  return 'Use sparingly, it reaches everyone'
+  return t('webui.admin.newsroom.notify_hint')
 })
 
-const previewTitle = computed(() => form.title.trim() || 'Your title')
+const previewTitle = computed(() => form.title.trim() || t('webui.admin.newsroom.preview_title_fallback'))
 const styleSave = useNewsroomStyle()
 const picked = ref<AnnouncementStyle | null>(null)
 const bannerStyle = computed<AnnouncementStyle>(() => picked.value ?? data.value?.banner_style ?? 'strip')
-const STYLE_OPTIONS: { key: AnnouncementStyle; label: string }[] = [
-  { key: 'strip', label: 'Strip' },
-  { key: 'card', label: 'Card' },
-  { key: 'raised', label: 'Raised' },
-  { key: 'blue', label: 'Blue' },
-  { key: 'ring', label: 'Ring' },
-]
+const STYLE_OPTIONS = computed<{ key: AnnouncementStyle; label: string }[]>(() => [
+  { key: 'strip', label: t('webui.admin.newsroom.style_strip') },
+  { key: 'card', label: t('webui.admin.newsroom.style_card') },
+  { key: 'raised', label: t('webui.admin.newsroom.style_raised') },
+  { key: 'blue', label: t('webui.admin.newsroom.style_blue') },
+  { key: 'ring', label: t('webui.admin.newsroom.style_ring') },
+])
 
 function pickStyle(style: AnnouncementStyle) {
   if (style === bannerStyle.value || styleSave.isPending.value) {
@@ -149,7 +151,7 @@ function pickStyle(style: AnnouncementStyle) {
   const before = bannerStyle.value
   picked.value = style
   styleSave.mutate(style, {
-    onSuccess: () => showNotice('Banner style saved'),
+    onSuccess: () => showNotice(t('webui.admin.newsroom.style_saved')),
     onError: (err) => {
       picked.value = before
       showNotice(getErrorMessage(err))
@@ -300,15 +302,19 @@ function submit(state: 'draft' | 'publish') {
         syncUrl(result.id)
         fill(fromPost(result))
         if (result.state === 'draft') {
-          showNotice('Draft saved.')
+          showNotice(t('webui.admin.newsroom.notice_draft'))
         } else if (result.state === 'scheduled') {
-          showNotice(`Scheduled for ${formatDateTime(result.published_at)}.`)
+          showNotice(t('webui.admin.newsroom.notice_scheduled', { date: formatDateTime(result.published_at) }))
         } else {
-          showNotice(wasPublished ? 'Changes saved.' : `${result.title} is published.`)
+          showNotice(
+            wasPublished
+              ? t('webui.admin.newsroom.notice_changes')
+              : t('webui.admin.newsroom.notice_published', { title: result.title }),
+          )
         }
       },
       onError: (failure) => {
-        error.value = getErrorMessage(failure, 'The post could not be saved.')
+        error.value = getErrorMessage(failure, t('webui.admin.newsroom.save_failed'))
       },
     },
   )
@@ -329,14 +335,14 @@ function runAction(id: string, action: NewsroomAction) {
         }
         showNotice(
           action === 'unpublish'
-            ? `${result.title} is back in drafts.`
+            ? t('webui.admin.newsroom.notice_unpublished', { title: result.title })
             : action === 'archive'
-              ? `${result.title} is no longer shown in the app.`
-              : `${result.title} is shown in the app again.`,
+              ? t('webui.admin.newsroom.notice_archived', { title: result.title })
+              : t('webui.admin.newsroom.notice_restored', { title: result.title }),
         )
       },
       onError: (failure) => {
-        error.value = getErrorMessage(failure, 'That did not work.')
+        error.value = getErrorMessage(failure, t('webui.admin.newsroom.action_failed'))
         showNotice(error.value)
       },
     },
@@ -356,18 +362,18 @@ function destroy() {
       loadedId.value = null
       syncUrl(null)
       fill(blank())
-      showNotice(`${title} is deleted.`)
+      showNotice(t('webui.admin.newsroom.notice_deleted', { title }))
     },
     onError: (failure) => {
       confirmDelete.value = false
-      error.value = getErrorMessage(failure, 'The post could not be deleted.')
+      error.value = getErrorMessage(failure, t('webui.admin.newsroom.delete_failed'))
     },
   })
 }
 
 function rowDate(p: NewsroomPost): string {
   if (p.state === 'draft') {
-    return `Edited ${timeAgo(p.updated_at)}`
+    return t('webui.admin.newsroom.edited_ago', { time: timeAgo(p.updated_at) })
   }
   return p.state === 'scheduled' ? formatDateTime(p.published_at) : formatDate(p.published_at)
 }
@@ -376,12 +382,15 @@ function seenLabel(p: NewsroomPost | null): string {
   if (!p) {
     return ''
   }
-  const people = `Seen by ${formatCount(p.seen)} ${p.seen === 1 ? 'person' : 'people'}`
   const active = stats.value?.active ?? 0
   if (!active || !p.seen) {
-    return people
+    return t('webui.admin.newsroom.seen_by', { count: formatCount(p.seen) }, p.seen)
   }
-  return `${people}, ${Math.min(100, Math.round((p.seen / active) * 100))}% of active accounts`
+  return t(
+    'webui.admin.newsroom.seen_by_share',
+    { count: formatCount(p.seen), percent: Math.min(100, Math.round((p.seen / active) * 100)) },
+    p.seen,
+  )
 }
 
 function leave() {
@@ -414,7 +423,7 @@ watch(
   () => post.isError.value,
   (failed) => {
     if (failed && editingId.value) {
-      showNotice('That post could not be found.')
+      showNotice(t('webui.admin.newsroom.not_found'))
       editingId.value = null
       syncUrl(null)
       fill(blank())
@@ -454,10 +463,14 @@ onBeforeUnmount(() => {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
       <div class="flex flex-[1_1_420px] flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Newsroom</h1>
-        <p class="text-body-lg text-ink-soft">Announcements for everyone on {{ domain }}</p>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.newsroom.title') }}
+        </h1>
+        <p class="text-body-lg text-ink-soft">{{ t('webui.admin.newsroom.subtitle', { domain }) }}</p>
       </div>
-      <a href="/site/newsroom" target="_blank" rel="noopener" :class="secondaryButton">View the newsroom</a>
+      <a href="/site/newsroom" target="_blank" rel="noopener" :class="secondaryButton">
+        {{ t('webui.admin.newsroom.view_newsroom') }}
+      </a>
     </div>
 
     <p
@@ -469,9 +482,9 @@ onBeforeUnmount(() => {
     </p>
 
     <div v-if="list.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">The newsroom could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.newsroom.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!data">
@@ -482,7 +495,7 @@ onBeforeUnmount(() => {
         >
           <template v-if="live">
             <span class="text-small font-semibold opacity-75">
-              Live now · published {{ timeAgo(live.published_at) }}
+              {{ t('webui.admin.newsroom.live_since', { time: timeAgo(live.published_at) }) }}
             </span>
             <h2
               id="nr-live"
@@ -497,7 +510,7 @@ onBeforeUnmount(() => {
                 class="h-10 rounded-full bg-bg px-[18px] text-small font-semibold text-ink"
                 @click="open(live.id)"
               >
-                Edit
+                {{ t('webui.common.edit') }}
               </button>
               <button
                 type="button"
@@ -505,7 +518,7 @@ onBeforeUnmount(() => {
                 :disabled="act.isPending.value"
                 @click="runAction(live.id, 'archive')"
               >
-                Stop showing
+                {{ t('webui.admin.newsroom.stop_showing') }}
               </button>
               <button
                 type="button"
@@ -513,44 +526,55 @@ onBeforeUnmount(() => {
                 :disabled="act.isPending.value"
                 @click="runAction(live.id, 'unpublish')"
               >
-                Unpublish
+                {{ t('webui.admin.newsroom.unpublish') }}
               </button>
             </div>
           </template>
           <template v-else>
-            <span class="text-small font-semibold opacity-75">Live now</span>
+            <span class="text-small font-semibold opacity-75">{{ t('webui.admin.newsroom.live_title') }}</span>
             <h2
               id="nr-live"
               class="font-display text-[32px] leading-[1.02] font-extrabold tracking-[-0.05em] sm:text-[44px]"
             >
-              Nothing live
+              {{ t('webui.admin.newsroom.live_none') }}
             </h2>
-            <span class="text-body opacity-75">Published posts with a banner show at the top of Home.</span>
+            <span class="text-body opacity-75">{{ t('webui.admin.newsroom.live_none_hint') }}</span>
           </template>
         </section>
-        <section aria-label="Drafts" class="flex min-w-0 flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Drafts</span>
+        <section
+          :aria-label="t('webui.admin.newsroom.drafts')"
+          class="flex min-w-0 flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.newsroom.drafts') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
             {{ formatCount(stats.drafts) }}
           </span>
           <span class="text-small text-ink-soft">
-            {{ stats.last_draft_at ? `Last edited ${timeAgo(stats.last_draft_at)}` : 'None waiting' }}
+            {{
+              stats.last_draft_at
+                ? t('webui.admin.newsroom.drafts_last', { time: timeAgo(stats.last_draft_at) })
+                : t('webui.admin.newsroom.drafts_none')
+            }}
           </span>
         </section>
         <section
-          aria-label="Scheduled"
+          :aria-label="t('webui.admin.newsroom.state_scheduled')"
           class="flex min-w-0 flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <span class="text-small font-semibold text-mute">Scheduled</span>
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.newsroom.state_scheduled') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
             {{ formatCount(stats.scheduled) }}
           </span>
           <span class="text-small text-ink-soft">
-            {{ stats.next_at ? `Next ${formatDateTime(stats.next_at)}` : 'Nothing coming up' }}
+            {{
+              stats.next_at
+                ? t('webui.admin.newsroom.scheduled_next', { date: formatDateTime(stats.next_at) })
+                : t('webui.admin.newsroom.scheduled_none')
+            }}
           </span>
         </section>
       </template>
@@ -568,14 +592,20 @@ onBeforeUnmount(() => {
         :aria-busy="loadingPost"
       >
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 id="nr-write" class="flex-1 text-title">{{ editingId ? 'Edit post' : 'Write a post' }}</h2>
-          <button v-if="editingId" type="button" :class="textButton" @click="open(null)">New post</button>
+          <h2 id="nr-write" class="flex-1 text-title">
+            {{ editingId ? t('webui.common.edit_post') : t('webui.admin.newsroom.write_new') }}
+          </h2>
+          <button v-if="editingId" type="button" :class="textButton" @click="open(null)">
+            {{ t('webui.admin.newsroom.new_post') }}
+          </button>
         </div>
         <p v-if="current" class="-mt-3 text-small text-mute">
           {{ stateLine }}
           <template v-if="current.url">
             ·
-            <a :href="current.url" target="_blank" rel="noopener" class="font-semibold text-accent">View post</a>
+            <a :href="current.url" target="_blank" rel="noopener" class="font-semibold text-accent">
+              {{ t('webui.admin.newsroom.view_post') }}
+            </a>
           </template>
         </p>
 
@@ -586,7 +616,7 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>
           <label class="flex flex-col gap-1.5 text-small font-semibold">
-            Title
+            {{ t('webui.common.title') }}
             <input
               v-model="form.title"
               type="text"
@@ -597,7 +627,7 @@ onBeforeUnmount(() => {
           </label>
           <label class="flex flex-col gap-1.5 text-small font-semibold">
             <span class="flex items-baseline gap-2">
-              <span class="flex-1">Summary</span>
+              <span class="flex-1">{{ t('webui.admin.newsroom.summary_label') }}</span>
               <span class="font-normal text-mute tabular-nums">{{ form.summary.length }}/200</span>
             </span>
             <textarea
@@ -608,14 +638,14 @@ onBeforeUnmount(() => {
               class="bg-surface font-normal"
               aria-describedby="nr-summary-hint"
             />
-            <span id="nr-summary-hint" class="font-normal text-mute">Shown on the banner and in other apps.</span>
+            <span id="nr-summary-hint" class="font-normal text-mute">{{ t('webui.admin.newsroom.summary_hint') }}</span>
           </label>
           <div class="flex flex-col gap-1.5">
-            <span class="text-small font-semibold">Full post</span>
+            <span class="text-small font-semibold">{{ t('webui.admin.newsroom.body_label') }}</span>
             <RichTextEditor
               v-model="form.body"
-              label="Full post"
-              placeholder="Optional. Adds a Read more link to the banner."
+              :label="t('webui.admin.newsroom.body_label')"
+              :placeholder="t('webui.admin.newsroom.body_placeholder')"
               :min-height="220"
             />
           </div>
@@ -623,22 +653,27 @@ onBeforeUnmount(() => {
           <div class="flex flex-col">
             <AdminSwitchRow
               v-model="form.show_timeline"
-              label="Show a banner in the app"
-              hint="At the top of Home until people close it"
+              :label="t('webui.admin.newsroom.banner_label')"
+              :hint="t('webui.admin.newsroom.banner_hint')"
             />
-            <AdminSwitchRow v-model="form.notify" label="Send a notification" :hint="notifyHint" :disabled="sent" />
+            <AdminSwitchRow
+              v-model="form.notify"
+              :label="t('webui.admin.newsroom.notify_label')"
+              :hint="notifyHint"
+              :disabled="sent"
+            />
             <AdminSwitchRow
               v-model="form.auth_only"
-              label="Only for people signed in"
-              hint="Hide the full post from visitors"
+              :label="t('webui.admin.newsroom.auth_label')"
+              :hint="t('webui.admin.newsroom.auth_hint')"
             />
             <div v-if="!published" class="flex flex-wrap items-center gap-3.5 border-t border-line py-3">
-              <label for="nr-when" class="flex-1 font-semibold">Publish</label>
+              <label for="nr-when" class="flex-1 font-semibold">{{ t('webui.admin.newsroom.publish') }}</label>
               <input
                 v-if="form.when === 'later'"
                 v-model="form.at"
                 type="datetime-local"
-                aria-label="Publish at"
+                :aria-label="t('webui.admin.newsroom.publish_at')"
                 :min="minAt"
                 class="h-10 rounded-xl border border-edge bg-surface px-3 text-[15px] outline-none focus-visible:border-ink"
               />
@@ -647,8 +682,8 @@ onBeforeUnmount(() => {
                 v-model="form.when"
                 class="h-10 w-[150px] rounded-xl border border-edge bg-surface px-3 text-[15px] outline-none focus-visible:border-ink"
               >
-                <option value="now">Right away</option>
-                <option value="later">Later</option>
+                <option value="now">{{ t('webui.admin.newsroom.when_now') }}</option>
+                <option value="later">{{ t('webui.admin.newsroom.when_later') }}</option>
               </select>
             </div>
           </div>
@@ -670,7 +705,11 @@ onBeforeUnmount(() => {
               :disabled="busy || !form.title.trim() || (current?.state === 'draft' && !dirty)"
               @click="submit('draft')"
             >
-              {{ current?.state === 'scheduled' ? 'Move to drafts' : 'Save draft' }}
+              {{
+                current?.state === 'scheduled'
+                  ? t('webui.admin.newsroom.move_to_drafts')
+                  : t('webui.admin.newsroom.save_draft')
+              }}
             </button>
             <button
               v-if="published && current"
@@ -680,7 +719,7 @@ onBeforeUnmount(() => {
               :disabled="busy"
               @click="runAction(current.id, 'unpublish')"
             >
-              Unpublish
+              {{ t('webui.admin.newsroom.unpublish') }}
             </button>
             <span v-if="problem && form.title.trim()" class="text-small text-mute">{{ problem }}</span>
             <button
@@ -690,7 +729,7 @@ onBeforeUnmount(() => {
               :disabled="busy"
               @click="confirmDelete = true"
             >
-              Delete
+              {{ t('webui.common.delete') }}
             </button>
             <span v-if="error" class="basis-full text-small text-like" role="alert">{{ error }}</span>
           </div>
@@ -698,9 +737,11 @@ onBeforeUnmount(() => {
       </section>
 
       <aside aria-labelledby="nr-preview" class="flex min-w-0 flex-[1_1_320px] flex-col gap-3.5">
-        <h2 id="nr-preview" class="text-small font-semibold text-mute">In the app</h2>
+        <h2 id="nr-preview" class="text-small font-semibold text-mute">
+          {{ t('webui.admin.newsroom.preview_title') }}
+        </h2>
         <div class="flex flex-col gap-2" data-newsroom-style>
-          <span id="nr-style" class="text-body font-semibold">Banner style</span>
+          <span id="nr-style" class="text-body font-semibold">{{ t('webui.admin.newsroom.style_label') }}</span>
           <div role="radiogroup" aria-labelledby="nr-style" class="flex flex-wrap gap-1.5">
             <button
               v-for="option in STYLE_OPTIONS"
@@ -717,13 +758,13 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <p class="m-0 text-small text-mute">
-            How live posts look at the top of Home, for everyone on this server. Saves right away.
+            {{ t('webui.admin.newsroom.style_hint') }}
           </p>
         </div>
         <div class="flex flex-col gap-2.5 rounded-[32px] bg-screen p-4" aria-hidden="true">
           <div class="flex h-10 items-center gap-2 rounded-[14px] bg-surface px-3">
             <span class="size-[22px] rounded-full bg-ink" />
-            <span class="text-small font-semibold">Home</span>
+            <span class="text-small font-semibold">{{ t('webui.common.home') }}</span>
           </div>
           <div v-if="form.show_timeline" inert data-newsroom-preview>
             <AnnouncementCard
@@ -736,7 +777,7 @@ onBeforeUnmount(() => {
             />
           </div>
           <div v-else class="rounded-[20px] bg-surface px-[18px] py-4 text-caption text-mute">
-            No banner. The post only appears in the newsroom.
+            {{ t('webui.admin.newsroom.preview_no_banner') }}
           </div>
           <span class="h-[120px] rounded-[20px] bg-surface/60" />
           <span class="h-[80px] rounded-[20px] bg-surface/40" />
@@ -749,29 +790,31 @@ onBeforeUnmount(() => {
           </span>
         </div>
         <p class="m-0 text-small text-mute">
-          Other apps get the post through the announcements API, with the summary as its text.
+          {{ t('webui.admin.newsroom.preview_api_hint') }}
         </p>
       </aside>
     </div>
 
     <section aria-labelledby="nr-all" class="flex flex-col gap-2">
-      <h2 id="nr-all" class="text-title">All posts</h2>
+      <h2 id="nr-all" class="text-title">{{ t('webui.admin.newsroom.all_title') }}</h2>
       <div v-if="list.isPending.value" class="flex flex-col gap-1 pt-2" aria-busy="true">
         <div v-for="n in 5" :key="n" class="h-[52px] rounded-[16px] bg-tile" />
       </div>
       <div v-else-if="!rows.length" class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-        <span class="font-display text-title">No posts yet</span>
-        <span class="text-body text-mute">Your first announcement shows up here.</span>
+        <span class="font-display text-title">{{ t('webui.admin.newsroom.empty_title') }}</span>
+        <span class="text-body text-mute">{{ t('webui.admin.newsroom.empty_body') }}</span>
       </div>
       <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
         <table class="w-full min-w-[760px] border-collapse text-[14px]">
           <thead>
             <tr class="text-left text-caption font-semibold text-mute">
-              <th class="border-b border-line px-2 py-3">Title</th>
-              <th class="border-b border-line px-2 py-3">Status</th>
-              <th class="border-b border-line px-2 py-3">Date</th>
-              <th class="border-b border-line px-2 py-3 text-right">Seen by</th>
-              <th class="w-20 border-b border-line px-2 py-3"><span class="sr-only">Edit</span></th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.common.title') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.newsroom.column_status') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.newsroom.column_date') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.admin.newsroom.column_seen') }}</th>
+              <th class="w-20 border-b border-line px-2 py-3">
+                <span class="sr-only">{{ t('webui.common.edit') }}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -787,11 +830,20 @@ onBeforeUnmount(() => {
               </td>
               <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">{{ rowDate(row) }}</td>
               <td class="border-b border-line px-2 py-2.5 text-right whitespace-nowrap tabular-nums">
-                {{ row.state === 'live' || row.state === 'archived' ? formatCount(row.seen) : 'Not yet' }}
+                {{
+                  row.state === 'live' || row.state === 'archived'
+                    ? formatCount(row.seen)
+                    : t('webui.admin.newsroom.seen_none')
+                }}
               </td>
               <td class="border-b border-line px-2 py-2.5 text-right">
-                <button type="button" class="font-semibold" :aria-label="`Edit ${row.title}`" @click="open(row.id)">
-                  Edit
+                <button
+                  type="button"
+                  class="font-semibold"
+                  :aria-label="t('webui.admin.newsroom.edit_row', { title: row.title })"
+                  @click="open(row.id)"
+                >
+                  {{ t('webui.common.edit') }}
                 </button>
               </td>
             </tr>
@@ -799,30 +851,43 @@ onBeforeUnmount(() => {
         </table>
       </div>
       <div v-if="page > 1 || data?.meta.has_more" class="flex flex-wrap items-center gap-2.5 pt-2">
-        <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
-        <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="page -= 1">Previous</button>
-        <button type="button" :class="secondaryButton" :disabled="!data?.meta.has_more" @click="page += 1">Next</button>
+        <span class="flex-1 text-small text-mute">
+          {{ t('webui.admin.newsroom.page', { page: formatCount(page) }) }}
+        </span>
+        <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="page -= 1">
+          {{ t('webui.common.previous') }}
+        </button>
+        <button type="button" :class="secondaryButton" :disabled="!data?.meta.has_more" @click="page += 1">
+          {{ t('webui.common.next') }}
+        </button>
       </div>
     </section>
 
     <ConfirmModal
       v-if="confirmNotify"
-      title="Notify everyone"
-      :body="`Everyone with an account on ${domain} gets a notification ${form.when === 'later' && !published ? 'when this publishes' : 'right away'}. It can't be taken back.`"
-      :confirm-label="form.when === 'later' && !published ? 'Schedule and notify' : 'Publish and notify'"
+      :title="t('webui.admin.newsroom.notify_title')"
+      :body="
+        t(
+          form.when === 'later' && !published
+            ? 'webui.admin.newsroom.notify_body_later'
+            : 'webui.admin.newsroom.notify_body_now',
+          { domain },
+        )
+      "
+      :confirm-label="
+        form.when === 'later' && !published
+          ? t('webui.admin.newsroom.notify_confirm_later')
+          : t('webui.admin.newsroom.notify_confirm_now')
+      "
       @confirm="submit('publish')"
       @close="confirmNotify = false"
     />
     <ConfirmModal
       v-if="confirmDelete"
-      title="Delete this post"
-      :body="
-        sent
-          ? 'The post, its banner and the notifications already sent are removed.'
-          : 'The post and its banner are removed.'
-      "
-      confirm-label="Delete"
-      pending-label="Deleting"
+      :title="t('webui.admin.newsroom.delete_title')"
+      :body="sent ? t('webui.admin.newsroom.delete_body_sent') : t('webui.admin.newsroom.delete_body')"
+      :confirm-label="t('webui.common.delete')"
+      :pending-label="t('webui.common.deleting')"
       tone="danger"
       :pending="remove.isPending.value"
       @confirm="destroy"
@@ -830,18 +895,18 @@ onBeforeUnmount(() => {
     />
     <ConfirmModal
       v-if="pendingEdit !== undefined"
-      title="Discard your changes"
-      body="Your changes to this post are not saved yet."
-      confirm-label="Discard"
+      :title="t('webui.admin.newsroom.discard_title')"
+      :body="t('webui.admin.newsroom.unsaved_body')"
+      :confirm-label="t('webui.common.discard')"
       tone="danger"
       @confirm="confirmSwitch"
       @close="pendingEdit = undefined"
     />
     <ConfirmModal
       v-if="leaving"
-      title="Leave without saving"
-      body="Your changes to this post are not saved yet."
-      confirm-label="Leave"
+      :title="t('webui.admin.newsroom.leave_title')"
+      :body="t('webui.admin.newsroom.unsaved_body')"
+      :confirm-label="t('webui.common.leave')"
       tone="danger"
       @confirm="leave"
       @close="leaving = null"

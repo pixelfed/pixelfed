@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import { searchSettings } from '@/lib/settingsNav'
 import type { AccountSettings } from '@/types/settings'
@@ -10,6 +11,7 @@ const props = defineProps<{
   large?: boolean
 }>()
 
+const { t } = useI18n()
 const query = defineModel<string>({ default: '' })
 
 const router = useRouter()
@@ -71,12 +73,12 @@ function clear() {
         v-model="query"
         type="search"
         role="combobox"
-        aria-label="Search settings"
+        :aria-label="t('webui.settings.settings_search.label')"
         aria-autocomplete="list"
         :aria-expanded="searching"
         :aria-controls="listId"
         :aria-activedescendant="activeId"
-        placeholder="Search settings"
+        :placeholder="t('webui.settings.settings_search.label')"
         autocomplete="off"
         enterkeyhint="go"
         class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-mute [&::-webkit-search-cancel-button]:hidden"
@@ -86,7 +88,7 @@ function clear() {
       <button
         v-if="query"
         type="button"
-        aria-label="Clear search"
+        :aria-label="t('webui.common.clear_search')"
         class="-mr-2 flex size-9 shrink-0 items-center justify-center rounded-full text-mute hover:text-ink"
         @click="clear"
       >
@@ -98,17 +100,15 @@ function clear() {
       <p class="px-1 text-small font-semibold text-mute" role="status">
         {{
           results.length === 0
-            ? `No settings match “${query.trim()}”`
-            : results.length === 1
-              ? '1 setting'
-              : `${results.length} settings`
+            ? t('webui.settings.settings_search.no_match', { query: query.trim() })
+            : t('webui.settings.settings_search.count', { count: results.length }, results.length)
         }}
       </p>
       <div
         v-show="results.length"
         :id="listId"
         role="listbox"
-        aria-label="Matching settings"
+        :aria-label="t('webui.settings.settings_search.results_label')"
         class="flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line"
       >
         <RouterLink

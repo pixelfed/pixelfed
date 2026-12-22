@@ -6,7 +6,7 @@ import {
   requestMastodonRedirect,
 } from '@/api/mastodonAuth'
 import { keys } from '@/api/keys'
-
+import { i18n } from '@/i18n'
 export function useMastodonServers() {
   return useQuery({
     queryKey: keys.mastodonAuth(),
@@ -38,8 +38,8 @@ export class MastodonServerError extends Error {
   constructor(action: 'incompatible_domain' | 'blocked_domain') {
     super(
       action === 'blocked_domain'
-        ? 'This server is blocked here. Please choose another server.'
-        : "This server isn't compatible right now. Please choose another server or try again later.",
+        ? i18n.global.t('webui.auth.start.server_blocked')
+        : i18n.global.t('webui.auth.start.server_incompatible'),
     )
     this.action = action
   }

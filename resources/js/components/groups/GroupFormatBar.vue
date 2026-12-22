@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import type { IconName } from '@/utils/ionicons'
-import { applyFormat, MARKDOWN_HELP, type MarkdownFormat } from '@/utils/markdown'
+import { applyFormat, markdownHelp, type MarkdownFormat } from '@/utils/markdown'
 
 const props = defineProps<{
   textarea: HTMLTextAreaElement | null
@@ -11,16 +12,23 @@ const props = defineProps<{
 
 const text = defineModel<string>({ required: true })
 
+const { t } = useI18n()
 const help = ref(false)
+const rows = computed(() => markdownHelp(t))
 const helpId = useId()
 
 const BUTTONS: { kind: MarkdownFormat; label: string; icon?: IconName; glyph?: string; glyphClass?: string }[] = [
-  { kind: 'bold', label: 'Bold', glyph: 'B', glyphClass: 'font-extrabold' },
-  { kind: 'italic', label: 'Italics', glyph: 'I', glyphClass: 'font-serif italic' },
-  { kind: 'list', label: 'List', icon: 'list-outline' },
-  { kind: 'quote', label: 'Quote', glyph: '“', glyphClass: 'translate-y-1 text-[24px] leading-none font-bold' },
-  { kind: 'code', label: 'Code', icon: 'code-slash-outline' },
-  { kind: 'link', label: 'Link', icon: 'link-outline' },
+  { kind: 'bold', label: 'webui.groups.group_format_bar.bold', glyph: 'B', glyphClass: 'font-extrabold' },
+  { kind: 'italic', label: 'webui.groups.group_format_bar.italics', glyph: 'I', glyphClass: 'font-serif italic' },
+  { kind: 'list', label: 'webui.groups.group_format_bar.list', icon: 'list-outline' },
+  {
+    kind: 'quote',
+    label: 'webui.groups.group_format_bar.quote',
+    glyph: '“',
+    glyphClass: 'translate-y-1 text-[24px] leading-none font-bold',
+  },
+  { kind: 'code', label: 'webui.groups.group_format_bar.code', icon: 'code-slash-outline' },
+  { kind: 'link', label: 'webui.groups.group_format_bar.link', icon: 'link-outline' },
 ]
 
 async function format(kind: MarkdownFormat) {
@@ -40,14 +48,18 @@ const tool =
 
 <template>
   <div class="flex flex-col gap-2" data-group-format-bar>
-    <div role="toolbar" aria-label="Formatting" class="flex items-center gap-0.5">
+    <div
+      role="toolbar"
+      :aria-label="t('webui.groups.group_format_bar.toolbar_label')"
+      class="flex items-center gap-0.5"
+    >
       <button
         v-for="button in BUTTONS"
         :key="button.kind"
         type="button"
         :class="tool"
-        :aria-label="button.label"
-        :title="button.label"
+        :aria-label="t(button.label)"
+        :title="t(button.label)"
         :data-format="button.kind"
         @mousedown.prevent
         @click="format(button.kind)"
@@ -65,8 +77,8 @@ const tool =
       <button
         type="button"
         :class="[tool, 'ml-auto', help ? 'bg-screen' : '']"
-        aria-label="Formatting help"
-        title="Formatting help"
+        :aria-label="t('webui.groups.group_format_bar.help')"
+        :title="t('webui.groups.group_format_bar.help')"
         :aria-expanded="help"
         :aria-controls="helpId"
         data-format-help
@@ -77,9 +89,9 @@ const tool =
     </div>
 
     <div v-if="help" :id="helpId" class="flex flex-col rounded-2xl bg-bg px-4 py-2 text-[14px]" data-format-sheet>
-      <span class="py-1.5 text-[15px] font-semibold">Formatting</span>
+      <span class="py-1.5 text-[15px] font-semibold">{{ t('webui.groups.group_format_bar.toolbar_label') }}</span>
       <span
-        v-for="row in MARKDOWN_HELP"
+        v-for="row in rows"
         :key="row.source"
         class="flex items-center justify-between gap-3 border-t border-line py-1.5"
       >

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -12,10 +13,11 @@ import { useMarkGroupNotificationsRead } from '@/composables/useGroupAdmin'
 import { useGroupNotificationList, useGroupNotificationSummary } from '@/composables/useGroupNotifications'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import type { GroupNotificationKind } from '@/types/groups'
-import { NOTIFY_KINDS } from '@/utils/groupNotifications'
+import { notifyKinds } from '@/utils/groupNotifications'
 
 const KIND_KEYS: GroupNotificationKind[] = ['replies', 'likes', 'busy', 'requests']
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -38,7 +40,7 @@ const list = computed(() => notifications.data.value?.pages.flatMap((page) => pa
 const groups = computed(() => summary.data.value?.groups ?? [])
 const picked = computed(() => groups.value.find((item) => item.group.id === group.value) ?? null)
 const kinds = computed(() =>
-  NOTIFY_KINDS.filter((item) => item.key !== 'requests' || summary.data.value?.staff || kind.value === 'requests'),
+  notifyKinds(t).filter((item) => item.key !== 'requests' || summary.data.value?.staff || kind.value === 'requests'),
 )
 const levels = computed(() => new Map(groups.value.map((item) => [item.group.id, item.level])))
 const filtered = computed(() => kind.value !== null || group.value !== null)
@@ -85,7 +87,11 @@ const chip =
     <div class="flex items-start gap-7">
       <div class="flex min-w-0 flex-1 flex-col gap-3">
         <div class="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 @4xl:hidden" data-group-notify-chips>
-          <DropdownMenu label="Show notifications from" title="Show notifications from" :width="300">
+          <DropdownMenu
+            :label="t('webui.groups.group_notifications_list.picker_label')"
+            :title="t('webui.groups.group_notifications_list.picker_label')"
+            :width="300"
+          >
             <template #trigger="{ toggle, expanded }">
               <button
                 type="button"
@@ -97,24 +103,32 @@ const chip =
               >
                 <GroupAvatar v-if="picked" :src="picked.group.avatar" :name="picked.group.name" :size="22" />
                 <AppIcon v-else name="people-outline" :size="18" />
-                <span class="max-w-[140px] truncate">{{ picked ? picked.group.name : 'All groups' }}</span>
+                <span class="max-w-[140px] truncate">
+                  {{ picked ? picked.group.name : t('webui.groups.group_notifications_list.all_groups') }}
+                </span>
                 <AppIcon name="chevron-down" :size="14" />
               </button>
             </template>
             <DropdownItem icon="people-outline" :checked="group === null" @select="setFilter({ group: null })">
-              All groups
+              {{ t('webui.groups.group_notifications_list.all_groups') }}
             </DropdownItem>
             <DropdownItem
               v-for="entry in groups"
               :key="entry.group.id"
               :checked="group === entry.group.id"
-              :sub="entry.unread ? `${entry.unread} new` : entry.level === 'off' ? 'Turned off' : ''"
+              :sub="
+                entry.unread
+                  ? t('webui.groups.group_notifications_list.unread_count', { count: entry.unread })
+                  : entry.level === 'off'
+                    ? t('webui.common.turned_off')
+                    : ''
+              "
               @select="setFilter({ group: entry.group.id })"
             >
               {{ entry.group.name }}
             </DropdownItem>
             <DropdownItem icon="settings-outline" divided :to="{ name: 'settingsGroupNotifications' }">
-              Notification settings
+              {{ t('webui.groups.group_notifications_list.settings_link') }}
             </DropdownItem>
           </DropdownMenu>
           <button
@@ -135,7 +149,13 @@ const chip =
             <RouterLink :to="`/groups/${picked.group.id}`" class="truncate text-[17px] font-semibold hover:underline">
               {{ picked.group.name }}
             </RouterLink>
-            <span class="text-small text-mute">{{ picked.unread ? `${picked.unread} new` : 'Nothing new' }}</span>
+            <span class="text-small text-mute">
+              {{
+                picked.unread
+                  ? t('webui.groups.group_notifications_list.unread_count', { count: picked.unread })
+                  : t('webui.groups.group_notifications_list.nothing_new')
+              }}
+            </span>
           </div>
           <GroupNotifyMenu :group="picked.group" :level="picked.level" variant="pill" />
         </div>
@@ -147,19 +167,27 @@ const chip =
           </div>
         </div>
 
-        <p v-else-if="notifications.isError.value" class="py-10 text-center text-mute">Notifications did not load.</p>
+        <p v-else-if="notifications.isError.value" class="py-10 text-center text-mute">
+          {{ t('webui.groups.group_notifications_list.load_failed') }}
+        </p>
 
         <div
           v-else-if="list.length === 0"
           class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"
         >
           <AppIcon name="notifications-outline" :size="32" class="text-mute" />
-          <p class="font-semibold">{{ filtered ? 'Nothing here yet' : 'Nothing new' }}</p>
+          <p class="font-semibold">
+            {{
+              filtered
+                ? t('webui.groups.group_notifications_list.empty_filtered_title')
+                : t('webui.groups.group_notifications_list.nothing_new')
+            }}
+          </p>
           <p class="max-w-[320px] text-small text-pretty text-mute">
             {{
               filtered
-                ? 'Try another filter, or check back later.'
-                : 'Likes, comments and join requests from your groups show up here.'
+                ? t('webui.groups.group_notifications_list.empty_filtered')
+                : t('webui.groups.group_notifications_list.empty_hint')
             }}
           </p>
         </div>
@@ -173,7 +201,9 @@ const chip =
           />
         </ul>
 
-        <p v-if="notifications.isFetchingNextPage.value" class="py-6 text-center text-small text-mute">Loading more</p>
+        <p v-if="notifications.isFetchingNextPage.value" class="py-6 text-center text-small text-mute">
+          {{ t('webui.common.loading_more') }}
+        </p>
         <div ref="sentinel" class="h-px" />
       </div>
 

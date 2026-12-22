@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import FormField from '@/components/FormField.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
@@ -8,6 +9,8 @@ import { useLinksSettings } from '@/composables/useProfileLinks'
 import { getErrorMessage, getValidationErrors } from '@/lib/http'
 import type { LinkSetting } from '@/types/settings'
 import { inputClass } from '@/utils/form'
+
+const { t } = useI18n()
 
 const { active } = useLayout()
 const links = useLinksSettings()
@@ -82,7 +85,7 @@ const websiteState = computed(() =>
 
 function host(url: string | null): string {
   if (!url) {
-    return 'that page'
+    return t('webui.settings.links.that_page')
   }
   try {
     return new URL(url).host
@@ -93,12 +96,12 @@ function host(url: string | null): string {
 
 function problem(link: LinkSetting): string {
   if (link.error === 'unreachable') {
-    return `Could not reach ${host(link.url)}`
+    return t('webui.settings.links.unreachable', { host: host(link.url) })
   }
   if (link.error === 'blocked') {
-    return `${host(link.url)} cannot be checked`
+    return t('webui.settings.links.cannot_check', { host: host(link.url) })
   }
-  return `No link back found on ${host(link.url)}`
+  return t('webui.settings.links.no_link_back', { host: host(link.url) })
 }
 
 async function copySnippet() {
@@ -137,25 +140,29 @@ watch(form, () => {
 </script>
 
 <template>
-  <SettingsPage page="Links" title="Links">
-    <form aria-label="Links" class="flex flex-col gap-5" novalidate @submit.prevent="save">
+  <SettingsPage page="Links" :title="t('webui.common.links')">
+    <form :aria-label="t('webui.common.links')" class="flex flex-col gap-5" novalidate @submit.prevent="save">
       <div class="flex flex-col gap-1">
         <p class="flex items-center gap-1.5 text-[15px] font-semibold">
           <AppIcon name="checkmark-circle" :size="17" class="text-ok" />
-          Get a green check
+          {{ t('webui.settings.links.green_check') }}
         </p>
         <p class="text-small leading-[1.45] text-mute">
-          A link is verified when the page it points to links back to your profile. Your website and fields show on your
-          profile and on other servers.
+          {{ t('webui.settings.links.green_check_body') }}
         </p>
       </div>
 
-      <div v-if="links.query.isPending.value" role="status" aria-label="Loading" class="flex flex-col gap-3">
+      <div
+        v-if="links.query.isPending.value"
+        role="status"
+        :aria-label="t('webui.common.loading')"
+        class="flex flex-col gap-3"
+      >
         <span v-for="n in 3" :key="n" class="h-12 animate-pulse rounded-xl bg-tile motion-reduce:animate-none" />
       </div>
 
       <template v-else-if="data">
-        <FormField label="Website" for="links-website" :error="errors.website?.[0]">
+        <FormField :label="t('webui.common.website')" for="links-website" :error="errors.website?.[0]">
           <input
             id="links-website"
             v-model="form.website"
@@ -168,11 +175,11 @@ watch(form, () => {
           <p v-if="websiteState?.state" class="flex items-center gap-1.5 text-caption" data-link-status="website">
             <template v-if="websiteState.state === 'verified'">
               <AppIcon name="checkmark-circle" :size="14" class="text-ok" />
-              <span class="font-semibold text-ok-ink">Verified</span>
+              <span class="font-semibold text-ok-ink">{{ t('webui.common.verified') }}</span>
             </template>
             <template v-else-if="websiteState.state === 'checking'">
               <AppIcon name="time-outline" :size="14" class="text-mute" />
-              <span class="text-mute">Checking for a link back</span>
+              <span class="text-mute">{{ t('webui.settings.links.checking') }}</span>
             </template>
             <template v-else>
               <AppIcon name="alert-circle-outline" :size="14" class="text-mute" />
@@ -182,26 +189,32 @@ watch(form, () => {
         </FormField>
 
         <fieldset class="flex flex-col gap-3" data-setting="Fields">
-          <legend class="mb-1.5 text-small font-semibold text-mute">Fields · {{ filled }} of {{ limit }}</legend>
+          <legend class="mb-1.5 text-small font-semibold text-mute">
+            {{ t('webui.settings.links.fields_count', { filled, limit }) }}
+          </legend>
           <div v-for="(field, index) in form.fields" :key="index" class="flex flex-col gap-1.5" data-link-field>
             <div class="grid grid-cols-[100px_minmax(0,1fr)] gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
-              <label :for="`links-name-${index}`" class="sr-only">Label {{ index + 1 }}</label>
+              <label :for="`links-name-${index}`" class="sr-only">
+                {{ t('webui.settings.links.label_number', { number: index + 1 }) }}
+              </label>
               <input
                 :id="`links-name-${index}`"
                 v-model="field.name"
                 type="text"
-                placeholder="Label"
+                :placeholder="t('webui.settings.links.placeholder_label')"
                 :maxlength="data.name_max"
                 :class="[inputClass, 'px-3']"
                 :aria-invalid="!!errors[`fields.${index}.name`]"
               />
-              <label :for="`links-value-${index}`" class="sr-only">Value {{ index + 1 }}</label>
+              <label :for="`links-value-${index}`" class="sr-only">
+                {{ t('webui.settings.links.value_number', { number: index + 1 }) }}
+              </label>
               <input
                 :id="`links-value-${index}`"
                 v-model="field.value"
                 type="text"
                 inputmode="url"
-                placeholder="https:// or text"
+                :placeholder="t('webui.settings.links.placeholder_value')"
                 :maxlength="data.value_max"
                 :class="[inputClass, 'px-3']"
                 :aria-invalid="!!errors[`fields.${index}.value`]"
@@ -217,11 +230,11 @@ watch(form, () => {
             <p v-else-if="savedState(index)?.state" class="flex items-center gap-1.5 text-caption" data-link-status>
               <template v-if="savedState(index)?.state === 'verified'">
                 <AppIcon name="checkmark-circle" :size="14" class="text-ok" />
-                <span class="font-semibold text-ok-ink">Verified</span>
+                <span class="font-semibold text-ok-ink">{{ t('webui.common.verified') }}</span>
               </template>
               <template v-else-if="savedState(index)?.state === 'checking'">
                 <AppIcon name="time-outline" :size="14" class="text-mute" />
-                <span class="text-mute">Checking for a link back</span>
+                <span class="text-mute">{{ t('webui.settings.links.checking') }}</span>
               </template>
               <template v-else>
                 <AppIcon name="alert-circle-outline" :size="14" class="text-mute" />
@@ -232,7 +245,7 @@ watch(form, () => {
         </fieldset>
 
         <div class="flex flex-col gap-2 rounded-xl bg-tile p-3" data-setting="Verify links">
-          <p class="text-small leading-[1.45] text-ink-soft">Add this to the page you link to, then save:</p>
+          <p class="text-small leading-[1.45] text-ink-soft">{{ t('webui.settings.links.snippet_intro') }}</p>
           <div class="flex items-center gap-2">
             <code class="min-w-0 flex-1 font-mono text-caption leading-[1.5] break-all" data-link-snippet>
               {{ snippet }}
@@ -244,7 +257,7 @@ watch(form, () => {
               @click="copySnippet"
             >
               <AppIcon :name="copied ? 'checkmark' : 'copy-outline'" :size="14" />
-              {{ copied ? 'Copied' : 'Copy' }}
+              {{ copied ? t('webui.common.copied') : t('webui.common.copy') }}
             </button>
           </div>
         </div>
@@ -257,7 +270,7 @@ watch(form, () => {
       <p v-if="failure" class="text-small text-like" role="alert">{{ failure }}</p>
 
       <div v-if="data" class="flex items-center gap-3" :class="isDock ? 'flex-col' : 'justify-end'">
-        <span v-if="saved" class="text-small text-mute" role="status">Saved.</span>
+        <span v-if="saved" class="text-small text-mute" role="status">{{ t('webui.common.saved') }}</span>
         <button
           type="submit"
           class="inline-flex items-center justify-center rounded-full bg-ink font-semibold text-bg disabled:opacity-40"
@@ -265,7 +278,7 @@ watch(form, () => {
           :disabled="!dirty || links.mutation.isPending.value"
           data-links-save
         >
-          {{ links.mutation.isPending.value ? 'Saving' : 'Save' }}
+          {{ links.mutation.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
         </button>
       </div>
     </form>

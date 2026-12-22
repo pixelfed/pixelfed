@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onMounted, ref, watch, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import type { NotificationFilter } from '@/api/notifications'
@@ -18,17 +19,21 @@ import { readNotifications, useUnreadCounts } from '@/composables/useUnreadCount
 import { formatBadge, formatCount } from '@/utils/format'
 import { groupNotifications, idAfter, type NotificationEntry } from '@/utils/notifications'
 
-const FILTERS: { key: NotificationFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'mentions', label: 'Mentions' },
-  { key: 'follows', label: 'Follows' },
-]
+const { t } = useI18n()
+const FILTERS = computed<{ key: NotificationFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'mentions', label: t('webui.notifications.mentions') },
+  { key: 'follows', label: t('webui.notifications.follows') },
+])
 
 const protectedAvailable = useProtectedCommentsAvailable()
 const filters = computed(() =>
   protectedAvailable.value
-    ? [...FILTERS, { key: 'comment_requests' as NotificationFilter, label: 'Comment requests' }]
-    : FILTERS,
+    ? [
+        ...FILTERS.value,
+        { key: 'comment_requests' as NotificationFilter, label: t('webui.notifications.comment_requests') },
+      ]
+    : FILTERS.value,
 )
 
 const { active } = useLayout()
@@ -48,7 +53,7 @@ let opened = false
 let reading = false
 
 const items = computed(() => notifications.data.value?.pages.flatMap((page) => page.data) ?? [])
-const sections = computed(() => groupNotifications(items.value))
+const sections = computed(() => groupNotifications(items.value, Date.now(), t))
 const caughtUpAfter = computed(() => {
   const entries = sections.value.flatMap((section) => section.entries)
   for (let index = entries.length - 1; index >= 0; index--) {
@@ -68,7 +73,7 @@ const requestSummary = computed(() => {
   if (rest.length === 0) {
     return first.acct
   }
-  return `${first.acct} and ${formatCount(rest.length)} ${rest.length === 1 ? 'other' : 'others'}`
+  return t('webui.notifications.requests_summary', { acct: first.acct, count: formatCount(rest.length) }, rest.length)
 })
 
 watchEffect(() => {
@@ -134,13 +139,13 @@ watch(() => notifications.data.value?.pages.length ?? 0, recheck, { flush: 'post
 <template>
   <div class="mx-auto flex w-full flex-col" :class="active === 'dock' ? 'max-w-[680px]' : 'max-w-[600px]'">
     <header v-if="active !== 'dock'" class="flex h-16 items-center">
-      <h1 class="font-display text-title">Notifications</h1>
+      <h1 class="font-display text-title">{{ t('webui.notifications.title') }}</h1>
     </header>
 
     <SegmentedTabs
       v-model="filter"
       :options="filters"
-      label="Notification type"
+      :label="t('webui.notifications.type_label')"
       :variant="active === 'dock' ? 'pill' : 'underline'"
     />
 
@@ -153,7 +158,9 @@ watch(() => notifications.data.value?.pages.length ?? 0, recheck, { flush: 'post
     >
       <AvatarPair :accounts="requests" :size="active === 'dock' ? 52 : 44" />
       <span class="flex min-w-0 flex-1 flex-col">
-        <span class="font-semibold" :class="active === 'dock' ? 'text-[15px]' : ''">Follow requests</span>
+        <span class="font-semibold" :class="active === 'dock' ? 'text-[15px]' : ''">
+          {{ t('webui.notifications.follow_requests') }}
+        </span>
         <span class="truncate text-caption text-mute">{{ requestSummary }}</span>
       </span>
       <span class="flex items-center gap-1.5 text-mute">
@@ -179,18 +186,18 @@ watch(() => notifications.data.value?.pages.length ?? 0, recheck, { flush: 'post
     </div>
 
     <div v-else-if="notifications.isError.value" class="flex flex-col items-start gap-3 py-10">
-      <p class="text-mute">Notifications did not load.</p>
+      <p class="text-mute">{{ t('webui.notifications.load_failed') }}</p>
       <button
         type="button"
         class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
         @click="notifications.refetch()"
       >
-        Try again
+        {{ t('webui.common.try_again') }}
       </button>
     </div>
 
     <p v-else-if="sections.length === 0" class="py-10 text-mute">
-      {{ filter === 'all' ? 'Nothing here yet.' : 'Nothing matches this filter yet.' }}
+      {{ filter === 'all' ? t('webui.notifications.empty') : t('webui.notifications.empty_filtered') }}
     </p>
 
     <section v-for="section in sections" v-else :key="section.key" :aria-label="section.label" class="flex flex-col">
@@ -203,7 +210,7 @@ watch(() => notifications.data.value?.pages.length ?? 0, recheck, { flush: 'post
         >
           <span aria-hidden="true" class="h-px flex-1 bg-line" />
           <AppIcon name="checkmark-circle" :size="18" class="text-accent" />
-          You're caught up
+          {{ t('webui.notifications.caught_up') }}
           <span aria-hidden="true" class="h-px flex-1 bg-line" />
         </p>
       </template>

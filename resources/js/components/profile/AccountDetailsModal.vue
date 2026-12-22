@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { fetchAccountDetails } from '@/api/accounts'
 import { keys } from '@/api/keys'
@@ -32,6 +33,7 @@ interface DetailRow {
   ok?: boolean
 }
 
+const { t } = useI18n()
 const route = useRoute()
 const { isCompact } = useLayout()
 const copied = ref(false)
@@ -57,13 +59,18 @@ const rows = computed<DetailRow[]>(() => {
   const rows: DetailRow[] = []
 
   if (value.admin) {
-    rows.push({ key: 'admin', icon: 'shield-checkmark-outline', label: 'Admin', value: `Helps run ${host}` })
+    rows.push({
+      key: 'admin',
+      icon: 'shield-checkmark-outline',
+      label: t('webui.common.admin'),
+      value: t('webui.profile.details.helps_run', { host }),
+    })
   }
   if (value.local && value.joined_at) {
     rows.push({
       key: 'joined',
       icon: 'calendar-outline',
-      label: 'Date joined',
+      label: t('webui.profile.details.date_joined'),
       value: [formatLongDate(value.joined_at), timeAgo(value.joined_at)].filter(Boolean).join(' · '),
     })
   }
@@ -71,21 +78,23 @@ const rows = computed<DetailRow[]>(() => {
     rows.push({
       key: 'first-seen',
       icon: 'eye-outline',
-      label: `First seen on ${appConfig.domain}`,
+      label: t('webui.profile.details.first_seen_on', { domain: appConfig.domain }),
       value: formatLongDate(value.first_seen_at),
     })
   }
   rows.push({
     key: 'server',
     icon: 'server-outline',
-    label: 'Server',
-    value: value.local ? `${host}, this server` : [host, software].filter(Boolean).join(' · '),
+    label: t('webui.common.server'),
+    value: value.local
+      ? t('webui.profile.details.this_server', { host })
+      : [host, software].filter(Boolean).join(' · '),
   })
   if (value.verified_links.length > 0) {
     rows.push({
       key: 'links',
       icon: 'checkmark-circle',
-      label: value.verified_links.length === 1 ? 'Verified link' : 'Verified links',
+      label: t('webui.profile.details.verified_links', value.verified_links.length),
       value: value.verified_links.map((link) => link.value).join(', '),
       ok: true,
     })
@@ -94,7 +103,7 @@ const rows = computed<DetailRow[]>(() => {
     rows.push({
       key: 'last-post',
       icon: 'time-outline',
-      label: value.local ? 'Last post' : 'Last post seen here',
+      label: value.local ? t('webui.profile.details.last_post') : t('webui.profile.details.last_post_seen_here'),
       value: formatLongDate(value.last_post_at),
     })
   }
@@ -102,7 +111,7 @@ const rows = computed<DetailRow[]>(() => {
     rows.push({
       key: 'moved-from',
       icon: 'swap-horizontal-outline',
-      label: 'Moved from',
+      label: t('webui.profile.details.moved_from'),
       value: value.moved_from.map((acct) => `@${acct}`).join(', '),
     })
   }
@@ -133,7 +142,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 
 <template>
   <ModalShell
-    label="Account details"
+    :label="t('webui.profile.account_details')"
     :padding="isCompact ? 'p-0' : 'p-6'"
     :panel="isCompact ? 'w-full self-end' : 'w-full max-w-[400px]'"
     @close="emit('close')"
@@ -146,8 +155,8 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
       <span v-if="isCompact" aria-hidden="true" class="mx-auto mt-3 block h-[5px] w-10 shrink-0 rounded-full bg-edge" />
       <header class="flex h-14 shrink-0 items-center px-2">
         <span aria-hidden="true" class="size-touch shrink-0" />
-        <h2 class="flex-1 text-center text-[16px] font-semibold">Account details</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="flex-1 text-center text-[16px] font-semibold">{{ t('webui.profile.account_details') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
 
       <div class="flex flex-col items-center gap-0.5 px-5 pt-1 pb-3 text-center">
@@ -161,7 +170,12 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         </span>
       </div>
 
-      <div v-if="query.isPending.value" role="status" aria-label="Loading" class="flex flex-col gap-5 px-6 pt-3 pb-6">
+      <div
+        v-if="query.isPending.value"
+        role="status"
+        :aria-label="t('webui.common.loading')"
+        class="flex flex-col gap-5 px-6 pt-3 pb-6"
+      >
         <span v-for="n in 4" :key="n" aria-hidden="true" class="flex items-start gap-3.5">
           <span class="size-[22px] shrink-0 rounded-full bg-tile" />
           <span class="flex flex-col gap-2">
@@ -172,8 +186,10 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
       </div>
 
       <p v-else-if="query.isError.value" class="px-6 pt-2 pb-8 text-center text-mute">
-        These details did not load.
-        <button type="button" class="font-semibold text-accent" @click="query.refetch()">Try again</button>
+        {{ t('webui.profile.details.load_failed') }}
+        <button type="button" class="font-semibold text-accent" @click="query.refetch()">
+          {{ t('webui.common.try_again') }}
+        </button>
       </p>
 
       <div v-else-if="details" class="flex flex-col px-6 pb-6">
@@ -188,13 +204,13 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
           <li class="flex items-start gap-3.5 py-2.5" data-detail="handle">
             <AppIcon name="at-outline" :size="22" />
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <b class="text-[15px] font-semibold">Full handle</b>
+              <b class="text-[15px] font-semibold">{{ t('webui.profile.details.full_handle') }}</b>
               <span class="text-body wrap-anywhere text-mute">@{{ details.handle }}</span>
             </span>
             <button
               type="button"
               class="relative -mt-1 -mr-1.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-tile before:absolute before:-inset-1 before:content-[''] hover:bg-hover"
-              :aria-label="copied ? 'Handle copied' : 'Copy handle'"
+              :aria-label="copied ? t('webui.profile.details.handle_copied') : t('webui.common.copy_handle')"
               @click="copyHandle"
             >
               <AppIcon :name="copied ? 'checkmark' : 'copy-outline'" :size="17" />
@@ -210,10 +226,10 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
             class="mt-2.5 inline-flex h-touch items-center justify-center gap-2 rounded-full bg-tile text-[15px] font-semibold hover:bg-hover"
           >
             <AppIcon name="globe-outline" :size="18" />
-            View original profile
+            {{ t('webui.profile.view_original_profile') }}
           </a>
           <p class="mt-3 text-center text-caption text-mute">
-            Details for accounts on other servers are based on what {{ appConfig.domain }} has seen.
+            {{ t('webui.profile.details.remote_note', { domain: appConfig.domain }) }}
           </p>
         </template>
       </div>

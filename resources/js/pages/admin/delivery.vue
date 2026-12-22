@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAdminSession } from '@/composables/useAdmin'
 import {
@@ -13,18 +14,19 @@ import { getErrorMessage } from '@/lib/http'
 import type { DeliveryReason, PausedServer } from '@/types/admin'
 import { clockTime, compactNumber, formatSpan } from '@/utils/admin'
 import { primaryButton, secondaryButton, selectClass, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
-const REASONS: Record<DeliveryReason, string> = {
-  timeout: 'Timed out',
-  refused: 'Connection refused',
-  dns: 'DNS lookup failed',
-  tls: 'TLS problems',
-  gone: 'Gone or not found',
-  server: 'Server errors',
-  rejected: 'Turned away',
-  other: 'Other',
-}
+const REASONS = computed<Record<DeliveryReason, string>>(() => ({
+  timeout: t('webui.admin.delivery.reason_timeout'),
+  refused: t('webui.admin.delivery.reason_refused'),
+  dns: t('webui.admin.delivery.reason_dns'),
+  tls: t('webui.admin.delivery.reason_tls'),
+  gone: t('webui.admin.delivery.reason_gone'),
+  server: t('webui.admin.delivery.reason_server'),
+  rejected: t('webui.admin.delivery.reason_rejected'),
+  other: t('webui.common.other'),
+}))
 
 const route = useRoute()
 const router = useRouter()
@@ -87,9 +89,9 @@ const reasons = computed(() => {
     .toSorted((a, b) => h.reasons[b] - h.reasons[a])
   const top = sorted.slice(0, 4)
   const rest = h.failed - top.reduce((sum, key) => sum + h.reasons[key], 0)
-  const rows = top.map((key) => ({ label: REASONS[key], count: h.reasons[key] }))
+  const rows = top.map((key) => ({ label: REASONS.value[key], count: h.reasons[key] }))
   if (rest > 0) {
-    rows.push({ label: 'Other', count: rest })
+    rows.push({ label: t('webui.common.other'), count: rest })
   }
   const max = Math.max(...rows.map((row) => row.count))
   return rows.map((row) => ({
@@ -146,17 +148,17 @@ function showNotice(message: string) {
 
 function nextTry(server: PausedServer): string {
   if (retried.value.includes(server.domain)) {
-    return 'Retrying now'
+    return t('webui.admin.delivery.next_retrying')
   }
   if (server.state === 'failed') {
-    return 'Stopped'
+    return t('webui.admin.delivery.next_stopped')
   }
   if (server.state === 'half_open' || !server.next_attempt_at) {
-    return 'Now'
+    return t('webui.admin.delivery.next_now')
   }
   const givesUp = server.gives_up_at ? new Date(server.gives_up_at).getTime() : null
   if (givesUp && givesUp - now.value < 86_400_000) {
-    return `${clockTime(server.next_attempt_at)}, gives up soon`
+    return t('webui.admin.delivery.next_gives_up', { time: clockTime(server.next_attempt_at) })
   }
   return clockTime(server.next_attempt_at)
 }
@@ -176,9 +178,9 @@ function retry(server: PausedServer) {
   retryOne.mutate(server.domain, {
     onSuccess: () => {
       retried.value = [...retried.value, server.domain]
-      showNotice(`Deliveries to ${server.domain} start again.`)
+      showNotice(t('webui.admin.delivery.notice_retried', { domain: server.domain }))
     },
-    onError: (error) => showNotice(getErrorMessage(error, 'That server could not be retried.')),
+    onError: (error) => showNotice(getErrorMessage(error, t('webui.admin.delivery.retry_failed'))),
     onSettled: () => (pendingDomain.value = ''),
   })
 }
@@ -192,11 +194,11 @@ function retryEverything() {
       retried.value = []
       showNotice(
         result.retried
-          ? `${pluralize(result.retried, 'server', 'servers')} will get deliveries again.`
-          : 'No servers were paused.',
+          ? t('webui.admin.delivery.notice_retried_all', { count: formatCount(result.retried) }, result.retried)
+          : t('webui.admin.delivery.notice_none_paused'),
       )
     },
-    onError: (error) => showNotice(getErrorMessage(error, 'Paused servers could not be retried.')),
+    onError: (error) => showNotice(getErrorMessage(error, t('webui.admin.delivery.retry_all_failed'))),
   })
 }
 
@@ -210,7 +212,7 @@ function submitSettings() {
     { ...form.value },
     {
       onSuccess: () => (settingsSaved.value = true),
-      onError: (error) => (settingsError.value = getErrorMessage(error, 'The settings could not be saved.')),
+      onError: (error) => (settingsError.value = getErrorMessage(error, t('webui.admin.delivery.settings_failed'))),
     },
   )
 }
@@ -241,9 +243,11 @@ onBeforeUnmount(() => {
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
       <div class="flex flex-[1_1_420px] flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Delivery</h1>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.delivery.title') }}
+        </h1>
         <p class="text-body-lg text-ink-soft">
-          How posts, likes and follows leave {{ appConfig.domain }} for other servers
+          {{ t('webui.admin.delivery.subtitle', { domain: appConfig.domain }) }}
         </p>
       </div>
       <button
@@ -252,7 +256,7 @@ onBeforeUnmount(() => {
         :disabled="!data?.paused_total || retryAll.isPending.value"
         @click="retryEverything"
       >
-        {{ retryAll.isPending.value ? 'Retrying' : 'Retry all paused' }}
+        {{ retryAll.isPending.value ? t('webui.admin.delivery.retrying') : t('webui.admin.delivery.retry_all') }}
       </button>
     </div>
 
@@ -265,18 +269,18 @@ onBeforeUnmount(() => {
     </p>
 
     <div v-if="delivery.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Delivery could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.delivery.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(delivery.error.value) }}</p>
-      <button type="button" :class="textButton" @click="delivery.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="delivery.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!data">
       <template v-if="hour && data">
         <section
-          aria-label="Delivered last hour"
+          :aria-label="t('webui.admin.delivery.hour_label')"
           class="col-span-2 flex flex-col gap-1.5 rounded-[28px] bg-ink p-[22px] text-bg sm:p-[26px] lg:row-span-2"
         >
-          <span class="text-small font-semibold opacity-75">Delivered in the last hour</span>
+          <span class="text-small font-semibold opacity-75">{{ t('webui.admin.delivery.hour_title') }}</span>
           <span
             class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] tabular-nums sm:text-[56px]"
           >
@@ -295,40 +299,46 @@ onBeforeUnmount(() => {
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-caption opacity-75">
             <span class="inline-flex items-center gap-1.5">
               <span class="size-2 rounded-full bg-bg" aria-hidden="true" />
-              Delivered
+              {{ t('webui.admin.delivery.legend_delivered') }}
             </span>
             <span class="inline-flex items-center gap-1.5">
               <span class="size-2 rounded-full bg-like" aria-hidden="true" />
-              Failed
+              {{ t('webui.admin.delivery.legend_failed') }}
             </span>
-            <span class="ml-auto">5 minute steps</span>
+            <span class="ml-auto">{{ t('webui.admin.delivery.legend_steps') }}</span>
           </div>
         </section>
-        <section aria-label="Failure rate" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Failing</span>
+        <section
+          :aria-label="t('webui.admin.delivery.rate_label')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.delivery.rate_title') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
             {{ failRate ?? '0%' }}
           </span>
           <span class="text-small text-ink-soft">
-            {{ failRate ? 'of deliveries this hour' : 'Nothing was sent this hour' }}
+            {{ failRate ? t('webui.admin.delivery.rate_note') : t('webui.admin.delivery.rate_none') }}
           </span>
         </section>
-        <section aria-label="Backlog" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Waiting to send</span>
+        <section
+          :aria-label="t('webui.admin.delivery.backlog_label')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.delivery.backlog_title') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
-            {{ backlog?.size == null ? 'Unknown' : compactNumber(backlog.size) }}
+            {{ backlog?.size == null ? t('webui.admin.delivery.backlog_unknown') : compactNumber(backlog.size) }}
           </span>
           <span class="text-small text-ink-soft">
             {{
               backlog?.size == null
-                ? 'The queue size is not available here'
+                ? t('webui.admin.delivery.backlog_unavailable')
                 : backlogAge
-                  ? `oldest ${backlogAge}`
-                  : 'Nothing waiting'
+                  ? t('webui.admin.delivery.backlog_oldest', { age: backlogAge })
+                  : t('webui.admin.delivery.backlog_empty')
             }}
           </span>
         </section>
@@ -336,7 +346,7 @@ onBeforeUnmount(() => {
           aria-labelledby="delivery-errors"
           class="col-span-2 flex flex-col gap-2.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <h2 id="delivery-errors" class="text-title">Why deliveries fail</h2>
+          <h2 id="delivery-errors" class="text-title">{{ t('webui.admin.delivery.reasons_title') }}</h2>
           <template v-if="reasons.length">
             <div v-for="row in reasons" :key="row.label" class="grid grid-cols-[140px_1fr_44px] items-center gap-3">
               <span class="truncate text-small font-semibold">{{ row.label }}</span>
@@ -346,7 +356,7 @@ onBeforeUnmount(() => {
               <span class="text-right text-small text-mute tabular-nums">{{ row.pct }}</span>
             </div>
           </template>
-          <span v-else class="text-small text-mute">Nothing failed this hour.</span>
+          <span v-else class="text-small text-mute">{{ t('webui.admin.delivery.reasons_none') }}</span>
         </section>
       </template>
       <template v-else>
@@ -361,15 +371,14 @@ onBeforeUnmount(() => {
       class="flex flex-wrap items-end gap-x-6 gap-y-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
     >
       <div class="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-        <h2 id="delivery-breaker" class="text-title">When a server stops answering</h2>
+        <h2 id="delivery-breaker" class="text-title">{{ t('webui.admin.delivery.breaker_title') }}</h2>
         <span class="text-small text-mute">
-          Pausing a server keeps the queue moving for everyone else. Waits double after each failed try, up to the
-          longest wait.
+          {{ t('webui.admin.delivery.breaker_body') }}
         </span>
       </div>
       <form v-if="settings" class="flex flex-[2_1_520px] flex-wrap items-end gap-3.5" @submit.prevent="submitSettings">
         <label class="flex flex-col gap-1.5 text-small font-semibold">
-          Pause after
+          {{ t('webui.admin.delivery.pause_after') }}
           <span class="flex items-center gap-2">
             <input
               v-model.number="form.threshold"
@@ -377,15 +386,15 @@ onBeforeUnmount(() => {
               min="1"
               max="100"
               inputmode="numeric"
-              aria-label="Failures in a row before pausing"
+              :aria-label="t('webui.admin.delivery.threshold_label')"
               class="h-12 w-[76px] rounded-xl border border-edge bg-surface px-3 text-[15px] font-normal tabular-nums"
               :aria-invalid="!thresholdValid"
             />
-            <span class="font-normal text-ink-soft">failures in a row</span>
+            <span class="font-normal text-ink-soft">{{ t('webui.admin.delivery.threshold_suffix') }}</span>
           </span>
         </label>
         <label class="flex flex-col gap-1.5 text-small font-semibold">
-          Longest wait between tries
+          {{ t('webui.admin.delivery.max_backoff') }}
           <select v-model.number="form.max_backoff" :class="selectClass" class="w-[180px] bg-surface font-normal">
             <option v-for="option in settings.options.max_backoff" :key="option" :value="option">
               {{ formatSpan(option) }}
@@ -393,10 +402,10 @@ onBeforeUnmount(() => {
           </select>
         </label>
         <label class="flex flex-col gap-1.5 text-small font-semibold">
-          Give up after
+          {{ t('webui.admin.delivery.give_up_after') }}
           <select v-model.number="form.fail_after_days" :class="selectClass" class="w-[150px] bg-surface font-normal">
             <option v-for="option in settings.options.fail_after_days" :key="option" :value="option">
-              {{ option === 1 ? '1 day' : `${option} days` }}
+              {{ t('webui.admin.delivery.day_count', { count: option }, option) }}
             </option>
           </select>
         </label>
@@ -405,38 +414,42 @@ onBeforeUnmount(() => {
           :class="primaryButton"
           :disabled="!dirty || !thresholdValid || saveSettings.isPending.value"
         >
-          {{ saveSettings.isPending.value ? 'Saving' : 'Save' }}
+          {{ saveSettings.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
         </button>
         <span v-if="settingsError" class="basis-full text-small text-like" role="alert">{{ settingsError }}</span>
         <span v-else-if="settingsSaved" class="basis-full text-small text-ink-soft" role="status">
-          Saved. New failures follow these settings.
+          {{ t('webui.admin.delivery.settings_saved') }}
         </span>
-        <span v-else-if="!thresholdValid" class="basis-full text-small text-like">Use a number from 1 to 100.</span>
+        <span v-else-if="!thresholdValid" class="basis-full text-small text-like">
+          {{ t('webui.admin.delivery.threshold_invalid') }}
+        </span>
       </form>
       <div v-else class="h-12 flex-[2_1_520px] rounded-[14px] bg-screen" aria-busy="true" />
     </section>
 
     <section aria-labelledby="delivery-paused" class="flex flex-col gap-3.5">
       <div class="flex flex-wrap items-center gap-3">
-        <h2 id="delivery-paused" class="flex-1 text-title">Paused servers</h2>
+        <h2 id="delivery-paused" class="flex-1 text-title">{{ t('webui.admin.delivery.paused_title') }}</h2>
         <RouterLink
           v-if="can('servers') && data?.paused_total"
           :to="{ name: 'adminServers', query: { filter: 'paused' } }"
           :class="textButton"
         >
-          All {{ formatCount(data.paused_total) }}
+          {{ t('webui.admin.delivery.all_paused', { count: formatCount(data.paused_total) }) }}
         </RouterLink>
       </div>
       <div class="relative overflow-x-auto" :aria-busy="delivery.isFetching.value">
         <table class="w-full min-w-[820px] border-collapse text-[14px]">
           <thead>
             <tr class="text-left text-caption font-semibold text-mute">
-              <th class="border-b border-line px-2 py-3">Server</th>
-              <th class="border-b border-line px-2 py-3 text-right">Failures</th>
-              <th class="border-b border-line px-2 py-3">Last error</th>
-              <th class="border-b border-line px-2 py-3">Paused</th>
-              <th class="border-b border-line px-2 py-3">Next try</th>
-              <th class="w-32 border-b border-line px-2 py-3"><span class="sr-only">Retry</span></th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.common.server') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.admin.delivery.column_failures') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.delivery.column_last_error') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.delivery.column_paused') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.delivery.column_next_try') }}</th>
+              <th class="w-32 border-b border-line px-2 py-3">
+                <span class="sr-only">{{ t('webui.admin.delivery.column_retry') }}</span>
+              </th>
             </tr>
           </thead>
           <tbody v-if="data">
@@ -461,10 +474,10 @@ onBeforeUnmount(() => {
                 >
                   {{ server.last_error }}
                 </code>
-                <span v-else class="text-mute">Not recorded</span>
+                <span v-else class="text-mute">{{ t('webui.admin.delivery.not_recorded') }}</span>
               </td>
               <td class="border-b border-line px-2 py-2.5 whitespace-nowrap text-ink-soft">
-                {{ server.down_since ? timeAgo(server.down_since, 'long', now) : 'Just now' }}
+                {{ server.down_since ? timeAgo(server.down_since, 'long', now) : t('webui.admin.delivery.just_now') }}
               </td>
               <td class="border-b border-line px-2 py-2.5">
                 <span class="inline-flex items-center gap-2 font-semibold whitespace-nowrap">
@@ -476,11 +489,15 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="inline-flex h-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-ink px-4 text-small font-semibold whitespace-nowrap disabled:border-edge disabled:text-mute"
-                  :aria-label="`Retry ${server.domain} now`"
+                  :aria-label="t('webui.admin.delivery.retry_domain', { domain: server.domain })"
                   :disabled="retried.includes(server.domain) || pendingDomain === server.domain"
                   @click="retry(server)"
                 >
-                  {{ retried.includes(server.domain) ? 'Queued' : 'Retry now' }}
+                  {{
+                    retried.includes(server.domain)
+                      ? t('webui.admin.delivery.queued')
+                      : t('webui.admin.delivery.retry_now')
+                  }}
                 </button>
               </td>
             </tr>
@@ -490,19 +507,21 @@ onBeforeUnmount(() => {
           <div v-for="n in 5" :key="n" class="h-[56px] rounded-[16px] bg-tile" />
         </div>
         <div v-else-if="!paused.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-          <span class="font-display text-title">No paused servers</span>
-          <span class="text-body text-mute">Every server is taking deliveries.</span>
+          <span class="font-display text-title">{{ t('webui.admin.delivery.empty_title') }}</span>
+          <span class="text-body text-mute">{{ t('webui.admin.delivery.empty_body') }}</span>
         </div>
       </div>
       <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-        <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+        <span class="flex-1 text-small text-mute">
+          {{ t('webui.admin.delivery.page', { page: formatCount(page) }) }}
+        </span>
         <button
           type="button"
           :class="secondaryButton"
           :disabled="page <= 1"
           @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
         >
-          Previous
+          {{ t('webui.common.previous') }}
         </button>
         <button
           type="button"
@@ -510,7 +529,7 @@ onBeforeUnmount(() => {
           :disabled="!meta?.has_more"
           @click="setQuery({ page: String(page + 1) })"
         >
-          Next
+          {{ t('webui.common.next') }}
         </button>
       </div>
     </section>

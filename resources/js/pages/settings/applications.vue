@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { fetchAuthorizedApps, revokeAuthorizedApp, type AppFilter } from '@/api/apps'
 import { keys } from '@/api/keys'
 import AppIcon from '@/components/AppIcon.vue'
@@ -15,10 +16,12 @@ import type { AuthorizedApp } from '@/types/settings'
 import { formatDate } from '@/utils/format'
 import { secondaryButton } from '@/utils/form'
 
-const TABS: { key: AppFilter; label: string }[] = [
-  { key: 'active', label: 'Active' },
-  { key: 'revoked', label: 'Revoked' },
-]
+const { t } = useI18n()
+
+const TABS = computed<{ key: AppFilter; label: string }[]>(() => [
+  { key: 'active', label: t('webui.common.active') },
+  { key: 'revoked', label: t('webui.settings.applications.tab_revoked') },
+])
 
 const { active } = useLayout()
 const queryClient = useQueryClient()
@@ -41,13 +44,15 @@ const revoke = useMutation({
 })
 
 function details(app: AuthorizedApp): string {
-  const parts = [app.created_at ? `Authorized ${formatDate(app.created_at)}` : '']
+  const parts = [
+    app.created_at ? t('webui.settings.applications.authorized', { date: formatDate(app.created_at) }) : '',
+  ]
   if (app.status === 'expired') {
-    parts.push('Expired')
+    parts.push(t('webui.settings.applications.expired'))
   } else if (app.status === 'revoked') {
-    parts.push('Revoked')
+    parts.push(t('webui.settings.applications.tab_revoked'))
   } else if (app.expires_at) {
-    parts.push(`Expires ${formatDate(app.expires_at)}`)
+    parts.push(t('webui.settings.shared.expires', { date: formatDate(app.expires_at) }))
   }
   return parts.filter(Boolean).join(' · ')
 }
@@ -67,13 +72,13 @@ function confirmRevoke({ password }: { password: string }) {
 <template>
   <SettingsPage
     page="Applications"
-    title="Applications"
-    description="Apps you've signed in to with your account. Revoke any you no longer use."
+    :title="t('webui.settings.shared.applications')"
+    :description="t('webui.settings.applications.description')"
   >
     <SegmentedTabs
       v-model="filter"
       :options="TABS"
-      label="Application status"
+      :label="t('webui.settings.applications.status_label')"
       :variant="active === 'dock' ? 'pill' : 'underline'"
     />
 
@@ -84,7 +89,11 @@ function confirmRevoke({ password }: { password: string }) {
       :has-more="list.query.hasNextPage.value"
       :loading-more="list.query.isFetchingNextPage.value"
       :avatars="false"
-      :empty="filter === 'active' ? 'No apps have access to your account.' : 'No revoked apps.'"
+      :empty="
+        filter === 'active'
+          ? t('webui.settings.applications.empty_active')
+          : t('webui.settings.applications.empty_revoked')
+      "
       @more="list.query.fetchNextPage()"
       @retry="list.query.refetch()"
     >
@@ -96,7 +105,7 @@ function confirmRevoke({ password }: { password: string }) {
           <span class="flex items-center gap-2">
             <span class="truncate text-[15px] font-semibold">{{ app.name }}</span>
             <span v-if="app.current_session" class="shrink-0 rounded-full bg-tile px-2 py-0.5 text-micro font-semibold">
-              This session
+              {{ t('webui.settings.applications.this_session') }}
             </span>
           </span>
           <span class="truncate text-caption text-mute">{{ details(app) }}</span>
@@ -116,7 +125,7 @@ function confirmRevoke({ password }: { password: string }) {
           :class="secondaryButton"
           @click="ask(app)"
         >
-          Revoke
+          {{ t('webui.common.revoke') }}
         </button>
       </div>
     </SettingsList>
@@ -124,10 +133,10 @@ function confirmRevoke({ password }: { password: string }) {
 
   <ConfirmModal
     v-if="pending"
-    :title="`Revoke ${pending.name}`"
-    body="This app will be signed out and lose access to your account. You can sign in to it again later."
-    confirm-label="Revoke"
-    pending-label="Revoking"
+    :title="t('webui.settings.shared.revoke_title', { name: pending.name })"
+    :body="t('webui.settings.applications.revoke_body')"
+    :confirm-label="t('webui.common.revoke')"
+    :pending-label="t('webui.settings.shared.revoking')"
     tone="danger"
     require-password
     :pending="revoke.isPending.value"

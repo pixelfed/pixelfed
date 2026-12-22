@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -19,8 +20,9 @@ import { getErrorMessage } from '@/lib/http'
 import type { ModeratedProfile, RemoteAccountAction } from '@/types/admin'
 import { compactNumber, reasonLabel } from '@/utils/admin'
 import { primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { sensitiveLabelText } from '@/utils/sensitiveProfile'
+const { t } = useI18n()
 
 type Rule = 'sensitive' | 'unlisted'
 
@@ -55,23 +57,23 @@ const chips = computed(() => {
   }
   const out: string[] = []
   if (d.sensitive_profile) {
-    out.push('Sensitive profile')
+    out.push(t('webui.admin.remote_account.sensitive_profile'))
   } else if (d.rule?.sensitive) {
-    out.push('Posts marked sensitive')
+    out.push(t('webui.admin.remote_account.chip_posts_sensitive'))
   }
   if (d.rule?.unlisted) {
-    out.push('Hidden from public feeds')
+    out.push(t('webui.admin.remote_account.chip_unlisted'))
   }
   if (d.feed_hidden) {
-    out.push('Filtered from feeds')
+    out.push(t('webui.admin.remote_account.chip_filtered'))
   }
   if (d.server.blocked) {
-    out.push('Server blocked')
+    out.push(t('webui.admin.remote_account.chip_server_blocked'))
   } else if (d.server.limited) {
-    out.push('Server limited')
+    out.push(t('webui.admin.remote_account.chip_server_limited'))
   }
   if (d.moved_to) {
-    out.push(`Moved to @${d.moved_to}`)
+    out.push(t('webui.admin.remote_account.chip_moved', { name: d.moved_to }))
   }
   return out
 })
@@ -82,10 +84,10 @@ const activity = computed(() => {
     return []
   }
   return [
-    { label: 'Posts here', value: d.posts },
-    { label: 'Followers', value: d.followers },
-    { label: 'Local followers', value: d.local.followers },
-    { label: 'Follows locals', value: d.local.following },
+    { label: t('webui.admin.remote_account.activity_posts'), value: d.posts },
+    { label: t('webui.common.followers'), value: d.followers },
+    { label: t('webui.admin.remote_account.activity_local_followers'), value: d.local.followers },
+    { label: t('webui.admin.remote_account.activity_follows_locals'), value: d.local.following },
   ]
 })
 
@@ -95,11 +97,20 @@ const facts = computed(() => {
     return []
   }
   return [
-    { k: 'Server', v: d.server.software ? `${d.server.domain} (${d.server.software})` : d.server.domain },
-    { k: 'First seen here', v: timeAgo(d.first_seen_at) },
-    { k: 'Last post seen', v: d.last_post_at ? timeAgo(d.last_post_at) : 'Never' },
-    { k: 'Last refreshed', v: d.last_fetched_at ? timeAgo(d.last_fetched_at) : 'Never' },
-    ...(d.website ? [{ k: 'Website', v: d.website }] : []),
+    {
+      k: t('webui.common.server'),
+      v: d.server.software ? `${d.server.domain} (${d.server.software})` : d.server.domain,
+    },
+    { k: t('webui.admin.remote_account.fact_first_seen'), v: timeAgo(d.first_seen_at) },
+    {
+      k: t('webui.admin.remote_account.fact_last_post'),
+      v: d.last_post_at ? timeAgo(d.last_post_at) : t('webui.common.never'),
+    },
+    {
+      k: t('webui.admin.remote_account.fact_last_refreshed'),
+      v: d.last_fetched_at ? timeAgo(d.last_fetched_at) : t('webui.common.never'),
+    },
+    ...(d.website ? [{ k: t('webui.common.website'), v: d.website }] : []),
   ]
 })
 
@@ -111,22 +122,22 @@ const confirmCopy = computed(() => {
   const who = `@${d.acct}`
   if (confirming.value === 'remove') {
     return {
-      title: 'Remove our copy',
-      body: `${who}'s profile, posts, media, follows and reports are deleted from this server. Local people who followed them stop following. If they post to someone here again, a fresh copy comes back.`,
-      confirm: 'Remove',
+      title: t('webui.admin.remote_account.remove_title'),
+      body: t('webui.admin.remote_account.remove_body', { who }),
+      confirm: t('webui.common.remove'),
     }
   }
   if (confirming.value === 'block') {
     return {
-      title: 'Block this account',
-      body: `Removes ${who} and their posts from this server and never fetches them again. You can lift the block from Servers > Profile rules.`,
-      confirm: 'Block',
+      title: t('webui.admin.remote_account.block_title'),
+      body: t('webui.admin.remote_account.block_body', { who }),
+      confirm: t('webui.common.block'),
     }
   }
   return {
-    title: 'Filter from feeds quietly',
-    body: `${who}'s posts stop showing in the public and network feeds, trending and discover. They are not told.`,
-    confirm: 'Filter quietly',
+    title: t('webui.admin.remote_account.filter_title'),
+    body: t('webui.admin.remote_account.filter_body', { who }),
+    confirm: t('webui.admin.remote_account.filter_quietly'),
   }
 })
 
@@ -159,14 +170,14 @@ function run(action: RemoteAccountAction, text?: string | null) {
         }
         showNotice(
           action === 'refresh'
-            ? 'Refreshed from their server.'
+            ? t('webui.admin.remote_account.notice_refreshed')
             : action === 'feed_hide'
-              ? `@${d.acct} is quietly filtered from feeds.`
-              : `@${d.acct} shows in feeds again.`,
+              ? t('webui.admin.remote_account.notice_filtered', { who: `@${d.acct}` })
+              : t('webui.admin.remote_account.notice_unfiltered', { who: `@${d.acct}` }),
         )
       },
       onError: (failure) => {
-        const message = getErrorMessage(failure, 'That did not work. Try again.')
+        const message = getErrorMessage(failure, t('webui.admin.remote_account.action_failed'))
         if (confirming.value) {
           confirmError.value = message
         } else {
@@ -221,30 +232,40 @@ function toggleRule(key: Rule, value: boolean) {
   }
   ruleError.value = ''
   const next = { sensitive: d.rule?.sensitive ?? false, unlisted: d.rule?.unlisted ?? false, [key]: value }
-  const label = key === 'sensitive' ? 'Marking posts sensitive' : 'Hiding from public feeds'
-  const fail = (failure: unknown) => (ruleError.value = getErrorMessage(failure, 'The rule could not be saved.'))
+  const notice = (on: boolean) =>
+    t(
+      key === 'sensitive'
+        ? on
+          ? 'webui.admin.remote_account.notice_sensitive_on'
+          : 'webui.admin.remote_account.notice_sensitive_off'
+        : on
+          ? 'webui.admin.remote_account.notice_unlisted_on'
+          : 'webui.admin.remote_account.notice_unlisted_off',
+    )
+  const fail = (failure: unknown) =>
+    (ruleError.value = getErrorMessage(failure, t('webui.admin.remote_account.rule_failed')))
   const existing = ruleRecord()
 
   if (!existing) {
     if (!d.url) {
-      ruleError.value = 'This account has no profile link, so rules cannot be added.'
+      ruleError.value = t('webui.admin.remote_account.rule_no_url')
       return
     }
     createRule.mutate(
       { account: d.url, blocked: false, sensitive: next.sensitive, unlisted: next.unlisted, note: null },
-      { onSuccess: () => afterRule(`${label} is on.`), onError: fail },
+      { onSuccess: () => afterRule(notice(true)), onError: fail },
     )
     return
   }
 
   if (!next.sensitive && !next.unlisted && !existing.blocked && !d.sensitive_profile) {
-    deleteRule.mutate(existing, { onSuccess: () => afterRule(`${label} is off.`), onError: fail })
+    deleteRule.mutate(existing, { onSuccess: () => afterRule(notice(false)), onError: fail })
     return
   }
 
   updateRule.mutate(
     { id: existing.id, input: { [key]: value } },
-    { onSuccess: () => afterRule(`${label} is ${value ? 'on' : 'off'}.`), onError: fail },
+    { onSuccess: () => afterRule(notice(value)), onError: fail },
   )
 }
 
@@ -259,7 +280,8 @@ function confirmBlock() {
     confirming.value = null
     router.replace({ name: 'adminUsers', query: { scope: 'remote' } })
   }
-  const fail = (failure: unknown) => (confirmError.value = getErrorMessage(failure, 'The block could not be saved.'))
+  const fail = (failure: unknown) =>
+    (confirmError.value = getErrorMessage(failure, t('webui.admin.remote_account.block_failed')))
   const existing = ruleRecord()
   if (existing) {
     updateRule.mutate({ id: existing.id, input: { blocked: true, note } }, { onSuccess: done, onError: fail })
@@ -289,13 +311,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       class="inline-flex items-center gap-1.5 self-start text-body font-semibold text-accent"
     >
       <AppIcon name="chevron-back" :size="16" />
-      Remote accounts
+      {{ t('webui.admin.remote_account.back') }}
     </RouterLink>
 
     <div v-if="account.isError.value" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">This account could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.remote_account.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(account.error.value) }}</p>
-      <button type="button" :class="textButton" @click="account.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="account.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <template v-else-if="data">
@@ -321,7 +343,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <a v-if="data.url" :href="data.url" target="_blank" rel="noopener noreferrer" :class="secondaryButton">
-            View on {{ data.domain }}
+            {{ t('webui.admin.remote_account.view_on', { domain: data.domain }) }}
           </a>
           <button
             v-if="data.can.refresh"
@@ -330,7 +352,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             :disabled="act.isPending.value"
             @click="run('refresh')"
           >
-            {{ act.isPending.value && act.variables.value?.action === 'refresh' ? 'Refreshing' : 'Refresh' }}
+            {{
+              act.isPending.value && act.variables.value?.action === 'refresh'
+                ? t('webui.admin.remote_account.refreshing')
+                : t('webui.admin.remote_account.refresh')
+            }}
           </button>
           <template v-if="data.can.act">
             <button
@@ -340,10 +366,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               :disabled="act.isPending.value"
               @click="run('feed_show')"
             >
-              Stop filtering
+              {{ t('webui.admin.remote_account.stop_filtering') }}
             </button>
-            <button v-else type="button" :class="secondaryButton" @click="open('feed_hide')">Filter quietly</button>
-            <button type="button" :class="primaryButton" @click="open('remove')">Remove our copy</button>
+            <button v-else type="button" :class="secondaryButton" @click="open('feed_hide')">
+              {{ t('webui.admin.remote_account.filter_quietly') }}
+            </button>
+            <button type="button" :class="primaryButton" @click="open('remove')">
+              {{ t('webui.admin.remote_account.remove_title') }}
+            </button>
           </template>
         </div>
       </div>
@@ -358,7 +388,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 
       <div class="grid grid-flow-dense grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4">
         <section
-          aria-label="Activity"
+          :aria-label="t('webui.admin.remote_account.activity_label')"
           class="grid grid-cols-2 gap-3 rounded-[32px] bg-tile p-6 sm:grid-cols-4 md:col-span-2"
         >
           <div v-for="stat in activity" :key="stat.label" class="flex flex-col gap-1.5">
@@ -373,7 +403,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           aria-labelledby="ra-about"
           class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-6 md:col-span-2 xl:row-span-2"
         >
-          <h2 id="ra-about" class="mb-2 text-title">About</h2>
+          <h2 id="ra-about" class="mb-2 text-title">{{ t('webui.common.about') }}</h2>
           <p v-if="data.bio" class="m-0 mb-2 text-body break-words whitespace-pre-line">
             <EmojiText :text="data.bio" :emojis="data.emojis" />
           </p>
@@ -393,7 +423,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             :class="textButton"
             class="self-start"
           >
-            Open {{ data.domain }}
+            {{ t('webui.admin.remote_account.open_domain', { domain: data.domain }) }}
           </RouterLink>
         </section>
 
@@ -402,9 +432,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           class="flex flex-col gap-3.5 rounded-[32px] bg-tile p-6 md:col-span-2 xl:row-span-2"
         >
           <div class="flex items-baseline justify-between gap-3">
-            <h2 id="ra-posts" class="text-title">Posts we have</h2>
+            <h2 id="ra-posts" class="text-title">{{ t('webui.admin.remote_account.posts_title') }}</h2>
             <RouterLink :to="{ name: 'adminRemoteAccountContent', params: { id } }" :class="textButton">
-              See all
+              {{ t('webui.common.see_all') }}
             </RouterLink>
           </div>
           <div v-if="data.posts_preview.length" class="grid grid-cols-3 gap-1.5">
@@ -414,7 +444,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               :href="post.url ?? undefined"
               target="_blank"
               rel="noopener noreferrer"
-              :aria-label="post.text || 'Post'"
+              :aria-label="post.text || t('webui.admin.remote_account.post_fallback')"
               class="relative flex aspect-square items-end overflow-hidden rounded-[12px] bg-surface p-2"
             >
               <img
@@ -430,32 +460,34 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               </span>
             </a>
           </div>
-          <p v-else class="text-body text-mute">None of their posts are stored here.</p>
+          <p v-else class="text-body text-mute">{{ t('webui.admin.remote_account.posts_empty') }}</p>
         </section>
 
         <section aria-labelledby="ra-rules" class="flex flex-col gap-2 rounded-[32px] bg-tile p-6 md:col-span-2">
-          <h2 id="ra-rules" class="text-title">Profile rules</h2>
+          <h2 id="ra-rules" class="text-title">{{ t('webui.admin.remote_account.rules_title') }}</h2>
           <p class="m-0 text-small text-mute">
-            Rules follow this account even if their server changes how it talks to us.
+            {{ t('webui.admin.remote_account.rules_intro') }}
           </p>
           <div class="flex flex-col rounded-[20px] bg-surface px-4 py-1">
             <div class="flex items-center gap-4 py-3" data-remote-sensitive>
               <span class="flex min-w-0 flex-1 flex-col">
-                <span class="text-body font-semibold">Sensitive profile</span>
+                <span class="text-body font-semibold">{{ t('webui.admin.remote_account.sensitive_profile') }}</span>
                 <span class="text-small text-mute">
-                  {{
-                    labeled ? labelSummary : 'Needs a login and shows a warning first. Kept out of Discover and search.'
-                  }}
+                  {{ labeled ? labelSummary : t('webui.admin.remote_account.sensitive_hint') }}
                 </span>
               </span>
               <button v-if="data.can.act" type="button" :class="textButton" @click="labeling = true">
-                {{ labeled ? 'Edit' : 'Mark sensitive' }}
+                {{ labeled ? t('webui.common.edit') : t('webui.admin.remote_account.mark_sensitive') }}
               </button>
             </div>
             <div class="border-t border-line">
               <SwitchRow
-                label="Mark posts sensitive"
-                :hint="labeled ? 'Always on for sensitive profiles' : 'Their new posts are shown behind a warning'"
+                :label="t('webui.admin.remote_account.rule_sensitive')"
+                :hint="
+                  labeled
+                    ? t('webui.admin.remote_account.rule_sensitive_forced')
+                    : t('webui.admin.remote_account.rule_sensitive_hint')
+                "
                 :model-value="labeled || (data.rule?.sensitive ?? false)"
                 :disabled="!data.can.rules || rulePending || labeled"
                 @update:model-value="toggleRule('sensitive', $event)"
@@ -463,15 +495,17 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             </div>
             <div class="border-t border-line">
               <SwitchRow
-                label="Hide from public feeds"
-                hint="Their new posts stay out of public and network feeds"
+                :label="t('webui.admin.remote_account.rule_unlisted')"
+                :hint="t('webui.admin.remote_account.rule_unlisted_hint')"
                 :model-value="data.rule?.unlisted ?? false"
                 :disabled="!data.can.rules || rulePending"
                 @update:model-value="toggleRule('unlisted', $event)"
               />
             </div>
           </div>
-          <p v-if="data.rule?.note" class="m-0 text-small text-ink-soft">Note: {{ data.rule.note }}</p>
+          <p v-if="data.rule?.note" class="m-0 text-small text-ink-soft">
+            {{ t('webui.admin.remote_account.rule_note', { note: data.rule.note }) }}
+          </p>
           <p v-if="ruleError" class="m-0 text-small text-like" role="alert">{{ ruleError }}</p>
           <div class="flex flex-wrap items-center gap-x-5">
             <button
@@ -480,21 +514,21 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               class="inline-flex min-h-touch items-center text-small font-semibold text-like"
               @click="open('block')"
             >
-              Block this account
+              {{ t('webui.admin.remote_account.block_title') }}
             </button>
-            <p v-else class="m-0 text-small text-mute">Only staff with Servers can change profile rules.</p>
+            <p v-else class="m-0 text-small text-mute">{{ t('webui.admin.remote_account.rules_staff_only') }}</p>
           </div>
         </section>
 
         <section aria-labelledby="ra-reports" class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-6">
           <div class="mb-2 flex items-baseline justify-between gap-3">
-            <h2 id="ra-reports" class="text-title">Reports</h2>
+            <h2 id="ra-reports" class="text-title">{{ t('webui.admin.remote_account.reports_title') }}</h2>
             <RouterLink
               v-if="can('reports') && data.reports_list.length"
               :to="{ name: 'adminReports' }"
               :class="textButton"
             >
-              Open
+              {{ t('webui.common.open') }}
             </RouterLink>
           </div>
           <div
@@ -502,20 +536,38 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             :key="report.id"
             class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-line py-3 text-body"
           >
-            <span class="font-semibold">{{ reasonLabel(report.reason) }}{{ report.open ? '' : ' · Closed' }}</span>
+            <span class="font-semibold">
+              {{
+                report.open
+                  ? reasonLabel(report.reason)
+                  : t('webui.admin.remote_account.report_closed', { reason: reasonLabel(report.reason) })
+              }}
+            </span>
             <span class="text-mute">{{ timeAgo(report.created_at) }}</span>
             <span class="col-span-2 text-ink-soft">
-              {{ report.reporter ? `@${report.reporter}` : 'Someone' }} on
-              {{ report.object === 'account' ? 'the account' : `a ${report.object}` }}
+              {{
+                t(
+                  report.object === 'account'
+                    ? 'webui.admin.remote_account.report_on_account'
+                    : report.object === 'post'
+                      ? 'webui.admin.remote_account.report_on_post'
+                      : report.object === 'story'
+                        ? 'webui.admin.remote_account.report_on_story'
+                        : 'webui.admin.remote_account.report_on_other',
+                  {
+                    who: report.reporter ? `@${report.reporter}` : t('webui.admin.remote_account.reporter_fallback'),
+                  },
+                )
+              }}
             </span>
           </div>
           <p v-if="!data.reports_list.length" class="border-t border-line pt-3 text-body text-mute">
-            Nobody here has reported this account.
+            {{ t('webui.admin.remote_account.reports_empty') }}
           </p>
         </section>
 
         <section aria-labelledby="ra-history" class="flex flex-col gap-1 rounded-[32px] bg-tile p-6">
-          <h2 id="ra-history" class="mb-2 text-title">History</h2>
+          <h2 id="ra-history" class="mb-2 text-title">{{ t('webui.admin.remote_account.history_title') }}</h2>
           <ol class="m-0 list-none p-0">
             <li
               v-for="(event, index) in data.history"
@@ -526,7 +578,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <span class="flex flex-col">
                 <span class="font-semibold">{{ event.text }}</span>
                 <span class="text-small text-mute">
-                  {{ timeAgo(event.at) }}{{ event.actor ? ` · by @${event.actor}` : '' }}
+                  {{
+                    event.actor
+                      ? t('webui.admin.remote_account.history_by', { time: timeAgo(event.at), actor: event.actor })
+                      : timeAgo(event.at)
+                  }}
                 </span>
               </span>
             </li>
@@ -535,8 +591,13 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       </div>
 
       <p class="text-small text-mute">
-        {{ pluralize(data.followers, 'follower', 'followers') }} and {{ formatCount(data.following) }} following on
-        their server, as of the last refresh.
+        {{
+          t(
+            'webui.admin.remote_account.follow_summary',
+            { count: formatCount(data.followers), following: formatCount(data.following) },
+            data.followers,
+          )
+        }}
       </p>
     </template>
 
@@ -558,14 +619,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       :title="confirmCopy.title"
       :body="confirmCopy.body"
       :confirm-label="confirmCopy.confirm"
-      pending-label="Working"
+      :pending-label="t('webui.admin.remote_account.working')"
       tone="danger"
       :pending="act.isPending.value || rulePending"
       :error="confirmError"
       @confirm="confirm"
       @close="confirming = null"
     >
-      <FormField label="Note (only staff see this)" for="ra-note">
+      <FormField :label="t('webui.admin.remote_account.note_label')" for="ra-note">
         <textarea id="ra-note" v-model="reason" rows="2" maxlength="500" :class="textareaClass" />
       </FormField>
     </ConfirmModal>

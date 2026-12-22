@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   activeGallery,
   coverImage,
@@ -29,6 +30,7 @@ const emit = defineEmits<{
   slide: [index: number]
 }>()
 
+const { t } = useI18n()
 const nav = usePortfolioNav()
 
 const gallery = computed(() => activeGallery(props.model))
@@ -48,7 +50,7 @@ const home = { name: 'home' as const }
       <a :href="nav.href(home)" class="pf-display py-3 text-[24px] leading-none" @click="nav.go(home, $event)">
         <PfText :text="displayTitle(model)" :emojis="model.account.emojis" />
       </a>
-      <GalleryNav :model="model" variant="inline" all-label="Work" />
+      <GalleryNav :model="model" variant="inline" :all-label="t('webui.portfolio.editorial_template.nav_work')" />
     </header>
 
     <div v-if="cover" class="h-[44vh] max-h-[560px] min-h-64 w-full bg-(--pf-tile)">
@@ -84,7 +86,7 @@ const home = { name: 'home' as const }
           class="inline-flex min-h-11 items-center self-start text-[15px] font-semibold underline underline-offset-4"
           @click="nav.go(home, $event)"
         >
-          All work
+          {{ t('webui.portfolio.editorial_template.all_work') }}
         </a>
         <PortfolioLinks v-else :model="model" variant="underline" />
       </div>
@@ -102,7 +104,7 @@ const home = { name: 'home' as const }
           class="inline-flex min-h-11 shrink-0 items-center text-[15px] font-semibold"
           @click="nav.go({ name: 'gallery', id: item.id }, $event)"
         >
-          View gallery
+          {{ t('webui.portfolio.editorial_template.view_gallery') }}
         </a>
       </div>
       <RowsLayout
@@ -118,7 +120,9 @@ const home = { name: 'home' as const }
 
     <main class="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-5 px-6 pb-18">
       <div v-if="sections.length" class="border-t border-(--pf-line) pt-5">
-        <h2 class="pf-display text-[30px] leading-tight @3xl:text-[36px]">All work</h2>
+        <h2 class="pf-display text-[30px] leading-tight @3xl:text-[36px]">
+          {{ t('webui.portfolio.editorial_template.all_work') }}
+        </h2>
       </div>
       <PostFeed :model="model" caption="plain" :slide="slide" @more="emit('more')" @slide="emit('slide', $event)" />
     </main>

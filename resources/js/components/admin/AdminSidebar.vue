@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
@@ -21,6 +22,7 @@ const emit = defineEmits<{
   navigate: []
 }>()
 
+const { t } = useI18n()
 const route = useRoute()
 const { session } = useAdminSession()
 const counts = useAdminCounts()
@@ -28,7 +30,9 @@ const sidebar = useAdminSidebar()
 
 const expanded = computed(() => props.mode === 'sheet' || sidebar.open.value)
 const sections = computed(() => (session.value ? resolveNav(session.value) : []))
-const pinLabel = computed(() => (sidebar.pinned.value ? 'Collapse sidebar' : 'Keep sidebar open'))
+const pinLabel = computed(() =>
+  sidebar.pinned.value ? t('webui.admin.admin_sidebar.collapse') : t('webui.admin.admin_sidebar.keep_open'),
+)
 
 function count(item: ResolvedNavItem): number {
   return item.count ? (counts.data.value?.[item.count] ?? 0) : 0
@@ -40,7 +44,7 @@ function isActive(item: ResolvedNavItem): boolean {
 
 function itemLabel(item: ResolvedNavItem): string {
   const n = count(item)
-  return n ? `${item.label}, ${n} waiting` : item.label
+  return n ? t('webui.admin.admin_sidebar.item_waiting', { label: item.label, count: n }) : item.label
 }
 
 function itemClass(item: ResolvedNavItem): string[] {
@@ -53,20 +57,20 @@ function itemClass(item: ResolvedNavItem): string[] {
 </script>
 
 <template>
-  <nav aria-label="Admin" class="flex h-full flex-col overflow-x-hidden overflow-y-auto px-3.5 py-5">
+  <nav :aria-label="t('webui.common.admin')" class="flex h-full flex-col overflow-x-hidden overflow-y-auto px-3.5 py-5">
     <div class="mb-2 flex h-11 shrink-0 items-center gap-2.5" :class="expanded ? 'pl-[7px]' : 'w-12 justify-center'">
       <img :src="markUrl" alt="" class="size-[34px] shrink-0 dark:invert" />
       <template v-if="expanded">
         <span class="flex min-w-0 flex-1 flex-col leading-tight whitespace-nowrap">
           <span class="truncate font-semibold">{{ appConfig.domain }}</span>
-          <span class="text-caption text-mute">Admin</span>
+          <span class="text-caption text-mute">{{ t('webui.common.admin') }}</span>
         </span>
         <button
           v-if="mode === 'rail'"
           type="button"
           :aria-label="pinLabel"
           :aria-pressed="sidebar.pinned.value"
-          :title="`${pinLabel} (⌘\\)`"
+          :title="t('webui.admin.admin_sidebar.pin_title', { label: pinLabel })"
           class="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-tile aria-pressed:bg-tile aria-pressed:text-ink"
           :class="sidebar.pinned.value ? '' : 'text-mute'"
           @click="sidebar.togglePin()"
@@ -104,7 +108,7 @@ function itemClass(item: ResolvedNavItem): string[] {
             <span
               v-if="count(item) && expanded"
               class="inline-flex h-5 min-w-[22px] items-center justify-center rounded-full bg-accent px-[7px] text-caption font-bold text-on-accent"
-              :aria-label="`${count(item)} waiting`"
+              :aria-label="t('webui.admin.admin_sidebar.count_waiting', { count: count(item) })"
             >
               {{ count(item) }}
             </span>
@@ -126,7 +130,7 @@ function itemClass(item: ResolvedNavItem): string[] {
             <span
               v-if="count(item) && expanded"
               class="inline-flex h-5 min-w-[22px] items-center justify-center rounded-full bg-accent px-[7px] text-caption font-bold text-on-accent"
-              :aria-label="`${count(item)} waiting`"
+              :aria-label="t('webui.admin.admin_sidebar.count_waiting', { count: count(item) })"
             >
               {{ count(item) }}
             </span>
@@ -142,13 +146,13 @@ function itemClass(item: ResolvedNavItem): string[] {
 
     <RouterLink
       to="/"
-      :aria-label="expanded ? undefined : 'Back to Pixelfed'"
-      :title="expanded ? undefined : 'Back to Pixelfed'"
+      :aria-label="expanded ? undefined : t('webui.admin.admin_sidebar.back')"
+      :title="expanded ? undefined : t('webui.admin.admin_sidebar.back')"
       class="mt-auto flex h-9 shrink-0 items-center gap-3 rounded-xl text-label text-mute hover:bg-tile hover:text-ink"
       :class="expanded ? 'px-3' : 'w-12 justify-center'"
     >
       <AppIcon name="chevron-back" :size="22" />
-      <span v-if="expanded" class="whitespace-nowrap">Back to Pixelfed</span>
+      <span v-if="expanded" class="whitespace-nowrap">{{ t('webui.admin.admin_sidebar.back') }}</span>
     </RouterLink>
   </nav>
 </template>

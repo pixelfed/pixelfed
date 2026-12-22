@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
 import type { CameraDetails } from '@/types/pixelfed'
@@ -9,10 +10,11 @@ const props = defineProps<{
   camera: CameraDetails
 }>()
 
+const { t } = useI18n()
 const open = ref(false)
 const id = useId()
 
-const title = computed(() => cameraTitle(props.camera))
+const title = computed(() => cameraTitle(props.camera, t))
 const short = computed(() => cameraShort(props.camera))
 const lens = computed(() => cameraSubtitle(props.camera))
 </script>

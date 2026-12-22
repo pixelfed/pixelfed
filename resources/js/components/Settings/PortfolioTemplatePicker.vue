@@ -1,15 +1,32 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import type { PortfolioTemplate } from '@/portfolio/types'
 
+const { t } = useI18n()
 const model = defineModel<PortfolioTemplate>({ required: true })
 
 const TEMPLATES: { key: PortfolioTemplate; label: string; description: string }[] = [
-  { key: 'gallery', label: 'Gallery', description: 'Centered header and gallery tabs over a clean grid.' },
-  { key: 'editorial', label: 'Editorial', description: 'A cover photo, big type and a section per gallery.' },
-  { key: 'darkroom', label: 'Darkroom', description: 'Slim bar, edge to edge photos and a slideshow.' },
-  { key: 'index', label: 'Index', description: 'A sidebar with your galleries and numbered work.' },
+  {
+    key: 'gallery',
+    label: 'webui.settings.portfolio_template_picker.gallery',
+    description: 'webui.settings.portfolio_template_picker.gallery_description',
+  },
+  {
+    key: 'editorial',
+    label: 'webui.settings.portfolio_template_picker.editorial',
+    description: 'webui.settings.portfolio_template_picker.editorial_description',
+  },
+  {
+    key: 'darkroom',
+    label: 'webui.settings.portfolio_template_picker.darkroom',
+    description: 'webui.settings.portfolio_template_picker.darkroom_description',
+  },
+  {
+    key: 'index',
+    label: 'webui.settings.portfolio_template_picker.index',
+    description: 'webui.settings.portfolio_template_picker.index_description',
+  },
 ]
-
 function onKeydown(event: KeyboardEvent, index: number) {
   const step =
     event.key === 'ArrowRight' || event.key === 'ArrowDown'
@@ -29,7 +46,11 @@ function onKeydown(event: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <div role="radiogroup" aria-label="Template" class="grid grid-cols-2 gap-2">
+  <div
+    role="radiogroup"
+    :aria-label="t('webui.settings.portfolio_template_picker.label')"
+    class="grid grid-cols-2 gap-2"
+  >
     <button
       v-for="(item, index) in TEMPLATES"
       :key="item.key"
@@ -97,8 +118,8 @@ function onKeydown(event: KeyboardEvent, index: number) {
         </span>
       </span>
       <span class="flex flex-col gap-0.5">
-        <span class="text-[15px] font-semibold">{{ item.label }}</span>
-        <span class="text-caption text-mute">{{ item.description }}</span>
+        <span class="text-[15px] font-semibold">{{ t(item.label) }}</span>
+        <span class="text-caption text-mute">{{ t(item.description) }}</span>
       </span>
     </button>
   </div>

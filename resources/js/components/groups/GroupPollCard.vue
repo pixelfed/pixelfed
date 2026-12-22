@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupPollVotersModal from '@/components/groups/GroupPollVotersModal.vue'
 import { useVoteGroupPoll } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupPoll, GroupPost } from '@/types/groups'
-import { pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { pollShares, pollTimeLeft } from '@/utils/groupPolls'
 
 const props = withDefaults(
@@ -20,6 +21,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const { user } = useSession()
 const vote = useVoteGroupPoll()
 const uid = useId()
@@ -34,25 +36,34 @@ const canVote = computed(() => props.canInteract && !props.poll.voted && !props.
 const showResults = computed(() => !canVote.value || peeking.value)
 const shares = computed(() => pollShares(props.poll))
 const top = computed(() => Math.max(0, ...props.poll.options.map((option) => option.votes_count)))
-const origin = computed(() => props.post.origin?.domain ?? 'its server')
-const people = computed(() => pluralize(props.poll.voters_count, 'person voted', 'people voted'))
+const people = computed(() =>
+  t(
+    'webui.groups.group_poll_card.people_voted',
+    { count: formatCount(props.poll.voters_count) },
+    props.poll.voters_count,
+  ),
+)
 const status = computed(() => {
   if (props.poll.expired) {
-    return props.poll.expires_at ? `Ended ${timeAgo(props.poll.expires_at)}` : 'Ended'
+    return props.poll.expires_at
+      ? t('webui.groups.group_poll_card.ended_ago', { time: timeAgo(props.poll.expires_at) })
+      : t('webui.groups.group_poll_card.ended')
   }
   return pollTimeLeft(props.poll)
 })
 const visibility = computed(() => {
   if (props.poll.voters === 'public') {
-    return { icon: 'eye-outline' as const, label: 'Public votes' }
+    return { icon: 'eye-outline' as const, label: t('webui.groups.group_poll_card.public_votes') }
   }
   if (props.poll.voters === 'author') {
     return {
       icon: 'person-outline' as const,
-      label: isAuthor.value ? 'Only you see who voted' : `Only ${props.post.account.username} sees votes`,
+      label: isAuthor.value
+        ? t('webui.groups.group_poll_card.author_own')
+        : t('webui.groups.group_poll_card.author_other', { name: props.post.account.username }),
     }
   }
-  return { icon: 'lock-closed-outline' as const, label: 'Private votes' }
+  return { icon: 'lock-closed-outline' as const, label: t('webui.groups.group_poll_card.private_votes') }
 })
 
 function toggle(index: number) {
@@ -79,7 +90,7 @@ function submit() {
         peeking.value = false
       },
       onError: (err) => {
-        error.value = getErrorMessage(err, 'Your vote did not go through.')
+        error.value = getErrorMessage(err, t('webui.groups.group_poll_card.vote_failed'))
       },
     },
   )
@@ -95,13 +106,15 @@ function submit() {
     >
       <AppIcon name="eye-outline" :size="17" class="mt-px shrink-0" />
       <span>
-        <strong class="font-semibold">Votes are public.</strong>
-        Everyone in the group can see what you pick.
+        <strong class="font-semibold">{{ t('webui.groups.group_poll_card.public_notice_title') }}</strong>
+        {{ t('webui.groups.group_poll_card.public_notice') }}
       </span>
     </p>
 
     <fieldset v-if="!showResults" class="flex flex-col gap-2" :aria-describedby="`${uid}-meta`">
-      <legend class="sr-only">{{ poll.multiple ? 'Pick one or more answers' : 'Pick one answer' }}</legend>
+      <legend class="sr-only">
+        {{ poll.multiple ? t('webui.groups.group_poll_card.pick_many') : t('webui.groups.group_poll_card.pick_one') }}
+      </legend>
       <label
         v-for="(option, index) in poll.options"
         :key="index"
@@ -154,10 +167,16 @@ function submit() {
             :size="16"
             class="shrink-0"
           />
-          <span v-if="poll.own_votes.includes(index)" class="sr-only">, your vote</span>
+          <span v-if="poll.own_votes.includes(index)" class="sr-only">
+            {{ t('webui.groups.group_poll_card.your_vote') }}
+          </span>
         </span>
         <span class="relative text-[14px] font-bold tabular-nums">{{ shares[index] }}%</span>
-        <span class="sr-only">, {{ pluralize(option.votes_count, 'vote', 'votes') }}</span>
+        <span class="sr-only">
+          {{
+            t('webui.groups.group_poll_card.vote_count', { count: formatCount(option.votes_count) }, option.votes_count)
+          }}
+        </span>
       </li>
     </ul>
 
@@ -169,7 +188,7 @@ function submit() {
         data-poll-peek
         @click="peeking = !peeking"
       >
-        {{ peeking ? 'Back to voting' : 'See results' }}
+        {{ peeking ? t('webui.groups.group_poll_card.back_to_voting') : t('webui.groups.group_poll_card.see_results') }}
       </button>
       <button
         v-if="!peeking"
@@ -179,7 +198,13 @@ function submit() {
         data-poll-vote
         @click="submit"
       >
-        {{ vote.isPending.value ? 'Voting' : poll.multiple && picked.length ? `Vote (${picked.length})` : 'Vote' }}
+        {{
+          vote.isPending.value
+            ? t('webui.groups.group_poll_card.voting')
+            : poll.multiple && picked.length
+              ? t('webui.groups.group_poll_card.vote_selected', { count: picked.length })
+              : t('webui.groups.group_poll_card.vote')
+        }}
       </button>
     </div>
 
@@ -187,7 +212,7 @@ function submit() {
 
     <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <p :id="`${uid}-meta`" class="flex flex-wrap items-center gap-x-1.5 text-small text-mute" data-poll-meta>
-        <span v-if="poll.expired">Final results ·</span>
+        <span v-if="poll.expired">{{ t('webui.groups.group_poll_card.final_results') }} ·</span>
         <span>{{ people }}</span>
         <template v-if="status">
           <span aria-hidden="true">·</span>
@@ -206,7 +231,7 @@ function submit() {
         data-poll-see-voters
         @click="showVoters = true"
       >
-        See who voted
+        {{ t('webui.groups.group_poll_card.see_voters') }}
       </button>
     </div>
 
@@ -216,7 +241,13 @@ function submit() {
       data-poll-remote
     >
       <AppIcon name="information-circle-outline" :size="17" class="mt-px shrink-0" />
-      <span>A poll from {{ origin }}. Your vote goes there and the counts update from there.</span>
+      <span>
+        {{
+          post.origin?.domain
+            ? t('webui.groups.group_poll_card.remote_hint', { domain: post.origin.domain })
+            : t('webui.groups.group_poll_card.remote_hint_unknown')
+        }}
+      </span>
     </p>
   </div>
 

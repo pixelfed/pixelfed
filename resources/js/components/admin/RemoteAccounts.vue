@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -13,20 +14,27 @@ import { compactNumber, nextUserSort, parseUserSort, userSortDirection } from '@
 import { secondaryButton, textButton } from '@/utils/form'
 import { formatCount, timeAgo } from '@/utils/format'
 
-const FILTERS: { key: RemoteAccountFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'new', label: 'New this week' },
-  { key: 'reported', label: 'Reported' },
-  { key: 'rules', label: 'With profile rules' },
-  { key: 'filtered', label: 'Filtered from feeds' },
-]
+interface Flag {
+  kind: 'sensitive' | 'hidden' | 'filtered' | 'reports'
+  label: string
+}
+const { t } = useI18n()
+const FILTERS = computed<{ key: RemoteAccountFilter; label: string }[]>(() => [
+  { key: 'all', label: t('webui.common.all') },
+  { key: 'new', label: t('webui.admin.remote_accounts.new_this_week') },
+  { key: 'reported', label: t('webui.admin.remote_accounts.reported') },
+  { key: 'rules', label: t('webui.admin.remote_accounts.with_profile_rules') },
+  { key: 'filtered', label: t('webui.admin.remote_accounts.filtered_from_feeds') },
+])
 
 const route = useRoute()
 const router = useRouter()
 
 const filter = computed<RemoteAccountFilter>(() => {
   const value = route.query.filter
-  return typeof value === 'string' && FILTERS.some((f) => f.key === value) ? (value as RemoteAccountFilter) : 'all'
+  return typeof value === 'string' && FILTERS.value.some((f) => f.key === value)
+    ? (value as RemoteAccountFilter)
+    : 'all'
 })
 const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
@@ -46,11 +54,36 @@ const tiles = computed(() => {
     return []
   }
   return [
-    { label: 'Remote accounts', value: compactNumber(s.total), filter: 'all' as const, dark: true },
-    { label: 'New this week', value: compactNumber(s.new), filter: 'new' as const, dark: false },
-    { label: 'With open reports', value: compactNumber(s.reported), filter: 'reported' as const, dark: false },
-    { label: 'With profile rules', value: compactNumber(s.rules), filter: 'rules' as const, dark: false },
-    { label: 'Filtered from feeds', value: compactNumber(s.filtered), filter: 'filtered' as const, dark: false },
+    {
+      label: t('webui.admin.remote_accounts.tile_total'),
+      value: compactNumber(s.total),
+      filter: 'all' as const,
+      dark: true,
+    },
+    {
+      label: t('webui.admin.remote_accounts.new_this_week'),
+      value: compactNumber(s.new),
+      filter: 'new' as const,
+      dark: false,
+    },
+    {
+      label: t('webui.admin.remote_accounts.tile_reported'),
+      value: compactNumber(s.reported),
+      filter: 'reported' as const,
+      dark: false,
+    },
+    {
+      label: t('webui.admin.remote_accounts.with_profile_rules'),
+      value: compactNumber(s.rules),
+      filter: 'rules' as const,
+      dark: false,
+    },
+    {
+      label: t('webui.admin.remote_accounts.filtered_from_feeds'),
+      value: compactNumber(s.filtered),
+      filter: 'filtered' as const,
+      dark: false,
+    },
   ]
 })
 
@@ -76,21 +109,24 @@ function sortBy(column: UserSortColumn) {
   pickSort(nextUserSort(sort.value, column))
 }
 
-function flags(row: RemoteAccountRow): string[] {
-  const out: string[] = []
+function flags(row: RemoteAccountRow): Flag[] {
+  const out: Flag[] = []
   if (row.sensitive_profile) {
-    out.push('Sensitive profile')
+    out.push({ kind: 'sensitive', label: t('webui.admin.remote_accounts.sensitive_profile') })
   } else if (row.rule?.sensitive) {
-    out.push('Sensitive')
+    out.push({ kind: 'sensitive', label: t('webui.common.sensitive') })
   }
   if (row.rule?.unlisted) {
-    out.push('Hidden from feeds')
+    out.push({ kind: 'hidden', label: t('webui.admin.remote_accounts.hidden_from_feeds') })
   }
   if (row.feed_hidden) {
-    out.push('Filtered')
+    out.push({ kind: 'filtered', label: t('webui.admin.remote_accounts.filtered') })
   }
   if (row.open_reports) {
-    out.push(row.open_reports === 1 ? '1 report' : `${formatCount(row.open_reports)} reports`)
+    out.push({
+      kind: 'reports',
+      label: t('webui.admin.remote_accounts.report_count', { count: formatCount(row.open_reports) }, row.open_reports),
+    })
   }
   return out
 }
@@ -137,17 +173,21 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[360px]"
       >
         <AppIcon name="search-outline" :size="18" />
-        <span class="sr-only">Search remote accounts</span>
+        <span class="sr-only">{{ t('webui.admin.remote_accounts.search_label') }}</span>
         <input
           v-model="search"
           type="text"
           autocomplete="off"
           spellcheck="false"
-          placeholder="name@server, server or profile link"
+          :placeholder="t('webui.admin.remote_accounts.search_placeholder')"
           class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
         />
       </label>
-      <div role="group" aria-label="Filter remote accounts" class="flex flex-1 flex-wrap gap-1.5">
+      <div
+        role="group"
+        :aria-label="t('webui.admin.remote_accounts.filter_label')"
+        class="flex flex-1 flex-wrap gap-1.5"
+      >
         <button
           v-for="f in FILTERS"
           :key="f.key"
@@ -164,31 +204,35 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     </div>
 
     <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Remote accounts could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.remote_accounts.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else class="relative overflow-x-auto" :aria-busy="list.isFetching.value">
       <table class="w-full min-w-[860px] border-collapse text-body">
         <thead>
           <tr class="text-left text-caption font-semibold text-mute">
-            <th class="border-b border-line px-2 py-3">Account</th>
-            <th class="border-b border-line px-2 py-3">Server</th>
+            <th class="border-b border-line px-2 py-3">{{ t('webui.common.account') }}</th>
+            <th class="border-b border-line px-2 py-3">{{ t('webui.common.server') }}</th>
             <SortHeader
-              label="Posts here"
+              :label="t('webui.admin.remote_accounts.posts_here')"
               align="right"
               :direction="userSortDirection(sort, 'posts')"
               @sort="sortBy('posts')"
             />
             <SortHeader
-              label="Followers"
+              :label="t('webui.common.followers')"
               align="right"
               :direction="userSortDirection(sort, 'followers')"
               @sort="sortBy('followers')"
             />
-            <SortHeader label="First seen" :direction="userSortDirection(sort, 'joined')" @sort="sortBy('joined')" />
-            <th class="border-b border-line px-2 py-3">Moderation</th>
+            <SortHeader
+              :label="t('webui.admin.remote_accounts.first_seen')"
+              :direction="userSortDirection(sort, 'joined')"
+              @sort="sortBy('joined')"
+            />
+            <th class="border-b border-line px-2 py-3">{{ t('webui.admin.remote_accounts.moderation') }}</th>
           </tr>
         </thead>
         <tbody v-if="!list.isPending.value">
@@ -209,7 +253,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
               <RouterLink
                 :to="{ name: 'adminServer', params: { domain: row.domain } }"
                 class="hover:underline"
-                :aria-label="`Server ${row.domain}`"
+                :aria-label="t('webui.admin.remote_accounts.server_label', { domain: row.domain })"
               >
                 {{ row.domain }}
               </RouterLink>
@@ -223,14 +267,14 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
               <span v-if="flags(row).length" class="flex flex-wrap gap-1">
                 <span
                   v-for="flag in flags(row)"
-                  :key="flag"
+                  :key="flag.kind"
                   class="rounded-full bg-tile px-2 text-caption leading-6 font-semibold whitespace-nowrap"
-                  :class="flag.includes('report') ? 'text-like' : 'text-ink-soft'"
+                  :class="flag.kind === 'reports' ? 'text-like' : 'text-ink-soft'"
                 >
-                  {{ flag }}
+                  {{ flag.label }}
                 </span>
               </span>
-              <span v-else class="text-mute">None</span>
+              <span v-else class="text-mute">{{ t('webui.common.none') }}</span>
             </td>
           </tr>
         </tbody>
@@ -239,22 +283,24 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         <div v-for="n in 8" :key="n" class="h-[58px] rounded-[16px] bg-tile" />
       </div>
       <div v-else-if="!rows.length" class="mt-4 flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-        <span class="font-display text-title">Nobody here</span>
+        <span class="font-display text-title">{{ t('webui.admin.remote_accounts.empty_title') }}</span>
         <span class="text-body text-mute">
-          {{ q ? 'No remote accounts match this search.' : 'No remote accounts match this filter.' }}
+          {{ q ? t('webui.admin.remote_accounts.empty_search') : t('webui.admin.remote_accounts.empty_filter') }}
         </span>
       </div>
     </div>
 
     <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-      <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+      <span class="flex-1 text-small text-mute">
+        {{ t('webui.admin.remote_accounts.page', { page: formatCount(page) }) }}
+      </span>
       <button
         type="button"
         :class="secondaryButton"
         :disabled="page <= 1"
         @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
       >
-        Previous
+        {{ t('webui.common.previous') }}
       </button>
       <button
         type="button"
@@ -262,7 +308,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         :disabled="!meta?.has_more"
         @click="setQuery({ page: String(page + 1) })"
       >
-        Next
+        {{ t('webui.common.next') }}
       </button>
     </div>
   </div>

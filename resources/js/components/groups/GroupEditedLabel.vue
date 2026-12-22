@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import GroupEditHistoryModal from '@/components/groups/GroupEditHistoryModal.vue'
 import type { GroupEditKind } from '@/types/groups'
 import { formatDateTime } from '@/utils/format'
@@ -18,6 +19,7 @@ withDefaults(
   },
 )
 
+const { t } = useI18n()
 const open = ref(false)
 </script>
 
@@ -28,11 +30,11 @@ const open = ref(false)
       type="button"
       data-group-edited
       class="hover:text-ink hover:underline"
-      :title="`Edited ${formatDateTime(editedAt)}`"
+      :title="t('webui.groups.group_edited_label.edited_on', { date: formatDateTime(editedAt) })"
       aria-haspopup="dialog"
       @click="open = true"
     >
-      Edited
+      {{ t('webui.groups.group_edited_label.edited') }}
     </button>
     <GroupEditHistoryModal v-if="open" :group-id="groupId" :kind="kind" :item-id="itemId" @close="open = false" />
   </template>

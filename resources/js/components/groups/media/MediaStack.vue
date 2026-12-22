@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import MediaFill from '@/components/groups/media/MediaFill.vue'
 import { mediaAspect } from '@/composables/useMediaAspect'
 import type { MediaAttachment } from '@/types/pixelfed'
 import { photoLabel } from '@/utils/groups'
+const { t } = useI18n()
 
 const props = withDefaults(
   defineProps<{
@@ -48,7 +50,7 @@ function frame(item: MediaAttachment) {
       >
         <AppIcon name="images-outline" :size="14" />
         {{ media.length }}
-        <span class="sr-only">photos</span>
+        <span class="sr-only">{{ t('webui.groups.media_stack.photos') }}</span>
       </span>
     </button>
   </div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { hostOf, type PortfolioViewModel } from '../model'
 
 const props = withDefaults(
@@ -12,6 +13,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const host = computed(() => hostOf(props.model.urls.app))
 </script>
 
@@ -25,9 +27,11 @@ const host = computed(() => hostOf(props.model.urls.app))
       :href="model.urls.profile"
       class="hover:text-(--pf-ink)"
     >
-      {{ model.account.username }} on {{ host }}
+      {{ t('webui.portfolio.portfolio_footer.profile_link', { username: model.account.username, host }) }}
     </a>
     <span v-else>{{ model.account.username }}</span>
-    <a href="https://pixelfed.org" class="hover:text-(--pf-ink)">Made with Pixelfed</a>
+    <a href="https://pixelfed.org" class="hover:text-(--pf-ink)">
+      {{ t('webui.portfolio.portfolio_footer.made_with') }}
+    </a>
   </footer>
 </template>

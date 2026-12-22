@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 
 const props = withDefaults(
@@ -15,6 +16,7 @@ const emit = defineEmits<{
   sort: []
 }>()
 
+const { t } = useI18n()
 const icon = computed(() =>
   props.direction === 'ascending'
     ? 'arrow-up'
@@ -24,10 +26,10 @@ const icon = computed(() =>
 )
 const hint = computed(() =>
   props.direction === 'descending'
-    ? `Sorted by ${props.label.toLowerCase()}, high to low. Click to flip.`
+    ? t('webui.admin.sort_header.sorted_descending', { label: props.label.toLowerCase() })
     : props.direction === 'ascending'
-      ? `Sorted by ${props.label.toLowerCase()}, low to high. Click to flip.`
-      : `Sort by ${props.label.toLowerCase()}`,
+      ? t('webui.admin.sort_header.sorted_ascending', { label: props.label.toLowerCase() })
+      : t('webui.admin.sort_header.sort_by', { label: props.label.toLowerCase() }),
 )
 </script>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { plainText } from '../emoji'
 import { cropSrc, focusPosition } from '../focus'
 import { usePortfolioNav } from '../nav'
@@ -22,6 +23,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const nav = usePortfolioNav()
 
 const media = computed(() => props.post.media[0] ?? null)
@@ -35,8 +37,11 @@ const position = computed(() => focusPosition(media.value))
 const target = computed(() => ({ name: 'post' as const, id: props.post.id, gallery: props.gallery }))
 const label = computed(() => {
   const caption = props.post.caption ? plainText(props.post.caption, props.post.emojis) : ''
-  const base = media.value?.description || caption || (media.value?.type === 'video' ? 'Video' : 'Photo')
-  return props.post.sensitive ? `${base}, sensitive` : base
+  const base =
+    media.value?.description ||
+    caption ||
+    (media.value?.type === 'video' ? t('webui.common.video') : t('webui.common.photo'))
+  return props.post.sensitive ? t('webui.portfolio.photo_tile.sensitive_label', { label: base }) : base
 })
 const badge = computed(() => {
   if (props.post.media.length > 1) {
@@ -71,7 +76,7 @@ const badge = computed(() => {
       class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/30 p-3 text-center text-white"
     >
       <PfIcon name="eye-off" :size="22" />
-      <span class="text-[13px] font-semibold">Sensitive</span>
+      <span class="text-[13px] font-semibold">{{ t('webui.common.sensitive') }}</span>
     </span>
     <span
       v-if="badge"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -9,7 +10,7 @@ import { useInviteCandidates, useSendGroupInvites } from '@/composables/useGroup
 import { getErrorMessage } from '@/lib/http'
 import type { Group, GroupInviteCandidate } from '@/types/groups'
 import { primaryButton } from '@/utils/form'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 
 const props = defineProps<{
   group: Group
@@ -19,6 +20,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const term = ref('')
 const query = ref('')
 const selected = ref<string[]>([])
@@ -41,12 +43,12 @@ const candidates = useInviteCandidates(
 const send = useSendGroupInvites(() => props.group.id)
 
 const list = computed(() => candidates.data.value ?? [])
-const statusLabel: Record<GroupInviteCandidate['status'], string> = {
+const statusLabel = computed<Record<GroupInviteCandidate['status'], string>>(() => ({
   available: '',
-  member: 'Member',
-  requested: 'Asked to join',
-  invited: 'Invited',
-}
+  member: t('webui.common.member'),
+  requested: t('webui.groups.group_invite_modal.status_requested'),
+  invited: t('webui.groups.group_invite_modal.status_invited'),
+}))
 
 function toggle(candidate: GroupInviteCandidate) {
   if (candidate.status !== 'available') {
@@ -70,22 +72,24 @@ function submit() {
 </script>
 
 <template>
-  <ModalShell label="Invite people" panel="w-full max-w-[520px]" @close="emit('close')">
+  <ModalShell :label="t('webui.groups.group_invite_modal.title')" panel="w-full max-w-[520px]" @close="emit('close')">
     <div class="flex max-h-[85vh] w-full flex-col overflow-hidden rounded-tile bg-surface">
       <header class="flex items-center gap-3 border-b border-line py-3 pr-3 pl-7">
         <div class="flex min-w-0 flex-1 flex-col">
-          <h2 class="font-display text-title-sm">Invite people</h2>
-          <span class="truncate text-small text-mute">to {{ group.name }}</span>
+          <h2 class="font-display text-title-sm">{{ t('webui.groups.group_invite_modal.title') }}</h2>
+          <span class="truncate text-small text-mute">
+            {{ t('webui.groups.group_invite_modal.to_group', { name: group.name }) }}
+          </span>
         </div>
-        <IconButton icon="close" label="Close" :size="22" @click="emit('close')" />
+        <IconButton icon="close" :label="t('webui.common.close')" :size="22" @click="emit('close')" />
       </header>
 
       <div v-if="sent !== null" class="flex flex-col items-start gap-4 p-7">
         <p class="text-[15px] text-pretty">
           {{
             sent
-              ? `Sent ${pluralize(sent, 'invite', 'invites')}. They will see it in their group invites.`
-              : 'Those people were already invited or are already in the group.'
+              ? t('webui.groups.group_invite_modal.sent', { count: formatCount(sent) }, sent)
+              : t('webui.groups.group_invite_modal.sent_none')
           }}
         </p>
         <div class="flex gap-2 self-end">
@@ -94,9 +98,9 @@ function submit() {
             class="inline-flex h-touch items-center rounded-full px-5 text-[15px] font-semibold text-ink-soft hover:bg-tile"
             @click="sent = null"
           >
-            Invite more
+            {{ t('webui.groups.group_invite_modal.invite_more') }}
           </button>
-          <button type="button" :class="primaryButton" @click="emit('close')">Done</button>
+          <button type="button" :class="primaryButton" @click="emit('close')">{{ t('webui.common.done') }}</button>
         </div>
       </div>
 
@@ -104,16 +108,16 @@ function submit() {
         <div class="flex flex-col gap-2 px-5 pt-4 pb-2">
           <label class="flex h-11 items-center gap-2 rounded-full bg-tile px-4 text-mute focus-within:text-ink">
             <AppIcon name="search-outline" :size="18" />
-            <span class="sr-only">Search your followers</span>
+            <span class="sr-only">{{ t('webui.groups.group_invite_modal.search') }}</span>
             <input
               v-model="term"
               type="search"
               autocomplete="off"
-              placeholder="Search your followers"
+              :placeholder="t('webui.groups.group_invite_modal.search')"
               class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
             />
           </label>
-          <p class="px-1 text-small text-mute">You can invite people on this server who follow you.</p>
+          <p class="px-1 text-small text-mute">{{ t('webui.groups.group_invite_modal.hint') }}</p>
         </div>
 
         <div class="min-h-[240px] flex-1 overflow-y-auto px-3 pb-2">
@@ -125,7 +129,9 @@ function submit() {
           </div>
 
           <p v-else-if="list.length === 0" class="px-4 py-10 text-center text-[15px] text-mute">
-            {{ query ? 'No followers match that name.' : 'No followers to invite yet.' }}
+            {{
+              query ? t('webui.groups.group_invite_modal.no_match') : t('webui.groups.group_invite_modal.no_followers')
+            }}
           </p>
 
           <ul v-else class="flex flex-col">
@@ -165,7 +171,11 @@ function submit() {
             {{ getErrorMessage(send.error.value) }}
           </p>
           <span v-else class="flex-1 text-small text-mute">
-            {{ selected.length ? `${selected.length} selected` : 'Pick people to invite' }}
+            {{
+              selected.length
+                ? t('webui.groups.group_invite_modal.selected', { count: selected.length })
+                : t('webui.groups.group_invite_modal.pick')
+            }}
           </span>
           <button
             type="button"
@@ -173,7 +183,7 @@ function submit() {
             :disabled="!selected.length || send.isPending.value"
             @click="submit"
           >
-            {{ send.isPending.value ? 'Sending' : 'Send invites' }}
+            {{ send.isPending.value ? t('webui.common.sending') : t('webui.groups.group_invite_modal.send') }}
           </button>
         </footer>
       </template>

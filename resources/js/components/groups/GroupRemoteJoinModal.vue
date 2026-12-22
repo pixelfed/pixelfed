@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import GroupResultRow from '@/components/groups/GroupResultRow.vue'
 import IconButton from '@/components/IconButton.vue'
@@ -14,6 +15,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const router = useRouter()
 const membership = useGroupMembership()
 const handle = ref('')
@@ -58,17 +60,17 @@ onMounted(() => input.value?.focus())
 </script>
 
 <template>
-  <ModalShell label="Join a group on another server" @close="emit('close')">
+  <ModalShell :label="t('webui.groups.group_remote_join_modal.title')" @close="emit('close')">
     <form class="flex w-full flex-col gap-4 rounded-tile bg-surface p-6" data-group-remote-join @submit.prevent="join">
       <div class="flex items-center gap-3">
-        <h2 class="flex-1 font-display text-title-sm">Join a group on another server</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="flex-1 font-display text-title-sm">{{ t('webui.groups.group_remote_join_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </div>
       <p class="text-small text-pretty text-mute">
-        Works with Lemmy, PieFed, Smithereen, Friendica, Hubzilla, NodeBB and groups on other Pixelfed servers.
+        {{ t('webui.groups.group_remote_join_modal.works_with') }}
       </p>
       <label class="flex flex-col gap-1.5">
-        <span class="sr-only">Group handle or link</span>
+        <span class="sr-only">{{ t('webui.groups.group_remote_join_modal.handle_label') }}</span>
         <input
           ref="input"
           v-model="handle"
@@ -81,22 +83,32 @@ onMounted(() => input.value?.focus())
         />
       </label>
 
-      <p v-if="term.length >= 2 && !settled" class="text-small text-mute">Looking up the group</p>
+      <p v-if="term.length >= 2 && !settled" class="text-small text-mute">
+        {{ t('webui.groups.group_remote_join_modal.looking_up') }}
+      </p>
       <div v-else-if="group" class="rounded-[18px] bg-tile p-3">
         <GroupResultRow :group="group" :link="false" />
       </div>
       <p v-else-if="missing" class="text-small text-like" role="alert">
-        We could not find a group there. Check the handle, or paste a link to the group.
+        {{ t('webui.groups.group_remote_join_modal.not_found') }}
       </p>
 
       <p v-if="membership.isError.value" class="text-small text-like" role="alert">
-        {{ getErrorMessage(membership.error.value, 'You cannot join this group right now.') }}
+        {{ getErrorMessage(membership.error.value, t('webui.groups.group_remote_join_modal.join_failed')) }}
       </p>
 
       <div class="flex justify-end gap-2.5">
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">
+          {{ t('webui.common.cancel') }}
+        </button>
         <button type="submit" :class="primaryButton" :disabled="!group || membership.isPending.value">
-          {{ joined ? 'Open group' : membership.isPending.value ? 'Joining' : 'Join group' }}
+          {{
+            joined
+              ? t('webui.common.open_group')
+              : membership.isPending.value
+                ? t('webui.groups.group_remote_join_modal.joining')
+                : t('webui.groups.group_remote_join_modal.join_group')
+          }}
         </button>
       </div>
     </form>

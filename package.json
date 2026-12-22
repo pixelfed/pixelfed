@@ -36,6 +36,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
+    "fast-check": "^5.0.1",
     "happy-dom": "^21.0.4",
     "knip": "^6.56.2",
     "laravel-vite-plugin": "^3.2.1",

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import FormField from '@/components/FormField.vue'
@@ -22,7 +23,8 @@ import type { AdminEmoji, EmojiFilter, RemoteEmojiList } from '@/types/admin'
 import { compactNumber } from '@/utils/admin'
 import { emojiBytes } from '@/utils/emoji'
 import { inputClass, primaryButton, secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
@@ -85,7 +87,7 @@ const dirty = computed(() => {
 const chips = computed(() => [
   {
     key: 'all',
-    label: 'All',
+    label: t('webui.common.all'),
     active: filter.value === 'all' && !category.value,
     patch: { filter: null, category: null },
   },
@@ -97,13 +99,13 @@ const chips = computed(() => [
   })),
   {
     key: 'hidden',
-    label: 'Turned off',
+    label: t('webui.common.turned_off'),
     active: filter.value === 'hidden',
     patch: { filter: 'hidden', category: null },
   },
   {
     key: 'remote',
-    label: 'From other servers',
+    label: t('webui.admin.emoji.chip_remote'),
     active: filter.value === 'remote',
     patch: { filter: 'remote', category: null },
   },
@@ -143,21 +145,21 @@ const fileLine = computed(() => {
     file.type === 'JPG' ? 'JPEG' : file.type === 'WEBP' ? 'WebP' : file.type,
   ]
   return {
-    where: file.cloud ? 'On cloud' : 'On this server',
+    where: file.cloud ? t('webui.admin.emoji.where_cloud') : t('webui.admin.emoji.where_local'),
     details: parts.filter(Boolean).join(' · '),
-    shrunk: file.original_size ? `Shrunk from ${emojiBytes(file.original_size)}` : null,
+    shrunk: file.original_size ? t('webui.admin.emoji.shrunk_from', { size: emojiBytes(file.original_size) }) : null,
     shared: file.shared_with.map((name) => `:${name}:`).join(', '),
   }
 })
 
 function subLine(item: AdminEmoji): string {
   if (!item.local) {
-    return item.domain ?? 'Other server'
+    return item.domain ?? t('webui.admin.emoji.sub_other_server')
   }
   if (!item.enabled) {
-    return 'Turned off'
+    return t('webui.common.turned_off')
   }
-  return item.category?.name ?? 'No category'
+  return item.category?.name ?? t('webui.admin.emoji.no_category')
 }
 
 function save() {
@@ -175,12 +177,12 @@ function save() {
   update.mutate(
     { id: s.id, input },
     {
-      onSuccess: (emoji) => showNotice(`Saved :${emoji.shortcode}:.`),
+      onSuccess: (emoji) => showNotice(t('webui.admin.emoji.notice_saved', { emoji: `:${emoji.shortcode}:` })),
       onError: (error) => {
         const fields = getValidationErrors(error)
         formErrors.value = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value[0] ?? '']))
         if (!Object.keys(formErrors.value).length) {
-          formError.value = getErrorMessage(error, 'The changes could not be saved.')
+          formError.value = getErrorMessage(error, t('webui.admin.emoji.save_failed'))
         }
       },
     },
@@ -209,11 +211,11 @@ function confirmDelete() {
   remove.mutate(s.id, {
     onSuccess: () => {
       deleting.value = false
-      showNotice(`Deleted :${s.shortcode}:.`)
+      showNotice(t('webui.admin.emoji.notice_deleted', { emoji: `:${s.shortcode}:` }))
       setQuery({ id: next })
     },
     onError: (error) => {
-      deleteError.value = getErrorMessage(error, 'The emoji could not be deleted.')
+      deleteError.value = getErrorMessage(error, t('webui.admin.emoji.delete_failed'))
     },
   })
 }
@@ -229,13 +231,14 @@ function copyHere() {
   copy.mutate(
     { id: s.id, shortcode: name !== s.shortcode ? name : undefined },
     {
-      onSuccess: (emoji) => showNotice(`Copied :${emoji.shortcode}: to ${appConfig.domain}.`),
+      onSuccess: (emoji) =>
+        showNotice(t('webui.admin.emoji.notice_copied', { emoji: `:${emoji.shortcode}:`, domain: appConfig.domain })),
       onError: (error) => {
         const fields = getValidationErrors(error)
         formErrors.value = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value[0] ?? '']))
         formError.value = Object.keys(formErrors.value).length
           ? ''
-          : getErrorMessage(error, 'The emoji could not be copied.')
+          : getErrorMessage(error, t('webui.admin.emoji.copy_failed'))
       },
     },
   )
@@ -252,14 +255,14 @@ function findRemote() {
       remoteList.value = result
     },
     onError: (error) => {
-      browseError.value = getErrorMessage(error, 'That server could not be reached.')
+      browseError.value = getErrorMessage(error, t('webui.admin.emoji.browse_failed'))
     },
   })
 }
 
 function onUploaded(emoji: AdminEmoji) {
   uploading.value = false
-  showNotice(`Uploaded :${emoji.shortcode}:.`)
+  showNotice(t('webui.admin.emoji.notice_uploaded', { emoji: `:${emoji.shortcode}:` }))
   setQuery({ filter: null, category: null, q: null, page: null, id: emoji.id })
 }
 
@@ -267,15 +270,15 @@ function onImported(added: number, skipped: number) {
   if (!skipped) {
     remoteList.value = null
   }
-  showNotice(`Copied ${pluralize(added, 'emoji', 'emoji')} from ${domainLabel.value}.`)
+  showNotice(t('webui.admin.emoji.notice_imported', { count: formatCount(added), domain: domainLabel.value }))
 }
 
-const domainLabel = computed(() => remoteList.value?.domain ?? 'the other server')
+const domainLabel = computed(() => remoteList.value?.domain ?? t('webui.admin.emoji.other_server_fallback'))
 
 function turnOn(value: boolean) {
   settings.mutate(value, {
-    onSuccess: () => showNotice(value ? 'Custom emoji are on.' : 'Custom emoji are off.'),
-    onError: (error) => showNotice(getErrorMessage(error, 'That change could not be saved.')),
+    onSuccess: () => showNotice(value ? t('webui.admin.emoji.notice_on') : t('webui.admin.emoji.notice_off')),
+    onError: (error) => showNotice(getErrorMessage(error, t('webui.admin.emoji.toggle_failed'))),
   })
 }
 
@@ -315,16 +318,18 @@ onBeforeUnmount(() => {
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div class="flex min-w-[min(100%,420px)] flex-1 flex-col gap-2">
         <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
-          Custom emoji
+          {{ t('webui.admin.emoji.title') }}
         </h1>
-        <p class="text-body-lg text-ink-soft">Emoji people can use in posts, bios and comments</p>
+        <p class="text-body-lg text-ink-soft">{{ t('webui.admin.emoji.subtitle') }}</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <button type="button" :class="secondaryButton" :disabled="!data" @click="storageOpen = true">
           <AppIcon name="settings-outline" :size="18" class="mr-2" />
-          Storage and limits
+          {{ t('webui.admin.emoji.storage_limits') }}
         </button>
-        <button type="button" :class="primaryButton" :disabled="!data" @click="uploading = true">Upload emoji</button>
+        <button type="button" :class="primaryButton" :disabled="!data" @click="uploading = true">
+          {{ t('webui.admin.emoji.upload') }}
+        </button>
       </div>
     </div>
 
@@ -334,9 +339,9 @@ onBeforeUnmount(() => {
       role="status"
     >
       <span class="flex min-w-[min(100%,320px)] flex-1 flex-col gap-0.5">
-        <span class="font-semibold">Custom emoji are turned off</span>
+        <span class="font-semibold">{{ t('webui.admin.emoji.off_title') }}</span>
         <span class="text-body text-ink-soft">
-          They show as plain :shortcode: text and are not fetched from other servers. You can still set them up here.
+          {{ t('webui.admin.emoji.off_body', { example: ':shortcode:' }) }}
         </span>
       </span>
       <button
@@ -346,9 +351,9 @@ onBeforeUnmount(() => {
         :disabled="settings.isPending.value"
         @click="turnOn(true)"
       >
-        Turn on
+        {{ t('webui.admin.emoji.turn_on') }}
       </button>
-      <span v-else class="text-small text-mute">An admin can turn them on.</span>
+      <span v-else class="text-small text-mute">{{ t('webui.admin.emoji.admin_only') }}</span>
     </div>
 
     <p
@@ -362,12 +367,18 @@ onBeforeUnmount(() => {
     <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4" :aria-busy="!stats">
       <template v-if="stats">
         <section aria-labelledby="emoji-local" class="flex flex-col gap-1.5 rounded-[32px] bg-ink p-[26px] text-bg">
-          <h2 id="emoji-local" class="text-small font-semibold opacity-75">On {{ appConfig.domain }}</h2>
+          <h2 id="emoji-local" class="text-small font-semibold opacity-75">
+            {{ t('webui.admin.emoji.on_domain', { domain: appConfig.domain }) }}
+          </h2>
           <span class="font-display text-[40px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
             {{ compactNumber(stats.local) }}
           </span>
           <span class="text-small opacity-75">
-            {{ stats.hidden ? `${formatCount(stats.hidden)} turned off` : 'All turned on' }}
+            {{
+              stats.hidden
+                ? t('webui.admin.emoji.stats_off', { count: formatCount(stats.hidden) })
+                : t('webui.admin.emoji.stats_all_on')
+            }}
           </span>
         </section>
         <button
@@ -376,15 +387,15 @@ onBeforeUnmount(() => {
           :aria-pressed="filter === 'remote'"
           @click="setQuery({ filter: filter === 'remote' ? null : 'remote', category: null, page: null, id: null })"
         >
-          <span class="text-label text-mute">Seen from other servers</span>
+          <span class="text-label text-mute">{{ t('webui.admin.emoji.seen_remote') }}</span>
           <span class="font-display text-[40px] leading-none font-extrabold tracking-[-0.045em] tabular-nums">
             {{ compactNumber(stats.remote) }}
           </span>
           <span class="text-body text-ink-soft">
             {{
               stats.servers
-                ? `From ${pluralize(stats.servers, 'server', 'servers')}. Shown in their posts.`
-                : 'Shown in their posts'
+                ? t('webui.admin.emoji.seen_from', { count: formatCount(stats.servers) }, stats.servers)
+                : t('webui.admin.emoji.seen_none')
             }}
           </span>
         </button>
@@ -392,9 +403,9 @@ onBeforeUnmount(() => {
           aria-labelledby="emoji-import"
           class="flex flex-col gap-3 rounded-[28px] bg-tile p-[22px] sm:col-span-2"
         >
-          <h2 id="emoji-import" class="text-title">Copy from another server</h2>
+          <h2 id="emoji-import" class="text-title">{{ t('webui.admin.emoji.import_title') }}</h2>
           <form class="flex flex-wrap gap-2" @submit.prevent="findRemote">
-            <label class="sr-only" for="emoji-domain">Server domain</label>
+            <label class="sr-only" for="emoji-domain">{{ t('webui.admin.emoji.domain_label') }}</label>
             <input
               id="emoji-domain"
               v-model="domain"
@@ -406,11 +417,11 @@ onBeforeUnmount(() => {
               class="min-w-[200px] flex-1 rounded-full bg-surface px-[18px]"
             />
             <button type="submit" :class="primaryButton" :disabled="!domain.trim() || browse.isPending.value">
-              {{ browse.isPending.value ? 'Looking' : 'Find emoji' }}
+              {{ browse.isPending.value ? t('webui.admin.emoji.looking') : t('webui.admin.emoji.find_emoji') }}
             </button>
           </form>
           <p v-if="browseError" class="text-small text-like" role="alert">{{ browseError }}</p>
-          <p v-else class="text-small text-mute">We copy the images and keep a note of where they came from.</p>
+          <p v-else class="text-small text-mute">{{ t('webui.admin.emoji.import_hint') }}</p>
         </section>
       </template>
       <template v-else>
@@ -424,17 +435,21 @@ onBeforeUnmount(() => {
         class="flex h-11 w-full items-center gap-2.5 rounded-full border border-edge px-4 text-mute focus-within:border-ink sm:w-[300px]"
       >
         <AppIcon name="search-outline" :size="18" />
-        <span class="sr-only">Search emoji</span>
+        <span class="sr-only">{{ t('webui.admin.emoji.search_label') }}</span>
         <input
           v-model="search"
           type="text"
           autocomplete="off"
           spellcheck="false"
-          :placeholder="filter === 'remote' ? 'Shortcode or server' : 'Search by shortcode'"
+          :placeholder="
+            filter === 'remote'
+              ? t('webui.admin.emoji.search_placeholder_remote')
+              : t('webui.admin.emoji.search_placeholder')
+          "
           class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
         />
       </label>
-      <div role="group" aria-label="Category" class="flex flex-1 flex-wrap gap-1.5">
+      <div role="group" :aria-label="t('webui.common.category')" class="flex flex-1 flex-wrap gap-1.5">
         <button
           v-for="chip in chips"
           :key="chip.key"
@@ -450,9 +465,9 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="list.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Emoji could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.emoji.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else class="flex flex-wrap items-start gap-5">
@@ -469,19 +484,23 @@ onBeforeUnmount(() => {
           class="flex flex-col items-center gap-1.5 rounded-[32px] bg-tile p-12 text-center"
         >
           <span class="font-display text-title">
-            {{ q || filter !== 'all' || category ? 'No emoji match' : 'No custom emoji yet' }}
+            {{
+              q || filter !== 'all' || category
+                ? t('webui.admin.emoji.empty_filtered_title')
+                : t('webui.admin.emoji.empty_title')
+            }}
           </span>
           <span class="text-body text-mute">
             {{
               q || filter !== 'all' || category
-                ? 'Try another search or category.'
-                : 'Upload your own, or copy some from another server.'
+                ? t('webui.admin.emoji.empty_filtered_body')
+                : t('webui.admin.emoji.empty_body')
             }}
           </span>
         </div>
         <ul
           v-else
-          aria-label="Emoji"
+          :aria-label="t('webui.admin.emoji.list_label')"
           class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(124px,1fr))] gap-2 p-0"
           :aria-busy="list.isFetching.value"
         >
@@ -505,14 +524,16 @@ onBeforeUnmount(() => {
           </li>
         </ul>
         <div v-if="page > 1 || meta?.has_more" class="flex flex-wrap items-center gap-2.5">
-          <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+          <span class="flex-1 text-small text-mute">
+            {{ t('webui.admin.emoji.page', { page: formatCount(page) }) }}
+          </span>
           <button
             type="button"
             :class="secondaryButton"
             :disabled="page <= 1"
             @click="setQuery({ page: page > 2 ? String(page - 1) : null, id: null })"
           >
-            Previous
+            {{ t('webui.common.previous') }}
           </button>
           <button
             type="button"
@@ -520,7 +541,7 @@ onBeforeUnmount(() => {
             :disabled="!meta?.has_more"
             @click="setQuery({ page: String(page + 1), id: null })"
           >
-            Next
+            {{ t('webui.common.next') }}
           </button>
         </div>
       </div>
@@ -541,9 +562,9 @@ onBeforeUnmount(() => {
               {{
                 selected.local
                   ? selected.copied_from
-                    ? `Copied from ${selected.copied_from}`
-                    : `On ${appConfig.domain}`
-                  : `From ${selected.domain}`
+                    ? t('webui.admin.emoji.origin_copied', { domain: selected.copied_from })
+                    : t('webui.admin.emoji.on_domain', { domain: appConfig.domain })
+                  : t('webui.admin.emoji.origin_remote', { domain: selected.domain })
               }}
             </span>
           </div>
@@ -561,13 +582,17 @@ onBeforeUnmount(() => {
             <span v-if="fileLine.shared" class="flex items-start gap-2 border-t border-line pt-2 text-small">
               <AppIcon name="copy-outline" :size="15" class="mt-0.5 shrink-0" />
               <span class="min-w-0 break-all">
-                Same image as
+                {{ t('webui.admin.emoji.same_image') }}
                 <b class="font-semibold">{{ fileLine.shared }}</b>
               </span>
             </span>
           </div>
           <form class="flex flex-col gap-3.5" @submit.prevent="save">
-            <FormField label="Shortcode" for="emoji-edit-shortcode" :error="formErrors.shortcode">
+            <FormField
+              :label="t('webui.admin.emoji.shortcode_label')"
+              for="emoji-edit-shortcode"
+              :error="formErrors.shortcode"
+            >
               <input
                 id="emoji-edit-shortcode"
                 v-model="form.shortcode"
@@ -579,14 +604,14 @@ onBeforeUnmount(() => {
                 class="bg-surface"
               />
             </FormField>
-            <FormField v-if="selected.local" label="Category" for="emoji-edit-category">
+            <FormField v-if="selected.local" :label="t('webui.common.category')" for="emoji-edit-category">
               <input
                 id="emoji-edit-category"
                 v-model="form.category"
                 type="text"
                 list="emoji-categories"
                 maxlength="60"
-                placeholder="No category"
+                :placeholder="t('webui.admin.emoji.no_category')"
                 :class="inputClass"
                 class="bg-surface"
               />
@@ -596,14 +621,14 @@ onBeforeUnmount(() => {
             </FormField>
             <div class="flex items-center gap-3">
               <span class="flex flex-1 flex-col">
-                <span class="font-semibold">Turned on</span>
+                <span class="font-semibold">{{ t('webui.admin.emoji.enabled_label') }}</span>
                 <span class="text-small text-mute">
-                  When off, it shows as plain text in posts and is hidden from pickers
+                  {{ t('webui.admin.emoji.enabled_hint') }}
                 </span>
               </span>
               <AdminSwitch
                 :checked="form.enabled"
-                label="Turned on"
+                :label="t('webui.admin.emoji.enabled_label')"
                 :disabled="update.isPending.value"
                 @toggle="quickToggle"
               />
@@ -616,7 +641,7 @@ onBeforeUnmount(() => {
                 class="h-11 flex-1 rounded-full bg-ink font-semibold text-bg disabled:opacity-40"
                 :disabled="!dirty || update.isPending.value"
               >
-                {{ update.isPending.value ? 'Saving' : 'Save' }}
+                {{ update.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
               </button>
               <button
                 v-else
@@ -625,22 +650,22 @@ onBeforeUnmount(() => {
                 :disabled="copy.isPending.value"
                 @click="copyHere"
               >
-                {{ copy.isPending.value ? 'Copying' : 'Copy to this server' }}
+                {{ copy.isPending.value ? t('webui.admin.emoji.copying') : t('webui.admin.emoji.copy_here') }}
               </button>
               <button
                 type="button"
                 class="h-11 flex-1 rounded-full bg-surface font-semibold hover:bg-screen"
                 @click="((deleteError = ''), (deleting = true))"
               >
-                Delete
+                {{ t('webui.common.delete') }}
               </button>
             </div>
             <p v-if="!selected.local" class="text-small text-mute">
-              Copying makes a local emoji people here can use. Rename it first if the name is taken.
+              {{ t('webui.admin.emoji.copy_hint') }}
             </p>
           </form>
         </template>
-        <p v-else id="emoji-selected" class="p-2 text-body text-mute">Pick an emoji to edit it.</p>
+        <p v-else id="emoji-selected" class="p-2 text-body text-mute">{{ t('webui.admin.emoji.pick_prompt') }}</p>
       </aside>
     </div>
 
@@ -665,16 +690,14 @@ onBeforeUnmount(() => {
 
     <ConfirmModal
       v-if="deleting && selected"
-      :title="`Delete :${selected.shortcode}:`"
+      :title="t('webui.admin.emoji.delete_title', { emoji: `:${selected.shortcode}:` })"
       :body="
         selected.local
-          ? 'Posts that use it will show :' +
-            selected.shortcode +
-            ': as plain text, and the image is deleted. This cannot be undone.'
-          : 'Our copy is removed. It comes back the next time a post from ' + selected.domain + ' uses it.'
+          ? t('webui.admin.emoji.delete_body_local', { emoji: `:${selected.shortcode}:` })
+          : t('webui.admin.emoji.delete_body_remote', { domain: selected.domain })
       "
-      confirm-label="Delete"
-      pending-label="Deleting"
+      :confirm-label="t('webui.common.delete')"
+      :pending-label="t('webui.common.deleting')"
       tone="danger"
       :pending="remove.isPending.value"
       :error="deleteError"

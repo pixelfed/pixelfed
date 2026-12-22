@@ -1,28 +1,46 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import type { ProfileLayout } from '@/types/pixelfed'
 
-withDefaults(
-  defineProps<{
-    label?: string
-  }>(),
-  {
-    label: 'Header',
-  },
-)
+defineProps<{
+  label?: string
+}>()
+const { t } = useI18n()
 
 const model = defineModel<ProfileLayout>({ required: true })
 
 const OPTIONS: { key: ProfileLayout; label: string; hint: string }[] = [
-  { key: 'classic', label: 'Classic', hint: 'Avatar beside your details' },
-  { key: 'centered', label: 'Centered', hint: 'Everything in the middle' },
-  { key: 'banner', label: 'Banner', hint: 'Your newest photos across the top' },
-  { key: 'compact', label: 'Compact', hint: 'One row, photos start sooner' },
+  {
+    key: 'classic',
+    label: 'webui.settings.profile_layout_picker.classic',
+    hint: 'webui.settings.profile_layout_picker.classic_hint',
+  },
+  {
+    key: 'centered',
+    label: 'webui.settings.profile_layout_picker.centered',
+    hint: 'webui.settings.profile_layout_picker.centered_hint',
+  },
+  {
+    key: 'banner',
+    label: 'webui.settings.profile_layout_picker.banner',
+    hint: 'webui.settings.profile_layout_picker.banner_hint',
+  },
+  {
+    key: 'compact',
+    label: 'webui.settings.profile_layout_picker.compact',
+    hint: 'webui.settings.profile_layout_picker.compact_hint',
+  },
 ]
 </script>
 
 <template>
-  <div role="radiogroup" :aria-label="label" data-header-picker class="grid grid-cols-2 gap-2.5">
+  <div
+    role="radiogroup"
+    :aria-label="label ?? t('webui.settings.profile_layout_picker.header')"
+    data-header-picker
+    class="grid grid-cols-2 gap-2.5"
+  >
     <button
       v-for="option in OPTIONS"
       :key="option.key"
@@ -71,10 +89,10 @@ const OPTIONS: { key: ProfileLayout; label: string; hint: string }[] = [
       </span>
       <span class="flex flex-col gap-0.5 px-1 pb-1">
         <span class="flex items-center justify-between gap-1 text-[15px] font-semibold">
-          {{ option.label }}
+          {{ t(option.label) }}
           <AppIcon v-if="model === option.key" name="checkmark-circle" :size="18" />
         </span>
-        <span class="text-caption text-mute">{{ option.hint }}</span>
+        <span class="text-caption text-mute">{{ t(option.hint) }}</span>
       </span>
     </button>
   </div>

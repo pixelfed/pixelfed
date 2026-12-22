@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import PhotoEditor from '@/components/PhotoEditor.vue'
@@ -26,9 +27,9 @@ const OUTPUT = 400
 const MAX_ZOOM = 4
 const EDIT_RULES = { maxBytes: 15 * 1024 * 1024, allowedTypes: ['image/jpeg', 'image/png'] }
 const PREVIEWS = [
-  { size: 88, label: 'Profile' },
-  { size: 36, label: 'Posts' },
-  { size: 24, label: 'Comments and lists' },
+  { size: 88, label: 'webui.common.profile' },
+  { size: 36, label: 'webui.common.posts' },
+  { size: 24, label: 'webui.settings.avatar_editor.preview_comments' },
 ]
 
 const props = defineProps<{
@@ -42,6 +43,7 @@ const emit = defineEmits<{
   apply: [result: AvatarResult]
 }>()
 
+const { t } = useI18n()
 const frame = ref<HTMLElement | null>(null)
 const image = ref<HTMLImageElement | null>(null)
 const frameSize = ref(320)
@@ -227,7 +229,7 @@ async function onEdited(nextEdits: PhotoEdits | null, file: File | null) {
     edits.value = nextEdits
     clamp()
   } catch (error) {
-    failure.value = error instanceof Error ? error.message : 'This photo could not be edited.'
+    failure.value = error instanceof Error ? error.message : t('webui.settings.avatar_editor.edit_failed')
   } finally {
     working.value = false
   }
@@ -289,7 +291,7 @@ async function usePhoto() {
       },
     })
   } catch {
-    failure.value = 'This photo could not be prepared. Try another one.'
+    failure.value = t('webui.settings.avatar_editor.prepare_failed')
   } finally {
     working.value = false
   }
@@ -327,7 +329,7 @@ const tool =
 
 <template>
   <ModalShell
-    label="Adjust photo"
+    :label="t('webui.settings.avatar_editor.title')"
     padding="p-0 sm:p-6"
     panel="h-full w-full sm:h-auto sm:max-w-[680px]"
     @close="emit('close')"
@@ -335,20 +337,20 @@ const tool =
     <div class="flex h-full w-full flex-col overflow-hidden bg-surface sm:rounded-[22px]" data-avatar-editor>
       <header class="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line px-3 sm:h-16 sm:pl-6">
         <button type="button" class="min-h-touch px-2 text-[15px] font-semibold sm:hidden" @click="emit('close')">
-          Cancel
+          {{ t('webui.common.cancel') }}
         </button>
-        <h2 class="text-[17px] font-semibold">Adjust photo</h2>
+        <h2 class="text-[17px] font-semibold">{{ t('webui.settings.avatar_editor.title') }}</h2>
         <button
           type="button"
           class="min-h-touch px-2 text-[15px] font-semibold text-accent disabled:opacity-40 sm:hidden"
           :disabled="working"
           @click="usePhoto"
         >
-          Use
+          {{ t('webui.settings.avatar_editor.use') }}
         </button>
         <button
           type="button"
-          aria-label="Close"
+          :aria-label="t('webui.common.close')"
           class="hidden size-10 items-center justify-center rounded-full hover:bg-hover sm:flex"
           @click="emit('close')"
         >
@@ -370,7 +372,7 @@ const tool =
             ref="frame"
             role="application"
             tabindex="0"
-            aria-label="Photo position. Drag or use the arrow keys to move it, and plus or minus to zoom."
+            :aria-label="t('webui.settings.avatar_editor.frame_label')"
             class="absolute inset-[10%] cursor-grab touch-none rounded-full shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] outline-none focus-visible:ring-2 focus-visible:ring-white active:cursor-grabbing"
             data-avatar-frame
             @pointerdown="onPointerDown"
@@ -390,12 +392,12 @@ const tool =
             v-if="!dragging"
             class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap text-white"
           >
-            Drag to reposition
+            {{ t('webui.settings.avatar_editor.drag_hint') }}
           </span>
         </div>
 
         <div class="flex flex-1 flex-col gap-4 p-4 sm:p-5">
-          <span class="text-caption font-semibold text-mute">Preview</span>
+          <span class="text-caption font-semibold text-mute">{{ t('webui.common.preview') }}</span>
           <div class="flex flex-row flex-wrap items-center gap-4 sm:flex-col sm:items-start">
             <div v-for="item in PREVIEWS" :key="item.size" class="flex items-center gap-3" data-avatar-preview>
               <span
@@ -413,7 +415,7 @@ const tool =
               <span class="hidden min-w-0 flex-col sm:flex">
                 <span v-if="item.size > 60" class="truncate text-[14px] font-semibold">{{ name || username }}</span>
                 <span v-else-if="item.size > 30" class="truncate text-[13px] font-semibold">{{ username }}</span>
-                <span class="text-caption text-mute">{{ item.label }}</span>
+                <span class="text-caption text-mute">{{ t(item.label) }}</span>
               </span>
             </div>
           </div>
@@ -430,7 +432,7 @@ const tool =
             :max="MAX_ZOOM"
             step="0.01"
             :value="zoom"
-            aria-label="Zoom"
+            :aria-label="t('webui.settings.avatar_editor.zoom')"
             :aria-valuetext="zoomLabel"
             class="min-w-0 flex-1 accent-ink"
             data-avatar-zoom
@@ -441,13 +443,13 @@ const tool =
         <div class="flex items-center gap-1">
           <button type="button" :class="tool" data-avatar-rotate @click="rotate">
             <AppIcon name="refresh-outline" :size="16" class="-scale-x-100" />
-            Rotate
+            {{ t('webui.settings.avatar_editor.rotate') }}
           </button>
           <button type="button" :class="tool" :disabled="working" data-avatar-edit @click="editing = true">
             <AppIcon name="options-outline" :size="16" />
-            Edit
+            {{ t('webui.common.edit') }}
           </button>
-          <button type="button" :class="[tool, 'text-mute']" @click="reset">Reset</button>
+          <button type="button" :class="[tool, 'text-mute']" @click="reset">{{ t('webui.common.reset') }}</button>
         </div>
       </div>
 
@@ -457,7 +459,7 @@ const tool =
           class="inline-flex h-touch items-center rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold"
           @click="emit('close')"
         >
-          Cancel
+          {{ t('webui.common.cancel') }}
         </button>
         <button
           type="button"
@@ -466,7 +468,7 @@ const tool =
           data-avatar-use
           @click="usePhoto"
         >
-          {{ working ? 'Preparing' : 'Use photo' }}
+          {{ working ? t('webui.settings.avatar_editor.preparing') : t('webui.settings.avatar_editor.use_photo') }}
         </button>
       </div>
     </div>

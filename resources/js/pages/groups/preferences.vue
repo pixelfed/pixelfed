@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { GROUPS_START_TABS, useGroupsPrefs, type GroupsStartTab } from '@/composables/useGroupsPrefs'
 import { useLayout } from '@/composables/useLayout'
+const { t } = useI18n()
 
 const { active } = useLayout()
 const router = useRouter()
 const { start, hideJoined, setStart, setHideJoined } = useGroupsPrefs()
 
-useDocumentTitle('Groups settings')
+useDocumentTitle(() => t('webui.groups.preferences_page.title'))
 
 function goBack() {
   if (window.history.state?.back) {
@@ -22,9 +24,9 @@ function goBack() {
 }
 
 const START_OPTIONS: Record<GroupsStartTab, { label: string; hint: string }> = {
-  discover: { label: 'Discover', hint: 'Topics and groups growing this week' },
-  feed: { label: 'Your feed', hint: 'New posts from all your groups' },
-  yours: { label: 'Your groups', hint: "The groups you're in, newest activity first" },
+  discover: { label: 'webui.groups.preferences_page.discover', hint: 'webui.groups.preferences_page.discover_hint' },
+  feed: { label: 'webui.groups.preferences_page.feed', hint: 'webui.groups.preferences_page.feed_hint' },
+  yours: { label: 'webui.groups.preferences_page.yours', hint: 'webui.groups.preferences_page.yours_hint' },
 }
 
 const titleClass = computed(() =>
@@ -37,7 +39,7 @@ const titleClass = computed(() =>
     <header class="flex items-center gap-2">
       <button
         type="button"
-        aria-label="Back"
+        :aria-label="t('webui.common.back')"
         class="-ml-2.5 flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-tile"
         data-groups-settings-back
         data-page-back
@@ -45,11 +47,13 @@ const titleClass = computed(() =>
       >
         <AppIcon name="chevron-back" :size="24" />
       </button>
-      <h1 class="min-w-0 flex-1 font-display" :class="titleClass">Groups settings</h1>
+      <h1 class="min-w-0 flex-1 font-display" :class="titleClass">{{ t('webui.groups.preferences_page.title') }}</h1>
     </header>
 
     <section class="flex flex-col gap-1" aria-labelledby="groups-start-heading">
-      <h2 id="groups-start-heading" class="text-small font-semibold text-mute">Open Groups on</h2>
+      <h2 id="groups-start-heading" class="text-small font-semibold text-mute">
+        {{ t('webui.groups.preferences_page.start_heading') }}
+      </h2>
       <div role="radiogroup" aria-labelledby="groups-start-heading" class="flex flex-col" data-groups-start>
         <button
           v-for="key in GROUPS_START_TABS"
@@ -63,9 +67,9 @@ const titleClass = computed(() =>
         >
           <span class="flex min-w-0 flex-1 flex-col gap-0.5 leading-[1.3]">
             <span class="text-[15px]" :class="start === key ? 'font-semibold' : ''">
-              {{ START_OPTIONS[key].label }}
+              {{ t(START_OPTIONS[key].label) }}
             </span>
-            <span class="text-small text-mute">{{ START_OPTIONS[key].hint }}</span>
+            <span class="text-small text-mute">{{ t(START_OPTIONS[key].hint) }}</span>
           </span>
           <span
             aria-hidden="true"
@@ -75,28 +79,30 @@ const titleClass = computed(() =>
         </button>
       </div>
       <p class="pt-2 text-caption text-mute">
-        Until you're in a group, Groups opens on Discover whichever you pick. Saved in this browser.
+        {{ t('webui.groups.preferences_page.start_hint') }}
       </p>
     </section>
 
     <section class="flex flex-col gap-1" aria-labelledby="groups-discover-heading">
-      <h2 id="groups-discover-heading" class="text-small font-semibold text-mute">Discover</h2>
+      <h2 id="groups-discover-heading" class="text-small font-semibold text-mute">
+        {{ t('webui.groups.preferences_page.discover') }}
+      </h2>
       <SwitchRow
         :model-value="hideJoined"
-        label="Hide groups you're in"
-        hint="Discover marks your groups with a check. Turn this on to leave them out. Saved in this browser."
+        :label="t('webui.groups.preferences_page.hide_joined_label')"
+        :hint="t('webui.groups.preferences_page.hide_joined_hint')"
         @update:model-value="setHideJoined"
       />
     </section>
 
     <section class="flex flex-col gap-1" aria-labelledby="groups-more-heading">
-      <h2 id="groups-more-heading" class="text-small font-semibold text-mute">More</h2>
+      <h2 id="groups-more-heading" class="text-small font-semibold text-mute">{{ t('webui.common.more') }}</h2>
       <RouterLink
         :to="{ name: 'settingsGroupNotifications' }"
         class="flex min-h-14 items-center gap-3 border-b border-line text-[15px]"
       >
         <AppIcon name="notifications-outline" :size="20" />
-        <span class="flex-1">Group notifications</span>
+        <span class="flex-1">{{ t('webui.groups.preferences_page.notifications_link') }}</span>
         <AppIcon name="chevron-forward" :size="16" class="text-mute" />
       </RouterLink>
     </section>

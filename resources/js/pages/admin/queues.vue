@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import { useAdminSession } from '@/composables/useAdmin'
 import { useClearFailedJobs, useQueues, useRetryAllFailedJobs, useRetryFailedJob } from '@/composables/useAdminSystem'
 import { getErrorMessage } from '@/lib/http'
 import type { AdminFailedJob, AdminQueue } from '@/types/admin'
 import { secondaryButton, textButton } from '@/utils/form'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 const { session } = useAdminSession()
 const page = ref(1)
@@ -46,13 +48,13 @@ const bars = computed(() => {
 const failedLine = computed(() => {
   const d = data.value
   if (!d || !d.failed_hour) {
-    return 'Nothing failed'
+    return t('webui.admin.queues.failed_none')
   }
   const queues = failedQueues.value
   if (queues.length === 1) {
-    return `All in the ${queues[0].name} queue`
+    return t('webui.admin.queues.failed_one_queue', { queue: queues[0].name })
   }
-  return `Across ${queues.length} queues`
+  return t('webui.admin.queues.failed_across', { count: queues.length })
 })
 
 const workersLine = computed(() => {
@@ -61,17 +63,23 @@ const workersLine = computed(() => {
     return ''
   }
   if (!w.horizon) {
-    return 'Horizon is not installed'
+    return t('webui.admin.queues.workers_missing')
   }
   switch (w.status) {
     case 'stopped':
-      return 'Horizon is not running'
+      return t('webui.admin.queues.workers_stopped')
     case 'paused':
-      return 'Horizon is paused'
+      return t('webui.admin.queues.workers_paused')
     case 'running':
-      return `${pluralize(w.supervisors, 'supervisor', 'supervisors')} · ${w.paused ? `${w.paused} paused` : 'all running'}`
+      return w.paused
+        ? t(
+            'webui.admin.queues.workers_supervisors_paused',
+            { count: formatCount(w.supervisors), paused: w.paused },
+            w.supervisors,
+          )
+        : t('webui.admin.queues.workers_supervisors', { count: formatCount(w.supervisors) }, w.supervisors)
     default:
-      return 'Could not reach Horizon'
+      return t('webui.admin.queues.workers_unreachable')
   }
 })
 
@@ -84,10 +92,10 @@ const maxWait = computed(() => Math.max(60, ...(data.value?.queues ?? []).map((q
 
 function waitLabel(queue: AdminQueue): string {
   if (queue.state === 'failing') {
-    return 'Failing'
+    return t('webui.admin.queues.wait_failing')
   }
   if (queue.wait === null) {
-    return queue.waiting ? 'Unknown' : 'None'
+    return queue.waiting ? t('webui.admin.queues.wait_unknown') : t('webui.common.none')
   }
   const seconds = queue.wait
   if (seconds < 60) {
@@ -129,8 +137,8 @@ function retry(job: AdminFailedJob) {
   }
   retrying.value = job.id
   retryOne.mutate(job.uuid, {
-    onSuccess: () => showNotice(`${shortName(job.job)} is back in the ${job.queue} queue.`),
-    onError: (failure) => showNotice(getErrorMessage(failure, 'The job could not be retried.')),
+    onSuccess: () => showNotice(t('webui.admin.queues.notice_retried', { job: shortName(job.job), queue: job.queue })),
+    onError: (failure) => showNotice(getErrorMessage(failure, t('webui.admin.queues.retry_failed'))),
     onSettled: () => (retrying.value = null),
   })
 }
@@ -143,20 +151,20 @@ function confirm() {
         confirming.value = null
         showNotice(
           result.queued
-            ? `${formatCount(result.retried)} jobs are going back in their queues. This runs in the background.`
-            : `${pluralize(result.retried, 'job is', 'jobs are')} back in their queues.`,
+            ? t('webui.admin.queues.notice_retry_background', { count: formatCount(result.retried) })
+            : t('webui.admin.queues.notice_retried_all', { count: formatCount(result.retried) }, result.retried),
         )
       },
-      onError: (failure) => (confirmError.value = getErrorMessage(failure, 'The jobs could not be retried.')),
+      onError: (failure) => (confirmError.value = getErrorMessage(failure, t('webui.admin.queues.retry_all_failed'))),
     })
   } else if (confirming.value === 'clear') {
     clearAll.mutate(queueFilter.value, {
       onSuccess: (result) => {
         confirming.value = null
         page.value = 1
-        showNotice(`${pluralize(result.deleted, 'failed job', 'failed jobs')} cleared.`)
+        showNotice(t('webui.admin.queues.notice_cleared', { count: formatCount(result.deleted) }, result.deleted))
       },
-      onError: (failure) => (confirmError.value = getErrorMessage(failure, 'The jobs could not be cleared.')),
+      onError: (failure) => (confirmError.value = getErrorMessage(failure, t('webui.admin.queues.clear_failed'))),
     })
   }
 }
@@ -170,7 +178,6 @@ function shortName(name: string): string {
   return name.split('\\').pop() ?? name
 }
 
-const scopeLabel = computed(() => (queueFilter.value ? `in the ${queueFilter.value} queue` : ''))
 const totalInScope = computed(() =>
   queueFilter.value
     ? (data.value?.failed_queues[queueFilter.value] ?? failed.value.length)
@@ -184,12 +191,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
       <div class="flex flex-[1_1_420px] flex-col gap-2">
-        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Queues</h1>
-        <p class="text-body-lg text-ink-soft">Background jobs, workers and anything that failed</p>
+        <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">
+          {{ t('webui.admin.queues.title') }}
+        </h1>
+        <p class="text-body-lg text-ink-soft">{{ t('webui.admin.queues.subtitle') }}</p>
       </div>
       <template v-if="session?.is_admin">
-        <a :href="session.links.horizon" :class="secondaryButton">Open Horizon</a>
-        <a :href="session.links.pulse" :class="secondaryButton">Open Pulse</a>
+        <a :href="session.links.horizon" :class="secondaryButton">{{ t('webui.admin.queues.open_horizon') }}</a>
+        <a :href="session.links.pulse" :class="secondaryButton">{{ t('webui.admin.queues.open_pulse') }}</a>
       </template>
     </div>
 
@@ -202,22 +211,22 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </p>
 
     <div v-if="list.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">Queues could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.queues.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(list.error.value) }}</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else class="grid grid-cols-2 gap-3.5 lg:grid-cols-4" :aria-busy="!data">
       <template v-if="data">
         <section
-          aria-label="Throughput"
+          :aria-label="t('webui.admin.queues.throughput_label')"
           class="col-span-2 flex min-w-0 flex-col gap-1.5 rounded-[28px] bg-ink p-[22px] text-bg sm:rounded-[32px] sm:p-7"
         >
-          <span class="text-small font-semibold opacity-75">Jobs a minute</span>
+          <span class="text-small font-semibold opacity-75">{{ t('webui.admin.queues.throughput_title') }}</span>
           <span
             class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] tabular-nums sm:text-[56px]"
           >
-            {{ data.per_minute === null ? 'Off' : formatCount(data.per_minute) }}
+            {{ data.per_minute === null ? t('webui.common.off') : formatCount(data.per_minute) }}
           </span>
           <div class="mt-3 flex h-[80px] items-end gap-[3px]" aria-hidden="true">
             <span v-for="bar in bars" :key="bar.key" class="flex h-full flex-1 flex-col justify-end gap-[2px]">
@@ -230,15 +239,15 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             </span>
           </div>
           <div class="flex justify-between text-caption opacity-60">
-            <span>60 minutes ago</span>
-            <span>Now</span>
+            <span>{{ t('webui.admin.queues.throughput_start') }}</span>
+            <span>{{ t('webui.admin.queues.throughput_now') }}</span>
           </div>
         </section>
         <section
-          aria-label="Failed this hour"
+          :aria-label="t('webui.admin.queues.failed_title')"
           class="flex min-w-0 flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <span class="text-small font-semibold text-mute">Failed this hour</span>
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.queues.failed_title') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
             :class="data.failed_hour ? 'text-like' : ''"
@@ -247,8 +256,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           </span>
           <span class="text-small text-ink-soft">{{ failedLine }}</span>
         </section>
-        <section aria-label="Workers" class="flex min-w-0 flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Workers</span>
+        <section
+          :aria-label="t('webui.admin.queues.workers_title')"
+          class="flex min-w-0 flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.queues.workers_title') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
             :class="workersBad ? 'text-like' : ''"
@@ -257,8 +269,8 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               data.workers.status === 'running'
                 ? formatCount(data.workers.processes)
                 : data.workers.horizon
-                  ? 'Off'
-                  : 'None'
+                  ? t('webui.common.off')
+                  : t('webui.common.none')
             }}
           </span>
           <span class="text-small" :class="workersBad ? 'font-semibold text-like' : 'text-ink-soft'">
@@ -273,7 +285,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     </div>
 
     <section aria-labelledby="qu-list" class="flex flex-col gap-2">
-      <h2 id="qu-list" class="text-title">Queues</h2>
+      <h2 id="qu-list" class="text-title">{{ t('webui.admin.queues.title') }}</h2>
       <div v-if="!data" class="flex flex-col gap-1" aria-busy="true">
         <div v-for="n in 6" :key="n" class="h-[48px] rounded-[16px] bg-tile" />
       </div>
@@ -281,11 +293,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         <table class="w-full min-w-[640px] border-collapse text-[14px]">
           <thead>
             <tr class="text-left text-caption font-semibold text-mute">
-              <th class="border-b border-line px-2 py-3">Queue</th>
-              <th class="border-b border-line px-2 py-3 text-right">Waiting</th>
-              <th class="border-b border-line px-2 py-3 text-right">A minute</th>
-              <th class="border-b border-line px-2 py-3">Longest wait</th>
-              <th class="w-[30%] border-b border-line px-2 py-3">Load</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.queues.column_queue') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.admin.queues.column_waiting') }}</th>
+              <th class="border-b border-line px-2 py-3 text-right">{{ t('webui.admin.queues.column_per_minute') }}</th>
+              <th class="border-b border-line px-2 py-3">{{ t('webui.admin.queues.column_wait') }}</th>
+              <th class="w-[30%] border-b border-line px-2 py-3">{{ t('webui.admin.queues.column_load') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -334,11 +346,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
     <section aria-labelledby="qu-failed" class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-2.5">
         <h2 id="qu-failed" class="flex-1 text-title">
-          Failed jobs
+          {{ t('webui.admin.queues.failed_jobs') }}
           <span v-if="data?.failed_total" class="text-mute tabular-nums">{{ formatCount(data.failed_total) }}</span>
         </h2>
         <button type="button" :class="secondaryButton" :disabled="busy || !failed.length" @click="confirming = 'retry'">
-          Retry all
+          {{ t('webui.admin.queues.retry_all') }}
         </button>
         <button
           type="button"
@@ -346,14 +358,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           :disabled="busy || !failed.length"
           @click="confirming = 'clear'"
         >
-          Clear all
+          {{ t('webui.admin.queues.clear_all') }}
         </button>
       </div>
 
       <div
         v-if="failedQueues.length > 1 || queueFilter"
         role="group"
-        aria-label="Filter failed jobs"
+        :aria-label="t('webui.admin.queues.filter_label')"
         class="flex flex-wrap gap-2"
       >
         <button
@@ -363,7 +375,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           :class="!queueFilter ? 'bg-ink text-bg' : 'border border-edge text-ink-soft'"
           @click="filterQueue(null)"
         >
-          All queues
+          {{ t('webui.admin.queues.all_queues') }}
         </button>
         <button
           v-for="q in failedQueues"
@@ -379,7 +391,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         </button>
       </div>
 
-      <ul v-if="failed.length" class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Failed jobs">
+      <ul
+        v-if="failed.length"
+        class="m-0 flex list-none flex-col gap-2 p-0"
+        :aria-label="t('webui.admin.queues.failed_jobs')"
+      >
         <li v-for="job in failed" :key="job.id" class="flex flex-col gap-2 rounded-[20px] bg-tile px-4 py-3.5">
           <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
             <span class="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
@@ -388,26 +404,32 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             </span>
             <span class="text-caption whitespace-nowrap text-mute">
               {{ job.queue }}
-              <template v-if="job.attempts">· {{ pluralize(job.attempts, 'try', 'tries') }}</template>
+              <template v-if="job.attempts">
+                · {{ t('webui.admin.queues.try_count', { count: formatCount(job.attempts) }, job.attempts) }}
+              </template>
               · {{ timeAgo(job.failed_at) }}
             </span>
             <button
               type="button"
               class="h-9 rounded-full px-3 text-caption font-semibold text-ink-soft"
               :aria-expanded="open.has(job.id)"
-              :aria-label="`${open.has(job.id) ? 'Hide' : 'Show'} details for ${job.job}`"
+              :aria-label="
+                open.has(job.id)
+                  ? t('webui.admin.queues.hide_details_for', { job: job.job })
+                  : t('webui.admin.queues.show_details_for', { job: job.job })
+              "
               @click="toggle(job)"
             >
-              {{ open.has(job.id) ? 'Hide' : 'Details' }}
+              {{ open.has(job.id) ? t('webui.common.hide') : t('webui.admin.queues.details') }}
             </button>
             <button
               type="button"
               class="h-9 rounded-full bg-surface px-4 text-caption font-semibold disabled:opacity-40"
-              :aria-label="`Retry ${job.job}`"
+              :aria-label="t('webui.admin.queues.retry_job', { job: job.job })"
               :disabled="busy || !job.uuid"
               @click="retry(job)"
             >
-              {{ retrying === job.id ? 'Retrying' : 'Retry' }}
+              {{ retrying === job.id ? t('webui.admin.queues.retrying') : t('webui.admin.queues.retry') }}
             </button>
           </div>
           <pre
@@ -417,28 +439,46 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         </li>
       </ul>
       <p v-else-if="data" class="m-0 rounded-[24px] bg-tile px-5 py-6 text-body text-mute">
-        Nothing failed{{ queueFilter ? ` in the ${queueFilter} queue` : '' }}. Retried jobs are back in their queues.
+        {{
+          queueFilter
+            ? t('webui.admin.queues.empty_failed_queue', { queue: queueFilter })
+            : t('webui.admin.queues.empty_failed')
+        }}
       </p>
 
       <div v-if="page > 1 || data?.failed.meta.has_more" class="flex flex-wrap items-center gap-2.5">
-        <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
-        <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="page -= 1">Previous</button>
+        <span class="flex-1 text-small text-mute">{{ t('webui.admin.queues.page', { page: formatCount(page) }) }}</span>
+        <button type="button" :class="secondaryButton" :disabled="page <= 1" @click="page -= 1">
+          {{ t('webui.common.previous') }}
+        </button>
         <button type="button" :class="secondaryButton" :disabled="!data?.failed.meta.has_more" @click="page += 1">
-          Next
+          {{ t('webui.common.next') }}
         </button>
       </div>
     </section>
 
     <ConfirmModal
       v-if="confirming"
-      :title="confirming === 'retry' ? 'Retry failed jobs' : 'Clear failed jobs'"
+      :title="confirming === 'retry' ? t('webui.admin.queues.retry_title') : t('webui.admin.queues.clear_title')"
       :body="
         confirming === 'retry'
-          ? `${pluralize(totalInScope, 'failed job goes', 'failed jobs go')} back ${scopeLabel || 'in their queues'}. If the problem is not fixed they fail again.`
-          : `${pluralize(totalInScope, 'failed job is', 'failed jobs are')} deleted${queueFilter ? ` from the ${queueFilter} queue` : ''}. They can't be retried after this.`
+          ? queueFilter
+            ? t(
+                'webui.admin.queues.retry_body_queue',
+                { count: formatCount(totalInScope), queue: queueFilter },
+                totalInScope,
+              )
+            : t('webui.admin.queues.retry_body', { count: formatCount(totalInScope) }, totalInScope)
+          : queueFilter
+            ? t(
+                'webui.admin.queues.clear_body_queue',
+                { count: formatCount(totalInScope), queue: queueFilter },
+                totalInScope,
+              )
+            : t('webui.admin.queues.clear_body', { count: formatCount(totalInScope) }, totalInScope)
       "
-      :confirm-label="confirming === 'retry' ? 'Retry all' : 'Clear all'"
-      pending-label="Working"
+      :confirm-label="confirming === 'retry' ? t('webui.admin.queues.retry_all') : t('webui.admin.queues.clear_all')"
+      :pending-label="t('webui.admin.queues.working')"
       :tone="confirming === 'clear' ? 'danger' : 'default'"
       :pending="retryAll.isPending.value || clearAll.isPending.value"
       :error="confirmError"

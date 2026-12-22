@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import ConversationView from '@/components/ConversationView.vue'
 import PostDetail from '@/components/PostDetail.vue'
@@ -21,6 +22,7 @@ const props = defineProps<{
   id: string
 }>()
 
+const { t } = useI18n()
 const { isCompact } = useLayout()
 const status = useStatus(() => props.id)
 
@@ -33,9 +35,9 @@ useDocumentTitle(() =>
   status.data.value
     ? postTitle(status.data.value)
     : wall.value
-      ? 'Sensitive profile'
+      ? t('webui.post.sensitive_profile')
       : notFound.value
-        ? 'Not found'
+        ? t('webui.common.not_found')
         : null,
 )
 
@@ -74,17 +76,27 @@ watch(
   <SensitiveNotice v-if="wall" mode="guest" subject="post" :acct="wall.acct" :labels="wall.labels" />
 
   <section v-else-if="!status.data.value" class="flex flex-col items-start gap-3 py-16">
-    <p v-if="status.isPending.value" class="text-mute">Loading.</p>
+    <p v-if="status.isPending.value" class="text-mute">
+      {{ t('webui.post.loading') }}
+    </p>
     <template v-else>
       <h1 class="font-display text-display">
-        {{ notFound ? 'This page is not available.' : 'This post did not load.' }}
+        {{ notFound ? t('webui.post.unavailable') : t('webui.post.load_failed') }}
       </h1>
-      <p v-if="notFound && appConfig.guest" class="text-mute">
-        The post may have been removed, or only some people can see it.
-        <a :href="loginHereUrl()" class="font-semibold text-accent">Log in</a>
-        to check.
-      </p>
-      <RouterLink :to="{ name: 'home' }" class="text-small font-semibold text-accent">Go home</RouterLink>
+      <I18nT
+        v-if="notFound && appConfig.guest"
+        keypath="webui.post.unavailable_guest"
+        tag="p"
+        scope="global"
+        class="text-mute"
+      >
+        <template #login>
+          <a :href="loginHereUrl()" class="font-semibold text-accent">{{ t('webui.common.log_in') }}</a>
+        </template>
+      </I18nT>
+      <RouterLink :to="{ name: 'home' }" class="text-small font-semibold text-accent">
+        {{ t('webui.common.go_home') }}
+      </RouterLink>
     </template>
   </section>
 

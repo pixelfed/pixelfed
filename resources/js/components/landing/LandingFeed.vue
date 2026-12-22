@@ -38,7 +38,7 @@ watch(
 const tabs = computed<Tab[]>(() => {
   const list: Tab[] = []
   if (on('popular') && popular.value.length) {
-    list.push({ key: 'popular', label: t('webui.landing.tab_popular'), items: popular.value })
+    list.push({ key: 'popular', label: t('webui.common.popular'), items: popular.value })
   }
   if (on('featured') && featured.value.length) {
     list.push({ key: 'featured', label: t('webui.landing.tab_featured'), items: featured.value })
@@ -102,11 +102,11 @@ async function onTabKey(event: KeyboardEvent) {
         <LandingActions :can-register="canRegister" class="mt-2" />
       </section>
 
-      <section v-if="active" :aria-label="t('web.landing.posts')" class="flex min-w-0 flex-col gap-6">
+      <section v-if="active" :aria-label="t('webui.common.posts')" class="flex min-w-0 flex-col gap-6">
         <div
           v-if="tabs.length > 1"
           role="tablist"
-          :aria-label="t('web.landing.posts')"
+          :aria-label="t('webui.common.posts')"
           class="flex gap-2"
           @keydown="onTabKey"
         >

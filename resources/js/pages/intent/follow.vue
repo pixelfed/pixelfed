@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import AuthCard from '@/components/auth/AuthCard.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -15,6 +16,7 @@ import { appConfig } from '@/lib/config'
 import { openRemoteInteraction } from '@/lib/remoteInteraction'
 import { formatCount } from '@/utils/format'
 
+const { t } = useI18n()
 const route = useRoute()
 const { user } = useSession()
 const instance = useInstance()
@@ -42,7 +44,13 @@ const handle = computed(() => {
   return acct.includes('@') ? `@${acct}` : `@${acct}@${appConfig.domain}`
 })
 
-useDocumentTitle(() => (data.value ? `Follow ${profileTitle(data.value)}` : notFound.value ? 'Not found' : null))
+useDocumentTitle(() =>
+  data.value
+    ? t('webui.intent.title_follow', { name: profileTitle(data.value) })
+    : notFound.value
+      ? t('webui.common.not_found')
+      : null,
+)
 
 const big = 'inline-flex h-[52px] w-full items-center justify-center rounded-full px-6 text-[16px] font-semibold'
 </script>
@@ -62,12 +70,14 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center rounded-ful
 
     <div v-else-if="!data" class="flex flex-col items-center gap-2 text-center">
       <h1 class="font-display text-title">
-        {{ notFound ? 'This account is not available' : 'This account did not load' }}
+        {{ notFound ? t('webui.intent.account_not_available') : t('webui.intent.account_load_failed') }}
       </h1>
       <p class="text-[15px] text-mute">
-        {{ notFound ? 'The link may be broken, or the account may have been removed.' : 'Try again in a moment.' }}
+        {{ notFound ? t('webui.intent.account_link_broken') : t('webui.intent.try_again_moment') }}
       </p>
-      <RouterLink to="/" :class="[big, 'mt-5 bg-tile']">Go to {{ appConfig.name }}</RouterLink>
+      <RouterLink to="/" :class="[big, 'mt-5 bg-tile']">
+        {{ t('webui.intent.go_to', { name: appConfig.name }) }}
+      </RouterLink>
     </div>
 
     <div v-else class="flex flex-col items-center text-center">
@@ -78,12 +88,14 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center rounded-ful
       <p class="text-[15px] wrap-anywhere text-mute">{{ handle }}</p>
       <p class="mt-3 text-[15px]">
         <strong class="font-semibold">{{ formatCount(data.followers_count) }}</strong>
-        {{ data.followers_count === 1 ? 'follower' : 'followers' }}
+        {{ t('webui.intent.followers_label', data.followers_count) }}
       </p>
 
       <div class="mt-7 flex w-full flex-col gap-3">
         <template v-if="appConfig.guest">
-          <a :href="loginHereUrl()" :class="[big, 'bg-ink text-bg']">Log in to follow</a>
+          <a :href="loginHereUrl()" :class="[big, 'bg-ink text-bg']">
+            {{ t('webui.intent.login_to_follow') }}
+          </a>
           <button
             v-if="appConfig.intents"
             type="button"
@@ -91,11 +103,13 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center rounded-ful
             data-remote-follow
             @click="openRemoteInteraction({ kind: 'follow', account: data })"
           >
-            Follow from your server
+            {{ t('webui.intent.follow_from_server') }}
           </button>
-          <a v-if="canRegister" href="/register" :class="[big, 'border-[1.5px] border-ink']">Create account</a>
+          <a v-if="canRegister" href="/register" :class="[big, 'border-[1.5px] border-ink']">
+            {{ t('webui.common.create_account') }}
+          </a>
         </template>
-        <p v-else-if="isSelf" class="text-[15px] text-mute">This is your account.</p>
+        <p v-else-if="isSelf" class="text-[15px] text-mute">{{ t('webui.intent.own_account') }}</p>
         <button
           v-else
           type="button"
@@ -106,15 +120,20 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center rounded-ful
         >
           {{ labelOf(data.id) }}
         </button>
-        <RouterLink :to="profile" :class="[big, 'bg-tile']">View profile</RouterLink>
+        <RouterLink :to="profile" :class="[big, 'bg-tile']">
+          {{ t('webui.common.view_profile') }}
+        </RouterLink>
       </div>
     </div>
 
     <template v-if="user" #after>
-      Logged in as
-      <RouterLink :to="{ name: 'profile', params: { username: user.username } }" class="font-semibold text-ink">
-        @{{ user.username }}
-      </RouterLink>
+      <I18nT keypath="webui.intent.logged_in_as" tag="span" scope="global">
+        <template #username>
+          <RouterLink :to="{ name: 'profile', params: { username: user.username } }" class="font-semibold text-ink">
+            @{{ user.username }}
+          </RouterLink>
+        </template>
+      </I18nT>
     </template>
   </AuthCard>
 </template>

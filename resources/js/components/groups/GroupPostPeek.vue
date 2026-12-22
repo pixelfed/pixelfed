@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import type { GroupPost } from '@/types/groups'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { groupPostPreview, groupPostRoute } from '@/utils/groups'
 
 const props = defineProps<{
@@ -18,6 +19,7 @@ const emit = defineEmits<{
   open: []
 }>()
 
+const { t } = useI18n()
 const preview = computed(() => groupPostPreview(props.post))
 const warning = computed(() => props.post.spoiler_text?.trim() ?? '')
 const title = computed(() => props.post.title?.trim() || '')
@@ -46,7 +48,7 @@ const reply = computed(() => props.post.top_comment ?? null)
           <time :datetime="post.created_at" class="text-caption text-mute">{{ timeAgo(post.created_at) }}</time>
         </span>
         <span class="-mr-2.5 shrink-0">
-          <IconButton icon="close" label="Close" :size="20" @click="emit('close')" />
+          <IconButton icon="close" :label="t('webui.common.close')" :size="20" @click="emit('close')" />
         </span>
       </header>
 
@@ -60,7 +62,7 @@ const reply = computed(() => props.post.top_comment ?? null)
         data-peek-warning
       >
         <AppIcon name="eye-off-outline" :size="16" class="shrink-0" />
-        <span>Open the post to see what is behind this warning.</span>
+        <span>{{ t('webui.groups.group_post_peek.warning_hint') }}</span>
       </p>
       <p
         v-else-if="body"
@@ -75,7 +77,7 @@ const reply = computed(() => props.post.top_comment ?? null)
         <span class="flex min-w-0 flex-col gap-0.5">
           <span class="truncate text-[13px] font-semibold">
             {{ reply.account.acct }}
-            <span class="text-[11.5px] text-accent">· Most liked reply</span>
+            <span class="text-[11.5px] text-accent">· {{ t('webui.groups.group_post_peek.most_liked_reply') }}</span>
           </span>
           <span class="line-clamp-3 text-[13px] leading-[1.45] wrap-anywhere text-ink-soft">
             <EmojiText :text="reply.content_text" :emojis="reply.emojis" />
@@ -86,7 +88,9 @@ const reply = computed(() => props.post.top_comment ?? null)
       <span class="flex items-center gap-3 text-caption text-mute">
         <span class="inline-flex items-center gap-1">
           <AppIcon name="chatbubble-outline" :size="14" />
-          {{ pluralize(post.reply_count, 'comment', 'comments') }}
+          {{
+            t('webui.groups.group_post_peek.comment_count', { count: formatCount(post.reply_count) }, post.reply_count)
+          }}
         </span>
         <span class="inline-flex items-center gap-1">
           <AppIcon name="heart-outline" :size="14" />
@@ -101,7 +105,7 @@ const reply = computed(() => props.post.top_comment ?? null)
           data-peek-keep
           @click="emit('close')"
         >
-          Keep writing
+          {{ t('webui.groups.group_post_peek.keep_writing') }}
         </button>
         <RouterLink
           :to="groupPostRoute(post.group_id, post.id)"
@@ -109,11 +113,11 @@ const reply = computed(() => props.post.top_comment ?? null)
           data-peek-open
           @click="emit('open')"
         >
-          Open post
+          {{ t('webui.common.open_post') }}
           <AppIcon name="arrow-forward" :size="16" />
         </RouterLink>
       </div>
-      <span class="text-center text-caption text-mute">Your words are kept either way.</span>
+      <span class="text-center text-caption text-mute">{{ t('webui.groups.group_post_peek.kept_hint') }}</span>
     </div>
   </ModalShell>
 </template>

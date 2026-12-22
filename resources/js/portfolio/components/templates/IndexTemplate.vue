@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   activeGallery,
   displayAvatar,
@@ -27,9 +28,10 @@ const emit = defineEmits<{
   slide: [index: number]
 }>()
 
+const { t } = useI18n()
 const nav = usePortfolioNav()
 const gallery = computed(() => activeGallery(props.model))
-const links = computed(() => portfolioLinks(props.model))
+const links = computed(() => portfolioLinks(props.model, t))
 const home = { name: 'home' as const }
 
 const label = 'pf-mono pb-1.5 text-[11px] tracking-[0.06em] text-(--pf-mute) uppercase'
@@ -66,14 +68,14 @@ const label = 'pf-mono pb-1.5 text-[11px] tracking-[0.06em] text-(--pf-mute) upp
       </div>
 
       <div v-if="model.galleries.length" class="flex flex-col">
-        <span :class="label">Galleries</span>
+        <span :class="label">{{ t('webui.portfolio.index_template.galleries') }}</span>
         <GalleryNav :model="model" variant="list" />
       </div>
 
       <PortfolioLinks v-if="links.length" :model="model" variant="list" />
 
       <a href="https://pixelfed.org" class="pf-mono self-start text-[11px] text-(--pf-mute) hover:text-(--pf-ink)">
-        Made with Pixelfed
+        {{ t('webui.portfolio.index_template.made_with') }}
       </a>
     </aside>
 

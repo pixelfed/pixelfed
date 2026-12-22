@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AccountRow from '@/components/AccountRow.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { useGroupStaff } from '@/composables/useGroups'
 import type { Group } from '@/types/groups'
 import type { IconName } from '@/utils/ionicons'
-import { formatDate, pluralize } from '@/utils/format'
+import { formatCount, formatDate } from '@/utils/format'
 import { membershipHint, membershipIcon, membershipLabel, roleHint, roleLabel } from '@/utils/groups'
 
 const props = defineProps<{
   group: Group
 }>()
 
+const { t } = useI18n()
 const staff = useGroupStaff(() => props.group.id)
 const people = computed(() => staff.data.value ?? [])
 
@@ -20,10 +22,10 @@ const facts = computed(() => {
   if (props.group.remote) {
     rows.push({
       icon: 'globe-outline',
-      title: `Hosted on ${props.group.remote.host}`,
+      title: t('webui.groups.group_about.hosted_on', { host: props.group.remote.host }),
       text: props.group.remote.software
-        ? `A ${props.group.remote.software} group. Its admins, rules and members are there.`
-        : 'Its admins, rules and members are there.',
+        ? t('webui.groups.group_about.remote_software_hint', { software: props.group.remote.software })
+        : t('webui.groups.group_about.remote_hint'),
     })
   }
   rows.push(
@@ -34,32 +36,54 @@ const facts = computed(() => {
     },
     {
       icon: 'people-outline',
-      title: pluralize(props.group.member_count, 'member', 'members'),
-      text: props.group.last_active_at ? `Last active ${formatDate(props.group.last_active_at)}` : 'No posts yet',
+      title: t(
+        'webui.groups.group_about.member_count',
+        { count: formatCount(props.group.member_count) },
+        props.group.member_count,
+      ),
+      text: props.group.last_active_at
+        ? t('webui.groups.group_about.last_active', { date: formatDate(props.group.last_active_at) })
+        : t('webui.groups.group_about.no_posts'),
     },
   )
   if (props.group.membership !== 'private') {
     rows.push(
       props.group.signed_in_only
-        ? { icon: 'log-in-outline', title: 'Logged in only', text: 'Only people who are logged in can see posts' }
-        : { icon: 'eye-outline', title: 'Open to everyone', text: 'Anyone can see posts, even without an account' },
+        ? {
+            icon: 'log-in-outline',
+            title: t('webui.groups.group_about.signed_in_only'),
+            text: t('webui.groups.group_about.signed_in_only_hint'),
+          }
+        : {
+            icon: 'eye-outline',
+            title: t('webui.groups.group_about.open_to_everyone'),
+            text: t('webui.groups.group_about.open_to_everyone_hint'),
+          },
     )
   }
   if (props.group.members_hidden) {
     rows.push({
       icon: 'people-circle-outline',
-      title: 'Private member list',
-      text: 'Only admins and moderators see who is in this group',
+      title: t('webui.groups.group_about.members_hidden'),
+      text: t('webui.groups.group_about.members_hidden_hint'),
     })
   }
   if (props.group.category) {
-    rows.push({ icon: 'pricetag-outline', title: props.group.category.name, text: 'Category' })
+    rows.push({ icon: 'pricetag-outline', title: props.group.category.name, text: t('webui.common.category') })
   }
   if (props.group.created_at && !props.group.remote) {
-    rows.push({ icon: 'time-outline', title: formatDate(props.group.created_at), text: 'Created' })
+    rows.push({
+      icon: 'time-outline',
+      title: formatDate(props.group.created_at),
+      text: t('webui.groups.group_about.created'),
+    })
   }
   if (props.group.sensitive) {
-    rows.push({ icon: 'eye-off-outline', title: 'Sensitive content', text: 'Posts may not be suitable for everyone' })
+    rows.push({
+      icon: 'eye-off-outline',
+      title: t('webui.common.sensitive_content'),
+      text: t('webui.groups.group_about.sensitive_hint'),
+    })
   }
   return rows
 })
@@ -68,7 +92,9 @@ const facts = computed(() => {
 <template>
   <div class="flex max-w-[640px] flex-col gap-8">
     <section v-if="group.description" class="flex flex-col gap-2" aria-labelledby="group-about-description">
-      <h2 id="group-about-description" class="font-display text-title-sm">About this group</h2>
+      <h2 id="group-about-description" class="font-display text-title-sm">
+        {{ t('webui.groups.group_about.about_title') }}
+      </h2>
       <p class="text-[15px] leading-[1.5] text-pretty wrap-anywhere whitespace-pre-line">{{ group.description }}</p>
     </section>
 
@@ -94,10 +120,12 @@ const facts = computed(() => {
       data-group-about-staff
     >
       <h2 id="group-about-staff" class="font-display text-title-sm">
-        {{ group.remote ? 'Moderators' : 'Admins and moderators' }}
+        {{
+          group.remote ? t('webui.groups.group_about.staff_title_remote') : t('webui.groups.group_about.staff_title')
+        }}
       </h2>
       <p v-if="group.remote" class="text-small text-mute">
-        This group is run on {{ group.remote.host }}. Ask its moderators about rules and reports.
+        {{ t('webui.groups.group_about.remote_staff_hint', { host: group.remote.host }) }}
       </p>
       <ul class="flex flex-col rounded-tile bg-tile px-5 py-1">
         <li
@@ -122,7 +150,7 @@ const facts = computed(() => {
     </section>
 
     <section v-else-if="group.founder" class="flex flex-col gap-2" aria-labelledby="group-about-founder">
-      <h2 id="group-about-founder" class="font-display text-title-sm">Founder</h2>
+      <h2 id="group-about-founder" class="font-display text-title-sm">{{ t('webui.groups.group_about.founder') }}</h2>
       <AccountRow
         :name="group.founder.acct"
         :avatar="group.founder.avatar"

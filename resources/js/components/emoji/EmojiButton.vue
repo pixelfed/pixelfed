@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import { emojiCatalog, loadCatalog, useCustomEmojis } from '@/composables/useEmojiCatalog'
 import { SUGGESTED_EMOJI, useEmojiPreferences } from '@/composables/useEmojiPreferences'
@@ -34,7 +35,6 @@ const props = withDefaults(
   {
     quick: false,
     size: 20,
-    label: 'Add emoji',
     buttonClass: 'size-9 rounded-full',
     activeClass: 'bg-hover text-ink',
     idleClass: 'text-mute hover:bg-hover hover:text-ink',
@@ -48,6 +48,7 @@ const emit = defineEmits<{
   pick: [text: string]
 }>()
 
+const { t } = useI18n()
 const { isCompact } = useLayout()
 const preferences = useEmojiPreferences()
 const mode = ref<'quick' | 'full' | null>(null)
@@ -235,7 +236,7 @@ defineExpose({ open, close })
   <button
     ref="trigger"
     type="button"
-    :aria-label="label"
+    :aria-label="label ?? t('webui.emoji.add')"
     aria-haspopup="dialog"
     :aria-expanded="mode !== null"
     :disabled="disabled"
@@ -258,7 +259,7 @@ defineExpose({ open, close })
       <div
         ref="panel"
         role="dialog"
-        aria-label="Emoji"
+        :aria-label="t('webui.emoji.label')"
         class="flex h-[min(62dvh,480px)] flex-col overflow-hidden rounded-t-tile bg-surface pb-[env(safe-area-inset-bottom)] shadow-dock"
         @keydown="onPanelKeydown"
       >
@@ -270,7 +271,7 @@ defineExpose({ open, close })
       v-else-if="mode === 'full'"
       ref="panel"
       role="dialog"
-      aria-label="Emoji"
+      :aria-label="t('webui.emoji.label')"
       class="fixed z-[70] flex w-[352px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-[20px] border border-line bg-surface text-ink shadow-dock"
       :style="panelStyle"
       data-emoji-popover
@@ -282,7 +283,7 @@ defineExpose({ open, close })
       v-else
       ref="panel"
       role="dialog"
-      aria-label="Frequently used emoji"
+      :aria-label="t('webui.emoji.frequently_used_emoji')"
       class="fixed z-[70] flex items-center gap-0.5 rounded-full border border-line bg-surface p-1.5 text-ink shadow-dock"
       :style="panelStyle"
       data-emoji-quick
@@ -303,7 +304,7 @@ defineExpose({ open, close })
       </button>
       <button
         type="button"
-        aria-label="More emoji"
+        :aria-label="t('webui.emoji.more_emoji')"
         class="flex size-10 items-center justify-center rounded-full bg-tile hover:bg-hover-strong focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         data-emoji-more
         @mousedown.prevent

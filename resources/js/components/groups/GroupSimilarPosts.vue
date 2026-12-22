@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import { useDebounced } from '@/composables/useDebounced'
 import { useGroupSimilarPosts } from '@/composables/useGroups'
 import type { GroupPost } from '@/types/groups'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { SIMILAR_MIN_WORDS, highlight, searchTerms, searchWords } from '@/utils/groupSearch'
 import { groupPostPreview } from '@/utils/groups'
+const { t } = useI18n()
 
 const props = defineProps<{
   groupId: string
@@ -56,7 +58,7 @@ const mark = 'rounded-[4px] bg-accent/20 px-0.5 text-inherit dark:bg-accent/35'
       <div class="flex items-center gap-2 pb-2">
         <AppIcon name="search-outline" :size="16" class="shrink-0 text-accent" />
         <h3 id="group-similar-heading" class="min-w-0 flex-1 text-[13.5px] font-semibold">
-          Already asked? {{ pluralize(rows.length, 'similar post', 'similar posts') }}
+          {{ t('webui.groups.group_similar_posts.heading', { count: formatCount(rows.length) }, rows.length) }}
         </h3>
         <button
           type="button"
@@ -64,7 +66,7 @@ const mark = 'rounded-[4px] bg-accent/20 px-0.5 text-inherit dark:bg-accent/35'
           data-group-similar-hide
           @click="hidden = true"
         >
-          Hide
+          {{ t('webui.common.hide') }}
         </button>
       </div>
       <button
@@ -90,7 +92,7 @@ const mark = 'rounded-[4px] bg-accent/20 px-0.5 text-inherit dark:bg-accent/35'
             <span aria-hidden="true">·</span>
             <span class="inline-flex items-center gap-1">
               <AppIcon name="chatbubble-outline" :size="11" />
-              <span class="sr-only">Comments:</span>
+              <span class="sr-only">{{ t('webui.groups.group_similar_posts.comments_label') }}</span>
               {{ formatCount(row.post.reply_count) }}
             </span>
           </span>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
@@ -9,6 +10,7 @@ import { getErrorMessage } from '@/lib/http'
 import type { AdminDiscoverRemoval, AdminDiscoverRemovalKind } from '@/types/admin'
 import { secondaryButton, textButton } from '@/utils/form'
 import { formatCount, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
@@ -26,8 +28,8 @@ const error = ref('')
 const rows = computed(() => list.data.value?.data ?? [])
 const counts = computed(() => overview.data.value?.removed ?? null)
 const TABS = computed(() => [
-  { key: 'post' as const, label: 'Posts', count: counts.value?.posts },
-  { key: 'account' as const, label: 'Accounts', count: counts.value?.accounts },
+  { key: 'post' as const, label: t('webui.common.posts'), count: counts.value?.posts },
+  { key: 'account' as const, label: t('webui.common.accounts'), count: counts.value?.accounts },
 ])
 
 function setQuery(patch: Record<string, string | null>) {
@@ -41,22 +43,42 @@ function setQuery(patch: Record<string, string | null>) {
 }
 
 function title(row: AdminDiscoverRemoval): string {
-  const acct = row.account?.acct ?? 'someone'
-  return row.kind === 'post' ? `Post by ${acct}` : acct
+  const acct = row.account?.acct ?? t('webui.admin.discover_removed.someone')
+  return row.kind === 'post' ? t('webui.admin.discover_removed.post_by', { acct }) : acct
 }
 
 function detail(row: AdminDiscoverRemoval): string {
-  const verb = row.kind === 'post' ? 'Removed' : 'Kept out'
-  const by = row.removed_by ? ` by ${row.removed_by.acct}` : ''
-  const when = row.created_at ? `, ${timeAgo(row.created_at)}` : ''
-  return `${verb}${by}${when}${row.note ? `. ${row.note}` : ''}`
+  const verb =
+    row.kind === 'post'
+      ? t('webui.admin.discover_removed.detail_removed')
+      : t('webui.admin.discover_removed.detail_kept')
+  const by = row.removed_by?.acct
+  const time = row.created_at ? timeAgo(row.created_at) : ''
+  const post = row.kind === 'post'
+  let text = verb
+  if (by && time) {
+    text = t(
+      post ? 'webui.admin.discover_removed.detail_removed_by_time' : 'webui.admin.discover_removed.detail_kept_by_time',
+      { by, time },
+    )
+  } else if (by) {
+    text = t(post ? 'webui.admin.discover_removed.detail_removed_by' : 'webui.admin.discover_removed.detail_kept_by', {
+      by,
+    })
+  } else if (time) {
+    text = t(
+      post ? 'webui.admin.discover_removed.detail_removed_time' : 'webui.admin.discover_removed.detail_kept_time',
+      { time },
+    )
+  }
+  return `${text}${row.note ? `. ${row.note}` : ''}`
 }
 
 function undo(row: AdminDiscoverRemoval) {
   error.value = ''
   restore.mutate(row.id, {
     onError: (failure) => {
-      error.value = getErrorMessage(failure, 'That could not be undone.')
+      error.value = getErrorMessage(failure, t('webui.admin.discover_removed.undo_failed'))
     },
   })
 }
@@ -70,17 +92,17 @@ function undo(row: AdminDiscoverRemoval) {
         class="inline-flex items-center gap-1 self-start text-small font-semibold text-mute hover:text-ink"
       >
         <AppIcon name="chevron-back" :size="16" />
-        Discover
+        {{ t('webui.admin.discover_removed.back') }}
       </RouterLink>
       <h1 class="font-display text-[40px] leading-none font-extrabold tracking-[-0.05em] sm:text-[48px]">
-        Removed from Discover
+        {{ t('webui.admin.discover_removed.title') }}
       </h1>
       <p class="text-body-lg text-ink-soft">
-        Removed posts never show in Discover. Kept out accounts never show anywhere in Discover.
+        {{ t('webui.admin.discover_removed.subtitle') }}
       </p>
     </div>
 
-    <div role="group" aria-label="Kind" class="flex flex-wrap gap-1.5">
+    <div role="group" :aria-label="t('webui.admin.discover_removed.kind_label')" class="flex flex-wrap gap-1.5">
       <button
         v-for="tab in TABS"
         :key="tab.key"
@@ -99,16 +121,20 @@ function undo(row: AdminDiscoverRemoval) {
     <p v-if="error" class="text-small text-like" role="alert">{{ error }}</p>
 
     <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">This list could not be loaded.</p>
-      <button type="button" :class="textButton" @click="list.refetch()">Try again</button>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.discover_removed.load_failed') }}</p>
+      <button type="button" :class="textButton" @click="list.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
     <div v-else-if="list.isPending.value" class="flex flex-col gap-1" aria-busy="true">
       <div v-for="n in 5" :key="n" class="h-[66px] rounded-[16px] bg-tile" />
     </div>
     <div v-else-if="!rows.length" class="flex flex-col gap-1.5 rounded-[32px] bg-tile p-12 text-center">
-      <span class="font-display text-title">Nothing here</span>
+      <span class="font-display text-title">{{ t('webui.admin.discover_removed.empty_title') }}</span>
       <span class="text-body text-mute">
-        {{ kind === 'post' ? 'No posts were removed from Discover.' : 'No accounts are kept out of Discover.' }}
+        {{
+          kind === 'post'
+            ? t('webui.admin.discover_removed.empty_posts')
+            : t('webui.admin.discover_removed.empty_accounts')
+        }}
       </span>
     </div>
     <ul v-else class="m-0 flex list-none flex-col border-b border-line p-0" data-removed-list>
@@ -135,20 +161,22 @@ function undo(row: AdminDiscoverRemoval) {
           :disabled="restore.isPending.value"
           @click="undo(row)"
         >
-          Undo
+          {{ t('webui.common.undo') }}
         </button>
       </li>
     </ul>
 
     <div v-if="page > 1 || list.data.value?.meta.has_more" class="flex flex-wrap items-center gap-2.5">
-      <span class="flex-1 text-small text-mute">Page {{ formatCount(page) }}</span>
+      <span class="flex-1 text-small text-mute">
+        {{ t('webui.admin.discover_removed.page', { page: formatCount(page) }) }}
+      </span>
       <button
         type="button"
         :class="secondaryButton"
         :disabled="page <= 1"
         @click="setQuery({ page: page > 2 ? String(page - 1) : null })"
       >
-        Previous
+        {{ t('webui.common.previous') }}
       </button>
       <button
         type="button"
@@ -156,7 +184,7 @@ function undo(row: AdminDiscoverRemoval) {
         :disabled="!list.data.value?.meta.has_more"
         @click="setQuery({ page: String(page + 1) })"
       >
-        Next
+        {{ t('webui.common.next') }}
       </button>
     </div>
   </div>

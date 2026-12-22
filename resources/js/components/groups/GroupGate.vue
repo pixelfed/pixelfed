@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
@@ -17,38 +18,43 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const route = useRoute()
 
-const title = computed(() => (props.reason === 'signed-in' ? 'Log in to see this group' : 'This group is private'))
+const title = computed(() =>
+  props.reason === 'signed-in'
+    ? t('webui.groups.group_gate.title_signed_in')
+    : t('webui.groups.group_gate.title_private'),
+)
 
 const host = computed(() => props.group.remote?.host ?? null)
 
 const text = computed(() => {
   if (props.reason === 'signed-in') {
-    return 'The admins only share posts, photos and members with people who are logged in.'
+    return t('webui.groups.group_gate.text_signed_in')
   }
   if (host.value) {
     if (props.group.self?.requested) {
-      return `Waiting for the admins on ${host.value} to approve you.`
+      return t('webui.groups.group_gate.remote_requested', { host: host.value })
     }
     if (props.group.self?.rejected) {
-      return `The admins on ${host.value} did not approve your request to join this group.`
+      return t('webui.groups.group_gate.remote_rejected', { host: host.value })
     }
     if (!props.group.self) {
-      return `Log in to ask to join. The admins on ${host.value} review requests, and only members see posts.`
+      return t('webui.groups.group_gate.remote_guest', { host: host.value })
     }
-    return `Ask to join. The admins on ${host.value} review requests, and only members see posts.`
+    return t('webui.groups.group_gate.remote_ask', { host: host.value })
   }
   if (props.group.self?.requested) {
-    return 'Your request is waiting for an admin. Once you are in, you can see posts, photos and members here.'
+    return t('webui.groups.group_gate.requested')
   }
   if (props.group.self?.rejected) {
-    return 'The admins did not approve your request to join this group.'
+    return t('webui.groups.group_gate.rejected')
   }
   if (!props.group.self) {
-    return 'Only members can see what people share here. Log in to ask to join and an admin will review your request.'
+    return t('webui.groups.group_gate.guest')
   }
-  return 'Only members can see what people share here. Ask to join and an admin will review your request.'
+  return t('webui.groups.group_gate.ask')
 })
 </script>
 
@@ -60,7 +66,7 @@ const text = computed(() => {
     <h2 class="font-display text-title-sm">{{ title }}</h2>
     <p class="max-w-[380px] text-[15px] text-pretty text-ink-soft">{{ text }}</p>
     <div v-if="reason === 'signed-in'" class="pt-2">
-      <a :href="loginUrl(route.fullPath)" :class="primaryButton">Log in</a>
+      <a :href="loginUrl(route.fullPath)" :class="primaryButton">{{ t('webui.common.log_in') }}</a>
     </div>
     <div v-else-if="!group.self?.requested && !group.self?.rejected" class="pt-2">
       <GroupJoinButton :group="group" />

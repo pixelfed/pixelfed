@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import CollectionCover from '@/components/CollectionCover.vue'
@@ -15,7 +16,7 @@ import { useFeedSettings } from '@/composables/useFeedSettings'
 import { appConfig } from '@/lib/config'
 import type { LinkCard } from '@/types/direct'
 import type { Group } from '@/types/groups'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { cardRoute, groupMeta } from '@/utils/linkCards'
 import { isGif, isVideo } from '@/utils/media'
 
@@ -23,6 +24,7 @@ const props = defineProps<{
   card: LinkCard
 }>()
 
+const { t } = useI18n()
 const { settings } = useFeedSettings()
 const revealed = ref(false)
 
@@ -45,17 +47,22 @@ const label = computed(() => {
     case 'link':
       return card.data.title ?? card.data.host
     case 'status':
-      return `Post by ${card.data.account.acct}`
+      return t('webui.linkcards.label_post', { account: card.data.account.acct })
     case 'group':
-      return `Group ${card.data.name}`
+      return t('webui.linkcards.label_group', { name: card.data.name })
     case 'group_post':
-      return `Post by ${card.data.post.account.acct} in ${card.data.group.name}`
+      return t('webui.linkcards.label_group_post', {
+        account: card.data.post.account.acct,
+        group: card.data.group.name,
+      })
     case 'collection':
-      return `Collection ${card.data.title ?? ''}`.trim()
+      return card.data.title?.trim()
+        ? t('webui.linkcards.label_collection', { title: card.data.title.trim() })
+        : t('webui.common.collection')
     case 'starter_kit':
-      return `Starter kit ${card.data.name}`
+      return t('webui.linkcards.label_starter_kit', { name: card.data.name })
     case 'account':
-      return `Profile of ${card.data.acct}`
+      return t('webui.linkcards.label_account', { account: card.data.acct })
     default:
       return ''
   }
@@ -91,7 +98,7 @@ function host(group: Group): string {
             class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-6 text-center text-white"
           >
             <AppIcon name="eye-off-outline" :size="22" />
-            <b class="text-[14px]">Sensitive</b>
+            <b class="text-[14px]">{{ t('webui.common.sensitive') }}</b>
             <span v-if="card.data.spoiler_text" class="line-clamp-2 text-caption opacity-85">
               {{ card.data.spoiler_text }}
             </span>
@@ -100,12 +107,12 @@ function host(group: Group): string {
               class="pointer-events-auto mt-1 h-[30px] rounded-full bg-white/25 px-3.5 text-caption font-semibold"
               @click="revealed = true"
             >
-              Show
+              {{ t('webui.common.show') }}
             </button>
           </div>
           <span
             v-else-if="isVideo(media)"
-            aria-label="Video"
+            :aria-label="t('webui.common.video')"
             class="absolute bottom-3 left-3 flex size-[34px] items-center justify-center rounded-full bg-black/55 text-white"
           >
             <AppIcon name="play" :size="16" />
@@ -144,13 +151,13 @@ function host(group: Group): string {
           <b class="truncate text-[16px] font-semibold tracking-[-0.01em]">{{ card.data.name }}</b>
           <span class="flex items-center gap-1 text-small text-mute">
             <AppIcon v-if="card.data.membership === 'private'" name="lock-closed-outline" :size="12" />
-            {{ groupMeta(card.data) }}
+            {{ groupMeta(card.data, t) }}
           </span>
         </div>
         <div class="flex items-center justify-between gap-2.5 px-3.5 pt-3 pb-3.5">
           <span class="flex min-w-0 items-center gap-1.5 text-caption text-mute">
             <AppIcon name="people-outline" :size="13" />
-            <span class="truncate">Group · {{ host(card.data) }}</span>
+            <span class="truncate">{{ t('webui.linkcards.group_host', { host: host(card.data) }) }}</span>
           </span>
           <span class="pointer-events-auto">
             <LinkCardJoin :group="card.data" />
@@ -162,8 +169,11 @@ function host(group: Group): string {
         <span class="flex items-center gap-2 bg-tile px-3.5 py-2.5 text-caption text-mute">
           <GroupAvatar :src="card.data.group.avatar" :name="card.data.group.name" :size="20" />
           <span class="truncate">
-            In
-            <b class="font-semibold text-ink">{{ card.data.group.name }}</b>
+            <I18nT keypath="webui.linkcards.in_group" scope="global">
+              <template #group>
+                <b class="font-semibold text-ink">{{ card.data.group.name }}</b>
+              </template>
+            </I18nT>
           </span>
         </span>
         <div class="flex flex-col gap-2 px-3.5 pt-3 pb-3.5">
@@ -190,17 +200,23 @@ function host(group: Group): string {
         </div>
         <div class="flex flex-col gap-1.5 px-3.5 pt-3 pb-3.5">
           <b class="truncate text-[16px] font-semibold tracking-[-0.01em]">
-            {{ card.data.title?.trim() || 'Untitled' }}
+            {{ card.data.title?.trim() || t('webui.common.untitled') }}
           </b>
           <span class="flex min-w-0 items-center gap-1.5 text-small text-mute">
             <Avatar :src="card.data.account.avatar" :name="card.data.account.acct" :size="18" />
             <span class="truncate">
-              {{ card.data.account.acct }} · {{ pluralize(card.data.post_count, 'post', 'posts') }}
+              {{
+                t(
+                  'webui.linkcards.collection_meta',
+                  { account: card.data.account.acct, count: formatCount(card.data.post_count) },
+                  card.data.post_count,
+                )
+              }}
             </span>
           </span>
           <span class="flex items-center gap-1.5 text-caption text-mute">
             <AppIcon name="albums-outline" :size="13" />
-            Collection
+            {{ t('webui.common.collection') }}
           </span>
         </div>
       </template>
@@ -223,20 +239,27 @@ function host(group: Group): string {
           />
           <b class="truncate text-[16px] font-semibold tracking-[-0.01em]">{{ card.data.name }}</b>
           <span class="truncate text-small text-mute">
-            {{ card.data.account ? `by ${card.data.account.acct} · ` : ''
-            }}{{ pluralize(card.data.item_count, 'person', 'people') }}
+            {{
+              card.data.account
+                ? t(
+                    'webui.linkcards.kit_meta_owner',
+                    { account: card.data.account.acct, count: formatCount(card.data.item_count) },
+                    card.data.item_count,
+                  )
+                : t('webui.linkcards.kit_meta', { count: formatCount(card.data.item_count) }, card.data.item_count)
+            }}
           </span>
           <span class="flex items-center justify-between gap-2.5 pt-1">
             <span class="flex items-center gap-1.5 text-caption text-mute">
               <AppIcon name="people-outline" :size="13" />
-              Starter kit
+              {{ t('webui.linkcards.starter_kit') }}
             </span>
             <RouterLink
               :to="route"
               tabindex="-1"
               class="pointer-events-auto inline-flex h-9 items-center rounded-full bg-tile px-4 text-[14px] font-semibold hover:bg-hover"
             >
-              Open
+              {{ t('webui.common.open') }}
             </RouterLink>
           </span>
         </div>
@@ -260,10 +283,17 @@ function host(group: Group): string {
             <EmojiText :text="card.data.note_text" :emojis="card.data.emojis" />
           </p>
           <span class="text-small text-mute">
-            <b class="font-semibold text-ink">{{ formatCount(card.data.followers_count) }}</b>
-            {{ card.data.followers_count === 1 ? 'follower' : 'followers' }} ·
-            <b class="font-semibold text-ink">{{ formatCount(card.data.statuses_count) }}</b>
-            {{ card.data.statuses_count === 1 ? 'post' : 'posts' }}
+            <I18nT keypath="webui.linkcards.followers" scope="global" :plural="card.data.followers_count">
+              <template #count>
+                <b class="font-semibold text-ink">{{ formatCount(card.data.followers_count) }}</b>
+              </template>
+            </I18nT>
+            ·
+            <I18nT keypath="webui.linkcards.posts" scope="global" :plural="card.data.statuses_count">
+              <template #count>
+                <b class="font-semibold text-ink">{{ formatCount(card.data.statuses_count) }}</b>
+              </template>
+            </I18nT>
           </span>
         </div>
       </template>

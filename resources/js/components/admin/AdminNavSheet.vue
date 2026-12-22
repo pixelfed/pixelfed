@@ -2,12 +2,14 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AdminSidebar from '@/components/admin/AdminSidebar.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import { useI18n } from 'vue-i18n'
 import { useModalStack } from '@/composables/useModalStack'
 
 const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const stack = useModalStack()
 const panel = ref<HTMLElement | null>(null)
 let restore: HTMLElement | null = null
@@ -39,13 +41,13 @@ onBeforeUnmount(() => {
         ref="panel"
         role="dialog"
         aria-modal="true"
-        aria-label="Admin menu"
+        :aria-label="t('webui.admin.admin_nav_sheet.label')"
         tabindex="-1"
         class="relative max-h-[88dvh] w-full overflow-hidden rounded-t-tile bg-surface pb-[env(safe-area-inset-bottom)] shadow-dock outline-none"
       >
         <button
           type="button"
-          aria-label="Close menu"
+          :aria-label="t('webui.admin.admin_nav_sheet.close')"
           class="absolute top-4 right-4 z-10 flex size-9 items-center justify-center rounded-full bg-tile"
           @click="emit('close')"
         >

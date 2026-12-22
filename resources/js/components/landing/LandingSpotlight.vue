@@ -182,7 +182,7 @@ const cards = computed(() =>
               {{ t('webui.landing.members', { count: formatCount(stats.user_count) }, stats.user_count) }} ·
             </template>
             <RouterLink :to="{ name: 'communityGuidelines' }" class="underline underline-offset-2">
-              {{ t('helpcenter.communityGuidelines') }}
+              {{ t('webui.landing.copy.guidelines') }}
             </RouterLink>
           </p>
         </div>

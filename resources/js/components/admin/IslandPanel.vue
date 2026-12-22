@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import IslandModal from '@/components/admin/IslandModal.vue'
 import { useAdminSession } from '@/composables/useAdmin'
@@ -7,13 +8,14 @@ import { useIsland, useSetIsland } from '@/composables/useAdminFederation'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import { primaryButton } from '@/utils/form'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 
 const emit = defineEmits<{
   notice: [message: string]
   showAllowed: []
 }>()
 
+const { t } = useI18n()
 const { can } = useAdminSession()
 const island = useIsland()
 const save = useSetIsland()
@@ -31,14 +33,14 @@ const summary = computed(() => {
     return ''
   }
   if (s.managed) {
-    return `${s.enabled ? 'On' : 'Off'}. Set with AP_ISLAND_MODE in the .env file on this server.`
+    return t(s.enabled ? 'webui.admin.island_panel.managed_on' : 'webui.admin.island_panel.managed_off')
   }
   if (!s.federating) {
-    return 'Federation is off in Settings, so this server does not talk to other servers at all.'
+    return t('webui.admin.island_panel.federation_off')
   }
   return s.enabled
-    ? `On. Only federating with ${pluralize(s.allowed, 'allowed server', 'allowed servers')}.`
-    : "Off. Federating with every server that isn't blocked."
+    ? t('webui.admin.island_panel.on_summary', { count: formatCount(s.allowed) }, s.allowed)
+    : t('webui.admin.island_panel.off_summary')
 })
 
 function open() {
@@ -65,12 +67,12 @@ function turnOn(seed: boolean) {
         emit(
           'notice',
           value.seeded
-            ? `Island mode is on. ${pluralize(value.seeded, 'server was', 'servers were')} allowed first.`
-            : 'Island mode is on.',
+            ? t('webui.admin.island_panel.on_seeded', { count: formatCount(value.seeded) }, value.seeded)
+            : t('webui.admin.island_panel.on_notice'),
         )
       },
       onError: (failure) => {
-        error.value = getErrorMessage(failure, 'Island mode could not be turned on.')
+        error.value = getErrorMessage(failure, t('webui.admin.island_panel.on_error'))
       },
     },
   )
@@ -86,10 +88,10 @@ function turnOff() {
     {
       onSuccess: () => {
         close()
-        emit('notice', 'Island mode is off.')
+        emit('notice', t('webui.admin.island_panel.off_notice'))
       },
       onError: (failure) => {
-        error.value = getErrorMessage(failure, 'Island mode could not be turned off.')
+        error.value = getErrorMessage(failure, t('webui.admin.island_panel.off_error'))
       },
     },
   )
@@ -105,9 +107,15 @@ function turnOff() {
     :data-island-state="state ? (state.enabled ? 'on' : 'off') : 'loading'"
   >
     <div class="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
-      <h2 id="island-title" class="text-title">Island mode</h2>
+      <h2 id="island-title" class="text-title">{{ t('webui.admin.island_panel.title') }}</h2>
       <p class="text-body" :class="state?.enabled ? 'opacity-75' : 'text-ink-soft'">
-        {{ state ? summary : island.isError.value ? 'Island mode could not be loaded.' : 'Loading.' }}
+        {{
+          state
+            ? summary
+            : island.isError.value
+              ? t('webui.admin.island_panel.load_error')
+              : t('webui.admin.island_panel.loading')
+        }}
       </p>
     </div>
     <div v-if="state" class="flex flex-wrap items-center gap-x-4 gap-y-2.5">
@@ -117,7 +125,7 @@ function turnOff() {
         class="inline-flex min-h-touch items-center text-small font-semibold underline-offset-2 hover:underline"
         @click="emit('showAllowed')"
       >
-        See allowed servers
+        {{ t('webui.admin.island_panel.see_allowed') }}
       </button>
       <button
         v-if="canChange && !state.enabled"
@@ -126,7 +134,7 @@ function turnOff() {
         :disabled="!state.federating"
         @click="open"
       >
-        Turn on
+        {{ t('webui.admin.island_panel.turn_on') }}
       </button>
       <button
         v-if="canChange && state.enabled"
@@ -134,7 +142,7 @@ function turnOff() {
         class="inline-flex h-touch shrink-0 items-center justify-center rounded-full bg-bg px-[18px] text-[15px] font-semibold text-ink disabled:opacity-40"
         @click="turningOff = true"
       >
-        Turn off
+        {{ t('webui.common.turn_off') }}
       </button>
     </div>
 
@@ -148,10 +156,10 @@ function turnOff() {
     />
     <ConfirmModal
       v-if="turningOff"
-      title="Turn off Island mode?"
-      :body="`Every server that isn't blocked can federate with ${appConfig.domain} again, and posts and people from servers that weren't allowed show up again. Your allowlist stays saved.`"
-      confirm-label="Turn off"
-      pending-label="Turning off"
+      :title="t('webui.admin.island_panel.off_title')"
+      :body="t('webui.admin.island_panel.off_body', { domain: appConfig.domain })"
+      :confirm-label="t('webui.common.turn_off')"
+      :pending-label="t('webui.common.turning_off')"
       :pending="save.isPending.value"
       :error="error"
       @confirm="turnOff"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AdminSwitch from '@/components/admin/AdminSwitch.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { useStarterKitSettings, useUnblockStarterKitServer } from '@/composables/useAdminContent'
@@ -11,6 +12,7 @@ const props = defineProps<{
   settings: StarterKitSettings
 }>()
 
+const { t } = useI18n()
 const save = useStarterKitSettings()
 const unblock = useUnblockStarterKitServer()
 const form = ref<StarterKitSettingsInput>(pick(props.settings))
@@ -19,10 +21,13 @@ const unblockError = ref('')
 const saved = ref(false)
 
 const modes = computed<{ key: StarterKitCreateMode; label: string }[]>(() => [
-  { key: 'everyone', label: 'Everyone' },
-  { key: 'established', label: `Accounts older than ${props.settings.established_days} days` },
-  { key: 'staff', label: 'Staff only' },
-  { key: 'nobody', label: 'Nobody' },
+  { key: 'everyone', label: t('webui.admin.starter_kit_settings_panel.mode_everyone') },
+  {
+    key: 'established',
+    label: t('webui.admin.starter_kit_settings_panel.mode_established', { count: props.settings.established_days }),
+  },
+  { key: 'staff', label: t('webui.admin.starter_kit_settings_panel.mode_staff') },
+  { key: 'nobody', label: t('webui.admin.starter_kit_settings_panel.mode_nobody') },
 ])
 
 const perPersonValid = computed(
@@ -68,7 +73,7 @@ function submit() {
         saved.value = true
       },
       onError: (failure) => {
-        error.value = getErrorMessage(failure, 'The settings could not be saved.')
+        error.value = getErrorMessage(failure, t('webui.admin.starter_kit_settings_panel.save_failed'))
       },
     },
   )
@@ -92,7 +97,10 @@ function unblockServer(domain: string) {
   unblockError.value = ''
   unblock.mutate(domain, {
     onError: (failure) => {
-      unblockError.value = getErrorMessage(failure, `${domain} could not be unblocked.`)
+      unblockError.value = getErrorMessage(
+        failure,
+        t('webui.admin.starter_kit_settings_panel.unblock_failed', { domain }),
+      )
     },
   })
 }
@@ -108,22 +116,30 @@ const field =
     data-kit-settings
     @submit.prevent="submit"
   >
-    <h2 id="kit-settings-title" class="mb-2 text-title">Starter kit settings</h2>
+    <h2 id="kit-settings-title" class="mb-2 text-title">{{ t('webui.admin.starter_kit_settings_panel.title') }}</h2>
 
     <div class="flex items-center gap-3.5 border-t border-line py-3">
       <span class="flex flex-1 flex-col">
-        <span class="font-semibold">Starter kits</span>
-        <span class="text-small text-mute">Turn off to hide kits everywhere</span>
+        <span class="font-semibold">{{ t('webui.admin.starter_kit_settings_panel.enabled_label') }}</span>
+        <span class="text-small text-mute">{{ t('webui.admin.starter_kit_settings_panel.enabled_hint') }}</span>
       </span>
-      <AdminSwitch :checked="form.enabled" label="Starter kits" @toggle="form.enabled = !form.enabled" />
+      <AdminSwitch
+        :checked="form.enabled"
+        :label="t('webui.admin.starter_kit_settings_panel.enabled_label')"
+        @toggle="form.enabled = !form.enabled"
+      />
     </div>
 
     <div class="flex items-center gap-3.5 border-t border-line py-3" data-kit-remote-switch>
       <span class="flex flex-1 flex-col">
-        <span class="font-semibold">Kits from other servers</span>
-        <span class="text-small text-mute">Let people open starter kits from other servers here</span>
+        <span class="font-semibold">{{ t('webui.admin.starter_kit_settings_panel.remote_label') }}</span>
+        <span class="text-small text-mute">{{ t('webui.admin.starter_kit_settings_panel.remote_hint') }}</span>
       </span>
-      <AdminSwitch :checked="form.remote" label="Kits from other servers" @toggle="form.remote = !form.remote" />
+      <AdminSwitch
+        :checked="form.remote"
+        :label="t('webui.admin.starter_kit_settings_panel.remote_label')"
+        @toggle="form.remote = !form.remote"
+      />
     </div>
 
     <div
@@ -131,7 +147,7 @@ const field =
       class="flex flex-col gap-2 border-t border-line py-3"
       data-kit-blocked-servers
     >
-      <span class="text-small font-semibold">Kits from these servers can't be opened</span>
+      <span class="text-small font-semibold">{{ t('webui.admin.starter_kit_settings_panel.blocked_servers') }}</span>
       <ul class="flex flex-wrap gap-1.5">
         <li
           v-for="domain in settings.blocked_servers"
@@ -142,7 +158,7 @@ const field =
           <button
             type="button"
             class="flex size-6 items-center justify-center rounded-full text-mute hover:bg-tile hover:text-ink"
-            :aria-label="`Unblock ${domain}`"
+            :aria-label="t('webui.admin.starter_kit_settings_panel.unblock_label', { domain })"
             :disabled="unblock.isPending.value"
             @click="unblockServer(domain)"
           >
@@ -154,7 +170,7 @@ const field =
     </div>
 
     <label class="flex flex-col gap-1.5 border-t border-line py-3 font-semibold">
-      Who can make kits
+      {{ t('webui.admin.starter_kit_settings_panel.create_mode_label') }}
       <select v-model="form.create_mode" :class="selectClass" class="bg-surface font-normal">
         <option v-for="mode in modes" :key="mode.key" :value="mode.key">{{ mode.label }}</option>
       </select>
@@ -162,7 +178,7 @@ const field =
 
     <div class="grid grid-cols-2 items-end gap-2.5 border-t border-line py-3">
       <label class="flex flex-col gap-1.5 text-small font-semibold">
-        Kits per person
+        {{ t('webui.admin.starter_kit_settings_panel.per_person_label') }}
         <input
           v-model.number="form.max_per_account"
           type="number"
@@ -174,7 +190,7 @@ const field =
         />
       </label>
       <label class="flex flex-col gap-1.5 text-small font-semibold">
-        People per kit
+        {{ t('webui.admin.starter_kit_settings_panel.per_kit_label') }}
         <input
           v-model.number="form.max_items"
           type="number"
@@ -186,19 +202,18 @@ const field =
         />
       </label>
       <p class="col-span-2 text-small text-mute">
-        Kits people already made stay as they are if you lower these. People per kit can be up to
-        {{ settings.items_ceiling }}.
+        {{ t('webui.admin.starter_kit_settings_panel.limits_hint', { max: settings.items_ceiling }) }}
       </p>
     </div>
 
     <div class="flex flex-wrap items-center justify-end gap-2.5 border-t border-line pt-3.5">
       <p v-if="error" class="mr-auto text-small text-like" role="alert">{{ error }}</p>
-      <p v-else-if="saved" class="mr-auto text-small text-ink-soft" role="status">Saved.</p>
+      <p v-else-if="saved" class="mr-auto text-small text-ink-soft" role="status">{{ t('webui.common.saved') }}</p>
       <button v-if="dirty" type="button" :class="secondaryButton" :disabled="save.isPending.value" @click="discard">
-        Discard
+        {{ t('webui.common.discard') }}
       </button>
       <button type="submit" :class="primaryButton" :disabled="!dirty || !valid || save.isPending.value">
-        {{ save.isPending.value ? 'Saving' : 'Save' }}
+        {{ save.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
       </button>
     </div>
   </form>

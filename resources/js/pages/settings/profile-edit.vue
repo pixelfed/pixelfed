@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { deleteAvatar, fetchAccountSettings, updateAccountSettings } from '@/api/settings'
 import AppIcon from '@/components/AppIcon.vue'
@@ -20,6 +21,8 @@ import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage, getValidationErrors } from '@/lib/http'
 import { PHOTO_ACCEPT, workingPhoto } from '@/lib/imageDecode'
 import { inputClass, textareaClass } from '@/utils/form'
+
+const { t } = useI18n()
 
 const { active } = useLayout()
 const { user } = useSession()
@@ -84,15 +87,15 @@ watch(() => account.data.value, resetExtras, { immediate: true })
 const isDock = computed(() => active.value === 'dock')
 const photoStatus = computed(() => {
   if (preparing.value) {
-    return 'Opening your photo'
+    return t('webui.settings.profile_edit.opening_photo')
   }
   if (avatarPreview.value) {
-    return 'New photo, not saved yet'
+    return t('webui.settings.profile_edit.new_photo')
   }
   if (removed.value) {
-    return 'Photo removed. Other servers are told too, though some take a little while to catch up.'
+    return t('webui.settings.profile_edit.photo_removed')
   }
-  return 'JPEG, PNG, WebP or HEIC. You can frame it after choosing.'
+  return t('webui.settings.profile_edit.photo_formats')
 })
 const settings = computed(() => account.data.value)
 const errors = computed(() => ({
@@ -122,7 +125,7 @@ const dirty = computed(() => profileDirty.value || extrasDirty.value)
 const linksSummary = computed(() => {
   const data = links.data.value
   if (!data) {
-    return { title: 'Website and links', sub: '' }
+    return { title: t('webui.settings.profile_edit.website_and_links'), sub: '' }
   }
   const entries = [
     ...(data.website.url ? [{ value: data.website.url, verified: !!data.website.verified_at, link: true }] : []),
@@ -133,15 +136,18 @@ const linksSummary = computed(() => {
     })),
   ]
   if (!entries.length) {
-    return { title: 'Add your website and links', sub: 'Up to 4 fields, with a green check for verified links' }
+    return {
+      title: t('webui.settings.profile_edit.add_website_links'),
+      sub: t('webui.settings.profile_edit.add_website_links_hint'),
+    }
   }
   const first = entries.find((entry) => entry.link) ?? entries[0]!
   const label = first.link ? first.value.replace(/^https?:\/\//i, '').replace(/\/$/, '') : first.value
   const others = entries.length - 1
   const verified = entries.filter((entry) => entry.verified).length
   return {
-    title: others > 0 ? `${label} and ${others} more` : label,
-    sub: verified > 0 ? `${verified} verified` : '',
+    title: others > 0 ? t('webui.settings.profile_edit.links_and_more', { label, count: others }) : label,
+    sub: verified > 0 ? t('webui.settings.profile_edit.links_verified', { count: verified }) : '',
   }
 })
 const tooLong = computed(
@@ -207,7 +213,7 @@ async function onAvatar(event: Event) {
     const original = await workingPhoto(file)
     editorDraft.value = { original, edited: null, edits: null, zoom: 1, x: 0, y: 0, rotation: 0 }
   } catch (error) {
-    photoError.value = error instanceof Error ? error.message : 'This photo could not be opened.'
+    photoError.value = error instanceof Error ? error.message : t('webui.settings.profile_edit.photo_open_failed')
   } finally {
     preparing.value = false
   }
@@ -286,14 +292,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <SettingsPage page="Edit profile" title="Edit profile">
-    <form aria-label="Edit profile" class="flex flex-col gap-5" @submit.prevent="save">
+  <SettingsPage page="Edit profile" :title="t('webui.settings.profile_edit.title')">
+    <form :aria-label="t('webui.settings.profile_edit.title')" class="flex flex-col gap-5" @submit.prevent="save">
       <input
         ref="fileInput"
         type="file"
         :accept="PHOTO_ACCEPT"
         class="sr-only"
-        aria-label="Profile photo"
+        :aria-label="t('webui.settings.profile_edit.profile_photo')"
         tabindex="-1"
         @change="onAvatar"
       />
@@ -306,15 +312,23 @@ onBeforeUnmount(() => {
         <p class="text-caption text-mute" role="status" data-avatar-status>{{ photoStatus }}</p>
         <div class="flex flex-wrap items-center justify-center gap-2">
           <template v-if="avatarPreview">
-            <button type="button" :class="pillButton" data-avatar-adjust @click="adjustPhoto">Adjust</button>
-            <button type="button" :class="pillButton" @click="choosePhoto">Choose another</button>
+            <button type="button" :class="pillButton" data-avatar-adjust @click="adjustPhoto">
+              {{ t('webui.settings.profile_edit.adjust') }}
+            </button>
+            <button type="button" :class="pillButton" @click="choosePhoto">
+              {{ t('webui.settings.profile_edit.choose_another') }}
+            </button>
             <button type="button" :class="[pillButton, 'border-transparent text-mute']" @click="clearPreview">
-              Undo
+              {{ t('webui.common.undo') }}
             </button>
           </template>
           <template v-else>
             <button type="button" :class="pillButton" :disabled="preparing" data-avatar-choose @click="choosePhoto">
-              {{ settings?.has_custom_avatar ? 'Change photo' : 'Add photo' }}
+              {{
+                settings?.has_custom_avatar
+                  ? t('webui.settings.profile_edit.change_photo')
+                  : t('webui.settings.profile_edit.add_photo')
+              }}
             </button>
             <button
               v-if="settings?.has_custom_avatar"
@@ -323,7 +337,7 @@ onBeforeUnmount(() => {
               :disabled="removePhoto.isPending.value"
               @click="confirmRemove = true"
             >
-              Remove
+              {{ t('webui.common.remove') }}
             </button>
           </template>
         </div>
@@ -339,9 +353,15 @@ onBeforeUnmount(() => {
         </div>
         <div class="flex flex-col items-end">
           <template v-if="avatarPreview">
-            <button type="button" :class="linkButton" data-avatar-adjust @click="adjustPhoto">Adjust</button>
-            <button type="button" :class="[linkButton, '-mt-3']" @click="choosePhoto">Choose another</button>
-            <button type="button" :class="[linkButton, '-mt-3 text-mute']" @click="clearPreview">Undo</button>
+            <button type="button" :class="linkButton" data-avatar-adjust @click="adjustPhoto">
+              {{ t('webui.settings.profile_edit.adjust') }}
+            </button>
+            <button type="button" :class="[linkButton, '-mt-3']" @click="choosePhoto">
+              {{ t('webui.settings.profile_edit.choose_another') }}
+            </button>
+            <button type="button" :class="[linkButton, '-mt-3 text-mute']" @click="clearPreview">
+              {{ t('webui.common.undo') }}
+            </button>
           </template>
           <template v-else>
             <button type="button" :class="linkButton" :disabled="preparing" data-avatar-choose @click="choosePhoto">
@@ -354,7 +374,7 @@ onBeforeUnmount(() => {
               :disabled="removePhoto.isPending.value"
               @click="confirmRemove = true"
             >
-              Remove photo
+              {{ t('webui.common.remove_photo') }}
             </button>
           </template>
         </div>
@@ -364,7 +384,7 @@ onBeforeUnmount(() => {
       <p v-if="errors.avatar" class="text-caption text-like" role="alert">{{ errors.avatar[0] }}</p>
 
       <FormField
-        label="Name"
+        :label="t('webui.common.name')"
         for="settings-name"
         :error="errors.display_name?.[0]"
         :count="form.display_name.length"
@@ -386,7 +406,7 @@ onBeforeUnmount(() => {
       </FormField>
 
       <div class="flex flex-col gap-1.5" data-setting="Links">
-        <span id="settings-links-label" class="text-small font-semibold text-mute">Links</span>
+        <span id="settings-links-label" class="text-small font-semibold text-mute">{{ t('webui.common.links') }}</span>
         <RouterLink
           :to="{ name: 'settingsLinks' }"
           aria-describedby="settings-links-label"
@@ -403,7 +423,7 @@ onBeforeUnmount(() => {
       </div>
 
       <FormField
-        label="Bio"
+        :label="t('webui.common.bio')"
         for="settings-bio"
         :error="errors.note?.[0]"
         :count="form.note.length"
@@ -417,13 +437,18 @@ onBeforeUnmount(() => {
         </div>
       </FormField>
 
-      <FormField v-if="settings" label="Pronouns" for="settings-pronouns" :error="errors.pronouns?.[0]">
+      <FormField
+        v-if="settings"
+        :label="t('webui.settings.profile_edit.pronouns')"
+        for="settings-pronouns"
+        :error="errors.pronouns?.[0]"
+      >
         <div v-if="extras.pronouns.length" class="flex flex-wrap gap-2">
           <button
             v-for="pronoun in extras.pronouns"
             :key="pronoun"
             type="button"
-            :aria-label="`Remove ${pronoun}`"
+            :aria-label="t('webui.settings.profile_edit.remove_pronoun', { pronoun })"
             class="inline-flex h-9 items-center gap-1.5 rounded-full bg-tile pr-2.5 pl-3.5 text-[15px] font-medium hover:bg-screen"
             @click="removePronoun(pronoun)"
           >
@@ -436,21 +461,25 @@ onBeforeUnmount(() => {
           v-model="pronounPick"
           :options="pronounOptions"
           :disabled="extras.pronouns.length >= pronounLimit"
-          :placeholder="extras.pronouns.length >= pronounLimit ? `Up to ${pronounLimit} pronouns` : 'Add pronouns'"
+          :placeholder="
+            extras.pronouns.length >= pronounLimit
+              ? t('webui.settings.profile_edit.pronoun_limit', { limit: pronounLimit })
+              : t('webui.settings.profile_edit.add_pronouns')
+          "
         />
       </FormField>
 
       <p v-if="failure" class="text-small text-like" role="alert">{{ failure }}</p>
 
       <div class="flex items-center gap-3" :class="isDock ? 'flex-col' : 'justify-end'">
-        <span v-if="saved" class="text-small text-mute" role="status">Saved.</span>
+        <span v-if="saved" class="text-small text-mute" role="status">{{ t('webui.common.saved') }}</span>
         <button
           type="submit"
           class="inline-flex items-center justify-center rounded-full bg-ink font-semibold text-bg disabled:opacity-40"
           :class="isDock ? 'h-[52px] w-full text-[16px]' : 'h-touch px-7 text-[15px]'"
           :disabled="!dirty || tooLong || saving"
         >
-          {{ saving ? 'Saving' : 'Save' }}
+          {{ saving ? t('webui.common.saving') : t('webui.common.save') }}
         </button>
       </div>
     </form>
@@ -458,10 +487,10 @@ onBeforeUnmount(() => {
 
   <ConfirmModal
     v-if="confirmRemove"
-    title="Remove photo"
-    body="Your profile will show the default avatar until you add a new photo."
-    confirm-label="Remove"
-    pending-label="Removing"
+    :title="t('webui.common.remove_photo')"
+    :body="t('webui.settings.profile_edit.remove_photo_body')"
+    :confirm-label="t('webui.common.remove')"
+    :pending-label="t('webui.common.removing')"
     tone="danger"
     :pending="removePhoto.isPending.value"
     :error="removePhoto.isError.value ? getErrorMessage(removePhoto.error.value) : ''"

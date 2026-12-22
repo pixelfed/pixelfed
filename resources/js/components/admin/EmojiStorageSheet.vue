@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -15,7 +16,7 @@ import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import type { EmojiStorageAction, EmojiStorageRun } from '@/types/admin'
 import { emojiBytes } from '@/utils/emoji'
-import { formatCount, formatDateTime, pluralize } from '@/utils/format'
+import { formatCount, formatDateTime } from '@/utils/format'
 import { primaryButton, secondaryButton, selectClass } from '@/utils/form'
 
 const emit = defineEmits<{
@@ -25,6 +26,7 @@ const emit = defineEmits<{
 
 type Confirm = 'move-cloud' | 'move-local' | 'merge' | 'clear' | 'remove' | 'webp'
 
+const { t } = useI18n()
 const storage = useEmojiStorage(true)
 const run = useRunEmojiStorage()
 const dismiss = useDismissEmojiStorage()
@@ -65,57 +67,102 @@ const meter = computed(() => {
   return total ? { here: s!.local.files, cloud: s!.cloud.files } : null
 })
 
-const ACTION_LABELS: Record<EmojiStorageAction, [string, string]> = {
-  scan: ['Checking files', 'Checked'],
-  move: ['Moving', 'Moved'],
-  merge: ['Merging duplicates', 'Merged'],
-  clear: ['Clearing emoji from other servers', 'Cleared'],
-  remove: ['Removing emoji by server', 'Removed'],
-  webp: ['Converting to WebP', 'Converted'],
+const RUNNING_KEYS: Record<EmojiStorageAction, string> = {
+  scan: 'webui.admin.emoji_storage_sheet.running_scan',
+  move: 'webui.admin.emoji_storage_sheet.running_move_cloud',
+  merge: 'webui.admin.emoji_storage_sheet.running_merge',
+  clear: 'webui.admin.emoji_storage_sheet.running_clear',
+  remove: 'webui.admin.emoji_storage_sheet.running_remove',
+  webp: 'webui.admin.emoji_storage_sheet.running_webp',
+}
+
+const DONE_KEYS: Record<EmojiStorageAction, string> = {
+  scan: 'webui.admin.emoji_storage_sheet.done_scan',
+  move: 'webui.admin.emoji_storage_sheet.done_move_cloud',
+  merge: 'webui.admin.emoji_storage_sheet.done_merge',
+  clear: 'webui.admin.emoji_storage_sheet.done_clear',
+  remove: 'webui.admin.emoji_storage_sheet.done_remove',
+  webp: 'webui.admin.emoji_storage_sheet.done_webp',
+}
+
+const FAILED_KEYS: Record<EmojiStorageAction, string> = {
+  scan: 'webui.admin.emoji_storage_sheet.failed_scan',
+  move: 'webui.admin.emoji_storage_sheet.failed_move_cloud',
+  merge: 'webui.admin.emoji_storage_sheet.failed_merge',
+  clear: 'webui.admin.emoji_storage_sheet.failed_clear',
+  remove: 'webui.admin.emoji_storage_sheet.failed_remove',
+  webp: 'webui.admin.emoji_storage_sheet.failed_webp',
+}
+
+function fileCount(count: number): string {
+  return t('webui.admin.emoji_storage_sheet.file_count', { count: formatCount(count) }, count)
+}
+
+function emojiCount(count: number): string {
+  return t('webui.admin.emoji_storage_sheet.emoji_count', { count: formatCount(count) }, count)
+}
+
+function serverCount(count: number): string {
+  return t('webui.admin.emoji_storage_sheet.server_count', { count: formatCount(count) }, count)
 }
 
 function jobTitle(value: EmojiStorageRun): string {
-  const [running_, done] = ACTION_LABELS[value.action]
-  const where = value.params.to === 'local' ? 'this server' : 'cloud'
+  const toLocal = value.params.to === 'local'
   if (value.state === 'running') {
-    return value.action === 'move' ? `Moving to ${where}` : running_
+    if (value.action === 'move') {
+      return t(
+        toLocal
+          ? 'webui.admin.emoji_storage_sheet.running_move_local'
+          : 'webui.admin.emoji_storage_sheet.running_move_cloud',
+      )
+    }
+    return t(RUNNING_KEYS[value.action])
   }
   if (value.state === 'failed') {
-    return 'Stopped before it finished'
+    return t('webui.admin.emoji_storage_sheet.stopped')
   }
   const count = value.done
-  const noun =
-    value.action === 'merge'
-      ? pluralize(count, 'duplicate image', 'duplicate images')
-      : value.action === 'scan'
-        ? pluralize(count, 'file', 'files')
-        : pluralize(count, 'emoji', 'emoji')
   if (value.action === 'webp') {
     const converted = Math.max(0, count - value.kept)
     return value.failed
-      ? `Converted ${formatCount(converted)} of ${formatCount(count + value.failed)}`
-      : `Converted ${pluralize(converted, 'file', 'files')} to WebP`
+      ? t('webui.admin.emoji_storage_sheet.failed_webp', {
+          done: formatCount(converted),
+          total: formatCount(count + value.failed),
+        })
+      : t('webui.admin.emoji_storage_sheet.done_webp', { count: formatCount(converted) }, converted)
   }
-  const suffix = value.action === 'move' ? ` to ${where}` : ''
+  if (value.action === 'move') {
+    const key = toLocal ? 'move_local' : 'move_cloud'
+    return value.failed
+      ? t(`webui.admin.emoji_storage_sheet.failed_${key}`, {
+          done: formatCount(count),
+          total: formatCount(count + value.failed),
+        })
+      : t(`webui.admin.emoji_storage_sheet.done_${key}`, { count: formatCount(count) }, count)
+  }
   return value.failed
-    ? `${done} ${formatCount(count)} of ${formatCount(count + value.failed)}${suffix}`
-    : `${done} ${noun}${suffix}`
+    ? t(FAILED_KEYS[value.action], { done: formatCount(count), total: formatCount(count + value.failed) })
+    : t(DONE_KEYS[value.action], { count: formatCount(count) }, count)
 }
 
 function jobDetail(value: EmojiStorageRun): string {
   if (value.state === 'running') {
-    return 'Runs in the background. You can close this.'
+    return t('webui.admin.emoji_storage_sheet.running_hint')
   }
   const parts: string[] = []
   if (value.failed) {
     const names = value.failed_names.map((name) => `:${name}:`).join(', ')
-    parts.push(`${names || 'Some files'} could not be read. They stay where they are.`)
+    parts.push(
+      names
+        ? t('webui.admin.emoji_storage_sheet.unreadable_named', { names })
+        : t('webui.admin.emoji_storage_sheet.unreadable_some'),
+    )
   }
   if (value.action === 'webp' && value.kept) {
-    parts.push(`${pluralize(value.kept, 'file stays', 'files stay')} as is, WebP was not smaller.`)
+    parts.push(t('webui.admin.emoji_storage_sheet.kept_as_is', { count: formatCount(value.kept) }, value.kept))
   }
   if (value.delete_at && !value.failed) {
-    parts.push(`Old files are deleted ${formatDateTime(value.delete_at)}.`)
+    parts.push(t('webui.admin.emoji_storage_sheet.old_deleted', { time: formatDateTime(value.delete_at) }))
   }
   return parts.join(' ')
 }
@@ -131,8 +178,8 @@ const moveOptions = computed(() => {
   const s = summary.value
   if (s && confirm.value === 'webp') {
     return [
-      { key: 'remote' as const, label: 'Emoji from other servers', count: s.not_webp.remote },
-      { key: 'all' as const, label: 'Everything, with emoji made here', count: s.not_webp.all },
+      { key: 'remote' as const, label: t('webui.admin.emoji_storage_sheet.scope_remote'), count: s.not_webp.remote },
+      { key: 'all' as const, label: t('webui.admin.emoji_storage_sheet.scope_all_webp'), count: s.not_webp.all },
     ]
   }
   if (!s || (confirm.value !== 'move-cloud' && confirm.value !== 'move-local')) {
@@ -140,8 +187,8 @@ const moveOptions = computed(() => {
   }
   const side = confirm.value === 'move-cloud' ? s.local : s.cloud
   return [
-    { key: 'local' as const, label: 'Emoji made here', count: side.files_here },
-    { key: 'all' as const, label: 'Everything, with emoji from other servers', count: side.files },
+    { key: 'local' as const, label: t('webui.admin.emoji_storage_sheet.scope_local'), count: side.files_here },
+    { key: 'all' as const, label: t('webui.admin.emoji_storage_sheet.scope_all_move'), count: side.files },
   ]
 })
 
@@ -156,48 +203,67 @@ const confirmCopy = computed(() => {
       const side = confirm.value === 'move-cloud' ? s.local : s.cloud
       const files = scope.value === 'local' ? side.files_here : side.files
       return {
-        title: confirm.value === 'move-cloud' ? 'Move to cloud' : 'Move to this server',
-        body: 'Files are copied first, then each emoji points at the new file. Posts keep working the whole time.',
-        label: `Move ${pluralize(files, 'file', 'files')}`,
+        title:
+          confirm.value === 'move-cloud'
+            ? t('webui.admin.emoji_storage_sheet.move_to_cloud')
+            : t('webui.admin.emoji_storage_sheet.move_to_local'),
+        body: t('webui.admin.emoji_storage_sheet.move_body'),
+        label: t('webui.admin.emoji_storage_sheet.move_label', { count: formatCount(files) }, files),
         disabled: files === 0,
         danger: false,
       }
     }
     case 'merge':
       return {
-        title: `Merge ${pluralize(s.duplicates.groups, 'duplicate image', 'duplicate images')}`,
-        body: 'Each image keeps one file. Every name stays and keeps working, and turning one off still only turns that name off.',
-        label: `Merge, frees ${pluralize(s.duplicates.files, 'file', 'files')}`,
+        title: t(
+          'webui.admin.emoji_storage_sheet.merge_title',
+          { count: formatCount(s.duplicates.groups) },
+          s.duplicates.groups,
+        ),
+        body: t('webui.admin.emoji_storage_sheet.merge_body'),
+        label: t(
+          'webui.admin.emoji_storage_sheet.merge_label',
+          { count: formatCount(s.duplicates.files) },
+          s.duplicates.files,
+        ),
         disabled: s.duplicates.files === 0,
         danger: false,
       }
     case 'clear':
       return {
-        title: 'Clear emoji from other servers',
-        body: `${pluralize(s.remote.emoji, 'emoji', 'emoji')} from ${pluralize(s.remote.servers, 'server', 'servers')}. Posts show them as :shortcode: text until a post from that server uses them again, then they come back.`,
-        label: `Clear ${formatCount(s.remote.emoji)}`,
+        title: t('webui.admin.emoji_storage_sheet.clear_title'),
+        body: t('webui.admin.emoji_storage_sheet.clear_body', {
+          emoji: emojiCount(s.remote.emoji),
+          servers: serverCount(s.remote.servers),
+          example: ':shortcode:',
+        }),
+        label: t('webui.admin.emoji_storage_sheet.clear_label', { count: formatCount(s.remote.emoji) }),
         disabled: s.remote.emoji === 0,
         danger: true,
       }
     case 'webp': {
       const files = scope.value === 'all' ? s.not_webp.all : s.not_webp.remote
       return {
-        title: 'Convert to WebP',
+        title: t('webui.admin.emoji_storage_sheet.webp_title'),
         body:
           scope.value === 'all'
-            ? 'Emoji made here are sent to other servers too. A few servers may show WebP emoji as :shortcode: text.'
-            : 'Emoji from other servers are only shown here, so converting them is safe.',
-        label: `Convert ${pluralize(files, 'file', 'files')}`,
+            ? t('webui.admin.emoji_storage_sheet.webp_body_all', { example: ':shortcode:' })
+            : t('webui.admin.emoji_storage_sheet.webp_body_remote'),
+        label: t('webui.admin.emoji_storage_sheet.webp_label', { count: formatCount(files) }, files),
         disabled: files === 0,
         danger: false,
       }
     }
     default: {
-      const count = servers.value.filter((item) => domains.value.includes(item.domain)).reduce((t, i) => t + i.emoji, 0)
+      const count = servers.value
+        .filter((item) => domains.value.includes(item.domain))
+        .reduce((sum, item) => sum + item.emoji, 0)
       return {
-        title: 'Remove by server',
-        body: 'Their emoji come back if a post from that server uses them again.',
-        label: count ? `Remove ${formatCount(count)}` : 'Remove',
+        title: t('webui.admin.emoji_storage_sheet.remove_title'),
+        body: t('webui.admin.emoji_storage_sheet.remove_body'),
+        label: count
+          ? t('webui.admin.emoji_storage_sheet.remove_label', { count: formatCount(count) })
+          : t('webui.common.remove'),
         disabled: count === 0,
         danger: true,
       }
@@ -228,7 +294,7 @@ function confirmRun() {
       confirm.value = null
     },
     onError: (error) => {
-      confirmError.value = getErrorMessage(error, 'That could not be started.')
+      confirmError.value = getErrorMessage(error, t('webui.admin.emoji_storage_sheet.start_error'))
     },
   })
 }
@@ -254,7 +320,7 @@ function saveLimits() {
       void storage.refetch()
     },
     onError: (error) => {
-      limitsError.value = getErrorMessage(error, 'The limits could not be saved.')
+      limitsError.value = getErrorMessage(error, t('webui.admin.emoji_storage_sheet.limits_error'))
     },
   })
 }
@@ -302,20 +368,22 @@ const danger = `${small} border-[1.5px] border-like text-like`
 
 <template>
   <ModalShell
-    label="Storage and limits"
+    :label="t('webui.admin.emoji_storage_sheet.title')"
     padding="p-0"
     panel="ml-auto h-full w-full max-w-[480px] self-stretch"
     @close="emit('close')"
   >
     <section class="flex h-full w-full flex-col bg-surface sm:rounded-l-tile" data-emoji-storage>
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Storage and limits</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.admin.emoji_storage_sheet.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
 
       <div v-if="storage.isError.value && !data" class="flex flex-col gap-2 px-7 py-6">
-        <p class="font-semibold">Storage details could not be loaded.</p>
-        <button type="button" :class="secondaryButton" class="self-start" @click="storage.refetch()">Try again</button>
+        <p class="font-semibold">{{ t('webui.admin.emoji_storage_sheet.load_error') }}</p>
+        <button type="button" :class="secondaryButton" class="self-start" @click="storage.refetch()">
+          {{ t('webui.common.try_again') }}
+        </button>
       </div>
 
       <div v-else-if="!summary || !settings" class="flex flex-col gap-3 px-7 py-6" aria-busy="true">
@@ -339,12 +407,17 @@ const danger = `${small} border-[1.5px] border-like text-like`
             />
             <span class="flex-1 font-semibold">{{ jobTitle(job) }}</span>
             <span v-if="job.state === 'running'" class="text-small text-mute tabular-nums">
-              {{ formatCount(job.done + job.failed) }} of {{ formatCount(job.total) }}
+              {{
+                t('webui.admin.emoji_storage_sheet.progress', {
+                  done: formatCount(job.done + job.failed),
+                  total: formatCount(job.total),
+                })
+              }}
             </span>
             <IconButton
               v-else
               icon="close"
-              label="Dismiss"
+              :label="t('webui.common.dismiss')"
               :disabled="dismiss.isPending.value"
               @click="dismiss.mutate()"
             />
@@ -355,7 +428,7 @@ const danger = `${small} border-[1.5px] border-like text-like`
             role="progressbar"
             :aria-valuenow="job.done + job.failed"
             :aria-valuemax="job.total"
-            aria-label="Progress"
+            :aria-label="t('webui.admin.emoji_storage_sheet.progress_label')"
           >
             <span
               class="block h-full rounded-full bg-ink transition-[width] motion-reduce:transition-none"
@@ -366,11 +439,13 @@ const danger = `${small} border-[1.5px] border-like text-like`
         </div>
 
         <section aria-labelledby="emoji-storage-where" class="flex flex-col">
-          <h3 id="emoji-storage-where" class="font-display text-[18px] font-bold">Where files live</h3>
+          <h3 id="emoji-storage-where" class="font-display text-[18px] font-bold">
+            {{ t('webui.admin.emoji_storage_sheet.where') }}
+          </h3>
           <div class="flex flex-col gap-2.5 pt-2 pb-2">
             <span class="flex items-baseline gap-2">
               <span class="font-display text-[26px] font-bold tabular-nums">
-                {{ pluralize(summary.files, 'file', 'files') }}
+                {{ fileCount(summary.files) }}
               </span>
               <span class="text-small text-mute">{{ emojiBytes(summary.bytes) }}</span>
             </span>
@@ -382,23 +457,29 @@ const danger = `${small} border-[1.5px] border-like text-like`
               <span class="inline-flex items-center gap-1.5">
                 <span class="size-2.5 rounded-full bg-ink" aria-hidden="true" />
                 <b class="font-semibold tabular-nums">{{ formatCount(summary.local.files) }}</b>
-                <span class="text-mute">on this server</span>
+                <span class="text-mute">{{ t('webui.admin.emoji_storage_sheet.on_local') }}</span>
               </span>
               <span class="inline-flex items-center gap-1.5">
                 <span class="size-2.5 rounded-full bg-accent" aria-hidden="true" />
                 <b class="font-semibold tabular-nums">{{ formatCount(summary.cloud.files) }}</b>
-                <span class="text-mute">on cloud</span>
+                <span class="text-mute">{{ t('webui.admin.emoji_storage_sheet.on_cloud') }}</span>
               </span>
             </span>
           </div>
           <div :class="row">
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="font-semibold">Move to cloud</span>
+              <span class="font-semibold">{{ t('webui.admin.emoji_storage_sheet.move_to_cloud') }}</span>
               <span class="text-small text-mute">
                 {{
                   data!.cloud_ready
-                    ? `${pluralize(summary.local.files, 'file', 'files')} on this server. New emoji go to ${data!.target === 'cloud' ? 'cloud' : 'this server'}, like media.`
-                    : 'Turn on cloud storage in Storage settings first.'
+                    ? t(
+                        data!.target === 'cloud'
+                          ? 'webui.admin.emoji_storage_sheet.local_target_cloud'
+                          : 'webui.admin.emoji_storage_sheet.local_target_local',
+                        { count: formatCount(summary.local.files) },
+                        summary.local.files,
+                      )
+                    : t('webui.admin.emoji_storage_sheet.cloud_needed')
                 }}
               </span>
             </span>
@@ -409,13 +490,21 @@ const danger = `${small} border-[1.5px] border-like text-like`
               @click="open('move-cloud')"
             >
               <AppIcon name="cloud-upload-outline" :size="16" />
-              Move
+              {{ t('webui.admin.emoji_storage_sheet.move') }}
             </button>
           </div>
           <div :class="row">
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="font-semibold">Move to this server</span>
-              <span class="text-small text-mute">{{ pluralize(summary.cloud.files, 'file', 'files') }} on cloud.</span>
+              <span class="font-semibold">{{ t('webui.admin.emoji_storage_sheet.move_to_local') }}</span>
+              <span class="text-small text-mute">
+                {{
+                  t(
+                    'webui.admin.emoji_storage_sheet.cloud_files',
+                    { count: formatCount(summary.cloud.files) },
+                    summary.cloud.files,
+                  )
+                }}
+              </span>
             </span>
             <button
               type="button"
@@ -424,20 +513,21 @@ const danger = `${small} border-[1.5px] border-like text-like`
               @click="open('move-local')"
             >
               <AppIcon name="cloud-download-outline" :size="16" />
-              Move
+              {{ t('webui.admin.emoji_storage_sheet.move') }}
             </button>
           </div>
         </section>
 
         <section aria-labelledby="emoji-storage-limits" class="flex flex-col">
-          <h3 id="emoji-storage-limits" class="font-display text-[18px] font-bold">Limits</h3>
+          <h3 id="emoji-storage-limits" class="font-display text-[18px] font-bold">
+            {{ t('webui.admin.emoji_storage_sheet.limits') }}
+          </h3>
           <form class="flex flex-col" @submit.prevent="saveLimits">
             <div class="flex items-center gap-4 py-3">
               <label for="emoji-limit" class="flex min-w-0 flex-1 flex-col">
-                <span class="font-semibold">Largest file</span>
+                <span class="font-semibold">{{ t('webui.admin.emoji_storage_sheet.largest') }}</span>
                 <span class="text-small text-mute">
-                  For uploads, copies and emoji from other servers. Staff can keep originals up to
-                  {{ emojiBytes(settings.ceiling) }}.
+                  {{ t('webui.admin.emoji_storage_sheet.largest_hint', { max: emojiBytes(settings.ceiling) }) }}
                 </span>
               </label>
               <span class="relative w-[140px] shrink-0">
@@ -455,14 +545,14 @@ const danger = `${small} border-[1.5px] border-like text-like`
             </div>
             <AdminSwitchRow
               v-model="form.shrink"
-              label="Shrink uploads and copies"
-              :hint="`Resized to fit ${form.shrink_size} × ${form.shrink_size} and recompressed. Animated GIFs keep moving. You can keep the original per upload.`"
+              :label="t('webui.admin.emoji_storage_sheet.shrink')"
+              :hint="t('webui.admin.emoji_storage_sheet.shrink_hint', { size: form.shrink_size })"
               :disabled="!canEdit"
             />
             <div class="flex items-center gap-4 border-t border-line py-3">
               <label for="emoji-shrink-size" class="flex min-w-0 flex-1 flex-col">
-                <span class="font-semibold">Shrink to</span>
-                <span class="text-small text-mute">The longest side. Most apps show emoji at 20 to 64 pixels.</span>
+                <span class="font-semibold">{{ t('webui.admin.emoji_storage_sheet.shrink_to') }}</span>
+                <span class="text-small text-mute">{{ t('webui.admin.emoji_storage_sheet.shrink_to_hint') }}</span>
               </label>
               <span class="relative w-[140px] shrink-0">
                 <select
@@ -479,25 +569,27 @@ const danger = `${small} border-[1.5px] border-like text-like`
             </div>
             <AdminSwitchRow
               v-model="form.shrink_remote"
-              label="Shrink emoji from other servers"
-              hint="When off, ones over the limit are skipped and show as :shortcode: text. They are always saved as WebP."
+              :label="t('webui.admin.emoji_storage_sheet.shrink_remote')"
+              :hint="t('webui.admin.emoji_storage_sheet.shrink_remote_hint', { example: ':shortcode:' })"
               :disabled="!canEdit"
             />
             <AdminSwitchRow
               v-model="form.webp_local"
-              label="Save emoji made here as WebP"
-              hint="Smaller files when shrinking uploads and copies. A few servers may show them as :shortcode: text."
+              :label="t('webui.admin.emoji_storage_sheet.webp_local')"
+              :hint="t('webui.admin.emoji_storage_sheet.webp_local_hint', { example: ':shortcode:' })"
               :disabled="!canEdit"
             />
             <p v-if="!canEdit" class="border-t border-line pt-3 text-small text-mute">
-              Only staff who can change settings can edit limits.
+              {{ t('webui.admin.emoji_storage_sheet.staff_only') }}
             </p>
             <div
               v-else-if="limitsDirty || limitsSaved || limitsError"
               class="flex items-center gap-3 border-t border-line pt-3"
             >
               <span v-if="limitsError" class="flex-1 text-small text-like" role="alert">{{ limitsError }}</span>
-              <span v-else-if="limitsSaved" class="flex-1 text-small text-mute" role="status">Saved.</span>
+              <span v-else-if="limitsSaved" class="flex-1 text-small text-mute" role="status">
+                {{ t('webui.common.saved') }}
+              </span>
               <span v-else class="flex-1" />
               <button
                 v-if="limitsDirty"
@@ -506,24 +598,36 @@ const danger = `${small} border-[1.5px] border-like text-like`
                 class="h-10"
                 :disabled="limits.isPending.value"
               >
-                {{ limits.isPending.value ? 'Saving' : 'Save limits' }}
+                {{
+                  limits.isPending.value ? t('webui.common.saving') : t('webui.admin.emoji_storage_sheet.save_limits')
+                }}
               </button>
             </div>
           </form>
         </section>
 
         <section aria-labelledby="emoji-storage-clean" class="flex flex-col">
-          <h3 id="emoji-storage-clean" class="font-display text-[18px] font-bold">Clean up</h3>
+          <h3 id="emoji-storage-clean" class="font-display text-[18px] font-bold">
+            {{ t('webui.admin.emoji_storage_sheet.clean_up') }}
+          </h3>
           <div :class="row">
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="font-semibold">Merge duplicates</span>
+              <span class="font-semibold">{{ t('webui.admin.emoji_storage_sheet.merge_duplicates') }}</span>
               <span class="text-small text-mute">
                 {{
                   summary.unscanned
-                    ? `${pluralize(summary.unscanned, 'file has', 'files have')} not been checked yet.`
+                    ? t(
+                        'webui.admin.emoji_storage_sheet.unscanned',
+                        { count: formatCount(summary.unscanned) },
+                        summary.unscanned,
+                      )
                     : summary.duplicates.groups
-                      ? `${pluralize(summary.duplicates.groups, 'image is', 'images are')} saved more than once. Every name keeps working.`
-                      : 'No image is saved twice.'
+                      ? t(
+                          'webui.admin.emoji_storage_sheet.duplicate_images',
+                          { count: formatCount(summary.duplicates.groups) },
+                          summary.duplicates.groups,
+                        )
+                      : t('webui.admin.emoji_storage_sheet.no_duplicates')
                 }}
               </span>
             </span>
@@ -534,7 +638,7 @@ const danger = `${small} border-[1.5px] border-like text-like`
               :disabled="running || run.isPending.value"
               @click="check"
             >
-              Check files
+              {{ t('webui.admin.emoji_storage_sheet.check_files') }}
             </button>
             <button
               v-else
@@ -544,54 +648,72 @@ const danger = `${small} border-[1.5px] border-like text-like`
               @click="open('merge')"
             >
               <AppIcon name="git-merge-outline" :size="16" />
-              {{ summary.duplicates.files ? `Merge ${pluralize(summary.duplicates.files, 'file', 'files')}` : 'Merge' }}
+              {{
+                summary.duplicates.files
+                  ? t(
+                      'webui.admin.emoji_storage_sheet.merge_button',
+                      { count: formatCount(summary.duplicates.files) },
+                      summary.duplicates.files,
+                    )
+                  : t('webui.admin.emoji_storage_sheet.merge')
+              }}
             </button>
           </div>
           <div :class="row">
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="font-semibold">Clear emoji from other servers</span>
+              <span class="font-semibold">{{ t('webui.admin.emoji_storage_sheet.clear_title') }}</span>
               <span class="text-small text-mute">
                 {{
                   summary.remote.emoji
-                    ? `${pluralize(summary.remote.emoji, 'emoji', 'emoji')} from ${pluralize(summary.remote.servers, 'server', 'servers')}. They come back when a post uses them.`
-                    : 'None saved right now.'
+                    ? t('webui.admin.emoji_storage_sheet.remote_summary', {
+                        emoji: emojiCount(summary.remote.emoji),
+                        servers: serverCount(summary.remote.servers),
+                      })
+                    : t('webui.admin.emoji_storage_sheet.none_saved')
                 }}
               </span>
             </span>
             <button type="button" :class="danger" :disabled="!summary.remote.emoji || running" @click="open('clear')">
-              Clear
+              {{ t('webui.common.clear') }}
             </button>
           </div>
           <div :class="row">
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="font-semibold">Remove by server</span>
-              <span class="text-small text-mute">Pick servers and remove only their emoji.</span>
+              <span class="font-semibold">{{ t('webui.admin.emoji_storage_sheet.remove_title') }}</span>
+              <span class="text-small text-mute">{{ t('webui.admin.emoji_storage_sheet.remove_hint') }}</span>
             </span>
             <button type="button" :class="outline" :disabled="!servers.length || running" @click="open('remove')">
-              Choose
+              {{ t('webui.admin.emoji_storage_sheet.choose') }}
             </button>
           </div>
           <div :class="row">
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="font-semibold">Convert to WebP</span>
+              <span class="font-semibold">{{ t('webui.admin.emoji_storage_sheet.webp_title') }}</span>
               <span class="text-small text-mute">
                 {{
                   summary.not_webp.all
-                    ? `${pluralize(summary.not_webp.all, 'file is', 'files are')} PNG, GIF or JPEG, ${formatCount(summary.not_webp.remote)} from other servers.`
-                    : 'Every file is WebP.'
+                    ? t(
+                        'webui.admin.emoji_storage_sheet.not_webp',
+                        { count: formatCount(summary.not_webp.all), remote: formatCount(summary.not_webp.remote) },
+                        summary.not_webp.all,
+                      )
+                    : t('webui.admin.emoji_storage_sheet.all_webp')
                 }}
               </span>
             </span>
             <button type="button" :class="outline" :disabled="!summary.not_webp.all || running" @click="open('webp')">
-              Convert
+              {{ t('webui.admin.emoji_storage_sheet.convert') }}
             </button>
           </div>
         </section>
 
         <p class="flex items-start gap-2 text-small text-mute">
           <AppIcon name="time-outline" :size="16" class="mt-0.5 shrink-0" />
-          Old files are kept for {{ graceHours === 24 ? 'a day' : `${graceHours} hours` }} after a move, merge or clear,
-          so cached posts and profiles keep loading.
+          {{
+            graceHours === 24
+              ? t('webui.admin.emoji_storage_sheet.grace_day')
+              : t('webui.admin.emoji_storage_sheet.grace_hours', { hours: graceHours })
+          }}
         </p>
       </div>
     </section>
@@ -602,7 +724,7 @@ const danger = `${small} border-[1.5px] border-like text-like`
     :title="confirmCopy.title"
     :body="confirmCopy.body"
     :confirm-label="confirmCopy.label"
-    pending-label="Starting"
+    :pending-label="t('webui.admin.emoji_storage_sheet.starting')"
     :tone="confirmCopy.danger ? 'danger' : 'default'"
     :pending="run.isPending.value"
     :disabled="confirmCopy.disabled"
@@ -610,7 +732,12 @@ const danger = `${small} border-[1.5px] border-like text-like`
     @confirm="confirmRun"
     @close="confirm = null"
   >
-    <div v-if="moveOptions.length" role="radiogroup" aria-label="Which emoji" class="flex flex-col">
+    <div
+      v-if="moveOptions.length"
+      role="radiogroup"
+      :aria-label="t('webui.admin.emoji_storage_sheet.which_emoji')"
+      class="flex flex-col"
+    >
       <label
         v-for="option in moveOptions"
         :key="option.key"
@@ -624,13 +751,13 @@ const danger = `${small} border-[1.5px] border-like text-like`
           class="size-5 accent-[var(--color-ink)]"
         />
         <span class="flex-1">{{ option.label }}</span>
-        <span class="text-small text-mute tabular-nums">{{ pluralize(option.count, 'file', 'files') }}</span>
+        <span class="text-small text-mute tabular-nums">{{ fileCount(option.count) }}</span>
       </label>
     </div>
     <ul
       v-else-if="confirm === 'remove'"
       class="m-0 flex max-h-[320px] list-none flex-col overflow-y-auto p-0"
-      aria-label="Servers"
+      :aria-label="t('webui.admin.emoji_storage_sheet.servers')"
     >
       <li v-for="item in servers" :key="item.domain" class="border-t border-line first:border-t-0">
         <label class="flex cursor-pointer items-center gap-3 py-3">
@@ -641,12 +768,17 @@ const danger = `${small} border-[1.5px] border-like text-like`
             @change="toggleDomain(item.domain)"
           />
           <span class="min-w-0 flex-1 truncate font-semibold">{{ item.domain }}</span>
-          <span class="text-small text-mute tabular-nums">{{ pluralize(item.emoji, 'emoji', 'emoji') }}</span>
+          <span class="text-small text-mute tabular-nums">{{ emojiCount(item.emoji) }}</span>
         </label>
       </li>
     </ul>
     <p v-else-if="confirm === 'merge'" class="text-small text-mute">
-      Frees about {{ emojiBytes(summary!.duplicates.bytes) }} on {{ appConfig.domain }}'s storage.
+      {{
+        t('webui.admin.emoji_storage_sheet.frees', {
+          size: emojiBytes(summary!.duplicates.bytes),
+          domain: appConfig.domain,
+        })
+      }}
     </p>
   </ConfirmModal>
 </template>

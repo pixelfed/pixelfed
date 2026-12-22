@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   activeGallery,
   displayStatement,
@@ -27,14 +28,15 @@ const emit = defineEmits<{
   slide: [index: number]
 }>()
 
+const { t } = useI18n()
 const nav = usePortfolioNav()
 const slideshow = ref(false)
 
 const ICONS: Record<string, PfIconName> = { profile: 'person', website: 'link', cv: 'document', rss: 'rss' }
-const LABELS: Record<string, string> = { website: 'Website', rss: 'RSS feed' }
 const CV = { name: 'cv' as const }
 
-const links = computed(() => portfolioLinks(props.model))
+const LABELS = computed<Record<string, string>>(() => ({ rss: t('webui.portfolio.darkroom_template.rss_feed') }))
+const links = computed(() => portfolioLinks(props.model, t))
 const gallery = computed(() => activeGallery(props.model))
 const intro = computed(() => (gallery.value ? gallery.value.description : displayTagline(props.model)))
 const statement = computed(() => displayStatement(props.model))
@@ -59,7 +61,7 @@ const pill = 'inline-flex h-10 items-center justify-center rounded-full bg-(--pf
       <a :href="nav.href(home)" class="pf-display py-2 text-[20px] leading-none" @click="nav.go(home, $event)">
         <PfText :text="displayTitle(model)" :emojis="model.account.emojis" />
       </a>
-      <GalleryNav :model="model" variant="inline" all-label="All" class="min-w-0 flex-1" />
+      <GalleryNav :model="model" variant="inline" :all-label="t('webui.common.all')" class="min-w-0 flex-1" />
       <div class="ml-auto flex items-center gap-2">
         <button
           v-if="model.settings.layout !== 'slideshow' && model.posts.length"
@@ -69,7 +71,7 @@ const pill = 'inline-flex h-10 items-center justify-center rounded-full bg-(--pf
           @click="slideshow = !slideshow"
         >
           <PfIcon name="play" :size="13" />
-          Slideshow
+          {{ t('webui.portfolio.darkroom_template.slideshow') }}
         </button>
         <a
           v-for="link in links"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { keys } from '@/api/keys'
 import {
@@ -53,53 +54,91 @@ import { copyText } from '@/utils/download'
 import { formatCount } from '@/utils/format'
 import { inputClass, primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
 
+const { t } = useI18n()
+
 type Draft = Omit<PortfolioSettings, 'colors'>
 
-const SOURCE_OPTIONS: { key: PortfolioSource; label: string }[] = [
-  { key: 'recent', label: 'Recent posts' },
-  { key: 'curated', label: 'Curated' },
-]
-const SENSITIVE_OPTIONS: { key: PortfolioSensitive; label: string }[] = [
-  { key: 'hide', label: 'Hide them' },
-  { key: 'blur', label: 'Blur them' },
-]
-const LAYOUT_OPTIONS: { key: PortfolioLayout; label: string }[] = [
-  { key: 'grid', label: 'Grid' },
-  { key: 'masonry', label: 'Masonry' },
-  { key: 'rows', label: 'Rows' },
-  { key: 'slideshow', label: 'Slideshow' },
-]
+const SOURCE_OPTIONS = computed<{ key: PortfolioSource; label: string }[]>(() => [
+  { key: 'recent', label: t('webui.settings.portfolio.source_recent') },
+  { key: 'curated', label: t('webui.settings.portfolio.source_curated') },
+])
+const SENSITIVE_OPTIONS = computed<{ key: PortfolioSensitive; label: string }[]>(() => [
+  { key: 'hide', label: t('webui.settings.portfolio.sensitive_hide') },
+  { key: 'blur', label: t('webui.settings.portfolio.sensitive_blur') },
+])
+const LAYOUT_OPTIONS = computed<{ key: PortfolioLayout; label: string }[]>(() => [
+  { key: 'grid', label: t('webui.settings.portfolio.layout_grid') },
+  { key: 'masonry', label: t('webui.settings.portfolio.layout_masonry') },
+  { key: 'rows', label: t('webui.settings.portfolio.layout_rows') },
+  { key: 'slideshow', label: t('webui.settings.portfolio.layout_slideshow') },
+])
 const COLUMN_OPTIONS: { key: '2' | '3' | '4'; label: string }[] = [
   { key: '2', label: '2' },
   { key: '3', label: '3' },
   { key: '4', label: '4' },
 ]
-const SHAPE_OPTIONS: { key: PortfolioShape; label: string }[] = [
-  { key: 'square', label: 'Square' },
+const SHAPE_OPTIONS = computed<{ key: PortfolioShape; label: string }[]>(() => [
+  { key: 'square', label: t('webui.settings.portfolio.shape_square') },
   { key: 'portrait', label: '4:5' },
-  { key: 'original', label: 'Original' },
-]
-const SPACING_OPTIONS: { key: PortfolioSpacing; label: string }[] = [
-  { key: 'none', label: 'None' },
-  { key: 'small', label: 'Small' },
-  { key: 'large', label: 'Large' },
-]
-const FONT_OPTIONS: { key: PortfolioFont; label: string }[] = [
-  { key: 'sans', label: 'Sans' },
-  { key: 'serif', label: 'Serif' },
-  { key: 'mono', label: 'Mono' },
-]
+  { key: 'original', label: t('webui.settings.portfolio.shape_original') },
+])
+const SPACING_OPTIONS = computed<{ key: PortfolioSpacing; label: string }[]>(() => [
+  { key: 'none', label: t('webui.common.none') },
+  { key: 'small', label: t('webui.settings.shared.small') },
+  { key: 'large', label: t('webui.settings.shared.large') },
+])
+const FONT_OPTIONS = computed<{ key: PortfolioFont; label: string }[]>(() => [
+  { key: 'sans', label: t('webui.settings.portfolio.font_sans') },
+  { key: 'serif', label: t('webui.settings.portfolio.font_serif') },
+  { key: 'mono', label: t('webui.settings.portfolio.font_mono') },
+])
 const CV_LABELS = ['CV', 'Résumé', 'Exhibitions', 'Biography']
-const CV_LABEL_OPTIONS = [...CV_LABELS.map((label) => ({ key: label, label })), { key: 'custom', label: 'Custom' }]
-const COLOR_FIELDS: { key: keyof PortfolioColors; label: string }[] = [
-  { key: 'background', label: 'Background' },
-  { key: 'text', label: 'Text' },
-  { key: 'accent', label: 'Accent' },
-]
-const PRESET_GROUPS = [
-  { tone: 'light', label: 'Light', presets: BACKGROUND_PRESETS.filter((preset) => preset.tone === 'light') },
-  { tone: 'dark', label: 'Dark', presets: BACKGROUND_PRESETS.filter((preset) => preset.tone === 'dark') },
-]
+const CV_LABEL_TEXT = computed<Record<string, string>>(() => ({
+  CV: t('webui.settings.portfolio.cv_label_cv'),
+  Résumé: t('webui.settings.portfolio.cv_label_resume'),
+  Exhibitions: t('webui.settings.portfolio.cv_label_exhibitions'),
+  Biography: t('webui.settings.portfolio.cv_label_biography'),
+}))
+const CV_LABEL_OPTIONS = computed(() => [
+  ...CV_LABELS.map((label) => ({ key: label, label: CV_LABEL_TEXT.value[label] })),
+  { key: 'custom', label: t('webui.settings.portfolio.custom') },
+])
+const PRESET_TEXT = computed<Record<string, string>>(() => ({
+  white: t('webui.settings.portfolio.preset_white'),
+  paper: t('webui.settings.portfolio.preset_paper'),
+  linen: t('webui.settings.portfolio.preset_linen'),
+  cream: t('webui.settings.portfolio.preset_cream'),
+  stone: t('webui.settings.portfolio.preset_stone'),
+  mist: t('webui.settings.portfolio.preset_mist'),
+  sky: t('webui.settings.portfolio.preset_sky'),
+  sage: t('webui.settings.portfolio.preset_sage'),
+  blush: t('webui.settings.portfolio.preset_blush'),
+  lilac: t('webui.settings.portfolio.preset_lilac'),
+  butter: t('webui.settings.portfolio.preset_butter'),
+  fog: t('webui.settings.portfolio.preset_fog'),
+  black: t('webui.settings.portfolio.preset_black'),
+  charcoal: t('webui.settings.portfolio.preset_charcoal'),
+  navy: t('webui.settings.portfolio.preset_navy'),
+  forest: t('webui.settings.portfolio.preset_forest'),
+  oxblood: t('webui.settings.portfolio.preset_oxblood'),
+}))
+const COLOR_FIELDS = computed<{ key: keyof PortfolioColors; label: string }[]>(() => [
+  { key: 'background', label: t('webui.settings.portfolio.background') },
+  { key: 'text', label: t('webui.common.text') },
+  { key: 'accent', label: t('webui.settings.portfolio.accent') },
+])
+const PRESET_GROUPS = computed(() => [
+  {
+    tone: 'light',
+    label: t('webui.settings.portfolio.tone_light'),
+    presets: BACKGROUND_PRESETS.filter((preset) => preset.tone === 'light'),
+  },
+  {
+    tone: 'dark',
+    label: t('webui.settings.portfolio.tone_dark'),
+    presets: BACKGROUND_PRESETS.filter((preset) => preset.tone === 'dark'),
+  },
+])
 
 const queryClient = useQueryClient()
 const router = useRouter()
@@ -156,7 +195,7 @@ function comparable(value: Draft): string {
 }
 
 const data = computed(() => query.data.value)
-const cvButton = computed(() => draft.value?.cv_label?.trim() || 'CV')
+const cvButton = computed(() => draft.value?.cv_label?.trim() || CV_LABEL_TEXT.value.CV)
 const cvChoice = computed(() => {
   const label = draft.value?.cv_label?.trim() ?? ''
   if (cvCustom.value) {
@@ -309,7 +348,7 @@ const galleryRows = computed(() => {
     const collection = all.find((item) => item.id === id)
     return {
       id,
-      title: collection?.title || 'Untitled',
+      title: collection?.title || t('webui.common.untitled'),
       cover: collection ? collectionCover(collection) : null,
     }
   })
@@ -339,12 +378,12 @@ const barLabel = computed(() => {
     return failure.value
   }
   if (save.isPending.value) {
-    return 'Saving'
+    return t('webui.common.saving')
   }
   if (dirty.value) {
-    return 'Unsaved changes'
+    return t('webui.settings.shared.unsaved_changes')
   }
-  return saved.value ? 'Saved' : ''
+  return saved.value ? t('webui.common.saved_status') : ''
 })
 
 function submit() {
@@ -457,10 +496,10 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
             class="-ml-1 inline-flex min-h-touch items-center gap-1 self-start text-small font-semibold text-mute hover:text-ink"
           >
             <AppIcon name="chevron-back" :size="16" />
-            Profile
+            {{ t('webui.common.profile') }}
           </RouterLink>
-          <h1 class="font-display text-display">Portfolio</h1>
-          <p class="text-pretty text-mute">A simple site for your public photos, separate from your profile.</p>
+          <h1 class="font-display text-display">{{ t('webui.settings.portfolio.title') }}</h1>
+          <p class="text-pretty text-mute">{{ t('webui.settings.portfolio.description') }}</p>
         </header>
 
         <SettingsSkeleton v-if="query.isPending.value" :rows="6" />
@@ -470,22 +509,24 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
           <section class="flex flex-col gap-3">
             <SettingsNotice v-if="!data.available" icon="lock-closed-outline">
               <p>
-                Portfolios are only for public accounts. Make your account public in Privacy settings to turn it on.
+                {{ t('webui.settings.portfolio.unavailable') }}
               </p>
-              <RouterLink :to="{ name: 'settingsPrivacy' }" :class="textButton">Privacy settings</RouterLink>
+              <RouterLink :to="{ name: 'settingsPrivacy' }" :class="textButton">
+                {{ t('webui.settings.portfolio.privacy_settings') }}
+              </RouterLink>
             </SettingsNotice>
             <div class="border-y border-line">
               <SwitchRow
                 v-model="draft.active"
-                label="Show my portfolio"
-                hint="Only public photo and video posts appear."
+                :label="t('webui.settings.portfolio.show_portfolio')"
+                :hint="t('webui.settings.portfolio.show_portfolio_hint')"
                 :disabled="!data.available"
               />
             </div>
             <div class="flex items-center gap-2 rounded-2xl bg-tile py-2 pr-2 pl-4">
               <span class="min-w-0 flex-1 truncate text-[15px]">{{ data.url.replace(/^https?:\/\//, '') }}</span>
               <button type="button" :class="[textButton, 'px-2']" @click="copyLink">
-                {{ copied ? 'Copied' : 'Copy' }}
+                {{ copied ? t('webui.common.copied') : t('webui.common.copy') }}
               </button>
               <a
                 :href="data.url"
@@ -495,35 +536,43 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                 :class="data.settings.active ? '' : 'pointer-events-none opacity-40'"
                 :aria-disabled="data.settings.active ? undefined : 'true'"
               >
-                View
+                {{ t('webui.common.view') }}
               </a>
             </div>
           </section>
 
           <section class="flex flex-col gap-3">
-            <h3 class="text-small font-semibold text-mute">Template</h3>
+            <h3 class="text-small font-semibold text-mute">{{ t('webui.settings.portfolio.template') }}</h3>
             <PortfolioTemplatePicker v-model="template" />
             <p class="text-caption text-pretty text-mute">
-              Picking a template also sets its layout and look. You can change them below.
+              {{ t('webui.settings.portfolio.template_hint') }}
             </p>
           </section>
 
           <section class="flex flex-col gap-3">
-            <h3 class="text-small font-semibold text-mute">Content</h3>
-            <ChoiceChips v-model="draft.source" :options="SOURCE_OPTIONS" label="Show" />
+            <h3 class="text-small font-semibold text-mute">{{ t('webui.settings.portfolio.content') }}</h3>
+            <ChoiceChips v-model="draft.source" :options="SOURCE_OPTIONS" :label="t('webui.common.show')" />
             <div v-if="draft.source === 'curated'" class="flex min-h-14 items-center justify-between gap-3">
               <span class="flex min-w-0 flex-col gap-0.5">
-                <span class="text-[15px]">Curated posts</span>
+                <span class="text-[15px]">{{ t('webui.settings.portfolio.curated_posts') }}</span>
                 <span class="text-caption text-mute">
-                  {{ formatCount(data.items_count) }} {{ data.items_count === 1 ? 'post' : 'posts' }}, in your order
+                  {{
+                    t(
+                      'webui.settings.portfolio.curated_count',
+                      { count: formatCount(data.items_count) },
+                      data.items_count,
+                    )
+                  }}
                 </span>
               </span>
-              <button type="button" :class="secondaryButton" @click="curating = true">Edit selection</button>
+              <button type="button" :class="secondaryButton" @click="curating = true">
+                {{ t('webui.settings.portfolio.edit_selection') }}
+              </button>
             </div>
-            <p v-else class="text-caption text-mute">Your newest public photo and video posts, most recent first.</p>
+            <p v-else class="text-caption text-mute">{{ t('webui.settings.portfolio.recent_hint') }}</p>
 
             <div class="mt-2 flex flex-col">
-              <span class="pb-1 text-[15px]">Galleries</span>
+              <span class="pb-1 text-[15px]">{{ t('webui.settings.portfolio.galleries') }}</span>
               <ul class="flex flex-col">
                 <li
                   v-for="(gallery, index) in galleryRows"
@@ -537,7 +586,7 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                   <span class="flex shrink-0">
                     <button
                       type="button"
-                      :aria-label="`Move ${gallery.title} up`"
+                      :aria-label="t('webui.settings.portfolio.move_up', { title: gallery.title })"
                       :class="smallChip"
                       :disabled="index === 0"
                       @click="moveGallery(index, -1)"
@@ -546,7 +595,7 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                     </button>
                     <button
                       type="button"
-                      :aria-label="`Move ${gallery.title} down`"
+                      :aria-label="t('webui.settings.portfolio.move_down', { title: gallery.title })"
                       :class="smallChip"
                       :disabled="index === galleryRows.length - 1"
                       @click="moveGallery(index, 1)"
@@ -555,7 +604,7 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                     </button>
                     <button
                       type="button"
-                      :aria-label="`Remove ${gallery.title}`"
+                      :aria-label="t('webui.settings.portfolio.remove_gallery', { title: gallery.title })"
                       :class="[smallChip, 'text-mute']"
                       @click="removeGallery(gallery.id)"
                     >
@@ -570,38 +619,63 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                 @click="pickingGalleries = true"
               >
                 <AppIcon name="add" :size="18" />
-                {{ galleryRows.length ? 'Change collections' : 'Add collections' }}
+                {{
+                  galleryRows.length
+                    ? t('webui.settings.portfolio.change_collections')
+                    : t('webui.settings.portfolio.add_collections')
+                }}
               </button>
               <p class="text-caption text-pretty text-mute">
-                Public collections become galleries. Only your own posts in them are shown.
+                {{ t('webui.settings.portfolio.galleries_hint') }}
               </p>
             </div>
 
-            <span class="mt-2 text-[15px]">Sensitive posts</span>
-            <ChoiceChips v-model="draft.sensitive" :options="SENSITIVE_OPTIONS" label="Sensitive posts" />
+            <span class="mt-2 text-[15px]">{{ t('webui.settings.portfolio.sensitive_posts') }}</span>
+            <ChoiceChips
+              v-model="draft.sensitive"
+              :options="SENSITIVE_OPTIONS"
+              :label="t('webui.settings.portfolio.sensitive_posts')"
+            />
           </section>
 
           <section class="flex flex-col gap-3">
-            <h3 class="text-small font-semibold text-mute">Layout</h3>
-            <ChoiceChips v-model="draft.layout" :options="LAYOUT_OPTIONS" label="Layout" />
+            <h3 class="text-small font-semibold text-mute">{{ t('webui.settings.portfolio.layout') }}</h3>
+            <ChoiceChips
+              v-model="draft.layout"
+              :options="LAYOUT_OPTIONS"
+              :label="t('webui.settings.portfolio.layout')"
+            />
             <template v-if="draft.layout === 'grid' || draft.layout === 'masonry'">
-              <span class="mt-1 text-[15px]">Columns</span>
-              <ChoiceChips v-model="columns" :options="COLUMN_OPTIONS" label="Columns" />
+              <span class="mt-1 text-[15px]">{{ t('webui.settings.shared.columns') }}</span>
+              <ChoiceChips v-model="columns" :options="COLUMN_OPTIONS" :label="t('webui.settings.shared.columns')" />
             </template>
             <template v-if="draft.layout === 'grid'">
-              <span class="mt-1 text-[15px]">Photo shape</span>
-              <ChoiceChips v-model="draft.shape" :options="SHAPE_OPTIONS" label="Photo shape" />
+              <span class="mt-1 text-[15px]">{{ t('webui.settings.portfolio.photo_shape') }}</span>
+              <ChoiceChips
+                v-model="draft.shape"
+                :options="SHAPE_OPTIONS"
+                :label="t('webui.settings.portfolio.photo_shape')"
+              />
             </template>
             <template v-if="draft.layout !== 'slideshow'">
-              <span class="mt-1 text-[15px]">Spacing</span>
-              <ChoiceChips v-model="draft.spacing" :options="SPACING_OPTIONS" label="Spacing" />
+              <span class="mt-1 text-[15px]">{{ t('webui.settings.shared.spacing') }}</span>
+              <ChoiceChips
+                v-model="draft.spacing"
+                :options="SPACING_OPTIONS"
+                :label="t('webui.settings.shared.spacing')"
+              />
             </template>
           </section>
 
           <section class="flex flex-col gap-3">
-            <h3 class="text-small font-semibold text-mute">Look</h3>
-            <div role="radiogroup" aria-label="Background" class="flex flex-col gap-2.5" data-setting="Background">
-              <span class="text-[15px]">Background</span>
+            <h3 class="text-small font-semibold text-mute">{{ t('webui.settings.shared.look') }}</h3>
+            <div
+              role="radiogroup"
+              :aria-label="t('webui.settings.portfolio.background')"
+              class="flex flex-col gap-2.5"
+              data-setting="Background"
+            >
+              <span class="text-[15px]">{{ t('webui.settings.portfolio.background') }}</span>
               <template v-for="group in PRESET_GROUPS" :key="group.tone">
                 <span class="text-caption text-mute">{{ group.label }}</span>
                 <div class="grid grid-cols-6 gap-x-1.5 gap-y-3">
@@ -621,7 +695,7 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                       :class="selectedPreset === preset.key ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''"
                       :style="{ backgroundColor: preset.colors.background }"
                     />
-                    <span class="max-w-full truncate">{{ preset.label }}</span>
+                    <span class="max-w-full truncate">{{ PRESET_TEXT[preset.key] ?? preset.label }}</span>
                   </button>
                   <button
                     v-if="group.tone === 'dark'"
@@ -637,7 +711,7 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                       class="block aspect-square w-full max-w-12 rounded-[14px] bg-[conic-gradient(#e74c3c,#f1c40f,#2ecc71,#3498db,#9b59b6,#e74c3c)]"
                       :class="selectedPreset === 'custom' ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''"
                     />
-                    <span class="max-w-full truncate">Custom</span>
+                    <span class="max-w-full truncate">{{ t('webui.settings.portfolio.custom') }}</span>
                   </button>
                 </div>
               </template>
@@ -648,14 +722,14 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                 <input
                   v-model="draft.custom_colors[field.key]"
                   type="color"
-                  :aria-label="`${field.label} color`"
+                  :aria-label="t('webui.settings.portfolio.color_label', { label: field.label })"
                   class="size-8 shrink-0 cursor-pointer rounded-full border border-line bg-transparent p-0"
                   @input="customPicked = false"
                 />
                 <input
                   type="text"
                   :value="draft.custom_colors[field.key]"
-                  :aria-label="`${field.label} hex code`"
+                  :aria-label="t('webui.settings.portfolio.hex_label', { label: field.label })"
                   maxlength="7"
                   spellcheck="false"
                   autocomplete="off"
@@ -665,16 +739,25 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                 />
               </div>
               <p class="text-caption text-mute">
-                Each background comes with text and accent colors that read well on it.
+                {{ t('webui.settings.portfolio.background_hint') }}
               </p>
             </div>
-            <span class="mt-1 text-[15px]">Title font</span>
-            <ChoiceChips v-model="draft.font" :options="FONT_OPTIONS" label="Title font" />
+            <span class="mt-1 text-[15px]">{{ t('webui.settings.portfolio.title_font') }}</span>
+            <ChoiceChips
+              v-model="draft.font"
+              :options="FONT_OPTIONS"
+              :label="t('webui.settings.portfolio.title_font')"
+            />
           </section>
 
           <section class="flex flex-col gap-4">
-            <h3 class="text-small font-semibold text-mute">Header</h3>
-            <FormField label="Title" for="portfolio-title" :count="draft.title?.length ?? 0" :max="data.limits.title">
+            <h3 class="text-small font-semibold text-mute">{{ t('webui.settings.shared.header') }}</h3>
+            <FormField
+              :label="t('webui.common.title')"
+              for="portfolio-title"
+              :count="draft.title?.length ?? 0"
+              :max="data.limits.title"
+            >
               <input
                 id="portfolio-title"
                 v-model="draft.title"
@@ -686,7 +769,7 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
               />
             </FormField>
             <FormField
-              label="Tagline"
+              :label="t('webui.settings.portfolio.tagline')"
               for="portfolio-tagline"
               :count="draft.tagline?.length ?? 0"
               :max="data.limits.tagline"
@@ -696,12 +779,12 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                 v-model="draft.tagline"
                 rows="2"
                 :maxlength="data.limits.tagline"
-                placeholder="A line about your work"
+                :placeholder="t('webui.settings.portfolio.placeholder_tagline')"
                 :class="textareaClass"
               />
             </FormField>
             <FormField
-              label="Artist statement"
+              :label="t('webui.settings.portfolio.artist_statement')"
               for="portfolio-statement"
               :count="draft.statement?.length ?? 0"
               :max="data.limits.statement"
@@ -711,33 +794,38 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                 v-model="draft.statement"
                 rows="6"
                 :maxlength="data.limits.statement"
-                placeholder="What your work is about, in your own words"
+                :placeholder="t('webui.settings.portfolio.placeholder_statement')"
                 :class="textareaClass"
                 aria-describedby="portfolio-statement-hint"
               />
               <p id="portfolio-statement-hint" class="text-caption text-mute">
-                Shown under your tagline. Long statements fold with More. A blank line starts a new paragraph.
+                {{ t('webui.settings.portfolio.statement_hint') }}
               </p>
             </FormField>
-            <FormField label="CV" for="portfolio-cv" :count="draft.cv?.length ?? 0" :max="data.limits.cv">
+            <FormField
+              :label="t('webui.settings.portfolio.cv_label_cv')"
+              for="portfolio-cv"
+              :count="draft.cv?.length ?? 0"
+              :max="data.limits.cv"
+            >
               <textarea
                 id="portfolio-cv"
                 v-model="draft.cv"
                 rows="6"
                 :maxlength="data.limits.cv"
-                placeholder="## Education&#10;2016 · BFA, Photography"
+                :placeholder="t('webui.settings.portfolio.placeholder_cv')"
                 :class="textareaClass"
                 aria-describedby="portfolio-cv-hint"
               />
               <p id="portfolio-cv-hint" class="text-caption text-mute">
-                Shows on your portfolio as {{ cvButton }}. Start a line with ## to make it a heading.
+                {{ t('webui.settings.portfolio.cv_hint', { label: cvButton }) }}
               </p>
             </FormField>
-            <FormField label="Button name" for="portfolio-cv-label">
+            <FormField :label="t('webui.settings.portfolio.button_name')" for="portfolio-cv-label">
               <div
                 id="portfolio-cv-label"
                 role="radiogroup"
-                aria-label="Button name"
+                :aria-label="t('webui.settings.portfolio.button_name')"
                 class="flex flex-wrap gap-1.5"
                 data-portfolio-cv-label
               >
@@ -760,64 +848,80 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                 v-model="draft.cv_label"
                 type="text"
                 :maxlength="data.limits.cv_label"
-                placeholder="Exhibitions and awards"
-                aria-label="Custom button name"
+                :placeholder="t('webui.settings.portfolio.placeholder_cv_label')"
+                :aria-label="t('webui.settings.portfolio.custom_button_name')"
                 :class="inputClass"
                 data-portfolio-cv-label-input
               />
-              <p class="text-caption text-mute">Also used as the heading on that page.</p>
+              <p class="text-caption text-mute">{{ t('webui.settings.portfolio.button_name_hint') }}</p>
             </FormField>
             <div class="flex min-h-14 items-center gap-3">
               <span class="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-tile">
                 <img v-if="coverThumb" :src="coverThumb" alt="" class="size-full object-cover" />
               </span>
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="text-[15px]">Cover photo</span>
+                <span class="text-[15px]">{{ t('webui.settings.portfolio.cover_photo') }}</span>
                 <span class="text-caption text-mute">
-                  {{ draft.cover_status_id ? 'Shown by the Editorial template' : 'Editorial uses your first photo' }}
+                  {{
+                    draft.cover_status_id
+                      ? t('webui.settings.portfolio.cover_shown')
+                      : t('webui.settings.portfolio.cover_default')
+                  }}
                 </span>
               </span>
               <button type="button" :class="textButton" @click="pickingCover = true">
-                {{ draft.cover_status_id ? 'Change' : 'Choose' }}
+                {{
+                  draft.cover_status_id ? t('webui.settings.portfolio.change') : t('webui.settings.portfolio.choose')
+                }}
               </button>
             </div>
             <SettingsSection>
-              <SwitchRow v-model="draft.show_avatar" label="Avatar" />
+              <SwitchRow v-model="draft.show_avatar" :label="t('webui.settings.portfolio.avatar')" />
               <SwitchRow
                 v-model="draft.show_bio"
-                label="Bio"
-                hint="Shown under your title when you don't set a tagline."
+                :label="t('webui.common.bio')"
+                :hint="t('webui.settings.portfolio.bio_hint')"
               />
             </SettingsSection>
           </section>
 
-          <SettingsSection title="Details on posts">
-            <SwitchRow v-model="draft.show_captions" label="Captions" />
-            <SwitchRow v-model="draft.show_license" label="License" />
-            <SwitchRow v-model="draft.show_location" label="Location" />
-            <SwitchRow v-model="draft.show_date" label="Date posted" />
-            <SwitchRow v-model="draft.show_link" label="Link to the original post" />
+          <SettingsSection :title="t('webui.settings.portfolio.details_on_posts')">
+            <SwitchRow v-model="draft.show_captions" :label="t('webui.settings.shared.captions')" />
+            <SwitchRow v-model="draft.show_license" :label="t('webui.settings.portfolio.license')" />
+            <SwitchRow v-model="draft.show_location" :label="t('webui.settings.shared.location')" />
+            <SwitchRow v-model="draft.show_date" :label="t('webui.settings.portfolio.date_posted')" />
+            <SwitchRow v-model="draft.show_link" :label="t('webui.settings.portfolio.link_original')" />
           </SettingsSection>
 
           <SettingsSection
-            title="Sharing"
+            :title="t('webui.settings.shared.sharing')"
             :footer="
               data.searchable
-                ? 'Search engines can list your portfolio.'
-                : 'Your privacy settings keep your portfolio out of search engines.'
+                ? t('webui.settings.portfolio.sharing_searchable')
+                : t('webui.settings.portfolio.sharing_not_searchable')
             "
           >
-            <SwitchRow v-model="draft.show_profile_button" label="Profile link" />
-            <SwitchRow v-model="draft.show_website" label="Website link" />
-            <SwitchRow v-model="draft.rss_enabled" label="RSS feed" hint="Lets people follow new posts in a reader." />
-            <SwitchRow v-model="draft.show_rss_button" label="RSS link" :disabled="!draft.rss_enabled" />
+            <SwitchRow v-model="draft.show_profile_button" :label="t('webui.settings.portfolio.profile_link')" />
+            <SwitchRow v-model="draft.show_website" :label="t('webui.settings.portfolio.website_link')" />
+            <SwitchRow
+              v-model="draft.rss_enabled"
+              :label="t('webui.settings.portfolio.rss_feed')"
+              :hint="t('webui.settings.portfolio.rss_feed_hint')"
+            />
+            <SwitchRow
+              v-model="draft.show_rss_button"
+              :label="t('webui.settings.portfolio.rss_link')"
+              :disabled="!draft.rss_enabled"
+            />
           </SettingsSection>
 
           <div
             class="sticky z-20 flex items-center gap-3 rounded-full border border-line bg-surface py-2 pr-2 pl-5 shadow-dock"
             :class="active === 'dock' ? 'bottom-4' : 'bottom-6'"
           >
-            <button type="button" :class="[textButton, 'lg:hidden']" @click="previewOpen = true">Preview</button>
+            <button type="button" :class="[textButton, 'lg:hidden']" @click="previewOpen = true">
+              {{ t('webui.common.preview') }}
+            </button>
             <span
               class="min-w-0 flex-1 truncate text-small"
               :class="failure ? 'text-like' : 'text-mute'"
@@ -832,10 +936,10 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
               :disabled="save.isPending.value"
               @click="discard"
             >
-              Discard
+              {{ t('webui.common.discard') }}
             </button>
             <button type="button" :class="primaryButton" :disabled="!dirty || save.isPending.value" @click="submit">
-              {{ save.isPending.value ? 'Saving' : 'Save' }}
+              {{ save.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
             </button>
           </div>
         </template>
@@ -867,15 +971,15 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
     />
     <ModalShell
       v-if="previewOpen && model"
-      label="Preview"
+      :label="t('webui.common.preview')"
       padding="p-3 sm:p-6"
       panel="w-full max-w-[720px]"
       @close="previewOpen = false"
     >
       <div class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface">
         <header class="flex h-14 shrink-0 items-center justify-between gap-3 pr-2 pl-5">
-          <h2 class="font-display text-title-sm">Preview</h2>
-          <IconButton icon="close" label="Close" @click="previewOpen = false" />
+          <h2 class="font-display text-title-sm">{{ t('webui.common.preview') }}</h2>
+          <IconButton icon="close" :label="t('webui.common.close')" @click="previewOpen = false" />
         </header>
         <div class="min-h-0 overflow-y-auto px-2 pb-2">
           <PortfolioPreview :model="model" :loading="preview.isFetching.value" />
@@ -884,9 +988,9 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
     </ModalShell>
     <ConfirmModal
       v-if="leaveTarget"
-      title="Leave without saving?"
-      body="Your portfolio changes haven't been saved."
-      confirm-label="Leave"
+      :title="t('webui.settings.shared.leave_without_saving')"
+      :body="t('webui.settings.portfolio.leave_body')"
+      :confirm-label="t('webui.common.leave')"
       tone="danger"
       @confirm="confirmLeave"
       @close="leaveTarget = null"

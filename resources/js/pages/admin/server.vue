@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
@@ -21,22 +22,27 @@ import {
 } from '@/utils/admin'
 import { primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
 import { formatCount, formatDate, timeAgo } from '@/utils/format'
+const { t } = useI18n()
 
 type Flag = 'blocked' | 'unlisted' | 'sensitive'
 
-const FLAGS: { key: Flag; label: string; hint: string }[] = [
+const FLAGS = computed<{ key: Flag; label: string; hint: string }[]>(() => [
   {
     key: 'blocked',
-    label: 'Block',
-    hint: 'Nothing is sent there or accepted from there, and its people and posts are hidden here.',
+    label: t('webui.common.block'),
+    hint: t('webui.admin.server.flag_blocked_hint'),
   },
   {
     key: 'unlisted',
-    label: 'Hide from public feeds',
-    hint: 'New posts from there stay out of public and network feeds.',
+    label: t('webui.admin.server.flag_unlisted'),
+    hint: t('webui.admin.server.flag_unlisted_hint'),
   },
-  { key: 'sensitive', label: 'Mark posts sensitive', hint: 'New posts from there are shown behind a warning.' },
-]
+  {
+    key: 'sensitive',
+    label: t('webui.admin.server.flag_sensitive'),
+    hint: t('webui.admin.server.flag_sensitive_hint'),
+  },
+])
 
 const route = useRoute()
 const { can } = useAdminSession()
@@ -80,8 +86,10 @@ const subtitle = computed(() => {
   }
   return [
     softwareLabel(s.software),
-    s.first_seen_at ? `first seen ${formatDate(s.first_seen_at)}` : '',
-    s.last_seen_at ? `last activity ${timeAgo(s.last_seen_at)}` : 'no activity yet',
+    s.first_seen_at ? t('webui.admin.server.subtitle_first_seen', { date: formatDate(s.first_seen_at) }) : '',
+    s.last_seen_at
+      ? t('webui.admin.server.subtitle_last_activity', { time: timeAgo(s.last_seen_at) })
+      : t('webui.admin.server.subtitle_no_activity'),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -94,34 +102,34 @@ const delivery = computed(() => {
   }
   const d = s.delivery
   const facts: { label: string; value: string }[] = []
-  let body = 'Deliveries are going through.'
+  let body = t('webui.admin.server.delivery_ok')
 
   if (s.blocked) {
-    body = 'Nothing is delivered while this server is blocked.'
+    body = t('webui.admin.server.delivery_blocked')
   } else if (d.state === 'failing') {
-    body = `The last ${d.failures} deliveries failed. Delivery pauses after ${s.breaker.threshold} in a row.`
+    body = t('webui.admin.server.delivery_failing', { count: d.failures, threshold: s.breaker.threshold })
   } else if (d.state === 'open') {
-    body = `Paused after ${d.failures} failures in a row. Nothing is sent until the next try.`
+    body = t('webui.admin.server.delivery_open', { count: d.failures })
   } else if (d.state === 'half_open') {
-    body = 'The pause is over. The next delivery is a test, and one success clears it.'
+    body = t('webui.admin.server.delivery_half_open')
   } else if (d.state === 'failed') {
-    body = `Stopped after ${s.breaker.fail_after_days} days without an answer. It starts again when this server sends us something, or when you retry.`
+    body = t('webui.admin.server.delivery_failed', { days: s.breaker.fail_after_days })
   }
 
   if (d.state !== 'closed') {
-    facts.push({ label: 'Failures in a row', value: formatCount(d.failures) })
+    facts.push({ label: t('webui.admin.server.fact_failures'), value: formatCount(d.failures) })
     if (s.last_error) {
-      facts.push({ label: 'Last error', value: s.last_error })
+      facts.push({ label: t('webui.admin.server.fact_last_error'), value: s.last_error })
     }
   }
   if (d.down_since) {
-    facts.push({ label: 'Down since', value: clockTime(d.down_since) })
+    facts.push({ label: t('webui.admin.server.fact_down_since'), value: clockTime(d.down_since) })
   }
   if (d.next_attempt_at) {
-    facts.push({ label: 'Next try', value: clockTime(d.next_attempt_at) })
+    facts.push({ label: t('webui.admin.server.fact_next_try'), value: clockTime(d.next_attempt_at) })
   }
   if (d.failed_at) {
-    facts.push({ label: 'Stopped', value: formatDate(d.failed_at) })
+    facts.push({ label: t('webui.admin.server.fact_stopped'), value: formatDate(d.failed_at) })
   }
 
   return { body, facts }
@@ -133,10 +141,16 @@ const info = computed(() => {
     return []
   }
   return [
-    { label: 'Name', value: s.name || 'Not shared' },
-    { label: 'Software', value: softwareLabel(s.software) },
-    { label: 'Info updated', value: s.nodeinfo_at ? timeAgo(s.nodeinfo_at) : 'Never' },
-    { label: 'Added', value: s.manually_added ? 'By staff' : 'When it first talked to us' },
+    { label: t('webui.common.name'), value: s.name || t('webui.admin.server.info_not_shared') },
+    { label: t('webui.admin.server.info_software'), value: softwareLabel(s.software) },
+    {
+      label: t('webui.admin.server.info_updated'),
+      value: s.nodeinfo_at ? timeAgo(s.nodeinfo_at) : t('webui.common.never'),
+    },
+    {
+      label: t('webui.common.added'),
+      value: s.manually_added ? t('webui.admin.server.info_by_staff') : t('webui.admin.server.info_first_talked'),
+    },
   ]
 })
 
@@ -173,13 +187,13 @@ function submit(confirmed = false) {
         showNotice(
           value.blocked !== s.blocked
             ? value.blocked
-              ? `${value.domain} is blocked.`
-              : `${value.domain} is no longer blocked.`
-            : 'Saved.',
+              ? t('webui.admin.server.notice_blocked', { domain: value.domain })
+              : t('webui.admin.server.notice_unblocked', { domain: value.domain })
+            : t('webui.common.saved'),
         )
       },
       onError: (error) => {
-        saveError.value = getErrorMessage(error, 'That change could not be saved.')
+        saveError.value = getErrorMessage(error, t('webui.admin.server.save_failed'))
       },
     },
   )
@@ -197,13 +211,13 @@ function setAccess(input: { allowed?: boolean; subdomains?: boolean }) {
       onSuccess: (value) =>
         showNotice(
           !value.allowed
-            ? `${value.domain} is no longer allowed.`
+            ? t('webui.admin.server.notice_disallowed', { domain: value.domain })
             : value.allow_subdomains
-              ? `${value.domain} and its subdomains are allowed.`
-              : `${value.domain} is allowed.`,
+              ? t('webui.admin.server.notice_allowed_subdomains', { domain: value.domain })
+              : t('webui.admin.server.notice_allowed', { domain: value.domain }),
         ),
       onError: (error) => {
-        accessError.value = getErrorMessage(error, 'That change could not be saved.')
+        accessError.value = getErrorMessage(error, t('webui.admin.server.save_failed'))
       },
     },
   )
@@ -219,8 +233,8 @@ function retryNow() {
     return
   }
   retry.mutate(s.domain, {
-    onSuccess: () => showNotice(`Deliveries to ${s.domain} start again.`),
-    onError: (error) => showNotice(getErrorMessage(error, 'That server could not be retried.')),
+    onSuccess: () => showNotice(t('webui.admin.server.notice_retried', { domain: s.domain })),
+    onError: (error) => showNotice(getErrorMessage(error, t('webui.admin.server.retry_failed'))),
   })
 }
 
@@ -230,8 +244,8 @@ function refreshInfo() {
     return
   }
   refresh.mutate(s.domain, {
-    onSuccess: () => showNotice('Asking the server for fresh info. Check back in a minute.'),
-    onError: (error) => showNotice(getErrorMessage(error, 'The info could not be refreshed.')),
+    onSuccess: () => showNotice(t('webui.admin.server.notice_refresh')),
+    onError: (error) => showNotice(getErrorMessage(error, t('webui.admin.server.refresh_failed'))),
   })
 }
 
@@ -258,24 +272,23 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
   <div class="mx-auto flex w-full max-w-[1320px] flex-col gap-6">
     <RouterLink :to="{ name: 'adminServers' }" :class="textButton" class="-mb-2 gap-1.5 self-start text-ink-soft">
       <AppIcon name="chevron-back" :size="16" />
-      Servers
+      {{ t('webui.admin.server.back') }}
     </RouterLink>
 
     <div v-if="missing" class="flex flex-col items-start gap-2 rounded-[32px] bg-tile p-10">
-      <span class="font-display text-title">We have not talked to {{ domain }}</span>
+      <span class="font-display text-title">{{ t('webui.admin.server.missing_title', { domain }) }}</span>
       <span class="text-body text-mute">
-        It shows up here once someone here follows a person there, or it sends us something. You can still block it
-        ahead of time.
+        {{ t('webui.admin.server.missing_body') }}
       </span>
       <button type="button" :class="primaryButton" class="mt-2" @click="blockingUnknown = true">
-        Block {{ domain }}
+        {{ t('webui.admin.server.block_domain', { domain }) }}
       </button>
     </div>
 
     <div v-else-if="server.isError.value && !data" class="rounded-[32px] bg-tile p-8">
-      <p class="text-body-lg font-semibold">This server could not be loaded.</p>
+      <p class="text-body-lg font-semibold">{{ t('webui.admin.server.load_failed') }}</p>
       <p class="mt-1 text-body text-mute">{{ getErrorMessage(server.error.value) }}</p>
-      <button type="button" :class="textButton" @click="server.refetch()">Try again</button>
+      <button type="button" :class="textButton" @click="server.refetch()">{{ t('webui.common.try_again') }}</button>
     </div>
 
     <div v-else-if="!data" class="flex flex-col gap-4" aria-busy="true">
@@ -300,15 +313,15 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
           <a :href="data.url" target="_blank" rel="noopener noreferrer" :class="secondaryButton" class="gap-1.5">
-            Visit
+            {{ t('webui.admin.server.visit') }}
             <AppIcon name="open-outline" :size="16" />
           </a>
         </div>
       </div>
 
       <p v-if="data.blocked" class="rounded-[28px] bg-ink px-[22px] py-5 text-bg" role="status">
-        <span class="block font-semibold">Blocked</span>
-        <span class="text-body opacity-75">Nothing is sent to or accepted from {{ data.domain }}.</span>
+        <span class="block font-semibold">{{ t('webui.common.blocked') }}</span>
+        <span class="text-body opacity-75">{{ t('webui.admin.server.blocked_notice', { domain: data.domain }) }}</span>
       </p>
 
       <p
@@ -320,51 +333,60 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       </p>
 
       <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <section aria-label="Known accounts" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Known accounts</span>
+        <section
+          :aria-label="t('webui.admin.server.tile_known')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.server.tile_known') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
             {{ compactNumber(data.known) }}
           </span>
-          <span class="text-small text-ink-soft">People from there we have seen</span>
+          <span class="text-small text-ink-soft">{{ t('webui.admin.server.tile_known_hint') }}</span>
           <RouterLink
             v-if="can('users.view') && data.known"
             :to="{ name: 'adminUsers', query: { scope: 'remote', q: `server:${data.domain}` } }"
             class="mt-auto text-small font-semibold text-accent"
           >
-            See accounts
+            {{ t('webui.admin.server.see_accounts') }}
           </RouterLink>
         </section>
-        <section aria-label="Followed here" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Followed here</span>
+        <section
+          :aria-label="t('webui.admin.server.tile_followed')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.server.tile_followed') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
             {{ compactNumber(data.follows) }}
           </span>
-          <span class="text-small text-ink-soft">Follows from people here</span>
+          <span class="text-small text-ink-soft">{{ t('webui.admin.server.tile_followed_hint') }}</span>
         </section>
         <section
-          aria-label="Following people here"
+          :aria-label="t('webui.admin.server.tile_following')"
           class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
-          <span class="text-small font-semibold text-mute">Following people here</span>
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.server.tile_following') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
             {{ compactNumber(data.followers) }}
           </span>
-          <span class="text-small text-ink-soft">Follows from people there</span>
+          <span class="text-small text-ink-soft">{{ t('webui.admin.server.tile_following_hint') }}</span>
         </section>
-        <section aria-label="Profile rules" class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-          <span class="text-small font-semibold text-mute">Profile rules</span>
+        <section
+          :aria-label="t('webui.admin.server.tile_rules')"
+          class="flex flex-col gap-1.5 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
+        >
+          <span class="text-small font-semibold text-mute">{{ t('webui.admin.server.tile_rules') }}</span>
           <span
             class="font-display text-[34px] leading-none font-extrabold tracking-[-0.045em] tabular-nums sm:text-[40px]"
           >
             {{ compactNumber(data.moderated) }}
           </span>
-          <span class="text-small text-ink-soft">People from there with their own rules</span>
+          <span class="text-small text-ink-soft">{{ t('webui.admin.server.tile_rules_hint') }}</span>
         </section>
       </div>
 
@@ -374,7 +396,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             aria-labelledby="server-restrictions"
             class="flex flex-col rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
-            <h2 id="server-restrictions" class="mb-2 text-title">Restrictions</h2>
+            <h2 id="server-restrictions" class="mb-2 text-title">{{ t('webui.admin.server.restrictions_title') }}</h2>
             <form class="flex flex-col" @submit.prevent="submit()">
               <div v-for="flag in FLAGS" :key="flag.key" class="flex items-center gap-3.5 border-t border-line py-3">
                 <span class="flex flex-1 flex-col">
@@ -389,19 +411,19 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 />
               </div>
               <label class="flex flex-col gap-1.5 border-t border-line py-3 font-semibold">
-                Notes for staff
+                {{ t('webui.admin.server.notes_label') }}
                 <textarea
                   v-model="notes"
                   rows="3"
                   maxlength="500"
-                  placeholder="Why this server is restricted, with a link to the report if there is one"
+                  :placeholder="t('webui.admin.server.notes_placeholder')"
                   :class="textareaClass"
                   class="bg-surface font-normal"
                 />
               </label>
               <div class="flex flex-wrap items-center gap-3 pt-1">
                 <span v-if="saveError" class="flex-1 text-small text-like" role="alert">{{ saveError }}</span>
-                <span v-else class="flex-1 text-small text-mute">Changes apply to new posts from there.</span>
+                <span v-else class="flex-1 text-small text-mute">{{ t('webui.admin.server.changes_hint') }}</span>
                 <button
                   v-if="dirty"
                   type="button"
@@ -409,10 +431,10 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                   :disabled="save.isPending.value"
                   @click="reset(data)"
                 >
-                  Undo changes
+                  {{ t('webui.admin.server.undo_changes') }}
                 </button>
                 <button type="submit" :class="primaryButton" :disabled="!dirty || save.isPending.value">
-                  {{ save.isPending.value ? 'Saving' : 'Save' }}
+                  {{ save.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
                 </button>
               </div>
             </form>
@@ -423,35 +445,31 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             class="flex flex-col rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
             data-island
           >
-            <h2 id="server-island" class="mb-2 text-title">Island mode</h2>
+            <h2 id="server-island" class="mb-2 text-title">{{ t('webui.admin.server.island_title') }}</h2>
             <div class="flex items-center gap-3.5 border-t border-line py-3">
               <span class="flex flex-1 flex-col">
-                <span class="font-semibold">Allow</span>
+                <span class="font-semibold">{{ t('webui.admin.server.allow') }}</span>
                 <span class="text-small text-mute">
-                  {{
-                    data.blocked
-                      ? 'Unblock this server to allow it.'
-                      : 'Island mode only federates with allowed servers.'
-                  }}
+                  {{ data.blocked ? t('webui.admin.server.allow_blocked_hint') : t('webui.admin.server.allow_hint') }}
                 </span>
               </span>
               <AdminSwitch
                 :checked="data.allowed"
-                label="Allow"
+                :label="t('webui.admin.server.allow')"
                 :disabled="data.blocked || access.isPending.value"
                 @toggle="setAccess({ allowed: !data.allowed })"
               />
             </div>
             <div class="flex items-center gap-3.5 border-t border-line py-3">
               <span class="flex flex-1 flex-col">
-                <span class="font-semibold">Include subdomains</span>
+                <span class="font-semibold">{{ t('webui.admin.server.subdomains') }}</span>
                 <span class="text-small text-mute">
-                  Also allows servers under {{ data.domain }}, like social.{{ data.domain }}.
+                  {{ t('webui.admin.server.subdomains_hint', { domain: data.domain }) }}
                 </span>
               </span>
               <AdminSwitch
                 :checked="data.allow_subdomains"
-                label="Include subdomains"
+                :label="t('webui.admin.server.subdomains')"
                 :disabled="!data.allowed || access.isPending.value"
                 @toggle="setAccess({ subdomains: !data.allow_subdomains })"
               />
@@ -467,12 +485,12 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             aria-labelledby="server-delivery"
             class="flex flex-col gap-3 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
-            <h2 id="server-delivery" class="text-title">Delivery</h2>
+            <h2 id="server-delivery" class="text-title">{{ t('webui.admin.server.delivery_title') }}</h2>
             <span class="inline-flex items-center gap-2 text-body-lg font-semibold">
               <span class="size-2.5 rounded-full" :class="SERVER_STATE_DOTS[data.state]" aria-hidden="true" />
               {{
                 data.blocked
-                  ? 'Blocked'
+                  ? t('webui.common.blocked')
                   : serverStateLabel(data.state === 'limited' ? 'healthy' : data.state, data.delivery)
               }}
             </span>
@@ -495,12 +513,16 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               :disabled="retry.isPending.value"
               @click="retryNow"
             >
-              {{ retry.isPending.value ? 'Retrying' : 'Retry now' }}
+              {{ retry.isPending.value ? t('webui.admin.server.retrying') : t('webui.admin.server.retry_now') }}
             </button>
             <p class="border-t border-line pt-3 text-caption text-mute">
-              Delivery pauses after {{ data.breaker.threshold }} failures in a row, waits up to
-              {{ formatSpan(data.breaker.max_backoff) }} between tries, and stops after
-              {{ data.breaker.fail_after_days }} days without an answer.
+              {{
+                t('webui.admin.server.breaker_note', {
+                  threshold: data.breaker.threshold,
+                  span: formatSpan(data.breaker.max_backoff),
+                  days: data.breaker.fail_after_days,
+                })
+              }}
             </p>
           </section>
 
@@ -508,7 +530,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             aria-labelledby="server-info"
             class="flex flex-col gap-2 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
           >
-            <h2 id="server-info" class="text-title">Server info</h2>
+            <h2 id="server-info" class="text-title">{{ t('webui.admin.server.info_title') }}</h2>
             <dl class="m-0 flex flex-col">
               <div
                 v-for="item in info"
@@ -526,7 +548,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               :disabled="refresh.isPending.value || data.blocked"
               @click="refreshInfo"
             >
-              {{ refresh.isPending.value ? 'Refreshing' : 'Refresh info' }}
+              {{ refresh.isPending.value ? t('webui.admin.server.refreshing') : t('webui.admin.server.refresh_info') }}
             </button>
           </section>
         </aside>
@@ -535,10 +557,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 
     <ConfirmModal
       v-if="confirmingBlock && data"
-      :title="`Block ${data.domain}`"
-      :body="`Nothing is sent to or accepted from ${data.domain}, and its people and posts are hidden here. Follows between people here and there stop working.${data.allowed ? ' It also comes off the allowlist.' : ''} You can unblock it later.`"
-      confirm-label="Block"
-      pending-label="Blocking"
+      :title="t('webui.admin.server.block_domain', { domain: data.domain })"
+      :body="
+        data.allowed
+          ? t('webui.admin.server.block_body_allowed', { domain: data.domain })
+          : t('webui.admin.server.block_body', { domain: data.domain })
+      "
+      :confirm-label="t('webui.common.block')"
+      :pending-label="t('webui.common.blocking')"
       tone="danger"
       :pending="save.isPending.value"
       :error="saveError"

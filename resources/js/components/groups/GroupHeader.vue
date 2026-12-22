@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -15,7 +16,7 @@ import IconButton from '@/components/IconButton.vue'
 import { useLayout } from '@/composables/useLayout'
 import { useSession } from '@/composables/useSession'
 import type { Group } from '@/types/groups'
-import { pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { groupSearchRoute, searchLock } from '@/utils/groupSearch'
 import { GROUP_TABS, groupRoute, groupSettingsRoute, membershipLabel, type GroupTab } from '@/utils/groups'
 
@@ -24,6 +25,7 @@ const props = defineProps<{
   tab: GroupTab
 }>()
 
+const { t } = useI18n()
 const { active } = useLayout()
 const { user } = useSession()
 const dropdown = ref<InstanceType<typeof DropdownMenu> | null>(null)
@@ -35,18 +37,27 @@ const queryClient = useQueryClient()
 const remote = computed(() => props.group.remote ?? null)
 const lock = computed(() => searchLock(props.group, user.value))
 const handle = computed(() => (props.group.acct ? `!${props.group.acct}` : null))
-const meta = computed(() =>
-  (remote.value
-    ? [remote.value.software, pluralize(props.group.member_count, 'member', 'members')]
-    : [`${membershipLabel(props.group.membership)} group`, pluralize(props.group.member_count, 'member', 'members')]
+const meta = computed(() => {
+  const members = t(
+    'webui.groups.group_header.member_count',
+    { count: formatCount(props.group.member_count) },
+    props.group.member_count,
+  )
+  return (
+    remote.value
+      ? [remote.value.software, members]
+      : [
+          t('webui.groups.group_header.membership_group', { membership: membershipLabel(props.group.membership) }),
+          members,
+        ]
   )
     .filter(Boolean)
-    .join(' · '),
-)
+    .join(' · ')
+})
 const tabs = computed(() =>
   GROUP_TABS.filter((item) => !remote.value || (item.key !== 'topics' && item.key !== 'members')).map((item) => ({
     key: item.key,
-    label: item.label,
+    label: t(item.label),
     to: groupRoute(props.group.id, item.key),
     active: item.key === props.tab,
   })),
@@ -153,7 +164,7 @@ async function copyLink() {
             data-group-host
           >
             <AppIcon name="globe-outline" :size="13" />
-            Hosted on {{ remote.host }}
+            {{ t('webui.groups.group_header.hosted_on', { host: remote.host }) }}
           </a>
         </div>
       </div>
@@ -174,14 +185,14 @@ async function copyLink() {
           @click="inviting = true"
         >
           <AppIcon name="person-add-outline" :size="18" />
-          Invite
+          {{ t('webui.groups.group_header.invite') }}
         </button>
         <GroupNotifyMenu v-if="group.self?.is_member" :group="group" :level="group.self.notify_level ?? 'default'" />
-        <DropdownMenu ref="dropdown" label="Group options" :title="group.name">
+        <DropdownMenu ref="dropdown" :label="t('webui.groups.group_header.options')" :title="group.name">
           <template #trigger="{ toggle, expanded }">
             <IconButton
               icon="ellipsis-horizontal"
-              label="Group options"
+              :label="t('webui.groups.group_header.options')"
               :size="20"
               class="bg-tile"
               aria-haspopup="menu"
@@ -194,25 +205,25 @@ async function copyLink() {
             icon="settings-outline"
             :to="groupSettingsRoute(group.id, group.self.can_manage ? 'general' : 'reports')"
           >
-            Manage group
+            {{ t('webui.groups.group_header.manage') }}
           </DropdownItem>
           <DropdownItem icon="link-outline" keep-open @select="copyLink">
-            {{ copied ? 'Link copied' : 'Copy link' }}
+            {{ copied ? t('webui.common.link_copied') : t('webui.common.copy_link') }}
           </DropdownItem>
           <DropdownItem v-if="handle" icon="at-outline" keep-open @select="copyHandle">
-            {{ copiedHandle ? 'Handle copied' : 'Copy handle' }}
+            {{ copiedHandle ? t('webui.groups.group_header.handle_copied') : t('webui.common.copy_handle') }}
           </DropdownItem>
           <DropdownItem v-if="remote?.url" icon="open-outline" :href="remote.url" external>
-            Open on {{ remote.host }}
+            {{ t('webui.groups.group_header.open_on', { host: remote.host }) }}
           </DropdownItem>
           <DropdownItem v-if="group.founder" icon="person-outline" :to="`/@${group.founder.acct}`">
-            View founder
+            {{ t('webui.groups.group_header.view_founder') }}
           </DropdownItem>
         </DropdownMenu>
       </div>
     </header>
 
-    <GroupPills label="Group sections" :items="tabs" />
+    <GroupPills :label="t('webui.groups.group_header.sections')" :items="tabs" />
 
     <RouterLink
       v-if="!lock"
@@ -221,7 +232,7 @@ async function copyLink() {
       data-group-search-entry
     >
       <AppIcon name="search-outline" :size="18" class="shrink-0" />
-      <span class="truncate text-[15px]">Search this group</span>
+      <span class="truncate text-[15px]">{{ t('webui.groups.group_header.search') }}</span>
     </RouterLink>
     <span
       v-else
@@ -229,7 +240,13 @@ async function copyLink() {
       data-group-search-locked
     >
       <AppIcon name="lock-closed-outline" :size="16" class="shrink-0" />
-      <span class="truncate text-[15px]">{{ lock === 'private' ? 'Search is for members' : 'Log in to search' }}</span>
+      <span class="truncate text-[15px]">
+        {{
+          lock === 'private'
+            ? t('webui.groups.group_header.search_members')
+            : t('webui.groups.group_header.search_log_in')
+        }}
+      </span>
     </span>
 
     <GroupInviteModal v-if="inviting" :group="group" @close="inviting = false" />

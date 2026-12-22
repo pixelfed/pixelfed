@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import { useDebounced } from '@/composables/useDebounced'
@@ -7,8 +8,9 @@ import { useMarkGroupsSeen, useYourGroups } from '@/composables/useGroups'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import type { YourGroup } from '@/types/groups'
-import { pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { groupRoute, membershipLabel, roleLabel } from '@/utils/groups'
+const { t } = useI18n()
 
 defineProps<{
   canCreate: boolean
@@ -41,22 +43,30 @@ useInfiniteScroll(sentinel, () => {
 })
 
 function count(group: YourGroup): string {
-  return `${group.activity.more ? '99+' : group.activity.new_posts} new`
+  return t('webui.groups.group_yours_list.count_new', { count: group.activity.more ? '99+' : group.activity.new_posts })
 }
 
 function poster(group: YourGroup): string {
   const account = group.activity.last_account
-  const name = account ? account.display_name || account.username : 'Someone'
-  return `${name} posted ${timeAgo(group.activity.last_post_at)}`
+  const name = account ? account.display_name || account.username : t('webui.groups.group_yours_list.someone')
+  return t('webui.groups.group_yours_list.posted_ago', { name, time: timeAgo(group.activity.last_post_at) })
 }
 
 function about(group: YourGroup): string {
-  const members = pluralize(group.member_count, 'member', 'members')
-  return group.remote ? `${group.remote.host} · ${members}` : `${membershipLabel(group.membership)} group · ${members}`
+  const members = t(
+    'webui.groups.group_yours_list.member_count',
+    { count: formatCount(group.member_count) },
+    group.member_count,
+  )
+  return group.remote
+    ? `${group.remote.host} · ${members}`
+    : `${t('webui.groups.group_yours_list.membership_group', { membership: membershipLabel(group.membership) })} · ${members}`
 }
 
 function active(group: YourGroup): string {
-  return group.last_active_at ? `Active ${timeAgo(group.last_active_at)}` : ''
+  return group.last_active_at
+    ? t('webui.groups.group_yours_list.active_ago', { time: timeAgo(group.last_active_at) })
+    : ''
 }
 
 function role(group: YourGroup): string {
@@ -75,11 +85,11 @@ const chip =
       class="flex h-12 items-center gap-2.5 rounded-full bg-tile px-4 has-[:focus-visible]:ring-[1.5px] has-[:focus-visible]:ring-ink"
     >
       <AppIcon name="search-outline" :size="18" class="shrink-0 text-ink-soft" />
-      <span class="sr-only">Search your groups</span>
+      <span class="sr-only">{{ t('webui.groups.group_yours_list.search_label') }}</span>
       <input
         v-model="search"
         type="search"
-        placeholder="Search your groups"
+        :placeholder="t('webui.groups.group_yours_list.search_label')"
         autocomplete="off"
         class="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-mute [&::-webkit-search-cancel-button]:hidden"
         data-your-groups-search
@@ -88,7 +98,7 @@ const chip =
         v-if="search"
         type="button"
         class="flex size-8 shrink-0 items-center justify-center rounded-full text-mute hover:bg-screen hover:text-ink"
-        aria-label="Clear search"
+        :aria-label="t('webui.common.clear_search')"
         @click="search = ''"
       >
         <AppIcon name="close" :size="16" />
@@ -105,20 +115,22 @@ const chip =
       </div>
     </div>
 
-    <p v-else-if="yours.isError.value" class="py-10 text-center text-mute">Your groups did not load.</p>
+    <p v-else-if="yours.isError.value" class="py-10 text-center text-mute">
+      {{ t('webui.groups.group_yours_list.load_failed') }}
+    </p>
 
     <div
       v-else-if="list.length === 0 && term"
       class="flex flex-col items-center gap-2 rounded-tile bg-tile px-6 py-12 text-center"
       data-your-groups-nomatch
     >
-      <p class="font-semibold">None of your groups match “{{ term }}”</p>
-      <p class="text-small text-pretty text-mute">There might be one you haven't joined yet.</p>
+      <p class="font-semibold">{{ t('webui.groups.group_yours_list.no_match_title', { term }) }}</p>
+      <p class="text-small text-pretty text-mute">{{ t('webui.groups.group_yours_list.no_match_hint') }}</p>
       <RouterLink
         :to="{ name: 'groups', query: { q: term } }"
         class="mt-2 inline-flex h-touch items-center rounded-full bg-surface px-[18px] text-[15px] font-semibold shadow-[inset_0_0_0_1px_var(--color-edge)] dark:bg-screen"
       >
-        Search all groups
+        {{ t('webui.groups.group_yours_list.search_all') }}
       </RouterLink>
     </div>
 
@@ -128,23 +140,23 @@ const chip =
       data-your-groups-empty
     >
       <AppIcon name="people-outline" :size="32" class="text-mute" />
-      <p class="font-semibold">Groups you join show up here</p>
+      <p class="font-semibold">{{ t('webui.groups.group_yours_list.empty_title') }}</p>
       <p class="max-w-[300px] text-small text-pretty text-mute">
-        Find people into the same things as you, or start a group of your own.
+        {{ t('webui.groups.group_yours_list.empty_hint') }}
       </p>
       <div class="mt-2 flex gap-2">
         <RouterLink
           :to="{ name: 'groupsDiscover' }"
           class="inline-flex h-touch items-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
         >
-          Discover groups
+          {{ t('webui.groups.group_yours_list.discover') }}
         </RouterLink>
         <RouterLink
           v-if="canCreate"
           :to="{ name: 'groupsCreate' }"
           class="inline-flex h-touch items-center rounded-full bg-surface px-[18px] text-[15px] font-semibold shadow-[inset_0_0_0_1px_var(--color-edge)] dark:bg-screen"
         >
-          Create
+          {{ t('webui.groups.group_yours_list.create') }}
         </RouterLink>
       </div>
     </div>
@@ -152,7 +164,7 @@ const chip =
     <template v-else>
       <section v-if="fresh.length" aria-labelledby="your-groups-new" class="flex flex-col" data-your-groups-new>
         <div class="mb-1 flex h-8 items-center justify-between">
-          <h2 id="your-groups-new" :class="heading">New posts</h2>
+          <h2 id="your-groups-new" :class="heading">{{ t('webui.groups.group_yours_list.new_posts') }}</h2>
           <button
             v-if="!term"
             type="button"
@@ -161,7 +173,7 @@ const chip =
             data-your-groups-seen
             @click="markSeen.mutate()"
           >
-            Mark all as seen
+            {{ t('webui.groups.group_yours_list.mark_seen') }}
           </button>
         </div>
         <ul class="flex flex-col">
@@ -202,7 +214,11 @@ const chip =
 
       <section v-if="quiet.length" aria-labelledby="your-groups-quiet" class="flex flex-col" data-your-groups-quiet>
         <h2 id="your-groups-quiet" :class="[heading, 'mb-1 flex h-8 items-center']">
-          {{ fresh.length || term ? 'Caught up' : 'All caught up' }}
+          {{
+            fresh.length || term
+              ? t('webui.groups.group_yours_list.caught_up')
+              : t('webui.groups.group_yours_list.all_caught_up')
+          }}
         </h2>
         <ul class="flex flex-col">
           <li v-for="group in quiet" :key="group.id">

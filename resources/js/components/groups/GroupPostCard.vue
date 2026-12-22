@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
@@ -18,7 +19,7 @@ import { useTranslatable } from '@/composables/useTranslation'
 import { requireSignIn } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
 import type { GroupMediaLayout, GroupPost } from '@/types/groups'
-import { formatCount, pluralize, timeAgo } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
 import { groupPostRoute, groupPostUrl, groupRoute, groupTopicRoute } from '@/utils/groups'
 
 const props = withDefaults(
@@ -41,6 +42,7 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const like = useGroupPostLike()
 const guest = appConfig.guest
 const shared = ref(false)
@@ -132,14 +134,14 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
             ·
             <span class="inline-flex items-center gap-0.5 align-bottom font-semibold text-ink" data-group-pinned-label>
               <AppIcon name="pin" :size="12" />
-              Pinned
+              {{ t('webui.common.pinned') }}
             </span>
           </template>
           <template v-if="post.comments_disabled">
             ·
             <span class="inline-flex items-center gap-0.5 align-bottom" data-group-comments-off>
               <AppIcon name="lock-closed-outline" :size="12" />
-              Comments off
+              {{ t('webui.groups.group_post_card.comments_off') }}
             </span>
           </template>
           <template v-if="post.origin">
@@ -150,7 +152,7 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
               target="_blank"
               rel="noopener noreferrer nofollow"
               class="inline-flex items-center gap-0.5 align-bottom hover:underline"
-              :title="`View on ${post.origin.domain}`"
+              :title="t('webui.groups.group_post_card.view_on', { domain: post.origin.domain })"
               data-group-origin
             >
               <AppIcon name="globe-outline" :size="12" />
@@ -204,17 +206,17 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
       class="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-2xl bg-tile px-6 text-center"
     >
       <AppIcon name="eye-off-outline" :size="26" class="text-ink-soft" />
-      <span class="font-semibold">Sensitive content</span>
+      <span class="font-semibold">{{ t('webui.common.sensitive_content') }}</span>
       <span class="max-w-[300px] text-small text-pretty text-mute">
         <EmojiText v-if="post.spoiler_text" :text="post.spoiler_text" :emojis="post.emojis" />
-        <template v-else>The group moderators marked this post as sensitive.</template>
+        <template v-else>{{ t('webui.groups.group_post_card.sensitive_hint') }}</template>
       </span>
       <button
         type="button"
         class="mt-1 inline-flex h-9 items-center rounded-full border-[1.5px] border-ink px-4 text-[14px] font-semibold"
         @click="revealed = true"
       >
-        Show
+        {{ t('webui.common.show') }}
       </button>
     </div>
 
@@ -255,7 +257,7 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
             canSeeLikes ? 'rounded-l-full pr-1 pl-2 hover:bg-screen' : 'rounded-full px-2 hover:bg-screen',
           ]"
           :aria-pressed="post.favourited"
-          :aria-label="post.favourited ? 'Unlike' : 'Like'"
+          :aria-label="post.favourited ? t('webui.groups.group_post_card.unlike') : t('webui.common.like')"
           :disabled="!canInteract && !guest"
           @click="toggleLike"
         >
@@ -266,7 +268,13 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
           v-if="canSeeLikes"
           type="button"
           class="flex h-9 min-w-7 items-center rounded-r-full pr-2.5 pl-1 text-[14px] font-semibold text-ink-soft hover:bg-screen"
-          :aria-label="`See who liked this, ${pluralize(post.favourites_count, 'like', 'likes')}`"
+          :aria-label="
+            t(
+              'webui.groups.group_post_card.likes_label',
+              { count: formatCount(post.favourites_count) },
+              post.favourites_count,
+            )
+          "
           @click="showLikes = true"
         >
           {{ formatCount(post.favourites_count) }}
@@ -276,8 +284,10 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
         v-if="!detail"
         :to="postRoute"
         :class="commentAction"
-        :aria-label="post.comments_disabled ? 'Comments, turned off' : 'Comments'"
-        :title="post.comments_disabled ? 'Comments are turned off' : undefined"
+        :aria-label="
+          post.comments_disabled ? t('webui.groups.group_post_card.comments_label_off') : t('webui.common.comments')
+        "
+        :title="post.comments_disabled ? t('webui.groups.group_post_card.comments_off_title') : undefined"
         :data-comments-off="post.comments_disabled ? '' : undefined"
       >
         <AppIcon name="chatbubble-outline" :size="22" />
@@ -285,11 +295,13 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
       </RouterLink>
       <span v-else :class="commentAction" :data-comments-off="post.comments_disabled ? '' : undefined">
         <AppIcon name="chatbubble-outline" :size="22" />
-        {{ pluralize(post.reply_count, 'comment', 'comments') }}
+        {{
+          t('webui.groups.group_post_card.comment_count', { count: formatCount(post.reply_count) }, post.reply_count)
+        }}
       </span>
       <button type="button" :class="action" @click="share">
         <AppIcon name="share-outline" :size="22" />
-        {{ shared ? 'Link copied' : 'Share' }}
+        {{ shared ? t('webui.common.link_copied') : t('webui.common.share') }}
       </button>
     </div>
 

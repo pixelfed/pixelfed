@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { secondaryButton } from '@/utils/form'
+import { useI18n } from 'vue-i18n'
 
 const props = withDefaults(
   defineProps<{
@@ -16,11 +17,11 @@ const props = withDefaults(
     avatars?: boolean
   }>(),
   {
-    failed: 'This list did not load.',
     avatars: true,
   },
 )
 
+const { t } = useI18n()
 const emit = defineEmits<{
   more: []
   retry: []
@@ -39,8 +40,8 @@ useInfiniteScroll(sentinel, () => {
   <SettingsSkeleton v-if="pending" :rows="5" :avatars="avatars" />
 
   <div v-else-if="error" class="flex flex-col items-start gap-3 py-6">
-    <p class="text-mute">{{ failed }}</p>
-    <button type="button" :class="secondaryButton" @click="emit('retry')">Try again</button>
+    <p class="text-mute">{{ failed ?? t('webui.settings.settings_list.failed') }}</p>
+    <button type="button" :class="secondaryButton" @click="emit('retry')">{{ t('webui.common.try_again') }}</button>
   </div>
 
   <p v-else-if="count === 0" class="py-6 text-pretty text-mute">{{ empty }}</p>

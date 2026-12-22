@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { FollowListKind } from '@/api/follows'
 import { keys } from '@/api/keys'
 import { blockAccount, fetchFollowedTags, muteAccount, removeFollower, unfollowTag } from '@/api/relationships'
@@ -22,35 +23,37 @@ import type { Paginated } from '@/lib/pagination'
 import type { Account } from '@/types/pixelfed'
 import { secondaryButton } from '@/utils/form'
 
+const { t } = useI18n()
+
 type Tab = FollowListKind | 'hashtags'
 type Action = 'remove' | 'mute' | 'block'
 
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'followers', label: 'Followers' },
-  { key: 'following', label: 'Following' },
-  { key: 'hashtags', label: 'Hashtags' },
-]
+const TABS = computed<{ key: Tab; label: string }[]>(() => [
+  { key: 'followers', label: t('webui.common.followers') },
+  { key: 'following', label: t('webui.common.following') },
+  { key: 'hashtags', label: t('webui.common.hashtags') },
+])
 
-const ACTION_COPY: Record<Action, { title: string; body: string; label: string; pending: string }> = {
+const ACTION_COPY = computed<Record<Action, { title: string; body: string; label: string; pending: string }>>(() => ({
   remove: {
-    title: 'Remove follower',
-    body: "They won't be told you removed them. They can follow you again unless your account is private.",
-    label: 'Remove',
-    pending: 'Removing',
+    title: t('webui.settings.relationships.remove_follower'),
+    body: t('webui.settings.relationships.remove_body'),
+    label: t('webui.common.remove'),
+    pending: t('webui.common.removing'),
   },
   mute: {
-    title: 'Mute account',
-    body: "You won't see their posts in your feeds. They won't be told.",
-    label: 'Mute',
-    pending: 'Muting',
+    title: t('webui.settings.relationships.mute_title'),
+    body: t('webui.settings.relationships.mute_body'),
+    label: t('webui.common.mute'),
+    pending: t('webui.settings.relationships.muting'),
   },
   block: {
-    title: 'Block account',
-    body: "They won't be able to follow you, see your posts or message you, and they'll stop following you.",
-    label: 'Block',
-    pending: 'Blocking',
+    title: t('webui.settings.relationships.block_title'),
+    body: t('webui.settings.relationships.block_body'),
+    label: t('webui.common.block'),
+    pending: t('webui.common.blocking'),
   },
-}
+}))
 
 const { active } = useLayout()
 const { user } = useSession()
@@ -121,11 +124,11 @@ function confirmAction() {
 </script>
 
 <template>
-  <SettingsPage page="Relationships" title="Relationships">
+  <SettingsPage page="Relationships" :title="t('webui.settings.relationships.title')">
     <SegmentedTabs
       v-model="tab"
       :options="TABS"
-      label="Relationship type"
+      :label="t('webui.settings.relationships.type_label')"
       :variant="active === 'dock' ? 'pill' : 'underline'"
     />
 
@@ -137,7 +140,7 @@ function confirmAction() {
       :has-more="tags.query.hasNextPage.value"
       :loading-more="tags.query.isFetchingNextPage.value"
       :avatars="false"
-      empty="You aren't following any hashtags."
+      :empty="t('webui.settings.relationships.empty_hashtags')"
       @more="tags.query.fetchNextPage()"
       @retry="tags.query.refetch()"
     >
@@ -160,7 +163,7 @@ function confirmAction() {
           :disabled="unfollow.isPending.value && unfollow.variables.value === tag.name"
           @click="unfollow.mutate(tag.name)"
         >
-          Unfollow
+          {{ t('webui.settings.relationships.unfollow') }}
         </button>
       </div>
     </SettingsList>
@@ -172,7 +175,11 @@ function confirmAction() {
       :count="accountItems.length"
       :has-more="accounts.hasNextPage.value"
       :loading-more="accounts.isFetchingNextPage.value"
-      :empty="tab === 'followers' ? 'Nobody follows you yet.' : 'You aren\'t following anyone yet.'"
+      :empty="
+        tab === 'followers'
+          ? t('webui.settings.relationships.empty_followers')
+          : t('webui.settings.relationships.empty_following')
+      "
       @more="accounts.fetchNextPage()"
       @retry="accounts.refetch()"
     >
@@ -188,21 +195,28 @@ function confirmAction() {
         class="min-h-[68px]"
       >
         <FollowButton :account="account" variant="pill" />
-        <DropdownMenu :label="`Options for ${account.acct}`" :title="account.acct">
+        <DropdownMenu
+          :label="t('webui.settings.relationships.options_for', { acct: account.acct })"
+          :title="account.acct"
+        >
           <template #trigger="{ toggle, expanded }">
             <IconButton
               icon="ellipsis-horizontal"
-              :label="`Options for ${account.acct}`"
+              :label="t('webui.settings.relationships.options_for', { acct: account.acct })"
               aria-haspopup="menu"
               :aria-expanded="expanded"
               @click="toggle"
             />
           </template>
           <DropdownItem v-if="tab === 'followers'" icon="close" @select="ask('remove', account)">
-            Remove follower
+            {{ t('webui.settings.relationships.remove_follower') }}
           </DropdownItem>
-          <DropdownItem icon="eye-off-outline" @select="ask('mute', account)">Mute</DropdownItem>
-          <DropdownItem icon="ban-outline" tone="danger" @select="ask('block', account)">Block</DropdownItem>
+          <DropdownItem icon="eye-off-outline" @select="ask('mute', account)">
+            {{ t('webui.common.mute') }}
+          </DropdownItem>
+          <DropdownItem icon="ban-outline" tone="danger" @select="ask('block', account)">
+            {{ t('webui.common.block') }}
+          </DropdownItem>
         </DropdownMenu>
       </AccountRow>
     </SettingsList>

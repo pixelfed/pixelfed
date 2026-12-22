@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   uploaded: [emoji: AdminEmoji]
 }>()
 
+const { t } = useI18n()
 const upload = useUploadEmoji()
 
 const file = ref<File | null>(null)
@@ -48,23 +50,42 @@ const info = computed(() => {
 })
 const keepHint = computed(() => {
   if (overCeiling.value) {
-    return `Over ${emojiBytes(props.limits.ceiling)}, the most this server keeps`
+    return t('webui.admin.emoji_upload_modal.keep_hint_ceiling', { max: emojiBytes(props.limits.ceiling) })
   }
   if (overLimit.value) {
-    return `${emojiBytes(bytes.value)}, over the ${emojiBytes(props.limits.limit)} limit. Staff can keep it.`
+    return t('webui.admin.emoji_upload_modal.keep_hint_limit', {
+      size: emojiBytes(bytes.value),
+      limit: emojiBytes(props.limits.limit),
+    })
   }
   return size.value
-    ? `${emojiBytes(bytes.value)}, ${size.value.width} × ${size.value.height}, as you picked it`
-    : 'As you picked it'
+    ? t('webui.admin.emoji_upload_modal.keep_hint_size', {
+        size: emojiBytes(bytes.value),
+        width: size.value.width,
+        height: size.value.height,
+      })
+    : t('webui.admin.emoji_upload_modal.keep_hint_plain')
 })
 const choices = computed(() => [
   {
     key: true,
-    label: 'Shrink it',
-    hint: `Fits in ${props.limits.shrink_size} × ${props.limits.shrink_size}, ${props.limits.webp_local ? 'saved as WebP' : 'recompressed'}. Usually 10 to 40 KB.`,
+    label: t('webui.admin.emoji_upload_modal.shrink_label'),
+    hint: t(
+      props.limits.webp_local
+        ? 'webui.admin.emoji_upload_modal.shrink_hint_webp'
+        : 'webui.admin.emoji_upload_modal.shrink_hint_recompress',
+      {
+        size: props.limits.shrink_size,
+      },
+    ),
     disabled: false,
   },
-  { key: false, label: 'Keep the original', hint: keepHint.value, disabled: overCeiling.value },
+  {
+    key: false,
+    label: t('webui.admin.emoji_upload_modal.keep_label'),
+    hint: keepHint.value,
+    disabled: overCeiling.value,
+  },
 ])
 
 function measure(chosen: File, url: string) {
@@ -89,7 +110,10 @@ function pick(event: Event) {
   }
   if (chosen.size > props.limits.intake) {
     errors.value = {
-      file: `That image is ${emojiBytes(chosen.size)}. The most you can upload is ${emojiBytes(props.limits.intake)}.`,
+      file: t('webui.admin.emoji_upload_modal.too_large', {
+        size: emojiBytes(chosen.size),
+        max: emojiBytes(props.limits.intake),
+      }),
     }
     return
   }
@@ -128,7 +152,7 @@ function submit() {
         const fields = getValidationErrors(failure)
         errors.value = Object.fromEntries(Object.entries(fields).map(([key, list]) => [key, list[0] ?? '']))
         if (!Object.keys(errors.value).length) {
-          error.value = getErrorMessage(failure, 'The emoji could not be uploaded.')
+          error.value = getErrorMessage(failure, t('webui.admin.emoji_upload_modal.upload_error'))
         }
       },
     },
@@ -143,11 +167,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ModalShell label="Upload emoji" panel="w-full max-w-[480px]" @close="emit('close')">
+  <ModalShell :label="t('webui.admin.emoji_upload_modal.title')" panel="w-full max-w-[480px]" @close="emit('close')">
     <form class="flex max-h-full w-full flex-col overflow-hidden rounded-tile bg-surface" @submit.prevent="submit">
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
-        <h2 class="truncate font-display text-title-sm">Upload emoji</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <h2 class="truncate font-display text-title-sm">{{ t('webui.admin.emoji_upload_modal.title') }}</h2>
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
         <div class="flex items-center gap-4">
@@ -163,10 +187,12 @@ onBeforeUnmount(() => {
               @change="pick"
             />
             <button type="button" :class="secondaryButton" @click="fileEl?.click()">
-              {{ file ? 'Choose another image' : 'Choose an image' }}
+              {{
+                file ? t('webui.admin.emoji_upload_modal.choose_another') : t('webui.admin.emoji_upload_modal.choose')
+              }}
             </button>
             <span v-if="info" class="text-small text-mute" data-emoji-file-info>{{ info }}</span>
-            <span v-else class="text-small text-mute">PNG, JPG, GIF or WebP. Square works best.</span>
+            <span v-else class="text-small text-mute">{{ t('webui.admin.emoji_upload_modal.formats_hint') }}</span>
             <span v-if="errors.file" class="text-small text-like" role="alert">{{ errors.file }}</span>
           </div>
         </div>
@@ -177,17 +203,33 @@ onBeforeUnmount(() => {
           data-emoji-over-limit
         >
           <AppIcon name="warning-outline" :size="18" class="mt-px shrink-0 text-like" />
-          <span v-if="overCeiling">
-            <b class="font-semibold">{{ emojiBytes(bytes) }} is over {{ emojiBytes(limits.ceiling) }}</b>
-            , the most this server keeps, so it will be shrunk.
-          </span>
-          <span v-else>
-            <b class="font-semibold">{{ emojiBytes(bytes) }} is over the {{ emojiBytes(limits.limit) }} limit.</b>
-            Shrink it, or keep the original.
-          </span>
+          <I18nT v-if="overCeiling" keypath="webui.admin.emoji_upload_modal.over_ceiling" tag="span" scope="global">
+            <template #amount>
+              <b class="font-semibold">
+                {{
+                  t('webui.admin.emoji_upload_modal.over_ceiling_amount', {
+                    size: emojiBytes(bytes),
+                    ceiling: emojiBytes(limits.ceiling),
+                  })
+                }}
+              </b>
+            </template>
+          </I18nT>
+          <I18nT v-else keypath="webui.admin.emoji_upload_modal.over_limit" tag="span" scope="global">
+            <template #amount>
+              <b class="font-semibold">
+                {{
+                  t('webui.admin.emoji_upload_modal.over_limit_amount', {
+                    size: emojiBytes(bytes),
+                    limit: emojiBytes(limits.limit),
+                  })
+                }}
+              </b>
+            </template>
+          </I18nT>
         </div>
         <fieldset v-if="file" class="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend class="mb-2 font-semibold">Size</legend>
+          <legend class="mb-2 font-semibold">{{ t('webui.common.size') }}</legend>
           <label
             v-for="choice in choices"
             :key="String(choice.key)"
@@ -213,7 +255,11 @@ onBeforeUnmount(() => {
             </span>
           </label>
         </fieldset>
-        <FormField label="Shortcode" for="emoji-shortcode" :error="errors.shortcode">
+        <FormField
+          :label="t('webui.admin.emoji_upload_modal.shortcode')"
+          for="emoji-shortcode"
+          :error="errors.shortcode"
+        >
           <input
             id="emoji-shortcode"
             v-model="shortcode"
@@ -226,16 +272,20 @@ onBeforeUnmount(() => {
           />
         </FormField>
         <p class="-mt-2 text-small text-mute">
-          People type :{{ shortcode.replace(/:/g, '') || 'shortcode' }}: to use it. Letters, numbers and underscores.
+          {{
+            t('webui.admin.emoji_upload_modal.shortcode_hint', {
+              emoji: `:${shortcode.replace(/:/g, '') || t('webui.admin.emoji_upload_modal.shortcode_fallback')}:`,
+            })
+          }}
         </p>
-        <FormField label="Category" for="emoji-category">
+        <FormField :label="t('webui.common.category')" for="emoji-category">
           <input
             id="emoji-category"
             v-model="category"
             type="text"
             list="emoji-upload-categories"
             maxlength="60"
-            placeholder="Optional"
+            :placeholder="t('webui.admin.emoji_upload_modal.optional')"
             :class="inputClass"
           />
           <datalist id="emoji-upload-categories">
@@ -245,9 +295,9 @@ onBeforeUnmount(() => {
       </div>
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
         <span v-if="error" class="mr-auto text-caption text-like" role="alert">{{ error }}</span>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
         <button type="submit" :class="primaryButton" :disabled="!ready">
-          {{ upload.isPending.value ? 'Uploading' : 'Upload' }}
+          {{ upload.isPending.value ? t('webui.common.uploading') : t('webui.admin.emoji_upload_modal.upload') }}
         </button>
       </footer>
     </form>

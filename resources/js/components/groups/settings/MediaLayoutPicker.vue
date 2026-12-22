@@ -1,14 +1,36 @@
 <script setup lang="ts">
 import type { GroupMediaLayout } from '@/types/groups'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const model = defineModel<GroupMediaLayout>({ required: true })
 
 const OPTIONS: { value: GroupMediaLayout; title: string; text: string }[] = [
-  { value: 'strip', title: 'Strip', text: 'Photos side by side in their own shape, scroll for more' },
-  { value: 'collage', title: 'Collage', text: 'Up to four photos in a tidy block' },
-  { value: 'carousel', title: 'Carousel', text: 'One photo at a time, swipe for more' },
-  { value: 'thumbnails', title: 'Thumbnails', text: 'Small previews, the text comes first' },
-  { value: 'photo', title: 'Photo first', text: 'The first photo large, in its own shape' },
+  {
+    value: 'strip',
+    title: 'webui.groups.media_layout_picker.strip_title',
+    text: 'webui.groups.media_layout_picker.strip_text',
+  },
+  {
+    value: 'collage',
+    title: 'webui.groups.media_layout_picker.collage_title',
+    text: 'webui.groups.media_layout_picker.collage_text',
+  },
+  {
+    value: 'carousel',
+    title: 'webui.groups.media_layout_picker.carousel_title',
+    text: 'webui.groups.media_layout_picker.carousel_text',
+  },
+  {
+    value: 'thumbnails',
+    title: 'webui.groups.media_layout_picker.thumbnails_title',
+    text: 'webui.groups.media_layout_picker.thumbnails_text',
+  },
+  {
+    value: 'photo',
+    title: 'webui.groups.media_layout_picker.photo_title',
+    text: 'webui.groups.media_layout_picker.photo_text',
+  },
 ]
 
 const block = 'rounded-[3px] bg-ink/25'
@@ -16,7 +38,9 @@ const block = 'rounded-[3px] bg-ink/25'
 
 <template>
   <fieldset class="flex flex-col gap-2">
-    <legend class="pb-2 font-display text-[18px] font-bold tracking-[-0.03em]">Photos in posts</legend>
+    <legend class="pb-2 font-display text-[18px] font-bold tracking-[-0.03em]">
+      {{ t('webui.groups.media_layout_picker.legend') }}
+    </legend>
     <label
       v-for="option in OPTIONS"
       :key="option.value"
@@ -30,8 +54,8 @@ const block = 'rounded-[3px] bg-ink/25'
         :class="model === option.value ? 'border-[6px] border-ink' : 'border-[1.5px] border-edge'"
       />
       <span class="flex min-w-0 flex-1 flex-col leading-[1.3]">
-        <span class="font-semibold">{{ option.title }}</span>
-        <span class="text-small text-mute">{{ option.text }}</span>
+        <span class="font-semibold">{{ t(option.title) }}</span>
+        <span class="text-small text-mute">{{ t(option.text) }}</span>
       </span>
       <span aria-hidden="true" class="flex h-12 w-[72px] shrink-0 gap-[3px] overflow-hidden rounded-md">
         <template v-if="option.value === 'strip'">

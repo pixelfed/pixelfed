@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { keys } from '@/api/keys'
 import { addAlias, fetchAliases, removeAlias } from '@/api/settings'
 import AppIcon from '@/components/AppIcon.vue'
@@ -14,6 +15,8 @@ import { getErrorMessage, getValidationErrors } from '@/lib/http'
 import type { AccountAlias, AliasSettings } from '@/types/settings'
 import { timeAgo } from '@/utils/format'
 import { inputClass, primaryButton, secondaryButton } from '@/utils/form'
+
+const { t } = useI18n()
 
 const queryClient = useQueryClient()
 
@@ -74,19 +77,19 @@ function confirmRemove() {
 <template>
   <SettingsPage
     page="Account aliases"
-    title="Account aliases"
-    description="Moving here from another account? Add your old account as an alias first, then start the move from your old account."
+    :title="t('webui.settings.aliases.title')"
+    :description="t('webui.settings.aliases.description')"
   >
     <SettingsSkeleton v-if="query.isPending.value" :rows="2" />
     <SettingsLoadError v-else-if="query.isError.value" @retry="query.refetch()" />
 
     <SettingsNotice v-else-if="settings && !settings.enabled">
-      <p>Account aliases aren't available because federation is turned off on this server.</p>
+      <p>{{ t('webui.settings.aliases.disabled') }}</p>
     </SettingsNotice>
 
     <template v-else-if="settings">
-      <form aria-label="Add an alias" @submit.prevent="submit">
-        <FormField label="Old account" for="alias-acct" :error="addError">
+      <form :aria-label="t('webui.settings.aliases.add_alias')" @submit.prevent="submit">
+        <FormField :label="t('webui.settings.aliases.old_account')" for="alias-acct" :error="addError">
           <div class="flex items-center gap-3">
             <input
               id="alias-acct"
@@ -100,7 +103,7 @@ function confirmRemove() {
               :class="[inputClass, 'min-w-0 flex-1']"
             />
             <button type="submit" :class="primaryButton" :disabled="full || !acct.trim() || add.isPending.value">
-              {{ add.isPending.value ? 'Adding' : 'Add' }}
+              {{ add.isPending.value ? t('webui.common.adding') : t('webui.common.add') }}
             </button>
           </div>
         </FormField>
@@ -108,20 +111,22 @@ function confirmRemove() {
       <p class="-mt-3 text-caption text-mute">
         {{
           full
-            ? `You can add up to ${settings.limit} aliases.`
-            : `${settings.aliases.length} of ${settings.limit} aliases used.`
+            ? t('webui.settings.aliases.limit_reached', { limit: settings.limit })
+            : t('webui.settings.aliases.usage', { count: settings.aliases.length, limit: settings.limit })
         }}
       </p>
 
-      <p v-if="settings.aliases.length === 0" class="py-2 text-mute">No aliases yet.</p>
+      <p v-if="settings.aliases.length === 0" class="py-2 text-mute">{{ t('webui.settings.aliases.empty') }}</p>
       <ul v-else class="flex flex-col divide-y divide-line border-y border-line">
         <li v-for="alias in settings.aliases" :key="alias.id" class="flex min-h-[64px] items-center gap-3 py-2">
           <AppIcon name="link-outline" :size="22" class="shrink-0 text-mute" />
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="truncate text-[15px] font-semibold">{{ alias.acct }}</span>
-            <span class="truncate text-caption text-mute">Added {{ timeAgo(alias.created_at) }}</span>
+            <span class="truncate text-caption text-mute">
+              {{ t('webui.settings.aliases.added_time', { time: timeAgo(alias.created_at) }) }}
+            </span>
           </div>
-          <button type="button" :class="secondaryButton" @click="ask(alias)">Remove</button>
+          <button type="button" :class="secondaryButton" @click="ask(alias)">{{ t('webui.common.remove') }}</button>
         </li>
       </ul>
     </template>
@@ -129,10 +134,10 @@ function confirmRemove() {
 
   <ConfirmModal
     v-if="pending"
-    title="Remove alias"
-    :body="`${pending.acct} will no longer be linked to this account. If this account was moved to it, that redirect is removed too.`"
-    confirm-label="Remove"
-    pending-label="Removing"
+    :title="t('webui.settings.aliases.remove_title')"
+    :body="t('webui.settings.aliases.remove_body', { acct: pending.acct })"
+    :confirm-label="t('webui.common.remove')"
+    :pending-label="t('webui.common.removing')"
     tone="danger"
     :pending="remove.isPending.value"
     :error="remove.isError.value ? getErrorMessage(remove.error.value) : ''"

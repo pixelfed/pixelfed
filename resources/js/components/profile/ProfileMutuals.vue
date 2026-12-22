@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Avatar from '@/components/Avatar.vue'
 import MutualsModal from '@/components/profile/MutualsModal.vue'
 import type { Account, ProfileMutuals } from '@/types/pixelfed'
@@ -19,10 +20,17 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const open = ref(false)
 
 const named = computed(() => (props.mutuals?.accounts ?? []).slice(0, 2))
 const others = computed(() => Math.max(0, (props.mutuals?.count ?? 0) - named.value.length))
+const sentence = computed(() => {
+  if (named.value.length > 1) {
+    return others.value > 0 ? 'webui.profile.mutuals.two_others' : 'webui.profile.mutuals.two'
+  }
+  return others.value > 0 ? 'webui.profile.mutuals.one_others' : 'webui.profile.mutuals.one'
+})
 const avatars = computed(() => (props.mutuals?.accounts ?? []).slice(0, 3))
 </script>
 
@@ -43,22 +51,24 @@ const avatars = computed(() => (props.mutuals?.accounts ?? []).slice(0, 3))
         <Avatar :src="item.avatar" :name="item.username ?? item.acct" :size="20" />
       </span>
     </span>
-    <span class="min-w-0">
-      Followed by
-      <template v-for="(item, index) in named" :key="item.id">
-        <RouterLink :to="{ name: 'profile', params: { username: item.acct } }" class="font-semibold text-ink">
-          {{ item.username ?? item.acct }}
+    <I18nT :keypath="sentence" tag="span" scope="global" class="min-w-0">
+      <template #first>
+        <RouterLink :to="{ name: 'profile', params: { username: named[0].acct } }" class="font-semibold text-ink">
+          {{ named[0].username ?? named[0].acct }}
         </RouterLink>
-        <template v-if="index < named.length - 1">{{ others > 0 ? ', ' : ' and ' }}</template>
       </template>
-      <template v-if="others > 0">
-        and
-        <span v-if="plain">{{ others === 1 ? '1 other' : `${others} others` }}</span>
+      <template v-if="named.length > 1" #second>
+        <RouterLink :to="{ name: 'profile', params: { username: named[1].acct } }" class="font-semibold text-ink">
+          {{ named[1].username ?? named[1].acct }}
+        </RouterLink>
+      </template>
+      <template v-if="others > 0" #others>
+        <span v-if="plain">{{ t('webui.profile.mutuals.others', others) }}</span>
         <button v-else type="button" class="font-semibold text-ink hover:underline" @click="open = true">
-          {{ others === 1 ? '1 other' : `${others} others` }}
+          {{ t('webui.profile.mutuals.others', others) }}
         </button>
       </template>
-    </span>
+    </I18nT>
     <MutualsModal v-if="open" :account="account" @close="open = false" />
   </div>
 </template>

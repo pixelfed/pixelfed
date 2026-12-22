@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { deleteFilter, fetchFilters } from '@/api/filters'
 import { keys } from '@/api/keys'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -17,17 +18,19 @@ import type { CustomFilter, FilterAction, FilterContext } from '@/types/settings
 import { formatDate } from '@/utils/format'
 import { primaryBlockButton, primaryButton } from '@/utils/form'
 
-const CONTEXT_LABELS: Record<FilterContext, string> = {
-  home: 'Home',
-  public: 'Public feeds',
-  tags: 'Hashtags',
-}
+const { t } = useI18n()
 
-const ACTION_LABELS: Record<FilterAction, string> = {
-  warn: 'Warn',
-  blur: 'Blur',
-  hide: 'Hide',
-}
+const CONTEXT_LABELS = computed<Record<FilterContext, string>>(() => ({
+  home: t('webui.common.home'),
+  public: t('webui.settings.filters.context_public'),
+  tags: t('webui.common.hashtags'),
+}))
+
+const ACTION_LABELS = computed<Record<FilterAction, string>>(() => ({
+  warn: t('webui.settings.filters.action_warn'),
+  blur: t('webui.settings.filters.action_blur'),
+  hide: t('webui.common.hide'),
+}))
 
 const { active } = useLayout()
 const queryClient = useQueryClient()
@@ -57,11 +60,11 @@ const filters = computed(() => query.data.value ?? [])
 
 function summary(filter: CustomFilter): string {
   const parts = [
-    ACTION_LABELS[filter.filter_action] ?? filter.filter_action,
-    filter.context.map((context) => CONTEXT_LABELS[context] ?? context).join(', '),
+    ACTION_LABELS.value[filter.filter_action] ?? filter.filter_action,
+    filter.context.map((context) => CONTEXT_LABELS.value[context] ?? context).join(', '),
   ]
   if (filter.expires_at) {
-    parts.push(`Ends ${formatDate(filter.expires_at)}`)
+    parts.push(t('webui.settings.filters.ends', { date: formatDate(filter.expires_at) }))
   }
   return parts.filter(Boolean).join(' · ')
 }
@@ -81,16 +84,16 @@ function confirmDelete() {
 <template>
   <SettingsPage
     page="Filters"
-    title="Filters"
-    description="Hide or warn about posts that contain words or phrases you choose."
+    :title="t('webui.settings.filters.title')"
+    :description="t('webui.settings.filters.description')"
   >
     <button type="button" :class="isDock ? primaryBlockButton : [primaryButton, 'self-start']" @click="creating = true">
-      New filter
+      {{ t('webui.settings.filters.new_filter') }}
     </button>
 
     <SettingsSkeleton v-if="query.isPending.value" :rows="3" />
     <SettingsLoadError v-else-if="query.isError.value" @retry="query.refetch()" />
-    <p v-else-if="filters.length === 0" class="py-4 text-mute">You don't have any filters yet.</p>
+    <p v-else-if="filters.length === 0" class="py-4 text-mute">{{ t('webui.settings.filters.empty') }}</p>
 
     <ul v-else class="flex flex-col divide-y divide-line border-y border-line">
       <li v-for="filter in filters" :key="filter.id" class="flex min-h-[72px] items-center gap-3 py-2">
@@ -101,18 +104,20 @@ function confirmDelete() {
           </span>
           <span class="truncate text-caption text-mute">{{ summary(filter) }}</span>
         </button>
-        <DropdownMenu :label="`Options for ${filter.title}`" :title="filter.title">
+        <DropdownMenu :label="t('webui.settings.filters.options_for', { title: filter.title })" :title="filter.title">
           <template #trigger="{ toggle, expanded }">
             <IconButton
               icon="ellipsis-horizontal"
-              :label="`Options for ${filter.title}`"
+              :label="t('webui.settings.filters.options_for', { title: filter.title })"
               :aria-expanded="expanded"
               aria-haspopup="menu"
               @click="toggle"
             />
           </template>
-          <DropdownItem icon="create-outline" @select="editing = filter">Edit</DropdownItem>
-          <DropdownItem icon="trash-outline" tone="danger" @select="askDelete(filter)">Delete</DropdownItem>
+          <DropdownItem icon="create-outline" @select="editing = filter">{{ t('webui.common.edit') }}</DropdownItem>
+          <DropdownItem icon="trash-outline" tone="danger" @select="askDelete(filter)">
+            {{ t('webui.common.delete') }}
+          </DropdownItem>
         </DropdownMenu>
       </li>
     </ul>
@@ -123,10 +128,10 @@ function confirmDelete() {
 
   <ConfirmModal
     v-if="deleting"
-    title="Delete filter"
-    :body="`Posts matching “${deleting.title}” will show up normally again.`"
-    confirm-label="Delete"
-    pending-label="Deleting"
+    :title="t('webui.settings.filters.delete_title')"
+    :body="t('webui.settings.filters.delete_body', { title: deleting.title })"
+    :confirm-label="t('webui.common.delete')"
+    :pending-label="t('webui.common.deleting')"
     tone="danger"
     :pending="remove.isPending.value"
     :error="remove.isError.value ? getErrorMessage(remove.error.value) : ''"

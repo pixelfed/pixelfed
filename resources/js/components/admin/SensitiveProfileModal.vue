@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import SensitiveLabelsFields from '@/components/admin/SensitiveLabelsFields.vue'
@@ -19,6 +20,7 @@ const emit = defineEmits<{
   saved: [message: string]
 }>()
 
+const { t } = useI18n()
 const local = useUserSensitiveProfile()
 const remote = useRemoteSensitiveProfile()
 const save = props.target.kind === 'remote' ? remote : local
@@ -29,13 +31,19 @@ const note = ref(current.value?.note ?? '')
 const error = ref('')
 const confirmingRemove = ref(false)
 
-const title = computed(() => (current.value ? 'Sensitive profile' : 'Mark profile sensitive'))
+const title = computed(() =>
+  current.value
+    ? t('webui.admin.sensitive_profile_modal.title_edit')
+    : t('webui.admin.sensitive_profile_modal.title_add'),
+)
 const cleanNote = computed(() => (labels.value.includes('other') ? note.value.trim() : ''))
 const missing = computed(() => {
   if (labels.value.length === 0) {
-    return 'Pick what the profile includes.'
+    return t('webui.admin.sensitive_profile_modal.labels_missing')
   }
-  return labels.value.includes('other') && !cleanNote.value ? 'Describe what Other covers.' : ''
+  return labels.value.includes('other') && !cleanNote.value
+    ? t('webui.admin.sensitive_profile_modal.other_missing')
+    : ''
 })
 const dirty = computed(() => {
   const value = current.value
@@ -54,9 +62,10 @@ function submit() {
   save.mutate(
     { id: props.target.id, input: { labels: labels.value, note: cleanNote.value || null } },
     {
-      onSuccess: () => emit('saved', `@${props.target.acct} is marked sensitive.`),
+      onSuccess: () =>
+        emit('saved', t('webui.admin.sensitive_profile_modal.marked_notice', { name: props.target.acct })),
       onError: (failure) => {
-        error.value = getErrorMessage(failure, 'The label could not be saved.')
+        error.value = getErrorMessage(failure, t('webui.admin.sensitive_profile_modal.save_failed'))
       },
     },
   )
@@ -70,9 +79,10 @@ function remove() {
   save.mutate(
     { id: props.target.id, input: null },
     {
-      onSuccess: () => emit('saved', `@${props.target.acct} is no longer marked sensitive.`),
+      onSuccess: () =>
+        emit('saved', t('webui.admin.sensitive_profile_modal.unmarked_notice', { name: props.target.acct })),
       onError: (failure) => {
-        error.value = getErrorMessage(failure, 'The label could not be removed.')
+        error.value = getErrorMessage(failure, t('webui.admin.sensitive_profile_modal.remove_failed'))
       },
     },
   )
@@ -88,20 +98,23 @@ function remove() {
     >
       <header class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line pr-3 pl-7">
         <h2 class="truncate font-display text-title-sm">{{ title }}</h2>
-        <IconButton icon="close" label="Close" @click="emit('close')" />
+        <IconButton icon="close" :label="t('webui.common.close')" @click="emit('close')" />
       </header>
       <div class="flex min-h-0 flex-col gap-4 overflow-y-auto px-7 py-5">
         <p class="text-small text-ink-soft">
-          People must log in and see a warning before @{{ target.acct }}'s profile opens. Their posts are marked
-          sensitive and kept out of Discover, trending and search.
+          {{ t('webui.admin.sensitive_profile_modal.intro', { name: target.acct }) }}
         </p>
         <SensitiveLabelsFields v-model:labels="labels" v-model:note="note" id-prefix="user-labels" />
         <div v-if="current" class="flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <template v-if="confirmingRemove">
-            <span class="flex-1 text-small text-ink-soft">Remove the label? The profile opens to everyone again.</span>
-            <button type="button" :class="secondaryButton" @click="confirmingRemove = false">Keep</button>
+            <span class="flex-1 text-small text-ink-soft">
+              {{ t('webui.admin.sensitive_profile_modal.remove_confirm') }}
+            </span>
+            <button type="button" :class="secondaryButton" @click="confirmingRemove = false">
+              {{ t('webui.admin.sensitive_profile_modal.keep') }}
+            </button>
             <button type="button" :class="dangerButton" :disabled="save.isPending.value" @click="remove">
-              {{ save.isPending.value ? 'Removing' : 'Remove' }}
+              {{ save.isPending.value ? t('webui.common.removing') : t('webui.common.remove') }}
             </button>
           </template>
           <button
@@ -110,16 +123,16 @@ function remove() {
             class="inline-flex min-h-touch items-center text-small font-semibold text-like"
             @click="confirmingRemove = true"
           >
-            Remove label
+            {{ t('webui.admin.sensitive_profile_modal.remove_label') }}
           </button>
         </div>
       </div>
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-7 py-3.5">
         <span v-if="error" class="mr-auto text-caption text-like" role="alert">{{ error }}</span>
         <span v-else-if="missing" class="mr-auto text-caption text-mute">{{ missing }}</span>
-        <button type="button" :class="secondaryButton" @click="emit('close')">Cancel</button>
+        <button type="button" :class="secondaryButton" @click="emit('close')">{{ t('webui.common.cancel') }}</button>
         <button type="submit" :class="primaryButton" :disabled="!ready">
-          {{ save.isPending.value ? 'Saving' : 'Save' }}
+          {{ save.isPending.value ? t('webui.common.saving') : t('webui.common.save') }}
         </button>
       </footer>
     </form>

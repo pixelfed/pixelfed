@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { FEED_GUTTERS, FEED_WIDTHS, type FeedSpacing } from '@/composables/useFeedSpacing'
 import { useNavLabels } from '@/composables/useNavItems'
 
+const { t } = useI18n()
 withDefaults(
   defineProps<{
     wide?: boolean
@@ -21,7 +23,7 @@ const { labels } = useNavLabels()
 <template>
   <div class="flex min-h-dvh bg-bg text-ink">
     <nav
-      aria-label="Main"
+      :aria-label="t('webui.layouts.main')"
       data-vt-nav
       class="sticky top-0 z-30 flex h-dvh shrink-0 flex-col items-center justify-between gap-2 border-r border-line py-3.5"
       :class="labels ? 'w-max min-w-nav-rail' : 'w-rail'"

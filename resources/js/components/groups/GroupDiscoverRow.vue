@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
@@ -8,7 +9,7 @@ import GroupJoinButton from '@/components/groups/GroupJoinButton.vue'
 import { useHideDiscoverGroup } from '@/composables/useGroups'
 import { appConfig } from '@/lib/config'
 import type { Group, GroupRanking } from '@/types/groups'
-import { formatCount, pluralize } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { groupRoute, membershipLabel } from '@/utils/groups'
 
 const props = withDefaults(
@@ -25,14 +26,19 @@ const props = withDefaults(
   },
 )
 
+const { t } = useI18n()
 const guest = appConfig.guest
 const hide = useHideDiscoverGroup()
 const route = computed(() => groupRoute(props.group.id))
 const joined = computed(() => !!props.group.self?.is_member)
 const meta = computed(() => {
-  const members = pluralize(props.group.member_count, 'member', 'members')
+  const members = t(
+    'webui.groups.group_discover_row.member_count',
+    { count: formatCount(props.group.member_count) },
+    props.group.member_count,
+  )
   if (joined.value) {
-    return `You're in · ${members}`
+    return `${t('webui.groups.group_discover_row.youre_in')} · ${members}`
   }
   return props.group.remote
     ? `${props.group.remote.host} · ${members}`
@@ -45,15 +51,21 @@ const stat = computed(() => {
   const stats = props.group.stats ?? { posts: 0, members: 0 }
   if (props.by === 'posts') {
     return stats.posts > 0
-      ? { text: `${pluralize(stats.posts, 'post', 'posts')} this week`, icon: 'images-outline' as const, up: false }
-      : { text: 'No posts this week', icon: null, up: false }
+      ? {
+          text: t('webui.groups.group_discover_row.posts_this_week', { count: formatCount(stats.posts) }, stats.posts),
+          icon: 'images-outline' as const,
+          up: false,
+        }
+      : { text: t('webui.groups.group_discover_row.no_posts'), icon: null, up: false }
   }
   if (stats.members === 0) {
-    return { text: 'No new members this week', icon: null, up: false }
+    return { text: t('webui.groups.group_discover_row.no_members'), icon: null, up: false }
   }
   const count = `+${formatCount(stats.members)}`
   return {
-    text: props.group.remote ? `${count} from here this week` : `${count} members this week`,
+    text: props.group.remote
+      ? t('webui.groups.group_discover_row.from_here', { count })
+      : t('webui.groups.group_discover_row.members_this_week', { count }),
     icon: 'trending-up-outline' as const,
     up: true,
   }
@@ -105,18 +117,23 @@ const stat = computed(() => {
     <RouterLink
       v-if="joined"
       :to="route"
-      :aria-label="`Open ${group.name}`"
+      :aria-label="t('webui.groups.group_discover_row.open_named', { name: group.name })"
       class="inline-flex h-9 shrink-0 items-center rounded-full bg-tile px-4 text-[14px] font-semibold hover:bg-hover"
       data-discover-open
     >
-      Open
+      {{ t('webui.common.open') }}
     </RouterLink>
     <GroupJoinButton v-else-if="!guest" :group="group" size="sm" tone="outline" :menu="false" />
-    <DropdownMenu v-if="!guest" :label="`More for ${group.name}`" align="end" :width="220">
+    <DropdownMenu
+      v-if="!guest"
+      :label="t('webui.groups.group_discover_row.more_for', { name: group.name })"
+      align="end"
+      :width="220"
+    >
       <template #trigger="{ toggle, expanded }">
         <button
           type="button"
-          :aria-label="`More for ${group.name}`"
+          :aria-label="t('webui.groups.group_discover_row.more_for', { name: group.name })"
           aria-haspopup="menu"
           :aria-expanded="expanded"
           class="-mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-mute hover:bg-tile hover:text-ink"
@@ -127,8 +144,10 @@ const stat = computed(() => {
           <AppIcon name="ellipsis-horizontal" :size="16" />
         </button>
       </template>
-      <DropdownItem v-if="!joined" icon="eye-off-outline" @select="hide.mutate(group)">Not interested</DropdownItem>
-      <DropdownItem icon="people-outline" :to="route">Open group</DropdownItem>
+      <DropdownItem v-if="!joined" icon="eye-off-outline" @select="hide.mutate(group)">
+        {{ t('webui.common.not_interested') }}
+      </DropdownItem>
+      <DropdownItem icon="people-outline" :to="route">{{ t('webui.common.open_group') }}</DropdownItem>
     </DropdownMenu>
   </div>
 </template>

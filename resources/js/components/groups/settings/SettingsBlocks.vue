@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import { useBlockAccount, useGroupBlocks, useUnblockAccount } from '@/composables/useGroupAdmin'
@@ -7,6 +8,7 @@ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { getErrorMessage } from '@/lib/http'
 import type { Group, GroupBlock } from '@/types/groups'
 import { formatDate } from '@/utils/format'
+const { t } = useI18n()
 
 const props = defineProps<{
   group: Group
@@ -36,7 +38,7 @@ function add() {
         username.value = ''
       },
       onError: (error) => {
-        failure.value = getErrorMessage(error, 'That account could not be blocked.')
+        failure.value = getErrorMessage(error, t('webui.groups.settings_blocks.block_failed'))
       },
     },
   )
@@ -47,7 +49,7 @@ function remove(item: GroupBlock) {
   failure.value = ''
   unblock.mutate(item, {
     onError: (error) => {
-      failure.value = getErrorMessage(error, 'That block could not be removed.')
+      failure.value = getErrorMessage(error, t('webui.groups.settings_blocks.unblock_failed'))
     },
     onSettled: () => {
       acting.value = null
@@ -65,7 +67,7 @@ useInfiniteScroll(sentinel, () => {
 <template>
   <div class="flex flex-col gap-5">
     <p class="text-[15px] text-pretty text-ink-soft">
-      Blocked people are removed from the group and cannot see it, ask to join or be invited.
+      {{ t('webui.groups.settings_blocks.intro') }}
     </p>
 
     <form class="flex gap-2" @submit.prevent="add">
@@ -73,13 +75,13 @@ useInfiniteScroll(sentinel, () => {
         class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-tile px-4 text-mute focus-within:text-ink"
       >
         <AppIcon name="ban-outline" :size="18" />
-        <span class="sr-only">Username to block</span>
+        <span class="sr-only">{{ t('webui.groups.settings_blocks.username_label') }}</span>
         <input
           v-model="username"
           type="text"
           autocomplete="off"
           autocapitalize="none"
-          placeholder="Username on this server"
+          :placeholder="t('webui.groups.settings_blocks.username_placeholder')"
           class="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-mute"
         />
       </label>
@@ -88,7 +90,7 @@ useInfiniteScroll(sentinel, () => {
         class="inline-flex h-11 shrink-0 items-center rounded-full bg-ink px-5 text-[15px] font-semibold text-bg disabled:opacity-40"
         :disabled="!username.trim() || block.isPending.value"
       >
-        {{ block.isPending.value ? 'Blocking' : 'Block' }}
+        {{ block.isPending.value ? t('webui.common.blocking') : t('webui.common.block') }}
       </button>
     </form>
 
@@ -101,10 +103,10 @@ useInfiniteScroll(sentinel, () => {
       </div>
     </div>
 
-    <p v-else-if="blocks.isError.value" class="py-6 text-mute">Blocked accounts did not load.</p>
+    <p v-else-if="blocks.isError.value" class="py-6 text-mute">{{ t('webui.groups.settings_blocks.load_failed') }}</p>
 
     <p v-else-if="list.length === 0" class="rounded-tile bg-tile px-5 py-8 text-center text-mute">
-      Nobody is blocked from this group.
+      {{ t('webui.groups.settings_blocks.empty') }}
     </p>
 
     <ul v-else class="flex flex-col">
@@ -113,7 +115,12 @@ useInfiniteScroll(sentinel, () => {
         <span class="flex min-w-0 flex-1 flex-col leading-[1.3]">
           <span class="truncate font-semibold">{{ item.account.acct }}</span>
           <span class="truncate text-small text-mute">
-            {{ item.reason || (item.created_at ? `Blocked ${formatDate(item.created_at)}` : 'Blocked') }}
+            {{
+              item.reason ||
+              (item.created_at
+                ? t('webui.groups.settings_blocks.blocked_on', { date: formatDate(item.created_at) })
+                : t('webui.common.blocked'))
+            }}
           </span>
         </span>
         <button
@@ -122,7 +129,7 @@ useInfiniteScroll(sentinel, () => {
           :disabled="acting === item.id"
           @click="remove(item)"
         >
-          Unblock
+          {{ t('webui.common.unblock') }}
         </button>
       </li>
     </ul>

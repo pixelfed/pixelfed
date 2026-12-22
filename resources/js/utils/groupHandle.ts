@@ -1,3 +1,6 @@
+import { i18n } from '@/i18n'
+import type { Translate } from '@/i18n/translate'
+
 export const GROUP_HANDLE_PATTERN = /^[a-z0-9_]{3,30}$/
 
 export function handleFromName(name: string): string {
@@ -17,9 +20,9 @@ export function handleFromName(name: string): string {
   return base ? `${base}_group` : ''
 }
 
-export function handleProblem(handle: string): string {
+export function handleProblem(handle: string, t: Translate = i18n.global.t): string {
   if (!handle) {
     return ''
   }
-  return GROUP_HANDLE_PATTERN.test(handle) ? '' : 'Use 3 to 30 lowercase letters, numbers or underscores.'
+  return GROUP_HANDLE_PATTERN.test(handle) ? '' : t('webui.groups.group_handle.invalid')
 }

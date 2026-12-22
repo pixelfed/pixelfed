@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import CircleLabel from '@/components/CircleLabel.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import VisibilityCard from '@/components/VisibilityCard.vue'
 import { useLayout } from '@/composables/useLayout'
 import type { Status } from '@/types/pixelfed'
-import { limitedVisibility, VISIBILITY } from '@/utils/visibility'
+import { limitedVisibility, visibilityInfo } from '@/utils/visibility'
 
 const props = withDefaults(
   defineProps<{
@@ -31,7 +32,8 @@ const SCROLL_GRACE = 200
 const { isCompact } = useLayout()
 const id = useId()
 const kind = computed(() => limitedVisibility(props.status))
-const meta = computed(() => (kind.value ? VISIBILITY[kind.value] : null))
+const { t } = useI18n()
+const meta = computed(() => (kind.value ? visibilityInfo(kind.value, t) : null))
 
 const anchor = ref<HTMLElement | null>(null)
 const card = ref<HTMLElement | null>(null)
