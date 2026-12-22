@@ -43,7 +43,7 @@ const emit = defineEmits<{
 provideCommentPostOwner(() => (props.status.in_reply_to_id ? null : props.status.account.id))
 provideCommentProtection(() =>
   props.status.protected_comments?.enabled && !props.status.in_reply_to_id
-    ? { rootId: props.status.id, owner: props.status.account.acct }
+    ? { rootId: props.status.id, owner: props.status.account.acct, account: props.status.account }
     : null,
 )
 

@@ -34,7 +34,7 @@ class GatedConversationService
 
     public const CACHE_KEY = 'pf:gated:conversation:v1:';
 
-    public const COMMENT_KEY = 'pf:gated:comment:v1:';
+    public const COMMENT_KEY = 'pf:gated:comment:v2:';
 
     public const REACH_KEY = 'pf:gated:reach:v1:';
 
@@ -193,6 +193,7 @@ class GatedConversationService
                 'owner_id' => (int) $conversation->profile_id,
                 'profile_id' => (int) $comment->profile_id,
                 'state' => $comment->stateName(),
+                'decided_at' => $comment->decided_at?->toIso8601String(),
             ] : false;
 
             Cache::put(self::COMMENT_KEY.$id, $value, is_array($value) ? self::CACHE_TTL : self::MISS_TTL);
@@ -723,6 +724,7 @@ class GatedConversationService
 
         if ($info['state'] !== 'admitted') {
             $entity['comment_state'] = $info['state'];
+            $entity['comment_state_at'] = $info['state'] === 'pending' ? null : ($info['decided_at'] ?? null);
         }
 
         return $entity;

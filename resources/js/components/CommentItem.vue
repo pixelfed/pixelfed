@@ -7,6 +7,7 @@ import Avatar from '@/components/Avatar.vue'
 import CommentEditor from '@/components/CommentEditor.vue'
 import CommentMedia from '@/components/CommentMedia.vue'
 import CommentMenu from '@/components/CommentMenu.vue'
+import CommentStateBadge from '@/components/CommentStateBadge.vue'
 import ContentWarning from '@/components/ContentWarning.vue'
 import EditedLabel from '@/components/EditedLabel.vue'
 import PostLink from '@/components/PostLink.vue'
@@ -14,7 +15,6 @@ import RichText from '@/components/RichText.vue'
 import TranslateLine from '@/components/TranslateLine.vue'
 import VisibilityLabel from '@/components/VisibilityLabel.vue'
 import { useCommentFocus } from '@/composables/useCommentFocus'
-import { useCommentProtection } from '@/composables/useCommentPostOwner'
 import { useCommentThreads } from '@/composables/useCommentThreads'
 import { motionReduced } from '@/composables/useMotion'
 import { usePostModal } from '@/composables/usePostModal'
@@ -24,7 +24,6 @@ import { useFavourite } from '@/composables/useStatusActions'
 import { useStatusTranslation } from '@/composables/useTranslation'
 import type { Status } from '@/types/pixelfed'
 import { pluralize, timeAgo } from '@/utils/format'
-import { commentStateLabel } from '@/utils/protectedComments'
 import { contentWarning } from '@/utils/statuses'
 
 const props = withDefaults(
@@ -66,10 +65,6 @@ const loading = computed(() => open.value && (replies.query.isPending.value || r
 const failed = computed(() => open.value && replies.query.isError.value)
 const profile = computed(() => ({ name: 'profile', params: { username: props.comment.account.acct } }))
 const tr = useStatusTranslation(() => props.comment, 'comment')
-const protection = useCommentProtection()
-const stateLabel = computed(() =>
-  commentStateLabel(props.comment.comment_state, protection.value?.owner ?? 'the author'),
-)
 const nested = computed(() => props.depth > 0)
 const shown = ref(false)
 const editing = ref(false)
@@ -213,14 +208,7 @@ function jumpToParent(event: MouseEvent) {
             <AppIcon name="hourglass-outline" :size="13" />
             Awaiting approval
           </span>
-          <span
-            v-if="stateLabel"
-            class="flex items-center gap-1 font-semibold text-ink-soft"
-            :data-comment-state="comment.comment_state"
-          >
-            <AppIcon :name="comment.comment_state === 'pending' ? 'hourglass-outline' : 'eye-off-outline'" :size="13" />
-            {{ stateLabel }}
-          </span>
+          <CommentStateBadge v-if="comment.comment_state" :comment="comment" />
           <VisibilityLabel :status="comment" variant="inline" :separator="false" />
           <EditedLabel :status="comment" :separator="false" />
           <button

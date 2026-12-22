@@ -144,6 +144,7 @@ export interface Status {
   approval?: 'pending' | null
   protected_comments?: ProtectedCommentsSummary | null
   comment_state?: CommentState
+  comment_state_at?: string | null
   circle?: StatusCircle | null
   [key: string]: any
 }
