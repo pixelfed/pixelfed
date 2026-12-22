@@ -458,6 +458,55 @@ class GatedRemoteService
         ])->onQueue('high');
     }
 
+    public static function resendUnsent(): int
+    {
+        $remote = GatedConversation::query()->whereNotNull('container_url')->select('id');
+        $resent = 0;
+
+        GatedComment::query()
+            ->whereNull('request_url')
+            ->whereIn('state', [GatedComment::STATE_ADMITTED, GatedComment::STATE_REMOVED])
+            ->whereIn('conversation_id', $remote)
+            ->chunkById(200, function ($rows) use (&$resent) {
+                foreach ($rows as $gated) {
+                    $comment = Status::query()->find($gated->status_id);
+
+                    if (! $comment || ! $comment->local || $comment->scope !== GatedConversationService::SCOPE) {
+                        continue;
+                    }
+
+                    $wasAdmitted = $gated->isAdmitted();
+
+                    $gated->update([
+                        'state' => GatedComment::STATE_PENDING,
+                        'decided_at' => null,
+                        'decided_by' => null,
+                        'event_at' => null,
+                        'authorization_url' => null,
+                    ]);
+
+                    if ($wasAdmitted && $comment->in_reply_to_id) {
+                        Status::whereKey($comment->in_reply_to_id)->where('reply_count', '>', 0)->decrement('reply_count');
+                        StatusService::del($comment->in_reply_to_id);
+                    }
+
+                    GatedConversation::query()->whereKey($gated->conversation_id)->toBase()->update([
+                        'comments_count' => GatedComment::query()
+                            ->where('conversation_id', $gated->conversation_id)
+                            ->where('state', GatedComment::STATE_ADMITTED)
+                            ->count(),
+                    ]);
+                    GatedConversationService::forget(GatedConversation::query()->whereKey($gated->conversation_id)->value('status_id'));
+                    StatusService::del($comment->id);
+
+                    self::sendRequest($gated->fresh(), $comment);
+                    $resent++;
+                }
+            });
+
+        return $resent;
+    }
+
     public static function sendUpdate(GatedComment $gated, Status $comment): void
     {
         $context = self::remoteContext($gated);
