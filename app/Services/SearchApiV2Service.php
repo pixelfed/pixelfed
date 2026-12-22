@@ -6,6 +6,7 @@ use App\Models\Hashtag;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Services\Federation\FederationPolicy;
+use App\Services\Federation\GatedRemoteService;
 use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Services\RemoteVideos\RemoteVideoService;
 use App\Transformer\Api\AccountTransformer;
@@ -352,6 +353,19 @@ class SearchApiV2Service
                 }
 
                 switch ($kind) {
+                    case GatedConversationService::OBJECT_TYPE:
+                        $host = strtolower((string) parse_url((string) ($json['id'] ?? ''), PHP_URL_HOST));
+                        $found = $host && ! in_array($host, $banned, true) ? GatedRemoteService::resolve($json, $query) : null;
+                        $note = $found
+                            ? ($mastodonMode ? StatusService::getMastodon($found->id, false) : StatusService::get($found->id, false))
+                            : null;
+                        if (! $note || ! in_array($note['visibility'] ?? null, ['public', 'unlisted'], true)) {
+                            return $default;
+                        }
+                        $default['statuses'][] = $note;
+
+                        return $default;
+
                     case 'Note':
                         $obj = Helpers::statusFetch($query);
                         if (! $obj || ! isset($obj['id'])) {
@@ -406,6 +420,10 @@ class SearchApiV2Service
     public static function resolvedKind(array $json): ?string
     {
         $types = array_filter((array) ($json['type'] ?? []), 'is_string');
+
+        if (($json['type'] ?? null) === GatedConversationService::OBJECT_TYPE) {
+            return GatedConversationService::OBJECT_TYPE;
+        }
 
         if (in_array('Note', $types, true) || RemoteVideoService::isVideoObject($json)) {
             return 'Note';
