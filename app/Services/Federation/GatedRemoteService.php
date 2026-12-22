@@ -163,6 +163,52 @@ class GatedRemoteService
         Helpers::handleStatusPostProcessing($status, $signer->id, $url);
     }
 
+    public static function resolve(array $object, string $fetchedFrom): ?Status
+    {
+        if (! GatedFederationService::enabled() || ! self::isRootObject($object)) {
+            return null;
+        }
+
+        $id = ReplyRequestValidator::url($object['id'] ?? null);
+        $actor = ReplyRequestValidator::url($object['attributedTo'] ?? null);
+        $host = $id ? ReplyRequestValidator::host($id) : null;
+
+        if (! $id || ! $actor || ReplyRequestValidator::host($actor) !== $host) {
+            return null;
+        }
+
+        $known = Status::query()->whereNull('reblog_of_id')->where(fn ($query) => $query->where('object_url', $id)->orWhere('uri', $id))->first();
+
+        if ($known) {
+            return $known;
+        }
+
+        if (ReplyRequestValidator::host($fetchedFrom) !== $host) {
+            $object = json_decode((string) ActivityPubFetchService::get($id), true);
+
+            if (! is_array($object) || ($object['id'] ?? null) !== $id || ($object['attributedTo'] ?? null) !== $actor || ! self::isRootObject($object)) {
+                return null;
+            }
+        }
+
+        $author = Helpers::profileFetch($actor);
+
+        if (! $author || $author->domain === null || $author->remote_url !== $actor) {
+            return null;
+        }
+
+        self::storeRoot(['actor' => $actor, 'object' => $object], $author);
+
+        return Status::query()->whereNull('reblog_of_id')->where('object_url', $id)->first();
+    }
+
+    private static function isRootObject(array $object): bool
+    {
+        return ! array_is_list($object)
+            && ($object['type'] ?? null) === GatedConversationService::OBJECT_TYPE
+            && ! isset($object['inReplyTo']);
+    }
+
     private static function circleFor(array $addresses, array $interactionPolicy, Profile $owner): ?Circle
     {
         $automatic = ReplyRequestValidator::addresses($interactionPolicy['canReply']['automaticApproval'] ?? []) ?? [];
