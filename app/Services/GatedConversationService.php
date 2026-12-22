@@ -355,7 +355,8 @@ class GatedConversationService
     public static function record(array $conversation, Status $parent, Status $comment, string $decision, array $attributes = []): GatedComment
     {
         $remoteRoot = $conversation['container_url'] !== null;
-        $admitted = $decision === self::YES && ! ($remoteRoot && $comment->local);
+        $local = (bool) ($comment->local ?? $comment->uri === null);
+        $admitted = $decision === self::YES && ! ($remoteRoot && $local);
 
         $gated = GatedComment::create([
             'conversation_id' => $conversation['id'],
