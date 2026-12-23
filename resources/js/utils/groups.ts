@@ -124,6 +124,8 @@ export type GroupSettingsSection =
   | 'activity'
   | 'delete'
 
+export const GROUP_REPORT_NOTE_MAX = 500
+
 export const REPORT_REASONS: { value: GroupReportReason; label: string; hint: string }[] = [
   { value: 'spam', label: 'Spam', hint: 'Ads, scams or repetitive posts' },
   { value: 'abusive', label: 'Harassment or abuse', hint: 'Targets or insults someone' },

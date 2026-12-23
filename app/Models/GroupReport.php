@@ -37,4 +37,48 @@ use Illuminate\Support\Carbon;
 class GroupReport extends Model
 {
     use HasFactory;
+
+    const NOTE_LENGTH = 500;
+
+    const REASONS = [
+        'spam' => 'Spam',
+        'abusive' => 'Harassment or abuse',
+        'sensitive' => 'Sensitive content',
+        'violence' => 'Violence',
+        'impersonation' => 'Impersonation',
+        'scam' => 'Scam or fraud',
+        'copyright' => 'Copyright',
+        'underage' => 'Underage user',
+        'terrorism' => 'Terrorism or extremism',
+    ];
+
+    public static function summary(string $type, ?string $note): string
+    {
+        $label = self::REASONS[$type] ?? ucfirst($type);
+
+        return $note !== null && $note !== '' ? $label.': '.$note : $label;
+    }
+
+    /**
+     * @return array{type: string, note: string|null}
+     */
+    public static function fromSummary(string $summary): array
+    {
+        foreach (self::REASONS as $type => $label) {
+            if (strcasecmp($summary, $label) === 0) {
+                return ['type' => $type, 'note' => null];
+            }
+
+            if (stripos($summary, $label.':') === 0) {
+                $note = trim(mb_substr($summary, mb_strlen($label) + 1));
+
+                return ['type' => $type, 'note' => $note !== '' ? $note : null];
+            }
+        }
+
+        return [
+            'type' => preg_match('/\bspam\b/i', $summary) ? 'spam' : 'other',
+            'note' => $summary !== '' ? $summary : null,
+        ];
+    }
 }

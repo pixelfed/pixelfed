@@ -698,6 +698,23 @@ class GroupRemoteService
             ->onQueue(ActivityPubFanoutService::queue());
     }
 
+    public static function report(Group $group, Profile $reporter, GroupPost|GroupComment $item, string $summary): ?array
+    {
+        if (! self::isRemote($group) || $reporter->domain !== null || ! GroupFederationService::remote() || ! is_string($group->inbox_url) || $group->inbox_url === '') {
+            return null;
+        }
+
+        $objectId = $item instanceof GroupComment
+            ? GroupActivityBuilder::commentObjectId($group, $item)
+            : GroupActivityBuilder::postObjectId($group, $item);
+
+        $activity = GroupActivityBuilder::flag($group, $objectId, $reporter, $summary);
+
+        self::send($group, $reporter, $activity);
+
+        return $activity;
+    }
+
     /**
      * @return array{host: string, software: string|null, url: string|null, posting_restricted: bool, style: string}|null
      */

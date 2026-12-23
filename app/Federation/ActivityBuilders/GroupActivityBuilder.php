@@ -446,6 +446,21 @@ class GroupActivityBuilder
         ];
     }
 
+    public static function flag(Group $group, string $objectId, Profile $reporter, string $summary): array
+    {
+        return [
+            '@context' => self::CONTEXT,
+            'id' => self::localUrl($group, '/activities/'.Str::uuid()),
+            'type' => 'Flag',
+            'actor' => $reporter->permalink(),
+            'to' => [self::groupUrl($group)],
+            'audience' => self::groupUrl($group),
+            'object' => $objectId,
+            'summary' => $summary,
+            'content' => $summary,
+        ];
+    }
+
     public static function lock(Group $group, string $objectId, Profile $actor): array
     {
         return self::moderation($group, 'Lock', $actor, $objectId);

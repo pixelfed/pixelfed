@@ -591,8 +591,15 @@ export function createGroupReport(
   itemType: 'post' | 'comment',
   itemId: string,
   type: GroupReportReason,
-): Promise<{ id: string; reported: boolean }> {
-  return postJson(`${BASE}/${id}/reports`, { item_type: itemType, item_id: itemId, type })
+  comment = '',
+): Promise<{ id: string; reported: boolean; forwarded_to: string | null }> {
+  const note = comment.trim()
+  return postJson(`${BASE}/${id}/reports`, {
+    item_type: itemType,
+    item_id: itemId,
+    type,
+    ...(note ? { comment: note } : {}),
+  })
 }
 
 export function actOnGroupReport(
