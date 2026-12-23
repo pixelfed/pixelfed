@@ -2,6 +2,7 @@
 
 use App\Jobs\OauthAppPipeline\OauthAppStats;
 use App\Services\Admin\DiagnosticsService;
+use App\Services\SuggestionDismissalService;
 use Illuminate\Console\Scheduling\Schedule;
 
 /*
@@ -56,6 +57,7 @@ $schedule->command('app:group-like-digests')->hourlyAt(12)->onOneServer()->witho
 $schedule->command('app:group-image-copies')->hourlyAt(47)->onOneServer()->withoutOverlapping(60);
 $schedule->command('discover:rank')->everyFifteenMinutes()->onOneServer()->withoutOverlapping(30);
 $schedule->command('discover:prune')->dailyAt('04:20')->onOneServer();
+$schedule->call(fn () => SuggestionDismissalService::prune())->dailyAt('04:35')->name('suggestions:prune')->onOneServer();
 $schedule->command('announcements:sync')->weeklyOn(1, '4:05')->onOneServer();
 $schedule->command('app:profile-links-recheck')->dailyAt('05:10')->onOneServer()->withoutOverlapping(120);
 $schedule->command('app:status-fetchers-prune')->dailyAt('05:40')->onOneServer()->withoutOverlapping(60);

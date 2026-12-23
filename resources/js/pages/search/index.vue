@@ -111,7 +111,7 @@ const kits = computed(() => results.data.value?.starter_kits ?? [])
 const places = computed(() => results.data.value?.places ?? [])
 const notAllowed = computed(() => results.data.value?.not_allowed ?? null)
 const popularAccounts = computed(() =>
-  (popular.data.value ?? []).filter((account) => account.id !== user.value?.id).slice(0, 5),
+  popular.accounts.value.filter((account) => account.id !== user.value?.id).slice(0, 5),
 )
 const checking = computed(() => results.isPending.value || (!!lookupDomain.value && results.isFetching.value))
 const empty = computed(

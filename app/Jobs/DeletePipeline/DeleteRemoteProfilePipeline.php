@@ -31,6 +31,7 @@ use App\Services\GatedConversationService;
 use App\Services\ProfileFieldService;
 use App\Services\RemoteCollectionService;
 use App\Services\StarterKitService;
+use App\Services\SuggestionDismissalService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -82,6 +83,7 @@ class DeleteRemoteProfilePipeline implements ShouldQueue
         StarterKitService::purgeProfile((int) $pid);
         CircleService::purgeProfile((int) $pid);
         GatedConversationService::purgeProfile((int) $pid);
+        SuggestionDismissalService::purgeProfile((int) $pid);
 
         // Delete statuses. chunkById, not chunk: RemoteStatusDelete
         // soft-deletes the rows it is handed, so OFFSET paging would skip rows
