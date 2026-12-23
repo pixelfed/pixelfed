@@ -3600,6 +3600,10 @@ class ApiV1Controller extends Controller
 
                 $status['account'] = $account;
 
+                if ($user && StatusService::behindPrivateAccount($status, (int) $user->profile_id)) {
+                    return false;
+                }
+
                 if ($user) {
                     $status['favourited'] = (bool) LikeService::liked($user->profile_id, $k);
                     $status['reblogged'] = (bool) ReblogService::get($user->profile_id, $status['id']);
@@ -5034,6 +5038,10 @@ class ApiV1Controller extends Controller
             }
 
             if (in_array($status['account']['id'], $filters)) {
+                continue;
+            }
+
+            if (StatusService::behindPrivateAccount($status, $pid)) {
                 continue;
             }
 

@@ -100,7 +100,7 @@ class PublicApiController extends Controller
 
         $result = StatusService::get($status->id, false);
 
-        abort_if(! $result, 404);
+        abort_if(! $result || StatusService::behindPrivateAccount($result, $viewerId), 404);
 
         return $result;
     }
@@ -718,7 +718,11 @@ class PublicApiController extends Controller
             $pid = $user->profile_id;
             $isFollowing = FollowerService::follows($pid, $profile['id']);
 
-            return $isFollowing ? ['public', 'unlisted', 'private'] : ['public'];
+            if ($isFollowing) {
+                return ['public', 'unlisted', 'private'];
+            }
+
+            return ($profile['local'] ?? false) ? [] : ['public'];
         }
         if ($user) {
             $pid = $user->profile_id;

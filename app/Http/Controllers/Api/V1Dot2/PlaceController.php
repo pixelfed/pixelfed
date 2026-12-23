@@ -172,7 +172,7 @@ class PlaceController extends Controller
                 continue;
             }
 
-            if (isset($hidden[(int) $status['account']['id']])) {
+            if (isset($hidden[(int) $status['account']['id']]) || StatusService::behindPrivateAccount($status, $pid)) {
                 continue;
             }
 
