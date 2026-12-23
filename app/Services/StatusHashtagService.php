@@ -18,7 +18,7 @@ class StatusHashtagService
         }
 
         $pid = request()->user() ? request()->user()->profile_id : false;
-        $filtered = $pid ? UserFilterService::filters($pid) : [];
+        $filtered = $pid ? UserFilterService::excluded((int) $pid) : [];
 
         return StatusHashtag::whereHashtagId($id)
             ->whereStatusVisibility('public')

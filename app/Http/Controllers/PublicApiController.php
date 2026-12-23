@@ -79,6 +79,8 @@ class PublicApiController extends Controller
             return $result;
         }
 
+        abort_if(UserFilterService::isBlockedBy($viewerId, $authorId), 404);
+
         switch ($status->visibility) {
             case 'public':
             case 'unlisted':
@@ -702,6 +704,10 @@ class PublicApiController extends Controller
 
         if ($user && $profile['id'] == $user->profile_id) {
             return ['public', 'unlisted', 'private'];
+        }
+
+        if ($user && UserFilterService::isBlockedBy((int) $user->profile_id, (int) $profile['id'])) {
+            return [];
         }
 
         if ($profile['locked']) {

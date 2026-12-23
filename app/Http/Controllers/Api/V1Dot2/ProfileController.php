@@ -27,6 +27,7 @@ use App\Services\SensitiveProfileService;
 use App\Services\StarterKitService;
 use App\Services\StatusService;
 use App\Services\StoryIndexService;
+use App\Services\UserFilterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -76,7 +77,8 @@ class ProfileController extends Controller
         $relationship = $other ? RelationshipService::get($viewerId, $pid) : null;
         $following = $other && (bool) ($relationship['following'] ?? false);
         $moved = data_get($account, 'moved.id') !== null;
-        $canView = ! $moved && ($isOwner || ! ($account['locked'] ?? false) || $following);
+        $blocked = $other && UserFilterService::isBlockedBy($viewerId, $pid);
+        $canView = ! $moved && ! $blocked && ($isOwner || ! ($account['locked'] ?? false) || $following);
 
         $pinned = $canView ? $this->pinned($pid, $viewerId) : [];
         $posts = $canView ? $this->posts($pid, $viewerId, $isOwner || $following) : [];
@@ -188,6 +190,7 @@ class ProfileController extends Controller
         $relationship = $other && $withRelationship ? RelationshipService::get($viewerId, $pid) : null;
         $following = $other && (bool) ($relationship['following'] ?? false);
         $moved = data_get($account, 'moved.id') !== null;
+        $blocked = $other && UserFilterService::isBlockedBy($viewerId, $pid);
 
         return [
             'profile' => $profile,
@@ -198,7 +201,7 @@ class ProfileController extends Controller
             'other' => $other,
             'relationship' => $relationship,
             'following' => $following,
-            'can_view' => ! $moved && ($isOwner || ! ($account['locked'] ?? false) || $following),
+            'can_view' => ! $moved && ! $blocked && ($isOwner || ! ($account['locked'] ?? false) || $following),
         ];
     }
 

@@ -54,6 +54,10 @@ trait ViewsStatuses
             return null;
         }
 
+        if (! StatusService::canView($status, $pid)) {
+            return null;
+        }
+
         if (in_array($status['visibility'], ['public', 'unlisted'], true)) {
             return $status;
         }

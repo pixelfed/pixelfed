@@ -946,6 +946,10 @@ class ApiV1Controller extends Controller
         $isFollowing = false;
 
         if (! $isOwner) {
+            if (UserFilterService::isBlockedBy($viewerId, $profileId)) {
+                return $this->json([]);
+            }
+
             $isFollowing = FollowerService::follows(
                 (string) $viewerId,
                 (string) $profileId
@@ -3476,7 +3480,7 @@ class ApiV1Controller extends Controller
         if (UserRoleService::denies($user, $userRoleKey)) {
             return [];
         }
-        $filtered = $user ? UserFilterService::filters($user->profile_id) : [];
+        $filtered = $user ? UserFilterService::excluded((int) $user->profile_id) : [];
         AccountService::setLastActive($user->id);
         $domainBlocks = UserFilterService::domainBlocks($user->profile_id);
         $federates = FederationPolicy::statusGate();
@@ -3898,6 +3902,8 @@ class ApiV1Controller extends Controller
             abort_if(! FederationPolicy::allows($domain), 404);
         }
 
+        abort_unless(StatusService::canView($res, (int) $pid), 404);
+
         $scope = $res['visibility'];
         if (! in_array($scope, ['public', 'unlisted'])) {
             if ($scope === 'private') {
@@ -3952,6 +3958,8 @@ class ApiV1Controller extends Controller
 
             return response('', 404);
         }
+
+        abort_unless(StatusService::canView($status, (int) $pid), 404);
 
         if (
             isset($status['account']['acct']) &&
@@ -4975,7 +4983,7 @@ class ApiV1Controller extends Controller
             return in_array('tags', $filter->context);
         });
 
-        $filters = UserFilterService::filters($pid);
+        $filters = UserFilterService::excluded($pid);
         $domainBlocks = UserFilterService::domainBlocks($pid);
         $federates = FederationPolicy::statusGate();
 
@@ -5276,7 +5284,7 @@ class ApiV1Controller extends Controller
 
         $limit = $request->input('limit', 40);
         $pid = $request->user()->profile_id;
-        $filters = UserFilterService::filters($pid);
+        $filters = UserFilterService::excluded((int) $pid);
         $forYou = DiscoverService::getForYou();
         $posts = $forYou->take(50)->map(function ($post) {
             return StatusService::getMastodon($post);

@@ -255,6 +255,13 @@ class StatusService
         return $status;
     }
 
+    public static function canView(array $status, int $viewerProfileId): bool
+    {
+        $owner = (int) data_get($status, 'account.id');
+
+        return $owner === $viewerProfileId || ! UserFilterService::isBlockedBy($viewerProfileId, $owner);
+    }
+
     /**
      * Determine whether a status with the given visibility can be
      * returned to a viewer.

@@ -164,7 +164,7 @@ class DiscoverController extends Controller
                 ->pluck('id');
         });
 
-        $filtered = $request->user() !== null ? UserFilterService::filters($request->user()->profile_id) : [];
+        $filtered = $request->user() !== null ? UserFilterService::excluded((int) $request->user()->profile_id) : [];
 
         $res = $ids->map(function ($s) {
             return StatusService::get($s);
