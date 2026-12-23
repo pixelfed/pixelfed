@@ -37,6 +37,7 @@ use App\Observers\UserObserver;
 use App\Policies\CustomFilterPolicy;
 use App\Services\AccountService;
 use App\Services\ConfigCacheService;
+use App\Services\EmbedService;
 use App\Services\LinkPreviews\LinkPreviewFetcher;
 use App\Services\LinkPreviews\LocalLinkPreviewFetcher;
 use App\Services\OauthAppService;
@@ -159,6 +160,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(512)->by($request->user()?->id ?: $request->ip());
         });
+
+        RateLimiter::for('embed', fn (Request $request) => EmbedService::limit($request));
 
         RateLimiter::for('klipy', function (Request $request) {
             return Limit::perMinute(max(1, (int) config('klipy.searches_per_minute', 30)))->by('klipy:'.($request->user()?->id ?: $request->ip()));

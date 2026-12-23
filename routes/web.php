@@ -475,13 +475,13 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
     Route::get('kits/{id}', [StarterKitController::class, 'show'])->whereNumber('id');
     Route::get('kits/{id}/items/{itemId}', [StarterKitController::class, 'item'])->whereNumber(['id', 'itemId']);
     Route::get('p/{username}/{id}/c', [CommentController::class, 'showAll']);
-    Route::get('p/{username}/{id}/embed', [EmbedController::class, 'post'])->withoutMiddleware(EmbedController::SESSIONLESS);
+    Route::get('p/{username}/{id}/embed', [EmbedController::class, 'post'])->whereNumber('id')->middleware('throttle:embed')->withoutMiddleware(EmbedController::SESSIONLESS);
     Route::get('p/{username}/{id}/edit', [StatusController::class, 'edit']);
     Route::get('p/{username}/{id}/replies', [StatusController::class, 'replies'])->whereNumber('id');
     Route::get('p/{username}/{id}/context', [StatusController::class, 'context'])->whereNumber('id');
     Route::get('p/{username}/{id}.json', [StatusController::class, 'showObject']);
     Route::get('p/{username}/{id}', [StatusController::class, 'show']);
-    Route::get('{username}/embed', [EmbedController::class, 'profile'])->withoutMiddleware(EmbedController::SESSIONLESS);
+    Route::get('{username}/embed', [EmbedController::class, 'profile'])->middleware('throttle:embed')->withoutMiddleware(EmbedController::SESSIONLESS);
     Route::get('@{username}@{domain}', [SiteController::class, 'remoteProfile']);
     Route::get('@{username}', [SiteController::class, 'profile']);
     Route::get('{username}', [ProfileController::class, 'show']);
