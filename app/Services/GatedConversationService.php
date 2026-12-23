@@ -315,7 +315,11 @@ class GatedConversationService
             default => false,
         };
 
-        if (! $automatic && in_array($conversation['policy'], ['mentioned', 'circle'], true)) {
+        if (! $automatic && $conversation['policy'] === 'circle') {
+            return ['decision' => self::NO, 'message' => 'Only people in the circle can comment on this post.'];
+        }
+
+        if (! $automatic && $conversation['policy'] === 'mentioned') {
             return ['decision' => self::NO, 'message' => 'Only people picked by the author can comment on this post.'];
         }
 

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/vue-query'
-import { computed, readonly, ref, shallowRef, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, readonly, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import {
   addCircleMembers,
   createCircle,
@@ -40,6 +40,7 @@ interface EditorState {
 }
 
 const SEEN_KEY = 'pf:circles-seen'
+const RECHECK_AFTER = 10_000
 
 function readSeen(): SeenCircles {
   try {
@@ -58,6 +59,7 @@ function readSeen(): SeenCircles {
 }
 
 const seen = ref<SeenCircles>(readSeen())
+const rechecked = new Map<string, number>()
 const editor = shallowRef<EditorState | null>(null)
 const sheet = shallowRef<CircleRef | null>(null)
 
@@ -107,6 +109,34 @@ export function useCircleList(enabled: MaybeRefOrGetter<boolean> = true) {
   const owned = computed(() => circles.value.filter((circle) => circle.is_owner))
 
   return { query, circles, owned }
+}
+
+export function useCircleRefresh(
+  id: MaybeRefOrGetter<string | null | undefined>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  const { query, circles } = useCircleList(enabled)
+
+  const missing = computed(() => {
+    const wanted = toValue(id)
+    return (
+      !!wanted && toValue(enabled) && query.isSuccess.value && !circles.value.some((circle) => circle.id === wanted)
+    )
+  })
+
+  watch(
+    () => [toValue(id), missing.value] as const,
+    ([wanted, absent]) => {
+      if (!wanted || !absent || Date.now() - (rechecked.get(wanted) ?? 0) < RECHECK_AFTER) {
+        return
+      }
+      rechecked.set(wanted, Date.now())
+      void query.refetch()
+    },
+    { immediate: true },
+  )
+
+  return computed(() => missing.value && query.isFetching.value)
 }
 
 export function useCircleSeen() {

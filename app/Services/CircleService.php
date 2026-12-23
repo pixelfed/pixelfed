@@ -8,6 +8,7 @@ use App\Models\Notification;
 use App\Models\Profile;
 use App\Services\Federation\CapabilityService;
 use App\Services\Federation\CircleFederationService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class CircleService
@@ -310,9 +311,19 @@ class CircleService
             });
     }
 
+    public static function blockedBetween(int $ownerId, int $memberId): bool
+    {
+        return in_array($memberId, array_map('intval', (array) UserFilterService::blocks($ownerId)), true)
+            || in_array($ownerId, array_map('intval', (array) UserFilterService::blocks($memberId)), true);
+    }
+
     public static function add(Circle $circle, Profile $member): bool
     {
-        if ((int) $member->id === (int) $circle->profile_id || ! self::eligible($member)) {
+        if (
+            (int) $member->id === (int) $circle->profile_id
+            || ! self::eligible($member)
+            || self::blockedBetween((int) $circle->profile_id, (int) $member->id)
+        ) {
             return false;
         }
 
@@ -366,18 +377,9 @@ class CircleService
 
     public static function leave(Circle $circle, Profile $member): bool
     {
-        $memberships = CircleProfile::query()
-            ->where('circle_id', $circle->id)
-            ->where('profile_id', $member->id)
-            ->get();
-
-        if ($memberships->isEmpty()) {
+        if (! self::dropMembership($circle, $member)) {
             return false;
         }
-
-        $memberships->each->delete();
-        self::recount($circle);
-        self::dropNotifications($circle, $member->id, self::ADDED_ACTION);
 
         if ($circle->isLocal()) {
             NotificationService::firstOrCreateNotification($circle->profile_id, $member->id, self::LEFT_ACTION, $circle->id, Circle::class);
@@ -386,6 +388,28 @@ class CircleService
         }
 
         return true;
+    }
+
+    public static function onBlock(int $blockerId, int $blockedId): void
+    {
+        if ($blockerId === $blockedId) {
+            return;
+        }
+
+        $blocker = Profile::query()->find($blockerId);
+        $blocked = Profile::query()->find($blockedId);
+
+        if (! $blocker || ! $blocked) {
+            return;
+        }
+
+        self::sharedCircles($blockerId, $blockedId)->each(fn (Circle $circle) => self::removeMember($circle, $blocked));
+
+        self::sharedCircles($blockedId, $blockerId)->each(function (Circle $circle) use ($blocker) {
+            if (self::dropMembership($circle, $blocker) && ! $circle->isLocal() && $blocker->domain === null) {
+                CircleFederationService::sendLeave($circle, $blocker);
+            }
+        });
     }
 
     public static function mute(Circle $circle, Profile $member, bool $muted): bool
@@ -422,6 +446,32 @@ class CircleService
         $circle->members_count = self::count($circle);
         $circle->save();
         self::forget($circle->id);
+    }
+
+    private static function dropMembership(Circle $circle, Profile $member): bool
+    {
+        $memberships = CircleProfile::query()
+            ->where('circle_id', $circle->id)
+            ->where('profile_id', $member->id)
+            ->get();
+
+        if ($memberships->isEmpty()) {
+            return false;
+        }
+
+        $memberships->each->delete();
+        self::recount($circle);
+        self::dropNotifications($circle, $member->id, self::ADDED_ACTION);
+
+        return true;
+    }
+
+    private static function sharedCircles(int $ownerId, int $memberId): Collection
+    {
+        return Circle::query()
+            ->where('profile_id', $ownerId)
+            ->whereIn('id', CircleProfile::query()->where('profile_id', $memberId)->select('circle_id'))
+            ->get();
     }
 
     private static function hasLocalMembers(Circle $circle): bool

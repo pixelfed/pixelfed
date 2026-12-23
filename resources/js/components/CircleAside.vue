@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import AccountRow from '@/components/AccountRow.vue'
 import CircleAvatars from '@/components/CircleAvatars.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
-import { useCircleActions, useCircleDialogs, useCircleList } from '@/composables/useCircles'
+import { useCircleActions, useCircleDialogs, useCircleList, useCircleRefresh } from '@/composables/useCircles'
 import { useComposeModal } from '@/composables/useCompose'
 import { useFeed } from '@/composables/useFeed'
 import { getErrorMessage } from '@/lib/http'
@@ -16,7 +16,8 @@ const { openEditor } = useCircleDialogs()
 const composer = useComposeModal()
 const confirmLeave = ref(false)
 
-const circle = computed(() => pickCircle(circles.value, stored.value))
+const checking = useCircleRefresh(stored)
+const circle = computed(() => (checking.value ? null : pickCircle(circles.value, stored.value)))
 const owner = computed(() => (circle.value ? ownerName(circle.value) : ''))
 const button =
   'flex h-touch min-w-0 flex-1 items-center justify-center rounded-full border border-edge bg-bg px-2 text-[13px] font-semibold whitespace-nowrap hover:bg-hover disabled:opacity-50'

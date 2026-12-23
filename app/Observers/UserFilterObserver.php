@@ -7,6 +7,7 @@ use App\Jobs\HomeFeedPipeline\FeedUnfollowPipeline;
 use App\Models\Profile;
 use App\Models\UserFilter;
 use App\Services\BlockSyncService;
+use App\Services\CircleService;
 use App\Services\FeaturedCollectionService;
 use App\Services\QuoteService;
 use App\Services\StarterKitService;
@@ -87,6 +88,7 @@ class UserFilterObserver
 
             case 'block':
                 UserFilterService::block($userFilter->user_id, $userFilter->filterable_id);
+                CircleService::onBlock((int) $userFilter->user_id, (int) $userFilter->filterable_id);
 
                 if ($this->isRemoteBlocker($userFilter)) {
                     FeedUnfollowPipeline::dispatch($userFilter->filterable_id, $userFilter->user_id)->onQueue('feed');
