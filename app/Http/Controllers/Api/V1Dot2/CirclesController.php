@@ -195,7 +195,8 @@ class CirclesController extends Controller
             $profile = $profiles->get((int) $accountId);
             $result[(string) $accountId] = $profile !== null
                 && (int) $profile->id !== (int) $user->profile_id
-                && CircleService::eligible($profile);
+                && CircleService::eligible($profile)
+                && ! CircleService::blockedBetween((int) $user->profile_id, (int) $profile->id);
         }
 
         return $this->json($result);

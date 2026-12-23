@@ -316,7 +316,12 @@ class CircleFederationService
             $actor = ReplyRequestValidator::url(is_array($item) ? ($item['id'] ?? null) : $item);
             $profile = $actor ? (self::localActor($actor) ?? (Helpers::isLocalDomain(ReplyRequestValidator::host($actor)) ? null : Helpers::profileFetch($actor))) : null;
 
-            if ($profile && $profile->status === null && (int) $profile->id !== (int) $owner->id) {
+            if (
+                $profile
+                && $profile->status === null
+                && (int) $profile->id !== (int) $owner->id
+                && ! ($profile->domain === null && CircleService::blockedBetween((int) $owner->id, (int) $profile->id))
+            ) {
                 $members[(int) $profile->id] = $profile;
             }
         }

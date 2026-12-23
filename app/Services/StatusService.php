@@ -427,6 +427,8 @@ class StatusService
     {
         Cache::forget(self::key($id, false));
         Cache::forget(self::key($id, true));
+        Cache::forget(self::gatedKey($id));
+        Cache::forget(self::circleKey($id));
         self::get($id, false);
         self::get($id, true);
     }

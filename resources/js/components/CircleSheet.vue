@@ -8,7 +8,13 @@ import ModalShell from '@/components/ModalShell.vue'
 import ReportModal from '@/components/ReportModal.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
-import { useCircleActions, useCircleDialogs, useCircleList, useCircleMembers } from '@/composables/useCircles'
+import {
+  useCircleActions,
+  useCircleDialogs,
+  useCircleList,
+  useCircleMembers,
+  useCircleRefresh,
+} from '@/composables/useCircles'
 import { useComposeModal } from '@/composables/useCompose'
 import { useFeed } from '@/composables/useFeed'
 import { useLayout } from '@/composables/useLayout'
@@ -27,6 +33,7 @@ const composer = useComposeModal()
 const { isCompact } = useLayout()
 
 const target = computed(() => sheet.value)
+const checking = useCircleRefresh(() => target.value?.id ?? null)
 const circle = computed(() => circles.value.find((item) => item.id === target.value?.id) ?? null)
 const members = useCircleMembers(() => circle.value?.id ?? null)
 const confirmLeave = ref(false)
@@ -145,7 +152,8 @@ function onLeave() {
         <IconButton v-if="!isCompact" icon="close" label="Close" @click="closeSheet" />
       </header>
 
-      <p class="text-[15px] leading-[1.45] text-ink-soft">{{ about }}</p>
+      <p v-if="checking" role="status" class="text-[15px] text-mute">Loading</p>
+      <p v-else class="text-[15px] leading-[1.45] text-ink-soft">{{ about }}</p>
 
       <template v-if="circle">
         <div class="flex flex-col gap-2">

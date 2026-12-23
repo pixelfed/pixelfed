@@ -17,7 +17,7 @@ import PostSkeleton from '@/components/PostSkeleton.vue'
 import StoryCards from '@/components/StoryCards.vue'
 import StoryRail from '@/components/StoryRail.vue'
 import Suggestions from '@/components/Suggestions.vue'
-import { useCircleDialogs, useCircleList, useCircleSeen } from '@/composables/useCircles'
+import { useCircleDialogs, useCircleList, useCircleRefresh, useCircleSeen } from '@/composables/useCircles'
 import { useFeed } from '@/composables/useFeed'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import { useFollowedTags } from '@/composables/useFollowedTags'
@@ -107,10 +107,13 @@ const tagsFailed = computed(() => onTags.value && tagQuery.isError.value && !tag
 
 const onCircles = computed(() => feed.value === 'circles')
 const { query: circleQuery, circles } = useCircleList(onCircles)
+const circleChecking = useCircleRefresh(() => (onCircles.value ? circle.value : null), onCircles)
 const { markSeen } = useCircleSeen()
 const { openEditor, openSheet } = useCircleDialogs()
-const activeCircle = computed(() => (onCircles.value ? pickCircle(circles.value, circle.value) : null))
-const circlesLoading = computed(() => onCircles.value && circleQuery.isPending.value)
+const activeCircle = computed(() =>
+  onCircles.value && !circleChecking.value ? pickCircle(circles.value, circle.value) : null,
+)
+const circlesLoading = computed(() => onCircles.value && (circleQuery.isPending.value || circleChecking.value))
 const noCircles = computed(
   () => onCircles.value && !circleQuery.isPending.value && !circleQuery.isError.value && !circles.value.length,
 )
