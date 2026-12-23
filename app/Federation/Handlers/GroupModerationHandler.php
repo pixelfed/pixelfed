@@ -16,8 +16,6 @@ use App\Util\ActivityPub\Helpers;
 
 class GroupModerationHandler
 {
-    const REPORT_LENGTH = 500;
-
     /**
      * @param  array<string, mixed>  $payload
      * @return array{action: string, group: Group, post?: GroupPost|null, comment?: GroupComment|null, targets?: list<array{post: GroupPost, comment: GroupComment|null}>, collection?: string}|null
@@ -227,7 +225,7 @@ class GroupModerationHandler
         }
 
         $summary = is_string($payload['summary'] ?? null) ? trim(strip_tags($payload['summary'])) : (is_string($payload['content'] ?? null) ? trim(strip_tags($payload['content'])) : '');
-        $type = preg_match('/\bspam\b/i', $summary) ? 'spam' : 'other';
+        ['type' => $type, 'note' => $note] = GroupReport::fromSummary($summary);
 
         foreach ($targets as $target) {
             $item = $target['comment'] ?? $target['post'];
@@ -255,7 +253,7 @@ class GroupModerationHandler
             $report->item_id = (string) $item->id;
             $report->open = 1;
             $report->metadata = (string) json_encode(array_filter([
-                'comment' => $summary !== '' ? mb_substr($summary, 0, self::REPORT_LENGTH) : null,
+                'comment' => $note !== null ? mb_substr($note, 0, GroupReport::NOTE_LENGTH) : null,
                 'domain' => $actor->domain,
                 'activity_id' => is_string($payload['id'] ?? null) ? $payload['id'] : null,
             ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

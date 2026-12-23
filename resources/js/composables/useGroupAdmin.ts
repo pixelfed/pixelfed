@@ -364,10 +364,12 @@ export function useCreateGroupReport(id: MaybeRefOrGetter<string>) {
       itemType,
       itemId,
       reason,
+      note = '',
     }: {
       itemType: 'post' | 'comment'
       itemId: string
       reason: GroupReportReason
-    }) => createGroupReport(toValue(id), itemType, itemId, reason),
+      note?: string
+    }) => createGroupReport(toValue(id), itemType, itemId, reason, note),
   })
 }

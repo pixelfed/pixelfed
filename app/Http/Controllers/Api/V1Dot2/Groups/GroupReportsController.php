@@ -11,6 +11,7 @@ use App\Services\Groups\GroupApiService;
 use App\Services\Groups\GroupContentService;
 use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupPostService;
+use App\Services\Groups\GroupRemoteService;
 use App\Services\GroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -45,7 +46,11 @@ class GroupReportsController extends GroupsApiController
             'item_type' => 'required|in:post,comment',
             'item_id' => 'required|integer|min:1',
             'type' => 'required|in:'.implode(',', self::TYPES),
+            'comment' => 'sometimes|nullable|string|max:'.GroupReport::NOTE_LENGTH,
         ]);
+
+        $note = trim((string) $request->input('comment', ''));
+        $note = $note !== '' ? $note : null;
 
         $itemType = self::ITEMS[$request->input('item_type')];
         $item = $itemType::whereGroupId($group->id)->find($request->input('item_id'));
@@ -71,6 +76,19 @@ class GroupReportsController extends GroupsApiController
         $report->open = true;
         $report->save();
 
+        $forwarded = GroupRemoteService::report($group, $user->profile, $item, GroupReport::summary($report->type, $note));
+
+        $metadata = array_filter([
+            'comment' => $note,
+            'forwarded_to' => $forwarded ? $group->domain : null,
+            'forwarded_activity_id' => $forwarded['id'] ?? null,
+        ]);
+
+        if ($metadata !== []) {
+            $report->metadata = (string) json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $report->save();
+        }
+
         GroupNotificationService::reported($group, $pid);
 
         GroupService::log(
@@ -86,7 +104,11 @@ class GroupReportsController extends GroupsApiController
             $report->id
         );
 
-        return response()->json(['id' => (string) $report->id, 'reported' => true], 201);
+        return response()->json([
+            'id' => (string) $report->id,
+            'reported' => true,
+            'forwarded_to' => $forwarded ? $group->domain : null,
+        ], 201);
     }
 
     public function index(Request $request, $id): JsonResponse
