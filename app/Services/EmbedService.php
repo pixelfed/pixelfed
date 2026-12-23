@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\AccountInterstitial;
 use App\Models\Profile;
 use App\Models\Status;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 class EmbedService
@@ -29,6 +31,10 @@ class EmbedService
 
     private const string TILES_KEY = 'profile:embed:';
 
+    private const string PROFILE_KEY = 'pf:embed:profile-id:';
+
+    private const string MODERATED_KEY = 'pf:embed:moderated:';
+
     private const float TALLEST = 0.8;
 
     private const float WIDEST = 1.91;
@@ -43,9 +49,41 @@ class EmbedService
         return (bool) config_cache('instance.embed.profile') && ! PublicContentService::restricted();
     }
 
+    public static function limit(Request $request): Limit
+    {
+        return Limit::perMinute(max(1, (int) config('instance.embed.per_minute', 120)))
+            ->by('embed:'.self::rateKey($request->ip()));
+    }
+
+    public static function rateKey(?string $ip): string
+    {
+        $bin = is_string($ip) && $ip !== '' ? @inet_pton($ip) : false;
+
+        if ($bin === false) {
+            return 'ip:'.(string) $ip;
+        }
+
+        if (strlen($bin) === 16 && str_starts_with($bin, str_repeat("\0", 10)."\xff\xff")) {
+            $bin = substr($bin, 12);
+        }
+
+        return strlen($bin) === 16 ? 'v6:'.bin2hex(substr($bin, 0, 8)) : 'v4:'.inet_ntop($bin);
+    }
+
+    public static function isId(mixed $id): bool
+    {
+        return (is_int($id) && $id > 0) || (is_string($id) && preg_match('/^[1-9]\d{0,19}$/', $id) === 1);
+    }
+
     public static function post(mixed $id, ?string $username = null): ?array
     {
-        if (! self::postsEnabled() || ! is_numeric($id)) {
+        if (! self::postsEnabled() || ! self::isId($id)) {
+            return null;
+        }
+
+        $id = (string) $id;
+
+        if (! Cache::has(StatusService::key($id)) && ! Status::query()->whereKey($id)->where('scope', 'public')->exists()) {
             return null;
         }
 
@@ -68,10 +106,19 @@ class EmbedService
             return null;
         }
 
-        $id = Cache::remember('pf:embed:profile-id:'.strtolower($username), 900, fn () => Profile::query()
-            ->whereNull(['domain', 'status'])
-            ->whereUsername($username)
-            ->value('id'));
+        $key = self::PROFILE_KEY.strtolower($username);
+        $id = Cache::get($key);
+
+        if ($id === null) {
+            $id = Profile::query()
+                ->whereNull(['domain', 'status'])
+                ->whereUsername($username)
+                ->value('id');
+
+            if ($id) {
+                Cache::put($key, (int) $id, 900);
+            }
+        }
 
         return $id ? self::profileById((int) $id) : null;
     }
@@ -93,7 +140,28 @@ class EmbedService
             return false;
         }
 
-        return AccountService::canEmbed($profileId) && ! self::flaggedAsSpam($profileId) && ! SensitiveProfileService::has($profileId);
+        return AccountService::canEmbed($profileId)
+            && ! self::flaggedAsSpam($profileId)
+            && ! SensitiveProfileService::has($profileId)
+            && ! self::moderated($profileId);
+    }
+
+    public static function moderated(int $profileId): bool
+    {
+        if (in_array($profileId, AdminShadowFilterService::getHideEmbedsList(), true)) {
+            return true;
+        }
+
+        return (bool) Cache::remember(self::MODERATED_KEY.$profileId, 900, function () use ($profileId) {
+            $profile = Profile::query()->whereKey($profileId)->first(['id', 'unlisted', 'cw']);
+
+            return ! $profile || (bool) $profile->unlisted || (bool) $profile->cw;
+        });
+    }
+
+    public static function forgetModeration(int $profileId): void
+    {
+        Cache::forget(self::MODERATED_KEY.$profileId);
     }
 
     public static function flaggedAsSpam(int $profileId): bool

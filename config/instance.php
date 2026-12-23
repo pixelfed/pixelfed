@@ -95,6 +95,7 @@ return [
     'embed' => [
         'profile' => env('INSTANCE_PROFILE_EMBEDS', true),
         'post' => env('INSTANCE_POST_EMBEDS', true),
+        'per_minute' => env('INSTANCE_EMBEDS_PER_MINUTE', 120),
     ],
 
     'hide_nsfw_on_public_feeds' => env('PF_HIDE_NSFW_ON_PUBLIC_FEEDS', false),
