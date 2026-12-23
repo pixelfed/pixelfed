@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isAxiosError } from 'axios'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -13,6 +14,7 @@ import {
   useApplications,
   useApproveApplication,
   useAskApplicant,
+  useCloseExpiredApplications,
   useOnboardingTemplates,
   usePrefetchApplication,
   useRejectApplication,
@@ -20,7 +22,7 @@ import {
 import { openModalCount } from '@/composables/useModalStack'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
-import type { Application, ApplicationDetail, ApplicationStatus } from '@/types/admin'
+import type { Application, ApplicationDetail, ApplicationState, ApplicationStatus } from '@/types/admin'
 import { applicationInTab, compactNumber, formatWait } from '@/utils/admin'
 import { textareaClass, textButton } from '@/utils/form'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
@@ -37,6 +39,11 @@ const TONES = [
 ]
 const ASK_MAX = 3000
 const NEXT_LIMIT = 5
+const DECIDED: Partial<Record<ApplicationState, string>> = {
+  approved: 'Approved',
+  rejected: 'Rejected',
+  closed: 'Closed',
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -67,6 +74,7 @@ const approve = useApproveApplication()
 const reject = useRejectApplication()
 const ask = useAskApplicant()
 const prefetch = usePrefetchApplication()
+const closeExpired = useCloseExpiredApplications()
 
 const rows = computed<Application[]>(() => list.data.value?.pages.flatMap((page) => page.data) ?? [])
 const stats = computed(() => list.data.value?.pages[0]?.stats ?? null)
@@ -83,6 +91,9 @@ const actionError = ref('')
 const rejectError = ref('')
 const notice = ref('')
 const showAllNext = ref(false)
+const closingExpired = ref(false)
+const closeExpiredError = ref('')
+const goTo = ref('')
 const tally = ref({ approved: 0, rejected: 0 })
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -126,7 +137,36 @@ const actionable = computed(() => {
 
 const approvable = computed(() => actionable.value && !!current.value?.username)
 
-const pending = computed(() => approve.isPending.value || reject.isPending.value || ask.isPending.value)
+const closable = computed(() => current.value?.state === 'unverified')
+
+const pending = computed(
+  () => approve.isPending.value || reject.isPending.value || ask.isPending.value || closeExpired.isPending.value,
+)
+
+const shortcuts = computed(() => {
+  if (actionable.value) {
+    return [
+      { keys: 'A', label: 'approve' },
+      { keys: 'Q', label: 'ask' },
+      { keys: 'R', label: 'reject' },
+      { keys: 'Shift R', label: 'reject without email' },
+    ]
+  }
+  return closable.value ? [{ keys: 'R', label: 'close' }] : []
+})
+
+const expiredLine = computed(() => {
+  const count = stats.value?.expired ?? 0
+  return `${pluralize(count, 'confirmation link', 'confirmation links')} expired without being used. These close by themselves each night, or you can close them now.`
+})
+
+const detailError = computed(() => {
+  const error = detail.error.value
+  if (isAxiosError(error) && error.response?.status === 404) {
+    return `There is no application #${selectedId.value}.`
+  }
+  return getErrorMessage(error)
+})
 
 const tabs = computed(() => {
   const s = stats.value
@@ -154,8 +194,8 @@ const kicker = computed(() => {
   if (!app) {
     return ''
   }
-  if (app.state === 'approved' || app.state === 'rejected') {
-    return app.state === 'approved' ? 'Approved' : 'Rejected'
+  if (DECIDED[app.state]) {
+    return DECIDED[app.state] ?? ''
   }
   if (app.state === 'unverified') {
     return 'Email not confirmed'
@@ -173,7 +213,14 @@ const facts = computed(() => {
   const out = [
     { label: 'Country', value: loading ? '' : app.country || 'Unknown' },
     { label: 'Network', value: loading ? '' : app.network || 'Unknown' },
-    { label: 'Email', value: current.value?.email_verified ? 'Verified' : 'Not yet' },
+    {
+      label: 'Email',
+      value: current.value?.email_verified
+        ? 'Verified'
+        : current.value?.state === 'closed'
+          ? 'Never confirmed'
+          : 'Not yet',
+    },
   ]
   if (app?.invited_by) {
     out.push({ label: 'Invited by', value: `@${app.invited_by}` })
@@ -183,11 +230,11 @@ const facts = computed(() => {
 
 const decidedLine = computed(() => {
   const app = full.value
-  if (!app || (app.state !== 'approved' && app.state !== 'rejected')) {
+  const verb = app ? DECIDED[app.state] : undefined
+  if (!app || !verb) {
     return ''
   }
   const when = app.decided_at ? timeAgo(app.decided_at) : ''
-  const verb = app.state === 'approved' ? 'Approved' : 'Rejected'
   return [app.decided_by ? `${verb} by @${app.decided_by}` : verb, when].filter(Boolean).join(' ')
 })
 
@@ -218,7 +265,7 @@ const emptyCopy = computed(() => {
     case 'asked':
       return { title: 'No open questions', body: 'Applications you ask about wait here until the person replies.' }
     case 'decided':
-      return { title: 'Nothing decided yet', body: 'Applications you approve or reject show up here.' }
+      return { title: 'Nothing decided yet', body: 'Applications you approve, reject or close show up here.' }
     default:
       return { title: 'Everyone confirmed', body: 'Nobody is waiting to confirm their email address.' }
   }
@@ -252,10 +299,33 @@ function handle(name: string | null, fallback = 'this applicant'): string {
 }
 
 function rowLine(row: Application): string {
-  if (row.state === 'approved' || row.state === 'rejected') {
-    return `${row.state === 'approved' ? 'Approved' : 'Rejected'} ${timeAgo(row.decided_at)}`
+  const verb = DECIDED[row.state]
+  if (verb) {
+    return `${verb} ${timeAgo(row.decided_at)}`
   }
   return row.answer || `Applied ${timeAgo(row.created_at)}`
+}
+
+function openNumber() {
+  const id = goTo.value.trim().replace(/^#/, '')
+  if (!/^\d+$/.test(id)) {
+    return
+  }
+  goTo.value = ''
+  select(id)
+}
+
+async function copyEmail() {
+  const email = full.value?.email
+  if (!email) {
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(email)
+    showNotice(`Copied ${email}`)
+  } catch {
+    showNotice("Couldn't copy the email address")
+  }
 }
 
 function select(id: string | null) {
@@ -328,14 +398,15 @@ function runReject() {
   }
   rejectError.value = ''
   const next = neighbour(app.id)
+  const emailed = notify.value
   reject.mutate(
-    { id: app.id, notify: notify.value },
+    { id: app.id, notify: emailed },
     {
       onSuccess: (result) => {
         tally.value.rejected++
         rejecting.value = false
         asking.value = false
-        showNotice(`Rejected ${handle(result.username)}.`)
+        showNotice(rejectedNotice(result, emailed))
         advance(result, next)
       },
       onError: (error) => {
@@ -343,6 +414,62 @@ function runReject() {
       },
     },
   )
+}
+
+function rejectedNotice(result: ApplicationDetail, emailed: boolean): string {
+  if (result.state === 'closed') {
+    return `Closed the application from ${handle(result.username, 'this person')}. No email was sent.`
+  }
+  return emailed
+    ? `Rejected ${handle(result.username)} and emailed them.`
+    : `Rejected ${handle(result.username)} without an email.`
+}
+
+function rejectNow(emailThem: boolean) {
+  const app = current.value
+  if (!app || pending.value || (!actionable.value && !closable.value)) {
+    return
+  }
+  actionError.value = ''
+  const unconfirmed = app.state === 'unverified'
+  const emailed = emailThem && !unconfirmed
+  const next = neighbour(app.id)
+  reject.mutate(
+    { id: app.id, notify: emailed },
+    {
+      onSuccess: (result) => {
+        if (!unconfirmed) {
+          tally.value.rejected++
+        }
+        asking.value = false
+        showNotice(rejectedNotice(result, emailed))
+        advance(result, next)
+      },
+      onError: (error) => {
+        actionError.value = getErrorMessage(
+          error,
+          unconfirmed ? 'The application could not be closed.' : 'The application could not be rejected.',
+        )
+      },
+    },
+  )
+}
+
+function runCloseExpired() {
+  closeExpiredError.value = ''
+  closeExpired.mutate(undefined, {
+    onSuccess: (result) => {
+      closingExpired.value = false
+      showNotice(
+        result.closed
+          ? `Closed ${pluralize(result.closed, 'application', 'applications')}. Nobody was emailed.`
+          : 'Nothing needed closing.',
+      )
+    },
+    onError: (error) => {
+      closeExpiredError.value = getErrorMessage(error, 'The applications could not be closed.')
+    },
+  })
 }
 
 function startAsk() {
@@ -391,10 +518,20 @@ function onKeydown(event: KeyboardEvent) {
   if (target?.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="dialog"]')) {
     return
   }
-  if (!actionable.value || asking.value) {
+  if (asking.value) {
     return
   }
   const key = event.key.toLowerCase()
+  if (closable.value) {
+    if (key === 'r') {
+      event.preventDefault()
+      rejectNow(false)
+    }
+    return
+  }
+  if (!actionable.value) {
+    return
+  }
   if (key === 'a') {
     event.preventDefault()
     runApprove()
@@ -403,7 +540,7 @@ function onKeydown(event: KeyboardEvent) {
     startAsk()
   } else if (key === 'r') {
     event.preventDefault()
-    startReject()
+    rejectNow(!event.shiftKey)
   }
 }
 
@@ -445,26 +582,16 @@ onBeforeUnmount(() => {
         </h1>
         <p class="text-body-lg text-ink-soft">{{ summary }}</p>
       </div>
-      <p v-if="actionable" class="hidden items-center gap-2 text-small text-mute lg:flex">
+      <p v-if="shortcuts.length" class="hidden items-center gap-2 text-small text-mute lg:flex">
         Keys
-        <kbd
-          class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
-        >
-          A
-        </kbd>
-        approve
-        <kbd
-          class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
-        >
-          Q
-        </kbd>
-        ask
-        <kbd
-          class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
-        >
-          R
-        </kbd>
-        reject
+        <template v-for="shortcut in shortcuts" :key="shortcut.keys">
+          <kbd
+            class="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-[7px] bg-tile px-1.5 font-bold text-ink"
+          >
+            {{ shortcut.keys }}
+          </kbd>
+          {{ shortcut.label }}
+        </template>
       </p>
     </div>
 
@@ -479,6 +606,35 @@ onBeforeUnmount(() => {
       >
         {{ notice }}
       </p>
+      <form role="search" class="ml-auto flex items-center" @submit.prevent="openNumber">
+        <label for="onboarding-goto" class="sr-only">Go to application number</label>
+        <input
+          id="onboarding-goto"
+          v-model="goTo"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="Go to #"
+          class="h-11 w-[140px] rounded-full bg-tile px-4 text-body placeholder:text-mute"
+          data-onboarding-goto
+        />
+      </form>
+    </div>
+
+    <div
+      v-if="status === 'unverified' && stats?.expired"
+      class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[24px] bg-tile px-5 py-4"
+    >
+      <p class="m-0 min-w-[min(100%,320px)] flex-1 text-body">{{ expiredLine }}</p>
+      <button
+        type="button"
+        class="inline-flex h-11 items-center rounded-full bg-ink px-5 font-semibold text-bg disabled:opacity-40"
+        :disabled="pending"
+        data-close-expired
+        @click="closingExpired = true"
+      >
+        Close {{ pluralize(stats.expired, 'application', 'applications') }}
+      </button>
     </div>
 
     <div v-if="list.isError.value && !rows.length" class="rounded-[32px] bg-tile p-8">
@@ -489,7 +645,7 @@ onBeforeUnmount(() => {
 
     <div v-else class="flex flex-wrap items-start gap-5">
       <div
-        v-if="list.isPending.value"
+        v-if="list.isPending.value || (requestedId && !current && detail.isPending.value)"
         class="h-[560px] min-w-0 flex-[2_1_560px] rounded-[36px] bg-tile"
         aria-busy="true"
       />
@@ -502,7 +658,10 @@ onBeforeUnmount(() => {
       >
         <div class="flex flex-wrap justify-between gap-3 text-label text-mute">
           <span>{{ kicker }}</span>
-          <span>Applied {{ timeAgo(current.created_at) }}</span>
+          <span>
+            <span class="font-semibold text-ink tabular-nums" data-application-number>#{{ current.id }}</span>
+            · Applied {{ timeAgo(current.created_at) }}
+          </span>
         </div>
 
         <div class="flex items-center gap-4 sm:gap-[18px]">
@@ -520,7 +679,26 @@ onBeforeUnmount(() => {
             >
               {{ current.username ?? 'No username' }}
             </h2>
-            <span class="truncate text-ink-soft">{{ current.email }}</span>
+            <span class="flex min-w-0 items-center gap-2 text-ink-soft">
+              <a
+                v-if="full?.email"
+                :href="`mailto:${full.email}`"
+                class="truncate hover:underline"
+                data-application-email
+              >
+                {{ full.email }}
+              </a>
+              <span v-else class="truncate">{{ current.email }}</span>
+              <button
+                v-if="full?.email"
+                type="button"
+                class="inline-flex h-8 shrink-0 items-center rounded-full bg-surface px-3 text-small font-semibold text-ink hover:bg-screen"
+                :aria-label="`Copy ${full.email}`"
+                @click="copyEmail"
+              >
+                Copy
+              </button>
+            </span>
           </div>
         </div>
 
@@ -573,7 +751,8 @@ onBeforeUnmount(() => {
           v-else-if="current.state === 'unverified'"
           class="m-0 rounded-[18px] bg-surface px-[18px] py-3.5 text-ink-soft"
         >
-          They have not confirmed their email address yet. You can decide once they do.
+          They have not confirmed their email address yet, so they cannot be approved. Close the application if you do
+          not expect them to.
         </p>
 
         <form v-if="asking" class="flex flex-col gap-2.5" @submit.prevent="runAsk">
@@ -659,10 +838,20 @@ onBeforeUnmount(() => {
             type="button"
             class="inline-flex h-14 items-center px-5 text-[17px] font-semibold text-accent disabled:opacity-40"
             :disabled="pending"
-            aria-keyshortcuts="R"
             @click="startReject"
           >
             Reject
+          </button>
+        </div>
+        <div v-else-if="closable" class="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            class="inline-flex h-14 items-center rounded-full bg-surface px-[26px] text-[17px] font-semibold hover:bg-screen disabled:opacity-40"
+            :disabled="pending"
+            aria-keyshortcuts="R"
+            @click="rejectNow(false)"
+          >
+            {{ reject.isPending.value ? 'Closing' : 'Close application' }}
           </button>
         </div>
         <p v-if="actionable && !current.username" class="-mt-3 text-small text-mute">
@@ -676,7 +865,7 @@ onBeforeUnmount(() => {
         class="flex min-w-0 flex-[2_1_560px] flex-col gap-1 rounded-[36px] bg-tile p-9"
       >
         <p class="text-body-lg font-semibold">This application could not be loaded.</p>
-        <p class="text-body text-mute">{{ getErrorMessage(detail.error.value) }}</p>
+        <p class="text-body text-mute">{{ detailError }}</p>
         <button type="button" :class="textButton" class="self-start" @click="select(null)">Back to the list</button>
       </div>
 
@@ -711,7 +900,10 @@ onBeforeUnmount(() => {
                 <span class="truncate font-semibold" :class="row.username ? '' : 'text-mute'">
                   {{ row.username ?? 'No username' }}
                 </span>
-                <span class="truncate text-small text-mute">{{ rowLine(row) }}</span>
+                <span class="truncate text-small text-mute">
+                  <span class="tabular-nums">#{{ row.id }}</span>
+                  · {{ rowLine(row) }}
+                </span>
               </span>
               <span
                 v-if="row.state === 'replied'"
@@ -779,6 +971,17 @@ onBeforeUnmount(() => {
     >
       <SwitchRow v-model="notify" label="Email them" hint="Let them know their application was not approved." />
     </ConfirmModal>
+    <ConfirmModal
+      v-if="closingExpired"
+      :title="`Close ${pluralize(stats?.expired ?? 0, 'application', 'applications')}`"
+      body="Their confirmation links expired, so they can no longer finish signing up with them. Nobody gets an email, and they can apply again with the same address."
+      confirm-label="Close them"
+      pending-label="Closing"
+      :pending="closeExpired.isPending.value"
+      :error="closeExpiredError"
+      @confirm="runCloseExpired"
+      @close="closingExpired = false"
+    />
     <OnboardingTemplatesModal v-if="templatesOpen" @close="closeTemplates" />
   </div>
 </template>

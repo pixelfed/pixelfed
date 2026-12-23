@@ -10,8 +10,8 @@ use App\Models\CuratedRegisterActivity;
 use App\Models\CuratedRegisterTemplate;
 use App\Models\Profile;
 use App\Models\User;
-use App\Services\Admin\AdminOverviewService;
 use App\Services\Admin\AdminPresenter;
+use App\Services\CuratedOnboardingService;
 use App\Services\IpDataService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -28,8 +28,6 @@ class OnboardingController extends AdminApiController
     public const STATUSES = ['open', 'asked', 'decided', 'unverified'];
 
     private const PER_PAGE = 20;
-
-    private const STATS_KEY = 'pf:admin:onboarding:stats:v1';
 
     public function index(Request $request): JsonResponse
     {
@@ -124,13 +122,16 @@ class OnboardingController extends AdminApiController
             'notify' => 'sometimes|boolean',
         ]);
 
-        $record = $this->openRecord($id);
+        $record = $this->openRecord($id, true);
+        $verified = $record->email_verified_at !== null;
+        $notify = $verified && (bool) ($data['notify'] ?? true);
+
         $record->is_rejected = true;
         $record->is_closed = true;
         $record->action_taken_at = now();
         $record->save();
 
-        if ($data['notify'] ?? true) {
+        if ($notify) {
             try {
                 Mail::to($record->email)->send(new CuratedRegisterRejectUser($record));
             } catch (Throwable $e) {
@@ -139,12 +140,24 @@ class OnboardingController extends AdminApiController
         }
 
         $this->done();
-        $this->audit($actor, 'onboarding.reject', 'application', $record->id, [
+        $this->audit($actor, $verified ? 'onboarding.reject' : 'onboarding.close', 'application', $record->id, [
             'username' => $record->username,
-            'notified' => (bool) ($data['notify'] ?? true),
+            'notified' => $notify,
         ]);
 
         return $this->json($this->detail($record->refresh()));
+    }
+
+    public function closeExpired(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request, 'onboarding', true);
+
+        $closed = CuratedOnboardingService::closeExpired();
+
+        $this->done();
+        $this->audit($actor, 'onboarding.close_expired', null, null, ['closed' => $closed]);
+
+        return $this->json(['closed' => $closed, 'stats' => $this->stats()]);
     }
 
     public function message(Request $request, $id): JsonResponse
@@ -325,12 +338,12 @@ class OnboardingController extends AdminApiController
         });
     }
 
-    protected function openRecord($id): CuratedRegister
+    protected function openRecord($id, bool $allowUnverified = false): CuratedRegister
     {
         $record = CuratedRegister::query()->findOrFail((int) $id);
 
         abort_if($record->is_closed, 422, 'This application was already decided.');
-        abort_if($record->email_verified_at === null, 422, 'They have not verified their email address yet.');
+        abort_if(! $allowUnverified && $record->email_verified_at === null, 422, 'They have not verified their email address yet.');
 
         return $record;
     }
@@ -346,6 +359,7 @@ class OnboardingController extends AdminApiController
             'email_verified' => $record->email_verified_at !== null,
             'state' => match (true) {
                 (bool) $record->is_approved && (bool) $record->is_closed => 'approved',
+                (bool) $record->is_rejected && $record->email_verified_at === null => 'closed',
                 (bool) $record->is_rejected => 'rejected',
                 $record->email_verified_at === null => 'unverified',
                 (bool) $record->is_awaiting_more_info && ! $record->user_has_responded => 'asked',
@@ -369,7 +383,9 @@ class OnboardingController extends AdminApiController
             ->get();
         $admins = User::query()->whereIn('id', $activities->pluck('admin_id')->filter()->unique())->pluck('username', 'id');
 
-        return $this->row($record) + [
+        return [
+            'email' => $record->email,
+        ] + $this->row($record) + [
             'country' => $network['country']['name'] ?? null,
             'network' => isset($network['asn']['number']) ? trim('AS'.$network['asn']['number'].' '.($network['asn']['org'] ?? $network['asn']['name'] ?? '')) : null,
             'invited_by' => $inviter?->username,
@@ -386,30 +402,27 @@ class OnboardingController extends AdminApiController
 
     protected function stats(): array
     {
-        return Cache::remember(self::STATS_KEY, 60, function () {
-            $month = now()->subDays(30);
+        return Cache::remember(CuratedOnboardingService::STATS_KEY, 60, function () {
             $decided = CuratedRegister::query()
                 ->where('is_closed', true)
-                ->where('action_taken_at', '>=', $month)
-                ->get(['is_approved', 'is_rejected', 'created_at', 'action_taken_at']);
-            $waits = $decided
-                ->filter(fn (CuratedRegister $r) => $r->created_at && $r->action_taken_at)
-                ->map(fn (CuratedRegister $r) => $r->action_taken_at->getTimestamp() - $r->created_at->getTimestamp());
+                ->whereNotNull('email_verified_at')
+                ->where('action_taken_at', '>=', now()->subDays(30))
+                ->get(['id', 'is_approved', 'is_rejected', 'created_at', 'email_verified_at', 'action_taken_at']);
 
             return [
                 'open' => $this->scoped('open')->count(),
                 'asked' => $this->scoped('asked')->count(),
                 'unverified' => $this->scoped('unverified')->count(),
+                'expired' => CuratedOnboardingService::expiredQuery()->count(),
                 'approved_month' => $decided->where('is_approved', true)->count(),
                 'rejected_month' => $decided->where('is_rejected', true)->count(),
-                'average_wait' => $waits->count() ? (int) round($waits->avg()) : null,
+                'average_wait' => CuratedOnboardingService::averageWait($decided),
             ];
         });
     }
 
     protected function done(): void
     {
-        Cache::forget(self::STATS_KEY);
-        AdminOverviewService::forgetCounts();
+        CuratedOnboardingService::forgetStats();
     }
 }

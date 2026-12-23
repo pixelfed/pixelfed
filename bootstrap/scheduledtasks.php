@@ -58,6 +58,7 @@ $schedule->command('app:group-image-copies')->hourlyAt(47)->onOneServer()->witho
 $schedule->command('discover:rank')->everyFifteenMinutes()->onOneServer()->withoutOverlapping(30);
 $schedule->command('discover:prune')->dailyAt('04:20')->onOneServer();
 $schedule->call(fn () => SuggestionDismissalService::prune())->dailyAt('04:35')->name('suggestions:prune')->onOneServer();
+$schedule->command('onboarding:close-expired')->dailyAt('04:50')->onOneServer();
 $schedule->command('announcements:sync')->weeklyOn(1, '4:05')->onOneServer();
 $schedule->command('app:profile-links-recheck')->dailyAt('05:10')->onOneServer()->withoutOverlapping(120);
 $schedule->command('app:status-fetchers-prune')->dailyAt('05:40')->onOneServer()->withoutOverlapping(60);

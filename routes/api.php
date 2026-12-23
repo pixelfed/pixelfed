@@ -712,6 +712,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::put('onboarding/templates/order', [AdminOnboardingV1Dot2Controller::class, 'orderTemplates']);
             Route::put('onboarding/templates/{id}', [AdminOnboardingV1Dot2Controller::class, 'updateTemplate'])->whereNumber('id');
             Route::delete('onboarding/templates/{id}', [AdminOnboardingV1Dot2Controller::class, 'destroyTemplate'])->whereNumber('id');
+            Route::post('onboarding/close-expired', [AdminOnboardingV1Dot2Controller::class, 'closeExpired']);
             Route::get('onboarding/{id}', [AdminOnboardingV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::post('onboarding/{id}/approve', [AdminOnboardingV1Dot2Controller::class, 'approve'])->whereNumber('id');
             Route::post('onboarding/{id}/reject', [AdminOnboardingV1Dot2Controller::class, 'reject'])->whereNumber('id');
