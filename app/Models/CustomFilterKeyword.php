@@ -48,14 +48,17 @@ class CustomFilterKeyword extends Model
         $this->attributes['keyword'] = mb_strtolower(trim($value));
     }
 
-    public function toRegex(): string
+    public function toPattern(): string
     {
         $pattern = preg_quote($this->keyword, '/');
 
-        if ($this->whole_word) {
-            $pattern = '\b'.$pattern.'\b';
-        }
+        return $this->whole_word
+            ? '(?<![\p{L}\p{M}\p{N}_])'.$pattern.'(?![\p{L}\p{M}\p{N}_])'
+            : $pattern;
+    }
 
-        return '/'.$pattern.'/i';
+    public function toRegex(): string
+    {
+        return '/'.$this->toPattern().'/iu';
     }
 }

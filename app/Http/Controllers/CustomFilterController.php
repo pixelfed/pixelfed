@@ -188,7 +188,7 @@ class CustomFilterController extends Controller
             Cache::add($rateKey, 0, 3600);
             Cache::increment($rateKey);
 
-            Cache::forget("filters:v3:{$profile_id}");
+            Cache::forget("filters:v4:{$profile_id}");
 
             DB::commit();
 
@@ -461,7 +461,7 @@ class CustomFilterController extends Controller
             Cache::add($rateKey, 0, 3600);
             Cache::increment($rateKey);
 
-            Cache::forget("filters:v3:{$pid}");
+            Cache::forget("filters:v4:{$pid}");
 
             DB::commit();
 

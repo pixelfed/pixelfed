@@ -236,7 +236,7 @@ class CustomFilter extends Model
 
         $this->shouldInvalidateCache = false;
 
-        Cache::forget("filters:v3:{$this->profile_id}");
+        Cache::forget("filters:v4:{$this->profile_id}");
     }
 
     public static function getMaxContentScanLimit(): int
@@ -309,7 +309,7 @@ class CustomFilter extends Model
      */
     public static function getCachedFiltersForAccount($profileId)
     {
-        $activeFilters = Cache::remember("filters:v3:{$profileId}", 3600, function () use ($profileId) {
+        $activeFilters = Cache::remember("filters:v4:{$profileId}", 3600, function () use ($profileId) {
             $filtersHash = [];
 
             $keywordFilters = CustomFilterKeyword::query()
@@ -327,15 +327,7 @@ class CustomFilter extends Model
                 $maxPatternsPerFilter = self::getMaxKeywordsPerFilter();
                 $keywordsToProcess = $keywords->take($maxPatternsPerFilter);
 
-                $regexPatterns = $keywordsToProcess->map(function ($keyword) {
-                    $pattern = preg_quote($keyword->keyword, '/');
-
-                    if ($keyword->whole_word) {
-                        return '\b'.$pattern.'\b';
-                    }
-
-                    return $pattern;
-                })->toArray();
+                $regexPatterns = $keywordsToProcess->map(fn (CustomFilterKeyword $keyword): string => $keyword->toPattern())->toArray();
 
                 if (empty($regexPatterns)) {
                     return;
@@ -348,7 +340,7 @@ class CustomFilter extends Model
                 }
 
                 $filtersHash[$filterId] = [
-                    'keywords' => '/'.$combinedPattern.'/i',
+                    'keywords' => '/'.$combinedPattern.'/iu',
                     'filter' => $filter,
                 ];
             });
