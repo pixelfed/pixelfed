@@ -2,6 +2,7 @@
 
 namespace App\Jobs\InboxPipeline;
 
+use App\Federation\Handlers\VideoThreadHandler;
 use App\Jobs\InboxPipeline\Concerns\MatchesActorUrl;
 use App\Jobs\InboxPipeline\Concerns\RejectsReplays;
 use App\Jobs\InboxPipeline\Concerns\RetriesWhenActorUnavailable;
@@ -100,6 +101,10 @@ class InboxWorker implements ShouldQueue
 
             ActivityHandler::dispatch($headers, $profile, $payload)->onQueue('shared');
 
+            return;
+        }
+
+        if (VideoThreadHandler::forwarded($headers, $payload, $this->payload, $this->inboxPath)) {
             return;
         }
 

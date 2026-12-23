@@ -158,6 +158,8 @@ class Helpers
      */
     private const int MAX_REPLY_DEPTH = 5;
 
+    private const int MAX_MARKDOWN_LENGTH = 10000;
+
     private const array NEVER_ALLOWED_PRIVATE_RANGES = [
         '0.0.0.0/8',
         '255.255.255.255/32',
@@ -1918,7 +1920,7 @@ class Helpers
         ?int $replyToProfileId = null
     ): ?Status {
         $caption = isset($activity['content']) ?
-            app(SanitizeService::class)->html($activity['content']) :
+            app(SanitizeService::class)->html(self::contentHtml($activity)) :
             '';
         $cwSummary = ($cw && isset($activity['summary'])) ?
             app(SanitizeService::class)->html($activity['summary']) :
@@ -1968,6 +1970,19 @@ class Helpers
                 ? $existing
                 : null;
         }
+    }
+
+    private static function contentHtml(array $object): mixed
+    {
+        $content = $object['content'];
+
+        if (! is_string($content) || ($object['mediaType'] ?? null) !== 'text/markdown') {
+            return $content;
+        }
+
+        return VideoObjectParser::markdown(mb_substr($content, 0, self::MAX_MARKDOWN_LENGTH), [
+            'renderer' => ['soft_break' => "<br />\n"],
+        ]);
     }
 
     /**

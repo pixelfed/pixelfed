@@ -369,7 +369,12 @@ class VideoObjectParser
             return $content;
         }
 
-        return trim(Str::markdown($content, [
+        return self::markdown($content);
+    }
+
+    public static function markdown(string $content, array $options = []): string
+    {
+        return trim(Str::markdown($content, $options + [
             'html_input' => 'strip',
             'allow_unsafe_links' => false,
             'max_nesting_level' => 10,

@@ -13,6 +13,7 @@ use App\Models\Status;
 use App\Models\Story;
 use App\Services\CollectionInboxService;
 use App\Services\QuoteService;
+use App\Services\ReplyApprovalService;
 use App\Util\ActivityPub\Helpers;
 
 trait HandlesDeletes
@@ -152,7 +153,7 @@ trait HandlesDeletes
             }
         }
 
-        if ($status->profile_id != $profile->id) {
+        if ($status->profile_id != $profile->id && ! $this->ownsVideoThread($status, $profile)) {
             return;
         }
 
@@ -169,6 +170,13 @@ trait HandlesDeletes
         }
 
         RemoteStatusDelete::dispatch($status)->onQueue('high');
+    }
+
+    protected function ownsVideoThread(Status $status, Profile $profile): bool
+    {
+        return $status->uri
+            && $status->in_reply_to_id
+            && (int) ReplyApprovalService::videoRoot((int) $status->in_reply_to_id)?->profile_id === (int) $profile->id;
     }
 
     protected function handleDeleteStory(string $actorUrl, string $objectId): void

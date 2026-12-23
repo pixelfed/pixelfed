@@ -49,7 +49,19 @@ class StatusAudienceService
             ->values()
             ->toArray();
 
-        return self::clean(array_merge($audience, $mentions, $parentInbox, GroupMentionService::inboxes($status)));
+        return self::clean(array_merge($audience, $mentions, $parentInbox, self::videoInbox($status), GroupMentionService::inboxes($status)));
+    }
+
+    protected static function videoInbox(Status $status): array
+    {
+        if (! $status->in_reply_to_id || ! in_array($status->scope, ['public', 'unlisted'], true)) {
+            return [];
+        }
+
+        $video = ReplyApprovalService::videoRoot((int) $status->in_reply_to_id);
+        $owner = $video ? Profile::query()->whereNotNull('domain')->find($video->profile_id) : null;
+
+        return $owner ? [$owner->sharedInbox ?? $owner->inbox_url] : [];
     }
 
     /**
