@@ -79,6 +79,7 @@
         data-intents="{{ \App\Services\ActivityIntentService::enabled() ? '1' : '0' }}"
         data-build="{{ \App\Services\WebUiBuildService::current() }}"
         data-story-link-followers="{{ \App\Services\StoryService::linkMinFollowers() }}"
+        data-reduce-motion="{{ auth()->check() && (\App\Services\AccountService::getAccountSettings(auth()->user()->profile_id)['reduce_motion'] ?? false) ? '1' : '0' }}"
         data-static-header="{{ config_cache('instance.static_header.default') ? '1' : '0' }}"
         data-static-header-locked="{{ config_cache('instance.static_header.locked') ? '1' : '0' }}"
     ></div>
