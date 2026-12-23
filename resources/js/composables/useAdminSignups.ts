@@ -10,6 +10,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import {
   approveApplication,
   askApplicant,
+  closeExpiredApplications,
   createSignupRules,
   deleteSignupRule,
   fetchApplication,
@@ -137,6 +138,22 @@ export function useRejectApplication() {
   return useMutation({
     mutationFn: ({ id, notify }: { id: string; notify: boolean }) => rejectApplication(id, notify),
     onSuccess: done,
+  })
+}
+
+export function useCloseExpiredApplications() {
+  const queryClient = useQueryClient()
+  const invalidate = useInvalidateShared()
+
+  return useMutation({
+    mutationFn: closeExpiredApplications,
+    onSuccess: () =>
+      Promise.all([
+        invalidate(),
+        queryClient.invalidateQueries({ queryKey: [...keys.adminOnboarding(), 'list'] }),
+        queryClient.invalidateQueries({ queryKey: [...keys.adminOnboarding(), 'detail'] }),
+        queryClient.invalidateQueries({ queryKey: keys.adminSignups() }),
+      ]),
   })
 }
 

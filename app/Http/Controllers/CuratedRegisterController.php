@@ -9,6 +9,7 @@ use App\Models\CuratedRegister;
 use App\Models\CuratedRegisterActivity;
 use App\Rules\NotRegistrationBlocked;
 use App\Rules\ValidUsername;
+use App\Services\CuratedOnboardingService;
 use App\Services\EmailService;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Contracts\View\View;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 
 class CuratedRegisterController extends Controller
 {
@@ -311,7 +314,8 @@ class CuratedRegisterController extends Controller
         $this->validate($request, $rules, $messages);
 
         $cr = CuratedRegister::whereNull('email_verified_at')
-            ->where('created_at', '>', now()->subDays(7))
+            ->where('is_closed', false)
+            ->where('created_at', '>', now()->subDays(CuratedOnboardingService::CONFIRM_DAYS))
             ->find($request->input('sid'));
         if (! $cr) {
             return redirect(route('help.email-confirmation-issues'));
@@ -398,7 +402,7 @@ class CuratedRegisterController extends Controller
                 'required',
                 'min:2',
                 'max:30',
-                'unique:curated_registers',
+                $this->uniqueApplication('username'),
                 'unique:users',
                 new ValidUsername,
                 new NotRegistrationBlocked('username'),
@@ -409,7 +413,7 @@ class CuratedRegisterController extends Controller
                 app()->environment() === 'production' ? 'email:rfc,dns,spoof' : 'email',
                 'max:255',
                 'unique:users',
-                'unique:curated_registers',
+                $this->uniqueApplication('email'),
                 function ($attribute, $value, $fail) {
                     $banned = EmailService::isBanned($value);
                     if ($banned) {
@@ -463,7 +467,7 @@ class CuratedRegisterController extends Controller
                 app()->environment() === 'production' ? 'email:rfc,dns,spoof' : 'email',
                 'max:255',
                 'unique:users',
-                'unique:curated_registers',
+                $this->uniqueApplication('email'),
                 function ($attribute, $value, $fail) {
                     $banned = EmailService::isBanned($value);
                     if ($banned) {
@@ -473,6 +477,7 @@ class CuratedRegisterController extends Controller
                 new NotRegistrationBlocked('email'),
             ],
         ]);
+        CuratedOnboardingService::releaseClosedUnverified($request->email, $request->session()->get('cur-reg.form-username'));
         $cr = new CuratedRegister;
         $cr->email = $request->email;
         $cr->username = $request->session()->get('cur-reg.form-username');
@@ -483,5 +488,12 @@ class CuratedRegisterController extends Controller
         $cr->save();
 
         Mail::to($cr->email)->send(new CuratedRegisterConfirmEmail($cr));
+    }
+
+    protected function uniqueApplication(string $column): Unique
+    {
+        return Rule::unique('curated_registers', $column)->where(
+            fn ($query) => $query->where(fn ($q) => $q->where('is_closed', false)->orWhereNotNull('email_verified_at'))
+        );
     }
 }

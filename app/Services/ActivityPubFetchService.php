@@ -239,6 +239,10 @@ class ActivityPubFetchService
                 return self::failed(false);
             }
 
+            if (($res->toPsrResponse()->getBody()->getSize() ?? 0) > self::MAX_RESPONSE_SIZE) {
+                return self::failed(false);
+            }
+
             $body = $res->body();
             $etag = $res->header('ETag');
             self::$lastEtag = is_string($etag) && $etag !== '' && strlen($etag) <= 255 ? $etag : null;
@@ -247,6 +251,10 @@ class ActivityPubFetchService
                 $body === '' ||
                 strlen($body) > self::MAX_RESPONSE_SIZE
             ) {
+                return self::failed(false);
+            }
+
+            if (! self::speaksForItsServer($body, (string) $url, $currentUrl)) {
                 return self::failed(false);
             }
 
@@ -268,10 +276,25 @@ class ActivityPubFetchService
 
     }
 
+    private static function speaksForItsServer(string $body, string $requestedUrl, string $servedFrom): bool
+    {
+        $document = json_decode($body, true);
+
+        if (! is_array($document)) {
+            return false;
+        }
+
+        $id = $document['id'] ?? null;
+
+        return Helpers::sameServer(is_string($id) && $id !== '' ? $id : $requestedUrl, $servedFrom);
+    }
+
     private static function send(string $url, string $host, int $port, array $ips, array $headers)
     {
         return Http::withOptions([
             'allow_redirects' => false,
+
+            'progress' => static fn (int $total, int $received): bool => $received > self::MAX_RESPONSE_SIZE,
 
             'curl' => [
                 CURLOPT_RESOLVE => [

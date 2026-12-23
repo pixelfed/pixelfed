@@ -241,7 +241,7 @@ class ActorKeyService
             ->first();
 
         if (! $actorKey) {
-            return null;
+            return self::profileForActorUrl($keyId);
         }
 
         $profile = Profile::find($actorKey->profile_id);
@@ -251,6 +251,17 @@ class ActorKeyService
         }
 
         return $profile;
+    }
+
+    private static function profileForActorUrl(string $url): ?Profile
+    {
+        if (str_contains($url, '#')) {
+            return null;
+        }
+
+        $profile = Profile::where('remote_url', $url)->whereNotNull('domain')->first();
+
+        return $profile && $profile->remote_url === $url ? $profile : null;
     }
 
     public static function verificationKey(Profile $profile, string $keyId): ?VerificationKey
@@ -272,7 +283,7 @@ class ActorKeyService
             return null;
         }
 
-        if ($profile->domain !== null && $keyId !== $profile->key_id) {
+        if ($profile->domain !== null && $keyId !== $profile->key_id && $keyId !== $profile->remote_url) {
             self::discoverKey($keyId);
         }
 

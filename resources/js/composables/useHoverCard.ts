@@ -25,6 +25,7 @@ export function useHoverCard(size: { width: number; height: number }, press: () 
   let pressTimer: ReturnType<typeof setTimeout> | undefined
   let pressStart: { x: number; y: number } | null = null
   let pressed = false
+  let held = false
 
   const popped = computed(() => open.value && mode.value === 'pop')
   const sheet = computed(() => open.value && mode.value === 'sheet')
@@ -60,7 +61,17 @@ export function useHoverCard(size: { width: number; height: number }, press: () 
   function close() {
     clearTimeout(openTimer)
     clearTimeout(closeTimer)
+    held = false
     open.value = false
+  }
+
+  function toggle() {
+    if (open.value && held) {
+      close()
+      return
+    }
+    held = true
+    show(isCompact.value ? 'sheet' : 'pop')
   }
 
   function keepOpen() {
@@ -68,6 +79,9 @@ export function useHoverCard(size: { width: number; height: number }, press: () 
   }
 
   function scheduleClose() {
+    if (held) {
+      return
+    }
     clearTimeout(closeTimer)
     closeTimer = setTimeout(close, CLOSE_DELAY)
   }
@@ -187,6 +201,7 @@ export function useHoverCard(size: { width: number; height: number }, press: () 
     sheet,
     cardStyle,
     close,
+    toggle,
     keepOpen,
     scheduleClose,
     onEnter,

@@ -2,6 +2,7 @@
 
 namespace App\Jobs\StoryPipeline;
 
+use App\Jobs\InboxPipeline\Concerns\MatchesActorUrl;
 use App\Models\Story;
 use App\Services\MediaPathService;
 use App\Services\SecureMediaFetchService;
@@ -29,7 +30,7 @@ use Illuminate\Support\Str;
 
 class StoryFetch implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, MatchesActorUrl, Queueable, SerializesModels;
 
     protected $activity;
 
@@ -143,9 +144,13 @@ class StoryFetch implements ShouldQueue
             return;
         }
 
+        if (! self::sameActorUrl($payload['attributedTo'], $activityActor) || ! $this->validateDomainConsistency($payload['id'], $activityActor)) {
+            return;
+        }
+
         // Fetch and validate profile
         $profile = $this->fetchAndValidateProfile($payload['attributedTo']);
-        if (! $profile) {
+        if (! $profile || $profile->domain === null) {
             return;
         }
 

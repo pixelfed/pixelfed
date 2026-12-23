@@ -665,7 +665,7 @@ export function applicationInTab(status: ApplicationStatus, application: Pick<Ap
     case 'asked':
       return application.state === 'asked'
     case 'decided':
-      return application.state === 'approved' || application.state === 'rejected'
+      return application.state === 'approved' || application.state === 'rejected' || application.state === 'closed'
     default:
       return application.state === 'unverified'
   }

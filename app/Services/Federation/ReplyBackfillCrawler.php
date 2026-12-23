@@ -3,6 +3,7 @@
 namespace App\Services\Federation;
 
 use App\Models\Status;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Util\ActivityPub\Helpers;
 
 class ReplyBackfillCrawler
@@ -43,6 +44,13 @@ class ReplyBackfillCrawler
         }
 
         $this->seen[$id] = true;
+
+        if (RemoteVideoService::isVideoObject($object)) {
+            $this->fromComments($object, $id);
+
+            return $this->found;
+        }
+
         $context = self::id($object['context'] ?? null);
 
         if ($context !== null && $this->fromContext($context, $id)) {
@@ -52,6 +60,51 @@ class ReplyBackfillCrawler
         $this->fromReplies($object, $id, (int) $this->root->id);
 
         return $this->found;
+    }
+
+    private function fromComments(array $object, string $rootId): void
+    {
+        $known = [$rootId => true];
+        $waiting = [];
+
+        foreach ($this->collection($object['comments'] ?? null, $rootId) as [$item]) {
+            $id = self::id($item);
+
+            if ($id === null || isset($this->seen[$id])) {
+                continue;
+            }
+
+            $this->seen[$id] = true;
+
+            if (self::isLocal($id) || Helpers::findExistingStatus($id)) {
+                $known[$id] = true;
+            } elseif (! $this->budget()) {
+                return;
+            } else {
+                $comment = $this->fetch($id, false);
+
+                if (self::isReply($comment, $id)) {
+                    $waiting[$id] = (string) self::id($comment['inReplyTo']);
+                }
+            }
+
+            $this->settle($waiting, $known);
+        }
+    }
+
+    private function settle(array &$waiting, array &$known): void
+    {
+        do {
+            $ready = array_filter($waiting, fn (string $parent) => isset($known[$parent]));
+
+            foreach (array_keys($ready) as $id) {
+                unset($waiting[$id]);
+
+                if ($this->store($id)) {
+                    $known[$id] = true;
+                }
+            }
+        } while ($ready !== []);
     }
 
     private function fromContext(string $url, string $rootId): bool

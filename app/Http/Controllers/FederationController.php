@@ -225,11 +225,9 @@ class FederationController extends Controller
 
         $headers = $request->headers->all();
         $payload = $request->getContent();
-        if (! $payload || empty($payload)) {
-            return;
-        }
-        $obj = json_decode($payload, true, 8);
-        if (! isset($obj['id'])) {
+        $obj = $this->decodeActivity($payload);
+
+        if ($obj === null) {
             return;
         }
         $domain = parse_url($obj['id'], PHP_URL_HOST);
@@ -317,8 +315,12 @@ class FederationController extends Controller
             || GroupContentHandler::known($id);
     }
 
-    protected function isKnownActor(string $url): bool
+    protected function isKnownActor(mixed $url): bool
     {
+        if (! is_string($url) || $url === '') {
+            return false;
+        }
+
         return Profile::whereRemoteUrl($url)->exists()
             || Group::query()->where('local', false)->where('remote_url', $url)->whereNull('status')->exists();
     }
@@ -330,6 +332,19 @@ class FederationController extends Controller
         }
 
         return ($activity['type'] ?? null) === 'Delete' && FederationPolicy::island() && ! FederationPolicy::banned($domain);
+    }
+
+    protected function decodeActivity(string $payload): ?array
+    {
+        abort_if(strlen($payload) > (int) config('federation.activitypub.max_payload_size', 1048576), 413);
+
+        $activity = json_decode($payload, true, 8);
+
+        if (! is_array($activity) || ! is_string($activity['id'] ?? null) || ! is_string($activity['type'] ?? null)) {
+            return null;
+        }
+
+        return $activity;
     }
 
     protected function hasParsableSignature(Request $request): bool
@@ -345,13 +360,9 @@ class FederationController extends Controller
 
         $headers = $request->headers->all();
         $payload = $request->getContent();
+        $obj = $this->decodeActivity($payload);
 
-        if (! $payload || empty($payload)) {
-            return;
-        }
-
-        $obj = json_decode($payload, true, 8);
-        if (! isset($obj['id'])) {
+        if ($obj === null) {
             return;
         }
 
@@ -434,14 +445,9 @@ class FederationController extends Controller
 
         $headers = $request->headers->all();
         $payload = $request->getContent();
+        $obj = $this->decodeActivity($payload);
 
-        if (! $payload) {
-            return;
-        }
-
-        $obj = json_decode($payload, true, 8);
-
-        if (! is_array($obj) || ! isset($obj['id']) || ! is_string($obj['id'])) {
+        if ($obj === null) {
             return;
         }
 

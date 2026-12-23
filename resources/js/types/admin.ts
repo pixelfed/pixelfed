@@ -888,7 +888,7 @@ export interface AdminUserDetail extends AdminUserRow {
 
 export type ApplicationStatus = 'open' | 'asked' | 'decided' | 'unverified'
 
-export type ApplicationState = 'waiting' | 'replied' | 'asked' | 'approved' | 'rejected' | 'unverified'
+export type ApplicationState = 'waiting' | 'replied' | 'asked' | 'approved' | 'rejected' | 'closed' | 'unverified'
 
 export interface Application {
   id: string
@@ -921,6 +921,7 @@ export interface OnboardingStats {
   open: number
   asked: number
   unverified: number
+  expired: number
   approved_month: number
   rejected_month: number
   average_wait: number | null

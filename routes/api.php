@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Admin\DomainBlocksController;
 use App\Http\Controllers\Api\V1\Admin\RegistrationBlocksController;
 use App\Http\Controllers\Api\V1\DomainBlockController;
 use App\Http\Controllers\Api\V1\StarterKitsController as StarterKitsV1Controller;
+use App\Http\Controllers\Api\V1\SuggestionsController;
 use App\Http\Controllers\Api\V1\TagsController;
 use App\Http\Controllers\Api\V1Dot2\ActivityIntentsController;
 use App\Http\Controllers\Api\V1Dot2\Admin\AccountContentController as AdminAccountContentV1Dot2Controller;
@@ -295,6 +296,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::get('notifications', [ApiV1Controller::class, 'accountNotifications'])->middleware($middleware);
         Route::get('notifications/unread_count', [CountsController::class, 'notifications'])->middleware($middleware);
         Route::get('suggestions', [ApiV1Controller::class, 'accountSuggestions'])->middleware($middleware);
+        Route::delete('suggestions/{id}', [SuggestionsController::class, 'destroy'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
 
         Route::post('statuses/{id}/favourite', [ApiV1Controller::class, 'statusFavouriteById'])->middleware($middleware);
         Route::post('statuses/{id}/unfavourite', [ApiV1Controller::class, 'statusUnfavouriteById'])->middleware($middleware);
@@ -710,6 +712,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::put('onboarding/templates/order', [AdminOnboardingV1Dot2Controller::class, 'orderTemplates']);
             Route::put('onboarding/templates/{id}', [AdminOnboardingV1Dot2Controller::class, 'updateTemplate'])->whereNumber('id');
             Route::delete('onboarding/templates/{id}', [AdminOnboardingV1Dot2Controller::class, 'destroyTemplate'])->whereNumber('id');
+            Route::post('onboarding/close-expired', [AdminOnboardingV1Dot2Controller::class, 'closeExpired']);
             Route::get('onboarding/{id}', [AdminOnboardingV1Dot2Controller::class, 'show'])->whereNumber('id');
             Route::post('onboarding/{id}/approve', [AdminOnboardingV1Dot2Controller::class, 'approve'])->whereNumber('id');
             Route::post('onboarding/{id}/reject', [AdminOnboardingV1Dot2Controller::class, 'reject'])->whereNumber('id');

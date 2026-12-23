@@ -158,6 +158,8 @@ class Helpers
      */
     private const int MAX_REPLY_DEPTH = 5;
 
+    private const int MAX_MARKDOWN_LENGTH = 10000;
+
     private const array NEVER_ALLOWED_PRIVATE_RANGES = [
         '0.0.0.0/8',
         '255.255.255.255/32',
@@ -472,6 +474,29 @@ class Helpers
         }
 
         return in_array($host, self::localDomains(), true);
+    }
+
+    public static function sameServer(mixed $a, mixed $b): bool
+    {
+        $a = self::serverOf($a);
+
+        return $a !== null && $a === self::serverOf($b);
+    }
+
+    private static function serverOf(mixed $url): ?string
+    {
+        $host = is_string($url) ? parse_url($url, PHP_URL_HOST) : null;
+        $host = is_string($host) ? self::normalizeHostLoose($host) : null;
+
+        return $host === null ? null : preg_replace('/^www\./', '', $host);
+    }
+
+    private static function sameHost(mixed $a, mixed $b): bool
+    {
+        $a = is_string($a) ? parse_url($a, PHP_URL_HOST) : null;
+        $b = is_string($b) ? parse_url($b, PHP_URL_HOST) : null;
+
+        return is_string($a) && is_string($b) && $a !== '' && strcasecmp($a, $b) === 0;
     }
 
     /**
@@ -1318,11 +1343,15 @@ class Helpers
         $object = self::statusObject($res);
         $activity = ['object' => $object];
 
+        if (! self::validateStatusUrls($url, $activity)) {
+            return null;
+        }
+
         if (! $profile = self::getStatusProfile($activity)) {
             return null;
         }
 
-        if (! self::validateStatusUrls($url, $activity)) {
+        if ($profile->domain === null || ! self::sameHost($profile->remote_url, $url)) {
             return null;
         }
 
@@ -1450,7 +1479,7 @@ class Helpers
     public static function validateStatusUrls(string $url, array $activity): bool
     {
         $id = self::extractActivityPubUrl(
-            $activity['id'] ?? $url
+            $activity['id'] ?? $activity['object']['id'] ?? $url
         );
 
         if (! $id) {
@@ -1697,10 +1726,14 @@ class Helpers
         $url = self::getStatusUrl($object, $id);
 
         if (
-            (! isset($object['type']) ||
-                in_array($object['type'], ['Create', 'Note'], true)) &&
-            ! self::validateStatusDomains($id, $url)
+            isset($object['type']) &&
+            ! in_array($object['type'], ['Create', 'Note'], true) &&
+            ! self::sameHost($id, $url)
         ) {
+            $url = $id;
+        }
+
+        if (! self::validateStatusDomains($id, $url)) {
             throw new \Exception(json_encode([
                 'message' => 'Invalid status domains',
                 'checked' => [
@@ -1887,7 +1920,7 @@ class Helpers
         ?int $replyToProfileId = null
     ): ?Status {
         $caption = isset($activity['content']) ?
-            app(SanitizeService::class)->html($activity['content']) :
+            app(SanitizeService::class)->html(self::contentHtml($activity)) :
             '';
         $cwSummary = ($cw && isset($activity['summary'])) ?
             app(SanitizeService::class)->html($activity['summary']) :
@@ -1913,7 +1946,7 @@ class Helpers
         ];
 
         try {
-            return Status::updateOrCreate(['uri' => $url], $attributes);
+            return Status::updateOrCreate(['uri' => $url, 'profile_id' => $profile->id], $attributes);
         } catch (UniqueConstraintViolationException) {
             // uri and object_url are both unique. We land here when another
             // worker inserted the same status between updateOrCreate's
@@ -1937,6 +1970,19 @@ class Helpers
                 ? $existing
                 : null;
         }
+    }
+
+    private static function contentHtml(array $object): mixed
+    {
+        $content = $object['content'];
+
+        if (! is_string($content) || ($object['mediaType'] ?? null) !== 'text/markdown') {
+            return $content;
+        }
+
+        return VideoObjectParser::markdown(mb_substr($content, 0, self::MAX_MARKDOWN_LENGTH), [
+            'renderer' => ['soft_break' => "<br />\n"],
+        ]);
     }
 
     /**
@@ -2072,14 +2118,20 @@ class Helpers
             return $option['replies']['totalItems'] ?? 0;
         })->toArray();
 
+        $link = self::getStatusUrl($res, $id);
+
+        if (! self::sameHost($id, $link)) {
+            $link = $id;
+        }
+
         $defaultCaption = '';
         $cleanedCaption = ! empty($res['content']) ?
             app(SanitizeService::class)->html($res['content']) :
             null;
         $status = new Status;
         $status->profile_id = $profile->id;
-        $status->url = isset($res['url']) ? $res['url'] : $url;
-        $status->uri = isset($res['url']) ? $res['url'] : $url;
+        $status->url = $link;
+        $status->uri = $link;
         $status->object_url = $id;
         $status->caption = $cleanedCaption ? strip_tags($cleanedCaption) : $defaultCaption;
         $status->rendered = Purify::clean($res['content'] ?? $defaultCaption);
@@ -2686,7 +2738,7 @@ class Helpers
             'remote_url' => $res['id'],
             'name' => isset($res['name']) ? Purify::clean($res['name']) : 'user',
             'bio' => isset($res['summary']) ? app(SanitizeService::class)->html($res['summary']) : null,
-            'sharedInbox' => $res['endpoints']['sharedInbox'] ?? null,
+            'sharedInbox' => self::sharedInboxFromActor($res),
             'inbox_url' => $res['inbox'],
             'outbox_url' => $res['outbox'] ?? null,
             'followers_url' => FollowersSyncService::followersUrlFromActor($res),
@@ -2699,6 +2751,15 @@ class Helpers
             'feature_approval' => StarterKitConsentService::parseActor($res),
             'actor_type' => self::actorType($res),
         ];
+    }
+
+    private static function sharedInboxFromActor(array $res): ?string
+    {
+        $sharedInbox = $res['endpoints']['sharedInbox'] ?? null;
+
+        return is_string($sharedInbox) && self::validateUrl($sharedInbox) && self::sameServer($sharedInbox, $res['id'])
+            ? $sharedInbox
+            : null;
     }
 
     public static function actorType(array $res): ?string

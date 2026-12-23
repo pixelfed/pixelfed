@@ -16,7 +16,7 @@ class MoveValidator
                 Rule::in(['Move']),
             ],
             'actor' => 'required|url',
-            'object' => 'required|url',
+            'object' => 'required|url|same:actor',
             'target' => 'required|url',
         ])->passes();
     }

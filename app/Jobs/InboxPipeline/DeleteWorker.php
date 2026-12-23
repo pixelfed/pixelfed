@@ -3,6 +3,7 @@
 namespace App\Jobs\InboxPipeline;
 
 use App\Federation\Handlers\GroupRemoteHandler;
+use App\Federation\Handlers\VideoThreadHandler;
 use App\Jobs\DeletePipeline\DeleteRemoteProfilePipeline;
 use App\Jobs\InboxPipeline\Concerns\MatchesActorUrl;
 use App\Models\Profile;
@@ -128,6 +129,8 @@ class DeleteWorker implements ShouldQueue
 
             return;
         }
+
+        VideoThreadHandler::forwarded($headers, $payload, $this->payload, $this->inboxPath);
     }
 
     protected function verifySignature($headers, $payload)
@@ -178,6 +181,7 @@ class DeleteWorker implements ShouldQueue
         if (
             ! $keyDomain || ! $idDomain || ! $actorDomain
             || $keyDomain !== $idDomain || $keyDomain !== $actorDomain
+            || Helpers::isLocalDomain($keyDomain)
         ) {
             return false;
         }

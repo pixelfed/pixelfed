@@ -4892,6 +4892,7 @@ class ApiV1Controller extends Controller
             'max_id' => 'nullable|integer|min:0|max:'.PHP_INT_MAX,
             'limit' => 'sometimes|integer|min:1',
             'only_media' => 'sometimes',
+            'hide_sensitive' => 'sometimes|boolean',
             '_pe' => 'sometimes',
         ]);
 
@@ -4924,6 +4925,7 @@ class ApiV1Controller extends Controller
         $max = $request->input('max_id');
         $limit = min((int) $request->input('limit', 20), 40);
         $onlyMedia = $request->boolean('only_media', true);
+        $hideSensitive = $request->boolean('hide_sensitive');
         $pe = $request->has(self::PF_API_ENTITY_KEY);
         $pid = (int) $user->profile_id;
 
@@ -4937,6 +4939,7 @@ class ApiV1Controller extends Controller
             'hashtag:'.$tag->id,
             'limit:'.$limit,
             'only_media:'.(int) $onlyMedia,
+            'hide_sensitive:'.(int) $hideSensitive,
             'pe:'.(int) $pe,
         ]));
 
@@ -5018,6 +5021,10 @@ class ApiV1Controller extends Controller
                 continue;
             }
 
+            if ($hideSensitive && ! empty($status['sensitive'])) {
+                continue;
+            }
+
             if (in_array($status['account']['id'], $filters)) {
                 continue;
             }
@@ -5062,6 +5069,9 @@ class ApiV1Controller extends Controller
             'limit' => $limit,
             'only_media' => $onlyMedia ? 'true' : 'false',
         ];
+        if ($hideSensitive) {
+            $shared['hide_sensitive'] = 1;
+        }
         if ($pe) {
             $shared[self::PF_API_ENTITY_KEY] = 1;
         }

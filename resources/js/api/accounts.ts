@@ -1,6 +1,6 @@
 import { loadRelationship } from '@/api/follows'
 import { appConfig } from '@/lib/config'
-import { getJson, postJson } from '@/lib/http'
+import { deleteJson, getJson, postJson } from '@/lib/http'
 import { getPaginated, type Paginated } from '@/lib/pagination'
 import type {
   Account,
@@ -14,9 +14,12 @@ import type {
 
 export type AccountFeed = 'posts' | 'all' | 'shares'
 
-export async function fetchSuggestedAccounts(): Promise<Account[]> {
-  const page = await getPaginated<Account>('/api/v1.2/discover/accounts/popular')
-  return page.data
+export function fetchSuggestedAccounts(url: string | null = null): Promise<Paginated<Account>> {
+  return getPaginated<Account>(url ?? '/api/v1.2/discover/accounts/popular')
+}
+
+export function dismissSuggestion(id: string): Promise<Record<string, never>> {
+  return deleteJson<Record<string, never>>(`/api/v1/suggestions/${encodeURIComponent(id)}`)
 }
 
 export function fetchAccount(id: string): Promise<Account> {

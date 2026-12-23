@@ -91,6 +91,7 @@ class PopularAccountsService
             $following,
             $requested,
             UserFilterService::filters($profileId),
+            SuggestionDismissalService::ids($profileId),
             (array) AdminShadowFilterService::getHideFromPublicFeedsList(),
             SensitiveProfileService::ids()
         )));

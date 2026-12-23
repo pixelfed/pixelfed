@@ -17,7 +17,7 @@ class ReplyApprovalService
 
     public const CACHE_TTL = 86400;
 
-    public const MAX_DEPTH = 8;
+    public const MAX_DEPTH = 32;
 
     public const NOTE_CONTEXT_TERMS = [
         'replyApproval' => [
@@ -53,7 +53,14 @@ class ReplyApprovalService
 
     public static function approvalRoot(int $parentId): ?RemoteVideo
     {
-        $id = $parentId;
+        $video = self::videoRoot($parentId);
+
+        return $video && (int) $video->comments_policy === RemoteVideo::COMMENTS_APPROVAL ? $video : null;
+    }
+
+    public static function videoRoot(int $statusId): ?RemoteVideo
+    {
+        $id = $statusId;
 
         for ($depth = 0; $depth < self::MAX_DEPTH && $id; $depth++) {
             $row = Status::query()->whereKey($id)->first(['id', 'in_reply_to_id', 'type']);
@@ -63,9 +70,7 @@ class ReplyApprovalService
             }
 
             if ($row->type === RemoteVideo::STATUS_TYPE) {
-                $video = RemoteVideo::query()->where('status_id', $row->id)->first(['status_id', 'profile_id', 'comments_policy']);
-
-                return $video && (int) $video->comments_policy === RemoteVideo::COMMENTS_APPROVAL ? $video : null;
+                return RemoteVideo::query()->where('status_id', $row->id)->first(['status_id', 'profile_id', 'comments_policy']);
             }
 
             $id = (int) $row->in_reply_to_id;
@@ -187,6 +192,7 @@ class ReplyApprovalService
         $row->save();
 
         self::forget($status->id);
+        Cache::forget('pf:status:ap:v1:sid:'.$status->id);
         StatusService::del($status->id);
 
         StatusActivityPubDeliver::dispatch($status);

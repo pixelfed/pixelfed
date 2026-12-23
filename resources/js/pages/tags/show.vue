@@ -3,6 +3,8 @@ import { isAxiosError } from 'axios'
 import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import ChoiceChips from '@/components/ChoiceChips.vue'
+import DropdownItem from '@/components/DropdownItem.vue'
+import DropdownMenu from '@/components/DropdownMenu.vue'
 import PostGridSkeleton from '@/components/PostGridSkeleton.vue'
 import PostViews from '@/components/PostViews.vue'
 import ViewSwitcher from '@/components/ViewSwitcher.vue'
@@ -10,6 +12,7 @@ import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
 import { useTag, useTagFollow, useTagTimeline } from '@/composables/useTag'
+import { useTagNsfw } from '@/composables/useTagNsfw'
 import { loginHereUrl } from '@/lib/auth'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
@@ -36,10 +39,12 @@ const TEXT_AUTO_PAGES = 5
 const filter = ref<TagFilter>('photos')
 const autoPages = ref(0)
 
+const nsfw = useTagNsfw()
 const tag = useTag(() => props.name)
 const timeline = useTagTimeline(
   () => props.name,
   () => filter.value === 'photos',
+  () => nsfw.show.value,
 )
 const follow = useTagFollow()
 
@@ -51,7 +56,9 @@ function isText(status: Status): boolean {
 const loaded = computed(() => timeline.data.value?.pages.flatMap((page) => page.data) ?? [])
 const posts = computed(() => (filter.value === 'text' ? loaded.value.filter(isText) : loaded.value))
 const coverMedia = computed(
-  () => loaded.value.find((status) => status.media_attachments?.length)?.media_attachments?.[0] ?? null,
+  () =>
+    loaded.value.find((status) => status.media_attachments?.length && !status.sensitive && !status.spoiler_text?.trim())
+      ?.media_attachments?.[0] ?? null,
 )
 const cover = computed(() => (coverMedia.value ? cropSrc(coverMedia.value) || null : null))
 const emptyText = computed(() => {
@@ -74,9 +81,15 @@ function toggleFollow() {
   }
 }
 
-watch([filter, () => props.name], () => {
+watch([filter, () => props.name, () => nsfw.show.value], () => {
   autoPages.value = 0
 })
+
+watch(
+  () => props.name,
+  () => nsfw.syncParam(),
+  { immediate: true },
+)
 
 watch(
   () =>
@@ -172,7 +185,29 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
       >
         <ChoiceChips v-if="!locked" v-model="filter" label="Show" :options="FILTERS" />
         <span v-else />
-        <ViewSwitcher :variant="active" />
+        <span class="flex items-center gap-1">
+          <DropdownMenu v-if="!locked" label="Tag options" :title="`#${name}`" :width="260">
+            <template #trigger="{ toggle: open, expanded }">
+              <button
+                type="button"
+                aria-label="Tag options"
+                aria-haspopup="menu"
+                :aria-expanded="expanded"
+                class="flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-tile"
+                :class="expanded ? 'bg-tile' : ''"
+                data-tag-menu
+                @click="open"
+              >
+                <AppIcon name="ellipsis-horizontal" :size="20" />
+              </button>
+            </template>
+
+            <DropdownItem icon="eye-outline" :checked="nsfw.show.value" @select="nsfw.setShow(!nsfw.show.value)">
+              Show NSFW posts
+            </DropdownItem>
+          </DropdownMenu>
+          <ViewSwitcher :variant="active" />
+        </span>
       </div>
 
       <PostGridSkeleton v-if="timeline.isPending.value || (posts.length === 0 && timeline.isFetchingNextPage.value)" />

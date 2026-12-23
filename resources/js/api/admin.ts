@@ -119,6 +119,7 @@ import type {
   NewsroomInput,
   NewsroomPage,
   NewsroomPost,
+  OnboardingStats,
   OnboardingTemplate,
   OnboardingTemplateInput,
   PostAction,
@@ -425,6 +426,10 @@ export function approveApplication(id: string): Promise<ApplicationDetail> {
 
 export function rejectApplication(id: string, notify: boolean): Promise<ApplicationDetail> {
   return postJson<ApplicationDetail>(`${BASE}/onboarding/${id}/reject`, { notify })
+}
+
+export function closeExpiredApplications(): Promise<{ closed: number; stats: OnboardingStats }> {
+  return postJson<{ closed: number; stats: OnboardingStats }>(`${BASE}/onboarding/close-expired`)
 }
 
 export function askApplicant(id: string, message: string): Promise<ApplicationDetail> {

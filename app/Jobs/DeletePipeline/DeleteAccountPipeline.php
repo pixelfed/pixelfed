@@ -60,6 +60,7 @@ use App\Services\GatedConversationService;
 use App\Services\ProfileFieldService;
 use App\Services\PublicTimelineService;
 use App\Services\StarterKitService;
+use App\Services\SuggestionDismissalService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -239,6 +240,7 @@ class DeleteAccountPipeline implements ShouldQueue
         DiscoverFeedService::purgeProfile((int) $id);
         CircleService::purgeProfile((int) $id);
         GatedConversationService::purgeProfile((int) $id);
+        SuggestionDismissalService::purgeProfile((int) $id);
         Contact::whereUserId($user->id)->delete();
         HashtagFollow::whereUserId($user->id)->delete();
         OauthClient::whereUserId($user->id)->delete();

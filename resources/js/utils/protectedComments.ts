@@ -1,17 +1,66 @@
 import type { CanComment, CommentSettings } from '@/api/protectedComments'
 import type { CommentState } from '@/types/pixelfed'
-import { formatCount } from '@/utils/format'
+import { formatCount, timeAgo } from '@/utils/format'
+import type { IconName } from '@/utils/ionicons'
 
-export function commentStateLabel(state: CommentState | null | undefined, owner: string): string {
+export interface CommentStateInfo {
+  word: string
+  icon: IconName
+  title: string
+  sentence: string
+  summary: string
+  note: string
+}
+
+function upperFirst(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+function lead(owner: string | null): string {
+  return owner ?? 'The author'
+}
+
+export function commentState(
+  state: CommentState | null | undefined,
+  owner: string | null,
+  at: string | null = null,
+  now: number = Date.now(),
+): CommentStateInfo | null {
+  const name = owner ?? 'the author'
+  const when = at ? timeAgo(at, 'long', now) : ''
+  const seen = (tail: string) =>
+    upperFirst(when ? `${when} · only you can see it${tail}` : `only you can see it${tail}`)
+
   switch (state) {
     case 'pending':
-      return `Waiting for ${owner} · only you can see this`
+      return {
+        word: 'Waiting',
+        icon: 'hourglass-outline',
+        title: "Hasn't let your comment in yet",
+        sentence: `${lead(owner)} hasn't let your comment in yet`,
+        summary: `Waiting for ${name}. Only you can see this.`,
+        note: 'Only you can see it until then',
+      }
     case 'declined':
-      return `${owner} didn't let this in · only you can see this`
+      return {
+        word: 'Not let in',
+        icon: 'ban-outline',
+        title: "Didn't let your comment in",
+        sentence: `${lead(owner)} didn't let your comment in`,
+        summary: `Not let in by ${name}. Only you can see this.`,
+        note: seen(''),
+      }
     case 'removed':
-      return `Removed by ${owner} · only you can see this`
+      return {
+        word: 'Removed',
+        icon: 'eye-off-outline',
+        title: 'Removed your comment',
+        sentence: `${lead(owner)} removed your comment`,
+        summary: `Removed by ${name}. Only you can see this.`,
+        note: seen(' now'),
+      }
     default:
-      return ''
+      return null
   }
 }
 
