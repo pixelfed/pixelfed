@@ -2,6 +2,7 @@
 
 namespace App\Jobs\ProfilePipeline;
 
+use App\Jobs\Federation\DeliverRejectFollow;
 use App\Models\Follower;
 use App\Models\Profile;
 use App\Services\AccountService;
@@ -93,6 +94,7 @@ class ProfilePurgeFollowersByDomain implements ShouldBeUniqueUntilProcessing, Sh
             if ($follower->following_id == $pid && $follower->profile_id) {
                 FollowerService::remove($follower->profile_id, $pid, true);
                 $follower->delete();
+                DeliverRejectFollow::dispatchFor($follower);
             } elseif ($follower->profile_id == $pid && $follower->following_id) {
                 FollowerService::remove($follower->following_id, $pid, true);
                 $follower->delete();

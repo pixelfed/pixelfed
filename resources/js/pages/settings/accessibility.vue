@@ -6,6 +6,7 @@ import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import SettingsSection from '@/components/Settings/SettingsSection.vue'
 import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
+import { setAccountMotion } from '@/composables/useMotion'
 import { useSettingsResource } from '@/composables/useSettings'
 import type { AccessibilitySettings } from '@/types/settings'
 
@@ -25,6 +26,7 @@ const accessibility = useSettingsResource({
   section: 'accessibility',
   fetch: fetchAccessibilitySettings,
   update: updateAccessibilitySettings,
+  onSaved: (data) => setAccountMotion(data.reduce_motion),
 })
 
 const settings = computed(() => accessibility.data.value)

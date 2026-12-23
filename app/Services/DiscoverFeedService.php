@@ -4,10 +4,7 @@ namespace App\Services;
 
 use App\Models\DiscoverFeedback;
 use App\Models\DiscoverSetting;
-use App\Models\Profile;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 
 class DiscoverFeedService
 {
@@ -26,8 +23,6 @@ class DiscoverFeedService
     public const int PAGE_SIZE = 24;
 
     public const int PRUNE_DAYS = 180;
-
-    private const string BLOCKED_BY_KEY = 'pf:discover:blocked-by:';
 
     /**
      * @return array{ids: list<int>, next_cursor: string|null}|null
@@ -253,8 +248,7 @@ class DiscoverFeedService
         $feedback = DiscoverFeedback::query()->where('profile_id', $viewerId)->get(['kind', 'target_id']);
         $authors = array_map('intval', [
             ...FollowerService::getFollowingIds($viewerId),
-            ...UserFilterService::filters($viewerId),
-            ...self::blockedBy($viewerId),
+            ...UserFilterService::excluded($viewerId),
             ...$feedback->where('kind', DiscoverFeedback::KIND_AUTHOR)->pluck('target_id')->all(),
         ]);
         $authors = array_unique([...$authors, $viewerId]);
@@ -267,20 +261,6 @@ class DiscoverFeedService
             'posts' => $feedback->where('kind', DiscoverFeedback::KIND_POST)->pluck('target_id')->map(fn ($id) => (int) $id)->values()->all(),
             'authors' => array_values($authors),
         ];
-    }
-
-    /**
-     * @return list<int>
-     */
-    public static function blockedBy(int $viewerId): array
-    {
-        return Cache::remember(self::BLOCKED_BY_KEY.$viewerId, 600, fn () => DB::table('user_filters')
-            ->where('filterable_id', $viewerId)
-            ->where('filterable_type', Profile::class)
-            ->where('filter_type', 'block')
-            ->pluck('user_id')
-            ->map(fn ($id) => (int) $id)
-            ->all());
     }
 
     protected static function offset(?string $cursor): int

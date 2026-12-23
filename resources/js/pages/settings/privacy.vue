@@ -154,7 +154,7 @@ function setPolicy(field: 'can_feature' | 'can_quote' | 'can_collect', value: In
         <SwitchRow
           :model-value="settings.public_dm"
           label="Messages from anyone"
-          hint="When off, only people you follow can message you directly."
+          hint="When off, messages from people you don't follow go to Requests, and you don't get a notification."
           @update:model-value="(value) => privacy.save({ public_dm: value })"
         />
       </SettingsSection>

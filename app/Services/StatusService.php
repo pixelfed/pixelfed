@@ -255,6 +255,28 @@ class StatusService
         return $status;
     }
 
+    public static function canView(array $status, int $viewerProfileId): bool
+    {
+        $owner = (int) data_get($status, 'account.id');
+
+        if ($owner === $viewerProfileId) {
+            return true;
+        }
+
+        return ! UserFilterService::isBlockedBy($viewerProfileId, $owner)
+            && ! self::behindPrivateAccount($status, $viewerProfileId);
+    }
+
+    public static function behindPrivateAccount(array $status, int $viewerProfileId): bool
+    {
+        $owner = (int) data_get($status, 'account.id');
+
+        return $owner !== $viewerProfileId
+            && data_get($status, 'account.locked')
+            && ! str_contains((string) data_get($status, 'account.acct'), '@')
+            && ! FollowerService::follows((string) $viewerProfileId, (string) $owner);
+    }
+
     /**
      * Determine whether a status with the given visibility can be
      * returned to a viewer.

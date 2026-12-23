@@ -21,7 +21,7 @@ const { close } = useAppearance()
 const { layout, isCompact, setLayout } = useLayout()
 const { preference, setPreference } = useTheme()
 const { fit, setFit } = useMediaFit()
-const { reduceMotion, systemReduced, setReduceMotion } = useMotion()
+const { reduced, systemReduced, accountReduced, setReduceMotion } = useMotion()
 const { labels, setLabels } = useNavLabels()
 const { pinned, locked: headerLocked, saved: headerSaved, visit, setStaticHeader } = useStaticHeader()
 const { compact: compactSpacing, setCompactSpacing } = useFeedSpacing()
@@ -206,14 +206,16 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
       <div class="flex flex-col gap-1">
         <h3 class="text-small font-semibold text-mute">Motion</h3>
         <SwitchRow
-          :model-value="reduceMotion || systemReduced"
+          :model-value="reduced"
           label="Reduce motion"
           :hint="
             systemReduced
               ? 'Your device asks for less motion, so animations are already off.'
-              : 'Turns off animated transitions on this device.'
+              : accountReduced
+                ? 'On for your account. You can turn it off in Accessibility settings.'
+                : 'Turns off animated transitions on this device.'
           "
-          :disabled="systemReduced"
+          :disabled="systemReduced || accountReduced"
           @update:model-value="setReduceMotion"
         />
       </div>

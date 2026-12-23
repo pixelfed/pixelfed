@@ -18,7 +18,7 @@ class StatusHashtagService
         }
 
         $pid = request()->user() ? request()->user()->profile_id : false;
-        $filtered = $pid ? UserFilterService::filters($pid) : [];
+        $filtered = $pid ? UserFilterService::excluded((int) $pid) : [];
 
         return StatusHashtag::whereHashtagId($id)
             ->whereStatusVisibility('public')
@@ -29,7 +29,7 @@ class StatusHashtagService
             ->map(function ($i) use ($id) {
                 return self::getStatus($i, $id);
             })
-            ->filter(function ($i) use ($filtered) {
+            ->filter(function ($i) use ($filtered, $pid) {
                 $status = $i['status'] ?? null;
                 $accountId = $status['account']['id'] ?? null;
 
@@ -38,6 +38,10 @@ class StatusHashtagService
                 }
 
                 if (! empty($filtered) && in_array($accountId, $filtered)) {
+                    return false;
+                }
+
+                if (StatusService::behindPrivateAccount($status, (int) $pid)) {
                     return false;
                 }
 

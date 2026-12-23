@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1Dot2\Settings;
 
+use App\Jobs\Federation\DeliverRejectFollow;
 use App\Jobs\HomeFeedPipeline\FeedUnfollowPipeline;
 use App\Jobs\ProfilePipeline\FederateActorUpdate;
 use App\Models\CustomFilter;
@@ -326,7 +327,7 @@ class PrivacyController extends BaseSettingsController
         $profile = $user->profile;
 
         if ($mode !== 'keep-all') {
-            $query = Follower::whereFollowingId($profile->id);
+            $query = Follower::with('actor')->whereFollowingId($profile->id);
 
             if ($mode === 'mutual-only') {
                 $query->whereNotIn('profile_id', $profile->following()->pluck('profiles.id'));
@@ -339,6 +340,7 @@ class PrivacyController extends BaseSettingsController
                     FollowerService::remove($follower->profile_id, $follower->following_id);
                     FeedUnfollowPipeline::dispatch($follower->profile_id, $follower->following_id)->onQueue('feed');
                     $follower->delete();
+                    DeliverRejectFollow::dispatchFor($follower);
                 }
             });
         }

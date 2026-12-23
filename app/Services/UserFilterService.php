@@ -17,6 +17,10 @@ class UserFilterService
 
     const USER_DOMAIN_KEY = 'pf:services:domain-blocks:ids:';
 
+    const BLOCKED_BY_KEY = 'pf:services:blocked-by:ids:';
+
+    const BLOCKED_BY_TTL = 600;
+
     const EMPTY_SENTINEL = '-1';
 
     const FILTER_TTL = 2592000;
@@ -89,6 +93,31 @@ class UserFilterService
         return array_unique(array_merge(self::mutes($profile_id), self::blocks($profile_id)));
     }
 
+    public static function blockedBy(int $profile_id): array
+    {
+        return Cache::remember(self::BLOCKED_BY_KEY.$profile_id, self::BLOCKED_BY_TTL, fn (): array => UserFilter::query()
+            ->whereIn('filterable_type', ['App\Profile', Profile::class])
+            ->whereFilterType('block')
+            ->whereFilterableId($profile_id)
+            ->pluck('user_id')
+            ->map(fn ($id): int => (int) $id)
+            ->values()
+            ->all());
+    }
+
+    public static function isBlockedBy(int $profile_id, int $owner_id): bool
+    {
+        return $profile_id !== $owner_id && in_array($owner_id, self::blockedBy($profile_id), true);
+    }
+
+    public static function excluded(int $profile_id): array
+    {
+        return array_values(array_unique([
+            ...array_map('intval', self::filters($profile_id)),
+            ...self::blockedBy($profile_id),
+        ]));
+    }
+
     /**
      * Profile ids that should be excluded from profile search results for the
      * given profile: everyone who has blocked this profile, plus the profile
@@ -145,6 +174,7 @@ class UserFilterService
         if (! $exists) {
             self::addToFilter($key, $blocked_id);
         }
+        Cache::forget(self::BLOCKED_BY_KEY.$blocked_id);
 
         return true;
     }
@@ -161,6 +191,7 @@ class UserFilterService
         if ($exists) {
             self::removeFromFilter($key, $blocked_id);
         }
+        Cache::forget(self::BLOCKED_BY_KEY.$blocked_id);
 
         return $exists;
     }

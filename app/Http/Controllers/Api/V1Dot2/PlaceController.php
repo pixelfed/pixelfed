@@ -151,10 +151,7 @@ class PlaceController extends Controller
         $limit = (int) $request->input('limit', 24);
         $cursor = $request->filled('cursor') ? (int) $request->input('cursor') : null;
 
-        $hidden = array_flip(array_map('intval', array_merge(
-            (array) UserFilterService::blocks($pid),
-            (array) UserFilterService::mutes($pid),
-        )));
+        $hidden = array_flip(UserFilterService::excluded($pid));
 
         $ids = collect(PlaceService::getStatusesByPlaceId($place->id))
             ->map(fn ($row) => (int) (is_object($row) ? $row->id : $row))
@@ -175,7 +172,7 @@ class PlaceController extends Controller
                 continue;
             }
 
-            if (isset($hidden[(int) $status['account']['id']])) {
+            if (isset($hidden[(int) $status['account']['id']]) || StatusService::behindPrivateAccount($status, $pid)) {
                 continue;
             }
 

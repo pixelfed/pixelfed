@@ -1,4 +1,5 @@
 import { computed, readonly, ref, watchEffect } from 'vue'
+import { appConfig } from '@/lib/config'
 
 const STORAGE_KEY = 'pf:reduce-motion'
 const media = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -13,9 +14,15 @@ function read(): boolean {
 
 const setting = ref(read())
 const system = ref(media.matches)
+const account = ref(appConfig.reduceMotion)
+const reduced = computed(() => setting.value || system.value || account.value)
 
 export function motionReduced(): boolean {
-  return setting.value || system.value
+  return reduced.value
+}
+
+export function setAccountMotion(value: boolean) {
+  account.value = value
 }
 
 function setReduceMotion(value: boolean) {
@@ -34,7 +41,7 @@ export function initMotion() {
     system.value = event.matches
   })
   watchEffect(() => {
-    if (setting.value || system.value) {
+    if (reduced.value) {
       document.documentElement.dataset.reduceMotion = ''
     } else {
       delete document.documentElement.dataset.reduceMotion
@@ -44,9 +51,9 @@ export function initMotion() {
 
 export function useMotion() {
   return {
-    reduceMotion: readonly(setting),
     systemReduced: readonly(system),
-    reduced: computed(() => setting.value || system.value),
+    accountReduced: readonly(account),
+    reduced,
     setReduceMotion,
   }
 }

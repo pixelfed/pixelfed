@@ -9,11 +9,13 @@ import MessageMenu from '@/components/MessageMenu.vue'
 import MessageText from '@/components/MessageText.vue'
 import TranslateLine from '@/components/TranslateLine.vue'
 import { useLikeMessage } from '@/composables/useDirect'
+import { useFeedSettings } from '@/composables/useFeedSettings'
 import { useSession } from '@/composables/useSession'
 import { useTranslatable } from '@/composables/useTranslation'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DirectMessage } from '@/types/direct'
 import type { Account } from '@/types/pixelfed'
+import { blurhashUrl } from '@/utils/blurhash'
 import { likedByLabel, messageText, storyContext } from '@/utils/direct'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
 import { withoutUrls } from '@/utils/linkCards'
@@ -56,6 +58,21 @@ const alone = computed(
     props.message.media.length === 0 &&
     withoutUrls(text.value) === '',
 )
+
+const { settings } = useFeedSettings()
+const revealed = ref(false)
+const covered = computed(
+  () =>
+    props.message.sensitive &&
+    !props.message.is_author &&
+    props.message.media.length > 0 &&
+    settings.value.blurSensitive &&
+    !revealed.value,
+)
+const cover = computed(() => {
+  const first = props.message.media[0]
+  return first ? blurhashUrl(first.blurhash, feedAspect(first)) : null
+})
 
 const menu = ref<InstanceType<typeof MessageMenu> | null>(null)
 const like = useLikeMessage()
@@ -279,7 +296,22 @@ onBeforeUnmount(() => {
           </span>
         </span>
       </template>
-      <template v-for="item in message.media" :key="item.id">
+      <button
+        v-if="covered && message.media[0]"
+        type="button"
+        class="relative flex w-60 max-w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[20px] bg-tile p-4 text-center"
+        :class="cover ? 'text-white/85' : 'text-mute'"
+        :style="{ aspectRatio: String(feedAspect(message.media[0])) }"
+        data-message-sensitive
+        @click="revealed = true"
+      >
+        <img v-if="cover" :src="cover" alt="" aria-hidden="true" class="absolute inset-0 size-full object-cover" />
+        <span v-if="cover" aria-hidden="true" class="absolute inset-0 bg-black/35" />
+        <AppIcon name="eye-off-outline" :size="24" class="relative" />
+        <span class="relative text-label" :class="cover ? 'text-white' : 'text-ink'">Sensitive content</span>
+        <span class="relative text-caption">Select to show</span>
+      </button>
+      <template v-for="item in covered ? [] : message.media" :key="item.id">
         <div
           v-if="isGif(item)"
           class="relative w-60 max-w-full overflow-hidden rounded-[20px] bg-tile"

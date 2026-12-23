@@ -8,6 +8,7 @@ import Avatar from '@/components/Avatar.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
+import ReportModal from '@/components/ReportModal.vue'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useStoryComposerState } from '@/composables/useStoryComposer'
 import { useStoryPollVoters, useStoryViewer, useStoryViewers } from '@/composables/useStoryViewer'
@@ -76,6 +77,7 @@ const text = ref('')
 const sent = ref<string | null>(null)
 const replyError = ref('')
 const postTip = ref(false)
+const reporting = ref(false)
 const activeSticker = ref<string | null>(null)
 const sheet = ref<'viewers' | 'delete' | null>(null)
 const sheetTab = ref<'viewers' | 'poll'>('viewers')
@@ -103,6 +105,7 @@ const halted = computed(
     vote.isPending.value ||
     sheet.value !== null ||
     postTip.value ||
+    reporting.value ||
     activeSticker.value !== null,
 )
 const post = computed(() => item.value?.post ?? null)
@@ -470,7 +473,7 @@ function confirmDelete() {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (gifOpen.value) {
+  if (gifOpen.value || reporting.value) {
     return
   }
   if (event.key === 'Escape') {
@@ -911,6 +914,16 @@ const arrow =
               >
                 <AppIcon :name="paused ? 'play' : 'pause'" :size="22" />
               </button>
+              <button
+                v-if="!node.is_author"
+                type="button"
+                aria-label="Report story"
+                :class="control"
+                data-story-report
+                @click="reporting = true"
+              >
+                <AppIcon name="flag-outline" :size="20" />
+              </button>
               <button type="button" aria-label="Close stories" class="sm:hidden" :class="control" @click="close">
                 <AppIcon name="close" :size="28" />
               </button>
@@ -1208,4 +1221,11 @@ const arrow =
       <span v-else aria-hidden="true" :class="[side, 'invisible']" />
     </div>
   </Teleport>
+  <ReportModal
+    v-if="reporting && node && item"
+    object-type="story"
+    :object-id="item.id"
+    :name="node.username"
+    @close="reporting = false"
+  />
 </template>

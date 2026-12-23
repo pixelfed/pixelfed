@@ -51,7 +51,7 @@ class TrendingController extends Controller
         });
 
         $user = $request->user();
-        $filtered = $user !== null ? UserFilterService::filters((int) $user->profile_id) : [];
+        $filtered = $user !== null ? UserFilterService::excluded((int) $user->profile_id) : [];
         $out = [];
 
         foreach ($ids as $id) {
