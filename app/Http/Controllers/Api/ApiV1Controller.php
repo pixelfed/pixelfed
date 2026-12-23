@@ -8,6 +8,7 @@ use App\Http\Controllers\FollowerController;
 use App\Http\Controllers\StatusController;
 use App\Jobs\AvatarPipeline\AvatarOptimize;
 use App\Jobs\CommentPipeline\CommentPipeline;
+use App\Jobs\Federation\DeliverRejectFollow;
 use App\Jobs\FollowPipeline\FollowAcceptPipeline;
 use App\Jobs\FollowPipeline\FollowPipeline;
 use App\Jobs\FollowPipeline\FollowRejectPipeline;
@@ -1644,6 +1645,7 @@ class ApiV1Controller extends Controller
         $followed = Follower::whereProfileId($profile->id)->whereFollowingId($pid)->first();
         if ($followed) {
             $followed->delete();
+            DeliverRejectFollow::dispatchFor($followed);
             $profile->following_count = Follower::whereProfileId($profile->id)->count();
             $profile->save();
             $selfProfile = $user->profile;
@@ -5623,6 +5625,7 @@ class ApiV1Controller extends Controller
         abort_unless($exists, 404);
 
         $exists->delete();
+        DeliverRejectFollow::dispatchFor($exists);
 
         RelationshipService::refresh($pid, $id);
         RelationshipService::refresh($pid, $id);
