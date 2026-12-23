@@ -32,10 +32,16 @@ export function useTag(name: MaybeRefOrGetter<string>) {
   })
 }
 
-export function useTagTimeline(name: MaybeRefOrGetter<string>, media: MaybeRefOrGetter<boolean> = true) {
+export function useTagTimeline(
+  name: MaybeRefOrGetter<string>,
+  media: MaybeRefOrGetter<boolean> = true,
+  sensitive: MaybeRefOrGetter<boolean> = false,
+) {
   return useInfiniteQuery({
-    queryKey: computed(() => keys.timeline(`${toValue(media) ? 'tag' : 'tag-all'}:${toValue(name)}`)),
-    queryFn: ({ pageParam }) => fetchTagTimeline(toValue(name), pageParam, toValue(media)),
+    queryKey: computed(() =>
+      keys.timeline(`${toValue(media) ? 'tag' : 'tag-all'}${toValue(sensitive) ? '-nsfw' : ''}:${toValue(name)}`),
+    ),
+    queryFn: ({ pageParam }) => fetchTagTimeline(toValue(name), pageParam, toValue(media), toValue(sensitive)),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => keepPe(lastPage.next),
   })

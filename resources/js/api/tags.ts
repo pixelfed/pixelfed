@@ -17,10 +17,16 @@ export function unfollowTag(name: string): Promise<unknown> {
   return postJson(`/api/v1/tags/${encodeURIComponent(name)}/unfollow`)
 }
 
-export function fetchTagTimeline(name: string, pageUrl: string | null, media = true): Promise<Paginated<Status>> {
+export function fetchTagTimeline(
+  name: string,
+  pageUrl: string | null,
+  media = true,
+  sensitive = false,
+): Promise<Paginated<Status>> {
+  const safe = sensitive ? '' : '&hide_sensitive=1'
   const first = appConfig.guest
-    ? `/api/v1.2/public/tags/${encodeURIComponent(name)}/statuses?_pe=1&limit=24${media ? '' : '&only_media=0'}`
-    : `/api/v1.2/timelines/tag/${encodeURIComponent(name)}?_pe=1&only_media=${media ? 1 : 0}&limit=24`
+    ? `/api/v1.2/public/tags/${encodeURIComponent(name)}/statuses?_pe=1&limit=24${media ? '' : '&only_media=0'}${safe}`
+    : `/api/v1.2/timelines/tag/${encodeURIComponent(name)}?_pe=1&only_media=${media ? 1 : 0}&limit=24${safe}`
   return getPaginated<Status>(pageUrl ?? first, { skipAuthRedirect: true })
 }
 
