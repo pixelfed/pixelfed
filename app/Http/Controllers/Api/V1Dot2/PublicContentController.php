@@ -105,7 +105,7 @@ class PublicContentController extends Controller
 
         $status = PublicContentService::status($id) ?? $this->sensitive($id) ?? CircleService::viewable($id, null);
 
-        abort_unless($status, 404, 'Record not found');
+        abort_unless((bool) $status, 404, 'Record not found');
 
         return $this->json($status);
     }
@@ -116,7 +116,7 @@ class PublicContentController extends Controller
 
         $status = PublicContentService::status($id) ?? $this->sensitive($id) ?? CircleService::viewable($id, null);
 
-        abort_unless($status, 404, 'Record not found');
+        abort_unless((bool) $status, 404, 'Record not found');
 
         $scopes = GatedConversationService::isProtected($status['id'])
             ? ['public', 'unlisted', GatedConversationService::SCOPE]

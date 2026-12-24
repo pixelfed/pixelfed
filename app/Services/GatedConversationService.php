@@ -756,10 +756,12 @@ class GatedConversationService
             $reachable = 0;
 
             foreach ($rows as $row) {
-                $followers += (int) $row->total;
+                $total = (int) $row->getAttribute('total');
+                $domain = $row->getAttribute('domain');
+                $followers += $total;
 
-                if ($row->domain === null || CapabilityService::supportsGatedConversations($row->domain)) {
-                    $reachable += (int) $row->total;
+                if ($domain === null || CapabilityService::supportsGatedConversations($domain)) {
+                    $reachable += $total;
                 }
             }
 

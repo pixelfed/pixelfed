@@ -96,14 +96,14 @@ class PlacesController extends AdminApiController
 
         if (array_key_exists('name', $data)) {
             $name = CommunityPlaceService::cleanName($data['name']);
-            abort_if($error = CommunityPlaceService::nameError($name), 422, (string) $error);
+            abort_if((bool) ($error = CommunityPlaceService::nameError($name)), 422, (string) $error);
             $changes['name'] = $name;
         }
 
         if (array_key_exists('country_code', $data)) {
             $country = strtoupper($data['country_code']);
             $region = $data['admin1_code'] ?? null;
-            abort_if($error = CommunityPlaceService::areaError($country, $region), 422, (string) $error);
+            abort_if((bool) ($error = CommunityPlaceService::areaError($country, $region)), 422, (string) $error);
             $changes['country_code'] = $country;
             $changes['admin1_code'] = CommunityPlaceService::regions($country) === [] ? null : $region;
         }
@@ -163,7 +163,7 @@ class PlacesController extends AdminApiController
 
         $into = Place::query()->where('status', Place::APPROVED)->find((int) $data['into']);
 
-        abort_unless($into, 422, 'Pick an approved place to merge into.');
+        abort_unless((bool) $into, 422, 'Pick an approved place to merge into.');
 
         $moved = CommunityPlaceService::merge($place, $into, (int) $actor->profile_id);
         AdminOverviewService::forgetCounts();
@@ -187,7 +187,7 @@ class PlacesController extends AdminApiController
         }
 
         if ($suggestion->country_code) {
-            abort_if($error = CommunityPlaceService::areaError($suggestion->country_code, $suggestion->admin1_code), 422, (string) $error);
+            abort_if((bool) ($error = CommunityPlaceService::areaError($suggestion->country_code, $suggestion->admin1_code)), 422, (string) $error);
             $changes['country_code'] = $suggestion->country_code;
             $changes['admin1_code'] = $suggestion->admin1_code;
         }
@@ -225,6 +225,9 @@ class PlacesController extends AdminApiController
         return $this->json(['dismissed' => true, 'id' => (string) $suggestion->id]);
     }
 
+    /**
+     * @return Builder<Place>
+     */
     protected function tabQuery(string $tab): Builder
     {
         $query = Place::query();
