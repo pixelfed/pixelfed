@@ -71,6 +71,7 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::redirect('users/list', '/i/admin/users');
     Route::get('users/show/{id}', [AdminWebController::class, 'user'])->middleware('staff:users.view')->whereNumber('id');
     Route::get('users/edit/{id}', [AdminWebController::class, 'userEdit'])->middleware('staff:users.view')->whereNumber('id');
+    Route::get('users/{id}/content', [AdminWebController::class, 'index'])->middleware('staff:users.view')->whereNumber('id');
     Route::get('users/{section}/{id}', [AdminWebController::class, 'userSection'])->middleware('staff:users.view')->whereIn('section', ['activity', 'message', 'modtools', 'modlogs', 'delete'])->whereNumber('id');
     Route::redirect('users/invites', '/i/admin/invites');
     Route::redirect('users/invites/create', '/i/admin/invites?new=1');
