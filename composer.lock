@@ -6761,16 +6761,16 @@
         },
         {
             "name": "spatie/laravel-backup",
-            "version": "10.5.6",
+            "version": "10.5.8",
             "source": {
                 "type": "git",
                 "url": "https://github.com/spatie/laravel-backup.git",
-                "reference": "f9a248bd7edc6a3a2ab0fec45b3e0de5c3574101"
+                "reference": "fdd4fbeaca24556166b890bf19eb00d1ec87a29b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/spatie/laravel-backup/zipball/f9a248bd7edc6a3a2ab0fec45b3e0de5c3574101",
-                "reference": "f9a248bd7edc6a3a2ab0fec45b3e0de5c3574101",
+                "url": "https://api.github.com/repos/spatie/laravel-backup/zipball/fdd4fbeaca24556166b890bf19eb00d1ec87a29b",
+                "reference": "fdd4fbeaca24556166b890bf19eb00d1ec87a29b",
                 "shasum": ""
             },
             "require": {
@@ -6845,7 +6845,7 @@
             ],
             "support": {
                 "issues": "https://github.com/spatie/laravel-backup/issues",
-                "source": "https://github.com/spatie/laravel-backup/tree/10.5.6"
+                "source": "https://github.com/spatie/laravel-backup/tree/10.5.8"
             },
             "funding": [
                 {
@@ -6857,8 +6857,8 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-12-18T10:17:49+00:00",
-            "published-time": "2026-12-18T10:21:44+00:00"
+            "time": "2026-12-23T10:32:04+00:00",
+            "published-time": "2026-12-23T10:33:11+00:00"
         },
         {
             "name": "spatie/laravel-honeypot",
