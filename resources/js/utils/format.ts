@@ -114,7 +114,7 @@ const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB']
 export function formatBytes(bytes: number | null | undefined): string {
   let value = Math.max(0, bytes ?? 0)
   let unit = 0
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
+  while (value >= 1023.5 && unit < BYTE_UNITS.length - 1) {
     value /= 1024
     unit++
   }
