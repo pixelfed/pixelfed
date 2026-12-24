@@ -12,10 +12,13 @@ use App\Services\ConfigCacheService;
 use App\Services\ServerBannerService;
 use App\Services\StatusService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use League\ISO3166\ISO3166;
@@ -209,21 +212,43 @@ class DirectoryController extends AdminApiController
             abort(422, 'Not ready to list yet: '.strtolower($missing[0]['label']).'.');
         }
 
-        $resubmit = (bool) config_cache('pixelfed.directory.submission-key');
+        abort_unless(config('instance.enable_cc'), 422, 'Set ENABLE_CONFIG_CACHE=true on this server first. The directory listing needs it.');
+
+        $previousKey = (string) config_cache('pixelfed.directory.submission-key');
+        $resubmit = $previousKey !== '';
 
         ConfigCacheService::put('pixelfed.directory.submission-key', Str::random(random_int(40, 69)));
         ConfigCacheService::put('pixelfed.directory.submission-ts', now());
 
         try {
-            $response = Http::timeout(15)
-                ->acceptJson()
-                ->post(self::DIRECTORY_URL.'/api/v1/directory/submission', (new PixelfedDirectoryController)->buildListing());
-            $ok = $response->successful();
-        } catch (Throwable) {
-            $ok = false;
+            $listing = (new PixelfedDirectoryController)->buildListing();
+        } catch (Throwable $e) {
+            ConfigCacheService::put('pixelfed.directory.submission-key', $previousKey);
+
+            throw $e;
         }
 
-        abort_unless($ok, 502, 'pixelfed.org did not take the listing. Try again in a few minutes.');
+        try {
+            $response = Http::timeout(25)
+                ->acceptJson()
+                ->post(self::DIRECTORY_URL.'/api/v1/directory/submission', $listing);
+        } catch (ConnectionException $e) {
+            Log::warning('pixelfed.org could not be reached for a directory submission', ['error' => $e->getMessage()]);
+
+            abort(503, 'pixelfed.org did not answer. Try again in a few minutes.');
+        }
+
+        if (! $response->successful()) {
+            if ($response->clientError()) {
+                ConfigCacheService::put('pixelfed.directory.submission-key', $previousKey);
+            }
+
+            $reason = $this->refusal($response);
+
+            Log::warning('pixelfed.org did not take a directory submission', ['status' => $response->status(), 'reason' => $reason]);
+
+            abort($response->clientError() ? 422 : 503, $reason);
+        }
 
         ConfigCacheService::put('pixelfed.directory.has_submitted', true);
         ConfigCacheService::put('pixelfed.directory.latest_response', now()->toIso8601String());
@@ -232,6 +257,19 @@ class DirectoryController extends AdminApiController
         $this->audit($actor, $resubmit ? 'directory.sync' : 'directory.submit', null, null, []);
 
         return $this->json($this->payload());
+    }
+
+    private function refusal(Response $response): string
+    {
+        $problems = array_filter((array) $response->json('errors.listing'), 'is_string');
+        $message = $response->json('message');
+
+        return Str::limit(match (true) {
+            $response->status() === 429 => 'pixelfed.org has had too many tries from this server. Wait a minute and try again.',
+            $problems !== [] => 'pixelfed.org did not take the listing. '.implode(' · ', $problems),
+            is_string($message) && $message !== '' => 'pixelfed.org did not take the listing. '.$message,
+            default => 'pixelfed.org did not take the listing. It answered with HTTP '.$response->status().'.',
+        }, 600);
     }
 
     public function remove(Request $request): JsonResponse
@@ -315,6 +353,7 @@ class DirectoryController extends AdminApiController
             ['key' => 'admin', 'label' => 'Admin with two-factor', 'ok' => in_array((string) ($listing['admin'] ?? ''), $adminIds, true), 'value' => in_array((string) ($listing['admin'] ?? ''), $adminIds, true) ? 'Set' : 'Missing'],
             ['key' => 'posts', 'label' => 'Featured posts', 'ok' => $posts >= self::MIN_POSTS, 'value' => $posts.' of '.self::MIN_POSTS],
             ['key' => 'pledge', 'label' => 'Privacy pledge', 'ok' => (bool) ($listing['privacy_pledge'] ?? false), 'value' => ($listing['privacy_pledge'] ?? false) ? 'Agreed' : 'Not yet'],
+            ['key' => 'rules', 'label' => 'Server rules', 'ok' => $this->rules() !== [], 'value' => $this->rules() === [] ? 'Missing' : (string) count($this->rules())],
             ['key' => 'signups', 'label' => 'Signups', 'ok' => $signups !== 'closed', 'value' => ['open' => 'Open', 'approval' => 'Open with approval', 'closed' => 'Closed'][$signups]],
             ['key' => 'federation', 'label' => 'Federation', 'ok' => (bool) config_cache('federation.activitypub.enabled'), 'value' => config_cache('federation.activitypub.enabled') ? 'On' : 'Off'],
             ['key' => 'apps', 'label' => 'Apps (OAuth)', 'ok' => $this->oauthEnabled(), 'value' => $this->oauthEnabled() ? 'On' : 'Off'],

@@ -148,10 +148,12 @@ function reset() {
   posts.value = [...d.posts]
 }
 
-function showNotice(message: string) {
+function showNotice(message: string, keep = false) {
   notice.value = message
   clearTimeout(noticeTimer)
-  noticeTimer = setTimeout(() => (notice.value = ''), 6000)
+  if (!keep) {
+    noticeTimer = setTimeout(() => (notice.value = ''), 6000)
+  }
 }
 
 function toggleTopic(topic: string) {
@@ -217,7 +219,7 @@ function send() {
   submit.mutate(undefined, {
     onSuccess: () =>
       showNotice(wasSubmitted ? 'Sent to pixelfed.org.' : 'Submitted. pixelfed.org reviews new listings by hand.'),
-    onError: (error) => showNotice(getErrorMessage(error, 'The listing could not be sent.')),
+    onError: (error) => showNotice(getErrorMessage(error, 'The listing could not be sent.'), true),
   })
 }
 
