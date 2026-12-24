@@ -275,7 +275,13 @@ class AccountMessagesController extends AdminApiController
     {
         $until = Cache::get($this->grantKey($actor, $conversationId));
 
-        return is_int($until) && $until > now()->getTimestamp() ? Carbon::createFromTimestamp($until) : null;
+        if (! is_numeric($until)) {
+            return null;
+        }
+
+        $until = (int) $until;
+
+        return $until > now()->getTimestamp() ? Carbon::createFromTimestamp($until) : null;
     }
 
     /**
