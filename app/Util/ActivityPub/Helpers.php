@@ -1030,7 +1030,7 @@ class Helpers
         ];
     }
 
-    public static function fetchFromUrl($url = false)
+    public static function fetchFromUrl($url = false, bool $fresh = false)
     {
         if (self::validateUrl($url) == false) {
             return;
@@ -1046,10 +1046,12 @@ class Helpers
 
         $key = self::fetchCacheKey($url);
 
-        $cached = Cache::get($key);
+        if (! $fresh) {
+            $cached = Cache::get($key);
 
-        if ($cached !== null) {
-            return $cached;
+            if ($cached !== null) {
+                return $cached;
+            }
         }
 
         $res = self::fetchAndDecode($url);

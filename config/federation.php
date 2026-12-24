@@ -84,6 +84,7 @@ return [
         'backfill' => [
             'enabled' => env('AP_BACKFILL_REPLIES', true),
             'cooldown' => env('AP_BACKFILL_REPLIES_COOLDOWN', 900),
+            'video_cooldown' => env('AP_BACKFILL_VIDEO_COMMENTS_COOLDOWN', 120),
             'initial_wait' => env('AP_BACKFILL_REPLIES_INITIAL_WAIT', 300),
             'max_items' => env('AP_BACKFILL_REPLIES_MAX_ITEMS', 300),
             'max_pages' => env('AP_BACKFILL_REPLIES_MAX_PAGES', 30),

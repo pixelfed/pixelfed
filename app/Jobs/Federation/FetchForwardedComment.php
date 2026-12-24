@@ -13,6 +13,8 @@ class FetchForwardedComment implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
+    public const RETRY_DELAYS = [180, 600];
+
     public $timeout = 120;
 
     public $tries = 3;
@@ -35,7 +37,7 @@ class FetchForwardedComment implements ShouldBeUnique, ShouldQueue
         }
 
         if ($this->attempts() < $this->tries) {
-            $this->release(900);
+            $this->release(self::RETRY_DELAYS[min($this->attempts(), count(self::RETRY_DELAYS)) - 1]);
         }
     }
 }

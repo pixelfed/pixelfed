@@ -55,7 +55,7 @@ class VideoThreadHandler
         }
 
         if (! Helpers::findExistingStatus($id)) {
-            FetchForwardedComment::dispatch($id)->onQueue('low');
+            FetchForwardedComment::dispatch($id)->onQueue('shared');
         }
 
         return true;

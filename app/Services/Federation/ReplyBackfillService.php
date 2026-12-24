@@ -3,6 +3,7 @@
 namespace App\Services\Federation;
 
 use App\Jobs\StatusPipeline\ReplyBackfillPipeline;
+use App\Models\RemoteVideo;
 use App\Models\Status;
 use App\Services\GatedConversationService;
 use Illuminate\Support\Carbon;
@@ -95,7 +96,7 @@ class ReplyBackfillService
 
         $state = self::state($root);
 
-        if ($state !== null && ! self::due($state)) {
+        if ($state !== null && ! self::due($state, $root)) {
             return self::present($root, $state);
         }
 
@@ -165,13 +166,15 @@ class ReplyBackfillService
     /**
      * @param  array{state: string, checked_at: string|null, found: int}  $state
      */
-    private static function due(array $state): bool
+    private static function due(array $state, Status $root): bool
     {
         if ($state['state'] === self::CHECKING) {
             return false;
         }
 
-        $cooldown = max(60, (int) config('federation.activitypub.backfill.cooldown'));
+        $cooldown = max(60, (int) config($root->type === RemoteVideo::STATUS_TYPE
+            ? 'federation.activitypub.backfill.video_cooldown'
+            : 'federation.activitypub.backfill.cooldown'));
 
         return $state['checked_at'] === null || Carbon::parse($state['checked_at'])->lte(now()->subSeconds($cooldown));
     }
