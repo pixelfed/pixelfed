@@ -37,7 +37,7 @@ class ReplyBackfillCrawler
     public function run(): int
     {
         $id = ReplyBackfillService::objectId($this->root);
-        $object = $id ? $this->fetch($id, false) : null;
+        $object = $id ? $this->fetch($id, false, true) : null;
 
         if ($id === null || $object === null || self::id($object) !== $id) {
             return 0;
@@ -310,7 +310,7 @@ class ReplyBackfillCrawler
     /**
      * @return array<string, mixed>|null
      */
-    private function fetch(string $url, bool $page): ?array
+    private function fetch(string $url, bool $page, bool $fresh = false): ?array
     {
         if (microtime(true) > $this->deadline) {
             return null;
@@ -327,7 +327,7 @@ class ReplyBackfillCrawler
         }
 
         try {
-            $res = Helpers::fetchFromUrl($url);
+            $res = Helpers::fetchFromUrl($url, $page || $fresh);
         } catch (\Throwable) {
             return null;
         }
