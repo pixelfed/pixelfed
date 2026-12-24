@@ -47,12 +47,11 @@ class PixelfedDirectoryController extends Controller
         $res['version'] = config_cache('pixelfed.version');
 
         if (empty($res['summary'])) {
-            $summary = ConfigCache::whereK('app.short_description')->pluck('v');
-            $res['summary'] = $summary ? $summary[0] : null;
+            $res['summary'] = ConfigCache::whereK('app.short_description')->value('v');
         }
 
         if (isset($res['admin'])) {
-            $res['admin'] = AccountService::get($res['admin'], true);
+            $res['admin'] = $this->adminAccount($res['admin']);
         }
 
         if (isset($res['banner_image']) && ! empty($res['banner_image'])) {
@@ -123,10 +122,10 @@ class PixelfedDirectoryController extends Controller
                     }
                 },
             ],
-            'image_quality' => 'required_if:optimize_image,true|integer|min:75|max:100',
+            'image_quality' => 'exclude_unless:optimize_image,true|required|integer|min:75|max:100',
             'max_altext_length' => 'required|integer|min:1000|max:5000',
             'max_photo_size' => 'required|integer|min:15000|max:100000',
-            'max_account_size' => 'required_if:enforce_account_limit,true|integer|min:1000000',
+            'max_account_size' => 'exclude_unless:enforce_account_limit,true|required|integer|min:1000000',
             'max_album_length' => 'required|integer|min:4|max:20',
             'account_deletion' => 'required|accepted',
             'max_caption_length' => 'required|integer|min:500|max:10000',
@@ -146,9 +145,9 @@ class PixelfedDirectoryController extends Controller
         if (config_cache('pixelfed.directory.testimonials')) {
             $res['testimonials'] = collect(json_decode(config_cache('pixelfed.directory.testimonials'), true))
                 ->map(function ($testimonial) {
-                    $profile = AccountService::get($testimonial['profile_id']);
+                    $profile = AccountService::get($testimonial['profile_id'], true);
 
-                    return [
+                    return ! $profile ? null : [
                         'profile' => [
                             'username' => $profile['username'],
                             'display_name' => $profile['display_name'],
@@ -157,7 +156,9 @@ class PixelfedDirectoryController extends Controller
                         ],
                         'body' => $testimonial['body'],
                     ];
-                });
+                })
+                ->filter()
+                ->values();
         }
 
         $res['features_enabled'] = [
@@ -179,6 +180,13 @@ class PixelfedDirectoryController extends Controller
         ksort($res);
 
         return $res;
+    }
+
+    protected function adminAccount(mixed $id): ?array
+    {
+        $profiles = User::query()->where('is_admin', true)->pluck('profile_id', 'id');
+
+        return AccountService::get($profiles->get($id) ?? $id, true);
     }
 
     protected function validVal($res, $val, $count = false, $minLen = false)
