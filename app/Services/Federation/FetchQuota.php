@@ -24,7 +24,7 @@ class FetchQuota
         }
 
         foreach ($windows as [$name, , $decay]) {
-            RateLimiter::hit($name, $decay);
+            RateLimiter::increment($name, $decay);
         }
 
         return null;

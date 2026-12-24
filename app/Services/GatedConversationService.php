@@ -381,7 +381,7 @@ class GatedConversationService
             return $gated;
         }
 
-        RateLimiter::hit(self::requestLimitKey($comment->profile_id), 3600);
+        RateLimiter::increment(self::requestLimitKey($comment->profile_id), 3600);
 
         if ($remoteRoot) {
             return $gated;
