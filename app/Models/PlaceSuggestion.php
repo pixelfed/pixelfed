@@ -22,6 +22,9 @@ class PlaceSuggestion extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<Place, $this>
+     */
     public function place(): BelongsTo
     {
         return $this->belongsTo(Place::class);

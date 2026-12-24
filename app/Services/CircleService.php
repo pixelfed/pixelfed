@@ -466,6 +466,9 @@ class CircleService
         return true;
     }
 
+    /**
+     * @return Collection<int, Circle>
+     */
     private static function sharedCircles(int $ownerId, int $memberId): Collection
     {
         return Circle::query()

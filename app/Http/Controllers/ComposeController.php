@@ -511,7 +511,7 @@ class ComposeController extends Controller
 
         if ($place && is_array($place) && isset($place['id'])) {
             $placeId = PlaceService::usableId($place['id']);
-            abort_unless($placeId, 422, 'That place is not available.');
+            abort_unless((bool) $placeId, 422, 'That place is not available.');
             $status->place_id = $placeId;
             PlaceService::clearStatusesByPlaceId($placeId);
         }
@@ -624,7 +624,7 @@ class ComposeController extends Controller
 
         if ($place && is_array($place) && isset($place['id'])) {
             $placeId = PlaceService::usableId($place['id']);
-            abort_unless($placeId, 422, 'That place is not available.');
+            abort_unless((bool) $placeId, 422, 'That place is not available.');
             $status->place_id = $placeId;
         }
 

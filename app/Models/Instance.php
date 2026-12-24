@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $active_deliver
  * @property string|null $url
  * @property string|null $name
+ * @property array<string, mixed>|null $capabilities
  * @property string|null $admin_url
  * @property string|null $limit_reason
  * @property bool $unlisted
