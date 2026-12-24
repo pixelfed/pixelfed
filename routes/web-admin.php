@@ -50,6 +50,7 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::get('newsroom', [AdminWebController::class, 'index'])->middleware('staff:newsroom')->name('admin.newsroom');
     Route::get('apps', [AdminWebController::class, 'index'])->middleware('staff:apps')->name('admin.apps');
     Route::get('queues', [AdminWebController::class, 'index'])->middleware('staff:queues')->name('admin.queues');
+    Route::get('places', [AdminWebController::class, 'index'])->middleware('staff:places')->name('admin.places');
     Route::get('diagnostics', [AdminWebController::class, 'index'])->middleware('staff:diagnostics')->name('admin.diagnostics');
 
     Route::redirect('/', '/i/admin/dashboard');
