@@ -1965,16 +1965,16 @@
         },
         {
             "name": "laravel-notification-channels/expo",
-            "version": "2.5.0",
+            "version": "2.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel-notification-channels/expo.git",
-                "reference": "4c74eeb74ad5cdd5af9dd204d29386cd6848c85f"
+                "reference": "8b4a8f97bc888a80c54a713272c17f97df7ae4ff"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel-notification-channels/expo/zipball/4c74eeb74ad5cdd5af9dd204d29386cd6848c85f",
-                "reference": "4c74eeb74ad5cdd5af9dd204d29386cd6848c85f",
+                "url": "https://api.github.com/repos/laravel-notification-channels/expo/zipball/8b4a8f97bc888a80c54a713272c17f97df7ae4ff",
+                "reference": "8b4a8f97bc888a80c54a713272c17f97df7ae4ff",
                 "shasum": ""
             },
             "require": {
@@ -2023,10 +2023,10 @@
             "homepage": "https://github.com/laravel-notification-channels/expo",
             "support": {
                 "issues": "https://github.com/laravel-notification-channels/expo/issues",
-                "source": "https://github.com/laravel-notification-channels/expo/tree/2.5.0"
+                "source": "https://github.com/laravel-notification-channels/expo/tree/2.6.0"
             },
-            "time": "2026-10-04T00:43:47+00:00",
-            "published-time": "2026-10-04T00:44:49+00:00"
+            "time": "2026-12-24T10:40:12+00:00",
+            "published-time": "2026-12-24T10:41:23+00:00"
         },
         {
             "name": "laravel-notification-channels/webpush",
