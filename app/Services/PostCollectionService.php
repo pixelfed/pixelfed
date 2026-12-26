@@ -14,7 +14,7 @@ class PostCollectionService
 {
     public const int PAGE_SIZE = 20;
 
-    public const string NAMESPACE = 'http://pixelfed.org/ns#';
+    public const string CONTEXT_NAMESPACE = 'http://pixelfed.org/ns#';
 
     public const array ACTOR_CONTEXT_TERMS = [
         'postCollections' => [
@@ -83,7 +83,7 @@ class PostCollectionService
         return [
             'https://www.w3.org/ns/activitystreams',
             [
-                'pixelfed' => self::NAMESPACE,
+                'pixelfed' => self::CONTEXT_NAMESPACE,
                 'PostCollection' => 'pixelfed:PostCollection',
                 'sensitive' => 'as:sensitive',
             ],

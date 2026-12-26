@@ -10,8 +10,8 @@
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/pixelfed-screenshot-dark.jpg">
-  <img alt="The Pixelfed web app" src=".github/assets/pixelfed-screenshot-light.jpg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://og2.pixelcdn.net/github/pixelfed-web-darkmode.png">
+  <img alt="The Pixelfed web app" src="https://og2.pixelcdn.net/github/pixelfed-web-light.png">
 </picture>
 </p>
 
@@ -63,7 +63,7 @@ Running without Docker works too. See the [documentation](https://docs.pixelfed.
 
 ## Requirements
 
-- **PHP 8.5** recommended. PHP 8.4 is supported until 31 Dec 2026. PHP 8.6 is not tested yet.
+- **PHP 8.5** recommended. PHP 8.4 is supported until 31 Dec 2026. PHP 8.6 is supported.
 - **MySQL 8+** or **MariaDB 11+**. PostgreSQL 14+ works on a best effort basis. Please report any database regressions.
 - **NodeJS 24+** is required.
 - **FFmpeg 9.0+** is required.
