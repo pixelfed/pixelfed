@@ -239,6 +239,10 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             }
         }
 
+        if (isset($activity['commentsEnabled'])) {
+            $status->comments_disabled = (bool) $activity['commentsEnabled'] === false;
+        }
+
         if (isset($activity['summary'])) {
             $status->cw_summary = app(SanitizeService::class)->html($activity['summary']);
         } else {
