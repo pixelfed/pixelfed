@@ -949,7 +949,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             type="date"
             :min="tomorrow"
             aria-label="Suspended until"
-            :class="inputClass"
+            :class="[inputClass, 'appearance-none']"
           />
         </div>
         <SwitchRow
