@@ -1,28 +1,23 @@
-@component('mail::message')
-# {{ __('Your account is suspended') }}
-
-{{ __('Hello') }} &commat;{{ $username }},
-
-{{ __('The :domain team suspended your account.', ['domain' => $domain]) }} {{ $suspension->ends_at ? __('It lifts on :date.', ['date' => $suspension->ends_at->toFormattedDateString()]) : __('It stays in place until the team lifts it.') }}
-
-@if ($suspension->reason)
-@component('mail::panel')
-{{ $suspension->reason }}
-@endcomponent
+<x-mail::email :preheader="__('emails.suspended.preheader')">
+<x-mail::card :title="__('emails.suspended.title')">
+<x-mail::text>{{ __('emails.suspended.text', ['domain' => $domain]) }}</x-mail::text>
+@if (filled($suspension->reason))
+<x-mail::quote :text="$suspension->reason" />
 @endif
-
-{{ __('Your profile and posts are hidden while you are suspended. Nothing has been deleted.') }}
-
+<x-mail::button :url="$url">{{ __('emails.suspended.button') }}</x-mail::button>
+</x-mail::card>
+<x-mail::rows>
+<x-mail::row icon="person" :label="__('emails.common.account')" :value="'@'.$username" />
+<x-mail::row icon="calendar" :label="__('emails.suspended.lifts')" :value="$suspension->ends_at ? $suspension->ends_at->isoFormat('LL') : __('emails.suspended.until')" />
+</x-mail::rows>
+<x-mail::rows>
 @if ($suspension->appealable)
-{{ __('You can sign in to read more and ask the team to look again.') }}
+<x-mail::row icon="chat" :label="__('emails.suspended.appeal')" :hint="__('emails.suspended.appeal_hint')" :url="$url" />
 @else
-{{ __('You can sign in to read more and download your data.') }}
+<x-mail::row icon="download" :label="__('emails.suspended.no_appeal')" :hint="__('emails.suspended.no_appeal_hint')" :url="$url" />
 @endif
-
-@component('mail::button', ['url' => $url])
-{{ __('Open your account') }}
-@endcomponent
-
-{{ __('Thanks,') }}<br>
-{{ $domain }}
-@endcomponent
+</x-mail::rows>
+<x-slot:footer>
+<p>{{ __('emails.common.from', ['domain' => $domain]) }}</p>
+</x-slot:footer>
+</x-mail::email>

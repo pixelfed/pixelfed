@@ -2,97 +2,94 @@
 
 namespace App\Mail;
 
-use App\Services\AccountService;
-use App\Services\StatusService;
+use App\Mail\Concerns\DescribesReportedContent;
+use App\Models\Report;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Lang;
 
 class AdminNewReport extends Mailable
 {
-    use Queueable, SerializesModels;
+    use DescribesReportedContent, Queueable, SerializesModels;
 
     public $report;
 
-    /**
-     * Create a new message instance.
-     *
-     * @return void
-     */
     public function __construct($report)
     {
         $this->report = $report;
     }
 
-    /**
-     * Get the message envelope.
-     *
-     * @return Envelope
-     */
-    public function envelope()
+    public function envelope(): Envelope
     {
-        $type = $this->report->type;
-        $id = $this->report->id;
-        $object_type = last(explode('\\', $this->report->object_type));
+        $account = $this->describeAccount($this->report->reported_profile_id);
 
         return new Envelope(
-            subject: '['.config('pixelfed.domain.app').'] '.$object_type.' Report (Ref: report-'.$id.'-'.$type.')',
+            subject: __('emails.report.subject_'.$this->kind($account), [
+                'reason' => $this->reason(),
+                'id' => $this->report->id,
+                'username' => $account['acct'] ?? '',
+            ]),
         );
     }
 
-    /**
-     * Get the message content definition.
-     *
-     * @return Content
-     */
-    public function content()
+    public function content(): Content
     {
-        $report = $this->report;
-        $object_type = last(explode('\\', $this->report->object_type));
-        $reporter = AccountService::get($report->profile_id, true);
-        $reported = AccountService::get($report->reported_profile_id, true);
-        $title = 'New '.$object_type.' Report (#'.$report->id.')';
-        $reportUrl = url('/i/admin/reports?id='.$report->id);
-        $data = [
-            'report' => $report,
-            'object_type' => $object_type,
-            'title' => $title,
-            'reporter' => $reporter,
-            'reported' => $reported,
-            'url' => $reportUrl,
-            'message' => 'You have a new moderation report.',
-        ];
-
-        if ($object_type === 'Status') {
-            $data['reported_status'] = StatusService::get($report['object_id'], false);
-            if ($reporter && $reported) {
-                $data['message'] = '<a href="'.url('/@'.$reporter['acct']).'">@'.
-                    $reporter['acct'].'</a> reported a post by <a href="'.url('/@'.$reported['acct']).
-                    '">@'.$reported['acct'].'</a> as '.$report->type.'.';
-            }
-        }
-
-        if ($object_type === 'Profile') {
-            if ($reporter && $reported) {
-                $data['message'] = '<a href="'.url('/@'.$reporter['acct']).'">@'.
-                    $reporter['acct'].'</a> reported <a href="'.url('/@'.$reported['acct']).
-                    '">@'.$reported['acct'].'</a>\'s profile as '.$report->type.'.';
-            }
-        }
+        $account = $this->describeAccount($this->report->reported_profile_id);
+        $reporter = $this->describeAccount($this->report->profile_id);
 
         return new Content(
             markdown: 'emails.admin.new_report',
-            with: $data
+            with: [
+                'id' => $this->report->id,
+                'url' => url('/i/admin/reports?id='.$this->report->id),
+                'reason' => $this->reason(),
+                'summary' => __('emails.report.text_'.$this->kind($account), ['username' => $account['acct'] ?? '']),
+                'reporter' => $reporter['acct'] ?? null,
+                'account' => $account,
+                'post' => $this->type() === 'Status' ? $this->describePost($this->report->object_id) : null,
+                'open' => $this->otherOpenReports(),
+            ],
         );
     }
 
     /**
-     * Get the attachments for the message.
+     * @param  array<string, string>|null  $account
      */
-    public function attachments(): array
+    protected function kind(?array $account): string
     {
-        return [];
+        return match (true) {
+            $account === null => 'other',
+            $this->type() === 'Status' => 'post',
+            $this->type() === 'Profile' => 'account',
+            default => 'other',
+        };
+    }
+
+    protected function type(): string
+    {
+        return class_basename((string) $this->report->object_type);
+    }
+
+    protected function reason(): string
+    {
+        $key = 'emails.report.reasons.'.$this->report->type;
+
+        return __(Lang::has($key) ? $key : 'emails.report.reasons.other');
+    }
+
+    protected function otherOpenReports(): int
+    {
+        if (! $this->report->reported_profile_id) {
+            return 0;
+        }
+
+        return Report::query()
+            ->where('reported_profile_id', $this->report->reported_profile_id)
+            ->whereKeyNot($this->report->id)
+            ->whereNull('admin_seen')
+            ->count();
     }
 }

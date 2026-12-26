@@ -13,6 +13,7 @@ use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\CustomFilter;
 use App\Models\DirectMessage;
+use App\Models\EmailPreference;
 use App\Models\EmailVerification;
 use App\Models\EmojiPreference;
 use App\Models\FeatureAuthorization;
@@ -222,6 +223,7 @@ class DeleteAccountPipeline implements ShouldQueue
         FeatureAuthorization::whereProfileId($id)->delete();
         QuoteAuthorization::whereProfileId($id)->delete();
         UserSetting::whereUserId($user->id)->forceDelete();
+        EmailPreference::query()->whereKey($user->id)->delete();
 
         Mention::whereProfileId($id)->forceDelete();
         Notification::whereProfileId($id)

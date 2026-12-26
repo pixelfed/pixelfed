@@ -47,10 +47,12 @@ use App\Services\UserOidcService;
 use App\Util\Localization\EmptyStrippingFileLoader;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Facades\Auth;
@@ -82,6 +84,14 @@ class AppServiceProvider extends ServiceProvider
         }
 
         ConfigCacheService::applyRuntime();
+
+        ResetPassword::toMailUsing(fn (User $user, string $token): MailMessage => (new MailMessage)
+            ->subject(__('emails.reset.subject'))
+            ->markdown('emails.account.password-reset', [
+                'username' => $user->username,
+                'minutes' => (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire'),
+                'url' => url(route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()], false)),
+            ]));
 
         Passport::$clientUuids = false;
         Passport::authorizationView('auth.oauth.authorize');

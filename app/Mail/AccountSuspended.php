@@ -20,7 +20,7 @@ class AccountSuspended extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: __('Your :domain account is suspended', ['domain' => config('pixelfed.domain.app')]));
+        return new Envelope(subject: __('emails.suspended.subject', ['domain' => config('pixelfed.domain.app')]));
     }
 
     public function content(): Content

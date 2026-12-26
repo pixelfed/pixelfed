@@ -64,6 +64,27 @@ const groups = useGroupsConfig()
         />
       </SettingsSection>
 
+      <SettingsSection
+        v-if="settings.email_digest_available || settings.email_inactive_available"
+        title="Email"
+        footer="You always get emails about your password and account security."
+      >
+        <SwitchRow
+          v-if="settings.email_digest_available"
+          :model-value="settings.email_digest"
+          label="Weekly digest"
+          hint="Your week and popular photos from people you follow, once a week."
+          @update:model-value="(value) => notifications.save({ email_digest: value })"
+        />
+        <SwitchRow
+          v-if="settings.email_inactive_available"
+          :model-value="settings.email_inactive"
+          label="If I'm away for a while"
+          hint="One email if you haven't opened Pixelfed for six months."
+          @update:model-value="(value) => notifications.save({ email_inactive: value })"
+        />
+      </SettingsSection>
+
       <SettingsNotice v-if="!settings.push_available" icon="notifications-outline">
         <p>Push notifications aren't set up on this server yet. Your choices are saved and apply once they are.</p>
       </SettingsNotice>

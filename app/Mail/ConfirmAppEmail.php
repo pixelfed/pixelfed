@@ -35,7 +35,7 @@ class ConfirmAppEmail extends Mailable
     public function envelope()
     {
         return new Envelope(
-            subject: 'Complete Account Registration',
+            subject: __('emails.confirm_app.subject'),
         );
     }
 

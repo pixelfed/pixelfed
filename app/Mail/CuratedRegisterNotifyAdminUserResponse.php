@@ -29,7 +29,7 @@ class CuratedRegisterNotifyAdminUserResponse extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Curated Register Notify Admin User Response',
+            subject: __('emails.application.reply_subject', ['username' => $this->activity->application?->username]),
         );
     }
 

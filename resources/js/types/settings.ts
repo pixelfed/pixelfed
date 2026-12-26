@@ -218,9 +218,15 @@ export interface NotificationSettings {
   notify_collections: boolean
   notify_starter_kits: boolean
   notify_story_shares: boolean
+  email_digest_available: boolean
+  email_digest: boolean
+  email_inactive_available: boolean
+  email_inactive: boolean
 }
 
-export type NotificationPatch = Partial<Omit<NotificationSettings, 'push_available' | 'push_active'>>
+export type NotificationPatch = Partial<
+  Omit<NotificationSettings, 'push_available' | 'push_active' | 'email_digest_available' | 'email_inactive_available'>
+>
 
 export interface License {
   id: number
