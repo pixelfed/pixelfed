@@ -147,7 +147,12 @@ const unit = 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-small t
       </div>
       <div v-if="showDate" class="col-span-2 flex flex-col gap-1.5">
         <label :for="`${id}-taken`" :class="label">Date taken</label>
-        <input :id="`${id}-taken`" v-model="form.taken_at" type="datetime-local" :class="inputClass" />
+        <input
+          :id="`${id}-taken`"
+          v-model="form.taken_at"
+          type="datetime-local"
+          :class="[inputClass, 'appearance-none']"
+        />
       </div>
     </div>
   </div>

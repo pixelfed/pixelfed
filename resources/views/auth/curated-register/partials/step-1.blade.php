@@ -34,6 +34,7 @@
         min="{{ now()->subYears(120)->toDateString() }}"
         max="{{ now()->toDateString() }}"
         autocomplete="bday"
+        class="appearance-none"
         required
     />
 
