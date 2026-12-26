@@ -118,6 +118,18 @@ return [
         ],
     ],
 
+    'emails' => [
+        'digest' => [
+            'enabled' => env('INSTANCE_EMAIL_DIGEST', false),
+        ],
+        'inactive' => [
+            'enabled' => env('INSTANCE_EMAIL_INACTIVE', false),
+        ],
+        'daily_limit' => env('INSTANCE_EMAIL_DAILY_LIMIT', 500),
+        'mailer' => env('INSTANCE_EMAIL_MAILER'),
+        'from' => env('INSTANCE_EMAIL_FROM_ADDRESS'),
+    ],
+
     'static_header' => [
         'default' => env('INSTANCE_STATIC_HEADER', false),
         'locked' => env('INSTANCE_STATIC_HEADER_LOCKED', false),

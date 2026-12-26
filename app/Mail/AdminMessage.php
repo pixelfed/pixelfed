@@ -29,10 +29,8 @@ class AdminMessage extends Mailable
      */
     public function build()
     {
-        $admins = config('pixelfed.domain.app').' admins';
-
         return $this->markdown('emails.notification.admin_message')
             ->with(['msg' => $this->msg])
-            ->subject('Message from '.$admins);
+            ->subject(__('emails.message.subject', ['domain' => config('pixelfed.domain.app')]));
     }
 }

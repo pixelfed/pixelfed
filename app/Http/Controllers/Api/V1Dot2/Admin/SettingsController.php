@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\AccountService;
 use App\Services\Admin\AdminOverviewService;
 use App\Services\ConfigCacheService;
+use App\Services\Email\EmailPreferenceService;
 use App\Services\Federation\FederationPolicy;
 use App\Services\FilesystemService;
 use App\Services\Internal\BeagleService;
@@ -132,6 +133,11 @@ class SettingsController extends AdminApiController
             'moderation.autofollow_accounts' => 'sometimes|array|max:'.self::MAX_AUTOFOLLOW,
             'moderation.autofollow_accounts.*' => 'string|max:120',
 
+            'emails' => 'sometimes|array',
+            'emails.digest' => 'sometimes|boolean',
+            'emails.inactive' => 'sometimes|boolean',
+            'emails.daily_limit' => 'sometimes|integer|min:0|max:'.EmailPreferenceService::MAX_DAILY_LIMIT,
+
             'storage' => 'sometimes|array',
             'storage.primary' => 'sometimes|in:local,cloud',
             'storage.cloud' => 'sometimes|array',
@@ -194,6 +200,14 @@ class SettingsController extends AdminApiController
 
         if (isset($data['moderation'])) {
             $puts += $this->moderationPuts($data['moderation']);
+        }
+
+        if (isset($data['emails'])) {
+            $puts += $this->map($data['emails'], [
+                'digest' => ['instance.emails.digest.enabled', 'bool'],
+                'inactive' => ['instance.emails.inactive.enabled', 'bool'],
+                'daily_limit' => ['instance.emails.daily_limit', 'int'],
+            ]);
         }
 
         if (isset($data['storage'])) {
@@ -688,6 +702,11 @@ class SettingsController extends AdminApiController
                 'encryption' => (string) (config('mail.mailers.'.config('mail.default').'.scheme') ?? config('mail.mailers.'.config('mail.default').'.encryption') ?? ''),
                 'from_address' => (string) (config('mail.from.address') ?? ''),
                 'from_name' => (string) (config('mail.from.name') ?? ''),
+            ],
+            'emails' => [
+                'digest' => EmailPreferenceService::enabled(EmailPreferenceService::DIGEST),
+                'inactive' => EmailPreferenceService::enabled(EmailPreferenceService::INACTIVE),
+                'daily_limit' => EmailPreferenceService::dailyLimit(),
             ],
             'storage' => [
                 'primary' => (bool) config_cache('pixelfed.cloud_storage') ? 'cloud' : 'local',

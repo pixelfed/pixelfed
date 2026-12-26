@@ -34,7 +34,7 @@ class CuratedRegisterRequestDetailsFromUser extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: '[Action Needed]: Additional information requested',
+            subject: __('emails.application.details_subject', ['domain' => config('pixelfed.domain.app')]),
         );
     }
 

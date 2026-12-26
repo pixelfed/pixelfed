@@ -1,30 +1,16 @@
-@component('mail::message')
-@if ($approved)
-# {{ __('Your account is back') }}
-
-{{ __('Hello') }} &commat;{{ $username }},
-
-{{ __('The :domain team accepted your appeal and lifted the suspension. Your profile and posts are visible again.', ['domain' => $domain]) }}
-
-@component('mail::button', ['url' => $home])
-{{ __('Go to :domain', ['domain' => $domain]) }}
-@endcomponent
-@else
-# {{ __('Your appeal was reviewed') }}
-
-{{ __('Hello') }} &commat;{{ $username }},
-
-{{ __('The :domain team looked at your appeal and kept the suspension.', ['domain' => $domain]) }}
-
-@if ($next)
-{{ __('You can appeal again after :date.', ['date' => $next->toFormattedDateString()]) }}
+@php($state = $approved ? 'approved' : 'declined')
+<x-mail::email :preheader="__('emails.appeal.'.$state.'_text', ['domain' => $domain])">
+<x-mail::card :title="__('emails.appeal.'.$state.'_title')">
+<x-mail::text>{{ __('emails.appeal.'.$state.'_text', ['domain' => $domain]) }}</x-mail::text>
+<x-mail::button :url="$approved ? $home : $url">{{ __('emails.appeal.'.$state.'_button', ['domain' => $domain]) }}</x-mail::button>
+</x-mail::card>
+<x-mail::rows>
+<x-mail::row icon="person" :label="__('emails.common.account')" :value="'@'.$username" />
+@if (! $approved && $next)
+<x-mail::row icon="calendar" :label="__('emails.appeal.next')" :value="$next->isoFormat('LL')" />
 @endif
-
-@component('mail::button', ['url' => $url])
-{{ __('Open your account') }}
-@endcomponent
-@endif
-
-{{ __('Thanks,') }}<br>
-{{ $domain }}
-@endcomponent
+</x-mail::rows>
+<x-slot:footer>
+<p>{{ __('emails.common.from', ['domain' => $domain]) }}</p>
+</x-slot:footer>
+</x-mail::email>

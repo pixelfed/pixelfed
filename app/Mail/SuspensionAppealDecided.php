@@ -25,8 +25,8 @@ class SuspensionAppealDecided extends Mailable
         $approved = $this->appeal->status === AccountSuspensionAppeal::APPROVED;
 
         return new Envelope(subject: $approved
-            ? __('Your :domain account is back', ['domain' => config('pixelfed.domain.app')])
-            : __('Your appeal on :domain was reviewed', ['domain' => config('pixelfed.domain.app')]));
+            ? __('emails.appeal.approved_subject', ['domain' => config('pixelfed.domain.app')])
+            : __('emails.appeal.declined_subject', ['domain' => config('pixelfed.domain.app')]));
     }
 
     public function content(): Content

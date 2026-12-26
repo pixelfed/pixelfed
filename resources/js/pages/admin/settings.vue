@@ -104,8 +104,8 @@ function clone<T>(value: T): T {
 }
 
 function pick(value: AdminSettings): Form {
-  const { general, appearance, landing, registration, media, federation, moderation, storage, advanced } = value
-  return clone({ general, appearance, landing, registration, media, federation, moderation, storage, advanced })
+  const { general, appearance, landing, registration, media, federation, moderation, emails, storage, advanced } = value
+  return clone({ general, appearance, landing, registration, media, federation, moderation, emails, storage, advanced })
 }
 
 const changes = computed<SettingsUpdate>(() => {
@@ -123,6 +123,7 @@ const changes = computed<SettingsUpdate>(() => {
     'media',
     'federation',
     'moderation',
+    'emails',
     'advanced',
   ] as const) {
     if (JSON.stringify(f[key]) !== JSON.stringify(b[key])) {
@@ -202,6 +203,9 @@ const problems = computed(() => {
   }
   if (f.moderation.autofollow && !f.moderation.autofollow_accounts.length) {
     list.push('Pick at least one account for new people to follow.')
+  }
+  if (!inRange(f.emails.daily_limit, 0, 1000000)) {
+    list.push('Emails per day must be from 0 to 1,000,000.')
   }
   if (f.storage.enforce_limit && !inRange(f.storage.max_account_size, 50000, 1000000000)) {
     list.push('Storage per account must be at least 0.05 GB.')
@@ -1183,6 +1187,35 @@ onBeforeUnmount(() => {
             </button>
             <span v-if="emailNotice" class="text-small text-ink-soft" role="status">{{ emailNotice }}</span>
             <span v-if="emailError" class="text-small text-like" role="alert">{{ emailError }}</span>
+          </div>
+          <div class="flex flex-col">
+            <AdminSwitchRow
+              v-model="form.emails.digest"
+              label="Weekly digest"
+              hint="Lets people turn on a weekly email about their week and photos from people they follow."
+            />
+            <AdminSwitchRow
+              v-model="form.emails.inactive"
+              label="Inactive accounts"
+              hint="Emails people once when they have been away for six months. They can opt out."
+            />
+            <div class="border-t border-line pt-4">
+              <FormField label="Emails per day" for="st-email-limit">
+                <input
+                  id="st-email-limit"
+                  v-model.number="form.emails.daily_limit"
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  inputmode="numeric"
+                  :class="[numberClass, 'sm:max-w-[200px]']"
+                />
+                <p class="m-0 text-small text-mute">
+                  The most digest and inactive account emails to send in a day. Start low on a new mail server. 0 pauses
+                  them.
+                </p>
+              </FormField>
+            </div>
           </div>
         </section>
 

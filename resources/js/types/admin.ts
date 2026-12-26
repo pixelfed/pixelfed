@@ -1853,6 +1853,12 @@ export interface LandingCreatorRow {
   problem: string | null
 }
 
+export interface SettingsEmails {
+  digest: boolean
+  inactive: boolean
+  daily_limit: number
+}
+
 export interface AdminSettings {
   banner: string | null
   general: SettingsGeneral
@@ -1863,6 +1869,7 @@ export interface AdminSettings {
   federation: SettingsFederation
   moderation: SettingsModeration
   email: SettingsEmail
+  emails: SettingsEmails
   storage: SettingsStorage
   advanced: SettingsAdvanced
   options: {
@@ -1901,6 +1908,7 @@ export type SettingsUpdate = Partial<{
   media: Partial<SettingsMedia>
   federation: Partial<SettingsFederation>
   moderation: Partial<SettingsModeration>
+  emails: Partial<SettingsEmails>
   storage: Partial<Omit<SettingsStorage, 'cloud_disk' | 'cloud_ready'>>
   advanced: Partial<SettingsAdvanced>
 }>

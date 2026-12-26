@@ -30,7 +30,7 @@ class CuratedRegisterConfirmEmail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Welcome to Pixelfed! Please Confirm Your Email',
+            subject: __('emails.application.confirm_subject'),
         );
     }
 

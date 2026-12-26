@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\File;
 
 class FrontendMessages
 {
-    public const SERVER_ONLY = ['auth', 'pagination', 'passwords', 'validation'];
+    public const SERVER_ONLY = ['auth', 'emails', 'pagination', 'passwords', 'validation'];
 
     public const OUTPUT = 'js/i18n/locales';
 

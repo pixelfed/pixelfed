@@ -2,9 +2,7 @@
 
 namespace App\Mail;
 
-use App\Models\Status;
-use App\Services\AccountService;
-use App\Services\StatusService;
+use App\Mail\Concerns\DescribesReportedContent;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -13,65 +11,47 @@ use Illuminate\Queue\SerializesModels;
 
 class AdminNewAutospam extends Mailable
 {
-    use Queueable, SerializesModels;
+    use DescribesReportedContent, Queueable, SerializesModels;
 
     public $report;
 
-    /**
-     * Create a new message instance.
-     *
-     * @return void
-     */
     public function __construct($report)
     {
         $this->report = $report;
     }
 
-    /**
-     * Get the message envelope.
-     *
-     * @return Envelope
-     */
-    public function envelope()
+    public function envelope(): Envelope
     {
+        $post = $this->post();
+
         return new Envelope(
-            subject: '['.config('pixelfed.domain.app').'] Spam Post Detected (Ref: autospam-'.$this->report->id.')',
+            subject: __($post ? 'emails.autospam.subject' : 'emails.autospam.subject_other', [
+                'id' => $this->report->id,
+                'username' => $post['acct'] ?? '',
+            ]),
         );
     }
 
-    /**
-     * Get the message content definition.
-     *
-     * @return Content
-     */
-    public function content()
+    public function content(): Content
     {
-        $data = $this->report->toArray();
-        $reported_status = null;
-        $reported_account = null;
-        $url = url('/i/admin/autospam?id='.$this->report->id);
-
-        if ($data['item_type'] === Status::class) {
-            $reported_status = StatusService::get($this->report->item_id, false);
-            $reported_account = AccountService::get($reported_status['account']['id'], true);
-        }
+        $post = $this->post();
 
         return new Content(
             markdown: 'emails.admin.new_autospam',
             with: [
-                'report' => $data,
-                'url' => $url,
-                'reported_status' => $reported_status,
-                'reported_account' => $reported_account,
-            ]
+                'id' => $this->report->id,
+                'url' => url('/i/admin/autospam?id='.$this->report->id),
+                'post' => $post,
+                'account' => $this->describeAccount($post['profile_id'] ?? null),
+            ],
         );
     }
 
     /**
-     * Get the attachments for the message.
+     * @return array{acct: string, profile_id: string, text: string, posted: string, media: int}|null
      */
-    public function attachments(): array
+    protected function post(): ?array
     {
-        return [];
+        return class_basename((string) $this->report->item_type) === 'Status' ? $this->describePost($this->report->item_id) : null;
     }
 }

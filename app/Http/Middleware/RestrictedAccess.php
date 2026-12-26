@@ -22,6 +22,7 @@ class RestrictedAccess
         'password/*',
         'auth/*',
         'i/confirm-email/*',
+        'i/email/unsubscribe/*',
         'i/app-email-verify',
         'i/app-email-resend',
         'oauth/token',

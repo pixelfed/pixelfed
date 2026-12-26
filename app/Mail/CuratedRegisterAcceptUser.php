@@ -29,7 +29,7 @@ class CuratedRegisterAcceptUser extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your '.config('pixelfed.domain.app').' Registration Update',
+            subject: __('emails.application.accepted_subject', ['domain' => config('pixelfed.domain.app')]),
         );
     }
 

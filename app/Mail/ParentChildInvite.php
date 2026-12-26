@@ -23,7 +23,7 @@ class ParentChildInvite extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'You\'ve been invited to join Pixelfed!',
+            subject: __('emails.parental_invite.subject', ['name' => config_cache('app.name')]),
         );
     }
 

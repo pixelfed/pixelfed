@@ -30,7 +30,7 @@ class CuratedRegisterNotifyAdmin extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: '[Requires Action]: New Curated Onboarding Application',
+            subject: __('emails.application.admin_subject', ['username' => $this->verify->username]),
         );
     }
 

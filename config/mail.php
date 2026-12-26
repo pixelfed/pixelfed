@@ -52,6 +52,19 @@ return [
             'auto_tls' => env('MAIL_AUTO_TLS', true),
         ],
 
+        'bulk' => [
+            'transport' => 'smtp',
+            'scheme' => env('MAIL_BULK_SCHEME'),
+            'host' => env('MAIL_BULK_HOST', '127.0.0.1'),
+            'port' => env('MAIL_BULK_PORT', 587),
+            'username' => env('MAIL_BULK_USERNAME'),
+            'password' => env('MAIL_BULK_PASSWORD'),
+            'timeout' => null,
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+            'verify_peer' => env('MAIL_SMTP_VERIFY_PEER', true),
+            'auto_tls' => env('MAIL_AUTO_TLS', true),
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],

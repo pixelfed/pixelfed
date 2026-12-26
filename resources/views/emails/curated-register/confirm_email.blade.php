@@ -1,21 +1,18 @@
-@component('mail::message')
-# Action Needed: Confirm Your Email to Activate Your Pixelfed Account
-
-Hello **{{'@'.$verify->username}}**,
-
-Please confirm your email address so we can process your new registration application.
-
-<x-mail::button :url="$verify->emailConfirmUrl()" color="success">
-<strong>Confirm Email Address</strong>
-</x-mail::button>
-
-
-<p style="font-size:10pt;">If you did not create this account, please disregard this email. This link expires in 7 days.</p>
-<br>
-
-Thanks,<br>
-<a href="{{ config('app.url') }}">{{ config('pixelfed.domain.app') }}</a>
-<br>
-<hr>
-<p style="font-size:10pt;">This is an automated message, please be aware that replies to this email cannot be monitored or responded to.</p>
-@endcomponent
+@php($domain = config('pixelfed.domain.app'))
+<x-mail::email :preheader="__('emails.application.confirm_text', ['domain' => $domain])">
+<x-mail::card :title="__('emails.application.confirm_title')">
+<x-mail::text>{{ __('emails.application.confirm_text', ['domain' => $domain]) }}</x-mail::text>
+<x-mail::button :url="$verify->emailConfirmUrl()">{{ __('emails.application.confirm_button') }}</x-mail::button>
+</x-mail::card>
+<x-mail::rows>
+<x-mail::row icon="person" :label="__('emails.common.username')" :value="'@'.$verify->username" />
+<x-mail::row icon="time" :label="__('emails.common.expires')" :value="trans_choice('emails.common.days', 7)" />
+</x-mail::rows>
+<x-mail::rows>
+<x-mail::row icon="shield" :label="__('emails.confirm.not_you')" :hint="__('emails.confirm.not_you_hint')" />
+</x-mail::rows>
+<x-mail::fallback :url="$verify->emailConfirmUrl()" />
+<x-slot:footer>
+<p>{{ __('emails.common.from', ['domain' => $domain]) }} {{ __('emails.common.no_reply') }}</p>
+</x-slot:footer>
+</x-mail::email>

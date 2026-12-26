@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\EmailVerification;
+use App\Services\EmailVerificationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
@@ -30,6 +31,11 @@ class ConfirmEmail extends Mailable
      */
     public function build()
     {
-        return $this->markdown('emails.confirm_email')->with(['verify' => $this->verify]);
+        return $this->subject(__('emails.confirm.subject'))
+            ->markdown('emails.confirm_email')
+            ->with([
+                'verify' => $this->verify,
+                'hours' => EmailVerificationService::LINK_TTL_HOURS,
+            ]);
     }
 }
