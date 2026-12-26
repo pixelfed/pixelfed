@@ -12,6 +12,7 @@ use App\Util\ActivityPub\Signatures\SignatureFormat;
 use App\Util\ActivityPub\Signatures\SignatureNegotiator;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
@@ -485,13 +486,32 @@ class AccountDeleteFederationService
 
     private function pool(array $requests, string $payload, int $concurrency): array
     {
-        return Http::pool(
+        $responses = [];
+
+        foreach ($requests as $inbox => $request) {
+            $options = Helpers::pinnedOptions($request['url']);
+
+            if ($options === null) {
+                $responses[$inbox] = new ConnectionException('Could not resolve host: '.parse_url($request['url'], PHP_URL_HOST));
+                unset($requests[$inbox]);
+
+                continue;
+            }
+
+            $requests[$inbox]['options'] = $options;
+        }
+
+        if ($requests === []) {
+            return $responses;
+        }
+
+        $responses += Http::pool(
             function (Pool $pool) use ($requests, $payload) {
                 foreach ($requests as $inbox => $request) {
                     $pool->as($inbox)
                         ->timeout(self::TIMEOUT)
                         ->connectTimeout(self::CONNECT_TIMEOUT)
-                        ->withOptions(['allow_redirects' => false])
+                        ->withOptions($request['options'])
                         ->withHeaders($request['headers'])
                         ->withBody($payload, self::CONTENT_TYPE)
                         ->post($request['url']);
@@ -499,6 +519,14 @@ class AccountDeleteFederationService
             },
             $concurrency
         );
+
+        foreach ($requests as $inbox => $request) {
+            if (($responses[$inbox] ?? null) instanceof Throwable) {
+                Helpers::forgetHostIps($request['url']);
+            }
+        }
+
+        return $responses;
     }
 
     public static function isRetryableStatus(int $status): bool

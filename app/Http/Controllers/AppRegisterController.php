@@ -28,7 +28,7 @@ class AppRegisterController extends Controller
 {
     private const int VERIFY_CODE_MAX_ATTEMPTS = 10;
 
-    private const int VERIFY_CODE_TTL_SECONDS = 3600;
+    public const int VERIFY_CODE_TTL_SECONDS = 3600;
 
     private const int RESEND_MAX_USES = 5;
 
