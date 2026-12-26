@@ -32,7 +32,7 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::get('onboarding', [AdminWebController::class, 'index'])->middleware('staff:onboarding')->name('admin.onboarding');
     Route::get('invites', [AdminWebController::class, 'index'])->middleware('staff:settings')->name('admin.invites');
     Route::get('signups', [AdminWebController::class, 'index'])->middleware('staff:signups')->name('admin.signups');
-    Route::get('ip-data', [AdminWebController::class, 'index'])->middleware('staff:settings')->name('admin.ip-data');
+    Route::get('ip-data', [AdminWebController::class, 'index'])->middleware('staff:ip_data')->name('admin.ip-data');
     Route::get('posts', [AdminWebController::class, 'index'])->middleware('staff:posts')->name('admin.posts');
     Route::get('stories', [AdminWebController::class, 'index'])->middleware('staff:stories')->name('admin.stories');
     Route::get('groups', [AdminWebController::class, 'index'])->middleware('staff:groups')->name('admin.groups');

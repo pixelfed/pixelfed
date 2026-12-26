@@ -701,7 +701,7 @@ const routes: RouteRecordRaw[] = [
         path: 'ip-data',
         name: 'adminIpData',
         component: () => import('@/pages/admin/ip-data.vue'),
-        meta: { title: 'IP data', adminArea: 'settings', adminNav: 'signups' },
+        meta: { title: 'IP data', adminArea: 'ip_data', adminNav: 'networks' },
       },
       {
         path: 'posts',

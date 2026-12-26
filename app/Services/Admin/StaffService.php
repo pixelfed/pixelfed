@@ -18,6 +18,7 @@ class StaffService
         'users.act',
         'onboarding',
         'signups',
+        'ip_data',
         'posts',
         'stories',
         'groups',
