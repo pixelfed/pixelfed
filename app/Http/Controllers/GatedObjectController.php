@@ -178,7 +178,7 @@ class GatedObjectController extends Controller
 
         $signer = ActivityPubSignedFetchService::verify($request, true);
 
-        abort_unless($signer, 401, 'Request not signed');
+        abort_unless((bool) $signer, 401, 'Request not signed');
 
         return $signer;
     }
@@ -187,7 +187,7 @@ class GatedObjectController extends Controller
     {
         $owner = Profile::query()->whereNull('domain')->where('username', $username)->first();
 
-        abort_unless($owner, 404);
+        abort_unless((bool) $owner, 404);
 
         if ($owner->status !== null) {
             ProfileController::accountCheck($owner);

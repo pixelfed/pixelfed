@@ -313,8 +313,8 @@ class GatedConversationHandler
             return false;
         }
 
-        RateLimiter::hit($actorKey, 3600);
-        RateLimiter::hit($serverKey, 3600);
+        RateLimiter::increment($actorKey, 3600);
+        RateLimiter::increment($serverKey, 3600);
 
         return true;
     }

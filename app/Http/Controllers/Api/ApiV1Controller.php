@@ -4498,11 +4498,11 @@ class ApiV1Controller extends Controller
                 ->whereNull('remote_url')
                 ->first();
 
-            abort_unless($circle, 422, 'Pick one of your circles.');
+            abort_unless((bool) $circle, 422, 'Pick one of your circles.');
         }
 
         if ($circleAudience) {
-            abort_if($quoted, 422, 'Circle posts can\'t quote other posts.');
+            abort_if((bool) $quoted, 422, 'Circle posts can\'t quote other posts.');
 
             $visibility = $request->input('circle_audience') === 'everyone' ? CircleService::PUBLIC_SCOPE : CircleService::SCOPE;
         }

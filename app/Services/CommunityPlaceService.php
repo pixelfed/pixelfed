@@ -178,7 +178,10 @@ class CommunityPlaceService
 
         $row = $query->selectRaw('avg(lat) as center_lat, avg(lng) as center_lng')->first();
 
-        return $row && $row->center_lat !== null ? [round((float) $row->center_lat, 6), round((float) $row->center_lng, 6)] : null;
+        $lat = $row?->getAttribute('center_lat');
+        $lng = $row?->getAttribute('center_lng');
+
+        return $lat !== null ? [round((float) $lat, 6), round((float) $lng, 6)] : null;
     }
 
     public static function insideCountry(float $lat, float $lng, string $country): bool

@@ -31,7 +31,7 @@ class ProtectedCommentsController extends Controller
 
         $conversation = GatedConversationService::get($id);
 
-        abort_unless($conversation, 404, 'This post does not have protected comments.');
+        abort_unless((bool) $conversation, 404, 'This post does not have protected comments.');
 
         return $this->json($this->settingsPayload($conversation, $user->profile));
     }

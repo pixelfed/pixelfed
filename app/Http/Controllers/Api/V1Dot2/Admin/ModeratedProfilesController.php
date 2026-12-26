@@ -160,7 +160,7 @@ class ModeratedProfilesController extends AdminApiController
         }
 
         if ($data['sensitive_profile'] ?? false) {
-            $rule->is_nsfw = true;
+            $rule->is_nsfw = 1;
         }
 
         $rule->save();

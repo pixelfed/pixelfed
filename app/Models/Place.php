@@ -12,7 +12,8 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string|null $state
  * @property string $country
- * @property string|null $aliases
+ * @property array<int, string>|null $aliases
+ * @property Carbon|null $reviewed_at
  * @property numeric|null $lat
  * @property numeric|null $long
  * @property int $score

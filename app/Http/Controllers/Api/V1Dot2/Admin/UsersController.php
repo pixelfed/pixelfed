@@ -347,7 +347,7 @@ class UsersController extends AdminApiController
         }
 
         $profile = $user->profile_id ? Profile::find($user->profile_id) : null;
-        abort_unless($profile, 422, 'This account has no profile.');
+        abort_unless((bool) $profile, 422, 'This account has no profile.');
 
         $data = $request->validate([
             'name' => 'required|string|max:'.(int) (config_cache('pixelfed.max_name_length') ?: 30),

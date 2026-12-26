@@ -24,7 +24,7 @@ class PlaceController extends Controller
         if ($place->status === Place::MERGED && $place->merged_into) {
             $target = Place::query()->where('status', Place::APPROVED)->find($place->merged_into);
 
-            abort_unless($target, 404);
+            abort_unless((bool) $target, 404);
 
             return $this->json(['merged_into' => self::present($target)]);
         }
@@ -228,8 +228,8 @@ class PlaceController extends Controller
         return $place;
     }
 
-    protected function json(mixed $data): JsonResponse
+    protected function json(mixed $data, int $status = 200): JsonResponse
     {
-        return response()->json($data, 200, [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        return response()->json($data, $status, [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 }

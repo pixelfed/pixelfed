@@ -19,6 +19,8 @@ use Illuminate\Support\Carbon;
  * @property int $members_count
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $last_status_at
+ * @property Carbon|null $fetched_at
  * @property-read Collection<int, Profile> $members
  * @property-read int|null $members_count
  * @property-read Profile|null $owner

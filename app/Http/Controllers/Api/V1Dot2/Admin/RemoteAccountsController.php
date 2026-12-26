@@ -111,7 +111,7 @@ class RemoteAccountsController extends AdminApiController
                 return $this->json(['message' => 'This account was refreshed a moment ago. Try again in a minute.'], 429);
             }
 
-            RateLimiter::hit($key, 60);
+            RateLimiter::increment($key, 60);
 
             $refreshed = null;
 

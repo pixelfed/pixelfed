@@ -6,7 +6,11 @@ use App\HasSnowflakePrimary;
 use App\Services\GatedConversationService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon|null $decided_at
+ */
 class GatedComment extends Model
 {
     use HasSnowflakePrimary;
