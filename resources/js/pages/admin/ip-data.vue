@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { lookupIp, uploadIpChunk } from '@/api/admin'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import { useAdminSession } from '@/composables/useAdmin'
 import { useCancelIpImport, useIpData } from '@/composables/useAdminTools'
 import { getErrorData, getErrorMessage, getErrorStatus } from '@/lib/http'
 import type { IpDataset, IpLookup } from '@/types/admin'
@@ -20,6 +21,7 @@ const STATUS_LABEL: Record<IpDataset['status'], string> = {
   cancelled: 'Cancelled',
 }
 
+const { can } = useAdminSession()
 const running = ref(false)
 const ipData = useIpData(running)
 const cancel = useCancelIpImport()
@@ -334,13 +336,18 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <dd class="m-0 font-semibold">{{ lookup.result?.country?.name ?? 'Unknown' }}</dd>
             <dt class="text-mute">Network</dt>
             <dd class="m-0 font-semibold break-words">
-              <RouterLink
+              <component
+                :is="can('users.view') ? RouterLink : 'span'"
                 v-if="lookup.result?.asn"
-                :to="{ name: 'adminNetwork', params: { asn: String(lookup.result.asn.number) } }"
-                class="text-accent"
+                v-bind="
+                  can('users.view')
+                    ? { to: { name: 'adminNetwork', params: { asn: String(lookup.result.asn.number) } } }
+                    : {}
+                "
+                :class="can('users.view') ? 'text-accent' : ''"
               >
                 AS{{ lookup.result.asn.number }} {{ lookup.result.asn.name ?? lookup.result.asn.org ?? '' }}
-              </RouterLink>
+              </component>
               <template v-else>Unknown</template>
             </dd>
             <dt class="text-mute">Range</dt>
@@ -359,7 +366,11 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       <section v-if="data.top_networks.length" aria-labelledby="ipd-top" class="flex flex-col gap-2">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="ipd-top" class="text-title">Signups by network this week</h2>
-          <RouterLink :to="{ name: 'adminNetworks', query: { range: '7' } }" :class="textButton">
+          <RouterLink
+            v-if="can('users.view')"
+            :to="{ name: 'adminNetworks', query: { range: '7' } }"
+            :class="textButton"
+          >
             All networks
           </RouterLink>
         </div>
@@ -369,12 +380,14 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             :key="row.value"
             class="flex items-center gap-3 border-b border-line py-2.5 text-[14px]"
           >
-            <RouterLink
-              :to="{ name: 'adminNetwork', params: { asn: String(row.value) } }"
-              class="min-w-0 flex-1 truncate font-semibold hover:underline"
+            <component
+              :is="can('users.view') ? RouterLink : 'span'"
+              v-bind="can('users.view') ? { to: { name: 'adminNetwork', params: { asn: String(row.value) } } } : {}"
+              class="min-w-0 flex-1 truncate font-semibold"
+              :class="can('users.view') ? 'hover:underline' : ''"
             >
               AS{{ row.value }} {{ row.label ?? '' }}
-            </RouterLink>
+            </component>
             <span class="tabular-nums">{{ formatCount(row.total) }}</span>
             <span class="w-[120px] text-right text-caption text-mute tabular-nums">
               {{ row.removed ? `${formatCount(row.removed)} removed` : '' }}

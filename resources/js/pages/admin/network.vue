@@ -255,7 +255,7 @@ watch(asn, () => {
         class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[28px] bg-tile px-[22px] py-4 text-body text-ink-soft"
       >
         <span class="min-w-[min(100%,280px)] flex-1">Load IP data to see who runs this network.</span>
-        <RouterLink v-if="can('settings')" :to="{ name: 'adminIpData' }" :class="textButton">Load IP data</RouterLink>
+        <RouterLink v-if="can('ip_data')" :to="{ name: 'adminIpData' }" :class="textButton">Load IP data</RouterLink>
       </p>
 
       <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">

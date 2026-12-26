@@ -207,7 +207,8 @@ export const STAFF_AREA_GROUPS: { label: string; areas: AreaOption[] }[] = [
       { key: 'users.view', label: 'See accounts', hint: 'Users and account details' },
       { key: 'users.act', label: 'Act on accounts', hint: 'Limit, suspend and verify' },
       { key: 'onboarding', label: 'Onboarding', hint: 'Approve or reject applications' },
-      { key: 'signups', label: 'Signup protection', hint: 'Rules and IP data' },
+      { key: 'signups', label: 'Signup protection', hint: 'Rules that stop unwanted signups' },
+      { key: 'ip_data', label: 'IP data', hint: 'Country and network databases' },
     ],
   },
   {

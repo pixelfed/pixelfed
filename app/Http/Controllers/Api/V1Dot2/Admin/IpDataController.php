@@ -14,14 +14,14 @@ class IpDataController extends AdminApiController
 {
     public function index(Request $request): JsonResponse
     {
-        $this->staff($request, 'settings');
+        $this->staff($request, 'ip_data');
 
         return $this->json($this->payload());
     }
 
     public function lookup(Request $request): JsonResponse
     {
-        $this->staff($request, 'settings');
+        $this->staff($request, 'ip_data');
 
         $data = $request->validate([
             'ip' => 'required|string|max:64',
@@ -40,7 +40,7 @@ class IpDataController extends AdminApiController
 
     public function upload(Request $request): JsonResponse
     {
-        $actor = $this->staff($request, 'settings', true);
+        $actor = $this->staff($request, 'ip_data', true);
 
         $data = $request->validate([
             'upload_id' => 'required|string|min:16|max:64',
@@ -82,7 +82,7 @@ class IpDataController extends AdminApiController
 
     public function cancel(Request $request, $id): JsonResponse
     {
-        $actor = $this->staff($request, 'settings', true);
+        $actor = $this->staff($request, 'ip_data', true);
 
         $dataset = IpDataset::query()->findOrFail((int) $id);
         $cancelled = IpDataImportService::cancel($dataset, 'Cancelled by @'.$actor->username.'.');

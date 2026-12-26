@@ -104,9 +104,18 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         <h1 class="font-display text-[44px] leading-none font-extrabold tracking-[-0.05em] sm:text-[56px]">Networks</h1>
         <p class="text-body-lg text-ink-soft">Where new accounts sign up from, grouped by network (ASN)</p>
       </div>
-      <RouterLink v-if="can('signups')" :to="{ name: 'adminSignups' }" :class="secondaryButton">
-        Signup protection
-      </RouterLink>
+      <div class="flex flex-wrap items-center gap-2">
+        <RouterLink
+          v-if="can('ip_data') && summary?.ip_data !== false"
+          :to="{ name: 'adminIpData' }"
+          :class="secondaryButton"
+        >
+          Update IP data
+        </RouterLink>
+        <RouterLink v-if="can('signups')" :to="{ name: 'adminSignups' }" :class="secondaryButton">
+          Signup protection
+        </RouterLink>
+      </div>
     </div>
 
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" :aria-busy="!summary">
@@ -146,7 +155,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       <span class="min-w-[min(100%,280px)] flex-1 text-body text-ink-soft">
         Networks come from IP data. Load it to see where new accounts come from.
       </span>
-      <RouterLink v-if="can('settings')" :to="{ name: 'adminIpData' }" :class="textButton">Load IP data</RouterLink>
+      <RouterLink v-if="can('ip_data')" :to="{ name: 'adminIpData' }" :class="textButton">Load IP data</RouterLink>
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">

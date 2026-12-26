@@ -32,7 +32,7 @@ const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
 
 const route = useRoute()
 const router = useRouter()
-const { session, can } = useAdminSession()
+const { can } = useAdminSession()
 
 const filters = computed<SignupRuleFilters>(() => {
   const type = route.query.type
@@ -384,7 +384,7 @@ onBeforeUnmount(() => {
               {{ ipData.value }}
             </span>
             <span class="text-body text-ink-soft">{{ ipData.body }}</span>
-            <RouterLink v-if="session?.is_admin" :to="{ name: 'adminIpData' }" :class="textButton" class="mt-auto">
+            <RouterLink v-if="can('ip_data')" :to="{ name: 'adminIpData' }" :class="textButton" class="mt-auto">
               {{ ipData.action }}
             </RouterLink>
           </section>
