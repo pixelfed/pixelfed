@@ -892,9 +892,29 @@ class ActivityPubDeliveryService
         array $deliveries,
         string $payload,
         int $timeout,
-        int $connectTimeout
+        int $connectTimeout,
+        bool $retryMoved = true
     ): array {
-        return Http::pool(
+        $responses = [];
+
+        foreach ($deliveries as $key => $delivery) {
+            $options = Helpers::pinnedOptions($delivery['url']);
+
+            if ($options === null) {
+                $responses[(string) $delivery['index']] = self::unresolved($delivery['url']);
+                unset($deliveries[$key]);
+
+                continue;
+            }
+
+            $deliveries[$key]['options'] = $options;
+        }
+
+        if ($deliveries === []) {
+            return $responses;
+        }
+
+        $responses += Http::pool(
             function (HttpPool $pool) use (
                 $deliveries,
                 $payload,
@@ -905,6 +925,7 @@ class ActivityPubDeliveryService
                     $pool
                         ->as((string) $delivery['index'])
                         ->replaceHeaders($delivery['headers'])
+                        ->withOptions($delivery['options'])
                         ->timeout($timeout)
                         ->connectTimeout($connectTimeout)
                         ->withoutRedirecting()
@@ -915,6 +936,30 @@ class ActivityPubDeliveryService
             },
             self::concurrency()
         );
+
+        if (! $retryMoved) {
+            return $responses;
+        }
+
+        $moved = array_filter(
+            $deliveries,
+            fn (array $delivery): bool => ($responses[(string) $delivery['index']] ?? null) instanceof Throwable
+                && Helpers::refreshHostIps($delivery['url'], $delivery['options'])
+        );
+
+        if ($moved === []) {
+            return $responses;
+        }
+
+        return array_replace(
+            $responses,
+            self::sendPool($moved, $payload, $timeout, $connectTimeout, false)
+        );
+    }
+
+    private static function unresolved(string $url): ConnectionException
+    {
+        return new ConnectionException('Could not resolve host: '.parse_url($url, PHP_URL_HOST));
     }
 
     private static function retryRejectedSignatures(
@@ -987,9 +1032,33 @@ class ActivityPubDeliveryService
         string $payload,
         array $headers
     ): Response {
+        $options = Helpers::pinnedOptions($url);
+
+        if ($options === null) {
+            throw self::unresolved($url);
+        }
+
+        try {
+            return self::post($url, $payload, $headers, $options);
+        } catch (ConnectionException $e) {
+            if (! Helpers::refreshHostIps($url, $options)) {
+                throw $e;
+            }
+
+            return self::post($url, $payload, $headers, Helpers::pinnedOptions($url) ?? throw $e);
+        }
+    }
+
+    private static function post(
+        string $url,
+        string $payload,
+        array $headers,
+        array $options
+    ): Response {
         $timeout = self::deliveryTimeout();
 
         return Http::replaceHeaders($headers)
+            ->withOptions($options)
             ->timeout($timeout)
             ->connectTimeout(self::connectTimeout($timeout))
             ->withoutRedirecting()

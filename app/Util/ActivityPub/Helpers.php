@@ -752,9 +752,7 @@ class Helpers
             return ['state' => self::URL_HOST, 'ips' => []];
         }
 
-        $key = self::URL_CACHE_PREFIX.'public-ips:v2:'
-            .self::allowedPrivateRangesFingerprint()
-            .hash('xxh128', $host);
+        $key = self::hostIpsKey($host);
 
         $cached = Cache::get($key);
 
@@ -786,6 +784,71 @@ class Helpers
     public static function resolvePublicIps(string $host): array
     {
         return self::resolveHostIps($host)['ips'];
+    }
+
+    private static function hostIpsKey(string $host): string
+    {
+        return self::URL_CACHE_PREFIX.'public-ips:v2:'
+            .self::allowedPrivateRangesFingerprint()
+            .hash('xxh128', $host);
+    }
+
+    public static function forgetHostIps(string $url): void
+    {
+        $host = self::normalizeHost((string) parse_url($url, PHP_URL_HOST));
+
+        if ($host) {
+            Cache::forget(self::hostIpsKey($host));
+        }
+    }
+
+    public static function refreshHostIps(string $url, array $options): bool
+    {
+        self::forgetHostIps($url);
+
+        return array_diff(
+            self::pinnedAddresses(self::pinnedOptions($url)),
+            self::pinnedAddresses($options)
+        ) !== [];
+    }
+
+    private static function pinnedAddresses(?array $options): array
+    {
+        $entry = $options['curl'][CURLOPT_RESOLVE][0] ?? null;
+
+        return $entry === null ? [] : explode(',', explode(':', $entry, 3)[2]);
+    }
+
+    public static function pinnedOptions(string $url, ?int $maxBytes = null): ?array
+    {
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $port = parse_url($url, PHP_URL_PORT) ?: 443;
+        $ips = self::resolvePublicIps($host);
+
+        if ($ips === []) {
+            return null;
+        }
+
+        $addresses = implode(',', array_map(
+            fn (string $ip): string => str_contains($ip, ':') ? '['.$ip.']' : $ip,
+            $ips
+        ));
+
+        $options = [
+            'allow_redirects' => false,
+            'protocols' => ['https'],
+            'curl' => [
+                CURLOPT_RESOLVE => [$host.':'.$port.':'.$addresses],
+                CURLOPT_FRESH_CONNECT => true,
+                CURLOPT_FORBID_REUSE => true,
+            ],
+        ];
+
+        if ($maxBytes !== null) {
+            $options['progress'] = static fn (int $total, int $received): bool => $total > $maxBytes || $received > $maxBytes;
+        }
+
+        return $options;
     }
 
     /**

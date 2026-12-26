@@ -2,15 +2,17 @@
 
 namespace App\Console\Commands\Status;
 
+use App\Console\Commands\Concerns\ChecksRemoteUrls;
 use App\Models\CustomEmoji;
 use App\Services\CustomEmojiStorageService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class StatusEmoji extends Command
 {
+    use ChecksRemoteUrls;
+
     /**
      * The name and signature of the console command.
      *
@@ -123,9 +125,7 @@ class StatusEmoji extends Command
         $this->line('HEAD '.$url);
 
         try {
-            $res = Http::withOptions(['allow_redirects' => true])
-                ->timeout(10)
-                ->head($url);
+            $res = $this->headRemote($url);
 
             $line = '  HTTP '.$res->status().' ('.($res->header('content-type') ?: 'no content-type').', '.($res->header('content-length') ?: '?').' bytes)';
 

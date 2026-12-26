@@ -2,14 +2,17 @@
 
 namespace App\Console\Commands\FixBugs;
 
+use App\Console\Commands\Concerns\ChecksRemoteUrls;
 use App\Models\Media;
 use App\Services\MediaService;
 use App\Services\StatusService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Http;
+use Throwable;
 
 class FetchMissingMediaMimeType extends Command
 {
+    use ChecksRemoteUrls;
+
     /**
      * The name and signature of the console command.
      *
@@ -30,7 +33,11 @@ class FetchMissingMediaMimeType extends Command
     public function handle()
     {
         foreach (Media::whereNotNull(['remote_url', 'status_id'])->whereNull('mime')->lazyByIdDesc(50, 'id') as $media) {
-            $res = Http::retry(2, 100, throw: false)->head($media->remote_url);
+            try {
+                $res = $this->headRemote($media->remote_url, 2);
+            } catch (Throwable) {
+                continue;
+            }
 
             if (! $res->successful()) {
                 continue;

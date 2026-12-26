@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands\Status;
 
+use App\Console\Commands\Concerns\ChecksRemoteUrls;
 use App\Models\Media;
 use App\Models\Status;
 use App\Services\AccountService;
@@ -12,6 +13,8 @@ use Illuminate\Support\Str;
 
 class StatusMedia extends Command
 {
+    use ChecksRemoteUrls;
+
     /**
      * The name and signature of the console command.
      *
@@ -250,9 +253,9 @@ class StatusMedia extends Command
         $this->line('HEAD '.$url);
 
         try {
-            $res = Http::withOptions(['allow_redirects' => true])
-                ->timeout(10)
-                ->head($url);
+            $res = $url === $media->remote_url
+                ? $this->headRemote($url)
+                : Http::timeout(10)->head($url);
 
             $status = $res->status();
             $line = '  HTTP '.$status.' ('.($res->header('content-type') ?: 'no content-type').', '.($res->header('content-length') ?: '?').' bytes)';
