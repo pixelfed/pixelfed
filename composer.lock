@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f2fc982bb00f36017ca19eaf4d12d348",
+    "content-hash": "682120b1574951e577a6a6af2da0bebe",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1176,22 +1176,22 @@
         },
         {
             "name": "guzzlehttp/guzzle",
-            "version": "8.8.1",
+            "version": "8.9.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/guzzle.git",
-                "reference": "fbc5dc33a2e3acbac915b72caa9a61340c4103e4"
+                "reference": "69dc6662a952afe802faaf64798b6c3da5697fda"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/fbc5dc33a2e3acbac915b72caa9a61340c4103e4",
-                "reference": "fbc5dc33a2e3acbac915b72caa9a61340c4103e4",
+                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/69dc6662a952afe802faaf64798b6c3da5697fda",
+                "reference": "69dc6662a952afe802faaf64798b6c3da5697fda",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
-                "guzzlehttp/promises": "^3.2",
-                "guzzlehttp/psr7": "^3.6.2",
+                "guzzlehttp/promises": "^3.3",
+                "guzzlehttp/psr7": "^3.8",
                 "php": "^7.4 || ^8.0",
                 "psr/http-client": "^1.0",
                 "psr/http-factory": "^1.0",
@@ -1283,7 +1283,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/guzzle/issues",
-                "source": "https://github.com/guzzle/guzzle/tree/8.8.1"
+                "source": "https://github.com/guzzle/guzzle/tree/8.9.1"
             },
             "funding": [
                 {
@@ -1299,21 +1299,21 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-17T00:46:46+00:00",
-            "published-time": "2026-12-17T00:48:01+00:00"
+            "time": "2026-12-26T19:51:20+00:00",
+            "published-time": "2026-12-26T19:51:47+00:00"
         },
         {
             "name": "guzzlehttp/promises",
-            "version": "3.2.1",
+            "version": "3.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/promises.git",
-                "reference": "fbbdca5f4c31a35fa8e065b39fcffb08cbb583af"
+                "reference": "04fb16461c6bc5222e5285fd226bf723d8df09fe"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/promises/zipball/fbbdca5f4c31a35fa8e065b39fcffb08cbb583af",
-                "reference": "fbbdca5f4c31a35fa8e065b39fcffb08cbb583af",
+                "url": "https://api.github.com/repos/guzzle/promises/zipball/04fb16461c6bc5222e5285fd226bf723d8df09fe",
+                "reference": "04fb16461c6bc5222e5285fd226bf723d8df09fe",
                 "shasum": ""
             },
             "require": {
@@ -1368,7 +1368,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/promises/issues",
-                "source": "https://github.com/guzzle/promises/tree/3.2.1"
+                "source": "https://github.com/guzzle/promises/tree/3.3.0"
             },
             "funding": [
                 {
@@ -1384,8 +1384,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-25T19:48:26+00:00",
-            "published-time": "2026-12-25T19:49:37+00:00"
+            "time": "2026-12-26T16:16:33+00:00",
+            "published-time": "2026-12-26T16:17:14+00:00"
         },
         {
             "name": "guzzlehttp/psr7",
@@ -15143,5 +15143,8 @@
         "ext-redis": "*"
     },
     "platform-dev": {},
+    "platform-overrides": {
+        "php": "8.5.0"
+    },
     "plugin-api-version": "2.11.0"
 }
