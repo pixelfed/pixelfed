@@ -65,7 +65,8 @@ function prefixLines(value: string, start: number, end: number, prefix: string):
   const nextBreak = value.indexOf('\n', tail)
   const lineEnd = nextBreak === -1 ? value.length : nextBreak
   const lines = value.slice(lineStart, lineEnd).split('\n')
-  const marked = lines.every((line) => line.startsWith(prefix) || line.trim() === '')
+  const marked =
+    lines.some((line) => line.trim() !== '') && lines.every((line) => line.startsWith(prefix) || line.trim() === '')
   const block = lines
     .map((line) => {
       if (marked) {
