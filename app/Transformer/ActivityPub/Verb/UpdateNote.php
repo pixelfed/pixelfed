@@ -16,11 +16,14 @@ use App\Services\QuoteService;
 use App\Services\ReplyApprovalService;
 use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 use League\Fractal;
 
 class UpdateNote extends Fractal\TransformerAbstract
 {
+    public function __construct(private readonly ?CarbonInterface $updatedAt = null) {}
+
     public function transform(Status $status): array
     {
         $mentions = $status->mentions->map(function ($mention) {
@@ -66,7 +69,8 @@ class UpdateNote extends Fractal\TransformerAbstract
 
         $content = $status->caption ? nl2br(Autolink::create()->federated()->autolink($status->caption)) : '';
         $content = QuotePostService::fallback($status, $content);
-        $latestEdit = $status->edits()->latest()->first();
+        $latestEdit = $this->updatedAt ? null : $status->edits()->latest()->first();
+        $updated = $this->updatedAt ?? $latestEdit?->created_at ?? now();
 
         return [
             '@context' => [
@@ -108,10 +112,10 @@ class UpdateNote extends Fractal\TransformerAbstract
                     ...FocalPoint::NOTE_CONTEXT_TERMS,
                 ],
             ],
-            'id' => $status->permalink('#updates/'.$latestEdit->id),
+            'id' => $status->permalink('#updates/'.($latestEdit->id ?? $updated->getTimestampMs())),
             'type' => 'Update',
             'actor' => $status->profile->permalink(),
-            'published' => $latestEdit->created_at->toAtomString(),
+            'published' => $updated->toAtomString(),
             'to' => $status->scopeToAudience('to'),
             'cc' => $status->scopeToAudience('cc'),
             'object' => [
@@ -135,7 +139,7 @@ class UpdateNote extends Fractal\TransformerAbstract
                 ...QuotePostService::noteFields($status),
                 ...ReplyApprovalService::noteFields($status),
                 ...ThreadCollectionService::noteFields($status),
-                'updated' => $latestEdit->created_at->toAtomString(),
+                'updated' => $updated->toAtomString(),
                 'capabilities' => [
                     'announce' => 'https://www.w3.org/ns/activitystreams#Public',
                     'like' => 'https://www.w3.org/ns/activitystreams#Public',

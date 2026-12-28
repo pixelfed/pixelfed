@@ -8,6 +8,7 @@ use App\Services\Federation\GatedFederationService;
 use App\Services\Federation\StatusFederationGate;
 use App\Services\FractalService;
 use App\Services\GatedConversationService;
+use App\Services\Media\AltTextService;
 use App\Services\Status\StatusAudienceService;
 use App\Transformer\ActivityPub\Verb\UpdateNote;
 use Illuminate\Bus\Queueable;
@@ -23,6 +24,8 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
 
     protected $status;
 
+    protected bool $altText = false;
+
     /**
      * Delete the job if its models no longer exist.
      *
@@ -35,9 +38,10 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
      *
      * @return void
      */
-    public function __construct(Status $status)
+    public function __construct(Status $status, bool $altText = false)
     {
         $this->status = $status;
+        $this->altText = $altText;
     }
 
     /**
@@ -53,6 +57,10 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
             Log::info('StatusLocalUpdateActivityPubDeliverPipeline: Status no longer exists, skipping job');
 
             return;
+        }
+
+        if ($this->altText) {
+            AltTextService::sent((int) $status->id);
         }
 
         $profile = $status->profile;
@@ -88,7 +96,7 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
                 return;
 
             default:
-                $activitypubObject = new UpdateNote;
+                $activitypubObject = new UpdateNote($this->altText ? now() : null);
                 break;
         }
 

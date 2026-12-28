@@ -439,6 +439,12 @@ const routes: RouteRecordRaw[] = [
             meta: { title: 'Accessibility' },
           },
           {
+            path: 'accessibility/alt-text',
+            name: 'settingsAltText',
+            component: () => import('@/pages/settings/alt-text.vue'),
+            meta: { title: 'Alt text' },
+          },
+          {
             path: 'translation',
             name: 'settingsTranslation',
             component: () => import('@/pages/settings/translation.vue'),

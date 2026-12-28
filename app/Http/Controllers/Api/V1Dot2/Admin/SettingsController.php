@@ -13,6 +13,7 @@ use App\Services\FilesystemService;
 use App\Services\Internal\BeagleService;
 use App\Services\LandingContentService;
 use App\Services\LandingLayoutService;
+use App\Services\Media\AltTextService;
 use App\Services\Media\CameraDetails;
 use App\Services\PublicContentService;
 use App\Services\ServerBannerService;
@@ -123,6 +124,7 @@ class SettingsController extends AdminApiController
             'federation.backfill_replies' => 'sometimes|boolean',
             'federation.backfill_profiles' => 'sometimes|boolean',
             'federation.migration' => 'sometimes|boolean',
+            'federation.alt_text' => 'sometimes|boolean',
             'federation.translation' => 'sometimes|boolean',
             'federation.translation_source' => ['sometimes', 'string', Rule::in(TranslationModelService::SOURCES)],
 
@@ -195,6 +197,7 @@ class SettingsController extends AdminApiController
                 'backfill_replies' => ['federation.activitypub.backfill.enabled', 'bool'],
                 'backfill_profiles' => ['federation.activitypub.profile_backfill.enabled', 'bool'],
                 'migration' => ['federation.migration', 'bool'],
+                'alt_text' => ['pixelfed.alt_text.federate', 'bool'],
                 'translation' => ['translation.enabled', 'bool'],
                 'translation_source' => ['translation.source', 'string'],
             ]);
@@ -688,6 +691,7 @@ class SettingsController extends AdminApiController
                 'backfill_replies' => (bool) config_cache('federation.activitypub.backfill.enabled'),
                 'backfill_profiles' => (bool) config_cache('federation.activitypub.profile_backfill.enabled'),
                 'migration' => (bool) config_cache('federation.migration'),
+                'alt_text' => AltTextService::sends(),
                 'translation' => TranslationModelService::enabled(),
                 'translation_source' => TranslationModelService::source(),
             ],

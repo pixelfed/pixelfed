@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { fetchAccessibilitySettings, updateAccessibilitySettings } from '@/api/settings'
+import AltTextCard from '@/components/alt-text/AltTextCard.vue'
 import SettingsLoadError from '@/components/Settings/SettingsLoadError.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import SettingsSection from '@/components/Settings/SettingsSection.vue'
@@ -34,6 +35,7 @@ const settings = computed(() => accessibility.data.value)
 
 <template>
   <SettingsPage page="Accessibility" title="Accessibility" :status="accessibility.status.value">
+    <AltTextCard />
     <SettingsSkeleton v-if="accessibility.query.isPending.value" :rows="5" />
     <SettingsLoadError v-else-if="accessibility.query.isError.value" @retry="accessibility.query.refetch()" />
 
