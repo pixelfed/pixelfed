@@ -44,6 +44,7 @@ use Illuminate\Support\Str;
  * @property string|null $metadata
  * @property int $version
  * @property string|null $blurhash
+ * @property string|null $palette
  * @property array<array-key, mixed>|null $srcset
  * @property int|null $width
  * @property int|null $height
@@ -82,6 +83,7 @@ use Illuminate\Support\Str;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Media whereOptimizedUrl($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Media whereOrder($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Media whereOrientation($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Media wherePalette($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Media whereOriginalSha256($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Media whereProcessedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Media whereProfileId($value)

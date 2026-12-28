@@ -1,0 +1,93 @@
+.poster-copy {
+  font-size: clamp(20px, 4.6cqh, 36px);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.poster-link {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 24px;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+@container every-color (max-aspect-ratio: 1/1) {
+  .poster-copy {
+    font-size: clamp(20px, 3cqh, 34px);
+  }
+}
+
+.every-color-hang {
+  transform-origin: 50% 0;
+  animation: every-color-hang 1s cubic-bezier(0.2, 0.9, 0.2, 1.05) both;
+}
+
+.every-color-up {
+  transform-origin: 50% 100%;
+  animation: every-color-hang 0.9s cubic-bezier(0.2, 0.9, 0.2, 1.05) both;
+}
+
+.every-color-grow {
+  transform-origin: 0 50%;
+  animation: every-color-grow 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+.every-color-rise {
+  animation: every-color-rise 0.8s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+.every-color-pop {
+  animation: every-color-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+.every-color-fan {
+  transform-origin: 50% 100%;
+  animation: every-color-fan 1.5s cubic-bezier(0.3, 0.9, 0.2, 1) both;
+}
+
+.every-color-print {
+  animation: every-color-print 2.2s steps(18) both;
+}
+
+@keyframes every-color-hang {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes every-color-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes every-color-rise {
+  from {
+    transform: translateY(70cqh);
+  }
+}
+
+@keyframes every-color-pop {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes every-color-fan {
+  from {
+    transform: rotate(-96deg);
+  }
+}
+
+@keyframes every-color-print {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+:root[data-reduce-motion] [class*="every-color-"] {
+  animation: none;
+}

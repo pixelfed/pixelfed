@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import ChoiceChips from '@/components/ChoiceChips.vue'
 import DropdownItem from '@/components/DropdownItem.vue'
@@ -11,13 +11,17 @@ import ViewSwitcher from '@/components/ViewSwitcher.vue'
 import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { useLayout } from '@/composables/useLayout'
+import { useSession } from '@/composables/useSession'
 import { useTag, useTagFollow, useTagTimeline } from '@/composables/useTag'
 import { useTagNsfw } from '@/composables/useTagNsfw'
+import { EVERY_COLOR_TAG, useYearReviewConfig, useYearReviews } from '@/composables/useYearReview'
 import { loginHereUrl } from '@/lib/auth'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
 import { plainText } from '@/utils/statuses'
+
+const EveryColorStrip = defineAsyncComponent(() => import('@/components/every-color/EveryColorStrip.vue'))
 
 const props = defineProps<{
   name: string
@@ -72,6 +76,12 @@ const count = computed(() => tag.data.value?.count)
 const locked = computed(
   () => isAxiosError(timeline.error.value) && [401, 403].includes(timeline.error.value.response?.status ?? 0),
 )
+
+const { user } = useSession()
+const { openYear } = useYearReviewConfig()
+const colorYear = computed(() => (user.value && props.name.toLowerCase() === EVERY_COLOR_TAG ? openYear.value : null))
+const { years } = useYearReviews(() => colorYear.value !== null)
+const colorMade = computed(() => years.value.some((item) => item.year === colorYear.value && item.state === 'ready'))
 
 useDocumentTitle(() => `#${props.name}`)
 
@@ -177,6 +187,13 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
         </p>
       </div>
     </header>
+
+    <EveryColorStrip
+      v-if="colorYear"
+      :year="colorYear"
+      :made="colorMade"
+      :class="active === 'dock' ? '' : '-mt-4 mb-6'"
+    />
 
     <div class="flex flex-col" :class="active === 'dock' ? 'gap-4' : ''">
       <div

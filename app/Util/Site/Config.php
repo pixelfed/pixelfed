@@ -9,6 +9,7 @@ use App\Services\Klipy\KlipyService;
 use App\Services\NewsroomService;
 use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitService;
+use App\Services\YearReview\YearReviewService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -106,6 +107,7 @@ class Config
                     'gifs' => KlipyService::enabled(),
                     'protected_comments' => GatedConversationService::enabled(),
                     'circles' => CircleService::enabled(),
+                    'year_review' => YearReviewService::config(),
                     'embeds' => [
                         'post' => EmbedService::postsEnabled(),
                         'profile' => EmbedService::profilesEnabled(),

@@ -1,9 +1,16 @@
 <script setup lang="ts">
+import { computed, defineAsyncComponent } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import ArchiveList from '@/components/ArchiveList.vue'
 import { useLayout } from '@/composables/useLayout'
+import { useYearReviewConfig, useYearReviews } from '@/composables/useYearReview'
+
+const EveryColorStrip = defineAsyncComponent(() => import('@/components/every-color/EveryColorStrip.vue'))
 
 const { active } = useLayout()
+const { enabled, openYear } = useYearReviewConfig()
+const { years } = useYearReviews(enabled)
+const past = computed(() => years.value.filter((item) => item.state === 'ready' && item.year !== openYear.value))
 </script>
 
 <template>
@@ -23,6 +30,10 @@ const { active } = useLayout()
         Only you can see archived posts.
       </p>
     </header>
+
+    <div v-if="past.length" class="flex flex-col gap-3" :class="active === 'dock' ? '' : 'pb-4'">
+      <EveryColorStrip v-for="item in past" :key="item.year" :year="item.year" made />
+    </div>
 
     <ArchiveList />
   </div>

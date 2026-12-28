@@ -1833,6 +1833,7 @@ export interface SettingsStorage {
 export interface SettingsAdvanced {
   oauth: boolean
   instagram_import: boolean
+  year_review: boolean
   custom_css: string
   show_custom_css: boolean
 }

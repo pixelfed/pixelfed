@@ -62,6 +62,7 @@ use App\Services\ProfileFieldService;
 use App\Services\PublicTimelineService;
 use App\Services\StarterKitService;
 use App\Services\SuggestionDismissalService;
+use App\Services\YearReview\YearReviewService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -239,6 +240,7 @@ class DeleteAccountPipeline implements ShouldQueue
         CollectionItemRemoval::whereProfileId($id)->delete();
         CollectionService::forgetCollectPolicy((int) $id);
         StarterKitService::purgeProfile((int) $id);
+        YearReviewService::forget((int) $id);
         DiscoverFeedService::purgeProfile((int) $id);
         CircleService::purgeProfile((int) $id);
         GatedConversationService::purgeProfile((int) $id);

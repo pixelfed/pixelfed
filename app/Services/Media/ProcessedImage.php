@@ -14,6 +14,7 @@ final readonly class ProcessedImage
         public string $orientation,
         public ?string $main = null,
         public ?string $blurhash = null,
+        public ?string $palette = null,
     ) {}
 
     public function mime(): string

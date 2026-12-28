@@ -109,6 +109,7 @@ use App\Http\Controllers\Api\V1Dot2\StatusSharesController;
 use App\Http\Controllers\Api\V1Dot2\TranslationController;
 use App\Http\Controllers\Api\V1Dot2\TrendingController as TrendingV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\WebUiBuildController;
+use App\Http\Controllers\Api\V1Dot2\YearReviewsController;
 use App\Http\Controllers\Api\V2Dot1\SearchController as SearchV2Dot1Controller;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\AppRegisterController;
@@ -601,6 +602,16 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::delete('direct/conversations/{id}/messages/{messageId}/like', [DirectMessagesV1Dot2Controller::class, 'unlike'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber(['id', 'messageId']);
         Route::get('direct/link-preview', [DirectMessagesV1Dot2Controller::class, 'preview'])->middleware($middleware)->middleware('throttle:30,1');
         Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
+        Route::get('year-reviews', [YearReviewsController::class, 'index'])->middleware($middleware)->middleware('throttle:120,1,year-review-list');
+        Route::prefix('year-reviews/{year}')->middleware($middleware)->whereNumber(['year', 'id'])->group(function () {
+            Route::get('/', [YearReviewsController::class, 'show'])->middleware('throttle:120,1,year-review');
+            Route::post('/', [YearReviewsController::class, 'store'])->middleware('throttle:5,60,year-review-build');
+            Route::delete('/', [YearReviewsController::class, 'destroy'])->middleware('throttle:5,60,year-review-delete');
+            Route::get('photos/{id}', [YearReviewsController::class, 'photo'])->middleware('throttle:60,1,year-review-photo');
+            Route::post('photos/{id}/hide', [YearReviewsController::class, 'hide'])->middleware('throttle:60,1,year-review-hide');
+            Route::delete('photos/{id}/hide', [YearReviewsController::class, 'unhide'])->middleware('throttle:60,1,year-review-hide');
+        });
+
         Route::get('archives', [StatusArchivesController::class, 'index'])->middleware($middleware);
         Route::post('statuses/{id}/archive', [StatusArchivesController::class, 'store'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');
         Route::post('statuses/{id}/unarchive', [StatusArchivesController::class, 'destroy'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber('id');

@@ -1355,6 +1355,11 @@ onBeforeUnmount(() => {
             hint="Let people bring their posts over from an Instagram export"
           />
           <AdminSwitchRow
+            v-model="form.advanced.year_review"
+            label="Every Color"
+            hint="Let people see their year in photos, from December to March 1"
+          />
+          <AdminSwitchRow
             v-model="form.advanced.show_custom_css"
             label="Custom CSS"
             hint="Applies to the sign in, sign up and other classic pages, not the new web app"

@@ -222,6 +222,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('welcome', [WebUiController::class, 'show'])->middleware('auth');
         Route::get('archive', [WebUiController::class, 'show'])->middleware('auth');
         Route::get('circles', [WebUiController::class, 'show'])->middleware('auth');
+        Route::get('every-color/{year?}', [WebUiController::class, 'show'])->middleware('auth')->whereNumber('year');
 
         Route::prefix('report')->group(function () {
             Route::get('/', [ReportController::class, 'showForm'])->name('report.form');

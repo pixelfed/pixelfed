@@ -22,3 +22,26 @@ export async function copyText(text: string): Promise<boolean> {
     return false
   }
 }
+
+function isApplePhone(): boolean {
+  return (
+    /iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  )
+}
+
+export async function saveImage(blob: Blob, filename: string): Promise<boolean> {
+  const file = new File([blob], filename, { type: blob.type })
+  if (isApplePhone() && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] })
+      return true
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return false
+      }
+    }
+  }
+  saveBlob(blob, filename)
+  return true
+}

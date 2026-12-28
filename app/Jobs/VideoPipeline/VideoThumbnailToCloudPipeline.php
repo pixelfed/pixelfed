@@ -7,6 +7,7 @@ use App\Services\MediaService;
 use App\Services\ResilientMediaStorageService;
 use App\Services\StatusService;
 use App\Util\Media\Blurhash;
+use App\Util\Media\Palette;
 use FFMpeg;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -124,11 +125,10 @@ class VideoThumbnailToCloudPipeline implements ShouldBeUniqueUntilProcessing, Sh
             $media->thumbnail_url = $thumbUrl;
             $media->save();
 
-            $blurhash = Blurhash::generate($media);
-            if ($blurhash) {
-                $media->blurhash = $blurhash;
-                $media->save();
-            }
+            $pixels = Blurhash::pixelsFor($media);
+            $media->blurhash = Blurhash::fromPixels($pixels) ?? Blurhash::DEFAULT_HASH;
+            $media->palette = Palette::fromPixels($pixels);
+            $media->save();
 
             if (str_starts_with($save, 'public/m/_v2/') && str_ends_with($save, '.jpeg')) {
                 Storage::delete($save);

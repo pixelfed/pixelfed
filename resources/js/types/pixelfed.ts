@@ -681,6 +681,11 @@ export interface SiteConfig {
     import?: {
       instagram?: boolean
     }
+    year_review?: {
+      enabled: boolean
+      year: number | null
+      last_day: string | null
+    }
     [key: string]: any
   }
   activitypub?: {

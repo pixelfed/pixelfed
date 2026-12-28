@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Circle;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\YearReview\YearReviewService;
 use Illuminate\Support\Str;
 
 class AppService
@@ -47,6 +48,7 @@ class AppService
                     'max_members' => Circle::MAX_MEMBERS,
                     'max_circles' => CircleService::MAX_OWNED,
                 ],
+                'year_review' => YearReviewService::config(),
                 'content_credentials' => [
                     'enabled' => ContentCredentialService::enabled(),
                     'signing' => ContentCredentialService::signingEnabled(),
