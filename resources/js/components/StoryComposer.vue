@@ -196,7 +196,8 @@ const minZoom = computed(() => (source.value ? minPhotoZoom(source.value) : 1))
 const maxBytes = computed(() => (Number(config.value?.uploader?.max_photo_size) || DEFAULT_MAX_KB) * 1024)
 const results = computed<Account[]>(() => (mentionTerm.value ? (mentions.data.value ?? []) : []))
 const followers = computed(() => session.user.value?.followers_count ?? 0)
-const linkUnlocked = computed(() => followers.value >= appConfig.storyLinkFollowers)
+const followersHidden = computed(() => session.user.value?.settings?.show_profile_follower_count === false)
+const linkUnlocked = computed(() => session.user.value?.can_add_story_links === true)
 const linkThreshold = computed(() => appConfig.storyLinkFollowers.toLocaleString())
 
 const card = computed<StoryPostCard | null>(() =>
@@ -1288,7 +1289,8 @@ const panelButton = 'h-10 rounded-full px-3 text-[15px] font-semibold hover:bg-w
               </span>
               <p class="text-[17px] font-semibold">Links unlock at {{ linkThreshold }} followers</p>
               <p class="max-w-[260px] text-small text-white/70">
-                You have {{ followers.toLocaleString() }}. Until then you can add text, mentions and hashtags.
+                <template v-if="!followersHidden">You have {{ followers.toLocaleString() }}.</template>
+                Until then you can add text, mentions and hashtags.
               </p>
               <button
                 ref="lockedButton"

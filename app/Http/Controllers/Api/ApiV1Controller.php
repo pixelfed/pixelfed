@@ -102,6 +102,7 @@ use App\Services\StarterKitConsentService;
 use App\Services\StatusArchiveService;
 use App\Services\StatusService;
 use App\Services\StoryIndexService;
+use App\Services\StoryService;
 use App\Services\UserFilterService;
 use App\Services\UserRoleService;
 use App\Services\UserStorageService;
@@ -280,6 +281,7 @@ class ApiV1Controller extends Controller
             $res['settings'] = AccountService::getAccountSettings($user->profile_id);
             $res['is_staff'] = StaffService::isStaff($user);
             $res['discover_in_nav'] = DiscoverFeedService::inNavigation((int) $user->profile_id);
+            $res['can_add_story_links'] = StoryService::canAddLinks($user->profile);
         }
 
         return $this->json($res);

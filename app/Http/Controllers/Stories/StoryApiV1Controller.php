@@ -575,10 +575,9 @@ class StoryApiV1Controller extends Controller
                                     ]);
                                 }
 
-                                $linkFollowers = StoryService::linkMinFollowers();
-                                if ((int) $user->profile->followers_count < $linkFollowers) {
+                                if (! StoryService::canAddLinks($user->profile)) {
                                     throw ValidationException::withMessages([
-                                        "overlays.{$index}.content" => 'Link stickers unlock at '.number_format($linkFollowers).' followers.',
+                                        "overlays.{$index}.content" => 'Link stickers unlock at '.number_format(StoryService::linkMinFollowers()).' followers.',
                                     ]);
                                 }
                                 break;
