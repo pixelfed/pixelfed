@@ -30,7 +30,14 @@ export const CARD_NOUN: Record<LinkCardType, string> = {
 }
 
 function clean(raw: string): string {
-  return raw.replace(TRAIL_RE, '')
+  let url = raw.replace(TRAIL_RE, '')
+  for (const char of raw.slice(url.length)) {
+    if (char !== ')' || url.split('(').length <= url.split(')').length) {
+      break
+    }
+    url += char
+  }
+  return url
 }
 
 function localPath(url: string): string | null {
