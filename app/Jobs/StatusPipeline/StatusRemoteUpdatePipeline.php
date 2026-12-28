@@ -69,6 +69,12 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
         }
 
         try {
+            if ($this->onlyAltText($status, $activity)) {
+                $this->updateAltText($status, $activity);
+
+                return;
+            }
+
             $this->createPreviousEdit($status);
             $this->updateMedia($status, $activity);
             $this->updateImmediateAttributes($status, $activity);
@@ -77,6 +83,80 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             Log::warning("StatusRemoteUpdatePipeline: Failed to update status {$status->id}: ".$e->getMessage());
             throw $e;
         }
+    }
+
+    protected function onlyAltText(Status $status, array $activity): bool
+    {
+        $media = $status->media->sortBy('order')->values();
+        $attachments = array_values(array_filter((array) ($activity['attachment'] ?? []), 'is_array'));
+
+        if ($media->isEmpty() || $media->count() !== count($attachments)) {
+            return false;
+        }
+
+        if (
+            $this->plainText($activity['content'] ?? null) !== $this->plainText($status->caption)
+            || $this->plainText($activity['summary'] ?? null) !== $this->plainText($status->cw_summary)
+        ) {
+            return false;
+        }
+
+        if (isset($activity['sensitive']) && (bool) $activity['sensitive'] !== (bool) $status->is_nsfw) {
+            return false;
+        }
+
+        if (isset($activity['commentsEnabled']) && (bool) $activity['commentsEnabled'] === (bool) $status->comments_disabled) {
+            return false;
+        }
+
+        $changed = false;
+
+        foreach ($media as $index => $item) {
+            if (($attachments[$index]['url'] ?? null) !== $item->remote_url) {
+                return false;
+            }
+
+            $changed = $changed || $this->plainText($attachments[$index]['name'] ?? null) !== $this->plainText($item->caption);
+        }
+
+        return $changed;
+    }
+
+    protected function updateAltText(Status $status, array $activity): void
+    {
+        $attachments = array_values(array_filter((array) $activity['attachment'], 'is_array'));
+
+        foreach ($status->media->sortBy('order')->values() as $index => $item) {
+            $license = License::fromActivityPub($attachments[$index]['license'] ?? $activity['license'] ?? null);
+
+            $item->caption = $this->altText($attachments[$index]);
+            $item->license = $license === null ? null : (string) $license;
+            ExifData::applyRemote($item, $attachments[$index]);
+            FocalPoint::applyRemote($item, $attachments[$index]);
+            $item->save();
+        }
+
+        if ($status->profile) {
+            $status->quote_policy = QuotePostService::remotePolicyFlags($activity, $status->profile);
+            $status->save();
+        }
+
+        MediaService::del($status->id);
+        StatusService::del($status->id);
+    }
+
+    protected function plainText(mixed $value): string
+    {
+        $text = is_string($value) ? app(SanitizeService::class)->html($value) : '';
+
+        return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5)));
+    }
+
+    protected function altText(array $attachment): ?string
+    {
+        $name = $attachment['name'] ?? null;
+
+        return is_string($name) && $name !== '' ? Purify::clean($name) : null;
     }
 
     protected function createPreviousEdit($status)

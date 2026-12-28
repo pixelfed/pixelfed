@@ -269,6 +269,11 @@ return [
         'max_thumbnails' => (int) env('PF_YEAR_REVIEW_MAX_THUMBNAILS', 1000),
     ],
 
+    'alt_text' => [
+        'federate' => (bool) env('PF_ALT_TEXT_FEDERATE', false),
+        'federate_days' => (int) env('PF_ALT_TEXT_FEDERATE_DAYS', 365),
+    ],
+
     'discover' => [
         'remote' => (bool) env('PF_DISCOVER_REMOTE', false),
         'window_days' => (int) env('PF_DISCOVER_WINDOW_DAYS', 14),

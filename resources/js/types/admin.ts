@@ -1789,6 +1789,7 @@ export interface SettingsFederation {
   backfill_replies: boolean
   backfill_profiles: boolean
   migration: boolean
+  alt_text: boolean
   translation: boolean
   translation_source: 'server' | 'mozilla'
 }

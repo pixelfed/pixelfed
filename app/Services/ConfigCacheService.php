@@ -117,6 +117,7 @@ class ConfigCacheService
                     'pixelfed.starter_kits.remote',
                     'pixelfed.starter_kits.blocked_domains',
                     'pixelfed.year_review.enabled',
+                    'pixelfed.alt_text.federate',
                     'pixelfed.oauth_enabled',
                     'pixelfed.import.instagram.enabled',
                     'pixelfed.bouncer.enabled',

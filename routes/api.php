@@ -55,6 +55,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\StarterKitsController as AdminStarterK
 use App\Http\Controllers\Api\V1Dot2\Admin\StoriesController as AdminStoriesV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\TranslationModelsController as AdminTranslationModelsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\UsersController as AdminUsersV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\AltTextController;
 use App\Http\Controllers\Api\V1Dot2\AnnouncementsController;
 use App\Http\Controllers\Api\V1Dot2\CirclesController;
 use App\Http\Controllers\Api\V1Dot2\CollectionsController;
@@ -602,6 +603,13 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::delete('direct/conversations/{id}/messages/{messageId}/like', [DirectMessagesV1Dot2Controller::class, 'unlike'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber(['id', 'messageId']);
         Route::get('direct/link-preview', [DirectMessagesV1Dot2Controller::class, 'preview'])->middleware($middleware)->middleware('throttle:30,1');
         Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
+        Route::prefix('alt-text')->middleware($middleware)->whereNumber('id')->group(function () {
+            Route::get('/', [AltTextController::class, 'index'])->middleware('throttle:120,1,alt-text');
+            Route::get('summary', [AltTextController::class, 'summary'])->middleware('throttle:120,1,alt-text-summary');
+            Route::get('squares', [AltTextController::class, 'squares'])->middleware('throttle:30,1,alt-text-squares');
+            Route::put('{id}', [AltTextController::class, 'update'])->middleware('throttle:60,1,alt-text-update');
+        });
+
         Route::get('year-reviews', [YearReviewsController::class, 'index'])->middleware($middleware)->middleware('throttle:120,1,year-review-list');
         Route::prefix('year-reviews/{year}')->middleware($middleware)->whereNumber(['year', 'id'])->group(function () {
             Route::get('/', [YearReviewsController::class, 'show'])->middleware('throttle:120,1,year-review');

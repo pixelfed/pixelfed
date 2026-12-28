@@ -36,6 +36,7 @@ export type SettingsPageKey =
   | 'Discover'
   | 'Media'
   | 'Accessibility'
+  | 'Alt text'
   | 'Translation'
   | 'Apps and data'
   | 'Applications'

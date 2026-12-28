@@ -310,6 +310,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
             Route::get('discover', [WebUiController::class, 'show'])->name('settings.discover');
             Route::get('relationships', [WebUiController::class, 'show'])->name('settings.relationships');
             Route::get('accessibility', [WebUiController::class, 'show'])->name('settings.accessibility');
+            Route::get('accessibility/alt-text', [WebUiController::class, 'show'])->name('settings.accessibility.alt-text');
             Route::get('translation', [WebUiController::class, 'show'])->name('settings.translation');
             Route::get('applications', [WebUiController::class, 'show'])->name('settings.applications');
             Route::get('import', [WebUiController::class, 'show'])->name('settings.import');

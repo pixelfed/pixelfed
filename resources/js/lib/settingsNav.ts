@@ -69,6 +69,7 @@ const ROUTES: Record<SettingsPageKey, string> = {
   Discover: 'settingsDiscover',
   Media: 'settingsMedia',
   Accessibility: 'settingsAccessibility',
+  'Alt text': 'settingsAltText',
   Translation: 'settingsTranslation',
   'Apps and data': 'settingsAppsData',
   Applications: 'settingsApplications',
@@ -112,6 +113,7 @@ const PARENTS: Partial<Record<SettingsPageKey, SettingsPageKey>> = {
   Discover: 'Feeds and media',
   Media: 'Feeds and media',
   Accessibility: 'Feeds and media',
+  'Alt text': 'Accessibility',
   Translation: 'Feeds and media',
   'Apps and data': 'Settings',
   Applications: 'Apps and data',
@@ -178,7 +180,7 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
       { key: 'Timelines', hint: 'What shows up in your home feed' },
       { key: 'Discover', hint: 'How Discover picks posts for you' },
       { key: 'Media', hint: 'Descriptions, licenses and camera details' },
-      { key: 'Accessibility', hint: 'Motion, contrast and autoplay' },
+      { key: 'Accessibility', hint: 'Motion, contrast, autoplay and alt text' },
       { key: 'Translation', hint: 'Languages you read and auto translate' },
     ],
   },
@@ -270,6 +272,7 @@ const PAGE_TERMS: Partial<Record<SettingsPageKey, string>> = {
   'Two-factor authentication': '2fa mfa otp authenticator code',
   "Where you're signed in": 'sessions devices logins',
   'Account activity': 'log history',
+  'Alt text': 'missing descriptions photos screen reader',
   Applications: 'apps oauth revoke',
   Developers: 'api tokens',
   Import: 'instagram',
@@ -323,6 +326,7 @@ function entries(settings: AccountSettings | undefined): SearchEntry[] {
     'Quotes of your posts',
     'Blocked from commenting',
     'Group notifications',
+    'Alt text',
   ] as const) {
     pages.push({ label: key, page: key, terms: PAGE_TERMS[key] })
   }

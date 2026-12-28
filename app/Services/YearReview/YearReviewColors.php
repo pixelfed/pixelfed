@@ -185,7 +185,7 @@ class YearReviewColors
         return Palette::fromPixels(Blurhash::pixelsFromBinary($bytes));
     }
 
-    private static function fromBlurhash(?string $hash): ?string
+    public static function fromBlurhash(?string $hash): ?string
     {
         if (! $hash || $hash === Blurhash::DEFAULT_HASH) {
             return null;

@@ -1018,6 +1018,11 @@ onBeforeUnmount(() => {
             label="Account moves"
             hint="Let people move their account here from another server, and away from here"
           />
+          <AdminSwitchRow
+            v-model="form.federation.alt_text"
+            label="Send alt text added later"
+            hint="When someone adds alt text to a post from the last year, send it to other servers. Mastodon shows those posts as edited and tells people who boosted them."
+          />
           <SettingsTranslation
             v-model:enabled="form.federation.translation"
             v-model:source="form.federation.translation_source"
