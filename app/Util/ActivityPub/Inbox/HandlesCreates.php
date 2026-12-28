@@ -231,22 +231,19 @@ trait HandlesCreates
             }
         }
 
-        $hasUrl = isset($activity['url']);
-        $url = $activity['url'] ?? $activity['id'];
-
-        if ($hasUrl) {
-            if (Status::whereUri($url)->exists()) {
-                return;
-            }
-        } else {
-            if (Status::whereObjectUrl($url)->exists()) {
-                return;
-            }
-        }
-
         $id = Helpers::pluckval($activity['id'] ?? null);
 
         if (! is_string($id) || ! Helpers::validateUrl($id)) {
+            return;
+        }
+
+        if (Helpers::findExistingStatus($id)) {
+            return;
+        }
+
+        $url = Helpers::getStatusUrl($activity, $id);
+
+        if ($url !== $id && Status::whereUri($url)->exists()) {
             return;
         }
 

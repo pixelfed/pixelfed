@@ -211,8 +211,10 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $status->language = PostLanguageService::fromObject($activity) ?? $status->language;
         }
 
-        if (isset($activity['sensitive'])) {
-            if ((bool) $activity['sensitive'] === false) {
+        $sensitive = Helpers::getSensitive($activity, $status->object_url);
+
+        if ($sensitive || isset($activity['sensitive'])) {
+            if (! $sensitive) {
                 $status->is_nsfw = false;
                 // A remote sensitive:false edit must not clear an admin NSFW
                 // mark. Accept both object_type literals and both object_id
@@ -268,14 +270,13 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
     {
         $cleaned = isset($activity['content']) ? app(SanitizeService::class)->html($activity['content']) : null;
         $spoiler_text = isset($activity['summary']) ? app(SanitizeService::class)->html($activity['summary']) : null;
-        $sensitive = isset($activity['sensitive']) ? $activity['sensitive'] : null;
         $mids = $status->media()->count() ? $status->media()->orderBy('order')->pluck('id')->toArray() : null;
         StatusEdit::create([
             'status_id' => $status->id,
             'profile_id' => $status->profile_id,
             'caption' => $cleaned,
             'spoiler_text' => $spoiler_text,
-            'is_nsfw' => $sensitive,
+            'is_nsfw' => $status->is_nsfw,
             'ordered_media_attachment_ids' => $mids,
         ]);
     }
