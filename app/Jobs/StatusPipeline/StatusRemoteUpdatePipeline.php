@@ -9,6 +9,7 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Models\StatusEdit;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Media\AltTextService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
 use App\Services\Media\RemoteVideoPoster;
@@ -26,7 +27,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
-use Purify;
 
 class StatusRemoteUpdatePipeline implements ShouldQueue
 {
@@ -129,7 +129,7 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
         foreach ($status->media->sortBy('order')->values() as $index => $item) {
             $license = License::fromActivityPub($attachments[$index]['license'] ?? $activity['license'] ?? null);
 
-            $item->caption = $this->altText($attachments[$index]);
+            $item->caption = AltTextService::clean($attachments[$index]['name'] ?? null);
             $item->license = $license === null ? null : (string) $license;
             ExifData::applyRemote($item, $attachments[$index]);
             FocalPoint::applyRemote($item, $attachments[$index]);
@@ -150,13 +150,6 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
         $text = is_string($value) ? app(SanitizeService::class)->html($value) : '';
 
         return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5)));
-    }
-
-    protected function altText(array $attachment): ?string
-    {
-        $name = $attachment['name'] ?? null;
-
-        return is_string($name) && $name !== '' ? Purify::clean($name) : null;
     }
 
     protected function createPreviousEdit($status)
@@ -259,7 +252,7 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $m->media_path = $url;
             $m->mime = $res['mime'];
             $m->size = $res['length'] ?? null;
-            $m->caption = isset($n['name']) && ! empty($n['name']) ? Purify::clean($n['name']) : null;
+            $m->caption = AltTextService::clean($n['name'] ?? null);
             $m->remote_url = $url;
             $m->blurhash = isset($n['blurhash']) && (strlen($n['blurhash']) < 50) ? $n['blurhash'] : null;
             $m->width = isset($n['width']) && ! empty($n['width']) ? $n['width'] : null;

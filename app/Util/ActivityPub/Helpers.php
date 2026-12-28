@@ -32,6 +32,7 @@ use App\Services\FollowerService;
 use App\Services\FollowersSyncService;
 use App\Services\GatedConversationService;
 use App\Services\InstanceService;
+use App\Services\Media\AltTextService;
 use App\Services\Media\ExifData;
 use App\Services\Media\FocalPoint;
 use App\Services\Media\RemoteVideoPoster;
@@ -2393,9 +2394,7 @@ class Helpers
     public static function setOptionalMediaAttributes(Media $media, array $data): void
     {
         $media->blurhash = $data['blurhash'] ?? null;
-        $media->caption = isset($data['name']) ?
-            Purify::clean($data['name']) :
-            null;
+        $media->caption = AltTextService::clean($data['name'] ?? null);
 
         if (isset($data['width'])) {
             $media->width = $data['width'];
@@ -2519,7 +2518,7 @@ class Helpers
         }
 
         if (isset($data['name'])) {
-            $media->caption = Purify::clean($data['name']);
+            $media->caption = AltTextService::clean($data['name']);
         }
 
         if (isset($data['width'])) {

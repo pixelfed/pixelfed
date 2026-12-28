@@ -75,6 +75,7 @@ use App\Services\LikeService;
 use App\Services\LocalOnlyService;
 use App\Services\MarkerService;
 use App\Services\Media\AltTextPolicy;
+use App\Services\Media\AltTextService;
 use App\Services\Media\CameraDetails;
 use App\Services\Media\FocalPoint;
 use App\Services\MediaBlocklistService;
@@ -96,7 +97,6 @@ use App\Services\ReblogService;
 use App\Services\RelationshipService;
 use App\Services\RemoteVideos\RemoteVideoChannelService;
 use App\Services\RemoteVideos\RemoteVideoService;
-use App\Services\SanitizeService;
 use App\Services\SnowflakeService;
 use App\Services\StarterKitConsentService;
 use App\Services\StatusArchiveService;
@@ -2519,7 +2519,7 @@ class ApiV1Controller extends Controller
             10,
             function () use ($media, $request) {
                 if ($request->exists('description')) {
-                    $caption = app(SanitizeService::class)->html($request->input('description'));
+                    $caption = AltTextService::clean($request->input('description')) ?? '';
 
                     if ($caption != $media->caption) {
                         $media->caption = $caption;
