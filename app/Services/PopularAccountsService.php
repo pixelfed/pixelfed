@@ -52,6 +52,10 @@ class PopularAccountsService
             ->select('id', 'domain', 'followers_count')
             ->where('is_private', false)
             ->whereNull('status')
+            // DB::table bypasses the SoftDeletes scope, so a soft-deleted
+            // profile whose status was never marked (e.g. an admin or
+            // moderation deletion) would otherwise enter the pool.
+            ->whereNull('deleted_at')
             ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'discover', 'profiles.id'));
     }
 
@@ -71,6 +75,25 @@ class PopularAccountsService
         $ids = array_column($pool, 'id');
 
         if ($ids === []) {
+            return [];
+        }
+
+        // The pool is cached for hours, so an account deleted after it was
+        // built would keep being suggested until the cache expires.
+        // Re-check the pooled ids against the live profile state.
+        $alive = array_flip(array_map('intval', DB::table('profiles')
+            ->whereIn('id', $ids)
+            ->whereNull('status')
+            ->whereNull('deleted_at')
+            ->pluck('id')
+            ->all()));
+
+        $pool = array_values(array_filter(
+            $pool,
+            fn (array $profile): bool => isset($alive[$profile['id']])
+        ));
+
+        if ($pool === []) {
             return [];
         }
 
