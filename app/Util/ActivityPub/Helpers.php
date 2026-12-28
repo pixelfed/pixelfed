@@ -28,6 +28,7 @@ use App\Services\DomainService;
 use App\Services\Federation\FederationPolicy;
 use App\Services\Federation\RemoteProfileCountsService;
 use App\Services\FetchCacheService;
+use App\Services\FollowerService;
 use App\Services\FollowersSyncService;
 use App\Services\GatedConversationService;
 use App\Services\InstanceService;
@@ -159,6 +160,8 @@ class Helpers
     private const int MAX_REPLY_DEPTH = 5;
 
     private const int MAX_MARKDOWN_LENGTH = 10000;
+
+    private const array SENSITIVE_HASHTAGS = ['nsfw'];
 
     private const array NEVER_ALLOWED_PRIVATE_RANGES = [
         '0.0.0.0/8',
@@ -1790,14 +1793,6 @@ class Helpers
         $id = self::getStatusId($object, $url);
         $url = self::getStatusUrl($object, $id);
 
-        if (
-            isset($object['type']) &&
-            ! in_array($object['type'], ['Create', 'Note'], true) &&
-            ! self::sameHost($id, $url)
-        ) {
-            $url = $id;
-        }
-
         if (! self::validateStatusDomains($id, $url)) {
             throw new \Exception(json_encode([
                 'message' => 'Invalid status domains',
@@ -1934,9 +1929,11 @@ class Helpers
      */
     public static function getStatusUrl(array $activity, string $id): string
     {
-        return isset($activity['url']) && is_string($activity['url']) ?
-            self::pluckval($activity['url']) :
-            self::pluckval($id);
+        $url = $activity['url'] ?? null;
+
+        return is_string($url) && self::sameHost($id, $url) && self::validateUrl($url) ?
+            $url :
+            $id;
     }
 
     /**
@@ -2116,7 +2113,30 @@ class Helpers
             $cw = true;
         }
 
-        return $cw;
+        return $cw || self::hasSensitiveHashtag($activity);
+    }
+
+    private static function hasSensitiveHashtag(array $object): bool
+    {
+        $tags = $object['tag'] ?? null;
+
+        if (! is_array($tags)) {
+            return false;
+        }
+
+        foreach (array_is_list($tags) ? $tags : [$tags] as $tag) {
+            if (! is_array($tag) || ($tag['type'] ?? null) !== 'Hashtag') {
+                continue;
+            }
+
+            $name = StatusTagsPipeline::hashtagName($tag['name'] ?? null);
+
+            if ($name !== null && in_array(strtolower($name), self::SENSITIVE_HASHTAGS, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -2184,10 +2204,6 @@ class Helpers
         })->toArray();
 
         $link = self::getStatusUrl($res, $id);
-
-        if (! self::sameHost($id, $link)) {
-            $link = $id;
-        }
 
         $defaultCaption = '';
         $cleanedCaption = ! empty($res['content']) ?
@@ -2600,9 +2616,9 @@ class Helpers
     /**
      * Update or create a profile from ActivityPub data
      */
-    public static function profileUpdateOrCreate(string $url, bool $movedToCheck = false): ?Profile
+    public static function profileUpdateOrCreate(string $url, bool $movedToCheck = false, bool $fresh = false): ?Profile
     {
-        $res = self::fetchProfileFromUrl($url);
+        $res = self::fetchFromUrl($url, $fresh);
 
         if (! $res || ! self::isValidProfileData($res, $url)) {
             return null;
@@ -2618,11 +2634,16 @@ class Helpers
         [$handleUser, $handleDomain] = self::verifiedHandle($username, $domain, $res['id']);
         $webfinger = Purify::clean("@{$handleUser}@{$handleDomain}");
 
+        $profile = Profile::whereRemoteUrl($res['id'])->first()
+            ?? self::trashedProfile($res['id'], $domain, $webfinger);
+
+        if ($profile?->trashed() && ! $fresh) {
+            return self::profileUpdateOrCreate($url, $movedToCheck, true);
+        }
+
         $instance = self::getOrCreateInstance($domain);
         $movedToPid = $movedToCheck ? null : self::handleMovedTo($res);
         $data = self::buildProfileData($res, $webfinger, $movedToPid);
-
-        $profile = Profile::whereRemoteUrl($res['id'])->first();
 
         if ($profile && self::handleTaken($profile, $domain, $webfinger)) {
             $webfinger = $profile->username;
@@ -2630,7 +2651,8 @@ class Helpers
         }
 
         if ($profile) {
-            $profile->forceFill(['domain' => strtolower($domain), 'username' => $webfinger] + $data)->save();
+            $profile->forceFill(['domain' => strtolower($domain), 'username' => $webfinger] + $data);
+            $profile->trashed() ? self::restoreProfile($profile) : $profile->save();
             AccountService::del($profile->id);
         } else {
             $profile = Profile::updateOrCreate(
@@ -2692,10 +2714,43 @@ class Helpers
     protected static function handleTaken(Profile $profile, string $domain, string $webfinger): bool
     {
         return $profile->username !== $webfinger
-            && Profile::where('domain', strtolower($domain))
+            && Profile::withTrashed()
+                ->where('domain', strtolower($domain))
                 ->where('username', $webfinger)
                 ->whereKeyNot($profile->id)
                 ->exists();
+    }
+
+    private static function trashedProfile(string $actorId, string $domain, string $webfinger): ?Profile
+    {
+        return Profile::onlyTrashed()->where('remote_url', $actorId)->first()
+            ?? Profile::onlyTrashed()
+                ->where('domain', strtolower($domain))
+                ->where('username', $webfinger)
+                ->first();
+    }
+
+    private static function restoreProfile(Profile $profile): void
+    {
+        foreach (FollowerService::followers($profile->id, 0, -1) as $followerId) {
+            FollowerService::remove($followerId, $profile->id, true);
+        }
+
+        foreach (FollowerService::following($profile->id, 0, -1) as $followingId) {
+            FollowerService::remove($profile->id, $followingId, true);
+        }
+
+        Cache::forget('profile:follower_count:'.$profile->id);
+        Cache::forget('profile:following_count:'.$profile->id);
+
+        $profile->forceFill([
+            'status' => null,
+            'delete_after' => null,
+            'last_fetched_at' => null,
+            'followers_count' => 0,
+            'following_count' => 0,
+            'status_count' => 0,
+        ])->restore();
     }
 
     /**

@@ -211,7 +211,15 @@ class GatedRemoteService
 
     private static function circleFor(array $addresses, array $interactionPolicy, Profile $owner): ?Circle
     {
-        $automatic = ReplyRequestValidator::addresses($interactionPolicy['canReply']['automaticApproval'] ?? []) ?? [];
+        // A locked Circle post names only the author in canReply, while
+        // canLike still names the Circle. Accept either approval list as
+        // evidence that an audience address is the author's Circle, or a
+        // post published with comments locked is dropped entirely and a
+        // later unlock Update is ignored because the post is unknown.
+        // The lock itself is preserved separately via locked_at.
+        $reply = ReplyRequestValidator::addresses($interactionPolicy['canReply']['automaticApproval'] ?? []) ?? [];
+        $like = ReplyRequestValidator::addresses($interactionPolicy['canLike']['automaticApproval'] ?? []) ?? [];
+        $automatic = array_values(array_unique([...$reply, ...$like]));
         $host = ReplyRequestValidator::host((string) $owner->remote_url);
         $skip = array_filter([GatedFederationService::PUBLIC, $owner->remote_url, $owner->followers_url, $owner->remote_url.'/followers']);
 

@@ -74,6 +74,11 @@ describe('formatBytes', () => {
     expect(formatBytes(5 * 1024 ** 2)).toBe('5.0 MB')
   })
 
+  it('moves to the next unit when rounding reaches 1024', () => {
+    expect(formatBytes(1024 ** 2 - 1)).toBe('1.0 MB')
+    expect(formatBytes(1024 ** 3 - 1)).toBe('1.0 GB')
+  })
+
   it('stops at terabytes', () => {
     expect(formatBytes(2048 * 1024 ** 4)).toBe('2048 TB')
   })
