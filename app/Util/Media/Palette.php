@@ -39,6 +39,28 @@ final class Palette
         return implode('', array_map(self::toHex(...), $colors));
     }
 
+    public static function split(?string $palette): array
+    {
+        return $palette ? str_split($palette, 6) : [];
+    }
+
+    public static function fromHex(string $hex): array
+    {
+        return self::toOklab([[array_map(hexdec(...), str_split($hex, 2))]])[0];
+    }
+
+    public static function chroma(string $hex): float
+    {
+        [, $a, $b] = self::fromHex($hex);
+
+        return hypot($a, $b);
+    }
+
+    public static function blend(array $colors): string
+    {
+        return self::toHex(self::average(array_map(self::fromHex(...), array_values($colors))));
+    }
+
     private static function pick(array $pixels): array
     {
         $groups = [];

@@ -17,6 +17,7 @@ use App\Services\Media\CameraDetails;
 use App\Services\PublicContentService;
 use App\Services\ServerBannerService;
 use App\Services\Translation\TranslationModelService;
+use App\Services\YearReview\YearReviewService;
 use App\Util\Site\Config;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -155,6 +156,7 @@ class SettingsController extends AdminApiController
             'advanced' => 'sometimes|array',
             'advanced.oauth' => 'sometimes|boolean',
             'advanced.instagram_import' => 'sometimes|boolean',
+            'advanced.year_review' => 'sometimes|boolean',
             'advanced.custom_css' => 'sometimes|nullable|string|max:5000',
             'advanced.show_custom_css' => 'sometimes|boolean',
         ], LandingLayoutService::rules('landing.layouts'), [
@@ -218,6 +220,7 @@ class SettingsController extends AdminApiController
             $puts += $this->map($data['advanced'], [
                 'oauth' => ['pixelfed.oauth_enabled', 'bool'],
                 'instagram_import' => ['pixelfed.import.instagram.enabled', 'bool'],
+                'year_review' => ['pixelfed.year_review.enabled', 'bool'],
                 'custom_css' => ['uikit.custom.css', 'string'],
                 'show_custom_css' => ['uikit.show_custom.css', 'bool'],
             ]);
@@ -728,6 +731,7 @@ class SettingsController extends AdminApiController
             'advanced' => [
                 'oauth' => (bool) config_cache('pixelfed.oauth_enabled'),
                 'instagram_import' => (bool) config_cache('pixelfed.import.instagram.enabled'),
+                'year_review' => YearReviewService::enabled(),
                 'custom_css' => (string) (config_cache('uikit.custom.css') ?: ''),
                 'show_custom_css' => (bool) config_cache('uikit.show_custom.css'),
             ],

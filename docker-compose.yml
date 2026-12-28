@@ -105,6 +105,7 @@ services:
       #HORIZON_DELIVER_MAX_PROCESSES: 6  # ?
       #HORIZON_MEDIA_MAX_PROCESSES: 4  # Image/video optimization, resizing, and thumbnail generation (the `mmo` queue).
       #HORIZON_FANOUT_MAX_PROCESSES: 6  # Timeline/story/group fanout writes triggered by posts, likes, and follows.
+      #HORIZON_RECAP_MAX_PROCESSES: 2  # Every Color, the year in review.
       #HORIZON_BACKGROUND_MAX_PROCESSES: 4  # Imports, instance crawling, account deletion/migration, and other maintenance work that isn't user-facing time-sensitive.
       
       # PHP Configuration

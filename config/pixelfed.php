@@ -264,6 +264,11 @@ return [
         'blocked_domains' => env('PF_STARTER_KITS_BLOCKED_DOMAINS', ''),
     ],
 
+    'year_review' => [
+        'enabled' => (bool) env('PF_YEAR_REVIEW_ENABLED', true),
+        'max_thumbnails' => (int) env('PF_YEAR_REVIEW_MAX_THUMBNAILS', 1000),
+    ],
+
     'discover' => [
         'remote' => (bool) env('PF_DISCOVER_REMOTE', false),
         'window_days' => (int) env('PF_DISCOVER_WINDOW_DAYS', 14),

@@ -111,6 +111,7 @@ return [
         'redis:media-store' => 30,
         'redis:intbg' => 30,
         'redis:recount' => 0,
+        'redis:recap' => 60,
         'redis:adelete' => 30,
         'redis:groups' => 30,
         'redis:move' => 30,
@@ -301,6 +302,18 @@ return [
             'timeout' => env('HORIZON_SUPERVISOR_TIMEOUT', 300),
         ],
 
+        'supervisor-recap' => [
+            'connection' => 'redis',
+            'queue' => ['recap'],
+            'balance' => false,
+            'minProcesses' => 1,
+            'maxProcesses' => env('HORIZON_RECAP_MAX_PROCESSES', 2),
+            'memory' => env('HORIZON_SUPERVISOR_MEMORY', 64),
+            'tries' => env('HORIZON_SUPERVISOR_TRIES', 3),
+            'nice' => env('HORIZON_SUPERVISOR_NICE', 0),
+            'timeout' => env('HORIZON_SUPERVISOR_TIMEOUT', 300),
+        ],
+
         'supervisor-maintenance' => [
             'connection' => 'redis',
             'queue' => ['recount'],
@@ -326,6 +339,7 @@ return [
             'supervisor-media' => ['maxProcesses' => 2],
             'supervisor-media-store' => ['maxProcesses' => 2],
             'supervisor-background' => ['maxProcesses' => 2],
+            'supervisor-recap' => ['maxProcesses' => 1],
             'supervisor-maintenance' => ['maxProcesses' => 1],
         ],
     ],
