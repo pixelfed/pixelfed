@@ -13,6 +13,13 @@ use Illuminate\Http\Response;
 
 class YearReviewsController extends Controller
 {
+    public function index(Request $request): JsonResponse
+    {
+        $user = $this->viewer($request, 'read');
+
+        return $this->json(YearReviewService::years((int) $user->profile_id));
+    }
+
     public function show(Request $request, string $year): JsonResponse
     {
         $user = $this->viewer($request, 'read');

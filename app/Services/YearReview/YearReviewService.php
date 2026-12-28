@@ -50,6 +50,23 @@ class YearReviewService
         ];
     }
 
+    /**
+     * @return list<array{year: int, state: string, built_at: string|null}>
+     */
+    public static function years(int $profileId): array
+    {
+        return YearReview::query()
+            ->where('profile_id', $profileId)
+            ->orderByDesc('year')
+            ->get(['id', 'year', 'state', 'built_at'])
+            ->map(fn (YearReview $review) => [
+                'year' => $review->year,
+                'state' => $review->stateName(),
+                'built_at' => $review->built_at?->toJSON(),
+            ])
+            ->all();
+    }
+
     public static function find(int $profileId, int $year): ?YearReview
     {
         return YearReview::query()->where('profile_id', $profileId)->where('year', $year)->first();

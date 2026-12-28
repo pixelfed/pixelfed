@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import AccountSwitcherList from '@/components/AccountSwitcherList.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import EveryColorIcon from '@/components/every-color/EveryColorIcon.vue'
 import { useAppearance } from '@/composables/useAppearance'
 import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
 import { useLogout, useSession } from '@/composables/useSession'
+import { useYearReviewConfig } from '@/composables/useYearReview'
 import { usePwaInstall } from '@/lib/pwa'
 
 withDefaults(
@@ -28,6 +31,8 @@ const logout = useLogout()
 const { user } = useSession()
 const linked = useLinkedAccounts()
 const install = usePwaInstall()
+const { t } = useI18n()
+const { openYear } = useYearReviewConfig()
 
 const PLACEMENTS = {
   'right-end': 'bottom-0 left-full ml-2',
@@ -75,6 +80,17 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
       <AccountSwitcherList :item="item" />
       <div class="mx-3 my-1.5 h-px bg-line" />
     </template>
+    <RouterLink
+      v-if="user && openYear"
+      :to="{ name: 'everyColor', params: { year: openYear } }"
+      role="menuitem"
+      :class="item"
+      data-every-color-link
+      @click="emit('close')"
+    >
+      <EveryColorIcon />
+      {{ t('webui.every_color.title', { year: openYear }) }}
+    </RouterLink>
     <RouterLink to="/settings" role="menuitem" :class="item" @click="emit('close')">
       <AppIcon name="settings-outline" :size="22" />
       Settings

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { FeedType } from '@/api/timelines'
 import AnnouncementBanner from '@/components/AnnouncementBanner.vue'
@@ -32,9 +32,12 @@ import { useSuggestionsVisible } from '@/composables/useSuggestionsVisible'
 import { useStoryViewerState } from '@/composables/useStoryViewer'
 import { lastPosted } from '@/composables/useOwnPosts'
 import { useTimeline } from '@/composables/useTimeline'
+import { useYearReviewInvite } from '@/composables/useYearReview'
 import type { Circle } from '@/types/pixelfed'
 import type { FilterContext } from '@/types/settings'
 import { pickCircle } from '@/utils/circles'
+
+const EveryColorCard = defineAsyncComponent(() => import('@/components/every-color/EveryColorCard.vue'))
 
 const FILTER_CONTEXT: Record<FeedType, FilterContext> = {
   home: 'home',
@@ -146,6 +149,8 @@ const isDock = computed(() => active.value === 'dock')
 const showStories = computed(
   () => feed.value === 'home' && settings.value.stories && config.value?.features?.stories === true,
 )
+const invite = useYearReviewInvite()
+const inviteYear = computed(() => (feed.value === 'home' && invite.visible.value ? invite.year.value : null))
 const density = computed(() => settings.value.density)
 const compact = computed(() => density.value === 'compact')
 const gridVariant = computed(() => (fit.value === 'shape' ? 'masonry' : 'square'))
@@ -197,6 +202,7 @@ watch(lastPosted, (posted) => {
   <div v-if="isDock" class="flex flex-col" :class="compact ? 'gap-10' : 'gap-12'">
     <AnnouncementBanner variant="dock" />
     <StoryCards v-if="showStories" @open="stories.open" @create="storyComposer.open" />
+    <EveryColorCard v-if="inviteYear" :year="inviteYear" @close="invite.dismiss" />
 
     <HashtagStrip
       v-if="onTags && !noTags && !tagsFailed"
@@ -284,6 +290,7 @@ watch(lastPosted, (posted) => {
     <AnnouncementBanner />
 
     <StoryRail v-if="showStories" @open="stories.open" @create="storyComposer.open" />
+    <EveryColorCard v-if="inviteYear" :year="inviteYear" class="mt-4 mb-2" @close="invite.dismiss" />
 
     <HashtagStrip
       v-if="onTags && !noTags && !tagsFailed"

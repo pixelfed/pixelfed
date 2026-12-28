@@ -27,6 +27,8 @@ class YearReviewBuilder
 
     public const int TOP = 5;
 
+    private const string SHARE_TAG = 'pixelfedeverycolor';
+
     private const int CHUNK = 500;
 
     private const int MAX_STRIPES = 300;
@@ -123,6 +125,7 @@ class YearReviewBuilder
             ->where('profile_id', $this->profileId)
             ->where('created_at', '>=', $this->from)
             ->where('created_at', '<', $this->until)
+            ->whereNotIn('id', $this->shared())
             ->orderBy('created_at')
             ->orderBy('id')
             ->toBase()
@@ -133,6 +136,18 @@ class YearReviewBuilder
                 $post->hour = $at->hour;
             })
             ->keyBy('id');
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    private function shared(): Collection
+    {
+        $tag = Hashtag::where('slug', self::SHARE_TAG)->value('id');
+
+        return $tag
+            ? StatusHashtag::where('hashtag_id', $tag)->where('profile_id', $this->profileId)->pluck('status_id')
+            : collect();
     }
 
     /**

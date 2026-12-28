@@ -6,6 +6,8 @@
 
 @custom-variant rail (&:where([data-layout=rail], [data-layout=rail] *));
 @custom-variant dock (&:where([data-layout=dock], [data-layout=dock] *));
+@custom-variant poster-tall (@container every-color (max-aspect-ratio: 1/1));
+@custom-variant poster-squat (@container every-color (max-aspect-ratio: 1/1) and (min-aspect-ratio: 1/2));
 @custom-variant motion-reduce {
   @media (prefers-reduced-motion: reduce) {
     @slot;

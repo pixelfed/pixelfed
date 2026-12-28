@@ -602,6 +602,7 @@ Route::prefix('api')->group(function () use ($middleware) {
         Route::delete('direct/conversations/{id}/messages/{messageId}/like', [DirectMessagesV1Dot2Controller::class, 'unlike'])->middleware($middleware)->middleware('throttle:60,1')->whereNumber(['id', 'messageId']);
         Route::get('direct/link-preview', [DirectMessagesV1Dot2Controller::class, 'preview'])->middleware($middleware)->middleware('throttle:30,1');
         Route::delete('statuses/{id}', [StatusesController::class, 'destroy'])->middleware($middleware)->whereNumber('id');
+        Route::get('year-reviews', [YearReviewsController::class, 'index'])->middleware($middleware)->middleware('throttle:120,1,year-review-list');
         Route::prefix('year-reviews/{year}')->middleware($middleware)->whereNumber(['year', 'id'])->group(function () {
             Route::get('/', [YearReviewsController::class, 'show'])->middleware('throttle:120,1,year-review');
             Route::post('/', [YearReviewsController::class, 'store'])->middleware('throttle:5,60,year-review-build');

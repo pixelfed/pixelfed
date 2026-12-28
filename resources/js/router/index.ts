@@ -838,6 +838,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, title: 'Find people to follow' },
   },
   {
+    path: '/i/every-color/:year(\\d{4})?',
+    name: 'everyColor',
+    component: () => import('@/pages/every-color/index.vue'),
+    meta: { requiresAuth: true, title: '' },
+  },
+  {
     path: '/i/intent/follow',
     name: 'followIntent',
     component: () => import('@/pages/intent/follow.vue'),

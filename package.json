@@ -21,6 +21,8 @@
     "@fontsource-variable/inter-tight": "^6.0.0",
     "@fontsource-variable/jetbrains-mono": "^6.0.0",
     "@fontsource-variable/newsreader": "^6.0.0",
+    "@fontsource/sofia-sans-extra-condensed": "^6.0.0",
+    "@fontsource/vt323": "^6.0.1",
     "@tanstack/vue-query": "^5.108.7",
     "@zip.js/zip.js": "^2.27.0",
     "axios": "^1.22.0",
