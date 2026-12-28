@@ -4,6 +4,7 @@ namespace App\Services\Media;
 
 use App\Util\Media\Blurhash;
 use App\Util\Media\ImageDriverManager;
+use App\Util\Media\Palette;
 use Closure;
 use Intervention\Image\Drivers\Vips\Core as VipsCore;
 use Intervention\Image\Encoders\JpegEncoder;
@@ -99,6 +100,8 @@ class ImageProcessor
             $thumbnail = $this->settle($image->coverDown(self::THUMBNAIL_SIZE, self::THUMBNAIL_SIZE));
         }
 
+        $pixels = Blurhash::sample($thumbnail);
+
         return new ProcessedImage(
             thumbnail: $this->encode($thumbnail, $extension, $profile, $optimize),
             extension: $extension,
@@ -108,7 +111,8 @@ class ImageProcessor
             originalHeight: $originalHeight,
             orientation: $orientation,
             main: $main,
-            blurhash: Blurhash::fromImage($thumbnail),
+            blurhash: Blurhash::fromPixels($pixels),
+            palette: Palette::fromPixels($pixels),
         );
     }
 
@@ -136,6 +140,7 @@ class ImageProcessor
         $orientation = self::orientation($width, $height);
         [$boxWidth, $boxHeight] = self::BOXES[$orientation];
         $poster = $this->settle($image->scaleDown($boxWidth, $boxHeight));
+        $pixels = Blurhash::sample($poster);
 
         return new ProcessedImage(
             thumbnail: $this->encode($poster, 'webp', null, false),
@@ -145,7 +150,8 @@ class ImageProcessor
             originalWidth: $width,
             originalHeight: $height,
             orientation: $orientation,
-            blurhash: Blurhash::fromImage($poster),
+            blurhash: Blurhash::fromPixels($pixels),
+            palette: Palette::fromPixels($pixels),
         );
     }
 

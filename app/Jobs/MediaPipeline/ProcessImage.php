@@ -184,6 +184,7 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
         $media->thumbnail_path = $thumbnailPath;
         $media->thumbnail_url = url(Storage::url($thumbnailPath));
         $media->blurhash = $processed->blurhash ?? Blurhash::DEFAULT_HASH;
+        $media->palette = $processed->palette;
         $media->size = $mainSize + strlen($processed->thumbnail);
         $media->processed_at = now();
         $media->save();
@@ -248,6 +249,7 @@ class ProcessImage implements ShouldBeUnique, ShouldQueue
         $media->thumbnail_path = $thumbnailPath;
         $media->thumbnail_url = url(Storage::url($thumbnailPath));
         $media->blurhash = $processed->blurhash ?? Blurhash::DEFAULT_HASH;
+        $media->palette = $processed->palette;
         $media->size = $mainSize + strlen($processed->thumbnail);
         $media->processed_at = now();
         $media->save();

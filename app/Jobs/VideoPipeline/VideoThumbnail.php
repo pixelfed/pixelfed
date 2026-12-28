@@ -8,6 +8,7 @@ use App\Services\Media\VideoCompat;
 use App\Services\MediaService;
 use App\Services\StatusService;
 use App\Util\Media\Blurhash;
+use App\Util\Media\Palette;
 use FFMpeg;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -118,11 +119,10 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
         }
 
         try {
-            $blurhash = Blurhash::generate($media);
-            if ($blurhash) {
-                $media->blurhash = $blurhash;
-                $media->save();
-            }
+            $pixels = Blurhash::pixelsFor($media);
+            $media->blurhash = Blurhash::fromPixels($pixels) ?? Blurhash::DEFAULT_HASH;
+            $media->palette = Palette::fromPixels($pixels);
+            $media->save();
         } catch (\Throwable $e) {
             if (config('app.dev_log')) {
                 Log::error('Video blurhash generation failed: '.$e->getMessage());
