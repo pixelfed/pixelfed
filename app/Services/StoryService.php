@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\StoryPipeline\StoryAdminRemove;
+use App\Models\Profile;
 use App\Models\Story;
 use App\Models\StoryView;
 use Illuminate\Http\UploadedFile;
@@ -78,6 +79,11 @@ class StoryService
     public static function linkMinFollowers(): int
     {
         return max(0, (int) config('instance.stories.link_min_followers', 1000));
+    }
+
+    public static function canAddLinks(Profile $profile): bool
+    {
+        return (int) $profile->followers_count >= self::linkMinFollowers();
     }
 
     public static function reachedDailyLimit(int $profileId): bool

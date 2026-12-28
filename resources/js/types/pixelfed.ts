@@ -27,6 +27,7 @@ export interface Account {
   is_admin?: boolean
   is_staff?: boolean
   discover_in_nav?: boolean
+  can_add_story_links?: boolean
   created_at?: string
   moved?: MovedAccount | null
   sensitive_profile?: SensitiveProfileLabels | null
