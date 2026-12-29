@@ -28,7 +28,7 @@ class AccountService
             $fractal = new Fractal\Manager;
             $fractal->setSerializer(new ArraySerializer);
             $profile = Profile::find($id);
-            if (! $profile || in_array($profile->status, ['delete', 'suspended'], true)) {
+            if (! $profile || in_array($profile->status, ['delete', 'deleted', 'suspended'], true)) {
                 return null;
             }
             $resource = new Fractal\Resource\Item($profile, new AccountTransformer);
