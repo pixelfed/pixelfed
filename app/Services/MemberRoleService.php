@@ -94,7 +94,9 @@ class MemberRoleService
 
     public static function isNew(User $user): bool
     {
-        return $user->created_at !== null && $user->created_at->gt(now()->subDays(self::NEW_DAYS));
+        return $user->created_at !== null
+            && $user->created_at->gt(now()->subDays(self::NEW_DAYS))
+            && (self::assigned()[(int) $user->id] ?? null) !== 'member';
     }
 
     public static function assignedSlug(User $user): ?string
@@ -153,9 +155,13 @@ class MemberRoleService
 
             UserRoles::query()
                 ->whereNotNull('meta')
-                ->get(['user_id', 'profile_id', 'meta'])
+                ->get(['user_id', 'profile_id', 'meta', 'updated_at'])
                 ->each(function (UserRoles $row) use (&$out) {
                     $slug = is_array($row->meta) ? ($row->meta['member_role'] ?? null) : null;
+
+                    if ($slug === 'member' && $row->updated_at?->lt(now()->subDays(self::NEW_DAYS))) {
+                        return;
+                    }
 
                     if (is_string($slug)) {
                         $out[(int) $row->user_id] = $slug;
@@ -164,6 +170,11 @@ class MemberRoleService
 
             return $out;
         });
+    }
+
+    public static function madeMemberIds(): array
+    {
+        return array_keys(self::assigned(), 'member', true);
     }
 
     public static function assignedProfileIds(?string $capability = null): array
@@ -293,6 +304,10 @@ class MemberRoleService
         }
 
         if ($slug === null) {
+            if (! $user->has_roles) {
+                return null;
+            }
+
             $row?->delete();
             $user->has_roles = false;
             $user->save();
@@ -315,15 +330,40 @@ class MemberRoleService
         return null;
     }
 
+    public static function makeMember(User $user, User $actor): ?string
+    {
+        if (self::roleFor($user) !== 'new') {
+            return 'Only new members can be made a member early.';
+        }
+
+        if (! $user->profile_id) {
+            return 'This account has no profile.';
+        }
+
+        UserRoles::query()->updateOrCreate(['user_id' => $user->id], [
+            'profile_id' => $user->profile_id,
+            'roles' => self::rolesMap('member'),
+            'meta' => [
+                'member_role' => 'member',
+                'set_by' => $actor->id,
+                'set_at' => now()->toJSON(),
+            ],
+        ]);
+
+        self::forgetAssigned();
+
+        return null;
+    }
+
     public static function counts(): array
     {
         $assigned = self::assigned();
         $limited = count(array_filter($assigned, fn ($slug) => $slug === 'limited'));
-        $new = (int) DB::table('users')->whereNull('status')->where('has_roles', false)->where('created_at', '>', now()->subDays(self::NEW_DAYS))->count();
+        $new = (int) DB::table('users')->whereNull('status')->where('has_roles', false)->where('created_at', '>', now()->subDays(self::NEW_DAYS))->whereNotIn('id', self::madeMemberIds())->count();
         $total = (int) DB::table('users')->whereNull('status')->count();
 
         return [
-            'member' => max(0, $total - $new - count($assigned)),
+            'member' => max(0, $total - $new - $limited),
             'new' => $new,
             'limited' => $limited,
         ];

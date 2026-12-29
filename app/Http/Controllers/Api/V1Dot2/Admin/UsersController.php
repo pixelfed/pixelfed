@@ -56,6 +56,7 @@ class UsersController extends AdminApiController
         'update_suspension',
         'limit',
         'unlimit',
+        'make_member',
         'verify_email',
         'password_reset',
         'cw',
@@ -579,7 +580,7 @@ class UsersController extends AdminApiController
         });
 
         match ($filter) {
-            'new' => $query->where('users.created_at', '>', now()->subDays(MemberRoleService::NEW_DAYS)),
+            'new' => $query->where('users.created_at', '>', now()->subDays(MemberRoleService::NEW_DAYS))->whereNotIn('users.id', MemberRoleService::madeMemberIds()),
             'staff' => $query->where(fn ($w) => $w->where('users.is_admin', true)->orWhereIn('users.id', DB::table('staff_role_user')->select('user_id'))),
             'limited' => $query->whereIn('users.id', array_keys(array_filter(MemberRoleService::assigned(), fn ($slug) => $slug === 'limited')) ?: [0]),
             'unverified' => $query->whereNull('users.email_verified_at'),
@@ -956,6 +957,7 @@ class UsersController extends AdminApiController
         $actions = [
             'user.limit' => 'Limited',
             'user.unlimit' => 'Limit lifted',
+            'user.make_member' => 'Made a member early',
             'user.verify_email' => 'Email verified by staff',
             'user.password_reset' => 'Password reset sent',
             'user.cw' => 'Content warning added to profile',
@@ -1240,6 +1242,9 @@ class UsersController extends AdminApiController
 
             case 'unlimit':
                 return MemberRoleService::assign($user, null, $actor);
+
+            case 'make_member':
+                return MemberRoleService::makeMember($user, $actor);
 
             case 'verify_email':
                 if (! $user->email_verified_at) {

@@ -761,6 +761,12 @@ onBeforeUnmount(() => {
                       Mark email as verified
                     </DropdownItem>
                     <DropdownItem
+                      v-if="row.member_role === 'new' && !row.staff_roles.length"
+                      @select="rowAction(row, 'make_member')"
+                    >
+                      Make a member now
+                    </DropdownItem>
+                    <DropdownItem
                       v-if="row.member_role !== 'parental'"
                       @select="rowAction(row, row.member_role === 'limited' ? 'unlimit' : 'limit')"
                     >
