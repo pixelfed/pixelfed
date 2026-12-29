@@ -1,0 +1,2 @@
+; Add inside the Pixelfed pool only, alongside any existing env directives.
+env[VIPS_BLOCK_UNTRUSTED] = 1
