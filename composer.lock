@@ -11113,16 +11113,16 @@
     "packages-dev": [
         {
             "name": "baer-software/larabeacon",
-            "version": "v3.6.0",
+            "version": "v3.6.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/A-Baer/LaraBeacon.git",
-                "reference": "9e4ff1efb4c86845e8ca5a657ee5d4fb5e87e202"
+                "reference": "4c59afaf77c9d678a90789af5102bac039973353"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/A-Baer/LaraBeacon/zipball/9e4ff1efb4c86845e8ca5a657ee5d4fb5e87e202",
-                "reference": "9e4ff1efb4c86845e8ca5a657ee5d4fb5e87e202",
+                "url": "https://api.github.com/repos/A-Baer/LaraBeacon/zipball/4c59afaf77c9d678a90789af5102bac039973353",
+                "reference": "4c59afaf77c9d678a90789af5102bac039973353",
                 "shasum": ""
             },
             "require": {
@@ -11209,8 +11209,8 @@
                 "issues": "https://github.com/A-Baer/LaraBeacon/issues",
                 "source": "https://github.com/A-Baer/LaraBeacon"
             },
-            "time": "2026-11-18T11:58:28+00:00",
-            "published-time": "2026-11-18T11:58:34+00:00"
+            "time": "2026-12-28T14:17:29+00:00",
+            "published-time": "2026-12-28T14:19:22+00:00"
         },
         {
             "name": "barryvdh/laravel-ide-helper",
