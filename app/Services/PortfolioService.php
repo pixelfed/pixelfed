@@ -8,6 +8,7 @@ use App\Models\PortfolioItem;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Media\AltTextService;
 use App\Services\Media\FocalPoint;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -660,7 +661,7 @@ class PortfolioService
                 'focus' => FocalPoint::fromPayload($item),
                 'width' => $item['meta']['original']['width'] ?? null,
                 'height' => $item['meta']['original']['height'] ?? null,
-                'description' => self::plain($item['description'] ?? '') ?: null,
+                'description' => AltTextService::clean($item['description'] ?? null),
             ])
             ->values()
             ->all();

@@ -45,7 +45,7 @@ jobs:
           cp .env.example .env
           php artisan key:generate --force
       - name: Run LaraBeacon
-        uses: A-Baer/LaraBeacon@9e4ff1efb4c86845e8ca5a657ee5d4fb5e87e202 # v3
+        uses: A-Baer/LaraBeacon@4c59afaf77c9d678a90789af5102bac039973353 # v3
         with:
           fail-on: major
           baseline: larabeacon-baseline.json

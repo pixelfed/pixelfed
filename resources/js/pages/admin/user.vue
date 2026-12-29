@@ -156,6 +156,9 @@ const moreActions = computed<UserAction[]>(() => {
     return []
   }
   const out: UserAction[] = []
+  if (d.member_role === 'new' && !d.staff_roles.length) {
+    out.push('make_member')
+  }
   if (!d.email_verified) {
     out.push('verify_email')
   }

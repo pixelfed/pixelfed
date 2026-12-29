@@ -16,6 +16,7 @@ use App\Services\DirectMessageLikeService;
 use App\Services\DirectMessageService;
 use App\Services\FollowersSyncService;
 use App\Services\Groups\GroupRichTextService;
+use App\Services\Media\AltTextService;
 use App\Services\Media\FocalPoint;
 use App\Services\Media\RemoteVideoPoster;
 use App\Services\PostLanguageService;
@@ -399,9 +400,8 @@ class DirectMessageHandler
             $media->order = $stored->count() + 1;
             $media->is_nsfw = (bool) ($object['sensitive'] ?? false);
             $media->blurhash = is_string($attachment['blurhash'] ?? null) ? $attachment['blurhash'] : null;
-            $media->caption = is_string($attachment['name'] ?? null)
-                ? mb_substr(Purify::clean($attachment['name']), 0, 1000)
-                : null;
+            $name = AltTextService::clean($attachment['name'] ?? null);
+            $media->caption = $name !== null ? mb_substr($name, 0, 1000) : null;
 
             if (is_numeric($attachment['width'] ?? null) && is_numeric($attachment['height'] ?? null)) {
                 $media->width = (int) $attachment['width'];
@@ -454,7 +454,7 @@ class DirectMessageHandler
             $media->version = 3;
             $media->order = $stored->count() + 1;
             $media->is_nsfw = (bool) ($object['sensitive'] ?? false);
-            $media->caption = $image['name'] !== null ? mb_substr(Purify::clean($image['name']), 0, 1000) : null;
+            $media->caption = $image['name'] !== null ? mb_substr($image['name'], 0, 1000) : null;
 
             try {
                 $media->save();

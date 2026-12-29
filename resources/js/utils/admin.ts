@@ -565,6 +565,8 @@ export function userActionCopy(action: UserAction, username: string): UserAction
       }
     case 'unlimit':
       return { label: 'Remove limit', done: `${who} is a member again` }
+    case 'make_member':
+      return { label: 'Make a member now', done: `${who} is now a member` }
     case 'verify_email':
       return { label: 'Mark email as verified', done: 'Email marked as verified' }
     case 'password_reset':

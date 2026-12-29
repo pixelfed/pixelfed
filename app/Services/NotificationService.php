@@ -436,7 +436,9 @@ class NotificationService
             $n['account'] = $account;
         }
 
-        unset($n['relationship']);
+        if (! $extended) {
+            unset($n['relationship']);
+        }
 
         if ($n['type'] === 'mention' && isset($n['tagged'], $n['tagged']['status_id'])) {
             $n['status'] = StatusService::getMastodon($n['tagged']['status_id'], false);

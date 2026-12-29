@@ -650,6 +650,7 @@ export type UserAction =
   | 'update_suspension'
   | 'limit'
   | 'unlimit'
+  | 'make_member'
   | 'verify_email'
   | 'password_reset'
   | 'cw'

@@ -30,6 +30,17 @@ class AltTextService
 
     private const string BLANK = "(media.caption is null or trim(media.caption) = '')";
 
+    public static function clean(mixed $text): ?string
+    {
+        if (! is_string($text)) {
+            return null;
+        }
+
+        $text = trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', mb_scrub($text)));
+
+        return $text !== '' ? $text : null;
+    }
+
     public static function counts(User $user): array
     {
         $row = self::photos($user)
