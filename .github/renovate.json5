@@ -15,7 +15,7 @@
   useBaseBranchConfig: "merge",
 
   // Resolve and update composer dependencies on PHP 8.5.
-  constraints: { php: "~8.5.0" },
+  constraints: { php: "~8.6.0" },
   labels: ["dependencies"],
   prConcurrentLimit: 10,
 
