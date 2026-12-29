@@ -43,7 +43,8 @@ class NotificationTransformer extends Fractal\TransformerAbstract
         if ($n->actor_id) {
             $res['account'] = AccountService::get($n->actor_id);
             if ($n->profile_id != $n->actor_id) {
-                $res['relationship'] = RelationshipService::get($n->actor_id, $n->profile_id);
+                // Recipient -> actor, so clients can seed the follow button for the actor.
+                $res['relationship'] = RelationshipService::get($n->profile_id, $n->actor_id);
             }
         }
 
