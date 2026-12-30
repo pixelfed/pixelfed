@@ -7,7 +7,6 @@ use App\Services\Federation\ThreadCollectionService;
 use App\Services\Groups\GroupMentionService;
 use App\Services\PostLanguageService;
 use App\Services\QuoteService;
-use App\Util\Lexer\Autolink;
 use Illuminate\Support\Str;
 use League\Fractal;
 
@@ -36,7 +35,7 @@ class Question extends Fractal\TransformerAbstract
             ];
         })->toArray();
         $tags = array_merge($mentions, $hashtags, GroupMentionService::tags($status));
-        $content = $status->caption ? Autolink::create()->federated()->autolink($status->caption) : null;
+        $content = $status->captionToHtml();
 
         return [
             '@context' => [

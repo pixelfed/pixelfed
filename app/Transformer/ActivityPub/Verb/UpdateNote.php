@@ -14,7 +14,6 @@ use App\Services\PostLanguageService;
 use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Services\ReplyApprovalService;
-use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
@@ -67,7 +66,7 @@ class UpdateNote extends Fractal\TransformerAbstract
         $emoji = array_merge($emojis, $mentions);
         $tags = array_merge($emoji, $hashtags, GroupMentionService::tags($status));
 
-        $content = $status->caption ? nl2br(Autolink::create()->federated()->autolink($status->caption)) : '';
+        $content = $status->captionToHtml();
         $content = QuotePostService::fallback($status, $content);
         $latestEdit = $this->updatedAt ? null : $status->edits()->latest()->first();
         $updated = $this->updatedAt ?? $latestEdit?->created_at ?? now();

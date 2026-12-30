@@ -8,6 +8,7 @@ use App\Services\AccountService;
 use App\Services\Federation\BackfillIds;
 use App\Services\Groups\GroupMentionService;
 use App\Services\StatusService;
+use App\Util\Lexer\Autolink;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -470,6 +471,28 @@ class Status extends Model
     public function recentComments()
     {
         return $this->comments()->orderBy('created_at', 'desc')->take(3);
+    }
+
+    /**
+     * The caption as HTML for federation. Blank lines separate paragraphs and
+     * single newlines become line breaks. The newlines themselves are dropped,
+     * because Mastodon displays them inside paragraphs (white-space: pre-wrap).
+     */
+    public function captionToHtml(): string
+    {
+        $caption = trim($this->caption ?? '');
+
+        if ($caption === '') {
+            return '';
+        }
+
+        $html = preg_replace(
+            ['/\r?\n\s*\n/', '/\r?\n/'],
+            ['</p><p>', '<br />'],
+            Autolink::create()->federated()->autolink($caption)
+        );
+
+        return "<p>{$html}</p>";
     }
 
     public function scopeToAudience($audience)
