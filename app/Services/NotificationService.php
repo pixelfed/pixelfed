@@ -635,7 +635,10 @@ class NotificationService
             foreach ($cold as $nid) {
                 if (isset($built[$nid])) {
                     $items[$nid] = $built[$nid];
-                    $putMany[self::ITEM_KEY.$nid] = $built[$nid];
+                    if (empty($built[$nid]['_gated'])) {
+                        $putMany[self::ITEM_KEY.$nid] = $built[$nid];
+                    }
+                    unset($items[$nid]['_gated']);
                 } else {
                     self::markMiss($nid, $profileId);
                 }
@@ -721,7 +724,14 @@ class NotificationService
             }
 
             try {
+                if ($n->item instanceof Status && GatedConversationService::isComment($n->item)
+                    && ! GatedConversationService::isAdmittedComment($n->item_id)) {
+                    continue;
+                }
                 $built[(int) $n->id] = FractalService::item($n, new NotificationTransformer);
+                if ($n->item instanceof Status && GatedConversationService::isGated($n->item)) {
+                    $built[(int) $n->id]['_gated'] = true;
+                }
             } catch (\Throwable $e) {
                 Log::warning('NotificationService: failed to build notification', [
                     'id' => $n->id,

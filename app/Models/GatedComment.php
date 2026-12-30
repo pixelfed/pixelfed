@@ -44,9 +44,13 @@ class GatedComment extends Model
         return [
             'conversation_id' => 'integer',
             'status_id' => 'integer',
+            'conversation_sequence' => 'integer',
             'profile_id' => 'integer',
             'state' => 'integer',
             'payload' => 'array',
+            'comment_revision' => 'integer',
+            'delivery_inboxes' => 'array',
+            'verified_at' => 'datetime',
             'event_at' => 'datetime',
             'decided_at' => 'datetime',
             'decided_by' => 'integer',
@@ -72,6 +76,14 @@ class GatedComment extends Model
     public function profile(): BelongsTo
     {
         return $this->belongsTo(Profile::class);
+    }
+
+    public function hasSignedRevision(): bool
+    {
+        return $this->verified_at !== null
+            && ($this->payload['id'] ?? null) === $this->object_url
+            && ($this->payload['commentRevision'] ?? null) === $this->comment_revision
+            && is_string($this->payload['proof']['proofValue'] ?? null);
     }
 
     public function stateName(): string

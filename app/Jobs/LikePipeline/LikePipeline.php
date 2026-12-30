@@ -6,8 +6,9 @@ use App\Jobs\PushNotificationPipeline\LikePushNotifyPipeline;
 use App\Models\Like;
 use App\Models\Status;
 use App\Models\User;
-use App\Services\Federation\GatedFederationService;
+use App\Services\Federation\GatedLikeService;
 use App\Services\FractalService;
+use App\Services\GatedConversationService;
 use App\Services\NotificationAppGatewayService;
 use App\Services\NotificationService;
 use App\Services\PushNotificationService;
@@ -28,6 +29,8 @@ class LikePipeline implements ShouldQueue
 
     protected $like;
 
+    protected bool $approvedRelay = false;
+
     public $deleteWhenMissingModels = true;
 
     public $timeout = 30;
@@ -38,8 +41,9 @@ class LikePipeline implements ShouldQueue
 
     public $backoff = [3, 10];
 
-    public function __construct(Like $like)
+    public function __construct(Like $like, bool $approvedRelay = false)
     {
+        $this->approvedRelay = $approvedRelay;
         $this->like = $like;
     }
 
@@ -67,7 +71,21 @@ class LikePipeline implements ShouldQueue
             return;
         }
 
-        if ($status->url && $actor->domain == null) {
+        if (GatedConversationService::isGated($status)) {
+            if (! $actor || ! GatedLikeService::allowed($status, $actor)) {
+                return;
+            }
+
+            if (! $this->approvedRelay && $actor->domain === null) {
+                GatedLikeService::deliver($like);
+
+                if (GatedConversationService::inRemoteConversation($status)) {
+                    StatusService::refresh($status->id);
+
+                    return;
+                }
+            }
+        } elseif ($status->url && $actor->domain == null) {
             $this->remoteLikeDeliver();
             StatusService::refresh($status->id);
 
@@ -118,15 +136,14 @@ class LikePipeline implements ShouldQueue
         $status = $like->status;
         $actor = $like->actor;
 
-        $activity = FractalService::item($like, new LikeTransformer);
+        if (GatedConversationService::isGated($status)) {
+            GatedLikeService::deliver($like);
 
-        $gated = GatedFederationService::likeInbox($status);
-
-        if ($gated === false) {
             return;
         }
 
-        $url = $gated ?? $status->profile->sharedInbox ?? $status->profile->inbox_url;
+        $activity = FractalService::item($like, new LikeTransformer);
+        $url = $status->profile->sharedInbox ?? $status->profile->inbox_url;
 
         Helpers::sendSignedObject($actor, $url, $activity);
     }

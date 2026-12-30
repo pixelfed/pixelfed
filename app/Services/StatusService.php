@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\GatedComment;
+use App\Models\GatedConversation;
 use App\Models\Like;
 use App\Models\Status;
+use App\Services\Federation\GatedInteractionService;
 use App\Services\Media\RemoteVideoPoster;
 use App\Services\RemoteVideos\RemoteVideoService;
 use App\Transformer\Api\StatusStatelessTransformer;
@@ -56,6 +59,11 @@ class StatusService
         });
 
         if (! $res) {
+            return null;
+        }
+
+        if (! empty($res['reblog']['protected_comments']['enabled'])
+            && ! GatedInteractionService::showShare((int) $id, (int) $res['reblog']['id'], $viewerProfileId === null ? null : (int) $viewerProfileId)) {
             return null;
         }
 
@@ -145,6 +153,13 @@ class StatusService
                 : AccountService::get($res['_pid'], true);
 
             unset($res['_pid']);
+        }
+
+        if (! empty($res['protected_comments'])) {
+            $res['protected_comments'] = GatedConversationService::summary($res['id']);
+            $res['reply_count'] = self::recalculateReplyCount($res['id']);
+        } elseif (GatedConversationService::isComment($res)) {
+            $res['reply_count'] = self::recalculateReplyCount($res['id']);
         }
 
         $res = SensitiveProfileService::markStatus($res);
@@ -580,7 +595,18 @@ class StatusService
      */
     public static function recalculateReplyCount($id): int
     {
-        return (int) Status::whereInReplyToId($id)->count();
+        $visible = GatedComment::query()->where('state', GatedComment::STATE_ADMITTED)
+            ->whereNotNull('verified_at')
+            ->where(fn ($q) => $q->where('verified_at', '>=', now()->subHour())
+                ->orWhereIn('conversation_id', GatedConversation::query()->select('id')->whereNull('container_url')))
+            ->select('status_id');
+
+        $replies = Status::whereInReplyToId($id);
+        if (GatedConversationService::isProtected($id) || GatedConversationService::comment($id) !== null) {
+            return $replies->where('scope', GatedConversationService::SCOPE)->whereIn('id', $visible)->count();
+        }
+
+        return $replies->where(fn ($q) => $q->whereNull('scope')->orWhere('scope', '!=', GatedConversationService::SCOPE))->count();
     }
 
     /**

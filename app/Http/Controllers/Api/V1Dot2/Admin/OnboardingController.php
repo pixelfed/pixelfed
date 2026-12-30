@@ -31,7 +31,7 @@ class OnboardingController extends AdminApiController
 
     public function index(Request $request): JsonResponse
     {
-        $this->staff($request, 'onboarding');
+        $actor = $this->staff($request, 'onboarding');
 
         $data = $request->validate([
             'status' => ['sometimes', Rule::in(self::STATUSES)],
@@ -50,7 +50,7 @@ class OnboardingController extends AdminApiController
         $hasMore = $items->count() > self::PER_PAGE;
 
         return $this->json([
-            'data' => $items->take(self::PER_PAGE)->map(fn (CuratedRegister $record) => $this->row($record))->values()->all(),
+            'data' => $items->take(self::PER_PAGE)->map(fn (CuratedRegister $record) => $this->row($record, $actor))->values()->all(),
             'meta' => [
                 'page' => $page,
                 'per_page' => self::PER_PAGE,
@@ -62,9 +62,9 @@ class OnboardingController extends AdminApiController
 
     public function show(Request $request, $id): JsonResponse
     {
-        $this->staff($request, 'onboarding');
+        $actor = $this->staff($request, 'onboarding');
 
-        return $this->json($this->detail(CuratedRegister::query()->findOrFail((int) $id)));
+        return $this->json($this->detail(CuratedRegister::query()->findOrFail((int) $id), $actor));
     }
 
     public function approve(Request $request, $id): JsonResponse
@@ -111,7 +111,7 @@ class OnboardingController extends AdminApiController
         $this->done();
         $this->audit($actor, 'onboarding.approve', 'application', $record->id, ['username' => $record->username]);
 
-        return $this->json($this->detail($record->refresh()));
+        return $this->json($this->detail($record->refresh(), $actor));
     }
 
     public function reject(Request $request, $id): JsonResponse
@@ -145,7 +145,7 @@ class OnboardingController extends AdminApiController
             'notified' => $notify,
         ]);
 
-        return $this->json($this->detail($record->refresh()));
+        return $this->json($this->detail($record->refresh(), $actor));
     }
 
     public function closeExpired(Request $request): JsonResponse
@@ -196,7 +196,7 @@ class OnboardingController extends AdminApiController
         $this->done();
         $this->audit($actor, 'onboarding.ask', 'application', $record->id, ['username' => $record->username]);
 
-        return $this->json($this->detail($record->refresh()));
+        return $this->json($this->detail($record->refresh(), $actor));
     }
 
     public function templates(Request $request): JsonResponse
@@ -348,12 +348,12 @@ class OnboardingController extends AdminApiController
         return $record;
     }
 
-    protected function row(CuratedRegister $record): array
+    protected function row(CuratedRegister $record, User $actor): array
     {
         return [
             'id' => (string) $record->id,
             'username' => $record->username,
-            'email' => AdminPresenter::maskEmail($record->email),
+            'email' => AdminPresenter::email($record->email, $actor),
             'answer' => AdminPresenter::text($record->reason_to_join, 2000),
             'created_at' => $record->created_at?->toJSON(),
             'email_verified' => $record->email_verified_at !== null,
@@ -370,7 +370,7 @@ class OnboardingController extends AdminApiController
         ];
     }
 
-    protected function detail(CuratedRegister $record): array
+    protected function detail(CuratedRegister $record, User $actor): array
     {
         $network = $record->ip_address ? IpDataService::lookup($record->ip_address) : null;
         $inviter = $record->invited_by ? User::find($record->invited_by) : null;
@@ -385,7 +385,7 @@ class OnboardingController extends AdminApiController
 
         return [
             'email' => $record->email,
-        ] + $this->row($record) + [
+        ] + $this->row($record, $actor) + [
             'country' => $network['country']['name'] ?? null,
             'network' => isset($network['asn']['number']) ? trim('AS'.$network['asn']['number'].' '.($network['asn']['org'] ?? $network['asn']['name'] ?? '')) : null,
             'invited_by' => $inviter?->username,

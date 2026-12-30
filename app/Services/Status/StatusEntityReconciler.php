@@ -9,6 +9,7 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\CircleService;
+use App\Services\GatedConversationService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
 use App\Util\Lexer\Extractor;
@@ -23,7 +24,7 @@ class StatusEntityReconciler
         $circle = CircleService::isScope($status->scope) ? (CircleService::postCircle($status->id)['id'] ?? 0) : null;
 
         self::reconcileMentions($status, $entities['mentions'] ?? [], $circle);
-        self::reconcileHashtags($status, $circle === null ? ($entities['hashtags'] ?? []) : []);
+        self::reconcileHashtags($status, $circle === null && ! GatedConversationService::isComment($status) ? ($entities['hashtags'] ?? []) : []);
 
         $status->unsetRelation('mentions');
         $status->unsetRelation('hashtags');
@@ -77,7 +78,9 @@ class StatusEntityReconciler
                     $m->save();
                 }
 
-                MentionPipeline::dispatch($status, $m);
+                if (! GatedConversationService::isComment($status)) {
+                    MentionPipeline::dispatch($status, $m);
+                }
             });
         }
 

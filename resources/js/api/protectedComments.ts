@@ -21,6 +21,7 @@ export interface CommentSettingsInput {
 }
 
 export interface CommentRequest {
+  comment_revision: number
   id: string
   created_at: string | null
   status: Status
@@ -63,12 +64,12 @@ export function fetchCommentRequests(id: string, pageUrl: string | null): Promis
   return getPaginated<CommentRequest>(pageUrl ?? `/api/v1.2/statuses/${id}/comment-requests?limit=20`)
 }
 
-export function approveCommentRequest(id: string): Promise<CommentDecision> {
-  return postJson<CommentDecision>(`/api/v1.2/comment-requests/${id}/approve`)
+export function approveCommentRequest(id: string, revision: number): Promise<CommentDecision> {
+  return postJson<CommentDecision>(`/api/v1.2/comment-requests/${id}/approve`, { comment_revision: revision })
 }
 
-export function declineCommentRequest(id: string): Promise<CommentDecision> {
-  return postJson<CommentDecision>(`/api/v1.2/comment-requests/${id}/decline`)
+export function declineCommentRequest(id: string, revision: number): Promise<CommentDecision> {
+  return postJson<CommentDecision>(`/api/v1.2/comment-requests/${id}/decline`, { comment_revision: revision })
 }
 
 export function removeComment(statusId: string, commentId: string): Promise<CommentDecision> {

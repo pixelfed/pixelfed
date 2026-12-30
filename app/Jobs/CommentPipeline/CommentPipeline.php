@@ -5,6 +5,7 @@ namespace App\Jobs\CommentPipeline;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\UserFilter;
+use App\Services\GatedConversationService;
 use App\Services\NotificationService;
 use App\Services\StatusService;
 use Illuminate\Bus\Queueable;
@@ -83,9 +84,16 @@ class CommentPipeline implements ShouldQueue
             return;
         }
 
-        Status::whereId($status->id)->update([
-            'reply_count' => DB::raw('COALESCE(reply_count, 0) + 1'),
-        ]);
+        if (GatedConversationService::isComment($comment)) {
+            if (! GatedConversationService::isAdmittedComment($comment->id)
+                || ! GatedConversationService::viewableComment($comment->id, (int) $target->id)) {
+                return;
+            }
+        } else {
+            Status::whereId($status->id)->update([
+                'reply_count' => DB::raw('COALESCE(reply_count, 0) + 1'),
+            ]);
+        }
 
         StatusService::del($comment->id);
         StatusService::del($status->id);

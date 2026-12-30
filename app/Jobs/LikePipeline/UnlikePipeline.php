@@ -5,8 +5,9 @@ namespace App\Jobs\LikePipeline;
 use App\Models\Like;
 use App\Models\Notification;
 use App\Models\Status;
-use App\Services\Federation\GatedFederationService;
+use App\Services\Federation\GatedLikeService;
 use App\Services\FractalService;
+use App\Services\GatedConversationService;
 use App\Services\StatusService;
 use App\Transformer\ActivityPub\Verb\UndoLike as LikeTransformer;
 use App\Util\ActivityPub\Helpers;
@@ -67,7 +68,9 @@ class UnlikePipeline implements ShouldQueue
         // deleted-first, a timeout leaves the Like gone and the retry is
         // silently dropped (deleteWhenMissingModels) so the unlike never
         // federates. Delivering first keeps the Like restorable across retries.
-        if ($actor->id !== $status->profile_id && $status->url && $actor->domain == null) {
+        if (GatedConversationService::isGated($status)) {
+            GatedLikeService::deliver($like, true);
+        } elseif ($actor->id !== $status->profile_id && $status->url && $actor->domain == null) {
             $this->remoteLikeDeliver();
         }
 
@@ -99,15 +102,14 @@ class UnlikePipeline implements ShouldQueue
         $status = $like->status;
         $actor = $like->actor;
 
-        $activity = FractalService::item($like, new LikeTransformer);
+        if (GatedConversationService::isGated($status)) {
+            GatedLikeService::deliver($like, true);
 
-        $gated = GatedFederationService::likeInbox($status);
-
-        if ($gated === false) {
             return;
         }
 
-        $url = $gated ?? $status->profile->sharedInbox ?? $status->profile->inbox_url;
+        $activity = FractalService::item($like, new LikeTransformer);
+        $url = $status->profile->sharedInbox ?? $status->profile->inbox_url;
 
         Helpers::sendSignedObject($actor, $url, $activity);
     }

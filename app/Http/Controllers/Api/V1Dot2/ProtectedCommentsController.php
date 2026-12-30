@@ -73,6 +73,7 @@ class ProtectedCommentsController extends Controller
         $rows = GatedComment::query()
             ->where('conversation_id', $conversation->id)
             ->where('state', GatedComment::STATE_PENDING)
+            ->whereNotNull('verified_at')
             ->when($request->filled('max_id'), fn ($query) => $query->where('id', '<', (int) $request->input('max_id')))
             ->orderByDesc('id')
             ->limit($limit + 1)
@@ -84,6 +85,7 @@ class ProtectedCommentsController extends Controller
         $data = $rows
             ->map(fn (GatedComment $gated) => [
                 'id' => (string) $gated->id,
+                'comment_revision' => $gated->comment_revision,
                 'created_at' => $gated->created_at?->toIso8601String(),
                 'status' => GatedConversationService::viewableComment((int) $gated->status_id, $pid),
             ])
@@ -106,7 +108,9 @@ class ProtectedCommentsController extends Controller
         $user = $this->viewer($request, 'write');
         $gated = $this->ownedRequest($id, (int) $user->profile_id);
 
-        abort_unless(GatedConversationService::approve($gated, $user->profile), 422, 'This comment was already handled.');
+        $this->validate($request, ['comment_revision' => 'required|integer|min:1']);
+        abort_unless($request->integer('comment_revision') === $gated->comment_revision
+            && GatedConversationService::approve($gated, $user->profile), 409, 'This request changed. Refresh and review it again.');
 
         return $this->json($this->requestState($gated->fresh()));
     }
@@ -116,7 +120,9 @@ class ProtectedCommentsController extends Controller
         $user = $this->viewer($request, 'write');
         $gated = $this->ownedRequest($id, (int) $user->profile_id);
 
-        abort_unless(GatedConversationService::decline($gated, $user->profile), 422, 'This comment was already handled.');
+        $this->validate($request, ['comment_revision' => 'required|integer|min:1']);
+        abort_unless($request->integer('comment_revision') === $gated->comment_revision
+            && GatedConversationService::decline($gated, $user->profile), 409, 'This request changed. Refresh and review it again.');
 
         return $this->json($this->requestState($gated->fresh()));
     }

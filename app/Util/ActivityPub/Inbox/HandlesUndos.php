@@ -3,12 +3,16 @@
 namespace App\Util\ActivityPub\Inbox;
 
 use App\Federation\Handlers\DirectMessageHandler;
+use App\Federation\Validators\ReplyRequestValidator;
 use App\Models\Follower;
 use App\Models\FollowRequest;
 use App\Models\Like;
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\Federation\GatedLikeService;
 use App\Services\FollowerService;
+use App\Services\GatedConversationService;
+use App\Services\QuotePostService;
 use App\Services\ReblogService;
 use App\Services\RelationshipService;
 use App\Services\StatusService;
@@ -64,9 +68,22 @@ trait HandlesUndos
             return;
         }
 
-        $reblogIds = Status::whereProfileId($profile->id)
-            ->whereReblogOfId($status->id)
-            ->pluck('id');
+        $shares = Status::whereProfileId($profile->id)->whereReblogOfId($status->id);
+
+        if (GatedConversationService::isGated($status)) {
+            $share = $shares->first();
+            $data = json_decode((string) $share?->entities, true);
+            if (! $share || ! $profile->domain || ! $this->signingProfile()?->is($profile)
+                || ! ReplyRequestValidator::activity($this->payload, $profile->permalink())
+                || ! ReplyRequestValidator::activity($obj, $profile->permalink())
+                || ($data['id'] ?? null) !== $obj['id'] || $objectUrl !== QuotePostService::objectUrl($status)) {
+                return;
+            }
+
+            $shares->whereKey($share->id);
+        }
+
+        $reblogIds = $shares->pluck('id');
 
         if ($reblogIds->isNotEmpty()) {
             Status::whereIn('id', $reblogIds)->forceDelete();
@@ -139,7 +156,12 @@ trait HandlesUndos
             return;
         }
 
-        $objectUri = $obj['object'];
+        $objectUri = $obj['object'] ?? null;
+        if ($objectUri === null) {
+            GatedLikeService::process($this->payload, fn () => $this->signingProfile());
+
+            return;
+        }
 
         if (! is_string($objectUri)) {
             if (is_array($objectUri) && isset($objectUri['id']) && is_string($objectUri['id'])) {
@@ -156,6 +178,12 @@ trait HandlesUndos
         }
 
         if ($this->isDomainBlocked($status->profile_id, $profile->domain)) {
+            return;
+        }
+
+        if (GatedConversationService::isGated($status)) {
+            GatedLikeService::process($this->payload, fn () => $this->signingProfile(), $status);
+
             return;
         }
 

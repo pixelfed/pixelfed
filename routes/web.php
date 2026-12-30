@@ -415,8 +415,9 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
         Route::get('{username}/collections', [FederationController::class, 'userPostCollections']);
         Route::get('{username}/featured_collections', [FederationController::class, 'userFeaturedCollections']);
         Route::get('{username}/stamps/{id}', [FederationController::class, 'userFeatureAuthorization'])->where('id', '[0-9]+');
+        Route::get('{username}/announce_authorizations/{id}', [FederationController::class, 'userAnnounceAuthorization'])->where('id', '[0-9]+');
         Route::get('{username}/quote_authorizations/{id}', [FederationController::class, 'userQuoteAuthorization'])->where('id', '[0-9]+');
-        Route::get('{username}/reply_authorizations/{id}', [GatedObjectController::class, 'stamp'])->where('id', '[0-9]+');
+        Route::get('{username}/reply_authorizations/{id}/{revision}', [GatedObjectController::class, 'stamp'])->whereNumber(['id', 'revision']);
         Route::get('{username}/circles/{id}', [GatedObjectController::class, 'circle'])->where('id', '[0-9]+');
         Route::get('{username}', [ProfileController::class, 'permalinkRedirect']);
     });

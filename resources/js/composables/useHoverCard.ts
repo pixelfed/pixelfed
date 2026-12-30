@@ -9,7 +9,11 @@ const GAP = 8
 const SCROLL_GRACE = 200
 const MOVE_SLOP = 10
 
-export function useHoverCard(size: { width: number; height: number }, press: () => boolean = () => true) {
+export function useHoverCard(
+  size: { width: number; height: number },
+  press: () => boolean = () => true,
+  placement: 'below' | 'beside' = 'below',
+) {
   const { isCompact } = useLayout()
 
   const anchor = ref<HTMLElement | null>(null)
@@ -26,6 +30,7 @@ export function useHoverCard(size: { width: number; height: number }, press: () 
   let pressStart: { x: number; y: number } | null = null
   let pressed = false
   let held = false
+  let observer: ResizeObserver | null = null
 
   const popped = computed(() => open.value && mode.value === 'pop')
   const sheet = computed(() => open.value && mode.value === 'sheet')
@@ -39,6 +44,18 @@ export function useHoverCard(size: { width: number; height: number }, press: () 
   function place() {
     const rect = anchor.value?.getBoundingClientRect()
     if (!rect) {
+      return
+    }
+    if (placement === 'beside') {
+      const height = card.value?.offsetHeight ?? size.height
+      const after = rect.right + EDGE
+      const fits = after + size.width + EDGE <= window.innerWidth
+      const centered = rect.top + (rect.height - height) / 2
+      position.value = {
+        left: fits ? after : Math.max(rect.left - EDGE - size.width, EDGE),
+        top: Math.max(Math.min(centered, window.innerHeight - height - EDGE), EDGE),
+        above: false,
+      }
       return
     }
     const left = Math.min(Math.max(rect.left - 16, EDGE), window.innerWidth - size.width - EDGE)
@@ -185,10 +202,25 @@ export function useHoverCard(size: { width: number; height: number }, press: () 
 
   watch(popped, (next) => listen(next))
 
+  watch(
+    card,
+    (el) => {
+      observer?.disconnect()
+      observer = null
+      if (el && placement === 'beside') {
+        place()
+        observer = new ResizeObserver(place)
+        observer.observe(el)
+      }
+    },
+    { flush: 'post' },
+  )
+
   onBeforeUnmount(() => {
     clearTimeout(openTimer)
     clearTimeout(closeTimer)
     clearTimeout(pressTimer)
+    observer?.disconnect()
     listen(false)
   })
 

@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Federation\Handlers\GatedConversationHandler;
 use App\Federation\Handlers\GroupContentHandler;
 use App\Federation\Handlers\GroupInboxHandler;
+use App\Federation\Validators\ReplyRequestValidator;
 use App\Jobs\InboxPipeline\DeleteWorker;
 use App\Jobs\InboxPipeline\InboxValidator;
 use App\Jobs\InboxPipeline\InboxWorker;
@@ -20,9 +22,11 @@ use App\Services\BlockSyncService;
 use App\Services\CollectionInboxService;
 use App\Services\FeaturedCollectionService;
 use App\Services\Federation\FederationPolicy;
+use App\Services\Federation\GatedInteractionService;
 use App\Services\Federation\OutboxService;
 use App\Services\Federation\SignedFetchPolicy;
 use App\Services\FollowersSyncService;
+use App\Services\GatedConversationService;
 use App\Services\Groups\GroupFederationService;
 use App\Services\PostCollectionService;
 use App\Services\QuoteService;
@@ -275,13 +279,14 @@ class FederationController extends Controller
                 return;
             }
 
-            if (is_string($obj['object'] ?? null) && StarterKitService::isKnownStamp($obj['object'])) {
+            if (GatedInteractionService::knownStamp($obj)
+                || (is_string($obj['object'] ?? null) && StarterKitService::isKnownStamp($obj['object']))) {
                 dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('delete');
 
                 return;
             }
 
-            if (is_string($obj['object'] ?? null) && $this->isKnownTombstone($obj['object'])) {
+            if (is_string($obj['object'] ?? null) && ($this->isKnownTombstone($obj['object']) || $this->isGatedWithdrawal($obj, $username))) {
                 dispatch(new DeleteWorker($headers, $payload, $request->getPathInfo()))->onQueue('delete');
 
                 return;
@@ -313,6 +318,21 @@ class FederationController extends Controller
             || DmMessage::whereObjectUri($id)->exists()
             || CollectionInboxService::isKnown($id)
             || GroupContentHandler::known($id);
+    }
+
+    private function isGatedWithdrawal(array $activity, ?string $username = null): bool
+    {
+        $actor = $activity['actor'] ?? null;
+
+        if (! isset($activity['target']) || ! GatedConversationService::enabled() || ! is_string($actor)
+            || $activity['object'] === $actor || ! ReplyRequestValidator::sameOrigin($activity['object'], $actor)) {
+            return false;
+        }
+
+        $root = GatedConversationHandler::rootForTarget($activity['target']);
+
+        return $root && ($username === null || $root->profile->username === $username)
+            && ReplyRequestValidator::activity($activity, $actor, $root->profile->permalink());
     }
 
     protected function isKnownActor(mixed $url): bool
@@ -411,13 +431,14 @@ class FederationController extends Controller
                 return;
             }
 
-            if (is_string($obj['object'] ?? null) && StarterKitService::isKnownStamp($obj['object'])) {
+            if (GatedInteractionService::knownStamp($obj)
+                || (is_string($obj['object'] ?? null) && StarterKitService::isKnownStamp($obj['object']))) {
                 dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
 
                 return;
             }
 
-            if (is_string($obj['object'] ?? null) && $this->isKnownTombstone($obj['object'])) {
+            if (is_string($obj['object'] ?? null) && ($this->isKnownTombstone($obj['object']) || $this->isGatedWithdrawal($obj))) {
                 dispatch(new DeleteWorker($headers, $payload))->onQueue('delete');
 
                 return;
@@ -651,12 +672,20 @@ class FederationController extends Controller
             ->header('Content-Type', 'application/activity+json');
     }
 
-    /**
-     * FEP-044f QuoteAuthorization stamp.
-     *
-     * Stamps are only ever issued for public and unlisted posts and carry
-     * nothing but ids, so they are publicly dereferenceable.
-     */
+    public function userAnnounceAuthorization(Request $request, string $username, string $id): JsonResponse
+    {
+        $share = Status::query()->where('type', 'share')->whereNull('uri')->find($id);
+        $root = $share?->reblog_of_id ? Status::find($share->reblog_of_id) : null;
+
+        abort_unless($root && $root->scope === 'public' && $share->scope === 'public' && ! $share->local_only
+            && GatedInteractionService::selfInteraction($root, (int) $share->profile_id)
+            && ! $root->profile->domain && $root->profile->username === $username, 404);
+        GatedInteractionService::guard($request, $root);
+
+        return response()->json(GatedInteractionService::announceStamp($share, $root), 200, [], JSON_UNESCAPED_SLASHES)
+            ->header('Content-Type', 'application/activity+json')->header('Cache-Control', 'private, no-store');
+    }
+
     public function userQuoteAuthorization(Request $request, $username, $id): JsonResponse
     {
         abort_if(! (bool) config_cache('federation.activitypub.enabled'), 404);
@@ -671,10 +700,15 @@ class FederationController extends Controller
 
         abort_if(! $auth || ! $auth->profile || $auth->profile->domain !== null, 404);
         abort_if(! $auth->status || ! QuoteService::isQuotable($auth->status), 404);
+        $gated = GatedConversationService::isProtected($auth->status_id);
+        if ($gated) {
+            GatedInteractionService::guard($request, $auth->status);
+            abort_unless((int) $auth->actor_id === (int) $auth->profile_id, 404);
+        }
         abort_if($auth->isRevoked(), 410);
 
         return response()
-            ->json(QuoteService::stampObject($auth), 200, [], JSON_UNESCAPED_SLASHES)
+            ->json(QuoteService::stampObject($auth), 200, $gated ? ['Cache-Control' => 'private, no-store'] : [], JSON_UNESCAPED_SLASHES)
             ->header('Content-Type', 'application/activity+json');
     }
 }

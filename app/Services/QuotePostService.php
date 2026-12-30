@@ -9,6 +9,7 @@ use App\Models\Profile;
 use App\Models\QuoteAuthorization;
 use App\Models\QuotePost;
 use App\Models\Status;
+use App\Services\Federation\GatedInteractionService;
 use App\Services\RemoteVideos\RemoteVideoService;
 use App\Transformer\ActivityPub\Verb\Note;
 use App\Util\ActivityPub\Helpers;
@@ -237,6 +238,10 @@ class QuotePostService
             return null;
         }
 
+        if (GatedConversationService::isGated($status)) {
+            return QuoteService::FLAGS_NOBODY;
+        }
+
         if ($author->domain === null) {
             return self::structurallyQuotable($status) ? QuoteService::statusFlags($status) : QuoteService::FLAGS_NOBODY;
         }
@@ -409,7 +414,13 @@ class QuotePostService
 
         $author = $quoted->profile;
 
-        if ((int) $quoted->profile_id === (int) $status->profile_id) {
+        $gated = GatedConversationService::isGated($quoted);
+
+        if ($gated && (! GatedInteractionService::selfInteraction($quoted, (int) $status->profile_id) || $author->domain)) {
+            throw new \LogicException('Only the author can quote a protected post.');
+        }
+
+        if (! $gated && (int) $quoted->profile_id === (int) $status->profile_id) {
             $quote->state = QuotePost::STATE_ACCEPTED;
             $quote->verified_at = now();
         } elseif ($author && $author->domain === null) {
@@ -518,7 +529,12 @@ class QuotePostService
 
         $wasAccepted = $existing && $existing->isAccepted() && $sameTarget;
 
-        if ($quoted && $quoted->profile && $quoted->profile->domain === null) {
+        if ($quoted && GatedConversationService::isGated($quoted)) {
+            $quote->state = $stamp && GatedInteractionService::selfInteraction($quoted, (int) $status->profile_id)
+                && $quoted->profile->domain && $quotedUrl === self::objectUrl($quoted)
+                ? QuotePost::STATE_PENDING : QuotePost::STATE_REJECTED;
+            $quote->verified_at = null;
+        } elseif ($quoted && $quoted->profile && $quoted->profile->domain === null) {
             $auth = QuoteService::find($quoted, self::objectUrl($status));
             $quote->quote_authorization_id = $auth?->id;
             $quote->state = match (true) {
@@ -566,7 +582,10 @@ class QuotePostService
             $quote->quoted_status_id = $quoted->id;
             $quote->quoted_profile_id = $quoted->profile_id;
 
-            if ((int) $quoted->profile_id === (int) $status->profile_id) {
+            if (GatedConversationService::isGated($quoted)) {
+                $quote->state = $quote->approval_url && GatedInteractionService::selfInteraction($quoted, (int) $status->profile_id)
+                    ? QuotePost::STATE_PENDING : QuotePost::STATE_REJECTED;
+            } elseif ((int) $quoted->profile_id === (int) $status->profile_id) {
                 $quote->state = QuotePost::STATE_ACCEPTED;
             } elseif ($quoted->profile && $quoted->profile->domain === null) {
                 $auth = QuoteService::find($quoted, self::objectUrl($status));
@@ -596,6 +615,12 @@ class QuotePostService
 
         if (! $quoted || ! $author || $author->domain === null || ! $quote->approval_url) {
             return false;
+        }
+
+        if (GatedConversationService::isGated($quoted)) {
+            return GatedInteractionService::selfInteraction($quoted, (int) $status->profile_id)
+                && $quote->quoted_url === self::objectUrl($quoted)
+                && GatedInteractionService::verify($quoted, 'QuoteAuthorization', $quote->approval_url, self::objectUrl($status), true);
         }
 
         if (! QuoteService::sameUrl(self::hostOf($quote->approval_url), self::hostOf((string) $author->remote_url))) {
@@ -675,6 +700,10 @@ class QuotePostService
         $quote = QuotePost::query()->where('request_url', $id)->first();
 
         if (! $quote || (int) $quote->quoted_profile_id !== (int) $actor->id || ! $quote->isPending()) {
+            return;
+        }
+
+        if ($quote->quoted_status_id && GatedConversationService::isProtected($quote->quoted_status_id)) {
             return;
         }
 
@@ -795,6 +824,11 @@ class QuotePostService
             return [];
         }
 
+        if ($row['quoted_status_id'] && GatedConversationService::isProtected($row['quoted_status_id'])
+            && ($row['state'] !== QuotePost::STATE_ACCEPTED || ! $row['approval_url'] || $row['profile_id'] !== $row['quoted_profile_id'])) {
+            return [];
+        }
+
         $fields = [
             'quote' => $row['quoted_url'],
             'quoteUri' => $row['quoted_url'],
@@ -813,6 +847,10 @@ class QuotePostService
         $row = self::get($status->id);
 
         if (! $row || ! in_array($row['state'], [QuotePost::STATE_PENDING, QuotePost::STATE_ACCEPTED], true)) {
+            return $html;
+        }
+
+        if ($row['quoted_status_id'] && GatedConversationService::isProtected($row['quoted_status_id'])) {
             return $html;
         }
 
@@ -871,6 +909,17 @@ class QuotePostService
         return $status;
     }
 
+    private static function gatedStampCurrent(Status $root, Status $source, string $url): bool
+    {
+        if ($root->profile->domain) {
+            return GatedInteractionService::verify($root, 'QuoteAuthorization', $url, self::objectUrl($source));
+        }
+
+        $auth = QuoteService::find($root, self::objectUrl($source));
+
+        return $auth && $auth->isApproved() && (int) $auth->actor_id === (int) $root->profile_id && $auth->permalink() === $url;
+    }
+
     /**
      * @param  array<string, mixed>  $status
      * @return array<string, mixed>|null
@@ -887,8 +936,23 @@ class QuotePostService
         $quotedId = $row['quoted_status_id'];
         $quoted = null;
 
+        if ($quotedId && $state === QuotePost::STATE_REJECTED && GatedConversationService::isGated(Status::find($quotedId))) {
+            return null;
+        }
+
         if (in_array($state, [QuotePost::STATE_ACCEPTED, QuotePost::STATE_PENDING], true)) {
             $quoted = $quotedId ? StatusService::get($quotedId, false) : null;
+
+            if ($quoted && ! empty($quoted['protected_comments']['enabled'])) {
+                $root = Status::find($quotedId);
+                $source = Status::find($row['status_id']);
+                if (! $root || ! $source || ! $row['approval_url'] || $state !== QuotePost::STATE_ACCEPTED
+                    || ! GatedInteractionService::selfInteraction($root, (int) $source->profile_id)
+                    || ! GatedInteractionService::visible($root, $viewerId)
+                    || ! self::gatedStampCurrent($root, $source, $row['approval_url'])) {
+                    return ['state' => self::STATE_UNAUTHORIZED, 'quoted_status' => null, 'quoted_status_id' => null, 'quoted_account' => null, 'quoted_url' => null];
+                }
+            }
 
             if ($quotedId && ! $quoted) {
                 $state = self::STATE_DELETED;

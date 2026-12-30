@@ -64,6 +64,7 @@ services:
       # PHP Configuration
       PHP_POST_MAX_SIZE: "500M"
       PHP_UPLOAD_MAX_FILE_SIZE: "500M"
+      VIPS_BLOCK_UNTRUSTED: "1"
       PHP_OPCACHE_ENABLE: "1"
       PHP_OPCACHE_VALIDATE_TIMESTAMPS: "0"
       
@@ -111,6 +112,7 @@ services:
       # PHP Configuration
       PHP_POST_MAX_SIZE: "500M"
       PHP_UPLOAD_MAX_FILE_SIZE: "500M"
+      VIPS_BLOCK_UNTRUSTED: "1"
       PHP_OPCACHE_ENABLE: "1"
       PHP_OPCACHE_VALIDATE_TIMESTAMPS: "0"
       
@@ -150,6 +152,7 @@ services:
       # PHP Configuration
       PHP_POST_MAX_SIZE: "500M"
       PHP_UPLOAD_MAX_FILE_SIZE: "500M"
+      VIPS_BLOCK_UNTRUSTED: "1"
       PHP_OPCACHE_ENABLE: "1"
       PHP_OPCACHE_VALIDATE_TIMESTAMPS: "0"
       

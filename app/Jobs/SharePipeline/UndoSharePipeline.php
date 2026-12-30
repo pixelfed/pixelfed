@@ -6,7 +6,9 @@ use App\Jobs\HomeFeedPipeline\FeedRemovePipeline;
 use App\Models\Notification;
 use App\Models\Status;
 use App\Services\ActivityPubFanoutService;
+use App\Services\Federation\GatedFederationService;
 use App\Services\FractalService;
+use App\Services\GatedConversationService;
 use App\Services\LocalOnlyService;
 use App\Services\ReblogService;
 use App\Services\StatusService;
@@ -88,14 +90,20 @@ class UndoSharePipeline implements ShouldQueue
             return 1;
         }
 
-        $activity = FractalService::item($status, new UndoAnnounce);
-
-        $audience = $status->profile->getAudienceInbox();
+        $root = $status->parent();
+        $audience = $root && GatedConversationService::isGated($root)
+            ? GatedFederationService::rootInboxes($root)
+            : $status->profile->getAudienceInbox();
 
         if (empty($audience) || $status->scope != 'public') {
+            if ($root && GatedConversationService::isGated($root)) {
+                $status->delete();
+            }
+
             return 1;
         }
 
+        $activity = FractalService::item($status, new UndoAnnounce);
         ActivityPubFanoutService::dispatch($profile, $activity, $audience);
 
         $status->delete();

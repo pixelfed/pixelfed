@@ -6,6 +6,9 @@ import AvatarPair from '@/components/AvatarPair.vue'
 import CollectionNotificationActions from '@/components/CollectionNotificationActions.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import FollowButton from '@/components/FollowButton.vue'
+import NotificationCircleCard from '@/components/NotificationCircleCard.vue'
+import NotificationHover from '@/components/NotificationHover.vue'
+import NotificationPostCard from '@/components/NotificationPostCard.vue'
 import PostLink from '@/components/PostLink.vue'
 import StarterKitNotificationActions from '@/components/StarterKitNotificationActions.vue'
 import { useCircleDialogs } from '@/composables/useCircles'
@@ -46,17 +49,26 @@ function openCircle() {
 const first = computed(() => props.entry.accounts[0])
 const second = computed(() => props.entry.accounts[1])
 const others = computed(() => props.entry.total - Math.min(2, props.entry.accounts.length))
-const media = computed(() =>
-  props.entry.type === 'quote'
-    ? props.entry.status?.quote?.quoted_status?.media_attachments?.[0]
-    : props.entry.status?.media_attachments?.[0],
+const subject = computed(() =>
+  props.entry.type === 'quote' ? props.entry.status?.quote?.quoted_status : props.entry.status,
 )
+const media = computed(() => subject.value?.media_attachments?.[0])
 const thumb = computed(() => (media.value ? cropSrc(media.value) || null : null))
 const noun = computed(() => {
+  if (subject.value?.in_reply_to_id && !['comment_request', 'comment_approved'].includes(props.entry.type)) {
+    return 'comment'
+  }
   if (!media.value) {
     return 'post'
   }
   return isVideo(media.value) ? 'video' : 'photo'
+})
+const liveShare = computed(() =>
+  props.entry.type === 'story_share' && props.entry.storyShare?.live ? props.entry.storyShare : null,
+)
+const cardLabel = computed(() => {
+  const status = props.entry.status
+  return status ? `${status.in_reply_to_id ? 'Comment' : 'Post'} by ${status.account.acct}` : ''
 })
 const excerpt = computed(() => (props.entry.status?.content_text ?? '').trim())
 const staff = computed(() => (props.entry.type === 'starter_kit_staff' ? props.entry.starterKitStaff : undefined))
@@ -282,16 +294,24 @@ const parts = computed<Part[]>(() => {
       @removed="removed = true"
     />
 
-    <button
-      v-else-if="circle"
-      type="button"
-      class="flex min-h-touch shrink-0 items-center pl-2 text-small font-semibold text-accent"
-      :aria-label="`About ${circle.name}`"
-      data-circle-notification
-      @click="openCircle"
-    >
-      View
-    </button>
+    <NotificationHover v-else-if="circle" :label="circle.name">
+      <button
+        type="button"
+        class="flex min-h-touch shrink-0 items-center pl-2 text-small font-semibold text-accent"
+        :aria-label="`About ${circle.name}`"
+        data-circle-notification
+        @click="openCircle"
+      >
+        View
+      </button>
+      <template #card>
+        <NotificationCircleCard
+          :id="circle.id"
+          :name="circle.name"
+          :owner="entry.type === 'circle_added' ? first : null"
+        />
+      </template>
+    </NotificationHover>
 
     <a
       v-else-if="entry.type === 'newsroom' && entry.newsroom"
@@ -301,47 +321,52 @@ const parts = computed<Part[]>(() => {
       Read
     </a>
 
-    <RouterLink
-      v-else-if="entry.type === 'story_share' && entry.storyShare?.live"
-      :to="{
-        name: 'remoteStories',
-        params: { id: entry.storyShare.story_profile_id },
-        query: { share: entry.storyShare.id },
-      }"
-      class="shrink-0 rounded-[10px] p-[2px] [background:linear-gradient(45deg,#e3a27c,#b07b62,#7a6a8f)]"
-      aria-label="Open the story"
-      data-story-share
-    >
-      <img
-        v-if="thumb"
-        :src="thumb"
-        alt=""
-        loading="lazy"
-        class="block border-2 border-bg bg-tile object-cover"
-        :class="variant === 'dock' ? 'size-[52px] rounded-[8px]' : 'size-10 rounded-[7px]'"
-        :style="media ? cropStyle(media) : undefined"
-      />
-      <span v-else class="block rounded-[7px] bg-bg px-2.5 py-2 text-small font-semibold text-accent">View</span>
-    </RouterLink>
+    <NotificationHover v-else-if="liveShare || entry.status" :label="cardLabel">
+      <RouterLink
+        v-if="liveShare"
+        :to="{
+          name: 'remoteStories',
+          params: { id: liveShare.story_profile_id },
+          query: { share: liveShare.id },
+        }"
+        class="shrink-0 rounded-[10px] p-[2px] [background:linear-gradient(45deg,#e3a27c,#b07b62,#7a6a8f)]"
+        aria-label="Open the story"
+        data-story-share
+      >
+        <img
+          v-if="thumb"
+          :src="thumb"
+          alt=""
+          loading="lazy"
+          class="block border-2 border-bg bg-tile object-cover"
+          :class="variant === 'dock' ? 'size-[52px] rounded-[8px]' : 'size-10 rounded-[7px]'"
+          :style="media ? cropStyle(media) : undefined"
+        />
+        <span v-else class="block rounded-[7px] bg-bg px-2.5 py-2 text-small font-semibold text-accent">View</span>
+      </RouterLink>
 
-    <PostLink
-      v-else-if="entry.status"
-      :status="entry.status"
-      thread
-      class="shrink-0"
-      :class="thumb ? '' : 'flex min-h-touch items-center pl-2 text-small font-semibold text-accent'"
-      :aria-label="thumb ? 'Open post' : undefined"
-    >
-      <img
-        v-if="thumb"
-        :src="thumb"
-        alt=""
-        loading="lazy"
-        class="block bg-tile object-cover"
-        :class="variant === 'dock' ? 'size-14 rounded-sm' : 'size-11 rounded-md'"
-        :style="cropStyle(media)"
-      />
-      <template v-else>View</template>
-    </PostLink>
+      <PostLink
+        v-else-if="entry.status"
+        :status="entry.status"
+        thread
+        class="shrink-0"
+        :class="thumb ? '' : 'flex min-h-touch items-center pl-2 text-small font-semibold text-accent'"
+        :aria-label="thumb ? 'Open post' : undefined"
+      >
+        <img
+          v-if="thumb"
+          :src="thumb"
+          alt=""
+          loading="lazy"
+          class="block bg-tile object-cover"
+          :class="variant === 'dock' ? 'size-14 rounded-sm' : 'size-11 rounded-md'"
+          :style="cropStyle(media)"
+        />
+        <template v-else>View</template>
+      </PostLink>
+      <template #card>
+        <NotificationPostCard v-if="entry.status" :status="entry.status" />
+      </template>
+    </NotificationHover>
   </div>
 </template>

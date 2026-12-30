@@ -6,6 +6,7 @@ use App\Models\Media;
 use App\Models\Status;
 use App\Rules\UsablePlace;
 use App\Services\CircleService;
+use App\Services\GatedConversationService;
 use App\Services\PostLanguageService;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -34,7 +35,7 @@ class StoreStatusEditRequest extends FormRequest
             'video',
             'video:album',
         ];
-        $scopes = ['public', 'unlisted', 'private', ...CircleService::SCOPES];
+        $scopes = ['public', 'unlisted', 'private', GatedConversationService::SCOPE, ...CircleService::SCOPES];
         $status = Status::whereNull('reblog_of_id')->whereIn('type', $types)->whereIn('scope', $scopes)->find($this->route('id'));
 
         return $status && $this->user()->profile_id === $status->profile_id;

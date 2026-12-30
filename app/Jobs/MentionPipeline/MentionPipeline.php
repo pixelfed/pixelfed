@@ -7,6 +7,7 @@ use App\Models\Mention;
 use App\Models\Notification;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\GatedConversationService;
 use App\Services\NotificationAppGatewayService;
 use App\Services\NotificationService;
 use App\Services\PushNotificationService;
@@ -71,6 +72,10 @@ class MentionPipeline implements ShouldQueue
 
         $actor = $status->profile;
         $target = $mention->profile_id;
+        if (GatedConversationService::isComment($status) && (! GatedConversationService::isAdmittedComment($status->id)
+            || ! GatedConversationService::viewableComment($status->id, (int) $target))) {
+            return;
+        }
 
         // Verify actor profile exists
         if (! $actor) {

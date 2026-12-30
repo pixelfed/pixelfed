@@ -16,7 +16,9 @@ class SyncGatedContainer implements ShouldBeUnique, ShouldQueue
 
     public $timeout = 120;
 
-    public $tries = 1;
+    public $tries = 3;
+
+    public $backoff = [30, 120];
 
     public $uniqueFor = 600;
 
@@ -29,7 +31,7 @@ class SyncGatedContainer implements ShouldBeUnique, ShouldQueue
 
     public function handle(): void
     {
-        $conversation = GatedConversation::query()->find($this->conversationId);
+        $conversation = GatedConversation::query()->whereNotNull('container_url')->find($this->conversationId);
 
         if ($conversation) {
             GatedRemoteService::sync($conversation);

@@ -812,7 +812,7 @@ class UsersController extends AdminApiController
         $parental = $user->has_roles && MemberRoleService::assignedSlug($user) === null;
 
         return $row + [
-            'email' => AdminPresenter::maskEmail($user->email),
+            'email' => AdminPresenter::email($user->email, $actor),
             'email_verified_at' => $user->email_verified_at?->toJSON(),
             'two_factor' => (bool) $user->{'2fa_enabled'},
             'stats' => [

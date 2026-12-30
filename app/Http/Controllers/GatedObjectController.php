@@ -17,6 +17,7 @@ use App\Services\GatedConversationService;
 use App\Services\UserFilterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class GatedObjectController extends Controller
 {
@@ -32,13 +33,13 @@ class GatedObjectController extends Controller
             $gated = GatedComment::query()->where('status_id', $status->id)->first();
             $conversation = $gated ? GatedConversation::query()->find($gated->conversation_id) : null;
 
-            abort_unless($gated && $conversation, 404);
+            abort_unless($gated && $conversation && $gated->hasSignedRevision(), 404);
 
             $root = $conversation->isLocal()
                 ? $this->commentRoot($conversation, $gated, $signer)
                 : $this->remoteCommentRoot($conversation, $gated, $status, $signer);
 
-            return $this->json(GatedFederationService::document(GatedFederationService::commentObject($status, $root, $gated, $conversation)));
+            return $this->json($gated->payload);
         }
 
         $conversation = GatedConversation::query()->where('status_id', $status->id)->first();
@@ -61,7 +62,12 @@ class GatedObjectController extends Controller
             abort(429, 'Too many requests', ['Retry-After' => (string) $retry]);
         }
 
-        $conversation = ctype_digit($id) ? GatedConversation::query()->where('status_id', $id)->first() : null;
+        return DB::transaction(fn () => $this->collection($request, $owner, $signer, $id));
+    }
+
+    private function collection(Request $request, Profile $owner, Profile $signer, string $id): JsonResponse
+    {
+        $conversation = ctype_digit($id) ? GatedConversation::query()->where('status_id', $id)->sharedLock()->first() : null;
         $root = $conversation ? $this->root($conversation) : null;
 
         abort_unless($root && (int) $root->profile_id === (int) $owner->id && ! $owner->is_private, 404);
@@ -70,24 +76,32 @@ class GatedObjectController extends Controller
         $base = GatedFederationService::containerUrl($root);
         $admitted = GatedComment::query()
             ->where('conversation_id', $conversation->id)
-            ->where('state', GatedComment::STATE_ADMITTED);
+            ->where('state', GatedComment::STATE_ADMITTED)
+            ->whereNotNull('verified_at')
+            ->where('conversation_sequence', '>', 0);
         $total = (clone $admitted)->count();
         $last = max(1, (int) ceil($total / GatedFederationService::PAGE_SIZE));
         $number = $request->query('page');
 
-        $page = function (int $n) use ($admitted, $base, $last): array {
+        $page = function (int $n) use ($admitted, $base, $last, $conversation): array {
             $items = (clone $admitted)
-                ->orderByDesc('decided_at')
+                ->orderByDesc('conversation_sequence')
                 ->orderByDesc('id')
                 ->offset(($n - 1) * GatedFederationService::PAGE_SIZE)
                 ->limit(GatedFederationService::PAGE_SIZE)
-                ->pluck('object_url')
+                ->get()
+                ->map(function (GatedComment $gated) {
+                    abort_unless($gated->hasSignedRevision(), 503);
+
+                    return $gated->payload;
+                })
                 ->all();
 
             $page = [
                 'id' => $base.'?page='.$n,
                 'type' => 'OrderedCollectionPage',
                 'partOf' => $base,
+                'conversationSequence' => $conversation->conversation_sequence,
                 'orderedItems' => $items,
             ];
 
@@ -105,19 +119,21 @@ class GatedObjectController extends Controller
         if ($number !== null) {
             abort_unless(is_string($number) && ctype_digit($number) && (int) $number >= 1 && (int) $number <= $last, 404);
 
-            return $this->json(GatedFederationService::document($page((int) $number), GatedFederationService::AS_CONTEXT));
+            return $this->json(GatedFederationService::document($page((int) $number), GatedFederationService::RELAY_CONTEXT));
         }
 
         return $this->json(GatedFederationService::document([
             'id' => $base,
             'type' => 'OrderedCollection',
             'attributedTo' => $owner->permalink(),
+            'gatedPost' => $root->url(),
+            'conversationSequence' => $conversation->conversation_sequence,
             'totalItems' => $total,
             'first' => $page(1),
-        ], GatedFederationService::AS_CONTEXT));
+        ], GatedFederationService::RELAY_CONTEXT));
     }
 
-    public function stamp(Request $request, string $username, string $id): JsonResponse
+    public function stamp(Request $request, string $username, string $id, string $revision): JsonResponse
     {
         $signer = $this->signer($request);
         $owner = $this->owner($username);
@@ -129,7 +145,9 @@ class GatedObjectController extends Controller
         $this->guard($conversation, $signer);
 
         abort_if(in_array($gated->state, [GatedComment::STATE_REMOVED, GatedComment::STATE_WITHDRAWN], true), 410);
-        abort_unless($gated->isAdmitted(), 404);
+        abort_unless($gated->isAdmitted() && $gated->hasSignedRevision()
+            && (string) $gated->comment_revision === $revision
+            && $gated->authorization_url === GatedFederationService::stampUrl($gated, $owner), 404);
 
         return $this->json(GatedFederationService::stampObject($gated, $root, $owner));
     }
@@ -149,7 +167,7 @@ class GatedObjectController extends Controller
     {
         $root = $this->root($conversation);
 
-        abort_unless($gated->isAdmitted() && $root && ! $root->profile?->is_private, 404);
+        abort_unless($gated->isAdmitted() && $root && ! $root->profile?->is_private && $root->scope !== CircleService::SCOPE, 404);
         $this->guard($conversation, $signer);
 
         return $root;
@@ -159,10 +177,12 @@ class GatedObjectController extends Controller
     {
         $root = Status::query()->find($conversation->status_id);
         $owner = Profile::query()->find($conversation->profile_id);
-        $fromOwner = $owner && $owner->domain && strcasecmp((string) $signer->domain, $owner->domain) === 0;
+        $fromOwner = $owner && $owner->domain && (int) $signer->id === (int) $owner->id && $signer->remote_url === $owner->remote_url;
 
         abort_unless($root && ($gated->isAdmitted() || ($gated->isPending() && $fromOwner)), 404);
-        abort_if($this->circleOnly($conversation) && ! $fromOwner && ! $this->servesMember($conversation, $signer), 404);
+        abort_if($gated->isAdmitted() && $gated->verified_at->lt(now()->subHour()), 404);
+        abort_if(! $fromOwner && ! in_array(GatedFederationService::PUBLIC,
+            [...(array) ($conversation->audience['to'] ?? []), ...(array) ($conversation->audience['cc'] ?? [])], true), 404);
         abort_if(
             AccountService::blocksDomain($comment->profile_id, (string) $signer->domain)
                 || in_array((string) $signer->id, array_map('strval', (array) UserFilterService::blocks($comment->profile_id)), true),
@@ -210,25 +230,8 @@ class GatedObjectController extends Controller
     private function guard(GatedConversation $conversation, Profile $signer): void
     {
         abort_if(GatedConversationService::blocked(GatedConversationService::present($conversation), $signer), 404);
-        abort_if($this->circleOnly($conversation) && ! CircleFederationService::servesTo($conversation->circle_id, (int) $conversation->profile_id, $signer), 404);
-    }
-
-    private function servesMember(GatedConversation $conversation, Profile $signer): bool
-    {
-        if (CircleFederationService::servesTo($conversation->circle_id, null, $signer)) {
-            return true;
-        }
-
-        $circle = Circle::query()->find($conversation->circle_id);
-
-        return $circle && ! $circle->isLocal() && CircleFederationService::refresh($circle)
-            && CircleFederationService::servesTo($conversation->circle_id, null, $signer);
-    }
-
-    private function circleOnly(GatedConversation $conversation): bool
-    {
-        return $conversation->circle_id !== null
-            && CircleService::isScope(Status::query()->whereKey($conversation->status_id)->value('scope'));
+        abort_if(Status::query()->whereKey($conversation->status_id)->value('scope') === CircleService::SCOPE
+            && ! CircleService::isMember($conversation->circle_id, (int) $signer->id), 404);
     }
 
     private function json(array $data): JsonResponse

@@ -6,6 +6,7 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Services\ActivityPubDeliveryService;
 use App\Services\ActivityPubFanoutService;
+use App\Services\Federation\GatedFederationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -88,9 +89,14 @@ class DeliverActivityChunk implements ShouldQueue
             return;
         }
 
+        $inboxes = GatedFederationService::deliveryInboxes($this->activity, $this->inboxes);
+        if ($inboxes === []) {
+            return;
+        }
+
         ActivityPubDeliveryService::pool(
             $profile,
-            $this->inboxes,
+            $inboxes,
             $this->activity,
             null,
             $this->synchronizeFollowers

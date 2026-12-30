@@ -5,6 +5,7 @@ namespace App\Federation\Handlers;
 use App\Models\Profile;
 use App\Services\Federation\GatedRemoteService;
 use App\Services\GatedConversationService;
+use App\Util\ActivityPub\Helpers;
 use Closure;
 
 class GatedInboxHandler
@@ -101,7 +102,9 @@ class GatedInboxHandler
 
     private static function discardsAnnounce(mixed $object): bool
     {
-        return GatedConversationService::isGatedUrl(self::id($object));
+        $id = self::id($object);
+
+        return $id && GatedConversationService::isComment(Helpers::findExistingStatus($id));
     }
 
     private static function discardsRelay(mixed $object): bool

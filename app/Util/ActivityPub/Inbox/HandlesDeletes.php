@@ -12,6 +12,8 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Models\Story;
 use App\Services\CollectionInboxService;
+use App\Services\Federation\GatedInteractionService;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Services\ReplyApprovalService;
 use App\Util\ActivityPub\Helpers;
@@ -26,6 +28,16 @@ trait HandlesDeletes
 
         $actor = $this->payload['actor'];
         $obj = $this->payload['object'];
+
+        if ($stamp = GatedInteractionService::knownStamp($this->payload)) {
+            $signer = $this->signingProfile();
+            if ($signer && $actor === $signer->permalink()) {
+                GatedInteractionService::revoked($signer, $stamp);
+                QuotePostService::stampDeleted($signer, $stamp);
+            }
+
+            return;
+        }
 
         if ($this->handleStarterKitStampDelete()) {
             return;

@@ -122,6 +122,7 @@ class StatusController extends Controller
 
     public function replies(Request $request, string $username, string $id): JsonResponse
     {
+        abort_if(self::isGatedId($id), 404);
         $status = $this->collectionStatus($request, $username, $id);
         $base = ThreadCollectionService::repliesUrl($status);
         $cursor = $request->query('min_id');

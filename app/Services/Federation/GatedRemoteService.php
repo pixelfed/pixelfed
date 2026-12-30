@@ -6,6 +6,7 @@ use App\Federation\Handlers\GatedConversationHandler;
 use App\Federation\Validators\ReplyRequestValidator;
 use App\Jobs\Federation\DeliverGatedActivity;
 use App\Jobs\Federation\SyncGatedContainer;
+use App\Jobs\StatusPipeline\RemoteStatusDelete;
 use App\Jobs\StatusPipeline\StatusRemoteUpdatePipeline;
 use App\Jobs\StatusPipeline\StatusTagsPipeline;
 use App\Models\Circle;
@@ -15,6 +16,7 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Services\ActivityPubFetchService;
 use App\Services\CircleService;
+use App\Services\FollowerService;
 use App\Services\GatedConversationService;
 use App\Services\PostLanguageService;
 use App\Services\QuotePostService;
@@ -38,7 +40,7 @@ class GatedRemoteService
 
     public const SYNC_ITEMS = 400;
 
-    public const SETTLE = 900;
+    public const MAX_AGE = 3600;
 
     public static function storeRoot(array $payload, Profile $signer): void
     {
@@ -60,9 +62,14 @@ class GatedRemoteService
 
         $id = ReplyRequestValidator::url($object['id'] ?? null);
         $context = ReplyRequestValidator::url($object['context'] ?? null);
-        $host = ReplyRequestValidator::host($actor);
 
-        if (! $id || ! $context || ReplyRequestValidator::host($id) !== $host || ReplyRequestValidator::host($context) !== $host) {
+        if (
+            ! $id || ! $context || $id === $context
+            || ! ReplyRequestValidator::sameOrigin($id, $actor)
+            || ! ReplyRequestValidator::sameOrigin($context, $actor)
+            || (isset($payload['type']) && ! self::validActivity($payload, $signer))
+            || array_intersect(['bto', 'bcc', 'audience', 'inReplyTo'], array_keys($object))
+        ) {
             return;
         }
 
@@ -70,18 +77,18 @@ class GatedRemoteService
         $cc = ReplyRequestValidator::addresses($object['cc'] ?? []);
         $published = $object['published'] ?? null;
 
-        if ($to === null || $cc === null || ! is_string($published) || ! Helpers::validateTimestamp($published)) {
+        if ($to === null || $cc === null || (! $to && ! $cc) || ! self::time($published)) {
             return;
         }
 
-        if (! is_array($object['interactionPolicy'] ?? null)) {
+        if (! self::validPolicy($object['interactionPolicy'] ?? null)) {
             return;
         }
 
         $public = in_array(GatedFederationService::PUBLIC, [...$to, ...$cc], true);
         $circle = self::circleFor([...$to, ...$cc], $object['interactionPolicy'], $signer);
 
-        if (! $public && ! $circle) {
+        if ((! $public && ! $circle) || (! $circle && ! isset($object['interactionPolicy']['canQuote'], $object['interactionPolicy']['canAnnounce']))) {
             return;
         }
 
@@ -94,7 +101,7 @@ class GatedRemoteService
             }
         }
 
-        $url = is_string($object['url'] ?? null) && ReplyRequestValidator::host($object['url']) === $host ? $object['url'] : $id;
+        $url = is_string($object['url'] ?? null) && ReplyRequestValidator::sameOrigin($object['url'], $id) ? $object['url'] : $id;
 
         $taken = Status::withTrashed()->where(fn ($query) => $query->where('object_url', $id)->orWhere('uri', $url))->exists()
             || GatedConversation::query()->where('container_url', $context)->exists();
@@ -136,7 +143,12 @@ class GatedRemoteService
                 'profile_id' => $signer->id,
                 'circle_id' => $commentCircle?->id,
                 'container_url' => $context,
-                'audience' => ['to' => $object['to'] ?? [], 'cc' => $object['cc'] ?? []],
+                'audience' => [
+                    'to' => $object['to'] ?? [],
+                    'cc' => $object['cc'] ?? [],
+                    'published' => $published,
+                    'interactionPolicy' => $object['interactionPolicy'],
+                ],
                 'reply_policy' => $policy,
                 'locked_at' => $locked ? now() : null,
             ]);
@@ -148,6 +160,7 @@ class GatedRemoteService
             return;
         }
 
+        SyncGatedContainer::dispatch((int) GatedConversation::where('status_id', $status->id)->value('id'))->onQueue('low');
         Helpers::importNoteAttachment($object, $status);
 
         if (! empty($object['tag']) && is_array($object['tag'])) {
@@ -165,26 +178,29 @@ class GatedRemoteService
 
     public static function resolve(array $object, string $fetchedFrom): ?Status
     {
+        if (GatedFederationService::enabled() && ($object['type'] ?? null) === GatedConversationService::OBJECT_TYPE && isset($object['inReplyTo'])) {
+            return self::resolveComment($object, $fetchedFrom);
+        }
+
         if (! GatedFederationService::enabled() || ! self::isRootObject($object)) {
             return null;
         }
 
         $id = ReplyRequestValidator::url($object['id'] ?? null);
         $actor = ReplyRequestValidator::url($object['attributedTo'] ?? null);
-        $host = $id ? ReplyRequestValidator::host($id) : null;
 
-        if (! $id || ! $actor || ReplyRequestValidator::host($actor) !== $host) {
+        if (! $id || ! $actor || ! ReplyRequestValidator::sameOrigin($id, $actor)) {
             return null;
         }
 
         $known = Status::query()->whereNull('reblog_of_id')->where(fn ($query) => $query->where('object_url', $id)->orWhere('uri', $id))->first();
 
         if ($known) {
-            return $known;
+            return $known->object_url === $id && GatedConversationService::isProtected($known->id) ? $known : null;
         }
 
-        if (ReplyRequestValidator::host($fetchedFrom) !== $host) {
-            $object = json_decode((string) ActivityPubFetchService::get($id), true);
+        if ($fetchedFrom !== $id) {
+            $object = self::fetch($id);
 
             if (! is_array($object) || ($object['id'] ?? null) !== $id || ($object['attributedTo'] ?? null) !== $actor || ! self::isRootObject($object)) {
                 return null;
@@ -199,14 +215,16 @@ class GatedRemoteService
 
         self::storeRoot(['actor' => $actor, 'object' => $object], $author);
 
-        return Status::query()->whereNull('reblog_of_id')->where('object_url', $id)->first();
+        $stored = Status::query()->whereNull('reblog_of_id')->where('object_url', $id)->first();
+
+        return $stored && GatedConversationService::isProtected($stored->id) ? $stored : null;
     }
 
     private static function isRootObject(array $object): bool
     {
         return ! array_is_list($object)
             && ($object['type'] ?? null) === GatedConversationService::OBJECT_TYPE
-            && ! isset($object['inReplyTo']);
+            && ! array_key_exists('inReplyTo', $object);
     }
 
     private static function circleFor(array $addresses, array $interactionPolicy, Profile $owner): ?Circle
@@ -220,11 +238,11 @@ class GatedRemoteService
         $reply = ReplyRequestValidator::addresses($interactionPolicy['canReply']['automaticApproval'] ?? []) ?? [];
         $like = ReplyRequestValidator::addresses($interactionPolicy['canLike']['automaticApproval'] ?? []) ?? [];
         $automatic = array_values(array_unique([...$reply, ...$like]));
-        $host = ReplyRequestValidator::host((string) $owner->remote_url);
+
         $skip = array_filter([GatedFederationService::PUBLIC, $owner->remote_url, $owner->followers_url, $owner->remote_url.'/followers']);
 
         foreach (array_values(array_intersect($addresses, $automatic)) as $address) {
-            if (in_array($address, $skip, true) || ReplyRequestValidator::host($address) !== $host) {
+            if (in_array($address, $skip, true) || ! ReplyRequestValidator::sameOrigin($address, $owner->remote_url)) {
                 continue;
             }
 
@@ -286,36 +304,108 @@ class GatedRemoteService
         }
 
         if (
-            ! $signer
-            || ($object['type'] ?? null) !== GatedConversationService::OBJECT_TYPE
-            || (int) $conversation->profile_id !== (int) $signer->id
-            || ($payload['actor'] ?? null) !== $signer->remote_url
-            || ($object['attributedTo'] ?? null) !== $signer->remote_url
-            || isset($object['inReplyTo'])
-            || (isset($object['context']) && $object['context'] !== $conversation->container_url)
+            ! $signer || ! self::validActivity($payload, $signer) || ! self::matchesRoot($object, $root, $conversation, $signer)
         ) {
             return true;
         }
 
         (new StatusRemoteUpdatePipeline($object))->handle();
-
-        if (is_array($object['interactionPolicy'] ?? null)) {
-            [$policy, $locked] = self::policy($object['interactionPolicy'], $signer);
-            $conversation->reply_policy = $conversation->circle_id ? GatedConversation::POLICY_CIRCLE : $policy;
-            $conversation->locked_at = $locked ? ($conversation->locked_at ?? now()) : null;
-        }
-
-        $to = ReplyRequestValidator::addresses($object['to'] ?? null);
-        $cc = ReplyRequestValidator::addresses($object['cc'] ?? null);
-
-        if ($to !== null && $cc !== null && in_array(GatedFederationService::PUBLIC, [...$to, ...$cc], true)) {
-            $conversation->audience = ['to' => $object['to'], 'cc' => $object['cc']];
-        }
-
+        [$policy, $locked] = self::policy($object['interactionPolicy'], $signer);
+        $conversation->reply_policy = $conversation->circle_id ? GatedConversation::POLICY_CIRCLE : $policy;
+        $conversation->locked_at = $locked ? ($conversation->locked_at ?? now()) : null;
+        $conversation->audience = [...$conversation->audience, 'interactionPolicy' => $object['interactionPolicy']];
         $conversation->save();
         StatusService::del($root->id);
 
         return true;
+    }
+
+    private static function validActivity(array $activity, Profile $actor): bool
+    {
+        return $actor->remote_url && ReplyRequestValidator::activity($activity, $actor->remote_url);
+    }
+
+    private static function matchesRoot(array $object, Status $root, GatedConversation $conversation, Profile $owner): bool
+    {
+        $published = self::time($object['published'] ?? null);
+
+        return self::isRootObject($object)
+            && self::validPolicy($object['interactionPolicy'] ?? null)
+            && ($conversation->circle_id || isset($object['interactionPolicy']['canAnnounce'], $object['interactionPolicy']['canQuote']))
+            && $owner->id === $conversation->profile_id
+            && $owner->id === $root->profile_id
+            && ($object['attributedTo'] ?? null) === $owner->remote_url
+            && ($object['context'] ?? null) === $conversation->container_url
+            && ($object['id'] ?? null) === $root->object_url
+            && $published && $root->created_at->timestamp === $published->timestamp
+            && (! isset($conversation->audience['published']) || $object['published'] === $conversation->audience['published'])
+            && (! isset($object['content']) || is_string($object['content']))
+            && (! isset($object['summary']) || is_string($object['summary']))
+            && ReplyRequestValidator::matchesAudience($object, (array) $conversation->audience);
+    }
+
+    private static function validPolicy(mixed $policy): bool
+    {
+        if (! is_array($policy) || ! isset($policy['canReply'], $policy['canLike'])) {
+            return false;
+        }
+
+        foreach (['canReply', 'canLike', 'canAnnounce', 'canQuote'] as $action) {
+            $rule = $policy[$action] ?? [];
+
+            if (! is_array($rule) || ($rule && array_is_list($rule))) {
+                return false;
+            }
+
+            foreach (['automaticApproval', 'manualApproval'] as $property) {
+                $addresses = ReplyRequestValidator::addresses($rule[$property] ?? []);
+
+                if ($addresses === null) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    public static function decision(array $conversation, Profile $profile): string
+    {
+        $model = GatedConversation::query()->find($conversation['id']);
+        $owner = $model?->profile;
+        $reply = $model?->audience['interactionPolicy']['canReply'] ?? null;
+
+        if (! $owner || ! $owner->remote_url || ! is_array($reply) || $model->isLocked()) {
+            return GatedConversationService::NO;
+        }
+
+        $automatic = ReplyRequestValidator::addresses($reply['automaticApproval'] ?? []) ?? [];
+        $manual = ReplyRequestValidator::addresses($reply['manualApproval'] ?? []) ?? [];
+        $collections = [];
+
+        if (FollowerService::follows($profile->id, $owner->id)) {
+            $collections[] = $owner->followers_url ?: $owner->remote_url.'/followers';
+        }
+
+        if (FollowerService::follows($owner->id, $profile->id)) {
+            $collections[] = $owner->following_url ?: $owner->remote_url.'/following';
+        }
+
+        if ($model->circle_id && CircleService::isMember($model->circle_id, $profile->id)) {
+            $collections[] = $model->circle?->remote_url;
+        }
+
+        foreach ([[$profile->permalink()], $collections, [GatedFederationService::PUBLIC]] as $tier) {
+            if (array_intersect($tier, $automatic)) {
+                return GatedConversationService::YES;
+            }
+
+            if (array_intersect($tier, $manual)) {
+                return GatedConversationService::ASK;
+            }
+        }
+
+        return GatedConversationService::NO;
     }
 
     public static function add(array $payload, Closure $signer): bool
@@ -327,35 +417,51 @@ class GatedRemoteService
         }
 
         $owner = self::owner($conversation, $payload, $signer());
-        $root = $owner ? Status::query()->find($conversation->status_id) : null;
+        $root = $owner ? $conversation->status : null;
         $object = $payload['object'] ?? null;
         $published = self::time($payload['published'] ?? null);
+        $sequence = $payload['conversationSequence'] ?? null;
+        $stamp = ReplyRequestValidator::url($payload['replyAuthorization'] ?? null);
 
-        if (! $root || ! $published || ! is_array($object) || array_is_list($object)) {
+        if (! $root || ! $published || ! is_array($object) || ! is_int($sequence) || $sequence > 9007199254740991
+            || $sequence <= $conversation->conversation_sequence || ! $stamp
+            || ! ReplyRequestValidator::sameOrigin($stamp, $owner->remote_url)) {
             return true;
         }
 
-        if (($object['type'] ?? null) !== GatedConversationService::OBJECT_TYPE || ($object['context'] ?? null) !== $conversation->container_url) {
+        if ($published->isFuture() || $published->lte(now()->subHour())) {
+            self::touch($root->id);
+
             return true;
         }
 
-        $id = ReplyRequestValidator::url($object['id'] ?? null);
+        if (! $conversation->synced_at || ! isset($conversation->audience['published'])) {
+            $collection = self::readCollection($conversation, $root, $owner);
 
-        if (! $id) {
+            if (! $collection) {
+                self::touch($root->id);
+
+                return true;
+            }
+        }
+
+        $author = self::verifyComment($object, $conversation, $root);
+
+        if (! $author) {
             return true;
         }
 
-        self::admit($conversation, $root, $owner, $object, $published, false);
+        DB::transaction(function () use ($conversation, $root, $owner, $object, $author, $sequence, $published, $stamp) {
+            $locked = GatedConversation::query()->lockForUpdate()->find($conversation->id);
 
-        $held = GatedComment::query()
-            ->where('conversation_id', $conversation->id)
-            ->where('object_url', $id)
-            ->where('state', GatedComment::STATE_ADMITTED)
-            ->exists();
+            if (! $locked || $sequence <= $locked->conversation_sequence || self::removal($locked, $object['id']) >= $sequence) {
+                return;
+            }
 
-        if (! $held) {
-            SyncGatedContainer::dispatch((int) $conversation->id)->delay(now()->addSeconds(self::SYNC_EVERY))->onQueue('low');
-        }
+            if (! self::admit($locked, $root, $owner, $object, $author, $sequence, $published, $stamp)) {
+                self::touch($root->id);
+            }
+        });
 
         return true;
     }
@@ -369,36 +475,61 @@ class GatedRemoteService
         }
 
         $owner = self::owner($conversation, $payload, $signer());
-        $published = self::time($payload['published'] ?? null);
-        $object = $payload['object'] ?? null;
-        $id = ReplyRequestValidator::url(is_array($object) ? ($object['id'] ?? null) : $object);
+        $id = ReplyRequestValidator::url($payload['object'] ?? null);
+        $sequence = $payload['conversationSequence'] ?? null;
 
-        if (! $owner || ! $published || ! $id) {
+        if (! $owner || ! $id || ! is_int($sequence) || $sequence > 9007199254740991 || ! self::time($payload['published'] ?? null)) {
             return true;
         }
 
-        $gated = GatedComment::query()
-            ->where('conversation_id', $conversation->id)
-            ->where('object_url', $id)
-            ->first();
+        DB::transaction(function () use ($conversation, $owner, $id, $sequence) {
+            $locked = GatedConversation::query()->lockForUpdate()->find($conversation->id);
 
-        if (! $gated || ($gated->event_at && $published->lt($gated->event_at))) {
-            return true;
-        }
+            if (! $locked || $sequence <= $locked->conversation_sequence || self::removal($locked, $id) >= $sequence) {
+                return;
+            }
 
-        if ($gated->isAdmitted() || $gated->isPending()) {
-            GatedConversationService::remove($gated, $owner);
-        }
+            $gated = $locked->comments()->where('object_url', $id)->lockForUpdate()->first();
 
-        GatedComment::query()->whereKey($gated->id)->update(['event_at' => $published]);
+            if ($gated && ($gated->object_url !== $id || ($gated->isAdmitted() && $gated->conversation_sequence > $sequence))) {
+                return;
+            }
+
+            DB::table('gated_comment_events')->updateOrInsert(
+                ['conversation_id' => $locked->id, 'object_url' => $id],
+                ['sequence' => $sequence]
+            );
+
+            if ($gated?->isAdmitted()) {
+                self::withdraw($gated, $owner, $sequence);
+            }
+        });
 
         return true;
     }
 
+    private static function removal(GatedConversation $conversation, string $id): int
+    {
+        return (int) DB::table('gated_comment_events')->where('conversation_id', $conversation->id)
+            ->where('object_url', $id)->value('sequence');
+    }
+
+    private static function withdraw(GatedComment $gated, Profile $owner, int $sequence): void
+    {
+        $comment = $gated->status;
+
+        if ($comment && ! $comment->local && $comment->object_url === $gated->object_url) {
+            $comment->forceFill(['object_url' => null, 'url' => null, 'uri' => null])->saveQuietly();
+        }
+
+        $published = self::time($gated->payload['published'] ?? null);
+        GatedConversationService::remove($gated, $owner);
+        $gated->update(['conversation_sequence' => $sequence, 'event_at' => $published]);
+    }
+
     public static function answer(array $payload, Closure $signer, bool $accepted): bool
     {
-        $object = $payload['object'] ?? null;
-        $url = is_array($object) ? ($object['id'] ?? null) : $object;
+        $url = $payload['object'] ?? null;
         $id = self::requestId($url);
 
         if ($id === null) {
@@ -406,137 +537,136 @@ class GatedRemoteService
         }
 
         $gated = GatedComment::query()->find($id);
-        $conversation = $gated && $gated->request_url === $url ? GatedConversation::query()->find($gated->conversation_id) : null;
+        $conversation = $gated && $gated->request_url === $url ? $gated->conversation : null;
         $owner = $conversation && ! $conversation->isLocal() ? self::owner($conversation, $payload, $signer()) : null;
+        $commenter = $owner ? $gated->profile : null;
 
-        if (! $gated || ! $owner) {
+        if (! $commenter || $commenter->domain !== null || ! $gated->isPending()
+            || $url !== self::requestUrl($gated, $commenter)
+            || ! ReplyRequestValidator::activity($payload, $owner->remote_url, $commenter->permalink())) {
             return true;
         }
 
-        if (! $accepted) {
-            if ($gated->isPending()) {
-                GatedConversationService::decline($gated, $owner);
+        $stamp = ReplyRequestValidator::url($payload['result'] ?? null);
+        $sequence = null;
+
+        if ($accepted) {
+            $root = $conversation->status;
+            $comment = $gated->payload;
+
+            if (! $root || ! $stamp || ! ReplyRequestValidator::sameOrigin($stamp, $owner->remote_url)
+                || ! $comment || ! GatedProofService::verify($comment, $commenter)) {
+                return true;
             }
 
-            return true;
+            $receipt = self::fetch($stamp, $commenter);
+
+            if (! $receipt || ! GatedSnapshot::matchesReceipt($receipt, $stamp, $owner->remote_url, $root->object_url, $comment)) {
+                return true;
+            }
+
+            $sequence = $receipt['conversationSequence'];
         }
 
-        if ($gated->isPending()) {
-            GatedConversationService::approve($gated, $owner);
-        }
+        DB::transaction(function () use ($conversation, $owner, $id, $url, $accepted, $sequence, $stamp, $gated) {
+            $locked = GatedConversation::query()->lockForUpdate()->find($conversation->id);
+            $pending = $locked?->comments()->whereKey($id)->lockForUpdate()->first();
 
-        $result = $payload['result'] ?? null;
-        $stamp = ReplyRequestValidator::url(is_array($result) ? ($result['id'] ?? null) : $result);
+            if (! $pending?->isPending() || $pending->request_url !== $url || $pending->comment_revision !== $gated->comment_revision || $pending->authorization_url) {
+                return;
+            }
 
-        if ($stamp && ReplyRequestValidator::host($stamp) === strtolower((string) $owner->domain) && $gated->fresh()?->isAdmitted()) {
-            GatedComment::query()->whereKey($gated->id)->update(['authorization_url' => $stamp]);
-        }
+            if (! $accepted) {
+                GatedConversationService::decline($pending, $owner);
+            } elseif ($sequence > max($locked->conversation_sequence, self::removal($locked, $pending->object_url))) {
+                $pending->update(['authorization_url' => $stamp, 'conversation_sequence' => $sequence]);
+                self::touch($locked->status_id);
+            }
+        });
 
         return true;
     }
 
     public static function requestUrl(GatedComment $gated, Profile $commenter): string
     {
-        return $commenter->permalink('#gated/requests/'.$gated->id);
+        $revision = (int) $gated->comment_revision;
+
+        return $commenter->permalink('#gated/requests/'.$gated->id.($revision > 1 ? '/'.$revision : ''));
     }
 
     public static function sendRequest(GatedComment $gated, Status $comment): void
     {
+        self::submit($gated, $comment, false);
+    }
+
+    public static function sendUpdate(GatedComment $gated, Status $comment): void
+    {
+        self::submit($gated, $comment, true);
+    }
+
+    private static function submit(GatedComment $gated, Status $comment, bool $edit): void
+    {
         $context = self::remoteContext($gated);
         $commenter = $comment->profile;
 
-        if (! $context || ! $commenter || $commenter->domain !== null || ! $gated->isPending() || $gated->request_url) {
+        if (! $context || ! $commenter || $commenter->domain !== null || ! $gated->isPending()
+            || $comment->id !== $gated->status_id || $edit !== ($gated->comment_revision > 1)) {
             return;
         }
 
         [$conversation, $root, $owner] = $context;
         $url = self::requestUrl($gated, $commenter);
+        $object = GatedFederationService::commentObject($comment, $root, $gated, $conversation);
 
-        GatedComment::query()->whereKey($gated->id)->update(['request_url' => $url]);
+        if ($url === $gated->request_url || ($object['commentRevision'] ?? null) !== $gated->comment_revision
+            || ! ReplyRequestValidator::comment($object, $commenter->permalink())
+            || ! ReplyRequestValidator::matchesAudience($object, (array) $conversation->audience)) {
+            return;
+        }
+
+        $claimed = GatedComment::query()->whereKey($gated->id)->where('state', GatedComment::STATE_PENDING)
+            ->where('request_url', $gated->request_url)->where('comment_revision', $gated->comment_revision)
+            ->update(['request_url' => $url, 'authorization_url' => null]);
+
+        if (! $claimed) {
+            return;
+        }
+
         $gated->request_url = $url;
-
-        DeliverGatedActivity::dispatch((int) $commenter->id, (int) $owner->id, [
+        $activity = [
             '@context' => GatedFederationService::CONTEXT,
             'id' => $url,
-            'type' => 'ReplyRequest',
+            'type' => $edit ? 'Update' : 'ReplyRequest',
             'actor' => $commenter->permalink(),
             'to' => $owner->remote_url,
-            'object' => $root->object_url,
-            'instrument' => GatedFederationService::commentObject($comment, $root, $gated, $conversation),
-        ])->onQueue('high');
+            'object' => $edit ? $object : $root->object_url,
+        ];
+
+        if (! $edit) {
+            $activity['instrument'] = $object;
+        }
+
+        DeliverGatedActivity::dispatch((int) $commenter->id, (int) $owner->id, $activity)->onQueue('high');
     }
 
     public static function resendUnsent(): int
     {
-        $remote = GatedConversation::query()->whereNotNull('container_url')->select('id');
         $resent = 0;
+        $remote = GatedConversation::query()->whereNotNull('container_url')->select('id');
 
-        GatedComment::query()
-            ->whereNull('request_url')
-            ->whereIn('state', [GatedComment::STATE_ADMITTED, GatedComment::STATE_REMOVED])
-            ->whereIn('conversation_id', $remote)
-            ->chunkById(200, function ($rows) use (&$resent) {
+        GatedComment::query()->whereNull('request_url')->where('state', GatedComment::STATE_PENDING)
+            ->whereIn('conversation_id', $remote)->chunkById(200, function ($rows) use (&$resent) {
                 foreach ($rows as $gated) {
-                    $comment = Status::query()->find($gated->status_id);
+                    $comment = $gated->status;
 
-                    if (! $comment || ! $comment->local || $comment->scope !== GatedConversationService::SCOPE) {
-                        continue;
+                    if ($comment?->local && $comment->scope === GatedConversationService::SCOPE) {
+                        self::submit($gated, $comment, $gated->comment_revision > 1);
+                        $resent += (int) (bool) $gated->request_url;
                     }
-
-                    $wasAdmitted = $gated->isAdmitted();
-
-                    $gated->update([
-                        'state' => GatedComment::STATE_PENDING,
-                        'decided_at' => null,
-                        'decided_by' => null,
-                        'event_at' => null,
-                        'authorization_url' => null,
-                    ]);
-
-                    if ($wasAdmitted && $comment->in_reply_to_id) {
-                        Status::whereKey($comment->in_reply_to_id)->where('reply_count', '>', 0)->decrement('reply_count');
-                        StatusService::del($comment->in_reply_to_id);
-                    }
-
-                    GatedConversation::query()->whereKey($gated->conversation_id)->toBase()->update([
-                        'comments_count' => GatedComment::query()
-                            ->where('conversation_id', $gated->conversation_id)
-                            ->where('state', GatedComment::STATE_ADMITTED)
-                            ->count(),
-                    ]);
-                    GatedConversationService::forget(GatedConversation::query()->whereKey($gated->conversation_id)->value('status_id'));
-                    StatusService::del($comment->id);
-
-                    self::sendRequest($gated->fresh(), $comment);
-                    $resent++;
                 }
             });
 
         return $resent;
-    }
-
-    public static function sendUpdate(GatedComment $gated, Status $comment): void
-    {
-        $context = self::remoteContext($gated);
-        $commenter = $comment->profile;
-
-        if (! $context || ! $commenter || ! $gated->request_url || ! ($gated->isPending() || $gated->isAdmitted())) {
-            return;
-        }
-
-        [$conversation, $root, $owner] = $context;
-        $now = now();
-        $object = GatedFederationService::commentObject($comment, $root, $gated, $conversation);
-        $object['updated'] = ($comment->edited_at ?? $now)->toAtomString();
-
-        DeliverGatedActivity::dispatch((int) $commenter->id, (int) $owner->id, [
-            '@context' => GatedFederationService::CONTEXT,
-            'id' => $comment->permalink('#updates/'.$now->getTimestampMs()),
-            'type' => 'Update',
-            'actor' => $commenter->permalink(),
-            'to' => $owner->remote_url,
-            'object' => $object,
-        ])->onQueue('high');
     }
 
     public static function deletion(Status $comment, Profile $author): ?array
@@ -544,7 +674,7 @@ class GatedRemoteService
         $gated = GatedComment::query()->where('status_id', $comment->id)->first();
         $context = $gated ? self::remoteContext($gated) : null;
 
-        if (! $context || ! $gated->request_url || ! ($gated->isPending() || $gated->isAdmitted())) {
+        if (! $context || $author->domain !== null || $gated->profile_id !== $author->id || ! $gated->request_url || ! ($gated->isPending() || $gated->isAdmitted())) {
             return null;
         }
 
@@ -557,10 +687,8 @@ class GatedRemoteService
                 'type' => 'Delete',
                 'actor' => $author->permalink(),
                 'to' => [$context[2]->remote_url],
-                'object' => [
-                    'id' => $comment->url(),
-                    'type' => 'Tombstone',
-                ],
+                'object' => $gated->object_url,
+                'target' => $context[0]->container_url,
             ],
             'inboxes' => [$inbox],
         ];
@@ -582,80 +710,6 @@ class GatedRemoteService
         if (Cache::add(self::SYNC_LOCK.$conversation['id'], 1, self::SYNC_EVERY)) {
             SyncGatedContainer::dispatch((int) $conversation['id'])->onQueue('low');
         }
-    }
-
-    public static function sync(GatedConversation $conversation): void
-    {
-        if (! GatedFederationService::enabled() || $conversation->isLocal()) {
-            return;
-        }
-
-        $root = Status::query()->find($conversation->status_id);
-        $owner = Profile::query()->find($conversation->profile_id);
-
-        if (! $root || ! $owner || $owner->domain === null || $owner->status !== null) {
-            return;
-        }
-
-        $collection = self::fetch($conversation->container_url);
-
-        if (
-            ! $collection
-            || ($collection['id'] ?? null) !== $conversation->container_url
-            || ($collection['attributedTo'] ?? null) !== $owner->remote_url
-            || ! in_array($collection['type'] ?? null, ['OrderedCollection', 'Collection'], true)
-        ) {
-            GatedConversation::query()->whereKey($conversation->id)->toBase()->update(['synced_at' => now()]);
-
-            return;
-        }
-
-        [$items, $complete] = self::walk($collection, $conversation->container_url);
-        $listed = [];
-
-        foreach (array_reverse($items) as $item) {
-            $id = ReplyRequestValidator::url(is_array($item) ? ($item['id'] ?? null) : $item);
-
-            if (! $id) {
-                continue;
-            }
-
-            $listed[$id] = true;
-
-            $held = GatedComment::query()
-                ->where('conversation_id', $conversation->id)
-                ->where('object_url', $id)
-                ->where('state', GatedComment::STATE_ADMITTED)
-                ->exists();
-
-            if ($held) {
-                continue;
-            }
-
-            if (Helpers::isLocalDomain(ReplyRequestValidator::host($id))) {
-                self::admit($conversation, $root, $owner, ['id' => $id], null, true);
-
-                continue;
-            }
-
-            $object = is_array($item) ? $item : self::fetchComment($id);
-
-            if ($object && ($object['context'] ?? null) === $conversation->container_url) {
-                self::admit($conversation, $root, $owner, $object, null, ! is_array($item));
-            }
-        }
-
-        if ($complete) {
-            GatedComment::query()
-                ->where('conversation_id', $conversation->id)
-                ->where('state', GatedComment::STATE_ADMITTED)
-                ->where('updated_at', '<', now()->subSeconds(self::SETTLE))
-                ->get()
-                ->reject(fn (GatedComment $gated) => isset($listed[$gated->object_url]))
-                ->each(fn (GatedComment $gated) => GatedConversationService::remove($gated, $owner));
-        }
-
-        GatedConversation::query()->whereKey($conversation->id)->toBase()->update(['synced_at' => now()]);
     }
 
     public static function policy(array $interactionPolicy, Profile $owner): array
@@ -682,215 +736,354 @@ class GatedRemoteService
         return [$policy, false];
     }
 
-    private static function admit(GatedConversation $conversation, Status $root, Profile $owner, array $object, ?CarbonInterface $published, bool $trusted): void
+    private static function verifyComment(array $object, GatedConversation $conversation, Status $root): ?Profile
     {
-        $id = ReplyRequestValidator::url($object['id'] ?? null);
+        $actor = ReplyRequestValidator::url($object['attributedTo'] ?? null);
 
-        if (! $id) {
-            return;
+        if (! $actor || ! ReplyRequestValidator::comment($object, $actor)
+            || $object['context'] !== $conversation->container_url || $object['id'] === $root->object_url
+            || ! ReplyRequestValidator::matchesAudience($object, (array) $conversation->audience)) {
+            return null;
         }
 
-        $existing = GatedComment::query()
-            ->where('conversation_id', $conversation->id)
-            ->where('object_url', $id)
-            ->first();
+        if ($object['inReplyTo'] !== $root->object_url) {
+            $other = GatedComment::query()->where('object_url', $object['inReplyTo'])
+                ->where('conversation_id', '!=', $conversation->id)->exists();
 
-        if ($existing && $published && $existing->event_at && $published->lt($existing->event_at)) {
-            return;
+            if ($other || Status::query()->where('object_url', $object['inReplyTo'])->where('scope', '!=', GatedConversationService::SCOPE)->exists()) {
+                return null;
+            }
         }
 
-        if (Helpers::isLocalDomain(ReplyRequestValidator::host($id))) {
-            if ($existing) {
-                self::confirmOwn($existing, $owner, $object, $published);
+        if (Helpers::isLocalDomain(ReplyRequestValidator::host($actor))) {
+            $author = $conversation->comments()->where('object_url', $object['id'])->first()?->profile;
+        } else {
+            $author = Profile::query()->where('remote_url', $actor)->first() ?? Helpers::profileFetch($actor);
+        }
+
+        if (! $author || $author->status !== null || $author->permalink() !== $actor
+            || ($author->domain && ! FederationPolicy::allows($author->domain))
+            || GatedConversationService::blocked(GatedConversationService::present($conversation), $author)
+            || ! GatedProofService::verify($object, $author)) {
+            return null;
+        }
+
+        return $author;
+    }
+
+    private static function admit(
+        GatedConversation $conversation,
+        Status $root,
+        Profile $owner,
+        array $object,
+        Profile $author,
+        int $sequence,
+        CarbonInterface $verified,
+        ?string $stamp = null
+    ): bool {
+        $id = $object['id'];
+        $snapshot = $stamp === null;
+        $revision = $object['commentRevision'];
+        $existing = $conversation->comments()->where('object_url', $id)->lockForUpdate()->first();
+
+        if ($existing && ($existing->object_url !== $id || $existing->profile_id !== $author->id)) {
+            return false;
+        }
+
+        if ($existing && $existing->conversation_sequence > $sequence) {
+            return true;
+        }
+
+        if ($existing && in_array($existing->state, [GatedComment::STATE_DECLINED, GatedComment::STATE_WITHDRAWN], true)) {
+            return true;
+        }
+
+        $same = $existing && $existing->comment_revision === $revision
+            && ($existing->payload['proof']['proofValue'] ?? null) === $object['proof']['proofValue'];
+
+        if ($existing && $existing->payload && ! ReplyRequestValidator::sameSubmission($existing->payload, $object)) {
+            return false;
+        }
+
+        if ($existing?->isPending() && $revision < $existing->comment_revision) {
+            return true;
+        }
+
+        if ($existing?->isAdmitted() && ! $snapshot && $existing->conversation_sequence === $sequence && $same) {
+            return true;
+        }
+
+        if ($existing && ($revision < $existing->comment_revision
+            || (! $same && $existing->hasSignedRevision() && $existing->comment_revision === $revision)
+            || (! $snapshot && $existing->isAdmitted() && $existing->conversation_sequence === $sequence))) {
+            if (! $snapshot && $existing->isAdmitted()) {
+                $existing->update(['verified_at' => null]);
+                StatusService::del($existing->status_id);
             }
 
-            return;
+            return false;
         }
 
-        $comment = $trusted ? $object : self::authentic($object, $owner);
+        $changes = [
+            'conversation_sequence' => $sequence,
+            'comment_revision' => $revision,
+            'payload' => $object,
+            'authorization_url' => $stamp ?? ($same ? $existing->authorization_url : null),
+            'event_at' => $verified,
+            'verified_at' => $verified,
+        ];
 
-        if (! $comment || ($comment['context'] ?? null) !== $conversation->container_url) {
-            return;
+        if ($author->domain === null) {
+            if (! $same || ! $existing->status?->local || (! $existing->isPending() && ! $existing->isAdmitted())) {
+                return false;
+            }
+
+            if ($existing->isPending() && $existing->authorization_url && ! $snapshot
+                && ($existing->authorization_url !== $stamp || $existing->conversation_sequence !== $sequence)) {
+                return false;
+            }
+
+            $existing->update($changes);
+
+            return $existing->isAdmitted() || GatedConversationService::approve($existing, $owner);
         }
 
-        if (! is_string($comment['attributedTo'] ?? null) || ! ReplyRequestValidator::comment($comment, $comment['attributedTo'])) {
-            return;
+        if ($existing?->isAdmitted()) {
+            if (! $same) {
+                $status = $existing->status;
+
+                if (! $status || $status->local || $status->object_url !== $id || $status->profile_id !== $author->id) {
+                    return false;
+                }
+
+                (new StatusRemoteUpdatePipeline($object + ['content' => '', 'attachment' => []]))->handle();
+                StatusTagsPipeline::dispatch($object, $status->fresh())->afterCommit();
+            }
+
+            $existing->update($changes);
+
+            return true;
         }
 
-        if ($existing && $existing->isAdmitted() && $existing->status_id) {
-            (new StatusRemoteUpdatePipeline($comment))->handle();
-            GatedComment::query()->whereKey($existing->id)->update(['event_at' => $published ?? now()]);
-
-            return;
+        if ($existing && ($existing->state !== GatedComment::STATE_REMOVED
+            || $existing->comment_revision >= $revision
+            || ($existing->event_at && $existing->event_at->timestamp !== self::time($object['published'])?->timestamp)
+            || ($existing->parent_url ?? $root->object_url) !== $object['inReplyTo'])) {
+            return false;
         }
 
-        $author = Helpers::profileFetch($comment['attributedTo']);
-        $parent = self::parent($comment['inReplyTo'] ?? null, $root, $conversation);
+        $parentUrl = $object['inReplyTo'] === $root->object_url ? null : $object['inReplyTo'];
+        $parent = $parentUrl ? $conversation->comments()->where('object_url', $parentUrl)
+            ->where('state', GatedComment::STATE_ADMITTED)->first()?->status : null;
+        $parent ??= $root;
+        $status = GatedConversationHandler::store($author, $object, $parent);
 
-        if (! $author || $author->domain === null || $author->status !== null || ! $parent) {
-            return;
-        }
-
-        if ($author->remote_url !== $comment['attributedTo'] || GatedConversationService::blocked(GatedConversationService::present($conversation), $author)) {
-            return;
+        if (! $status) {
+            return false;
         }
 
         $existing?->delete();
-
-        $status = GatedConversationHandler::store($author, $comment, $parent);
-
-        if (! $status) {
-            return;
-        }
-
         GatedConversationService::record(GatedConversationService::present($conversation), $parent, $status, GatedConversationService::YES, [
+            ...$changes,
             'object_url' => $id,
-            'event_at' => $published ?? now(),
+            'parent_url' => $parentUrl,
         ]);
 
-        StatusTagsPipeline::dispatch($comment, $status);
+        return true;
     }
 
-    private static function confirmOwn(GatedComment $gated, Profile $owner, array $object, ?CarbonInterface $published): void
+    private static function resolveComment(array $object, string $fetchedFrom): ?Status
     {
-        $comment = Status::query()->find($gated->status_id);
+        $context = ReplyRequestValidator::url($object['context'] ?? null);
+        $id = ReplyRequestValidator::url($object['id'] ?? null);
 
-        if (! $comment || ! $comment->local) {
+        if (! $context || ! $id || ! ReplyRequestValidator::sameOrigin($fetchedFrom, $id)) {
+            return null;
+        }
+
+        $collection = self::fetch($context);
+        $post = ReplyRequestValidator::url($collection['gatedPost'] ?? null);
+        $owner = ReplyRequestValidator::url($collection['attributedTo'] ?? null);
+
+        if (! $post || ! $owner || ! GatedSnapshot::belongsTo($collection, $context, $post, $owner)) {
+            return null;
+        }
+
+        $root = self::fetch($post);
+
+        if (! $root || ! self::isRootObject($root) || ($root['id'] ?? null) !== $post
+            || ($root['context'] ?? null) !== $context || ($root['attributedTo'] ?? null) !== $owner) {
+            return null;
+        }
+
+        $status = self::resolve($root, $post);
+        $conversation = $status ? GatedConversation::query()->where('status_id', $status->id)->where('container_url', $context)->first() : null;
+
+        if (! $conversation || ! in_array($status->scope, GatedConversationService::ROOT_SCOPES, true)) {
+            return null;
+        }
+
+        self::sync($conversation);
+        $admitted = $conversation->comments()->where('object_url', $id)->where('state', GatedComment::STATE_ADMITTED)
+            ->where('verified_at', '>', now()->subHour())->first();
+
+        return $admitted && $admitted->object_url === $id && $admitted->hasSignedRevision() ? $admitted->status : null;
+    }
+
+    private static function reader(GatedConversation $conversation, Status $root): Profile|false|null
+    {
+        if (in_array($root->scope, [...GatedConversationService::ROOT_SCOPES, CircleService::PUBLIC_SCOPE], true)) {
+            return null;
+        }
+
+        if (! $conversation->circle_id || $root->scope !== CircleService::SCOPE) {
+            return false;
+        }
+
+        return Profile::query()->whereIn('id', CircleService::memberIds($conversation->circle_id))
+            ->whereNull('domain')->whereNull('status')->whereNotNull('private_key')->first() ?? false;
+    }
+
+    private static function readCollection(GatedConversation $conversation, Status $root, Profile $owner, ?int &$ttl = null): ?array
+    {
+        $reader = self::reader($conversation, $root);
+
+        if ($reader === false || ! ReplyRequestValidator::sameOrigin($conversation->container_url, $owner->remote_url)) {
+            return null;
+        }
+
+        $collection = self::fetch($conversation->container_url, $reader, $ttl);
+
+        return $collection && GatedSnapshot::belongsTo($collection, $conversation->container_url, $root->object_url, $owner->remote_url)
+            ? $collection : null;
+    }
+
+    public static function sync(GatedConversation $conversation): void
+    {
+        if (! GatedFederationService::enabled() || $conversation->isLocal()) {
             return;
         }
 
-        if ($gated->isPending()) {
-            GatedConversationService::approve($gated, $owner);
+        $root = $conversation->status;
+        $owner = $conversation->profile;
+
+        if (! $root || ! $root->object_url || ! $owner || ! $owner->remote_url || $owner->status !== null || $root->local
+            || ! ReplyRequestValidator::sameOrigin($root->object_url, $owner->remote_url)) {
+            return;
         }
 
-        $stamp = ReplyRequestValidator::url($object['replyAuthorization'] ?? null);
-        $changes = ['event_at' => $published ?? now()];
+        $reader = self::reader($conversation, $root);
 
-        if ($stamp && ReplyRequestValidator::host($stamp) === strtolower((string) $owner->domain) && ! $gated->authorization_url) {
-            $changes['authorization_url'] = $stamp;
+        if ($reader === false) {
+            return;
         }
 
-        GatedComment::query()->whereKey($gated->id)->update($changes);
-    }
+        $started = now();
+        $ttl = self::MAX_AGE;
+        $object = self::fetch($root->object_url, $reader, $ttl);
 
-    private static function authentic(array $object, Profile $owner): ?array
-    {
-        $id = ReplyRequestValidator::url($object['id'] ?? null);
-        $author = $object['attributedTo'] ?? null;
+        if (($object['type'] ?? null) === 'Tombstone' && ($object['id'] ?? null) === $root->object_url) {
+            RemoteStatusDelete::dispatch($root)->onQueue('delete');
 
-        if (! $id || ! is_string($author) || ReplyRequestValidator::host($author) !== ReplyRequestValidator::host($id)) {
-            return null;
+            return;
         }
 
-        if (($object['type'] ?? null) !== GatedConversationService::OBJECT_TYPE) {
-            return null;
+        if (! $object || ! self::matchesRoot($object, $root, $conversation, $owner)) {
+            return;
         }
 
-        if (ReplyRequestValidator::host($id) === ReplyRequestValidator::host((string) $owner->remote_url)) {
-            return $object;
+        $collection = self::readCollection($conversation, $root, $owner, $ttl);
+
+        if (! $collection || $collection['conversationSequence'] < $conversation->conversation_sequence) {
+            return;
         }
 
-        $fetched = self::fetchComment($id);
+        $sequence = $collection['conversationSequence'];
+        $items = GatedSnapshot::read($collection, function ($url) use ($reader, &$ttl) {
+            return self::fetch($url, $reader, $ttl);
+        });
 
-        return $fetched && $fetched['attributedTo'] === $author ? $fetched : null;
-    }
-
-    private static function fetchComment(string $id): ?array
-    {
-        $object = self::fetch($id);
-        $author = $object['attributedTo'] ?? null;
-
-        if (
-            ! $object
-            || ($object['id'] ?? null) !== $id
-            || ($object['type'] ?? null) !== GatedConversationService::OBJECT_TYPE
-            || ! is_string($author)
-            || ReplyRequestValidator::host($author) !== ReplyRequestValidator::host($id)
-        ) {
-            return null;
+        if ($items === null || $ttl <= 0) {
+            return;
         }
 
-        return $object;
-    }
+        $verified = $started->subSeconds(self::MAX_AGE - $ttl);
+        $authors = [];
 
-    private static function parent(mixed $inReplyTo, Status $root, GatedConversation $conversation): ?Status
-    {
-        if (! is_string($inReplyTo) || $inReplyTo === '') {
-            return null;
-        }
+        foreach ($items as $id => $item) {
+            $authors[$id] = self::verifyComment($item, $conversation, $root);
 
-        if ($inReplyTo === $root->object_url) {
-            return $root;
-        }
-
-        $gated = GatedComment::query()
-            ->where('conversation_id', $conversation->id)
-            ->where('object_url', $inReplyTo)
-            ->where('state', GatedComment::STATE_ADMITTED)
-            ->first();
-
-        return $gated && $gated->status_id ? Status::query()->find($gated->status_id) : null;
-    }
-
-    private static function walk(array $collection, string $base): array
-    {
-        $items = [];
-        $page = $collection['first'] ?? $collection;
-        $pages = 0;
-
-        while ($pages < self::SYNC_PAGES) {
-            if (is_string($page)) {
-                $page = ReplyRequestValidator::host($page) === ReplyRequestValidator::host($base) ? self::fetch($page) : null;
+            if (! $authors[$id]) {
+                return;
             }
+        }
 
-            if (! is_array($page)) {
-                return [$items, false];
-            }
+        try {
+            DB::transaction(function () use ($conversation, $root, $owner, $items, $authors, $sequence, $verified) {
+                $locked = GatedConversation::query()->lockForUpdate()->find($conversation->id);
 
-            $pages++;
-
-            foreach ((array) ($page['orderedItems'] ?? $page['items'] ?? []) as $item) {
-                if (count($items) >= self::SYNC_ITEMS) {
-                    return [$items, false];
+                if (! $locked || $locked->conversation_sequence > $sequence || ! Status::whereKey($root->id)->exists()) {
+                    return;
                 }
 
-                $items[] = $item;
-            }
+                foreach (array_reverse($items, true) as $id => $item) {
+                    $removed = self::removal($locked, $id);
 
-            $next = $page['next'] ?? null;
+                    if ($removed > $sequence) {
+                        continue;
+                    }
 
-            if (! is_string($next) || $next === '') {
-                return [$items, true];
-            }
+                    if ($removed === $sequence || ! self::admit($locked, $root, $owner, $item, $authors[$id], $sequence, $verified)) {
+                        throw new \UnexpectedValueException('Inconsistent gated collection');
+                    }
+                }
 
-            $page = $next;
+                $missing = $locked->comments()->where('state', GatedComment::STATE_ADMITTED)
+                    ->where('conversation_sequence', '<=', $sequence)->whereNotIn('object_url', array_keys($items))->get();
+
+                foreach ($missing as $gated) {
+                    self::withdraw($gated, $owner, $sequence);
+                }
+
+                DB::table('gated_comment_events')->where('conversation_id', $locked->id)->where('sequence', '<=', $sequence)->delete();
+                GatedConversation::query()->whereKey($locked->id)->toBase()->update([
+                    'conversation_sequence' => $sequence,
+                    'synced_at' => now(),
+                ]);
+                DB::afterCommit(fn () => GatedConversationService::forget($locked->status_id));
+            });
+        } catch (\UnexpectedValueException) {
+            return;
         }
-
-        return [$items, false];
     }
 
-    private static function fetch(string $url): ?array
+    private static function fetch(string $url, ?Profile $reader = null, ?int &$ttl = null): ?array
     {
-        $body = ActivityPubFetchService::get($url);
-        $data = is_string($body) ? json_decode($body, true) : null;
+        if (! ReplyRequestValidator::url($url) || Helpers::isLocalDomain(ReplyRequestValidator::host($url))) {
+            return null;
+        }
+
+        $data = ActivityPubFetchService::fetchRequest($url, true, [], $reader, true, $ttl);
 
         return is_array($data) && ! array_is_list($data) ? $data : null;
     }
 
     private static function targetConversation(array $payload): ?GatedConversation
     {
-        $target = ReplyRequestValidator::url(is_array($payload['target'] ?? null) ? ($payload['target']['id'] ?? null) : ($payload['target'] ?? null));
+        $target = ReplyRequestValidator::url($payload['target'] ?? null);
 
-        return $target ? GatedConversation::query()->where('container_url', $target)->first() : null;
+        $conversation = $target ? GatedConversation::query()->where('container_url', $target)->first() : null;
+
+        return $conversation && $conversation->container_url === $target ? $conversation : null;
     }
 
     private static function owner(GatedConversation $conversation, array $payload, mixed $signer): ?Profile
     {
-        if (! $signer instanceof Profile || (int) $conversation->profile_id !== (int) $signer->id || $signer->domain === null) {
+        if (! $signer instanceof Profile || (int) $conversation->profile_id !== (int) $signer->id || $signer->domain === null || $signer->status !== null) {
             return null;
         }
 
-        return ($payload['actor'] ?? null) === $signer->remote_url ? $signer : null;
+        return GatedFederationService::enabled() && self::validActivity($payload, $signer) ? $signer : null;
     }
 
     private static function remoteContext(GatedComment $gated): ?array
@@ -918,12 +1111,12 @@ class GatedRemoteService
 
         $fragment = parse_url($url, PHP_URL_FRAGMENT);
 
-        return is_string($fragment) && preg_match('#^gated/requests/(\d+)$#', $fragment, $match) ? (int) $match[1] : null;
+        return is_string($fragment) && preg_match('#^gated/requests/(\d+)(?:/\d+)?$#', $fragment, $match) ? (int) $match[1] : null;
     }
 
     private static function time(mixed $value): ?CarbonInterface
     {
-        if (! is_string($value) || ! Helpers::validateTimestamp($value)) {
+        if (! ReplyRequestValidator::timestamp($value) || ! Helpers::validateTimestamp($value)) {
             return null;
         }
 

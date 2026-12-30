@@ -21,7 +21,7 @@ class MessagesController extends AdminApiController
 
     public function index(Request $request): JsonResponse
     {
-        $this->staff($request, 'messages');
+        $actor = $this->staff($request, 'messages');
 
         $data = $request->validate([
             'status' => 'sometimes|in:open,closed,all',
@@ -41,7 +41,7 @@ class MessagesController extends AdminApiController
         $hasMore = $items->count() > self::PER_PAGE;
 
         return $this->json([
-            'data' => $items->take(self::PER_PAGE)->map(fn (Contact $contact) => $this->present($contact))->values()->all(),
+            'data' => $items->take(self::PER_PAGE)->map(fn (Contact $contact) => $this->present($contact, $actor))->values()->all(),
             'meta' => [
                 'page' => $page,
                 'per_page' => self::PER_PAGE,
@@ -58,9 +58,9 @@ class MessagesController extends AdminApiController
 
     public function show(Request $request, $id): JsonResponse
     {
-        $this->staff($request, 'messages');
+        $actor = $this->staff($request, 'messages');
 
-        return $this->json($this->present(Contact::with('user')->findOrFail((int) $id)));
+        return $this->json($this->present(Contact::with('user')->findOrFail((int) $id), $actor));
     }
 
     public function reply(Request $request, $id): JsonResponse
@@ -100,7 +100,7 @@ class MessagesController extends AdminApiController
 
         $this->audit($actor, 'message.reply', 'message', $contact->id, ['account' => $user->username]);
 
-        return $this->json($this->present($contact));
+        return $this->json($this->present($contact, $actor));
     }
 
     public function resolve(Request $request, $id): JsonResponse
@@ -122,7 +122,7 @@ class MessagesController extends AdminApiController
             $this->audit($actor, $resolved ? 'message.resolve' : 'message.reopen', 'message', $contact->id);
         }
 
-        return $this->json($this->present($contact));
+        return $this->json($this->present($contact, $actor));
     }
 
     protected function scoped(string $status): Builder
@@ -139,14 +139,14 @@ class MessagesController extends AdminApiController
         return $user && $user->status === null ? $user : null;
     }
 
-    protected function present(Contact $contact): array
+    protected function present(Contact $contact, User $actor): array
     {
         $user = $this->sender($contact);
 
         return [
             'id' => (string) $contact->id,
             'account' => $user ? AdminPresenter::account((int) $user->profile_id) : null,
-            'email' => AdminPresenter::maskEmail($user?->email),
+            'email' => AdminPresenter::email($user?->email, $actor),
             'message' => (string) $contact->message,
             'wants_reply' => (bool) $contact->response_requested,
             'response' => $contact->response,
