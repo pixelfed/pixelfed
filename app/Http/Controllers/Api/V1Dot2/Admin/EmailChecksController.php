@@ -40,7 +40,7 @@ class EmailChecksController extends AdminApiController
                     'profile_id' => (string) $user->profile_id,
                     'username' => (string) $user->username,
                     'avatar' => is_array($account) ? ($account['avatar'] ?? null) : null,
-                    'email' => $actor->is_admin ? $user->email : AdminPresenter::maskEmail($user->email),
+                    'email' => AdminPresenter::email($user->email, $actor),
                     'posts' => is_array($account) ? (int) ($account['statuses_count'] ?? 0) : 0,
                     'created_at' => $user->created_at?->toIso8601String(),
                 ];

@@ -154,6 +154,15 @@ class AdminPresenter
         return $clean === '' ? null : Str::limit($clean, $limit, '…');
     }
 
+    public static function email(?string $email, User $actor): ?string
+    {
+        if (! $email || ! str_contains($email, '@')) {
+            return null;
+        }
+
+        return $actor->is_admin ? $email : self::maskEmail($email);
+    }
+
     public static function maskEmail(?string $email): ?string
     {
         if (! $email || ! str_contains($email, '@')) {
