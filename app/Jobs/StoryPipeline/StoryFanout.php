@@ -2,8 +2,10 @@
 
 namespace App\Jobs\StoryPipeline;
 
+use App\Models\Profile;
 use App\Models\Story;
-use App\Services\ActivityPubDeliveryService;
+use App\Services\ActivityPubFanoutService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FollowerService;
 use App\Services\FractalService;
 use App\Services\StoryService;
@@ -47,13 +49,19 @@ class StoryFanout implements ShouldQueue
         $story = $this->story;
         $profile = $story->profile;
 
-        if ($story->local == false || $story->remote_url) {
+        if ($story->local == false || $story->remote_url || $story->local_only) {
             return;
         }
 
         StoryService::delLatest($story->profile_id);
 
         $audience = FollowerService::softwareAudience($story->profile_id, 'pixelfed');
+        $post = is_array($story->story) && is_array($story->story['post'] ?? null) ? $story->story['post'] : null;
+        $author = $post && isset($post['profile_id']) ? Profile::query()->find($post['profile_id']) : null;
+
+        if ($author && $author->domain !== null && ($author->sharedInbox ?: $author->inbox_url) && FederationPolicy::allows($author->domain)) {
+            $audience = array_values(array_unique([...(array) $audience, $author->sharedInbox ?: $author->inbox_url]));
+        }
 
         if (empty($audience)) {
             return;
@@ -61,6 +69,6 @@ class StoryFanout implements ShouldQueue
 
         $activity = FractalService::item($story, new CreateStory);
 
-        ActivityPubDeliveryService::pool($profile, $audience, $activity);
+        ActivityPubFanoutService::dispatch($profile, $activity, $audience);
     }
 }

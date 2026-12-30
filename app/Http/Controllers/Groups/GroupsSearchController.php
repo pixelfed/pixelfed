@@ -10,6 +10,7 @@ use App\Models\GroupMember;
 use App\Models\Profile;
 use App\Services\AccountService;
 use App\Services\Groups\GroupActivityPubService;
+use App\Services\Groups\GroupNotificationService;
 use App\Services\GroupService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\Request;
@@ -27,10 +28,10 @@ class GroupsSearchController extends Controller
         abort_if(! $request->user(), 404);
         $this->validate($request, [
             'uids' => 'required',
-            'g' => 'required',
+            'g' => 'required|integer',
         ]);
         $uid = $request->input('uids');
-        $gid = $request->input('g');
+        $gid = $request->integer('g');
         $pid = $request->user()->profile_id;
         $group = Group::findOrFail($gid);
         abort_if(! $group->isMember($pid), 404);
@@ -55,23 +56,25 @@ class GroupsSearchController extends Controller
             ->all();
 
         $alreadyInvitedIds = GroupInvitation::whereGroupId($group->id)
-            ->whereFromProfileId($pid)
             ->whereIn('to_profile_id', $profiles->pluck('id'))
             ->pluck('to_profile_id')
+            ->merge(GroupMember::whereGroupId($group->id)->whereIn('profile_id', $profiles->pluck('id'))->pluck('profile_id'))
             ->all();
 
         $profiles
             ->filter(fn ($u): bool => in_array($u->id, $followedIds))
             ->filter(fn ($u): bool => ! in_array($u->id, $alreadyInvitedIds))
-            ->each(function ($u) use ($gid, $pid) {
+            ->filter(fn ($u): bool => ! GroupService::isBlocked($group->id, $u->id))
+            ->each(function ($u) use ($group, $pid) {
                 $gi = new GroupInvitation;
-                $gi->group_id = $gid;
+                $gi->group_id = $group->id;
                 $gi->from_profile_id = $pid;
                 $gi->to_profile_id = $u->id;
-                $gi->to_local = true;
-                $gi->from_local = $u->domain == null;
+                $gi->role = $group->selfRole($pid);
+                $gi->to_local = $u->domain == null;
+                $gi->from_local = true;
                 $gi->save();
-                // GroupMemberInvite::dispatch($gi);
+                GroupNotificationService::notify((int) $u->id, (int) $pid, 'group:invite', (int) $group->id, Group::class);
             });
 
         return [200];

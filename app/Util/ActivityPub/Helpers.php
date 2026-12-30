@@ -3,9 +3,11 @@
 namespace App\Util\ActivityPub;
 
 use App\Jobs\AvatarPipeline\RemoteAvatarFetch;
+use App\Jobs\CustomEmojiPipeline\ImportRemoteEmoji;
 use App\Jobs\HomeFeedPipeline\FeedInsertRemotePipeline;
 use App\Jobs\InstancePipeline\FetchNodeinfoPipeline;
 use App\Jobs\MediaPipeline\MediaStoragePipeline;
+use App\Jobs\MediaPipeline\RemoteVideoPosterPipeline;
 use App\Jobs\StatusPipeline\StatusReplyPipeline;
 use App\Jobs\StatusPipeline\StatusTagsPipeline;
 use App\Models\Instance;
@@ -19,21 +21,40 @@ use App\Services\AccountService;
 use App\Services\ActivityPubDeliveryService;
 use App\Services\ActivityPubFetchService;
 use App\Services\ActorKeyService;
+use App\Services\CameraService;
 use App\Services\CollectionService;
 use App\Services\ContentCredentials\ContentCredentialService;
 use App\Services\DomainService;
+use App\Services\Federation\FederationPolicy;
+use App\Services\Federation\RemoteProfileCountsService;
 use App\Services\FetchCacheService;
+use App\Services\FollowerService;
 use App\Services\FollowersSyncService;
+use App\Services\GatedConversationService;
 use App\Services\InstanceService;
+use App\Services\Media\AltTextService;
+use App\Services\Media\ExifData;
+use App\Services\Media\FocalPoint;
+use App\Services\Media\RemoteVideoPoster;
 use App\Services\MediaPathService;
 use App\Services\NetworkTimelineService;
+use App\Services\PostLanguageService;
+use App\Services\ProfileFieldService;
+use App\Services\QuotePostService;
+use App\Services\RemoteCollectionService;
+use App\Services\RemoteStarterKitService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
+use App\Services\RemoteVideos\RemoteVideoService;
+use App\Services\RemoteVideos\VideoObjectParser;
 use App\Services\SanitizeService;
+use App\Services\StarterKitConsentService;
 use App\Services\UserFilterService;
 use App\Services\WebfingerService;
 use App\Util\Media\License;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use League\Uri\Uri;
@@ -49,6 +70,8 @@ class Helpers
     private const string URL_CACHE_PREFIX = 'helpers:url:';
 
     private const int FETCH_CACHE_TTL = 15;
+
+    private const int FETCH_JSON_DEPTH = 16;
 
     /**
      * Seconds a failed fetch is remembered. Kept short on purpose: a failed
@@ -136,6 +159,10 @@ class Helpers
      * rendered in the UI anyway.
      */
     private const int MAX_REPLY_DEPTH = 5;
+
+    private const int MAX_MARKDOWN_LENGTH = 10000;
+
+    private const array SENSITIVE_HASHTAGS = ['nsfw'];
 
     private const array NEVER_ALLOWED_PRIVATE_RANGES = [
         '0.0.0.0/8',
@@ -453,6 +480,29 @@ class Helpers
         return in_array($host, self::localDomains(), true);
     }
 
+    public static function sameServer(mixed $a, mixed $b): bool
+    {
+        $a = self::serverOf($a);
+
+        return $a !== null && $a === self::serverOf($b);
+    }
+
+    private static function serverOf(mixed $url): ?string
+    {
+        $host = is_string($url) ? parse_url($url, PHP_URL_HOST) : null;
+        $host = is_string($host) ? self::normalizeHostLoose($host) : null;
+
+        return $host === null ? null : preg_replace('/^www\./', '', $host);
+    }
+
+    private static function sameHost(mixed $a, mixed $b): bool
+    {
+        $a = is_string($a) ? parse_url($a, PHP_URL_HOST) : null;
+        $b = is_string($b) ? parse_url($b, PHP_URL_HOST) : null;
+
+        return is_string($a) && is_string($b) && $a !== '' && strcasecmp($a, $b) === 0;
+    }
+
     /**
      * Pull a host out of a config value.
      *
@@ -706,9 +756,7 @@ class Helpers
             return ['state' => self::URL_HOST, 'ips' => []];
         }
 
-        $key = self::URL_CACHE_PREFIX.'public-ips:v2:'
-            .self::allowedPrivateRangesFingerprint()
-            .hash('xxh128', $host);
+        $key = self::hostIpsKey($host);
 
         $cached = Cache::get($key);
 
@@ -740,6 +788,71 @@ class Helpers
     public static function resolvePublicIps(string $host): array
     {
         return self::resolveHostIps($host)['ips'];
+    }
+
+    private static function hostIpsKey(string $host): string
+    {
+        return self::URL_CACHE_PREFIX.'public-ips:v2:'
+            .self::allowedPrivateRangesFingerprint()
+            .hash('xxh128', $host);
+    }
+
+    public static function forgetHostIps(string $url): void
+    {
+        $host = self::normalizeHost((string) parse_url($url, PHP_URL_HOST));
+
+        if ($host) {
+            Cache::forget(self::hostIpsKey($host));
+        }
+    }
+
+    public static function refreshHostIps(string $url, array $options): bool
+    {
+        self::forgetHostIps($url);
+
+        return array_diff(
+            self::pinnedAddresses(self::pinnedOptions($url)),
+            self::pinnedAddresses($options)
+        ) !== [];
+    }
+
+    private static function pinnedAddresses(?array $options): array
+    {
+        $entry = $options['curl'][CURLOPT_RESOLVE][0] ?? null;
+
+        return $entry === null ? [] : explode(',', explode(':', $entry, 3)[2]);
+    }
+
+    public static function pinnedOptions(string $url, ?int $maxBytes = null): ?array
+    {
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $port = parse_url($url, PHP_URL_PORT) ?: 443;
+        $ips = self::resolvePublicIps($host);
+
+        if ($ips === []) {
+            return null;
+        }
+
+        $addresses = implode(',', array_map(
+            fn (string $ip): string => str_contains($ip, ':') ? '['.$ip.']' : $ip,
+            $ips
+        ));
+
+        $options = [
+            'allow_redirects' => false,
+            'protocols' => ['https'],
+            'curl' => [
+                CURLOPT_RESOLVE => [$host.':'.$port.':'.$addresses],
+                CURLOPT_FRESH_CONNECT => true,
+                CURLOPT_FORBID_REUSE => true,
+            ],
+        ];
+
+        if ($maxBytes !== null) {
+            $options['progress'] = static fn (int $total, int $received): bool => $total > $maxBytes || $received > $maxBytes;
+        }
+
+        return $options;
     }
 
     /**
@@ -953,14 +1066,7 @@ class Helpers
      */
     public static function isHostBanned(string $host): bool
     {
-        $host = strtolower(rtrim($host, '.'));
-
-        $bannedInstances = array_map(
-            fn ($domain): string => strtolower(rtrim($domain, '.')),
-            InstanceService::getBannedDomains()
-        );
-
-        return in_array($host, $bannedInstances, true);
+        return FederationPolicy::banned($host);
     }
 
     /**
@@ -991,7 +1097,7 @@ class Helpers
         ];
     }
 
-    public static function fetchFromUrl($url = false)
+    public static function fetchFromUrl($url = false, bool $fresh = false)
     {
         if (self::validateUrl($url) == false) {
             return;
@@ -1001,16 +1107,18 @@ class Helpers
             $url = $url[0] ?? null;
         }
 
-        if (! is_string($url)) {
+        if (! is_string($url) || ! FederationPolicy::allowsUrl($url)) {
             return;
         }
 
         $key = self::fetchCacheKey($url);
 
-        $cached = Cache::get($key);
+        if (! $fresh) {
+            $cached = Cache::get($key);
 
-        if ($cached !== null) {
-            return $cached;
+            if ($cached !== null) {
+                return $cached;
+            }
         }
 
         $res = self::fetchAndDecode($url);
@@ -1088,7 +1196,7 @@ class Helpers
             return false;
         }
 
-        $res = json_decode($res, true, 8);
+        $res = json_decode($res, true, self::FETCH_JSON_DEPTH);
 
         if (json_last_error() !== JSON_ERROR_NONE || ! is_array($res)) {
             return false;
@@ -1304,16 +1412,32 @@ class Helpers
         $object = self::statusObject($res);
         $activity = ['object' => $object];
 
-        if (! $profile = self::getStatusProfile($activity)) {
-            return null;
-        }
-
         if (! self::validateStatusUrls($url, $activity)) {
             return null;
         }
 
+        if (! $profile = self::getStatusProfile($activity)) {
+            return null;
+        }
+
+        if ($profile->domain === null || ! self::sameHost($profile->remote_url, $url)) {
+            return null;
+        }
+
+        if (RemoteVideoService::isVideoObject($object)) {
+            return RemoteVideoService::store($object);
+        }
+
         $scope = self::getScope($object, $url);
         $cw = self::getSensitive($object, $url);
+
+        if ($profile->unlisted && $scope === 'public') {
+            $scope = 'unlisted';
+        }
+
+        if ($profile->cw) {
+            $cw = true;
+        }
 
         if (($object['type'] ?? null) === 'Question') {
             $resolution = self::resolveReplyParent(
@@ -1424,7 +1548,7 @@ class Helpers
     public static function validateStatusUrls(string $url, array $activity): bool
     {
         $id = self::extractActivityPubUrl(
-            $activity['id'] ?? $url
+            $activity['id'] ?? $activity['object']['id'] ?? $url
         );
 
         if (! $id) {
@@ -1468,23 +1592,25 @@ class Helpers
 
     private static function extractActivityPubUrl($value): ?string
     {
-        $value = self::pluckval($value);
-
         if (is_string($value)) {
             return $value !== '' ? $value : null;
         }
 
-        if (is_array($value)) {
-            foreach ($value as $item) {
-                $item = self::pluckval($item);
+        if (! is_array($value)) {
+            return null;
+        }
 
-                if (is_string($item) && $item !== '') {
-                    return $item;
-                }
+        if (! array_is_list($value)) {
+            return is_string($value['id'] ?? null) && $value['id'] !== '' ? $value['id'] : null;
+        }
 
-                if (is_array($item) && isset($item['id']) && is_string($item['id'])) {
-                    return $item['id'];
-                }
+        foreach ($value as $item) {
+            if (is_string($item) && $item !== '') {
+                return $item;
+            }
+
+            if (is_array($item) && ! array_is_list($item) && is_string($item['id'] ?? null) && $item['id'] !== '') {
+                return $item['id'];
             }
         }
 
@@ -1598,6 +1724,10 @@ class Helpers
      */
     private static function parentRefusesReplyFrom(Status $parent, Profile $profile): bool
     {
+        if (GatedConversationService::isGated($parent)) {
+            return true;
+        }
+
         if ((string) $parent->profile_id === (string) $profile->id) {
             return false;
         }
@@ -1618,6 +1748,10 @@ class Helpers
         }
 
         if ($parent->comments_disabled) {
+            return true;
+        }
+
+        if ($parent->local_only && $profile->domain !== null) {
             return true;
         }
 
@@ -1660,11 +1794,7 @@ class Helpers
         $id = self::getStatusId($object, $url);
         $url = self::getStatusUrl($object, $id);
 
-        if (
-            (! isset($object['type']) ||
-                in_array($object['type'], ['Create', 'Note'], true)) &&
-            ! self::validateStatusDomains($id, $url)
-        ) {
+        if (! self::validateStatusDomains($id, $url)) {
             throw new \Exception(json_encode([
                 'message' => 'Invalid status domains',
                 'checked' => [
@@ -1713,8 +1843,12 @@ class Helpers
 
         $cw = self::getSensitive($object, $url);
 
-        if ($profile->unlisted) {
+        if ($profile->unlisted && $scope === 'public') {
             $scope = 'unlisted';
+        }
+
+        if ($profile->cw) {
+            $cw = true;
         }
 
         $status = self::createOrUpdateStatus(
@@ -1738,6 +1872,14 @@ class Helpers
         // is a refresh of a known status. Counters, notifications and feed
         // fan-out must only run once per status.
         $isNew = $status->wasRecentlyCreated;
+
+        if ($replyTo === null) {
+            try {
+                QuotePostService::fromRemote($status, $object);
+            } catch (\Throwable $e) {
+                Log::info('storeStatus: quote not stored', ['status_id' => $status->id, 'error' => $e->getMessage()]);
+            }
+        }
 
         if ($replyTo === null) {
             self::importNoteAttachment($object, $status);
@@ -1788,9 +1930,11 @@ class Helpers
      */
     public static function getStatusUrl(array $activity, string $id): string
     {
-        return isset($activity['url']) && is_string($activity['url']) ?
-            self::pluckval($activity['url']) :
-            self::pluckval($id);
+        $url = $activity['url'] ?? null;
+
+        return is_string($url) && self::sameHost($id, $url) && self::validateUrl($url) ?
+            $url :
+            $id;
     }
 
     /**
@@ -1839,7 +1983,7 @@ class Helpers
         ?int $replyToProfileId = null
     ): ?Status {
         $caption = isset($activity['content']) ?
-            app(SanitizeService::class)->html($activity['content']) :
+            app(SanitizeService::class)->html(self::contentHtml($activity)) :
             '';
         $cwSummary = ($cw && isset($activity['summary'])) ?
             app(SanitizeService::class)->html($activity['summary']) :
@@ -1860,10 +2004,12 @@ class Helpers
             'visibility' => $scope,
             'cw_summary' => $cwSummary ? strip_tags($cwSummary) : null,
             'comments_disabled' => $commentsDisabled,
+            'quote_policy' => QuotePostService::remotePolicyFlags($activity, $profile),
+            'language' => PostLanguageService::fromObject($activity),
         ];
 
         try {
-            return Status::updateOrCreate(['uri' => $url], $attributes);
+            return Status::updateOrCreate(['uri' => $url, 'profile_id' => $profile->id], $attributes);
         } catch (UniqueConstraintViolationException) {
             // uri and object_url are both unique. We land here when another
             // worker inserted the same status between updateOrCreate's
@@ -1889,6 +2035,19 @@ class Helpers
         }
     }
 
+    private static function contentHtml(array $object): mixed
+    {
+        $content = $object['content'];
+
+        if (! is_string($content) || ($object['mediaType'] ?? null) !== 'text/markdown') {
+            return $content;
+        }
+
+        return VideoObjectParser::markdown(mb_substr($content, 0, self::MAX_MARKDOWN_LENGTH), [
+            'renderer' => ['soft_break' => "<br />\n"],
+        ]);
+    }
+
     /**
      * Handle post-creation status processing
      */
@@ -1910,7 +2069,7 @@ class Helpers
 
         if (
             $status->in_reply_to_id === null &&
-            in_array($status->type, ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'])
+            QuotePostService::isFeedable($status)
         ) {
             FeedInsertRemotePipeline::dispatch($status->id, $profileId)
                 ->onQueue('feed');
@@ -1925,7 +2084,7 @@ class Helpers
         return $status->in_reply_to_id === null &&
             $status->reblog_of_id === null &&
             $status->scope === 'public' &&
-            in_array($status->type, ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album']) &&
+            QuotePostService::isFeedable($status) &&
             $status->created_at->gt(now()->subHours(config('instance.timeline.network.max_hours_old'))) &&
             (config('instance.hide_nsfw_on_public_feeds') ? ! $status->is_nsfw : true);
     }
@@ -1935,7 +2094,7 @@ class Helpers
      */
     public static function getFilteredDomains(): array
     {
-        return collect(InstanceService::getBannedDomains())
+        return collect(FederationPolicy::bannedDomains())
             ->merge(InstanceService::getUnlistedDomains())
             ->unique()
             ->values()
@@ -1955,7 +2114,30 @@ class Helpers
             $cw = true;
         }
 
-        return $cw;
+        return $cw || self::hasSensitiveHashtag($activity);
+    }
+
+    private static function hasSensitiveHashtag(array $object): bool
+    {
+        $tags = $object['tag'] ?? null;
+
+        if (! is_array($tags)) {
+            return false;
+        }
+
+        foreach (array_is_list($tags) ? $tags : [$tags] as $tag) {
+            if (! is_array($tag) || ($tag['type'] ?? null) !== 'Hashtag') {
+                continue;
+            }
+
+            $name = StatusTagsPipeline::hashtagName($tag['name'] ?? null);
+
+            if ($name !== null && in_array(strtolower($name), self::SENSITIVE_HASHTAGS, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -2022,14 +2204,16 @@ class Helpers
             return $option['replies']['totalItems'] ?? 0;
         })->toArray();
 
+        $link = self::getStatusUrl($res, $id);
+
         $defaultCaption = '';
         $cleanedCaption = ! empty($res['content']) ?
             app(SanitizeService::class)->html($res['content']) :
             null;
         $status = new Status;
         $status->profile_id = $profile->id;
-        $status->url = isset($res['url']) ? $res['url'] : $url;
-        $status->uri = isset($res['url']) ? $res['url'] : $url;
+        $status->url = $link;
+        $status->uri = $link;
         $status->object_url = $id;
         $status->caption = $cleanedCaption ? strip_tags($cleanedCaption) : $defaultCaption;
         $status->rendered = Purify::clean($res['content'] ?? $defaultCaption);
@@ -2041,6 +2225,7 @@ class Helpers
         $status->visibility = 'draft';
         $status->cw_summary = $cw == true && isset($res['summary']) ?
             Purify::clean(strip_tags($res['summary'])) : null;
+        $status->language = PostLanguageService::fromObject($res);
         $status->save();
 
         $poll = new Poll;
@@ -2085,6 +2270,7 @@ class Helpers
         // FEP-6757: a license on the Note applies to attachments that do not declare their own.
         $object = isset($data['object']) && is_array($data['object']) ? $data['object'] : $data;
         $noteLicense = $object['license'] ?? null;
+        $videos = count(array_filter($attachments, fn ($item) => is_array($item) && RemoteVideoPoster::isVideo($item)));
 
         foreach ($attachments as $key => $media) {
             if (! self::isValidAttachment($media, $allowedTypes)) {
@@ -2098,6 +2284,10 @@ class Helpers
             $mediaModel = self::createMediaAttachment($media, $status, $key);
             if ($mediaModel) {
                 self::handleMediaStorage($mediaModel);
+
+                if ($mediaModel->mimeType() === 'video') {
+                    RemoteVideoPosterPipeline::dispatch($mediaModel, RemoteVideoPoster::posterUrl($media, $object, $videos === 1));
+                }
             }
         }
 
@@ -2175,6 +2365,10 @@ class Helpers
 
         ContentCredentialService::storeRemote($mediaModel, $media);
 
+        if ($mediaModel->metadata !== null) {
+            CameraService::forget($status->id);
+        }
+
         return $mediaModel;
     }
 
@@ -2200,9 +2394,7 @@ class Helpers
     public static function setOptionalMediaAttributes(Media $media, array $data): void
     {
         $media->blurhash = $data['blurhash'] ?? null;
-        $media->caption = isset($data['name']) ?
-            Purify::clean($data['name']) :
-            null;
+        $media->caption = AltTextService::clean($data['name'] ?? null);
 
         if (isset($data['width'])) {
             $media->width = $data['width'];
@@ -2216,6 +2408,9 @@ class Helpers
             $license = License::fromActivityPub($data['license']);
             $media->license = $license === null ? null : (string) $license;
         }
+
+        ExifData::applyRemote($media, $data);
+        FocalPoint::applyRemote($media, $data);
     }
 
     /**
@@ -2279,6 +2474,10 @@ class Helpers
 
         ContentCredentialService::storeRemote($mediaModel, $media);
 
+        if ($mediaModel->metadata !== null) {
+            CameraService::forget($status->id);
+        }
+
         return $mediaModel;
     }
 
@@ -2319,7 +2518,7 @@ class Helpers
         }
 
         if (isset($data['name'])) {
-            $media->caption = Purify::clean($data['name']);
+            $media->caption = AltTextService::clean($data['name']);
         }
 
         if (isset($data['width'])) {
@@ -2334,6 +2533,9 @@ class Helpers
             $license = License::fromActivityPub($data['license']);
             $media->license = $license === null ? null : (string) $license;
         }
+
+        ExifData::applyRemote($media, $data);
+        FocalPoint::applyRemote($media, $data);
     }
 
     /**
@@ -2413,9 +2615,9 @@ class Helpers
     /**
      * Update or create a profile from ActivityPub data
      */
-    public static function profileUpdateOrCreate(string $url, bool $movedToCheck = false): ?Profile
+    public static function profileUpdateOrCreate(string $url, bool $movedToCheck = false, bool $fresh = false): ?Profile
     {
-        $res = self::fetchProfileFromUrl($url);
+        $res = self::fetchFromUrl($url, $fresh);
 
         if (! $res || ! self::isValidProfileData($res, $url)) {
             return null;
@@ -2431,11 +2633,16 @@ class Helpers
         [$handleUser, $handleDomain] = self::verifiedHandle($username, $domain, $res['id']);
         $webfinger = Purify::clean("@{$handleUser}@{$handleDomain}");
 
+        $profile = Profile::whereRemoteUrl($res['id'])->first()
+            ?? self::trashedProfile($res['id'], $domain, $webfinger);
+
+        if ($profile?->trashed() && ! $fresh) {
+            return self::profileUpdateOrCreate($url, $movedToCheck, true);
+        }
+
         $instance = self::getOrCreateInstance($domain);
         $movedToPid = $movedToCheck ? null : self::handleMovedTo($res);
         $data = self::buildProfileData($res, $webfinger, $movedToPid);
-
-        $profile = Profile::whereRemoteUrl($res['id'])->first();
 
         if ($profile && self::handleTaken($profile, $domain, $webfinger)) {
             $webfinger = $profile->username;
@@ -2443,7 +2650,8 @@ class Helpers
         }
 
         if ($profile) {
-            $profile->forceFill(['domain' => strtolower($domain), 'username' => $webfinger] + $data)->save();
+            $profile->forceFill(['domain' => strtolower($domain), 'username' => $webfinger] + $data);
+            $profile->trashed() ? self::restoreProfile($profile) : $profile->save();
             AccountService::del($profile->id);
         } else {
             $profile = Profile::updateOrCreate(
@@ -2456,8 +2664,14 @@ class Helpers
         }
 
         ActorKeyService::syncRemote($profile, $res);
+        ProfileFieldService::syncRemote($profile, $res);
+        RemoteCollectionService::linkActor($profile, $res);
+        RemoteStarterKitService::linkActor($profile, $res);
+        RemoteVideoChannelService::sync($profile, $res);
+        RemoteProfileCountsService::queue($profile);
 
         self::handleProfileAvatar($profile);
+        ImportRemoteEmoji::dispatchFor($res, (int) $profile->id);
 
         return $profile;
     }
@@ -2485,7 +2699,7 @@ class Helpers
             if (
                 ! ctype_alnum(str_replace(['_', '.', '-'], '', $handleUser))
                 || self::isLocalDomain($handleDomain)
-                || self::isHostBanned($handleDomain)
+                || ! FederationPolicy::allows($handleDomain)
             ) {
                 return $fallback;
             }
@@ -2499,10 +2713,43 @@ class Helpers
     protected static function handleTaken(Profile $profile, string $domain, string $webfinger): bool
     {
         return $profile->username !== $webfinger
-            && Profile::where('domain', strtolower($domain))
+            && Profile::withTrashed()
+                ->where('domain', strtolower($domain))
                 ->where('username', $webfinger)
                 ->whereKeyNot($profile->id)
                 ->exists();
+    }
+
+    private static function trashedProfile(string $actorId, string $domain, string $webfinger): ?Profile
+    {
+        return Profile::onlyTrashed()->where('remote_url', $actorId)->first()
+            ?? Profile::onlyTrashed()
+                ->where('domain', strtolower($domain))
+                ->where('username', $webfinger)
+                ->first();
+    }
+
+    private static function restoreProfile(Profile $profile): void
+    {
+        foreach (FollowerService::followers($profile->id, 0, -1) as $followerId) {
+            FollowerService::remove($followerId, $profile->id, true);
+        }
+
+        foreach (FollowerService::following($profile->id, 0, -1) as $followingId) {
+            FollowerService::remove($profile->id, $followingId, true);
+        }
+
+        Cache::forget('profile:follower_count:'.$profile->id);
+        Cache::forget('profile:following_count:'.$profile->id);
+
+        $profile->forceFill([
+            'status' => null,
+            'delete_after' => null,
+            'last_fetched_at' => null,
+            'followers_count' => 0,
+            'following_count' => 0,
+            'status_count' => 0,
+        ])->restore();
     }
 
     /**
@@ -2610,16 +2857,41 @@ class Helpers
             'remote_url' => $res['id'],
             'name' => isset($res['name']) ? Purify::clean($res['name']) : 'user',
             'bio' => isset($res['summary']) ? app(SanitizeService::class)->html($res['summary']) : null,
-            'sharedInbox' => $res['endpoints']['sharedInbox'] ?? null,
+            'sharedInbox' => self::sharedInboxFromActor($res),
             'inbox_url' => $res['inbox'],
             'outbox_url' => $res['outbox'] ?? null,
             'followers_url' => FollowersSyncService::followersUrlFromActor($res),
+            'following_url' => RemoteProfileCountsService::followingUrlFromActor($res),
             'public_key' => $res['publicKey']['publicKeyPem'],
             'indexable' => isset($res['indexable']) ? (bool) $res['indexable'] : false,
             'moved_to_profile_id' => $movedToPid,
-            'is_private' => isset($res['manuallyApprovesFollowers']) ? (bool) $res['manuallyApprovesFollowers'] : true,
+            'is_private' => isset($res['manuallyApprovesFollowers']) ? (bool) $res['manuallyApprovesFollowers'] : ! VideoObjectParser::contextMentions($res['@context'] ?? null, 'joinpeertube.org'),
             'can_collect' => CollectionService::policyFromActor($res),
+            'feature_approval' => StarterKitConsentService::parseActor($res),
+            'actor_type' => self::actorType($res),
         ];
+    }
+
+    private static function sharedInboxFromActor(array $res): ?string
+    {
+        $sharedInbox = $res['endpoints']['sharedInbox'] ?? null;
+
+        return is_string($sharedInbox) && self::validateUrl($sharedInbox) && self::sameServer($sharedInbox, $res['id'])
+            ? $sharedInbox
+            : null;
+    }
+
+    public static function actorType(array $res): ?string
+    {
+        $types = array_values(array_filter((array) ($res['type'] ?? []), 'is_string'));
+
+        foreach (['Group', 'Organization', 'Service', 'Application', 'Person'] as $type) {
+            if (in_array($type, $types, true)) {
+                return $type;
+            }
+        }
+
+        return null;
     }
 
     /**

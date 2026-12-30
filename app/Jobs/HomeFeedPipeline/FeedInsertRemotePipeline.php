@@ -3,10 +3,13 @@
 namespace App\Jobs\HomeFeedPipeline;
 
 use App\Models\Profile;
+use App\Models\RemoteVideo;
 use App\Models\UserDomainBlock;
 use App\Models\UserFilter;
 use App\Services\FollowerService;
 use App\Services\HomeTimelineService;
+use App\Services\QuotePostService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Services\StatusService;
 use DateTimeInterface;
 use Illuminate\Bus\Queueable;
@@ -113,13 +116,7 @@ class FeedInsertRemotePipeline implements ShouldBeUniqueUntilProcessing, ShouldQ
 
         $type = $status['pf_type'] ?? null;
 
-        if (! in_array($type, [
-            'photo',
-            'photo:album',
-            'video',
-            'video:album',
-            'photo:video:album',
-        ], true)) {
+        if (! QuotePostService::isFeedableType($type, $sid) && $type !== RemoteVideo::STATUS_TYPE) {
             return;
         }
 
@@ -127,7 +124,7 @@ class FeedInsertRemotePipeline implements ShouldBeUniqueUntilProcessing, ShouldQ
             return;
         }
 
-        $ids = FollowerService::localFollowerIds($pid);
+        $ids = RemoteVideoService::feedFollowerIds($sid, $type, FollowerService::localFollowerIds($pid));
 
         if (! $ids || ! count($ids)) {
             return;

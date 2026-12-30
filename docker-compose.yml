@@ -64,6 +64,7 @@ services:
       # PHP Configuration
       PHP_POST_MAX_SIZE: "500M"
       PHP_UPLOAD_MAX_FILE_SIZE: "500M"
+      VIPS_BLOCK_UNTRUSTED: "1"
       PHP_OPCACHE_ENABLE: "1"
       PHP_OPCACHE_VALIDATE_TIMESTAMPS: "0"
       
@@ -105,11 +106,13 @@ services:
       #HORIZON_DELIVER_MAX_PROCESSES: 6  # ?
       #HORIZON_MEDIA_MAX_PROCESSES: 4  # Image/video optimization, resizing, and thumbnail generation (the `mmo` queue).
       #HORIZON_FANOUT_MAX_PROCESSES: 6  # Timeline/story/group fanout writes triggered by posts, likes, and follows.
+      #HORIZON_RECAP_MAX_PROCESSES: 2  # Every Color, the year in review.
       #HORIZON_BACKGROUND_MAX_PROCESSES: 4  # Imports, instance crawling, account deletion/migration, and other maintenance work that isn't user-facing time-sensitive.
       
       # PHP Configuration
       PHP_POST_MAX_SIZE: "500M"
       PHP_UPLOAD_MAX_FILE_SIZE: "500M"
+      VIPS_BLOCK_UNTRUSTED: "1"
       PHP_OPCACHE_ENABLE: "1"
       PHP_OPCACHE_VALIDATE_TIMESTAMPS: "0"
       
@@ -149,6 +152,7 @@ services:
       # PHP Configuration
       PHP_POST_MAX_SIZE: "500M"
       PHP_UPLOAD_MAX_FILE_SIZE: "500M"
+      VIPS_BLOCK_UNTRUSTED: "1"
       PHP_OPCACHE_ENABLE: "1"
       PHP_OPCACHE_VALIDATE_TIMESTAMPS: "0"
       

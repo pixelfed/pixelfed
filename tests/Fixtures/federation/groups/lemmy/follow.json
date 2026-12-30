@@ -1,0 +1,13 @@
+{
+  "@context": [
+    "https://join-lemmy.org/context.json",
+    "https://www.w3.org/ns/activitystreams"
+  ],
+  "actor": "https://lemmy.example/u/ana",
+  "object": "{{group}}",
+  "to": [
+    "{{group}}"
+  ],
+  "type": "Follow",
+  "id": "https://lemmy.example/activities/follow/6d2c1f0e-3b4a-4d1b-9a77-0c5e2f9a1b11"
+}

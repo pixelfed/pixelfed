@@ -19,8 +19,10 @@ use Illuminate\Support\Carbon;
  * @property array|null $entities
  * @property array|null $meta
  * @property bool $is_sensitive
+ * @property string|null $language
  * @property string|null $ap_object_uri
  * @property string|null $ap_object_hash
+ * @property string|null $ap_type
  * @property int|null $in_reply_to_id
  * @property int|null $status_id
  * @property int|null $legacy_dm_id

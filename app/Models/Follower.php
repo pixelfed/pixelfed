@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property int $profile_id
  * @property int $following_id
- * @property int $local_profile
+ * @property bool $local_profile
  * @property int $local_following
  * @property int $show_reblogs
  * @property int $notify
@@ -42,7 +43,7 @@ class Follower extends Model
 
     const FOLLOW_PER_HOUR = 150;
 
-    public function actor()
+    public function actor(): BelongsTo
     {
         return $this->belongsTo(Profile::class, 'profile_id', 'id');
     }

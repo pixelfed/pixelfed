@@ -88,7 +88,7 @@ class ApiV2Dot1Controller extends Controller
         abort_unless($request->user()->tokenCan('security:write'), 403);
 
         $this->validate($request, [
-            'current_password' => 'required|current_password:api',
+            'current_password' => 'required|current_password',
         ]);
 
         $user = $request->user();
@@ -128,7 +128,7 @@ class ApiV2Dot1Controller extends Controller
         $other = is_array($userSettings->other) ? $userSettings->other : [];
 
         return [
-            'reblogs_enabled' => (bool) data_get($other, 'enable_reblogs', false),
+            'reblogs_enabled' => UserSetting::reblogsEnabled($other),
             'photo_reblogs_only' => (bool) data_get($other, 'photo_reblogs_only', false),
         ];
     }

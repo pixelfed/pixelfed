@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $status_id
  * @property int|null $comment_id
  * @property int $local
+ * @property string|null $activity_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
@@ -34,5 +35,5 @@ class GroupLike extends Model
 {
     use HasFactory;
 
-    public $fillable = ['group_id', 'status_id', 'profile_id', 'comment_id'];
+    public $fillable = ['group_id', 'status_id', 'profile_id', 'comment_id', 'local', 'activity_id'];
 }

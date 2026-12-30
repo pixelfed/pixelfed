@@ -2,12 +2,20 @@
 
 namespace App\Util\Site;
 
+use App\Services\CircleService;
+use App\Services\EmbedService;
+use App\Services\GatedConversationService;
+use App\Services\Klipy\KlipyService;
+use App\Services\NewsroomService;
+use App\Services\RemoteStarterKitService;
+use App\Services\StarterKitService;
+use App\Services\YearReview\YearReviewService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class Config
 {
-    const CACHE_KEY = 'api:site:configuration:_v0.9';
+    const CACHE_KEY = 'api:site:configuration:_v0.11';
 
     public static function get()
     {
@@ -29,7 +37,7 @@ class Config
             return [
                 'version' => config('pixelfed.version'),
                 'open_registration' => (bool) config_cache('pixelfed.open_registration'),
-                'show_legal_notice_link' => (bool) config('instance.has_legal_notice'),
+                'show_legal_notice_link' => (bool) config_cache('instance.has_legal_notice'),
                 'logo' => config('app.logo'),
                 'uploader' => [
                     'max_photo_size' => (int) config_cache('pixelfed.max_photo_size'),
@@ -93,7 +101,21 @@ class Config
                         'pixelfed' => false,
                     ],
                     'hls' => $hls,
-                    'groups' => (bool) config('groups.enabled'),
+                    'groups' => (bool) config_cache('groups.enabled'),
+                    'starter_kits' => StarterKitService::enabled(),
+                    'remote_starter_kits' => RemoteStarterKitService::enabled(),
+                    'gifs' => KlipyService::enabled(),
+                    'protected_comments' => GatedConversationService::enabled(),
+                    'circles' => CircleService::enabled(),
+                    'year_review' => YearReviewService::config(),
+                    'embeds' => [
+                        'post' => EmbedService::postsEnabled(),
+                        'profile' => EmbedService::profilesEnabled(),
+                    ],
+                ],
+
+                'announcements' => [
+                    'style' => NewsroomService::bannerStyle(),
                 ],
             ];
         });

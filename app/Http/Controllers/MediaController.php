@@ -8,16 +8,6 @@ use Illuminate\Http\Request;
 
 class MediaController extends Controller
 {
-    public function index(Request $request): void
-    {
-        abort(404);
-    }
-
-    public function composeUpdate(Request $request, $id): void
-    {
-        abort(400, 'Endpoint deprecated');
-    }
-
     public function fallbackRedirect(Request $request, $pid, $mhash, $uhash, $f): RedirectResponse
     {
         if (! (bool) config_cache('pixelfed.cloud_storage')) {

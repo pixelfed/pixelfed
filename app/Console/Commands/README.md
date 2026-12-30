@@ -35,7 +35,8 @@ full argument and option list.
 | `app:captcha-toggle-command`            | Show captcha status and optionally disable it.                                                                                                                                                                      |
 | `app:curated-onboarding`                | Manage curated onboarding applications.                                                                                                                                                                             |
 | `app:delete-remote-profile`             | Delete a remote profile.                                                                                                                                                                                            |
-| `import:cities`                         | Import the cities dataset into the database.                                                                                                                                                                        |
+| `import:cities`                         | Import the places dataset (`storage/app/places.tsv`, or the older `cities.json`) and its states and provinces. Updates places by ID and never removes them. |
+| `places:build`                          | Merge GeoNames exports (`cities500.zip` and `admin1CodesASCII.txt`) into `storage/app/places.tsv` and `places-admin1.tsv`, keeping every existing place ID. |
 | `import:emojis`                         | Import custom emojis from a `tar.gz` archive (supports `--prefix`/`--suffix`).                                                                                                                                      |
 | `c2pa:generate-signer`                  | Create an instance CA and ES256 signing certificate for Content Credentials (C2PA). |
 | `app:instance-manager`                  | Manage federated instances.                                                                                                                                                                                         |
@@ -45,6 +46,7 @@ full argument and option list.
 | `admin:MediaMoveStorageLocalToCloud`    | Migrate local media to cloud storage (upload, verify, rewrite URLs, delete local copy).                                                                                                                             |
 | `admin:MigrateLocalS3MediaURL`          | Rewrite stale local media cloud URLs from storage paths to the configured S3 host. Replaces the old `media:cloud-url-rewrite`.                                                                                      |
 | `admin:fixProfileCounts`                | Resync a profile's cached counts (followers, following, statuses) from source tables; supports bulk `--all`/`--active`.                                                                                             |
+| `admin:recount-posts`                   | Recount every local account's post count on the `recount` queue (one worker, its own Horizon supervisor). Supports `--size`, `--from-id`, `--dry-run`, `--force`, and `--status` for progress. |
 | `admin:fixPostCounts`                   | Resync a post's cached counts (likes, boosts, comments) from source tables; supports bulk `--all`/`--active`.                                                                                                       |
 | `regenerate:thumbnails`                 | Regenerate image thumbnails for all image media.                                                                                                                                                                    |
 | `ap:update-actors`                      | Send Update Actor activities to known remote servers (`--force`).                                                                                                                                                   |
@@ -54,12 +56,11 @@ full argument and option list.
 
 ## Dev
 
-| Command                 | Description                                             |
-| ----------------------- | ------------------------------------------------------- |
-| `i18n:export`           | Build and export the JS localization files.             |
-| `localization:generate` | Generate JSON files for all available localizations.    |
-| `seed:devusers`         | Seed dev users (admin + regular) with random passwords. |
-| `seed:follows`          | Seed follow relationships for testing.                  |
+| Command         | Description                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| `i18n:export`   | Build the locales manifest (`lang/locales.json`) and the web app messages (`resources/js/i18n/locales/*.json`). |
+| `seed:devusers` | Seed dev users (admin + regular) with random passwords.                                                         |
+| `seed:follows`  | Seed follow relationships for testing.                                                                          |
 
 ## FixBugs
 
@@ -96,7 +97,11 @@ These are primarily invoked by the scheduler (see `bootstrap/app.php`) rather th
 | ------------------------------------------ | ------------------------------------------------------- |
 | `app:account-post-count-stat-update`       | Update post counts from recent activity.                |
 | `app:cleanup-expired-app-registrations`    | Delete app registrations older than 90 days.            |
+| `app:collections-prune-remote`             | Remove remote collections nobody opened in 90 days (`--days`), or whose owner or server is gone. |
+| `app:starter-kits-prune-remote`           | Remove starter kits from other servers nobody opened in 30 days (`--days`), or whose owner is gone. Hidden, staff-marked and reported kits are kept. |
 | `federation:block-sync-reconcile`          | FEP-070c: reconcile blocks received from peers.         |
+| `protected-comments:sync`                  | FEP-3a95: refresh comments on protected posts from other servers. |
+| `onboarding:close-expired`                 | Close applications whose email confirmation link expired. |
 | `gc:sessions`                              | Garbage-collect database sessions.                      |
 | `gc:failedjobs`                            | Delete failed jobs older than one month.                |
 | `app:hashtag-cached-count-update`          | Update cached hashtag counters (`--limit`).             |
@@ -112,6 +117,7 @@ These are primarily invoked by the scheduler (see `bootstrap/app.php`) rather th
 | `app:push-gateway-refresh`                 | Refresh push-notification gateway support.              |
 | `app:software-update-refresh`              | Refresh latest software version data.                   |
 | `story:gc`                                 | Clear expired stories.                                  |
+| `story:repair-index`                       | Re-add live stories missing from the Redis story index (every 10 minutes). `--full` rebuilds the whole index. |
 | `app:transform-imports`                    | Transform completed imports into statuses.              |
 | `app:weekly-instance-scan`                 | Scan instance nodeinfo weekly.                          |
 

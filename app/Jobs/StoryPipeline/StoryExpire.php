@@ -3,7 +3,7 @@
 namespace App\Jobs\StoryPipeline;
 
 use App\Models\Story;
-use App\Services\ActivityPubDeliveryService;
+use App\Services\ActivityPubFanoutService;
 use App\Services\FollowerService;
 use App\Services\FractalService;
 use App\Services\StoryIndexService;
@@ -105,7 +105,7 @@ class StoryExpire implements ShouldQueue
         $story = $this->story;
         $profile = $story->profile;
 
-        if ($story->local == false || $story->remote_url) {
+        if ($story->local == false || $story->remote_url || $story->local_only) {
             return;
         }
 
@@ -117,7 +117,7 @@ class StoryExpire implements ShouldQueue
 
         $activity = FractalService::item($story, new DeleteStory);
 
-        ActivityPubDeliveryService::pool($profile, $audience, $activity);
+        ActivityPubFanoutService::dispatch($profile, $activity, $audience);
     }
 
     protected function handleRemoteExpiry()

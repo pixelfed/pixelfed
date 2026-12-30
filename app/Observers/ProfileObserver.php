@@ -5,6 +5,8 @@ namespace App\Observers;
 use App\Models\Profile;
 use App\Services\AccountService;
 use App\Services\CollectionService;
+use App\Services\EmbedService;
+use App\Services\ProfileFieldService;
 
 class ProfileObserver
 {
@@ -36,6 +38,14 @@ class ProfileObserver
 
         if ($profile->wasChanged('can_collect')) {
             CollectionService::forgetCollectPolicy((int) $profile->id);
+        }
+
+        if ($profile->wasChanged('website')) {
+            ProfileFieldService::syncWebsite($profile);
+        }
+
+        if ($profile->wasChanged(['unlisted', 'cw'])) {
+            EmbedService::forgetModeration((int) $profile->id);
         }
     }
 

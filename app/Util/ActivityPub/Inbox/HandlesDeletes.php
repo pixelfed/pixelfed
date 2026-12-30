@@ -11,7 +11,9 @@ use App\Models\Notification;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\Story;
+use App\Services\CollectionInboxService;
 use App\Services\QuoteService;
+use App\Services\ReplyApprovalService;
 use App\Util\ActivityPub\Helpers;
 
 trait HandlesDeletes
@@ -25,13 +27,36 @@ trait HandlesDeletes
         $actor = $this->payload['actor'];
         $obj = $this->payload['object'];
 
+        if ($this->handleStarterKitStampDelete()) {
+            return;
+        }
+
+        if ($this->handleQuoteStampDelete()) {
+            return;
+        }
+
         if (is_string($obj) && $actor == $obj && Helpers::validateUrl($obj)) {
             $this->handleDeleteActorSelf($obj);
 
             return;
         }
 
+        if (is_string($obj)) {
+            $this->handleDeleteById($actor, $obj);
+
+            return;
+        }
+
         $this->handleDeleteObject($actor, $obj);
+    }
+
+    protected function handleDeleteById(mixed $actor, string $objectId): void
+    {
+        if (! is_string($actor) || ! Helpers::validateUrl($actor) || ! Helpers::validateUrl($objectId) || ! $this->hostsMatch($objectId, $actor)) {
+            return;
+        }
+
+        $this->handleDeleteTombstone($actor, $objectId);
     }
 
     /**
@@ -63,7 +88,7 @@ trait HandlesDeletes
         }
 
         $type = $this->payload['object']['type'];
-        $typeCheck = in_array($type, ['Person', 'Tombstone', 'Story']);
+        $typeCheck = in_array($type, ['Person', 'Tombstone', 'Story', 'ChatMessage']);
 
         if (! Helpers::validateUrl($actor) || ! Helpers::validateUrl($obj['id']) || ! $typeCheck) {
             return;
@@ -77,7 +102,7 @@ trait HandlesDeletes
 
         match ($type) {
             'Person' => $this->handleDeletePerson($actor),
-            'Tombstone' => $this->handleDeleteTombstone($actor, $id),
+            'Tombstone', 'ChatMessage' => $this->handleDeleteTombstone($actor, $id),
             'Story' => $this->handleDeleteStory($actor, $id),
             default => null,
         };
@@ -109,6 +134,10 @@ trait HandlesDeletes
             return;
         }
 
+        if (CollectionInboxService::delete($actorUrl, $objectId)) {
+            return;
+        }
+
         if (app(DirectMessageHandler::class)->handleDelete($profile, $objectId)) {
             return;
         }
@@ -124,7 +153,7 @@ trait HandlesDeletes
             }
         }
 
-        if ($status->profile_id != $profile->id) {
+        if ($status->profile_id != $profile->id && ! $this->ownsVideoThread($status, $profile)) {
             return;
         }
 
@@ -141,6 +170,13 @@ trait HandlesDeletes
         }
 
         RemoteStatusDelete::dispatch($status)->onQueue('high');
+    }
+
+    protected function ownsVideoThread(Status $status, Profile $profile): bool
+    {
+        return $status->uri
+            && $status->in_reply_to_id
+            && (int) ReplyApprovalService::videoRoot((int) $status->in_reply_to_id)?->profile_id === (int) $profile->id;
     }
 
     protected function handleDeleteStory(string $actorUrl, string $objectId): void

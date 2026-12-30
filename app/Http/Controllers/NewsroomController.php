@@ -3,9 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Newsroom;
+use App\Services\NewsroomService;
+use App\Services\WebUiMeta;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 
@@ -13,43 +17,28 @@ class NewsroomController extends Controller
 {
     public function index(Request $request): View
     {
-        if ($request->user() !== null) {
-            $posts = Newsroom::whereNotNull('published_at')->latest()->paginate(9);
-        } else {
-            $posts = Newsroom::whereNotNull('published_at')
-                ->whereAuthOnly(false)
-                ->latest()
-                ->paginate(3);
+        return view('webui', ['meta' => WebUiMeta::newsroom()]);
+    }
+
+    public function show(Request $request, $year, $month, $slug): Response|View
+    {
+        $post = NewsroomService::findPublished($year, $month, (string) $slug, $request->user() !== null);
+
+        if (! $post) {
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404);
         }
 
-        return view('site.news.home', ['posts' => $posts]);
+        return view('webui', ['meta' => WebUiMeta::newsroomPost($post)]);
     }
 
-    public function show(Request $request, $year, $month, $slug): View
+    public function search(Request $request): RedirectResponse
     {
-        $post = Newsroom::whereNotNull('published_at')
-            ->whereSlug($slug)
-            ->whereYear('published_at', $year)
-            ->whereMonth('published_at', $month)
-            ->firstOrFail();
-        abort_if($post->auth_only && ! $request->user(), 404);
-
-        return view('site.news.post.show', ['post' => $post]);
+        return redirect('/site/newsroom');
     }
 
-    public function search(Request $request): void
+    public function archive(Request $request): RedirectResponse
     {
-        abort(404);
-        $this->validate($request, [
-            'q' => 'nullable',
-        ]);
-    }
-
-    public function archive(Request $request): View
-    {
-        abort(404);
-
-        return view('site.news.archive.index');
+        return redirect('/site/newsroom');
     }
 
     public function timelineApi(Request $request): JsonResponse
@@ -59,7 +48,7 @@ class NewsroomController extends Controller
         $key = 'newsroom:read:profileid:'.$request->user()->profile_id;
         $read = Redis::smembers($key);
 
-        $posts = Newsroom::whereNotNull('published_at')
+        $posts = Newsroom::where('published_at', '<=', now())
             ->whereShowTimeline(true)
             ->whereNotIn('id', $read)
             ->orderBy('id', 'desc')
@@ -86,7 +75,7 @@ class NewsroomController extends Controller
             'id' => 'required|integer|min:1',
         ]);
 
-        $news = Newsroom::whereNotNull('published_at')
+        $news = Newsroom::where('published_at', '<=', now())
             ->findOrFail($request->input('id'));
 
         $key = 'newsroom:read:profileid:'.$request->user()->profile_id;

@@ -2,9 +2,12 @@
 
 namespace App\Util\ActivityPub\Inbox;
 
+use App\Jobs\RemoteStarterKitPipeline\FetchRemoteStarterKit;
 use App\Models\Profile;
 use App\Services\ActorKeyService;
 use App\Services\FeaturedCollectionService;
+use App\Services\RemoteStarterKitService;
+use App\Services\StarterKitNotificationService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
 use Illuminate\Support\Facades\Log;
@@ -80,6 +83,11 @@ trait HandlesFeatureRequests
         );
 
         FeaturedCollectionService::sendAccept($auth, $requestUrl);
+        StarterKitNotificationService::notifyRemote($auth, $actor);
+
+        if (RemoteStarterKitService::enabled()) {
+            FetchRemoteStarterKit::dispatch($auth->collection_url);
+        }
     }
 
     /**

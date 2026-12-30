@@ -1,31 +1,14 @@
-@component('mail::message')
-<div class="otcontainer">
-
-## Verify Your Email Address
-        
-<p class="ottext">
-    Hello,
-</p>
-
-<p class="ottext">
-    Thank you for signing up to {{config('pixelfed.domain.app')}}!
-</p>
-
-<p class="ottext">
-    To complete your registration, please enter the following verification code:
-</p>
-
-<div class="otcode">
-    {{ $code }}
-</div>
-
-<p class="ottext">
-This code will expire in 4 hours. If you didn't request this verification, please ignore this email.
-</p>
-
-<div class="otfooter">
-<p>If you're having trouble with the verification code, please contact our <a href="{{route('site.help')}}">support team</a>.</p>
-</div>
-
-</div>
-@endcomponent
+@php($domain = config('pixelfed.domain.app'))
+<x-mail::email :preheader="__('emails.code.preheader')">
+<x-mail::card :title="__('emails.code.title')">
+<x-mail::text>{{ __('emails.code.text', ['domain' => $domain]) }}</x-mail::text>
+<x-mail::code>{{ $code }}</x-mail::code>
+</x-mail::card>
+<x-mail::rows>
+<x-mail::row icon="time" :label="__('emails.code.expires')" :value="trans_choice('emails.common.hours', $hours)" />
+<x-mail::row icon="shield" :label="__('emails.code.not_you')" :hint="__('emails.code.not_you_hint')" />
+</x-mail::rows>
+<x-slot:footer>
+<p>{{ __('emails.common.from', ['domain' => $domain]) }}</p>
+</x-slot:footer>
+</x-mail::email>

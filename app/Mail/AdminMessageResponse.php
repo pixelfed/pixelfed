@@ -43,7 +43,7 @@ class AdminMessageResponse extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: ucfirst(strtolower(config('pixelfed.domain.app'))).' Contact Form Response [Ticket #'.$this->contact->id.']',
+            subject: __('emails.support.reply_subject', ['id' => $this->contact->id]),
         );
     }
 

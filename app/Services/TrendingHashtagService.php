@@ -67,6 +67,7 @@ class TrendingHashtagService
             $trending = StatusHashtag::select('hashtag_id', DB::raw('count(*) as total'))
                 ->whereNotIn('hashtag_id', $skipIds)
                 ->where('id', '>', $minId)
+                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'trending', 'status_hashtags.profile_id'))
                 ->groupBy('hashtag_id')
                 ->orderBy('total', 'desc')
                 ->take(config('trending.hashtags.limit'))

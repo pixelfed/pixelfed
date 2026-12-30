@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $status_id
  * @property Carbon|null $creation_date
  * @property array<array-key, mixed>|null $metadata
- * @property int $skip_missing_media
+ * @property bool $skip_missing_media
  * @property int $uploaded_to_s3
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

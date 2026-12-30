@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Media;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Media\FocalPoint;
 use App\Transformer\Api\MediaTransformer;
 use App\Util\Media\License;
 use Illuminate\Support\Arr;
@@ -45,7 +46,7 @@ class MediaService
                     $media['hls_manifest']
                 );
 
-                $media['type'] = $mime ? strtolower($mime[0]) : 'unknown';
+                $media['type'] = ($media['type'] ?? null) === 'gifv' ? 'gifv' : ($mime ? strtolower($mime[0]) : 'unknown');
 
                 return $media;
             })
@@ -62,7 +63,7 @@ class MediaService
         return Cache::forget(self::CACHE_KEY.$statusId);
     }
 
-    public static function activitypub($statusId, $fresh = false)
+    public static function activitypub($statusId, $fresh = false, $profileId = null)
     {
         if ($fresh) {
             self::del($statusId);
@@ -73,7 +74,9 @@ class MediaService
             return [];
         }
 
-        return collect($status)->map(function ($s) {
+        $exif = $profileId ? CameraService::exifData($statusId, $profileId) : [];
+
+        return collect($status)->map(function ($s) use ($exif) {
             $original = Arr::get($s, 'meta.original', []);
             $mime = $s['mime'] === 'image/jpg' ? 'image/jpeg' : $s['mime'];
 
@@ -83,18 +86,48 @@ class MediaService
                 'url' => $s['url'],
                 'name' => $s['description'],
                 'blurhash' => $s['blurhash'],
-                'focalPoint' => [0, 0],
+                'focalPoint' => FocalPoint::activityPub($s),
                 'width' => $original['width'] ?? null,
                 'height' => $original['height'] ?? null,
             ];
+
+            $icon = self::icon($s);
+            if ($icon !== null) {
+                $res['icon'] = $icon;
+            }
 
             $license = License::uriForId(Arr::get($s, 'license.id'));
             if ($license) {
                 $res['license'] = $license;
             }
 
+            if (isset($exif[(string) $s['id']])) {
+                $res['exifData'] = $exif[(string) $s['id']];
+            }
+
             return [...$res, ...ContentCredentialService::activityPubProperties($s)];
         });
+    }
+
+    /**
+     * @return array{type: string, mediaType?: string, url: string}|null
+     */
+    public static function icon(array $media): ?array
+    {
+        $url = $media['preview_url'] ?? null;
+
+        if (! in_array($media['type'] ?? null, ['video', 'gifv'], true) || ! is_string($url) || $url === '' || str_contains($url, 'no-preview')) {
+            return null;
+        }
+
+        $type = match (strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION))) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            default => null,
+        };
+
+        return array_filter(['type' => 'Image', 'mediaType' => $type, 'url' => $url]);
     }
 
     /**

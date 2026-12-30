@@ -5,9 +5,12 @@ namespace App\Jobs\StatusPipeline;
 use App\Jobs\MentionPipeline\MentionPipeline;
 use App\Models\Hashtag;
 use App\Models\Mention;
+use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\AccountService;
+use App\Services\CircleService;
 use App\Services\CustomEmojiService;
+use App\Services\GatedConversationService;
 use App\Services\StatusService;
 use App\Services\TrendingHashtagService;
 use App\Util\ActivityPub\Helpers;
@@ -22,6 +25,16 @@ use Illuminate\Support\Str;
 class StatusTagsPipeline implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    /**
+     * Same limit local posts use when they are parsed.
+     */
+    public const MAX_HASHTAG_LENGTH = 124;
+
+    /**
+     * Longest mention link worth looking at.
+     */
+    public const MAX_HREF_LENGTH = 2000;
 
     protected $activity;
 
@@ -69,21 +82,21 @@ class StatusTagsPipeline implements ShouldQueue
         $tags = collect($res['tag']);
 
         // Emoji
-        $tags->filter(function ($tag) {
-            return $tag && isset($tag['id'], $tag['icon'], $tag['name'], $tag['type']) && $tag['type'] == 'Emoji';
-        })
-            ->map(function ($tag) {
-                CustomEmojiService::import($tag['id'], $this->status->id);
-            });
+        foreach (CustomEmojiService::emojiTagIds(['tag' => $tags->all()]) as $id) {
+            CustomEmojiService::import($id, $status->id);
+        }
 
         // Hashtags
-        $tags->filter(function ($tag) {
-            return $tag && $tag['type'] == 'Hashtag' && isset($tag['href'], $tag['name']);
-        })
-            ->map(function ($tag) use ($status) {
-                $name = str_starts_with($tag['name'], '#') ?
-                    substr($tag['name'], 1) : $tag['name'];
+        $gated = GatedConversationService::isComment($status) || CircleService::isScope($status->scope);
 
+        $tags->filter(function ($tag) use ($gated) {
+            return ! $gated && is_array($tag) && ($tag['type'] ?? null) == 'Hashtag' && isset($tag['href'], $tag['name']);
+        })
+            ->map(fn ($tag) => self::hashtagName($tag['name']))
+            ->filter()
+            ->unique()
+            ->take(Status::MAX_HASHTAGS)
+            ->each(function (string $name) use ($status) {
                 $banned = TrendingHashtagService::getBannedHashtagNames();
 
                 if (count($banned)) {
@@ -119,36 +132,107 @@ class StatusTagsPipeline implements ShouldQueue
             });
 
         // Mentions
-        $tags->filter(function ($tag) {
-            return $tag &&
-                $tag['type'] == 'Mention' &&
-                isset($tag['href']) &&
-                str_starts_with($tag['href'], 'https://');
-        })
-            ->map(function ($tag) use ($status) {
-                if (Helpers::validateLocalUrl($tag['href'])) {
-                    $parts = explode('/', $tag['href']);
-                    if (! $parts) {
-                        return;
-                    }
-                    $pid = AccountService::usernameToId(end($parts));
-                    if (! $pid) {
-                        return;
-                    }
-                } else {
-                    $acct = Helpers::profileFetch($tag['href']);
-                    if (! $acct) {
-                        return;
-                    }
-                    $pid = $acct->id;
-                }
-                $mention = new Mention;
-                $mention->status_id = $status->id;
-                $mention->profile_id = $pid;
-                $mention->save();
-                MentionPipeline::dispatch($status, $mention);
-            });
+        if (GatedConversationService::isComment($status) && ! GatedConversationService::isAdmittedComment($status->id)) {
+            StatusService::del($status->id);
+
+            return;
+        }
+
+        $known = Mention::whereStatusId($status->id)
+            ->pluck('profile_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $circle = CircleService::isScope($status->scope) ? CircleService::postCircle($status->id) : null;
+
+        foreach (self::mentionHrefs($tags->all()) as $href) {
+            $pid = self::mentionProfileId($href);
+            if (! $pid || in_array($pid, $known, true)) {
+                continue;
+            }
+
+            if (CircleService::isScope($status->scope) && ! CircleService::isMember($circle['id'] ?? null, $pid)) {
+                continue;
+            }
+            $known[] = $pid;
+
+            $mention = new Mention;
+            $mention->status_id = $status->id;
+            $mention->profile_id = $pid;
+            $mention->save();
+            MentionPipeline::dispatch($status, $mention);
+        }
 
         StatusService::refresh($status->id);
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $tags
+     * @return array<int, string>
+     */
+    public static function mentionHrefs(array $tags): array
+    {
+        $local = [];
+        $remote = [];
+
+        foreach ($tags as $tag) {
+            if (count($local) >= Status::MAX_MENTIONS) {
+                break;
+            }
+
+            if (! is_array($tag) || ($tag['type'] ?? null) !== 'Mention') {
+                continue;
+            }
+
+            $href = $tag['href'] ?? null;
+            if (! is_string($href) || ! str_starts_with($href, 'https://') || strlen($href) > self::MAX_HREF_LENGTH) {
+                continue;
+            }
+
+            if (isset($local[$href]) || isset($remote[$href])) {
+                continue;
+            }
+
+            if (Helpers::isAppDomain(parse_url($href, PHP_URL_HOST) ?: null)) {
+                $local[$href] = $href;
+            } elseif (count($remote) < Status::MAX_MENTIONS) {
+                $remote[$href] = $href;
+            }
+        }
+
+        return array_slice([...array_values($local), ...array_values($remote)], 0, Status::MAX_MENTIONS);
+    }
+
+    protected static function mentionProfileId(string $href): ?int
+    {
+        if (Helpers::validateLocalUrl($href)) {
+            $parts = explode('/', $href);
+            $pid = AccountService::usernameToId(end($parts));
+
+            return $pid ? (int) $pid : null;
+        }
+
+        $acct = Helpers::profileFetch($href);
+
+        return $acct ? (int) $acct->id : null;
+    }
+
+    public static function hashtagName($value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $name = trim($value);
+
+        if (str_starts_with($name, '#')) {
+            $name = trim(substr($name, 1));
+        }
+
+        if ($name === '' || mb_strlen($name) > self::MAX_HASHTAG_LENGTH) {
+            return null;
+        }
+
+        return Str::slug($name, '-', false) === '' ? null : $name;
     }
 }

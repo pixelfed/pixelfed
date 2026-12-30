@@ -5,8 +5,15 @@ namespace App\Transformer\ActivityPub\Verb;
 use App\Models\CustomEmoji;
 use App\Models\Status;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Federation\ThreadCollectionService;
+use App\Services\Groups\GroupMentionService;
+use App\Services\Media\ExifData;
+use App\Services\Media\FocalPoint;
 use App\Services\MediaService;
+use App\Services\PostLanguageService;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
+use App\Services\ReplyApprovalService;
 use App\Util\Media\License;
 use Illuminate\Support\Str;
 use League\Fractal;
@@ -53,10 +60,11 @@ class Note extends Fractal\TransformerAbstract
             ];
         })->toArray();
 
-        $emojis = CustomEmoji::scan($status->caption, true) ?? [];
+        $emojis = CustomEmoji::scan(CustomEmoji::statusText($status), true) ?? [];
         $emoji = array_merge($emojis, $mentions);
-        $tags = array_merge($emoji, $hashtags);
+        $tags = array_merge($emoji, $hashtags, GroupMentionService::tags($status));
         $content = $status->captionToHtml();
+        $content = QuotePostService::fallback($status, $content);
 
         return [
             '@context' => [
@@ -91,14 +99,19 @@ class Note extends Fractal\TransformerAbstract
                     'Emoji' => 'toot:Emoji',
                     'blurhash' => 'toot:blurhash',
                     ...QuoteService::NOTE_CONTEXT_TERMS,
+                    ...QuotePostService::NOTE_CONTEXT_TERMS,
+                    ...ReplyApprovalService::NOTE_CONTEXT_TERMS,
                     ...License::NOTE_CONTEXT_TERMS,
                     ...ContentCredentialService::NOTE_CONTEXT_TERMS,
+                    ...ExifData::NOTE_CONTEXT_TERMS,
+                    ...FocalPoint::NOTE_CONTEXT_TERMS,
                 ],
             ],
             'id' => $status->url(),
             'type' => 'Note',
             'summary' => $status->is_nsfw ? $status->cw_summary : null,
             'content' => $content,
+            ...PostLanguageService::contentMap($status->language, $content),
             'inReplyTo' => $status->inReplyToUri(),
             'published' => $status->created_at->toAtomString(),
             'url' => $status->url(),
@@ -106,23 +119,26 @@ class Note extends Fractal\TransformerAbstract
             'to' => $status->scopeToAudience('to'),
             'cc' => $status->scopeToAudience('cc'),
             'sensitive' => (bool) $status->is_nsfw,
-            'attachment' => MediaService::activitypub($status->id),
+            'attachment' => MediaService::activitypub($status->id, false, $status->profile_id),
             ...MediaService::noteLicense($status->id),
             'tag' => $tags,
             'commentsEnabled' => (bool) ! $status->comments_disabled,
             'interactionPolicy' => QuoteService::interactionPolicy($status),
+            ...QuotePostService::noteFields($status),
+            ...ReplyApprovalService::noteFields($status),
+            ...ThreadCollectionService::noteFields($status),
             'capabilities' => [
                 'announce' => 'https://www.w3.org/ns/activitystreams#Public',
                 'like' => 'https://www.w3.org/ns/activitystreams#Public',
                 'reply' => $status->comments_disabled == true ? [] : 'https://www.w3.org/ns/activitystreams#Public',
             ],
-            'location' => $status->place_id ? [
+            'location' => $status->place_id && $status->place ? array_filter([
                 'type' => 'Place',
                 'name' => $status->place->name,
-                'longitude' => $status->place->long,
-                'latitude' => $status->place->lat,
+                'longitude' => $status->place->approximate ? null : $status->place->long,
+                'latitude' => $status->place->approximate ? null : $status->place->lat,
                 'country' => $status->place->country,
-            ] : null,
+            ], fn ($value) => $value !== null) : null,
         ];
     }
 }

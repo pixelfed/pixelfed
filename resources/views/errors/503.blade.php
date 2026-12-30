@@ -1,10 +1,14 @@
-@extends('layouts.app')
+@extends('errors.layout')
 
-@section('content')
-<div class="container">
-  <div class="error-page py-5 my-5 text-center">
-    <h3 class="font-weight-bold">{!!config('instance.page.503.header')!!}</h3>
-    <p class="lead">{!!config('instance.page.503.body')!!}</p>
-  </div>
-</div>
+@php
+    $header = config('instance.page.503.header');
+    $body = config('instance.page.503.body');
+@endphp
+
+@section('code', '503')
+@section('title', __('Service unavailable'))
+@section('heading'){!! $header ?: e(__('Back soon')) !!}@endsection
+@section('message'){!! $body ?: e(__('We are doing some maintenance. Try again in a little while.')) !!}@endsection
+
+@section('actions')
 @endsection

@@ -8,13 +8,14 @@ use App\Models\Status;
 use App\Models\UserFilter;
 use App\Services\AccountService;
 use App\Services\BookmarkService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FollowerService;
-use App\Services\InstanceService;
 use App\Services\LikeService;
 use App\Services\NetworkTimelineService;
 use App\Services\PublicTimelineService;
 use App\Services\ReblogService;
 use App\Services\RelationshipService;
+use App\Services\SensitiveProfileService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
 use App\Transformer\Api\StatusStatelessTransformer;
@@ -78,6 +79,8 @@ class PublicApiController extends Controller
             return $result;
         }
 
+        abort_if(UserFilterService::isBlockedBy($viewerId, $authorId), 404);
+
         switch ($status->visibility) {
             case 'public':
             case 'unlisted':
@@ -97,7 +100,7 @@ class PublicApiController extends Controller
 
         $result = StatusService::get($status->id, false);
 
-        abort_if(! $result, 404);
+        abort_if(! $result || StatusService::behindPrivateAccount($result, $viewerId), 404);
 
         return $result;
     }
@@ -107,6 +110,7 @@ class PublicApiController extends Controller
         $profile = Profile::whereUsername($username)->whereNull('status')->firstOrFail();
         $status = Status::whereProfileId($profile->id)->findOrFail($postid);
         $this->scopeCheck($profile, $status);
+        SensitiveProfileService::abortForGuest($request->user(), $profile->id, $profile->username);
         if (! $request->user()) {
             $cached = StatusService::get($status->id, false);
             abort_if(! in_array($cached['visibility'], ['public', 'unlisted']), 403);
@@ -126,6 +130,7 @@ class PublicApiController extends Controller
         $profile = Profile::whereUsername($username)->whereNull('status')->firstOrFail();
         $status = Status::whereProfileId($profile->id)->findOrFail($postid);
         $this->scopeCheck($profile, $status);
+        SensitiveProfileService::abortForGuest($request->user(), $profile->id, $profile->username);
         if (! $request->user()) {
             $res = [
                 'user' => [],
@@ -166,6 +171,7 @@ class PublicApiController extends Controller
         $profile = Profile::whereNull('status')->findOrFail($username);
         $status = Status::whereProfileId($profile->id)->whereCommentsDisabled(false)->findOrFail($postId);
         $this->scopeCheck($profile, $status);
+        SensitiveProfileService::abortForGuest($request->user(), $profile->id);
 
         $pid = $request->user()?->profile_id;
 
@@ -178,7 +184,7 @@ class PublicApiController extends Controller
         if ($pid) {
             $this->scopeRepliesForViewer($query, $status, (int) $pid);
         } else {
-            $query->whereIn('scope', ['public', 'unlisted']);
+            $query->whereIn('scope', ['public', 'unlisted'])->where('local_only', false);
         }
 
         $replies = $query->orderBy('id', 'desc')->paginate($limit);
@@ -227,6 +233,10 @@ class PublicApiController extends Controller
     protected function scopeCheck(Profile $profile, Status $status): void
     {
         if ($profile->is_private == true && ! request()->user()) {
+            abort(404);
+        }
+
+        if ($status->local_only && ! request()->user()) {
             abort(404);
         }
 
@@ -548,10 +558,11 @@ class PublicApiController extends Controller
 
     public function account(Request $request, $id): JsonResponse
     {
+        SensitiveProfileService::abortForGuest($request->user(), $id);
         $res = AccountService::get($id);
         if ($res && isset($res['local'], $res['url']) && ! $res['local']) {
             $domain = parse_url($res['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         return response()->json($res);
@@ -572,10 +583,11 @@ class PublicApiController extends Controller
         $user = $request->user();
         $profile = AccountService::get($id);
         abort_if(! $profile, 404);
+        SensitiveProfileService::abortForGuest($user, $profile['id'], $profile['acct'] ?? null);
 
         if ($profile && isset($profile['local'], $profile['url']) && ! $profile['local']) {
             $domain = parse_url($profile['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         $limit = $request->limit ?? 9;
@@ -597,6 +609,7 @@ class PublicApiController extends Controller
             $pinnedStatuses = Status::whereProfileId($profile['id'])
                 ->whereNotNull('pinned_order')
                 ->whereIn('scope', $visibility)
+                ->when(! $user, fn ($query) => $query->where('local_only', false))
                 ->orderBy('pinned_order')
                 ->get();
 
@@ -616,6 +629,7 @@ class PublicApiController extends Controller
             ->when($request->min_id, fn ($query, $min_id) => $query->where('id', '>', $min_id))
             ->whereIn('type', $scope)
             ->whereIn('scope', $visibility)
+            ->when(! $user, fn ($query) => $query->where('local_only', false))
             ->orderByDesc('created_at')
             ->cursorPaginate($remainingLimit)
             ->withQueryString();
@@ -692,6 +706,10 @@ class PublicApiController extends Controller
             return ['public', 'unlisted', 'private'];
         }
 
+        if ($user && UserFilterService::isBlockedBy((int) $user->profile_id, (int) $profile['id'])) {
+            return [];
+        }
+
         if ($profile['locked']) {
             if (! $user) {
                 return [];
@@ -700,7 +718,11 @@ class PublicApiController extends Controller
             $pid = $user->profile_id;
             $isFollowing = FollowerService::follows($pid, $profile['id']);
 
-            return $isFollowing ? ['public', 'unlisted', 'private'] : ['public'];
+            if ($isFollowing) {
+                return ['public', 'unlisted', 'private'];
+            }
+
+            return ($profile['local'] ?? false) ? [] : ['public'];
         }
         if ($user) {
             $pid = $user->profile_id;

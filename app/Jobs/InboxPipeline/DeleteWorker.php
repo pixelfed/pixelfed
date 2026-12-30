@@ -2,6 +2,8 @@
 
 namespace App\Jobs\InboxPipeline;
 
+use App\Federation\Handlers\GroupRemoteHandler;
+use App\Federation\Handlers\VideoThreadHandler;
 use App\Jobs\DeletePipeline\DeleteRemoteProfilePipeline;
 use App\Jobs\InboxPipeline\Concerns\MatchesActorUrl;
 use App\Models\Profile;
@@ -90,12 +92,13 @@ class DeleteWorker implements ShouldQueue
                 $payload['object'] === $payload['actor']) ||
                 (is_array($payload['object']) &&
                     isset($payload['object']['id'], $payload['object']['type']) &&
-                    $payload['object']['type'] === 'Person' &&
+                    in_array($payload['object']['type'], ['Person', 'Group'], true) &&
                     $payload['actor'] === $payload['object']['id']
                 ))
         ) {
             $actor = $payload['actor'];
             if ($this->verifySignature($headers, $payload) == true) {
+                GroupRemoteHandler::actorDeleted((string) $actor);
                 $actorDelete = Profile::whereRemoteUrl($actor)->exists();
                 if ($actorDelete) {
                     if ($this->verifySignature($headers, $payload) == true) {
@@ -126,6 +129,8 @@ class DeleteWorker implements ShouldQueue
 
             return;
         }
+
+        VideoThreadHandler::forwarded($headers, $payload, $this->payload, $this->inboxPath);
     }
 
     protected function verifySignature($headers, $payload)
@@ -176,6 +181,7 @@ class DeleteWorker implements ShouldQueue
         if (
             ! $keyDomain || ! $idDomain || ! $actorDomain
             || $keyDomain !== $idDomain || $keyDomain !== $actorDomain
+            || Helpers::isLocalDomain($keyDomain)
         ) {
             return false;
         }

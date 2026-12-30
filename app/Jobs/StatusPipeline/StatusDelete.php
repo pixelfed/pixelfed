@@ -14,6 +14,7 @@ use App\Models\Media;
 use App\Models\MediaTag;
 use App\Models\Mention;
 use App\Models\Notification;
+use App\Models\PortfolioItem;
 use App\Models\Profile;
 use App\Models\QuoteAuthorization;
 use App\Models\Report;
@@ -23,14 +24,21 @@ use App\Models\StatusEdit;
 use App\Models\StatusHashtag;
 use App\Models\StatusView;
 use App\Services\Account\AccountStatService;
-use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\DirectMessageService;
+use App\Services\Federation\GatedFederationService;
+use App\Services\Federation\OutboxService;
+use App\Services\Federation\StatusFederationGate;
 use App\Services\FractalService;
+use App\Services\GatedConversationService;
 use App\Services\NotificationService;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Services\Status\ReplyCleanupService;
-use App\Services\Status\StatusAudienceService;
+use App\Services\Status\ShareCleanupService;
+use App\Services\Status\StatusDeleteAudienceService;
+use App\Services\Status\StatusFetcherService;
 use App\Services\StatusService;
 use App\Transformer\ActivityPub\Verb\DeleteNote;
 use Illuminate\Bus\Queueable;
@@ -95,7 +103,9 @@ class StatusDelete implements ShouldQueue
 
         StatusService::del($status->id, true);
 
-        $delivery = $this->buildDelivery($status, $profile);
+        $delivery = GatedConversationService::isGated($status)
+            ? GatedFederationService::deletion($status, $profile)
+            : $this->buildDelivery($status, $profile);
 
         $this->unlinkRemoveMedia($status);
 
@@ -108,18 +118,22 @@ class StatusDelete implements ShouldQueue
             )->onQueue('high');
         }
 
-        if (in_array($status->type, AccountStatService::COUNTABLE_STATUS_TYPES)) {
-            Profile::withTrashed()->whereKey($profile->id)->decrement('status_count');
-            AccountService::del($profile->id);
+        if (
+            in_array($status->type, AccountStatService::COUNTABLE_STATUS_TYPES)
+            && ! $profile->trashed()
+            && ! in_array($profile->status, AccountStatService::SKIP_RECOUNT_STATUSES, true)
+        ) {
+            AccountStatService::queueStatusCount($profile->id);
         }
 
         Cache::forget('pf:atom:user-feed:by-id:'.$status->profile_id);
+        OutboxService::forget($status->profile_id);
         Cache::forget('profile:status_count:'.$status->profile_id);
     }
 
     protected function buildDelivery(Status $status, Profile $profile): ?array
     {
-        if ((bool) config_cache('federation.activitypub.enabled') !== true) {
+        if ((bool) config_cache('federation.activitypub.enabled') !== true || $status->local_only) {
             return null;
         }
 
@@ -130,7 +144,9 @@ class StatusDelete implements ShouldQueue
         try {
             $status->setRelation('profile', $profile);
 
-            $inboxes = StatusAudienceService::inboxes($status, $profile);
+            $inboxes = StatusFederationGate::cancel($status->id)
+                ? StatusFetcherService::inboxes($status->id)
+                : StatusDeleteAudienceService::inboxes($status, $profile);
 
             if ($inboxes === []) {
                 return null;
@@ -164,7 +180,9 @@ class StatusDelete implements ShouldQueue
             MediaDeletePipeline::dispatch($m);
         });
 
-        if ($status->in_reply_to_id) {
+        $counted = ! GatedConversationService::isComment($status) || GatedConversationService::withdrawn($status);
+
+        if ($status->in_reply_to_id && $counted) {
             $parent = Status::find($status->in_reply_to_id);
             if ($parent) {
                 Status::whereId($parent->id)->where('reply_count', '>', 0)->decrement('reply_count');
@@ -172,7 +190,13 @@ class StatusDelete implements ShouldQueue
             }
         }
 
+        GatedConversationService::rootDeleted($status);
+
         Bookmark::whereStatusId($status->id)->delete();
+        QuotePostService::statusDeleted($status);
+        RemoteVideoService::purge($status->id);
+        ShareCleanupService::removeSharesOf($status);
+        StatusFetcherService::purge($status->id);
 
         // FEP-044f: revoke through the QuoteService contract so a
         // Delete{QuoteAuthorization} reaches the remote quoter, who may not be
@@ -200,6 +224,7 @@ class StatusDelete implements ShouldQueue
                 $col->delete();
             });
         CollectionItemRemoval::whereStatusId($status->id)->delete();
+        PortfolioItem::whereStatusId($status->id)->delete();
 
         $dmIds = DirectMessage::whereStatusId($status->id)->pluck('id');
         if ($dmIds->isNotEmpty()) {

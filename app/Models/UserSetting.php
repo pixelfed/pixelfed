@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property array<array-key, mixed>|null $other
  * @property int $show_atom
  * @property string $can_feature
+ * @property int $autoplay_gifs
  *
  * @method static \Illuminate\Database\Eloquent\Builder<static>|UserSetting newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|UserSetting newQuery()
@@ -83,5 +84,10 @@ class UserSetting extends Model
             'compose_settings' => 'json',
             'other' => 'json',
         ];
+    }
+
+    public static function reblogsEnabled(mixed $other): bool
+    {
+        return (bool) data_get(is_array($other) ? $other : [], 'enable_reblogs', true);
     }
 }

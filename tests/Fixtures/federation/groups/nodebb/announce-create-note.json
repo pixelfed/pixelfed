@@ -1,0 +1,42 @@
+{
+  "@context": "https://www.w3.org/ns/activitystreams",
+  "id": "https://nodebb.example/category/3#activity/announce/create/1764590400000",
+  "type": "Announce",
+  "actor": "https://nodebb.example/category/3",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "cc": [
+    "https://nodebb.example/category/3/followers"
+  ],
+  "object": {
+    "id": "https://nodebb.example/post/77#activity/create/1764590400000",
+    "type": "Create",
+    "actor": "https://nodebb.example/uid/5",
+    "to": [
+      "https://www.w3.org/ns/activitystreams#Public"
+    ],
+    "cc": [
+      "https://nodebb.example/category/3",
+      "https://nodebb.example/uid/5/followers"
+    ],
+    "object": {
+      "id": "https://nodebb.example/post/77",
+      "type": "Note",
+      "name": "Which developer for Tri-X?",
+      "attributedTo": "https://nodebb.example/uid/5",
+      "audience": "https://nodebb.example/category/3",
+      "context": "https://nodebb.example/topic/12",
+      "to": [
+        "https://www.w3.org/ns/activitystreams#Public"
+      ],
+      "cc": [
+        "https://nodebb.example/category/3",
+        "https://nodebb.example/uid/5/followers"
+      ],
+      "content": "<p>Trying to decide between HC-110 and Rodinal.</p>",
+      "published": "2026-12-01T15:00:00.000Z",
+      "url": "https://nodebb.example/post/77"
+    }
+  }
+}

@@ -93,6 +93,7 @@ class GroupsMemberController extends Controller
             ->firstOrFail();
 
         if ($action == 'approve') {
+            abort_if(GroupService::isFull($group), 422, 'This group has reached the member limit on this server.');
             MemberJoinApprovedPipeline::dispatch($member)->onQueue('groups');
         } elseif ($action == 'reject') {
             MemberJoinRejectedPipeline::dispatch($member)->onQueue('groups');
@@ -196,7 +197,7 @@ class GroupsMemberController extends Controller
                 if (GroupService::isMember($gid, $id)) {
                     $res['url'] = url("/groups/{$gid}/user/{$id}");
                 } elseif (! $res['local']) {
-                    $res['url'] = url("/i/web/profile/_/{$id}");
+                    $res['url'] = url('/@'.$res['acct']);
                 }
 
                 return $res;

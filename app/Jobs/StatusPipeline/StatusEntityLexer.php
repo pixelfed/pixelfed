@@ -11,7 +11,13 @@ use App\Models\Status;
 use App\Models\StatusHashtag;
 use App\Services\Account\AccountStatService;
 use App\Services\AdminShadowFilterService;
+use App\Services\CircleService;
+use App\Services\Federation\OutboxService;
+use App\Services\Federation\StatusFederationGate;
+use App\Services\GatedConversationService;
+use App\Services\Groups\GroupMentionService;
 use App\Services\PublicTimelineService;
+use App\Services\QuotePostService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
 use App\Util\Lexer\Autolink;
@@ -85,8 +91,7 @@ class StatusEntityLexer implements ShouldQueue
         }
 
         if (in_array($status->type, AccountStatService::COUNTABLE_STATUS_TYPES)) {
-            $profile->status_count = $profile->status_count + 1;
-            $profile->save();
+            AccountStatService::queueStatusCount($profile->id);
         }
 
         if ($profile->no_autolink == false) {
@@ -98,6 +103,10 @@ class StatusEntityLexer implements ShouldQueue
 
     public function parseEntities()
     {
+        if (in_array($this->status->scope, ['public', 'unlisted', 'private'], true)) {
+            GroupMentionService::resolveText($this->status->caption);
+        }
+
         $this->extractEntities();
     }
 
@@ -115,7 +124,32 @@ class StatusEntityLexer implements ShouldQueue
 
     public function storeEntities()
     {
-        $this->storeHashtags();
+        if (CircleService::isScope($this->status->scope)) {
+            $this->storeMentions();
+
+            return;
+        }
+
+        if (! GatedConversationService::isComment($this->status)) {
+            $this->storeHashtags();
+
+            return;
+        }
+
+        $admitted = GatedConversationService::isAdmittedComment($this->status->id);
+        $stored = Mention::whereStatusId($this->status->id)->get();
+
+        if ($stored->isEmpty()) {
+            if ($admitted || GatedConversationService::inRemoteConversation($this->status)) {
+                $this->storeMentions($admitted);
+            }
+
+            return;
+        }
+
+        if ($admitted) {
+            $stored->each(fn (Mention $mention) => MentionPipeline::dispatch($this->status, $mention));
+        }
     }
 
     public function storeHashtags()
@@ -160,7 +194,7 @@ class StatusEntityLexer implements ShouldQueue
         $this->storeMentions();
     }
 
-    public function storeMentions()
+    public function storeMentions(bool $notify = true)
     {
         $mentions = array_unique($this->entities['mentions']);
         $status = $this->status;
@@ -176,13 +210,19 @@ class StatusEntityLexer implements ShouldQueue
                 continue;
             }
 
-            DB::transaction(function () use ($status, $mentioned) {
+            if (CircleService::isScope($status->scope) && ! CircleService::isMember(CircleService::postCircle($status->id)['id'] ?? null, $mentioned->id)) {
+                continue;
+            }
+
+            DB::transaction(function () use ($status, $mentioned, $notify) {
                 $m = new Mention;
                 $m->status_id = $status->id;
                 $m->profile_id = $mentioned->id;
                 $m->save();
 
-                MentionPipeline::dispatch($status, $m);
+                if ($notify) {
+                    MentionPipeline::dispatch($status, $m);
+                }
             });
         }
     }
@@ -216,10 +256,11 @@ class StatusEntityLexer implements ShouldQueue
         }
 
         Cache::forget('pf:atom:user-feed:by-id:'.$status->profile_id);
+        OutboxService::forget($status->profile_id);
         $hideNsfw = config('instance.hide_nsfw_on_public_feeds');
         if ($status->uri == null &&
             $status->scope == 'public' &&
-            in_array($status->type, $types) &&
+            (in_array($status->type, $types) || QuotePostService::isQuote($status->id)) &&
             $status->in_reply_to_id === null &&
             $status->reblog_of_id === null &&
             ($hideNsfw ? $status->is_nsfw == false : true)
@@ -229,8 +270,8 @@ class StatusEntityLexer implements ShouldQueue
             }
         }
 
-        if ((bool) config_cache('federation.activitypub.enabled') === true && config('app.env') == 'production') {
-            StatusActivityPubDeliver::dispatch($status);
+        if ((bool) config_cache('federation.activitypub.enabled') === true && config('app.env') == 'production' && ! $status->local_only) {
+            StatusFederationGate::deliver($status);
         }
     }
 }

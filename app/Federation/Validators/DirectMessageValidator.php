@@ -7,6 +7,8 @@ use App\Util\ActivityPub\Helpers;
 
 class DirectMessageValidator
 {
+    public const TYPES = ['Note', 'ChatMessage'];
+
     public const PUBLIC_URIS = [
         'https://www.w3.org/ns/activitystreams#Public',
         'as:Public',
@@ -57,7 +59,7 @@ class DirectMessageValidator
      */
     public static function isDirect(array $object, Profile $actor): bool
     {
-        if (($object['type'] ?? null) !== 'Note') {
+        if (! in_array($object['type'] ?? null, self::TYPES, true)) {
             return false;
         }
 
@@ -113,7 +115,8 @@ class DirectMessageValidator
             return false;
         }
 
-        $hasContent = isset($object['content']) && trim(strip_tags($object['content'])) !== '';
+        $hasContent = isset($object['content'])
+            && (trim(strip_tags($object['content'])) !== '' || stripos($object['content'], '<img') !== false);
         $hasAttachment = ! empty($object['attachment']);
 
         if (! $hasContent && ! $hasAttachment) {

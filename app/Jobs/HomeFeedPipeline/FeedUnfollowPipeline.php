@@ -2,7 +2,10 @@
 
 namespace App\Jobs\HomeFeedPipeline;
 
+use App\Services\FollowerService;
 use App\Services\HomeTimelineService;
+use App\Services\RemoteVideos\RemoteVideoChannelService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Services\StatusService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -85,14 +88,30 @@ class FeedUnfollowPipeline implements ShouldBeUniqueUntilProcessing, ShouldQueue
             return;
         }
 
+        $channel = RemoteVideoChannelService::isChannel($followingId);
         $ids = HomeTimelineService::get($actorId, 0, -1);
         foreach ($ids as $id) {
             $status = StatusService::get($id, false);
             if ($status && isset($status['account'], $status['account']['id'])) {
                 if ($status['account']['id'] == $followingId) {
                     HomeTimelineService::rem($actorId, $id);
+                } elseif ($channel && $this->fromChannel($status, $actorId, $followingId)) {
+                    HomeTimelineService::rem($actorId, $id);
                 }
             }
         }
+    }
+
+    private function fromChannel(array $status, int|string $actorId, int|string $channelId): bool
+    {
+        if (! RemoteVideoService::isVideoStatus($status)) {
+            return false;
+        }
+
+        $video = RemoteVideoService::get($status['id']);
+
+        return $video !== null
+            && (int) $video['channel_profile_id'] === (int) $channelId
+            && ! FollowerService::follows((string) $actorId, (string) $status['account']['id']);
     }
 }

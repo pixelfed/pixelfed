@@ -1,11 +1,6 @@
 <tr>
-<td>
-<table class="footer" align="center" width="570" cellpadding="0" cellspacing="0" role="presentation">
-<tr>
-<td class="content-cell" align="center">
-{{ Illuminate\Mail\Markdown::parse($slot) }}
-</td>
-</tr>
-</table>
+<td class="footer" align="center">
+{{ $slot }}
+<x-mail::links :links="[__('emails.common.help') => route('site.help'), __('emails.common.contact') => route('site.contact')]" />
 </td>
 </tr>

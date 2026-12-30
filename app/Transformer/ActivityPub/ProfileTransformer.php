@@ -2,11 +2,15 @@
 
 namespace App\Transformer\ActivityPub;
 
+use App\Models\CustomEmoji;
 use App\Models\Profile;
 use App\Services\AccountService;
 use App\Services\ActorKeyService;
 use App\Services\CollectionService;
 use App\Services\FeaturedCollectionService;
+use App\Services\PostCollectionService;
+use App\Services\ProfileFieldService;
+use App\Services\StarterKitFederationService;
 use App\Util\Media\License;
 use League\Fractal;
 
@@ -31,6 +35,10 @@ class ProfileTransformer extends Fractal\TransformerAbstract
                     ],
                     'indexable' => 'toot:indexable',
                     'suspended' => 'toot:suspended',
+                    'schema' => 'http://schema.org#',
+                    'PropertyValue' => 'schema:PropertyValue',
+                    'value' => 'schema:value',
+                    'Emoji' => 'toot:Emoji',
                     'gts' => 'https://gotosocial.org/ns#',
                     'interactionPolicy' => [
                         '@id' => 'gts:interactionPolicy',
@@ -54,6 +62,8 @@ class ProfileTransformer extends Fractal\TransformerAbstract
                         '@type' => '@id',
                     ],
                     ...License::ACTOR_CONTEXT_TERMS,
+                    ...PostCollectionService::ACTOR_CONTEXT_TERMS,
+                    ...StarterKitFederationService::ACTOR_CONTEXT_TERMS,
                 ],
             ],
             'id' => $profile->permalink(),
@@ -84,7 +94,7 @@ class ProfileTransformer extends Fractal\TransformerAbstract
             ],
         ];
 
-        if ($profile->status === 'delete' || $profile->deleted_at != null) {
+        if (in_array($profile->status, ['delete', 'suspended'], true) || $profile->deleted_at != null) {
             $res['suspended'] = true;
             $res['name'] = '';
             unset($res['icon']);
@@ -114,6 +124,20 @@ class ProfileTransformer extends Fractal\TransformerAbstract
             }
 
             if ($profile->domain === null) {
+                $emoji = CustomEmoji::scan(trim($profile->name."\n".strip_tags((string) $profile->bio)), true);
+
+                if ($emoji) {
+                    $res['tag'] = $emoji;
+                }
+
+                $attachment = ProfileFieldService::attachment($profile);
+
+                if ($attachment) {
+                    $res['attachment'] = $attachment;
+                }
+
+                $res = [...$res, ...PostCollectionService::actorProperties($profile)];
+                $res['featuredCollections'] = StarterKitFederationService::collectionsUrl($profile);
                 $res = ActorKeyService::decorateActor($res, $profile);
             }
         }

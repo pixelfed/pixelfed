@@ -29,8 +29,8 @@ class PasswordChange extends Mailable
      */
     public function build()
     {
-        return $this->with([
-            'user' => $this->user,
-        ])->markdown('emails.notification.password_change');
+        return $this->subject(__('emails.password_changed.subject'))
+            ->markdown('emails.notification.password_change')
+            ->with(['user' => $this->user]);
     }
 }

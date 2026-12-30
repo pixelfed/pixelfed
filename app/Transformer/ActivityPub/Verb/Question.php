@@ -3,6 +3,9 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Status;
+use App\Services\Federation\ThreadCollectionService;
+use App\Services\Groups\GroupMentionService;
+use App\Services\PostLanguageService;
 use App\Services\QuoteService;
 use Illuminate\Support\Str;
 use League\Fractal;
@@ -31,7 +34,7 @@ class Question extends Fractal\TransformerAbstract
                 'name' => "#{$hashtag->name}",
             ];
         })->toArray();
-        $tags = array_merge($mentions, $hashtags);
+        $tags = array_merge($mentions, $hashtags, GroupMentionService::tags($status));
         $content = $status->captionToHtml();
 
         return [
@@ -72,6 +75,7 @@ class Question extends Fractal\TransformerAbstract
             'type' => 'Question',
             'summary' => null,
             'content' => $content,
+            ...PostLanguageService::contentMap($status->language, $content),
             'inReplyTo' => $status->inReplyToUri(),
             'published' => $status->created_at->toAtomString(),
             'url' => $status->url(),
@@ -83,6 +87,7 @@ class Question extends Fractal\TransformerAbstract
             'tag' => $tags,
             'commentsEnabled' => (bool) ! $status->comments_disabled,
             'interactionPolicy' => QuoteService::interactionPolicy($status),
+            ...ThreadCollectionService::noteFields($status),
             'capabilities' => [
                 'announce' => 'https://www.w3.org/ns/activitystreams#Public',
                 'like' => 'https://www.w3.org/ns/activitystreams#Public',

@@ -12,11 +12,12 @@ use Illuminate\Support\Carbon;
  * @property int|null $active_deliver
  * @property string|null $url
  * @property string|null $name
+ * @property array<string, mixed>|null $capabilities
  * @property string|null $admin_url
  * @property string|null $limit_reason
- * @property int $unlisted
+ * @property bool $unlisted
  * @property int $auto_cw
- * @property int $banned
+ * @property bool $banned
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property string|null $software
@@ -25,7 +26,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_crawled_at
  * @property Carbon|null $actors_last_synced_at
  * @property array<array-key, mixed>|null $notes
- * @property int $manually_added
+ * @property bool $manually_added
  * @property string|null $base_domain
  * @property int|null $ban_subdomains
  * @property string|null $ip_address
@@ -39,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property int $delivery_failures
  * @property Carbon|null $delivery_down_since
  * @property Carbon|null $delivery_failed_at
+ * @property Carbon|null $last_seen_at
  * @property string|null $block_sync_url
  * @property-read Collection<int, Media> $media
  * @property-read int|null $media_count
@@ -105,6 +107,9 @@ class Instance extends Model
             'delivery_down_since' => 'datetime',
             'delivery_failed_at' => 'datetime',
             'nodeinfo_next_after' => 'datetime',
+            'last_seen_at' => 'datetime',
+            'capabilities' => 'array',
+            'capabilities_checked_at' => 'datetime',
         ];
     }
 
@@ -171,6 +176,6 @@ class Instance extends Model
 
     public function getUrl()
     {
-        return url("/i/admin/instances/show/{$this->id}");
+        return url('/i/admin/servers/'.rawurlencode(strtolower((string) $this->domain)));
     }
 }

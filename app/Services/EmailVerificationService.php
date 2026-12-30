@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Mail\ConfirmEmail;
+use App\Models\AdminInvite;
 use App\Models\EmailVerification;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
@@ -15,6 +16,17 @@ class EmailVerificationService
     public const RESEND_COOLDOWN_SECONDS = 60;
 
     public const AUTO_SEND_COOLDOWN_SECONDS = 600;
+
+    public static function enforced(User $user): bool
+    {
+        return (bool) config_cache('pixelfed.enforce_email_verification')
+            || $user->register_source === AdminInvite::SOURCE_VERIFY;
+    }
+
+    public static function required(User $user): bool
+    {
+        return is_null($user->email_verified_at) && self::enforced($user);
+    }
 
     /**
      * Sends a fresh verification link. Returns false when the user is already

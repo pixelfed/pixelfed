@@ -2,6 +2,7 @@
 
 namespace App\Util\ActivityPub;
 
+use App\Models\Group;
 use App\Models\InstanceActor;
 use App\Models\Profile;
 use App\Services\ActorKeyService;
@@ -42,6 +43,13 @@ class HttpSignature
         'post',
     ];
 
+    private const array REQUIRED_DELIVERY_COMPONENTS = [
+        '(request-target)',
+        'host',
+        'date',
+        'digest',
+    ];
+
     private const array RFC9421_UNSIGNED_HEADERS = [
         'user-agent',
         'accept',
@@ -69,11 +77,12 @@ class HttpSignature
      * @throws JsonException
      */
     public static function sign(
-        Profile $profile,
+        Profile|Group $profile,
         string $url,
         mixed $body = false,
         array $addlHeaders = [],
-        ?SignatureFormat $format = null
+        ?SignatureFormat $format = null,
+        ?SigningKey $key = null
     ): array {
         if (empty($profile->private_key)) {
             return [];
@@ -82,7 +91,7 @@ class HttpSignature
         $format ??= SignatureNegotiator::preferred($url);
 
         try {
-            $key = ActorKeyService::signingKey($profile, $format);
+            $key ??= ActorKeyService::signingKey($profile, $format);
 
             if ($key === null) {
                 return [];
@@ -104,7 +113,7 @@ class HttpSignature
     }
 
     public static function signWithDigest(
-        Profile $profile,
+        Profile|Group $profile,
         string $url,
         string $digest,
         array $addlHeaders = [],
@@ -383,7 +392,8 @@ class HttpSignature
         }
 
         if ($signature->format === SignatureFormat::Cavage) {
-            return self::headerValue($headers, 'date') !== null;
+            return $signature->coversAll(self::REQUIRED_DELIVERY_COMPONENTS)
+                && self::headerValue($headers, 'date') !== null;
         }
 
         return filter_var($signature->keyId, FILTER_VALIDATE_URL) !== false
@@ -404,20 +414,53 @@ class HttpSignature
             ]);
         }
 
+        $signedAt = self::signedAt($signature, $headers);
+        $now = now()->getTimestamp();
+
+        return $signedAt !== null
+            && $signedAt > $now - $maxAge
+            && $signedAt < $now + $maxAge;
+    }
+
+    public static function signedAt(ParsedSignature $signature, array $headers): ?int
+    {
+        if ($signature->format === SignatureFormat::Rfc9421) {
+            return $signature->created();
+        }
+
         $date = self::headerValue($headers, 'date');
 
         if ($date === null) {
-            return false;
+            return null;
         }
 
         try {
-            $parsed = Carbon::parse($date);
+            return Carbon::parse($date)->getTimestamp();
         } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private static function signedForHost(ParsedSignature $signature, array $headers, string $target): bool
+    {
+        if (! $signature->covers('host')) {
             return false;
         }
 
-        return $parsed->gt(now()->subSeconds($maxAge))
-            && $parsed->lt(now()->addSeconds($maxAge));
+        $header = (string) self::headerValue($headers, 'host');
+        $host = preg_match('/^[^\s@\/?#]+$/', $header) ? parse_url('https://'.$header, PHP_URL_HOST) : null;
+
+        if (! is_string($host)) {
+            return false;
+        }
+
+        if (str_starts_with($target, '/')) {
+            return Helpers::isLocalDomain($host);
+        }
+
+        $expected = Helpers::normalizeHostLoose(parse_url($target, PHP_URL_HOST) ?: null);
+
+        return $expected !== null && Helpers::normalizeHostLoose($host) === $expected;
     }
 
     public static function verifyRequest(
@@ -430,6 +473,14 @@ class HttpSignature
         array $options = []
     ): bool {
         if ($signature->format === SignatureFormat::Cavage) {
+            if (strtolower(trim($method)) === 'post' && ! $signature->coversAll(self::REQUIRED_DELIVERY_COMPONENTS)) {
+                return false;
+            }
+
+            if (! self::signedForHost($signature, $headers, $target)) {
+                return false;
+            }
+
             $publicKey = openssl_pkey_get_public($key->publicKey);
 
             if ($publicKey === false) {

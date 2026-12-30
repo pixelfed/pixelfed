@@ -6,7 +6,7 @@ namespace App\Http\Controllers;
 // use App\Models\Status;
 // use App\Transformer\Api\StatusTimelineTransformer;
 // use App\Models\UserFilter;
-use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 // use Illuminate\Support\Facades\Cache;
@@ -24,25 +24,14 @@ class TimelineController extends Controller
         // $this->fractal->setSerializer(new ArraySerializer);
     }
 
-    public function local(Request $request): View
+    public function local(Request $request): RedirectResponse
     {
-        $this->validate($request, [
-            'layout' => 'nullable|string|in:grid,feed',
-        ]);
-        $layout = $request->input('layout', 'feed');
-
-        return view('timeline.local', ['layout' => $layout]);
+        return redirect('/?feed=local');
     }
 
-    public function network(Request $request): View
+    public function network(Request $request): RedirectResponse
     {
-        abort_if(config('federation.network_timeline') == false, 404);
-        $this->validate($request, [
-            'layout' => 'nullable|string|in:grid,feed',
-        ]);
-        $layout = $request->input('layout', 'feed');
-
-        return view('timeline.network', ['layout' => $layout]);
+        return redirect(config('federation.network_timeline') ? '/?feed=network' : '/');
     }
 
     // public function publicApi(Request $request)

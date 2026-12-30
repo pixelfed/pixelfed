@@ -5,10 +5,21 @@ namespace App\Models;
 use App\HasSnowflakePrimary;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
- * FEP-044f approval stamp issued by a local author for a remote quote post.
+ * FEP-044f approval stamp issued by a local author for a quote post.
  *
+ * @property int $id
+ * @property int $profile_id
+ * @property int $status_id
+ * @property int $actor_id
+ * @property string $quote_url
+ * @property string|null $request_url
+ * @property string $state
+ * @property Carbon|null $revoked_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  * @property-read Profile|null $actor
  * @property-read Profile|null $profile
  * @property-read Status|null $status

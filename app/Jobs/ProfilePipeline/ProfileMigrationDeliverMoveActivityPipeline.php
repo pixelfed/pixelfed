@@ -2,7 +2,7 @@
 
 namespace App\Jobs\ProfilePipeline;
 
-use App\Services\ActivityPubDeliveryService;
+use App\Services\ActivityPubFanoutService;
 use App\Services\FractalService;
 use App\Transformer\ActivityPub\Verb\Move;
 use Illuminate\Bus\Batchable;
@@ -13,7 +13,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Log;
 
 class ProfileMigrationDeliverMoveActivityPipeline implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
@@ -88,8 +87,6 @@ class ProfileMigrationDeliverMoveActivityPipeline implements ShouldBeUniqueUntil
 
         $activity = FractalService::item($migration, new Move);
 
-        ActivityPubDeliveryService::pool($profile, $audience, $activity, function ($reason, $index) {
-            Log::error($reason);
-        });
+        ActivityPubFanoutService::dispatch($profile, $activity, $audience);
     }
 }

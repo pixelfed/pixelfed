@@ -4,18 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Federation\ActivityBuilders\FollowActivityBuilder;
 use App\Util\ActivityPub\Helpers;
-use Illuminate\Http\Request;
 
 class FollowerController extends Controller
 {
     public function __construct()
     {
         $this->middleware('auth');
-    }
-
-    public function store(Request $request): void
-    {
-        abort(422, 'Deprecated API Endpoint, use /api/v1/accounts/{id}/follow or /api/v1/accounts/{id}/unfollow instead.');
     }
 
     public function sendFollow($user, $target): void

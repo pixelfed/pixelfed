@@ -1,101 +1,90 @@
-@extends('layouts.app')
+@extends('layouts.auth')
+
+@php
+    $mastodon = config('remote-auth.mastodon.enabled') && config_cache('pixelfed.open_registration');
+    $minPassword = (int) config('pixelfed.min_password_length', 8);
+@endphp
+
+@section('title', __('auth.registerTitle'))
 
 @section('content')
-<div class="container mt-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-5">
-            <div class="card">
-                <div class="card-header bg-white p-3 text-center font-weight-bold">{{ __('auth.registerTitle') }}</div>
+    <x-auth.heading :title="__('auth.registerTitle')">
+        {{ __('Share photos and videos, and follow people across the fediverse.') }}
+    </x-auth.heading>
 
-                <div class="card-body">
-                    <form method="POST" action="{{ route('register') }}" class="px-md-3">
-                        @csrf
-                        @honeypot
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <label class="small font-weight-bold text-lighter">{{ __('auth.name') }}</label>
-                                <input id="name" type="text" class="form-control{{ $errors->has('name') ? ' is-invalid' : '' }}" name="name" value="{{ old('name') }}" placeholder="{{ __('Name') }}" required autofocus>
+    <x-auth.errors :except="['name', 'username', 'email', 'password', 'agecheck']" />
 
-                                @if ($errors->has('name'))
-                                    <span class="invalid-feedback">
-                                        <strong>{{ $errors->first('name') }}</strong>
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
+    <form method="POST" action="{{ route('register') }}" class="flex flex-col gap-5">
+        @csrf
+        @honeypot
 
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <label class="small font-weight-bold text-lighter">{{ __('auth.username') }}</label>
-                                <input id="username" type="text" class="form-control{{ $errors->has('username') ? ' is-invalid' : '' }}" name="username" value="{{ old('username') }}" placeholder="{{ __('auth.username') }}" required>
+        <x-auth.input
+            name="name"
+            :label="__('auth.name')"
+            autocomplete="name"
+            maxlength="{{ (int) config('pixelfed.max_name_length', 30) }}"
+            autofocus
+        />
 
-                                @if ($errors->has('username'))
-                                    <span class="invalid-feedback">
-                                        <strong>{{ $errors->first('username') }}</strong>
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
+        <x-auth.input
+            name="username"
+            :label="__('auth.username')"
+            :hint="__('Letters and numbers, plus one dash, period or underscore.')"
+            autocomplete="username"
+            autocapitalize="off"
+            spellcheck="false"
+            minlength="2"
+            maxlength="30"
+            required
+        />
 
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <label class="small font-weight-bold text-lighter">Email</label>
-                                <input id="email" type="email" class="form-control{{ $errors->has('email') ? ' is-invalid' : '' }}" name="email" value="{{ old('email') }}" placeholder="{{ __('auth.emailAddress') }}" required>
+        <x-auth.input
+            name="email"
+            type="email"
+            :label="__('auth.emailAddress')"
+            autocomplete="email"
+            required
+        />
 
-                                @if ($errors->has('email'))
-                                    <span class="invalid-feedback">
-                                        <strong>{{ $errors->first('email') }}</strong>
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
+        <x-auth.password
+            :label="__('auth.password')"
+            :hint="__('At least :count characters.', ['count' => $minPassword])"
+            autocomplete="new-password"
+            minlength="{{ $minPassword }}"
+            required
+        />
 
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <label class="small font-weight-bold text-lighter">{{ __('auth.password') }}</label>
-                                <input id="password" type="password" class="form-control{{ $errors->has('password') ? ' is-invalid' : '' }}" name="password" placeholder="{{ __('auth.password') }}" required>
+        <x-auth.password
+            name="password_confirmation"
+            id="password-confirm"
+            :label="__('auth.confirm-password')"
+            autocomplete="new-password"
+            required
+        />
 
-                                @if ($errors->has('password'))
-                                    <span class="invalid-feedback">
-                                        <strong>{{ $errors->first('password') }}</strong>
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
-
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <label class="small font-weight-bold text-lighter">{{ __('auth.confirm-password')}}</label>
-                                <input id="password-confirm" type="password" class="form-control" name="password_confirmation" placeholder="{{ __('auth.confirm-password') }}" required>
-                            </div>
-                        </div>
-
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <div class="form-check">
-                                  <input class="form-check-input" name="agecheck" type="checkbox" value="true" id="ageCheck" required>
-                                  <label class="form-check-label" for="ageCheck">
-                                  {{ __('auth.age') }}
-                                  </label>
-                                </div>
-                            </div>
-                        </div>
-
-                        <x-captcha surface="register" />
-
-                        <p class="small">{!! __('auth.terms') !!}</p>
-
-                        <div class="form-group row">
-                            <div class="col-md-12">
-                                <button type="submit" class="btn btn-primary btn-block py-0 font-weight-bold">
-                                    {{ __('auth.register') }}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
+        <div class="flex flex-col gap-1.5">
+            <x-auth.checkbox name="agecheck" value="true" :checked="old('agecheck')" required>{{ __('auth.age') }}</x-auth.checkbox>
+            @error('agecheck')
+                <p class="text-caption text-like">{{ $message }}</p>
+            @enderror
         </div>
-    </div>
-</div>
+
+        <x-captcha surface="register" wrapperClass="flex justify-center" />
+
+        <p class="text-small leading-[1.45] text-mute [&_a]:font-semibold [&_a]:text-ink [&_a]:underline [&_a]:underline-offset-2">{!! __('auth.terms') !!}</p>
+
+        <x-auth.button>{{ __('auth.register') }}</x-auth.button>
+    </form>
+
+    @if ($mastodon)
+        <x-auth.divider>{{ __('or') }}</x-auth.divider>
+        <x-auth.button variant="mastodon" href="/auth/mastodon/start">
+            <x-auth.icon name="logo-mastodon" class="size-5" />
+            {{ __('auth.signInMastodon') }}
+        </x-auth.button>
+    @endif
+@endsection
+
+@section('after')
+    {{ __('Already have an account?') }} <a href="{{ route('login') }}" class="font-semibold text-ink hover:underline">{{ __('auth.login') }}</a>
 @endsection

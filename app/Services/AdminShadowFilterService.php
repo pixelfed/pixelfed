@@ -35,6 +35,17 @@ class AdminShadowFilterService
         });
     }
 
+    public static function getHideEmbedsList(): array
+    {
+        return Cache::remember(self::CACHE_KEY.'list:hide_embeds', 86400, fn () => AdminShadowFilter::query()
+            ->whereIn('item_type', [Profile::class, 'App\\Profile'])
+            ->where('active', true)
+            ->where('hide_embeds', true)
+            ->pluck('item_id')
+            ->map(fn ($id) => (int) $id)
+            ->all());
+    }
+
     public static function canAddToPublicFeedByProfileId($profileId): bool
     {
         return ! in_array($profileId, self::getHideFromPublicFeedsList());
@@ -44,6 +55,7 @@ class AdminShadowFilterService
     {
         $keys = [
             self::CACHE_KEY.'list:hide_from_public_feeds',
+            self::CACHE_KEY.'list:hide_embeds',
         ];
 
         foreach ($keys as $key) {

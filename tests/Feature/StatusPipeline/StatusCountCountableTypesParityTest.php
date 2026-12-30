@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\ProfilePipeline\RefreshPostCount;
 use App\Jobs\StatusPipeline\StatusDelete;
 use App\Jobs\StatusPipeline\StatusEntityLexer;
 use App\Models\Profile;
@@ -48,6 +49,7 @@ it('increments status_count for every countable type and matches recalc', functi
         ]);
 
         (new StatusEntityLexer($status))->handle();
+        (new RefreshPostCount($profile->id))->handle();
 
         $fresh = $profile->fresh();
         expect((int) $fresh->status_count)->toBe(1, "type {$type} should increment");
@@ -84,6 +86,7 @@ it('decrements status_count for every countable type on delete', function () {
         ]);
 
         (new StatusDelete($status))->handle();
+        (new RefreshPostCount($profile->id))->handle();
 
         expect((int) $profile->fresh()->status_count)->toBe(0, "type {$type} should decrement");
     }

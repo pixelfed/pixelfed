@@ -3,6 +3,7 @@
 namespace App\Jobs\GroupsPipeline;
 
 use App\Models\GroupMember;
+use App\Services\Groups\GroupFederationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -35,5 +36,6 @@ class MemberJoinRejectedPipeline implements ShouldQueue
         $member = $this->member;
         $member->rejected_at = now();
         $member->save();
+        GroupFederationService::memberRejected($member);
     }
 }

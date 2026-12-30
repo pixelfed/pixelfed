@@ -46,26 +46,31 @@ class Blurhash
 
     public static function generate(Media $media, $path = false): string
     {
+        return self::fromPixels(self::pixelsFor($media, $path)) ?? self::DEFAULT_HASH;
+    }
+
+    public static function pixelsFor(Media $media, $path = false): array
+    {
         if (! in_array($media->mime, self::SUPPORTED_MIMES)) {
-            return self::DEFAULT_HASH;
+            return [];
         }
 
         if ($media->thumbnail_path == null) {
-            return self::DEFAULT_HASH;
+            return [];
         }
 
         $file = $path ?: storage_path('app/'.$media->thumbnail_path);
 
         if (! is_file($file)) {
-            return self::DEFAULT_HASH;
+            return [];
         }
 
         $contents = file_get_contents($file);
         if ($contents === false || $contents === '') {
-            return self::DEFAULT_HASH;
+            return [];
         }
 
-        return self::fromBinary($contents) ?? self::DEFAULT_HASH;
+        return self::pixelsFromBinary($contents);
     }
 
     /**
@@ -83,6 +88,29 @@ class Blurhash
      */
     public static function fromBinary(string $contents): ?string
     {
+        return self::fromPixels(self::pixelsFromBinary($contents));
+    }
+
+    public static function fromImage(ImageInterface $image): ?string
+    {
+        return self::fromPixels(self::sample($image));
+    }
+
+    public static function fromPixels(array $pixels): ?string
+    {
+        if ($pixels === []) {
+            return null;
+        }
+
+        try {
+            return self::encode($pixels);
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    public static function pixelsFromBinary(string $contents): array
+    {
         foreach (self::candidateDrivers() as $driver) {
             try {
                 $pixels = self::samplePixels($contents, $driver);
@@ -90,16 +118,16 @@ class Blurhash
                     continue;
                 }
 
-                return self::encode($pixels);
+                return $pixels;
             } catch (Throwable $e) {
                 continue;
             }
         }
 
-        return null;
+        return [];
     }
 
-    public static function fromImage(ImageInterface $image): ?string
+    public static function sample(ImageInterface $image): array
     {
         try {
             $sample = clone $image;
@@ -108,11 +136,9 @@ class Blurhash
                 $sample->removeAnimation();
             }
 
-            $pixels = self::pixelsFromImage($sample);
-
-            return $pixels ? self::encode($pixels) : null;
+            return self::pixelsFromImage($sample);
         } catch (Throwable $e) {
-            return null;
+            return [];
         }
     }
 

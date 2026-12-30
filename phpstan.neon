@@ -61,6 +61,23 @@ parameters:
                 - app/Http/Controllers/Groups/GroupsPostController.php
                 - app/Jobs/GroupPipeline/GroupCommentPipeline.php
 
+        # Paginator contract exposes map() on the concrete paginator returned at
+        # runtime; the contract type does not declare it.
+        -
+            message: '#Call to an undefined method Illuminate\\Contracts\\Pagination\\Paginator::map\(\)#'
+            paths:
+                - app/Http/Controllers/Api/ApiV1Controller.php
+                - app/Http/Controllers/Api/BaseApiController.php
+        # Aggregate aliases (selectRaw count(*) as ...) read from result rows.
+        -
+            message: '#Access to an undefined property App\\Models\\DiscoverFeedback::\$(people|posts|authors)#'
+            path: app/Http/Controllers/Api/V1Dot2/Admin/DiscoverController.php
+        -
+            message: '#Access to an undefined property App\\Models\\StarterKitItem::\$total#'
+            path: app/Http/Controllers/Api/V1Dot2/Admin/StarterKitsController.php
+        -
+            message: '#Access to an undefined property App\\Models\\GroupPollVote::\$total#'
+            path: app/Services/Groups/GroupPollService.php
         # Fractal resource property set dynamically from the transformed data.
         -
             message: '#Access to an undefined property App\\Http\\Resources\\AdminUser::\$2fa_enabled#'

@@ -3,8 +3,13 @@
 namespace App\Jobs\StatusPipeline;
 
 use App\Models\Status;
-use App\Services\ActivityPubDeliveryService;
+use App\Services\ActivityPubFanoutService;
+use App\Services\Federation\GatedFederationService;
+use App\Services\Federation\StatusFederationGate;
 use App\Services\FractalService;
+use App\Services\GatedConversationService;
+use App\Services\Media\AltTextService;
+use App\Services\Status\StatusAudienceService;
 use App\Transformer\ActivityPub\Verb\UpdateNote;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -19,6 +24,8 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
 
     protected $status;
 
+    protected bool $altText = false;
+
     /**
      * Delete the job if its models no longer exist.
      *
@@ -31,9 +38,10 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
      *
      * @return void
      */
-    public function __construct(Status $status)
+    public function __construct(Status $status, bool $altText = false)
     {
         $this->status = $status;
+        $this->altText = $altText;
     }
 
     /**
@@ -51,6 +59,10 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
             return;
         }
 
+        if ($this->altText) {
+            AltTextService::sent((int) $status->id);
+        }
+
         $profile = $status->profile;
 
         if (! $profile) {
@@ -59,11 +71,21 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
             return;
         }
 
-        if ($status->local == false || $status->url || $status->uri) {
+        if ($status->local == false || $status->url || $status->uri || $status->local_only) {
             return;
         }
 
-        $audience = $status->profile->getAudienceInbox();
+        if (GatedConversationService::isGated($status)) {
+            GatedFederationService::deliverUpdate($status);
+
+            return;
+        }
+
+        if (StatusFederationGate::waiting($status->id)) {
+            return;
+        }
+
+        $audience = StatusAudienceService::inboxes($status, $profile);
 
         if (empty($audience) || ! in_array($status->scope, ['public', 'unlisted', 'private'])) {
             return;
@@ -74,12 +96,12 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
                 return;
 
             default:
-                $activitypubObject = new UpdateNote;
+                $activitypubObject = new UpdateNote($this->altText ? now() : null);
                 break;
         }
 
         $activity = FractalService::item($status, $activitypubObject);
 
-        ActivityPubDeliveryService::pool($profile, $audience, $activity);
+        ActivityPubFanoutService::dispatch($profile, $activity, $audience, $status->scope === 'private');
     }
 }

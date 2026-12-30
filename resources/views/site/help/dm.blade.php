@@ -1,89 +1,32 @@
-@extends('site.help.partial.template', ['breadcrumb'=>'Direct Messages'])
+@extends('layouts.docs')
 
-@section('section')
+@section('title', __('helpcenter.directMessages'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Send private messages and photos to other people.')
+@section('description', 'How direct messages work and who can message you.')
 
-<div class="title">
-  <h3 class="font-weight-bold">{{__('helpcenter.directMessages')}}</h3>
+@section('content')
+<div class="prose-doc">
+    <details>
+        <summary>How do I send a message?</summary>
+        <ol>
+            <li>Select <strong>Messages</strong> in the navigation.</li>
+            <li>Select <strong>New message</strong> and search for the person you want to write to.</li>
+            <li>Type your message, or add a photo, and send it.</li>
+        </ol>
+        <p>Your conversations stay in <a href="/messages">Messages</a>.</p>
+    </details>
+    <details>
+        <summary>Can I message people I don't follow?</summary>
+        <p>Yes, but they decide whether to accept messages from people they don't follow. If you only want messages from people you follow, turn off <strong>Messages from anyone</strong> in <a href="/settings/privacy">Privacy settings</a>.</p>
+    </details>
+    <details>
+        <summary>Are messages private?</summary>
+        <p>Only you and the people in the conversation can see your messages. Messages are not end-to-end encrypted, so don't share anything you would not want the server admins to be able to read.</p>
+    </details>
+    <details>
+        <summary>Someone is sending me unwanted messages.</summary>
+        <p>Block them to stop them from contacting you, and report them to the admins. See <a href="/site/kb/blocking-accounts">muting and blocking</a> and <a href="/site/kb/report-something">reporting</a>.</p>
+    </details>
 </div>
-<hr>
-<p class="lead ">Send and recieve direct messages from other profiles.</p>
-<hr>
-<p>
-  <a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse1" role="button" aria-expanded="false" aria-controls="collapse1">
-    <i class="fas fa-chevron-down mr-2"></i>
-    How do I use Pixelfed Direct?
-  </a>
-  <div class="collapse" id="collapse1">
-    <div>
-      <p>Pixelfed Direct lets you send messages to another account. You can send the following things as a message on Pixelfed Direct:</p>
-      <ul>
-        <li>
-          Photos or videos you take or upload from your library
-        </li>
-        <li>
-          Posts you see in feed
-        </li>
-        <li>
-          Profiles
-        </li>
-        <li>
-          Text
-        </li>
-        <li>
-          Hashtags
-        </li>
-        <li>
-          Locations
-        </li>
-      </ul>
-      <p>To see messages you've sent with Pixelfed Direct, tap <i class="far fa-comment-dots"></i> in the top right of feed. From there, you can manage the messages you've sent and received.</p>
-      <p>Photos or videos sent with Pixelfed Direct can't be shared through Pixelfed to other sites like Mastodon or Twitter, and won't appear on hashtag and location pages.</p>
-    </div>
-  </div>
-</p>
-{{-- <p> 
-  <a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse2" role="button" aria-expanded="false" aria-controls="collapse2">
-    <i class="fas fa-chevron-down mr-2"></i>
-    How do I manage messages I've recieved with Pixelfed Direct?
-  </a>
-  <div class="collapse" id="collapse2">
-    <div>
-      
-    </div>
-  </div>
-</p> --}}
-<p> 
-  <a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse3" role="button" aria-expanded="false" aria-controls="collapse3">
-    <i class="fas fa-chevron-down mr-2"></i>
-    How do I unsend a message I've sent using Pixelfed Direct?
-  </a>
-  <div class="collapse" id="collapse3">
-    <div class="mt-2">
-      You can click the message and select the <strong>Delete</strong> option.
-    </div>
-  </div>
-</p>
-<p> 
-  <a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse4" role="button" aria-expanded="false" aria-controls="collapse4">
-    <i class="fas fa-chevron-down mr-2"></i>
-    Can I use Pixelfed Direct to send messages to people I’m not following?
-  </a>
-  <div class="collapse" id="collapse4">
-    <div class="mt-2">
-      You can send a message to someone you are not following though it may be sent to their filtered inbox and not easily seen.
-    </div>
-  </div>
-</p>
-<p> 
-  <a class="text-dark font-weight-bold" data-toggle="collapse" href="#collapse5" role="button" aria-expanded="false" aria-controls="collapse5">
-    <i class="fas fa-chevron-down mr-2"></i>
-    How do I report content that I've recieved in a Pixelfed Direct message?
-  </a>
-  <div class="collapse" id="collapse5">
-    <div class="mt-2">
-      You can click the message and then select the <strong>Report</strong> option and follow the instructions on the Report page.
-    </div>
-  </div>
-</p>
-
 @endsection

@@ -2,13 +2,20 @@
 
 namespace App\Jobs\StatusPipeline;
 
+use App\Jobs\MediaPipeline\RemoteVideoPosterPipeline;
 use App\Models\Media;
 use App\Models\ModLog;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\StatusEdit;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Media\AltTextService;
+use App\Services\Media\ExifData;
+use App\Services\Media\FocalPoint;
+use App\Services\Media\RemoteVideoPoster;
 use App\Services\MediaService;
+use App\Services\PostLanguageService;
+use App\Services\QuotePostService;
 use App\Services\SanitizeService;
 use App\Services\SecureMediaFetchService;
 use App\Services\StatusService;
@@ -20,7 +27,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
-use Purify;
 
 class StatusRemoteUpdatePipeline implements ShouldQueue
 {
@@ -63,6 +69,12 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
         }
 
         try {
+            if ($this->onlyAltText($status, $activity)) {
+                $this->updateAltText($status, $activity);
+
+                return;
+            }
+
             $this->createPreviousEdit($status);
             $this->updateMedia($status, $activity);
             $this->updateImmediateAttributes($status, $activity);
@@ -71,6 +83,73 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             Log::warning("StatusRemoteUpdatePipeline: Failed to update status {$status->id}: ".$e->getMessage());
             throw $e;
         }
+    }
+
+    protected function onlyAltText(Status $status, array $activity): bool
+    {
+        $media = $status->media->sortBy('order')->values();
+        $attachments = array_values(array_filter((array) ($activity['attachment'] ?? []), 'is_array'));
+
+        if ($media->isEmpty() || $media->count() !== count($attachments)) {
+            return false;
+        }
+
+        if (
+            $this->plainText($activity['content'] ?? null) !== $this->plainText($status->caption)
+            || $this->plainText($activity['summary'] ?? null) !== $this->plainText($status->cw_summary)
+        ) {
+            return false;
+        }
+
+        if (isset($activity['sensitive']) && (bool) $activity['sensitive'] !== (bool) $status->is_nsfw) {
+            return false;
+        }
+
+        if (isset($activity['commentsEnabled']) && (bool) $activity['commentsEnabled'] === (bool) $status->comments_disabled) {
+            return false;
+        }
+
+        $changed = false;
+
+        foreach ($media as $index => $item) {
+            if (($attachments[$index]['url'] ?? null) !== $item->remote_url) {
+                return false;
+            }
+
+            $changed = $changed || $this->plainText($attachments[$index]['name'] ?? null) !== $this->plainText($item->caption);
+        }
+
+        return $changed;
+    }
+
+    protected function updateAltText(Status $status, array $activity): void
+    {
+        $attachments = array_values(array_filter((array) $activity['attachment'], 'is_array'));
+
+        foreach ($status->media->sortBy('order')->values() as $index => $item) {
+            $license = License::fromActivityPub($attachments[$index]['license'] ?? $activity['license'] ?? null);
+
+            $item->caption = AltTextService::clean($attachments[$index]['name'] ?? null);
+            $item->license = $license === null ? null : (string) $license;
+            ExifData::applyRemote($item, $attachments[$index]);
+            FocalPoint::applyRemote($item, $attachments[$index]);
+            $item->save();
+        }
+
+        if ($status->profile) {
+            $status->quote_policy = QuotePostService::remotePolicyFlags($activity, $status->profile);
+            $status->save();
+        }
+
+        MediaService::del($status->id);
+        StatusService::del($status->id);
+    }
+
+    protected function plainText(mixed $value): string
+    {
+        $text = is_string($value) ? app(SanitizeService::class)->html($value) : '';
+
+        return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5)));
     }
 
     protected function createPreviousEdit($status)
@@ -159,6 +238,8 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
                 'status_id' => null,
             ]);
 
+        $videos = count(array_filter($validated, fn ($v) => str_starts_with((string) $v['res']['mime'], 'video/')));
+
         foreach ($validated as $v) {
             $n = $v['n'];
             $url = $v['url'];
@@ -171,7 +252,7 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $m->media_path = $url;
             $m->mime = $res['mime'];
             $m->size = $res['length'] ?? null;
-            $m->caption = isset($n['name']) && ! empty($n['name']) ? Purify::clean($n['name']) : null;
+            $m->caption = AltTextService::clean($n['name'] ?? null);
             $m->remote_url = $url;
             $m->blurhash = isset($n['blurhash']) && (strlen($n['blurhash']) < 50) ? $n['blurhash'] : null;
             $m->width = isset($n['width']) && ! empty($n['width']) ? $n['width'] : null;
@@ -180,9 +261,15 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $m->license = $license === null ? null : (string) $license;
             $m->skip_optimize = true;
             $m->order = $v['key'] + 1;
+            ExifData::applyRemote($m, $n);
+            FocalPoint::applyRemote($m, $n);
             $m->save();
 
             ContentCredentialService::storeRemote($m, $n);
+
+            if ($m->mimeType() === 'video') {
+                RemoteVideoPosterPipeline::dispatch($m, RemoteVideoPoster::posterUrl($n, $activity, $videos === 1));
+            }
         }
 
         MediaService::del($status->id);
@@ -194,10 +281,13 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             $cleanedCaption = app(SanitizeService::class)->html($activity['content']);
             $status->caption = strip_tags($cleanedCaption);
             $status->rendered = $cleanedCaption;
+            $status->language = PostLanguageService::fromObject($activity) ?? $status->language;
         }
 
-        if (isset($activity['sensitive'])) {
-            if ((bool) $activity['sensitive'] === false) {
+        $sensitive = Helpers::getSensitive($activity, $status->object_url);
+
+        if ($sensitive || isset($activity['sensitive'])) {
+            if (! $sensitive) {
                 $status->is_nsfw = false;
                 // A remote sensitive:false edit must not clear an admin NSFW
                 // mark. Accept both object_type literals and both object_id
@@ -224,29 +314,42 @@ class StatusRemoteUpdatePipeline implements ShouldQueue
             }
         }
 
+        if (isset($activity['commentsEnabled'])) {
+            $status->comments_disabled = (bool) $activity['commentsEnabled'] === false;
+        }
+
         if (isset($activity['summary'])) {
             $status->cw_summary = app(SanitizeService::class)->html($activity['summary']);
         } else {
             $status->cw_summary = null;
         }
 
+        $profile = $status->profile;
+
+        if ($profile) {
+            $status->quote_policy = QuotePostService::remotePolicyFlags($activity, $profile);
+        }
+
         $status->edited_at = now();
         $status->save();
         StatusService::del($status->id);
+
+        if ($status->in_reply_to_id === null) {
+            QuotePostService::fromRemote($status, $activity);
+        }
     }
 
     protected function createEdit($status, $activity)
     {
         $cleaned = isset($activity['content']) ? app(SanitizeService::class)->html($activity['content']) : null;
         $spoiler_text = isset($activity['summary']) ? app(SanitizeService::class)->html($activity['summary']) : null;
-        $sensitive = isset($activity['sensitive']) ? $activity['sensitive'] : null;
         $mids = $status->media()->count() ? $status->media()->orderBy('order')->pluck('id')->toArray() : null;
         StatusEdit::create([
             'status_id' => $status->id,
             'profile_id' => $status->profile_id,
             'caption' => $cleaned,
             'spoiler_text' => $spoiler_text,
-            'is_nsfw' => $sensitive,
+            'is_nsfw' => $status->is_nsfw,
             'ordered_media_attachment_ids' => $mids,
         ]);
     }

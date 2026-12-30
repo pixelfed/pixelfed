@@ -66,7 +66,8 @@ class VideoOptimize implements ShouldQueue
 
         $video->export()
             ->toDisk('local')
-            ->inFormat((new FFMpeg\Format\Video\WebM))
+            ->video('libvpx', bitrate: '1000k')
+            ->audio('libvorbis', bitrate: '128k')
             ->save($saveWebm);
 
         $media->optimized_url = Storage::url($saveWebm);

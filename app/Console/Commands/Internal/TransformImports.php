@@ -6,6 +6,7 @@ use App\Models\ImportPost;
 use App\Models\Media;
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\Account\AccountStatService;
 use App\Services\AccountService;
 use App\Services\ImportService;
 use App\Services\MediaPathService;
@@ -161,7 +162,7 @@ class TransformImports extends Command
             }
 
             try {
-                $runImport = function () use ($ip, $profile, $id, $pid, $caption, $mediaRecords) {
+                $runImport = function () use ($ip, $id, $pid, $caption, $mediaRecords) {
                     $uniqueIdData = ImportService::getUniqueCreationId(
                         $id,
                         $ip->creation_year,
@@ -215,9 +216,6 @@ class TransformImports extends Command
                     }
 
                     $ip->save();
-
-                    $profile->status_count = $profile->status_count + 1;
-                    $profile->save();
                 };
 
                 // A concurrent import can win the statuses.id insert race,
@@ -249,6 +247,7 @@ class TransformImports extends Command
                     }
                 }
 
+                AccountStatService::queueStatusCount($profile->id);
                 AccountService::del($profile->id);
                 ImportService::clearAttempts($profile->id);
                 ImportService::getPostCount($profile->id, true);

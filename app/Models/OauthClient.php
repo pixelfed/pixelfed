@@ -16,9 +16,12 @@ use Illuminate\Support\Carbon;
  * @property int $personal_access_client
  * @property int $password_client
  * @property int $revoked
+ * @property int|null $app_id
+ * @property string|null $pf_hold
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User|null $user
+ * @property-read OauthApp|null $app
  *
  * @method static \Illuminate\Database\Eloquent\Builder<static>|OauthClient newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|OauthClient newQuery()
@@ -44,5 +47,13 @@ class OauthClient extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<OauthApp, $this>
+     */
+    public function app(): BelongsTo
+    {
+        return $this->belongsTo(OauthApp::class, 'app_id');
     }
 }

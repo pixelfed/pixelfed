@@ -14,8 +14,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $instance_id
  * @property string|null $name
  * @property string|null $reason
- * @property int $is_user
- * @property int $moderated
+ * @property bool $is_user
+ * @property bool $moderated
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *

@@ -5,6 +5,8 @@ namespace App\Models;
 use App\HasSnowflakePrimary;
 use App\Http\Controllers\StatusController;
 use App\Services\AccountService;
+use App\Services\Federation\BackfillIds;
+use App\Services\Groups\GroupMentionService;
 use App\Services\StatusService;
 use App\Util\Lexer\Autolink;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,6 +23,7 @@ use Illuminate\Support\Str;
 
 /**
  * @property int $id
+ * @property bool $local_only
  * @property string|null $uri
  * @property string|null $caption
  * @property string|null $rendered
@@ -29,7 +32,7 @@ use Illuminate\Support\Str;
  * @property int|null $in_reply_to_id
  * @property int|null $reblog_of_id
  * @property string|null $url
- * @property int $is_nsfw
+ * @property bool $is_nsfw
  * @property string $scope
  * @property string $visibility
  * @property int $reply
@@ -37,7 +40,7 @@ use Illuminate\Support\Str;
  * @property int $reblogs_count
  * @property string|null $language
  * @property int|null $conversation_id
- * @property int $local
+ * @property bool $local
  * @property int|null $application_id
  * @property int|null $in_reply_to_profile_id
  * @property string|null $entities
@@ -46,7 +49,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $deleted_at
  * @property string|null $cw_summary
  * @property int|null $reply_count
- * @property int $comments_disabled
+ * @property bool $comments_disabled
  * @property int|null $place_id
  * @property string|null $object_url
  * @property Carbon|null $edited_at
@@ -141,12 +144,18 @@ class Status extends Model
         'reply_count' => 0,
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(fn (Status $status) => BackfillIds::assign($status));
+    }
+
     protected function casts(): array
     {
         return [
             'deleted_at' => 'datetime',
             'edited_at' => 'datetime',
             'quote_policy' => 'integer',
+            'local_only' => 'boolean',
         ];
     }
 
@@ -164,6 +173,7 @@ class Status extends Model
         'story:reaction',
         'story:live',
         'loop',
+        'video:remote',
     ];
 
     const MAX_MENTIONS = 20;
@@ -201,7 +211,7 @@ class Status extends Model
         if (in_array($this->type, self::STATUS_TYPES)) {
             return $this->type;
         }
-        $mimes = $this->media->pluck('mime')->toArray();
+        $mimes = $this->media->map(fn (Media $media) => $media->statusMime())->all();
         $type = StatusController::mimeTypeCheck($mimes);
         if ($type) {
             $this->type = $type;
@@ -479,7 +489,7 @@ class Status extends Model
         $html = preg_replace(
             ['/\r?\n\s*\n/', '/\r?\n/'],
             ['</p><p>', '<br />'],
-            Autolink::create()->autolink($caption)
+            Autolink::create()->federated()->autolink($caption)
         );
 
         return "<p>{$html}</p>";
@@ -505,16 +515,18 @@ class Status extends Model
             }
         }
 
+        $groups = GroupMentionService::audience($this);
+
         switch ($scope) {
             case 'public':
                 $res['to'] = [
                     'https://www.w3.org/ns/activitystreams#Public',
                 ];
-                $res['cc'] = array_merge([$this->profile->permalink('/followers')], $mentions);
+                $res['cc'] = array_merge([$this->profile->permalink('/followers')], $mentions, $groups);
                 break;
 
             case 'unlisted':
-                $res['to'] = array_merge([$this->profile->permalink('/followers')], $mentions);
+                $res['to'] = array_merge([$this->profile->permalink('/followers')], $mentions, $groups);
                 $res['cc'] = [
                     'https://www.w3.org/ns/activitystreams#Public',
                 ];

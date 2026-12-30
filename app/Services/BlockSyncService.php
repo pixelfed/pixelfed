@@ -9,6 +9,7 @@ use App\Models\Follower;
 use App\Models\FollowRequest;
 use App\Models\Profile;
 use App\Models\UserFilter;
+use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
 use Illuminate\Database\Query\Builder;
@@ -199,7 +200,7 @@ class BlockSyncService
 
         $host = strtolower($host);
 
-        return ! in_array($host, (array) InstanceService::getBannedDomains(), true)
+        return FederationPolicy::allows($host)
             && ! in_array($host, (array) InstanceService::getUnlistedDomains(), true);
     }
 
@@ -643,7 +644,7 @@ class BlockSyncService
 
         $host = strtolower((string) parse_url($authority, PHP_URL_HOST));
 
-        if (in_array($host, (array) InstanceService::getBannedDomains(), true)) {
+        if (! FederationPolicy::allows($host)) {
             return $result;
         }
 

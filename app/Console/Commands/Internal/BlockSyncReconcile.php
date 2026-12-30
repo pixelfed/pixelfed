@@ -5,8 +5,8 @@ namespace App\Console\Commands\Internal;
 use App\Jobs\Federation\BlockSyncPipeline;
 use App\Services\BlockSyncService;
 use App\Services\DeliveryHostService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FollowersSyncService;
-use App\Services\InstanceService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -29,7 +29,7 @@ class BlockSyncReconcile extends Command
 
         $limit = max(1, (int) ($this->option('limit') ?? config('federation.activitypub.block_sync.reconcile_limit', 1000)));
         $spread = max(0, (int) $this->option('spread'));
-        $banned = (array) InstanceService::getBannedDomains();
+        $banned = FederationPolicy::bannedDomains();
         $cursor = (int) Cache::get(self::CURSOR_KEY, 0);
         $lastId = $cursor;
         $dispatched = 0;

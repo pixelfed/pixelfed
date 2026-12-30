@@ -13,7 +13,6 @@ use App\Services\StoryService;
 use App\Services\StoryViewService;
 use App\Services\UserRoleService;
 use App\Transformer\ActivityPub\Verb\StoryVerb;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +28,7 @@ class StoryController extends StoryComposeController
     {
         abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id)) {
+        if (UserRoleService::denies($user, 'can-use-stories')) {
             return [];
         }
         $pid = $user->profile_id;
@@ -112,7 +111,7 @@ class StoryController extends StoryComposeController
         abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
 
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id)) {
+        if (UserRoleService::denies($user, 'can-use-stories')) {
             return [];
         }
         $authed = $user->profile_id;
@@ -142,7 +141,7 @@ class StoryController extends StoryComposeController
                     'view_count' => ($authed == $s->profile_id) ? ($s->view_count ?? 0) : null,
                     'seen' => $seen,
                     'progress' => $seen ? 100 : 0,
-                    'can_reply' => (bool) $s->can_reply,
+                    'can_reply' => (bool) $s->can_reply && StoryService::repliesEnabled(),
                     'can_react' => (bool) $s->can_react,
                 ];
 
@@ -180,7 +179,7 @@ class StoryController extends StoryComposeController
         ]);
         $id = $request->input('id');
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id)) {
+        if (UserRoleService::denies($user, 'can-use-stories')) {
             return [];
         }
         $authed = $user->profile;
@@ -214,24 +213,13 @@ class StoryController extends StoryComposeController
     {
         abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id)) {
+        if (UserRoleService::denies($user, 'can-use-stories')) {
             return response()->json(false);
         }
 
         return response()->json(Story::whereProfileId($id)
             ->whereActive(true)
             ->exists());
-    }
-
-    public function iRedirect(Request $request): RedirectResponse
-    {
-        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
-
-        $user = $request->user();
-        abort_if(! $user, 404);
-        $username = $user->username;
-
-        return redirect("/stories/{$username}");
     }
 
     public function viewers(Request $request): JsonResponse
@@ -243,7 +231,7 @@ class StoryController extends StoryComposeController
         ]);
 
         $user = $request->user();
-        if ($user->has_roles && ! UserRoleService::can('can-use-stories', $user->id)) {
+        if (UserRoleService::denies($user, 'can-use-stories')) {
             return response()->json([]);
         }
 
@@ -263,19 +251,6 @@ class StoryController extends StoryComposeController
             ->values();
 
         return response()->json($viewers, 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-    }
-
-    public function remoteStory(Request $request, $id): RedirectResponse|View
-    {
-        abort_if(! (bool) config_cache('instance.stories.enabled') || ! $request->user(), 404);
-
-        $profile = Profile::findOrFail($id);
-        if ($profile->user_id != null || $profile->domain == null) {
-            return redirect('/stories/'.$profile->username);
-        }
-        $pid = $profile->id;
-
-        return view('stories.show_remote', ['pid' => $pid]);
     }
 
     public function pollResults(Request $request)
@@ -309,7 +284,7 @@ class StoryController extends StoryComposeController
         $profile = Profile::whereUsername($username)->whereNull('domain')->firstOrFail();
         $story = Story::whereActive(true)->whereProfileId($profile->id)->findOrFail($id);
 
-        abort_if($story->bearcap_token == null, 404);
+        abort_if($story->bearcap_token == null || $story->local_only, 404);
         abort_if(now()->gt($story->expires_at), 404);
         $token = substr($request->header('Authorization'), 7);
         abort_if(hash_equals($story->bearcap_token, $token) === false, 404);
@@ -321,10 +296,5 @@ class StoryController extends StoryComposeController
         $res = $fractal->createData($resource)->toArray();
 
         return response()->json($res, 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-    }
-
-    public function showSystemStory(): void
-    {
-        // return view('stories.system');
     }
 }

@@ -1,0 +1,45 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://w3id.org/security/v1"
+  ],
+  "actor": "https://piefed.example/u/kiri",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "cc": [
+    "{{group}}"
+  ],
+  "type": "Create",
+  "id": "https://piefed.example/activities/create/b5c8e3a1f2d4",
+  "audience": "{{group}}",
+  "object": {
+    "type": "Page",
+    "id": "https://piefed.example/post/201",
+    "attributedTo": "https://piefed.example/u/kiri",
+    "to": [
+      "{{group}}",
+      "https://www.w3.org/ns/activitystreams#Public"
+    ],
+    "cc": [],
+    "name": "First roll through my Rolleiflex",
+    "content": "<p>Portra 400, scanned at home.</p>",
+    "mediaType": "text/html",
+    "source": {
+      "content": "Portra 400, scanned at home.",
+      "mediaType": "text/markdown"
+    },
+    "sensitive": false,
+    "nsfl": false,
+    "stickied": false,
+    "published": "2026-12-01T09:30:00.000000+00:00",
+    "language": {
+      "identifier": "en",
+      "name": "English"
+    },
+    "audience": "{{group}}",
+    "tag": [],
+    "replies": [],
+    "attachment": []
+  }
+}

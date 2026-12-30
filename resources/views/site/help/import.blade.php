@@ -1,94 +1,68 @@
-@extends('site.help.partial.template', ['breadcrumb'=>'Import'])
+@extends('layouts.docs')
 
-@section('section')
+@php
+    $limit = fn ($value) => (int) $value === -1 ? __('Unlimited') : number_format((int) $value);
+    $yes = __('Yes');
+    $no = __('No');
+@endphp
 
-    <div class="title">
-        <h3 class="font-weight-bold">Import</h3>
-    </div>
-    <hr>
-    <p class="lead py-3">With the Import from Instagram feature, you can seamlessly transfer your photos, captions, and even hashtags from your Instagram account to Pixelfed, ensuring a smooth transition without losing your cherished memories or creative expressions.</p>
+@section('title', __('Import from Instagram'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Bring your photos, captions and hashtags over from Instagram.')
+@section('description', 'How to import your posts from an Instagram data export.')
 
-    <hr class="mb-4" />
+@section('content')
+<div class="prose-doc">
+    @unless ((bool) config_cache('pixelfed.import.instagram.enabled'))
+        <p><strong>Importing from Instagram is turned off on this server.</strong></p>
+    @endunless
 
-    <p class="text-center font-weight-bold">How to get your export data from Instagram:</p>
-    <ol class="pb-4">
-        <li class="mb-2">
-            <span><strong>Download your information in Instagram's Accounts Center</strong> on <a href="https://www.instagram.com/download/request" class="font-weight-bold">this page</a>. <strong class="text-danger small font-weight-bold">Make sure you select the JSON format</strong></span>
-        </li>
-        <li class="mb-2">
-            <span>Wait for the email from Instagram with your download link</span>
-        </li>
-        <li class="mb-2">
-            <span>Download your .zip export from Instagram</span>
-        </li>
-        <li class="mb-2">
-            <span>Navigate to the <a href="/settings/import" class="font-weight-bold">Import</a> settings page</span>
-        </li>
-        <li class="">
-            <span>Follow the instructions and import your posts 🥳</span>
-        </li>
+    <h2>Get your data from Instagram</h2>
+    <ol>
+        <li>Request a download of your information in <a href="https://www.instagram.com/download/request" rel="noopener">Instagram's Accounts Center</a>. <strong>Choose the JSON format.</strong></li>
+        <li>Wait for Instagram to email you a download link.</li>
+        <li>Download the .zip file.</li>
+        <li>Open <a href="/settings/import">Import</a> in your settings and follow the steps.</li>
     </ol>
-    <hr class="mb-4" />
 
-    <p class="text-center font-weight-bold">Import Limits</p>
+    <h2>Limits on this server</h2>
+    <table>
+        <tbody>
+            <tr>
+                <th scope="row">Posts per account</th>
+                <td>{{ $limit(config('import.instagram.limits.max_posts')) }}</td>
+            </tr>
+            <tr>
+                <th scope="row">Imports per day</th>
+                <td>{{ $limit(config('import.instagram.limits.max_attempts')) }}</td>
+            </tr>
+            <tr>
+                <th scope="row">Videos</th>
+                <td>{{ config('import.instagram.allow_video_posts') ? $yes : $no }}</td>
+            </tr>
+        </tbody>
+    </table>
 
-    <div class="list-group pb-4">
-        <div class="list-group-item d-flex justify-content-between align-items-center">
-            <div>
-                <p class="font-weight-bold mb-0">Max Posts</p>
-                <p class="small mb-0">The maximum imported posts allowed</p>
-            </div>
-            <div class="font-weight-bold">{{ config('import.instagram.limits.max_posts') == -1 ? 'Unlimited' : config('import.instagram.limits.max_posts') }}</div>
-        </div>
-        <div class="list-group-item d-flex justify-content-between align-items-center">
-            <div>
-                <p class="font-weight-bold mb-0">Max Attempts</p>
-                <p class="small mb-0">The maximum import attempts allowed<br />(counted as total imports grouped by day)</p>
-            </div>
-            <div class="font-weight-bold">{{ config('import.instagram.limits.max_attempts') == -1 ? 'Unlimited' : config('import.instagram.limits.max_attempts') }}</div>
-        </div>
-        <div class="list-group-item d-flex justify-content-between align-items-center">
-            <div>
-                <p class="font-weight-bold mb-0">Video Imports</p>
-                <p class="small mb-0">The server supports importing video posts</p>
-            </div>
-            <div class="font-weight-bold">{{ config('import.instagram.allow_video_posts') ? '✅' : '❌' }}</div>
-        </div>
-    </div>
-
-    <hr class="mb-4" />
-
-    <p class="text-center font-weight-bold mb-0">Import Permissions</p>
-    <p class="text-center small">Who is allowed to use the Import feature</p>
-
-    <div class="list-group">
-        <div class="list-group-item d-flex justify-content-between align-items-center">
-            <div>
-                <p class="font-weight-bold mb-0">Only Admins</p>
-                <p class="small mb-0">Only admin accounts can import</p>
-            </div>
-            <div class="font-weight-bold">{{ config('import.instagram.permissions.admins_only') ? '✅' : '❌' }}</div>
-        </div>
-        <div class="list-group-item d-flex justify-content-between align-items-center">
-            <div>
-                <p class="font-weight-bold mb-0">Only Admins + Following</p>
-                <p class="small mb-0">Only admin accounts, or accounts they follow, can import</p>
-            </div>
-            <div class="font-weight-bold">{{ config('import.instagram.permissions.admin_follows_only') ? '✅' : '❌' }}</div>
-        </div>
-        <div class="list-group-item d-flex justify-content-between align-items-center">
-            <div>
-                <p class="font-weight-bold mb-0">Minimum Account Age</p>
-                <p class="small mb-0">Only accounts with a minimum age in days can import</p>
-            </div>
-            <div class="font-weight-bold">{{ config('import.instagram.permissions.min_account_age')}}</div>
-        </div>
-        <div class="list-group-item d-flex justify-content-between align-items-center">
-            <div>
-                <p class="font-weight-bold mb-0">Minimum Follower Count</p>
-                <p class="small mb-0">Only accounts with a minimum follower count can import</p>
-            </div>
-            <div class="font-weight-bold">{{ config('import.instagram.permissions.min_follower_count')}}</div>
-        </div>
-    </div>
+    <h2>Who can import</h2>
+    <table>
+        <tbody>
+            <tr>
+                <th scope="row">Admins only</th>
+                <td>{{ config('import.instagram.permissions.admins_only') ? $yes : $no }}</td>
+            </tr>
+            <tr>
+                <th scope="row">Admins and people they follow only</th>
+                <td>{{ config('import.instagram.permissions.admin_follows_only') ? $yes : $no }}</td>
+            </tr>
+            <tr>
+                <th scope="row">Minimum account age</th>
+                <td>{{ trans_choice(':count day|:count days', (int) config('import.instagram.permissions.min_account_age'), ['count' => (int) config('import.instagram.permissions.min_account_age')]) }}</td>
+            </tr>
+            <tr>
+                <th scope="row">Minimum followers</th>
+                <td>{{ number_format((int) config('import.instagram.permissions.min_follower_count')) }}</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
 @endsection

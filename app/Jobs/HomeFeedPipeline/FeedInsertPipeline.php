@@ -7,6 +7,7 @@ use App\Models\UserDomainBlock;
 use App\Models\UserFilter;
 use App\Services\FollowerService;
 use App\Services\HomeTimelineService;
+use App\Services\QuotePostService;
 use App\Services\StatusService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -95,7 +96,7 @@ class FeedInsertPipeline implements ShouldBeUniqueUntilProcessing, ShouldQueue
             return;
         }
 
-        if (! in_array($status['pf_type'], ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album', 'share'])) {
+        if ($status['pf_type'] !== 'share' && ! QuotePostService::isFeedableType($status['pf_type'], $sid)) {
             Log::info("FeedInsertPipeline: Status {$sid} type {$status['pf_type']} not supported, skipping job");
 
             return;

@@ -28,6 +28,8 @@ use Illuminate\Support\Facades\Storage;
  * @property int $is_cached
  * @property int $is_comment
  * @property array<array-key, mixed>|null $metadata
+ * @property string|null $provider
+ * @property array<string, mixed>|null $provider_data
  * @property string $version
  * @property int $skip_optimize
  * @property Carbon|null $processed_at
@@ -80,6 +82,7 @@ class GroupMedia extends Model
     {
         return [
             'metadata' => 'json',
+            'provider_data' => 'array',
             'processed_at' => 'datetime',
             'thumbnail_generated' => 'datetime',
         ];

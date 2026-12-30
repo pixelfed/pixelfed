@@ -8,8 +8,10 @@ use App\Jobs\StatusPipeline\RemoteReplyResolvePipeline;
 use App\Models\PollVote;
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\CollectionInboxService;
 use App\Services\FollowerService;
 use App\Services\PollService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Util\ActivityPub\Helpers;
 
 trait HandlesCreates
@@ -17,6 +19,12 @@ trait HandlesCreates
     public function handleCreateActivity(): void
     {
         $activity = $this->payload['object'];
+
+        if (CollectionInboxService::isCollection($activity)) {
+            $this->handleCollectionUpsert();
+
+            return;
+        }
 
         if ($this->isContentFilteredBySpam($activity)) {
             return;
@@ -32,6 +40,12 @@ trait HandlesCreates
         }
 
         if ($activity['type'] == 'Question') {
+            return;
+        }
+
+        if (RemoteVideoService::isVideoObject($activity)) {
+            $this->handleVideoCreate($actor);
+
             return;
         }
 
@@ -217,22 +231,19 @@ trait HandlesCreates
             }
         }
 
-        $hasUrl = isset($activity['url']);
-        $url = $activity['url'] ?? $activity['id'];
-
-        if ($hasUrl) {
-            if (Status::whereUri($url)->exists()) {
-                return;
-            }
-        } else {
-            if (Status::whereObjectUrl($url)->exists()) {
-                return;
-            }
-        }
-
         $id = Helpers::pluckval($activity['id'] ?? null);
 
         if (! is_string($id) || ! Helpers::validateUrl($id)) {
+            return;
+        }
+
+        if (Helpers::findExistingStatus($id)) {
+            return;
+        }
+
+        $url = Helpers::getStatusUrl($activity, $id);
+
+        if ($url !== $id && Status::whereUri($url)->exists()) {
             return;
         }
 
@@ -299,6 +310,24 @@ trait HandlesCreates
         $poll->save();
 
         PollService::del($status->id);
+    }
+
+    public function handleVideoCreate(Profile $actor): void
+    {
+        $object = $this->payload['object'];
+        $id = Helpers::pluckval($object['id'] ?? null);
+
+        if (! is_string($id) || ! Helpers::validateUrl($id)) {
+            return;
+        }
+
+        if (! $this->deliveredObjectIsTrusted($object, $actor, $id)) {
+            Helpers::statusFirstOrFetch($id);
+
+            return;
+        }
+
+        RemoteVideoService::store($object, true);
     }
 
     /**

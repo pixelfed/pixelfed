@@ -2,9 +2,11 @@
 
 namespace App\Util\ActivityPub\Inbox;
 
+use App\Models\Profile;
 use App\Models\Status;
 use App\Services\NotificationService;
 use App\Services\ReblogService;
+use App\Services\RemoteVideos\RemoteVideoService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Facades\Log;
 
@@ -34,7 +36,15 @@ trait HandlesAnnouncements
             return;
         }
 
-        if (! $parent) {
+        if (! $parent || $parent->local_only) {
+            return;
+        }
+
+        if (! $this->isShareableBy($parent, $actor)) {
+            return;
+        }
+
+        if (RemoteVideoService::announcedByItsChannel($parent, $actor)) {
             return;
         }
 
@@ -51,7 +61,14 @@ trait HandlesAnnouncements
             'reblog_of_id' => $parent->id,
             'type' => 'share',
             'local' => false,
+        ], [
+            'caption' => '',
+            'rendered' => '',
         ]);
+
+        if (! $status->wasRecentlyCreated) {
+            return;
+        }
 
         NotificationService::firstOrCreateNotification($parent->profile_id, $actor->id, 'share', $parent->id, Status::class);
 
@@ -59,5 +76,14 @@ trait HandlesAnnouncements
         $parent->save();
 
         ReblogService::addPostReblog($parent->profile_id, $status->id);
+    }
+
+    protected function isShareableBy(Status $parent, Profile $actor): bool
+    {
+        if (in_array($parent->scope, ['public', 'unlisted'], true)) {
+            return true;
+        }
+
+        return $parent->scope === 'private' && (string) $parent->profile_id === (string) $actor->id;
     }
 }

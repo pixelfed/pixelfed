@@ -43,6 +43,16 @@ class DeliveryHostService
 
     private const string REVIVE_KEY = 'pf:services:delivery:revive:';
 
+    private const string ERROR_KEY = 'pf:services:delivery:error:';
+
+    private const int ERROR_TTL = 2592000;
+
+    public const string THRESHOLD_KEY = 'federation.activitypub.delivery.failure_threshold';
+
+    public const string MAX_BACKOFF_KEY = 'federation.activitypub.delivery.max_backoff';
+
+    public const string FAIL_AFTER_KEY = 'federation.activitypub.delivery.fail_after_days';
+
     private const int REVIVE_COOLDOWN = 86400;
 
     private const int FAILED = -1;
@@ -62,6 +72,11 @@ class DeliveryHostService
 
     /** @var array<string, int|null>|null */
     private static ?array $memo = null;
+
+    /** @var array{threshold: int, max_backoff: int, fail_after_days: int}|null */
+    private static ?array $settingsMemo = null;
+
+    private static int $settingsAt = 0;
 
     private static int $memoAt = 0;
 
@@ -259,6 +274,105 @@ class DeliveryHostService
     {
         $domains = Instance::query()
             ->whereNotNull('delivery_failed_at')
+            ->pluck('domain')
+            ->map(fn (string $domain): string => strtolower($domain))
+            ->unique()
+            ->values()
+            ->all();
+
+        foreach (array_chunk($domains, 500) as $chunk) {
+            self::clear($chunk);
+        }
+
+        return count($domains);
+    }
+
+    /**
+     * @return array{threshold: int, max_backoff: int, fail_after_days: int}
+     */
+    public static function settings(): array
+    {
+        $now = self::now();
+
+        if (self::$settingsMemo !== null && $now >= self::$settingsAt && ($now - self::$settingsAt) < self::MEMO_TTL) {
+            return self::$settingsMemo;
+        }
+
+        self::$settingsAt = $now;
+
+        return self::$settingsMemo = [
+            'threshold' => max(1, self::setting(self::THRESHOLD_KEY, 5)),
+            'max_backoff' => max(self::BASE_BACKOFF, self::setting(self::MAX_BACKOFF_KEY, 86400)),
+            'fail_after_days' => max(1, self::setting(self::FAIL_AFTER_KEY, 7)),
+        ];
+    }
+
+    public static function forgetSettings(): void
+    {
+        self::$settingsMemo = null;
+        self::$settingsAt = 0;
+    }
+
+    /**
+     * @param  array<string, string>  $errors
+     */
+    public static function noteErrors(array $errors): void
+    {
+        $items = [];
+
+        foreach ($errors as $domain => $error) {
+            if (is_string($domain) && $domain !== '' && is_string($error) && $error !== '') {
+                $items[self::ERROR_KEY.strtolower($domain)] = ['error' => mb_substr($error, 0, 80), 'at' => self::now()];
+            }
+        }
+
+        if ($items === []) {
+            return;
+        }
+
+        try {
+            Cache::putMany($items, self::ERROR_TTL);
+        } catch (Throwable) {
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $domains
+     * @return array<string, array{error: string, at: int}>
+     */
+    public static function lastErrors(array $domains): array
+    {
+        $domains = array_values(self::normalize($domains));
+
+        if ($domains === []) {
+            return [];
+        }
+
+        try {
+            $found = Cache::many(array_map(fn (string $domain) => self::ERROR_KEY.$domain, $domains));
+        } catch (Throwable) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($domains as $domain) {
+            $value = $found[self::ERROR_KEY.$domain] ?? null;
+            if (is_array($value) && isset($value['error'])) {
+                $out[$domain] = ['error' => (string) $value['error'], 'at' => (int) ($value['at'] ?? 0)];
+            }
+        }
+
+        return $out;
+    }
+
+    public static function resetPaused(): int
+    {
+        $domains = Instance::query()
+            ->where(function ($query) {
+                $query->where('delivery_timeout', true)
+                    ->orWhereNotNull('delivery_failed_at');
+            })
             ->pluck('domain')
             ->map(fn (string $domain): string => strtolower($domain))
             ->unique()
@@ -545,10 +659,22 @@ class DeliveryHostService
 
     private static function failAfterDays(): int
     {
-        return max(
-            1,
-            (int) config('federation.activitypub.delivery.fail_after_days', 7)
-        );
+        return self::settings()['fail_after_days'];
+    }
+
+    private static function setting(string $key, int $default): int
+    {
+        try {
+            $value = config_cache($key);
+        } catch (Throwable) {
+            $value = null;
+        }
+
+        if (! is_numeric($value)) {
+            $value = config($key, $default);
+        }
+
+        return is_numeric($value) ? (int) $value : $default;
     }
 
     /**
@@ -578,10 +704,7 @@ class DeliveryHostService
 
     private static function threshold(): int
     {
-        return max(
-            1,
-            (int) config('federation.activitypub.delivery.failure_threshold', 5)
-        );
+        return self::settings()['threshold'];
     }
 
     /**
@@ -590,10 +713,7 @@ class DeliveryHostService
      */
     private static function backoff(int $excess): int
     {
-        $max = max(
-            self::BASE_BACKOFF,
-            (int) config('federation.activitypub.delivery.max_backoff', 86400)
-        );
+        $max = self::settings()['max_backoff'];
 
         $exponent = min(max($excess, 0), self::MAX_BACKOFF_EXPONENT);
 

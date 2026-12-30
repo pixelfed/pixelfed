@@ -9,6 +9,8 @@ use App\Models\DmMessage;
 use App\Models\Profile;
 use App\Services\DirectMessagePayloadService;
 use App\Services\DirectMessageService;
+use App\Services\Federation\FederationPolicy;
+use App\Services\PostLanguageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -60,13 +62,7 @@ class DirectConversationController extends Controller
 
         $pid = $request->user()->profile_id;
 
-        return response()->json([
-            'primary' => (int) $this->inboxQuery($pid, 'primary')
-                ->whereNull('muted_at')
-                ->where('unread_count', '>', 0)
-                ->count(),
-            'requests' => (int) $this->inboxQuery($pid, 'requests')->count(),
-        ]);
+        return response()->json($this->service->unreadCounts((int) $pid));
     }
 
     /**
@@ -77,7 +73,7 @@ class DirectConversationController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $this->authorizeRequest($request, 'write');
+        $this->authorizeRequest($request, 'write', true);
 
         $this->validate($request, [
             'recipient_ids' => 'required|array|min:1|max:'.max(1, (int) config('dm.groups.max_participants') - 1),
@@ -92,6 +88,12 @@ class DirectConversationController extends Controller
 
         if ($recipients->isEmpty() || $recipients->count() !== $ids->count()) {
             throw new DirectMessageException('One or more recipients could not be found.', 404);
+        }
+
+        $outside = $recipients->first(fn (Profile $recipient) => $recipient->domain !== null && ! FederationPolicy::allows($recipient->domain));
+
+        if ($outside) {
+            throw new DirectMessageException($outside->domain.' isn\'t one of the servers we federate with.', 422);
         }
 
         $hash = DmConversation::participantsHash($recipients->pluck('id')->push($sender->id)->all());
@@ -215,7 +217,17 @@ class DirectConversationController extends Controller
      */
     public function send(Request $request, $id): JsonResponse
     {
-        $this->authorizeRequest($request, 'write');
+        $message = $this->deliver($request, $id);
+
+        return response()->json($this->payloads->message($message, $request->user()->profile_id), 201);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $meta
+     */
+    protected function deliver(Request $request, $id, ?array $meta = null): DmMessage
+    {
+        $this->authorizeRequest($request, 'write', true);
 
         $this->validate($request, [
             'message' => 'nullable|required_without:media_ids|string|max:'.(int) config('dm.max_message_length'),
@@ -224,6 +236,7 @@ class DirectConversationController extends Controller
             'in_reply_to_id' => 'sometimes|nullable|integer|min:1',
             'sensitive' => 'sometimes|boolean',
             'type' => 'sometimes|string|in:text,emoji',
+            'language' => PostLanguageService::INPUT_RULE,
         ]);
 
         [$conversation] = $this->resolve($request, $id);
@@ -236,9 +249,11 @@ class DirectConversationController extends Controller
             'media' => $this->service->attachableMedia($user, $request->input('media_ids', []) ?? []),
             'in_reply_to_id' => $request->input('in_reply_to_id'),
             'is_sensitive' => $request->boolean('sensitive'),
+            'meta' => $meta,
+            'language' => PostLanguageService::forInput($request->input('language'), $user),
         ]);
 
-        return response()->json($this->payloads->message($message->load('media'), $user->profile_id), 201);
+        return $message->load('media');
     }
 
     /**
@@ -358,7 +373,7 @@ class DirectConversationController extends Controller
      * OAuth tokens need the matching scope. Session and cookie auth have no
      * token and are allowed through, like the rest of the web API.
      */
-    protected function authorizeRequest(Request $request, string $scope): void
+    protected function authorizeRequest(Request $request, string $scope, bool $send = false): void
     {
         $user = $request->user();
 
@@ -369,6 +384,7 @@ class DirectConversationController extends Controller
         }
 
         abort_if(! $this->service->canUseDirectMessages($user), 403, 'Invalid permissions for this action');
+        abort_if($send && ! $this->service->canSendDirectMessages($user), 403, 'Direct messages are not available on your account yet.');
     }
 
     /**
@@ -391,16 +407,7 @@ class DirectConversationController extends Controller
      */
     protected function inboxQuery(int $profileId, string $filter)
     {
-        $query = DmConversationParticipant::where('profile_id', $profileId)
-            ->whereNotNull('last_activity_at');
-
-        match ($filter) {
-            'requests' => $query->where('state', DmConversationParticipant::STATE_REQUEST)->whereNull('hidden_at'),
-            'hidden' => $query->whereIn('state', [DmConversationParticipant::STATE_ACTIVE, DmConversationParticipant::STATE_REQUEST])->whereNotNull('hidden_at'),
-            default => $query->where('state', DmConversationParticipant::STATE_ACTIVE)->whereNull('hidden_at'),
-        };
-
-        return $query->orderByDesc('last_activity_at')->orderByDesc('id');
+        return $this->service->inboxQuery($profileId, $filter);
     }
 
     protected function lastVisibleMessage(DmConversation $conversation, int $viewerId): ?DmMessage

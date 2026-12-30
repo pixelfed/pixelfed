@@ -2,6 +2,7 @@
 
 namespace App\Transformer\Api\Mastodon\v1;
 
+use App\Models\CustomEmoji;
 use App\Models\Status;
 use App\Services\MediaService;
 use App\Services\ProfileService;
@@ -23,7 +24,7 @@ class StatusTransformer extends Fractal\TransformerAbstract
             'sensitive' => (bool) $status->is_nsfw,
             'spoiler_text' => $status->cw_summary ?? '',
             'visibility' => $status->visibility ?? $status->scope,
-            'language' => 'en',
+            'language' => $status->language,
             'uri' => $status->permalink(''),
             'url' => $status->url(),
             'replies_count' => $status->reply_count ?? 0,
@@ -40,7 +41,7 @@ class StatusTransformer extends Fractal\TransformerAbstract
                 'website' => null,
             ],
             'mentions' => [],
-            'emojis' => [],
+            'emojis' => CustomEmoji::forStatus($status),
             'card' => null,
             'poll' => null,
             'media_attachments' => MediaService::get($status->id),

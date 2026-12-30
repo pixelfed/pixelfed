@@ -1,27 +1,10 @@
-@component('mail::layout')
-{{-- Header --}}
-@slot('header')
-@component('mail::header', ['url' => config('app.url')])
-{{ config_cache('app.name') }}
-@endcomponent
-@endslot
-
-{{-- Body --}}
-{{ $slot }}
-
-{{-- Subcopy --}}
+<x-mail::email>
+<x-mail::card>
+<div class="markdown">
+{{ Illuminate\Mail\Markdown::parse($slot) }}
 @isset($subcopy)
-@slot('subcopy')
-@component('mail::subcopy')
-{{ $subcopy }}
-@endcomponent
-@endslot
+<x-mail::subcopy>{{ $subcopy }}</x-mail::subcopy>
 @endisset
-
-{{-- Footer --}}
-@slot('footer')
-@component('mail::footer')
-© {{ date('Y') }} {{ config_cache('app.name') }}. @lang('All rights reserved.')
-@endcomponent
-@endslot
-@endcomponent
+</div>
+</x-mail::card>
+</x-mail::email>

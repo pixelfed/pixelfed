@@ -2,6 +2,7 @@
 
 namespace App\Rules;
 
+use App\Models\Group;
 use App\Util\Lexer\RestrictedNames;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -60,6 +61,12 @@ class ValidUsername implements ValidationRule
 
         $restricted = RestrictedNames::get();
         if (in_array(strtolower($value), array_map('strtolower', $restricted))) {
+            $fail('Username cannot be used.');
+
+            return;
+        }
+
+        if (Group::withTrashed()->where('slug', strtolower($value))->exists()) {
             $fail('Username cannot be used.');
 
             return;

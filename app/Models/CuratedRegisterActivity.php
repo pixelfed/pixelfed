@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $link
  * @property string|null $message
  * @property array<array-key, mixed>|null $metadata
- * @property int $from_admin
+ * @property bool $from_admin
  * @property int $from_user
  * @property int $admin_only_view
  * @property int $action_required
@@ -78,11 +78,6 @@ class CuratedRegisterActivity extends Model
 
     public function adminReviewUrl()
     {
-        $url = '/i/admin/curated-onboarding/show/'.$this->register_id.'/?ah='.$this->id;
-        if ($this->reply_to_id) {
-            $url .= '&rtid='.$this->reply_to_id;
-        }
-
-        return url($url);
+        return url('/i/admin/onboarding?id='.$this->register_id);
     }
 }

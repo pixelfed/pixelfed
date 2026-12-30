@@ -5,14 +5,24 @@ namespace App\Transformer\ActivityPub\Verb;
 use App\Models\CustomEmoji;
 use App\Models\Status;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Federation\ThreadCollectionService;
+use App\Services\Groups\GroupMentionService;
+use App\Services\Media\ExifData;
+use App\Services\Media\FocalPoint;
 use App\Services\MediaService;
+use App\Services\PostLanguageService;
+use App\Services\QuotePostService;
 use App\Services\QuoteService;
+use App\Services\ReplyApprovalService;
 use App\Util\Media\License;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 use League\Fractal;
 
 class UpdateNote extends Fractal\TransformerAbstract
 {
+    public function __construct(private readonly ?CarbonInterface $updatedAt = null) {}
+
     public function transform(Status $status): array
     {
         $mentions = $status->mentions->map(function ($mention) {
@@ -52,12 +62,14 @@ class UpdateNote extends Fractal\TransformerAbstract
             ];
         })->toArray();
 
-        $emojis = CustomEmoji::scan($status->caption, true) ?? [];
+        $emojis = CustomEmoji::scan(CustomEmoji::statusText($status), true) ?? [];
         $emoji = array_merge($emojis, $mentions);
-        $tags = array_merge($emoji, $hashtags);
+        $tags = array_merge($emoji, $hashtags, GroupMentionService::tags($status));
 
         $content = $status->captionToHtml();
-        $latestEdit = $status->edits()->latest()->first();
+        $content = QuotePostService::fallback($status, $content);
+        $latestEdit = $this->updatedAt ? null : $status->edits()->latest()->first();
+        $updated = $this->updatedAt ?? $latestEdit?->created_at ?? now();
 
         return [
             '@context' => [
@@ -91,14 +103,18 @@ class UpdateNote extends Fractal\TransformerAbstract
                     'toot' => 'http://joinmastodon.org/ns#',
                     'Emoji' => 'toot:Emoji',
                     ...QuoteService::NOTE_CONTEXT_TERMS,
+                    ...QuotePostService::NOTE_CONTEXT_TERMS,
+                    ...ReplyApprovalService::NOTE_CONTEXT_TERMS,
                     ...License::NOTE_CONTEXT_TERMS,
                     ...ContentCredentialService::NOTE_CONTEXT_TERMS,
+                    ...ExifData::NOTE_CONTEXT_TERMS,
+                    ...FocalPoint::NOTE_CONTEXT_TERMS,
                 ],
             ],
-            'id' => $status->permalink('#updates/'.$latestEdit->id),
+            'id' => $status->permalink('#updates/'.($latestEdit->id ?? $updated->getTimestampMs())),
             'type' => 'Update',
             'actor' => $status->profile->permalink(),
-            'published' => $latestEdit->created_at->toAtomString(),
+            'published' => $updated->toAtomString(),
             'to' => $status->scopeToAudience('to'),
             'cc' => $status->scopeToAudience('cc'),
             'object' => [
@@ -106,6 +122,7 @@ class UpdateNote extends Fractal\TransformerAbstract
                 'type' => 'Note',
                 'summary' => $status->is_nsfw ? $status->cw_summary : null,
                 'content' => $content,
+                ...PostLanguageService::contentMap($status->language, $content),
                 'inReplyTo' => $status->inReplyToUri(),
                 'published' => $status->created_at->toAtomString(),
                 'url' => $status->url(),
@@ -113,12 +130,15 @@ class UpdateNote extends Fractal\TransformerAbstract
                 'to' => $status->scopeToAudience('to'),
                 'cc' => $status->scopeToAudience('cc'),
                 'sensitive' => (bool) $status->is_nsfw,
-                'attachment' => MediaService::activitypub($status->id, true),
+                'attachment' => MediaService::activitypub($status->id, true, $status->profile_id),
                 ...MediaService::noteLicense($status->id),
                 'tag' => $tags,
                 'commentsEnabled' => (bool) ! $status->comments_disabled,
                 'interactionPolicy' => QuoteService::interactionPolicy($status),
-                'updated' => $latestEdit->created_at->toAtomString(),
+                ...QuotePostService::noteFields($status),
+                ...ReplyApprovalService::noteFields($status),
+                ...ThreadCollectionService::noteFields($status),
+                'updated' => $updated->toAtomString(),
                 'capabilities' => [
                     'announce' => 'https://www.w3.org/ns/activitystreams#Public',
                     'like' => 'https://www.w3.org/ns/activitystreams#Public',

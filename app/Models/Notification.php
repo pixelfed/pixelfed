@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $item_id
  * @property string|null $item_type
  * @property string|null $action
+ * @property string|null $message
  * @property string|null $read_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

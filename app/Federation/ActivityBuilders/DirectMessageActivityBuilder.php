@@ -4,9 +4,11 @@ namespace App\Federation\ActivityBuilders;
 
 use App\Models\DmConversation;
 use App\Models\DmMessage;
+use App\Models\DmMessageLike;
 use App\Models\Media;
 use App\Models\Profile;
 use App\Services\DirectMessagePayloadService;
+use App\Services\PostLanguageService;
 use Illuminate\Support\Collection;
 
 class DirectMessageActivityBuilder
@@ -60,12 +62,14 @@ class DirectMessageActivityBuilder
     {
         $recipients = $others->filter(fn (Profile $profile) => $profile->status === null)->values();
         $uri = $message->objectUri();
+        $content = DirectMessagePayloadService::renderHtml($message->body, true);
 
         return [
             'id' => $uri,
             'type' => 'Note',
             'summary' => null,
-            'content' => DirectMessagePayloadService::renderHtml($message->body),
+            'content' => $content,
+            ...PostLanguageService::contentMap($message->language, $content),
             'inReplyTo' => $this->inReplyTo($message),
             'published' => $message->created_at->toAtomString(),
             'url' => $uri,
@@ -82,6 +86,73 @@ class DirectMessageActivityBuilder
                 'name' => $this->mentionName($profile),
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function buildChatCreate(DmMessage $message, Profile $sender, Profile $recipient): array
+    {
+        $chat = $this->buildChatMessage($message, $sender, $recipient);
+
+        return [
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $chat['id'].'/activity',
+            'type' => 'Create',
+            'actor' => $chat['attributedTo'],
+            'to' => $chat['to'],
+            'object' => $chat,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function buildChatMessage(DmMessage $message, Profile $sender, Profile $recipient): array
+    {
+        $markdown = [];
+        $html = [];
+
+        if ($message->body !== null && $message->body !== '') {
+            $markdown[] = $message->body;
+            $html[] = DirectMessagePayloadService::renderHtml($message->body, true);
+        }
+
+        $message->media()->get()->each(function (Media $media) use (&$markdown, &$html) {
+            $url = (string) $media->url();
+            $label = trim((string) preg_replace('/\s+/', ' ', str_replace(['[', ']'], ' ', (string) $media->caption)));
+
+            if (str_starts_with((string) $media->mime, 'image/')) {
+                $markdown[] = '!['.$label.']('.$url.')';
+                $html[] = '<p><img src="'.e($url).'" alt="'.e($label).'"></p>';
+
+                return;
+            }
+
+            $markdown[] = '['.($label !== '' ? $label : 'Video').']('.$url.')';
+            $html[] = '<p><a href="'.e($url).'">'.e($label !== '' ? $label : 'Video').'</a></p>';
+        });
+
+        $chat = [
+            'id' => $message->objectUri(),
+            'type' => 'ChatMessage',
+            'attributedTo' => $sender->permalink(),
+            'to' => [$recipient->permalink()],
+            'content' => implode("\n", $html),
+            ...PostLanguageService::contentMap($message->language, implode("\n", $html)),
+            'mediaType' => 'text/html',
+            'source' => [
+                'content' => implode("\n\n", $markdown),
+                'mediaType' => 'text/markdown',
+            ],
+            'published' => $message->created_at->toAtomString(),
+        ];
+
+        if ($message->edited_at) {
+            $chat['updated'] = $message->edited_at->toAtomString();
+        }
+
+        return $chat;
     }
 
     /**
@@ -106,6 +177,33 @@ class DirectMessageActivityBuilder
                 'id' => $uri,
                 'type' => 'Tombstone',
             ],
+        ];
+    }
+
+    public function buildLike(DmMessageLike $like, DmMessage $message, Profile $liker, Profile $author): array
+    {
+        return [
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $like->activityId(),
+            'type' => 'Like',
+            'actor' => $liker->permalink(),
+            'object' => $message->objectUri(),
+            'to' => [$author->permalink()],
+        ];
+    }
+
+    public function buildUndoLike(DmMessageLike $like, DmMessage $message, Profile $liker, Profile $author): array
+    {
+        $object = $this->buildLike($like, $message, $liker, $author);
+        unset($object['@context']);
+
+        return [
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $object['id'].'#undo',
+            'type' => 'Undo',
+            'actor' => $liker->permalink(),
+            'object' => $object,
+            'to' => [$author->permalink()],
         ];
     }
 

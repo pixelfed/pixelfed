@@ -2,8 +2,11 @@
 
 namespace App\Jobs\AvatarPipeline;
 
+use App\Jobs\ProfilePipeline\FederateActorUpdate;
 use App\Models\Avatar;
 use App\Models\Profile;
+use App\Services\AccountService;
+use App\Services\AvatarService;
 use App\Util\Media\ImageDriverManager;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -87,7 +90,7 @@ class AvatarOptimize implements ShouldQueue
 
         try {
             $img = $imageManager->decodePath($file);
-            $img = $img->coverDown(200, 200);
+            $img = $img->coverDown(AvatarService::SIZE, AvatarService::SIZE);
             $encoded = $encoder->encode($img);
             file_put_contents($file, $encoded->toString());
 
@@ -104,6 +107,9 @@ class AvatarOptimize implements ShouldQueue
                 $avatar->cdn_url = null;
                 $avatar->save();
             }
+
+            AccountService::del($avatar->profile_id);
+            FederateActorUpdate::dispatch((int) $avatar->profile_id)->onQueue('low');
         } catch (\Exception $e) {
             Log::error('AvatarOptimize failed for profile '.$this->profile->id.': '.$e->getMessage());
 

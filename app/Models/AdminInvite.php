@@ -43,6 +43,10 @@ use Illuminate\Support\Str;
  */
 class AdminInvite extends Model
 {
+    public const SOURCE = 'invite';
+
+    public const SOURCE_VERIFY = 'invite_verify';
+
     protected $guarded = [];
 
     protected function casts(): array

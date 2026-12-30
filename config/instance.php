@@ -68,6 +68,11 @@ return [
 
     'stories' => [
         'enabled' => env('STORIES_ENABLED', false),
+        'max_per_day' => env('STORIES_MAX_PER_DAY', 20),
+        'max_video_seconds' => env('STORIES_MAX_VIDEO_SECONDS', 60),
+        'federation' => env('STORIES_FEDERATION', true),
+        'replies' => env('STORIES_REPLIES', true),
+        'link_min_followers' => (int) env('STORIES_LINK_MIN_FOLLOWERS', 1000),
     ],
 
     'restricted' => [
@@ -79,6 +84,8 @@ return [
         'token_expiration' => env('OAUTH_TOKEN_DAYS', 365),
         'refresh_expiration' => env('OAUTH_REFRESH_DAYS', 400),
         'pat_enabled' => env('OAUTH_PAT_ENABLED', false),
+        'open_apps' => env('OAUTH_OPEN_APPS', true),
+        'review_apps' => env('OAUTH_REVIEW_APPS', false),
     ],
 
     'enable_cc' => env('ENABLE_CONFIG_CACHE', true),
@@ -88,6 +95,7 @@ return [
     'embed' => [
         'profile' => env('INSTANCE_PROFILE_EMBEDS', true),
         'post' => env('INSTANCE_POST_EMBEDS', true),
+        'per_minute' => env('INSTANCE_EMBEDS_PER_MINUTE', 120),
     ],
 
     'hide_nsfw_on_public_feeds' => env('PF_HIDE_NSFW_ON_PUBLIC_FEEDS', false),
@@ -110,13 +118,38 @@ return [
         ],
     ],
 
+    'emails' => [
+        'digest' => [
+            'enabled' => env('INSTANCE_EMAIL_DIGEST', false),
+        ],
+        'inactive' => [
+            'enabled' => env('INSTANCE_EMAIL_INACTIVE', false),
+        ],
+        'daily_limit' => env('INSTANCE_EMAIL_DAILY_LIMIT', 500),
+        'mailer' => env('INSTANCE_EMAIL_MAILER'),
+        'from' => env('INSTANCE_EMAIL_FROM_ADDRESS'),
+    ],
+
+    'static_header' => [
+        'default' => env('INSTANCE_STATIC_HEADER', false),
+        'locked' => env('INSTANCE_STATIC_HEADER_LOCKED', false),
+    ],
+
     'landing' => [
         'show_directory' => env('INSTANCE_LANDING_SHOW_DIRECTORY', true),
         'show_explore' => env('INSTANCE_LANDING_SHOW_EXPLORE', true),
+        'popular_min_likes' => env('INSTANCE_LANDING_POPULAR_MIN_LIKES', 30),
+        'featured_creators' => null,
+        'layout' => env('INSTANCE_LANDING_LAYOUT', 'gallery'),
+        'layouts' => null,
     ],
 
     'banner' => [
         'blurhash' => env('INSTANCE_BANNER_BLURHASH', 'UzJR]l{wHZRjM}R%XRkCH?X9xaWEjZj]kAjt'),
+    ],
+
+    'announcements' => [
+        'style' => env('INSTANCE_ANNOUNCEMENT_STYLE', 'strip'),
     ],
 
     'parental_controls' => [

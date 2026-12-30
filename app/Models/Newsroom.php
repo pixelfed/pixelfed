@@ -21,6 +21,8 @@ use Illuminate\Support\Carbon;
  * @property int $show_link
  * @property int $auth_only
  * @property Carbon|null $published_at
+ * @property bool $notify
+ * @property Carbon|null $notified_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
@@ -57,6 +59,8 @@ class Newsroom extends Model
     {
         return [
             'published_at' => 'datetime',
+            'notified_at' => 'datetime',
+            'notify' => 'boolean',
         ];
     }
 
@@ -71,6 +75,6 @@ class Newsroom extends Model
 
     public function editUrl()
     {
-        return url("/i/admin/newsroom/edit/{$this->id}");
+        return url('/i/admin/newsroom?id='.$this->id);
     }
 }

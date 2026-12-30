@@ -12,8 +12,8 @@ use Illuminate\Support\Carbon;
  * @property int $from_profile_id
  * @property int $to_profile_id
  * @property string|null $role
- * @property int $to_local
- * @property int $from_local
+ * @property bool $to_local
+ * @property bool $from_local
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *

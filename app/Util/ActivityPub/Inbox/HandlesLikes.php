@@ -2,9 +2,13 @@
 
 namespace App\Util\ActivityPub\Inbox;
 
+use App\Federation\Handlers\DirectMessageHandler;
 use App\Jobs\LikePipeline\LikePipeline;
 use App\Models\Like;
+use App\Models\Status;
+use App\Services\CircleService;
 use App\Services\FollowerService;
+use App\Services\GatedConversationService;
 use App\Util\ActivityPub\Helpers;
 
 trait HandlesLikes
@@ -24,9 +28,15 @@ trait HandlesLikes
             return;
         }
 
+        $activityId = is_string($this->payload['id'] ?? null) ? $this->payload['id'] : null;
+
+        if ($profile && app(DirectMessageHandler::class)->handleLike($profile, $obj, $activityId)) {
+            return;
+        }
+
         $status = Helpers::statusFirstOrFetch($obj);
 
-        if (! $status || ! $profile) {
+        if (! $status || ! $profile || $status->local_only) {
             return;
         }
 
@@ -38,7 +48,23 @@ trait HandlesLikes
             return;
         }
 
-        if (($status->local || $status->uri === null) && $status->scope !== 'public' && $status->scope !== 'unlisted') {
+        $conversation = GatedConversationService::conversationFor($status);
+
+        if ($conversation !== null || GatedConversationService::isComment($status)) {
+            if (
+                $conversation === null
+                || $conversation['container_url'] !== null
+                || GatedConversationService::blocked($conversation, $profile)
+                || (GatedConversationService::isComment($status) && ! GatedConversationService::isAdmittedComment($status->id))
+                || (
+                    $conversation['circle_id']
+                    && ! CircleService::canInteract(CircleService::circle($conversation['circle_id']), (int) $conversation['profile_id'], (int) $profile->id)
+                    && CircleService::isScope(Status::query()->whereKey($conversation['status_id'])->value('scope'))
+                )
+            ) {
+                return;
+            }
+        } elseif (($status->local || $status->uri === null) && $status->scope !== 'public' && $status->scope !== 'unlisted') {
             if ($status->scope === 'private') {
                 if (! FollowerService::follows($profile->id, $status->profile_id)) {
                     return;

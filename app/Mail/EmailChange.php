@@ -27,6 +27,7 @@ class EmailChange extends Mailable
      */
     public function build()
     {
-        return $this->markdown('emails.notification.email_change');
+        return $this->subject(__('emails.email_changed.subject'))
+            ->markdown('emails.notification.email_change');
     }
 }

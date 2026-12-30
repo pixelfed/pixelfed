@@ -3,12 +3,16 @@
 namespace App\Services;
 
 use App\Models\Group;
+use App\Models\GroupBlock;
 use App\Models\GroupCategory;
 use App\Models\GroupInteraction;
 use App\Models\GroupLimit;
 use App\Models\GroupMember;
 use App\Models\GroupPost;
 use App\Models\Profile;
+use App\Models\User;
+use App\Services\Admin\StaffService;
+use App\Services\Groups\GroupApiService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -74,6 +78,7 @@ class GroupService
     public static function del($id)
     {
         Cache::forget('ap:groups:object:'.$id);
+        GroupApiService::del($id);
 
         return Cache::forget(self::key($id));
     }
@@ -124,20 +129,99 @@ class GroupService
         });
     }
 
+    public const CREATE_MODES = ['everyone', 'established', 'staff', 'nobody'];
+
+    public const ESTABLISHED_DAYS = 7;
+
+    public static function enabled(): bool
+    {
+        return (bool) config_cache('groups.enabled');
+    }
+
+    public static function federationEnabled(): bool
+    {
+        return (bool) config_cache('groups.federation');
+    }
+
+    public static function remoteFederationEnabled(): bool
+    {
+        return (bool) config_cache('groups.federation_remote');
+    }
+
+    public static function createMax(): int
+    {
+        $value = (int) config_cache('groups.limits.create_max');
+
+        return $value > 0 ? min($value, 1000) : 10;
+    }
+
+    public static function memberMax(): int
+    {
+        return max(0, (int) config_cache('groups.limits.member_max'));
+    }
+
+    public static function createMode(): string
+    {
+        if (! (bool) config_cache('groups.acl.create_group.users')) {
+            return (bool) config_cache('groups.acl.create_group.admins') ? 'staff' : 'nobody';
+        }
+
+        return (int) config_cache('groups.acl.create_group.min_account_days') > 0 ? 'established' : 'everyone';
+    }
+
+    public static function canCreate(User $user, int $owned): bool
+    {
+        $isAdmin = (bool) $user->is_admin;
+
+        if (($isAdmin || StaffService::isStaff($user)) && (bool) config_cache('groups.acl.create_group.admins')) {
+            return $isAdmin || $owned < self::createMax();
+        }
+
+        if (! (bool) config_cache('groups.acl.create_group.users')) {
+            return false;
+        }
+
+        $days = (int) config_cache('groups.acl.create_group.min_account_days');
+
+        if ($days > 0 && (! $user->created_at || $user->created_at->gt(now()->subDays($days)))) {
+            return false;
+        }
+
+        return $isAdmin || $owned < self::createMax();
+    }
+
+    public static function isFull(Group $group): bool
+    {
+        $max = self::memberMax();
+
+        return $max > 0 && GroupMember::whereGroupId($group->id)->whereJoinRequest(false)->count() >= $max;
+    }
+
+    public static function seatsLeft(Group $group): ?int
+    {
+        $max = self::memberMax();
+
+        if ($max === 0) {
+            return null;
+        }
+
+        return max(0, $max - GroupMember::whereGroupId($group->id)->whereJoinRequest(false)->count());
+    }
+
     public static function config(): array
     {
         return [
             'enabled' => config('exp.gps') ?? false,
             'limits' => [
                 'group' => [
-                    'max' => 999,
-                    'federation' => false,
+                    'max' => self::memberMax() ?: null,
+                    'federation' => self::federationEnabled(),
                 ],
 
                 'user' => [
                     'create' => [
-                        'new' => true,
-                        'max' => 10,
+                        'new' => self::createMode() !== 'nobody',
+                        'max' => self::createMax(),
                     ],
                     'join' => [
                         'max' => 10,
@@ -259,8 +343,17 @@ class GroupService
         return Cache::forget(self::key(":il:{$gid}:{$pid}"));
     }
 
+    public static function paused($gid): bool
+    {
+        return ! self::remoteFederationEnabled() && (GroupApiService::group($gid)['remote'] ?? null) !== null;
+    }
+
     public static function canPost($gid, $pid)
     {
+        if (self::paused($gid)) {
+            return false;
+        }
+
         $limits = self::getInteractionLimits($gid, $pid);
         if ($limits) {
             return (bool) $limits['limits']['can_post'];
@@ -271,6 +364,10 @@ class GroupService
 
     public static function canComment($gid, $pid)
     {
+        if (self::paused($gid)) {
+            return false;
+        }
+
         $limits = self::getInteractionLimits($gid, $pid);
         if ($limits) {
             return (bool) $limits['limits']['can_comment'];
@@ -281,6 +378,10 @@ class GroupService
 
     public static function canLike($gid, $pid)
     {
+        if (self::paused($gid)) {
+            return false;
+        }
+
         $limits = self::getInteractionLimits($gid, $pid);
         if ($limits) {
             return (bool) $limits['limits']['can_like'];
@@ -314,6 +415,18 @@ class GroupService
 
             return false;
         });
+    }
+
+    public static function isBlocked($gid, $pid): bool
+    {
+        if (! $gid || ! $pid) {
+            return false;
+        }
+
+        return GroupBlock::whereGroupId($gid)
+            ->whereIsUser(true)
+            ->whereProfileId($pid)
+            ->exists();
     }
 
     public static function isMember($gid = false, $pid = false)

@@ -7,20 +7,21 @@ use App\Models\Instance;
 use App\Models\Like;
 use App\Models\Status;
 use App\Services\AccountService;
-use App\Services\AdminShadowFilterService;
 use App\Services\BookmarkService;
 use App\Services\ConfigCacheService;
-use App\Services\FollowerService;
 use App\Services\HashtagService;
 use App\Services\Internal\BeagleService;
 use App\Services\LikeService;
+use App\Services\MemberRoleService;
+use App\Services\PopularAccountsService;
 use App\Services\ReblogService;
+use App\Services\SensitiveProfileService;
 use App\Services\SnowflakeService;
 use App\Services\StatusHashtagService;
 use App\Services\StatusService;
 use App\Services\TrendingHashtagService;
 use App\Services\UserFilterService;
-use Illuminate\Contracts\View\View;
+use App\Services\WebUiUrls;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,27 +30,9 @@ use Illuminate\Support\Facades\DB;
 
 class DiscoverController extends Controller
 {
-    public function home(Request $request): View
+    public function showTags(Request $request, $hashtag): RedirectResponse
     {
-        abort_if(! $request->user() && config('instance.discover.public') == false, 403);
-
-        return view('discover.home');
-    }
-
-    public function showTags(Request $request, $hashtag): RedirectResponse|View
-    {
-        if ($request->user()) {
-            return redirect('/i/web/hashtag/'.$hashtag.'?src=pd');
-        }
-        abort_if(! config('instance.discover.tags.is_public') && ! $request->user(), 403);
-
-        $tag = Hashtag::whereName($hashtag)
-            ->orWhere('slug', $hashtag)
-            ->where('is_banned', '!=', true)
-            ->firstOrFail();
-        $tagCount = $tag->cached_count ?? 0;
-
-        return view('discover.tags.show', ['tag' => $tag, 'tagCount' => $tagCount]);
+        return redirect(WebUiUrls::tag($hashtag), 301);
     }
 
     public function getHashtags(Request $request)
@@ -132,11 +115,6 @@ class DiscoverController extends Controller
         return $res;
     }
 
-    public function profilesDirectory(Request $request): RedirectResponse
-    {
-        return redirect('/')->with('statusRedirect', 'The Profile Directory is unavailable at this time.');
-    }
-
     public function profilesDirectoryApi(Request $request): array
     {
         return ['error' => 'Temporarily unavailable.'];
@@ -144,7 +122,7 @@ class DiscoverController extends Controller
 
     public function trendingApi(Request $request): JsonResponse
     {
-        abort_if(config('instance.discover.public') == false && ! $request->user(), 403);
+        abort_if(! config_cache('instance.discover.public') && ! $request->user(), 403);
 
         $this->validate($request, [
             'range' => 'nullable|string|in:daily,monthly,yearly',
@@ -180,12 +158,13 @@ class DiscoverController extends Controller
                     'video',
                 ])
                 ->whereIsNsfw(false)
+                ->where(fn ($q) => MemberRoleService::excludeFrom($q, 'trending', 'statuses.profile_id'))
                 ->orderBy('likes_count', 'desc')
                 ->take(30)
                 ->pluck('id');
         });
 
-        $filtered = $request->user() !== null ? UserFilterService::filters($request->user()->profile_id) : [];
+        $filtered = $request->user() !== null ? UserFilterService::excluded((int) $request->user()->profile_id) : [];
 
         $res = $ids->map(function ($s) {
             return StatusService::get($s);
@@ -193,7 +172,8 @@ class DiscoverController extends Controller
             return
                 $s &&
                 isset($s['account'], $s['account']['id']) &&
-                ! in_array($s['account']['id'], $filtered);
+                ! in_array($s['account']['id'], $filtered) &&
+                ! SensitiveProfileService::has($s['account']['id']);
         })->values();
 
         return response()->json($res);
@@ -389,36 +369,10 @@ class DiscoverController extends Controller
     {
         abort_if(! $request->user(), 403);
 
-        $pid = $request->user()->profile_id;
-
-        $ids = Cache::remember('api:v1.1:discover:accounts:popular', 14400, function () {
-            return DB::table('profiles')
-                ->where('is_private', false)
-                ->whereNull('status')
-                ->orderByDesc('profiles.followers_count')
-                ->limit(30)
-                ->get();
-        });
-        $filters = UserFilterService::filters($pid);
-        $asf = AdminShadowFilterService::getHideFromPublicFeedsList();
-        $ids = $ids->map(function ($profile) {
-            return AccountService::get($profile->id, true);
-        })
-            ->filter(function ($profile) {
-                return $profile && isset($profile['id'], $profile['locked']) && ! $profile['locked'];
-            })
-            ->filter(function ($profile) use ($pid) {
-                return $profile['id'] != $pid;
-            })
-            ->filter(function ($profile) use ($pid) {
-                return ! FollowerService::follows($pid, $profile['id'], true);
-            })
-            ->filter(function ($profile) use ($asf) {
-                return ! in_array($profile['id'], $asf);
-            })
-            ->filter(function ($profile) use ($filters) {
-                return ! in_array($profile['id'], $filters);
-            })
+        $ids = collect(PopularAccountsService::candidates((int) $request->user()->profile_id))
+            ->take(50)
+            ->map(fn (array $p) => AccountService::get($p['id'], true))
+            ->filter(fn ($profile) => $profile && isset($profile['id'], $profile['locked']) && ! $profile['locked'])
             ->take(16)
             ->values();
 

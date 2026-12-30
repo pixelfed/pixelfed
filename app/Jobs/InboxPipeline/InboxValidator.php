@@ -3,12 +3,16 @@
 namespace App\Jobs\InboxPipeline;
 
 use App\Jobs\InboxPipeline\Concerns\MatchesActorUrl;
+use App\Jobs\InboxPipeline\Concerns\RejectsReplays;
 use App\Jobs\InboxPipeline\Concerns\RetriesWhenActorUnavailable;
 use App\Models\Profile;
 use App\Services\ActorKeyService;
 use App\Services\BlockSyncService;
 use App\Services\DeliveryHostService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\FollowersSyncService;
+use App\Services\GatedConversationService;
+use App\Services\InstanceService;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
 use App\Util\ActivityPub\Signatures\SignatureNegotiator;
@@ -24,7 +28,10 @@ class InboxValidator implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
     use MatchesActorUrl;
+    use RejectsReplays;
     use RetriesWhenActorUnavailable;
+
+    protected const int SIGNATURE_MAX_AGE = 86400;
 
     protected $username;
 
@@ -79,6 +86,10 @@ class InboxValidator implements ShouldQueue
         }
 
         if ($this->verifySignature($headers, $profile, $payload) == true) {
+            if (self::isReplay($headers, $this->payload)) {
+                return;
+            }
+
             if (isset($payload['id'])) {
                 $lockKey = 'pf:ap:user-inbox:activity:'.hash('sha256', $payload['id']);
                 if (! Cache::add($lockKey, 1, 3600)) {
@@ -94,6 +105,8 @@ class InboxValidator implements ShouldQueue
             BlockSyncService::handleInboundHeaders($headers);
 
             DeliveryHostService::recordInbound($payload['actor'] ?? null);
+
+            InstanceService::seen($payload['actor'] ?? null);
 
             if (isset($payload['type']) && in_array($payload['type'], ['Follow', 'Accept'])) {
                 ActivityHandler::dispatch($headers, $profile, $payload)->onQueue('follow');
@@ -116,7 +129,7 @@ class InboxValidator implements ShouldQueue
         if (! $signature) {
             return false;
         }
-        if (! HttpSignature::isFresh($signature, $headers, 86400)) {
+        if (! HttpSignature::isFresh($signature, $headers, self::SIGNATURE_MAX_AGE)) {
             return false;
         }
         if (! isset($bodyDecoded['id'])) {
@@ -139,6 +152,7 @@ class InboxValidator implements ShouldQueue
             isset($bodyDecoded['object'])
             && is_array($bodyDecoded['object'])
             && isset($bodyDecoded['object']['attributedTo'])
+            && ! self::relaysGatedComment($bodyDecoded)
         ) {
             $attr = Helpers::pluckval($bodyDecoded['object']['attributedTo']);
             if (is_array($attr)) {
@@ -155,6 +169,8 @@ class InboxValidator implements ShouldQueue
         if (
             ! $keyDomain || ! $idDomain || ! $actorDomain
             || $keyDomain !== $idDomain || $keyDomain !== $actorDomain
+            || Helpers::isLocalDomain($keyDomain)
+            || ! FederationPolicy::allows($keyDomain)
         ) {
             return false;
         }
@@ -180,8 +196,8 @@ class InboxValidator implements ShouldQueue
         }
         $inboxPath = "/users/{$profile->username}/inbox";
         $verified = HttpSignature::verifyRequest($key, $signature, $headers, 'post', $inboxPath, $body, [
-            'max_age' => 86400,
-            'skew' => 86400,
+            'max_age' => self::SIGNATURE_MAX_AGE,
+            'skew' => self::SIGNATURE_MAX_AGE,
             'check_expires' => false,
         ]);
 
@@ -190,6 +206,13 @@ class InboxValidator implements ShouldQueue
         }
 
         return $verified;
+    }
+
+    public static function relaysGatedComment(array $payload): bool
+    {
+        return ($payload['type'] ?? null) === 'Add'
+            && is_array($payload['object'] ?? null)
+            && ($payload['object']['type'] ?? null) === GatedConversationService::OBJECT_TYPE;
     }
 
     public static function actorOptionalFor(array $payload): bool

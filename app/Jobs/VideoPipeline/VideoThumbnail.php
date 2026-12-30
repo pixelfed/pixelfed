@@ -4,9 +4,11 @@ namespace App\Jobs\VideoPipeline;
 
 use App\Jobs\MediaPipeline\MediaStoragePipeline;
 use App\Models\Media;
+use App\Services\Media\VideoCompat;
 use App\Services\MediaService;
 use App\Services\StatusService;
 use App\Util\Media\Blurhash;
+use App\Util\Media\Palette;
 use FFMpeg;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -80,6 +82,11 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
         if ($media->mime != 'video/mp4') {
             return;
         }
+
+        if ((bool) config_cache('pixelfed.optimize_video')) {
+            VideoCompat::apply($media);
+        }
+
         $base = $media->media_path;
         $path = explode('/', $base);
         $name = last($path);
@@ -96,9 +103,9 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
             $save = implode('/', $path);
 
             $video = FFMpeg::open($base);
-            $seconds = $video->getDurationInSeconds() < 1 ? 0 : 1;
-            $video->getFrameFromSeconds($seconds)
-                ->export()
+            $duration = $video->probe()->duration();
+            $seconds = ($duration === null || $duration < 1) ? 0 : 1;
+            $video->frame(at: $seconds)
                 ->toDisk('local')
                 ->save($save);
 
@@ -108,17 +115,14 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
             // \Throwable, not \Exception: a memory_limit exhaustion surfaces as
             // \Error, and catching only \Exception here would let it strand the
             // video by skipping the storage dispatch below (pixelfed#2652).
-            if (config('app.dev_log')) {
-                Log::error('Video thumbnail generation failed: '.$e->getMessage());
-            }
+            Log::warning('Video thumbnail generation failed', ['media_id' => $media->id, 'error' => $e->getMessage()]);
         }
 
         try {
-            $blurhash = Blurhash::generate($media);
-            if ($blurhash) {
-                $media->blurhash = $blurhash;
-                $media->save();
-            }
+            $pixels = Blurhash::pixelsFor($media);
+            $media->blurhash = Blurhash::fromPixels($pixels) ?? Blurhash::DEFAULT_HASH;
+            $media->palette = Palette::fromPixels($pixels);
+            $media->save();
         } catch (\Throwable $e) {
             if (config('app.dev_log')) {
                 Log::error('Video blurhash generation failed: '.$e->getMessage());
@@ -137,6 +141,9 @@ class VideoThumbnail implements ShouldBeUniqueUntilProcessing, ShouldQueue
             Cache::forget('pf:services:sh:id:'.$media->status_id);
             StatusService::del($media->status_id);
         }
+
+        $media->processed_at = now();
+        $media->save();
 
         MediaStoragePipeline::dispatch($media);
     }

@@ -3,6 +3,7 @@
 namespace App\Util\ActivityPub\Inbox;
 
 use App\Jobs\FollowPipeline\FollowPipeline;
+use App\Jobs\FollowPipeline\UnfollowPipeline;
 use App\Models\Follower;
 use App\Models\FollowRequest;
 use App\Models\Profile;
@@ -223,6 +224,14 @@ trait HandlesFollows
         $profile = Helpers::profileFetch($profileUrl);
 
         FollowRequest::whereFollowerId($profile->id)->whereFollowingId($actor->id)->forceDelete();
+
+        $follow = Follower::whereProfileId($profile->id)->whereFollowingId($actor->id)->first();
+
+        if ($follow) {
+            $follow->delete();
+            UnfollowPipeline::dispatch($profile->id, $actor->id)->onQueue('high');
+        }
+
         RelationshipService::refresh($actor->id, $profile->id);
     }
 }

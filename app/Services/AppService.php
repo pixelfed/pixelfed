@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Circle;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\YearReview\YearReviewService;
 use Illuminate\Support\Str;
 
 class AppService
@@ -18,6 +20,9 @@ class AppService
             ],
             'features' => [
                 'stories' => (bool) config_cache('instance.stories.enabled'),
+                'groups' => (bool) config_cache('groups.enabled'),
+                'starter_kits' => StarterKitService::enabled(),
+                'remote_starter_kits' => RemoteStarterKitService::enabled(),
                 'video' => Str::contains(config_cache('pixelfed.media_types'), 'video/mp4'),
                 'timelines' => [
                     'local' => true,
@@ -27,6 +32,23 @@ class AppService
                     'api_version' => '1.2',
                     'add_others_posts' => true,
                 ],
+                'quotes' => [
+                    'api_version' => '1.2',
+                    'media' => true,
+                    'remote_authorizations' => true,
+                ],
+                'protected_comments' => [
+                    'enabled' => GatedConversationService::enabled(),
+                    'api_version' => '1.2',
+                    'policies' => GatedConversationService::SETTABLE_POLICIES,
+                ],
+                'circles' => [
+                    'enabled' => CircleService::enabled(),
+                    'api_version' => '1.2',
+                    'max_members' => Circle::MAX_MEMBERS,
+                    'max_circles' => CircleService::MAX_OWNED,
+                ],
+                'year_review' => YearReviewService::config(),
                 'content_credentials' => [
                     'enabled' => ContentCredentialService::enabled(),
                     'signing' => ContentCredentialService::signingEnabled(),

@@ -3,7 +3,10 @@
 namespace App\Services\Account;
 
 use App\Models\RemoteAuthInstance;
+use App\Services\Federation\FederationPolicy;
+use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -11,6 +14,8 @@ use Illuminate\Support\Facades\Http;
 class RemoteAuthService
 {
     const CACHE_KEY = 'pf:services:remoteauth:';
+
+    private const MAX_BYTES = 2097152;
 
     public static function getConfig()
     {
@@ -22,13 +27,22 @@ class RemoteAuthService
 
     public static function getMastodonClient($domain)
     {
+        if (! FederationPolicy::allows($domain)) {
+            return false;
+        }
+
         if (RemoteAuthInstance::whereDomain($domain)->exists()) {
             return RemoteAuthInstance::whereDomain($domain)->first();
         }
 
+        $client = self::client($domain);
+
+        if (! $client) {
+            return false;
+        }
+
         try {
-            $url = 'https://'.$domain.'/api/v1/apps';
-            $res = Http::asForm()->throw()->timeout(10)->post($url, [
+            $res = $client->asForm()->throw()->timeout(10)->post('/api/v1/apps', [
                 'client_name' => config('pixelfed.domain.app', 'pixelfed'),
                 'redirect_uris' => url('/auth/mastodon/callback'),
                 'scopes' => 'read',
@@ -62,14 +76,18 @@ class RemoteAuthService
     public static function getToken($domain, $code)
     {
         $raw = RemoteAuthInstance::whereDomain($domain)->first();
-        if (! $raw || ! $raw->active || $raw->banned) {
+        if (! $raw || ! $raw->active || $raw->banned || ! FederationPolicy::allows($domain)) {
             return false;
         }
 
-        $url = 'https://'.$domain.'/oauth/token';
+        $client = self::client($domain);
+
+        if (! $client) {
+            return false;
+        }
 
         try {
-            $res = Http::asForm()->timeout(20)->retry(3, 750)->post($url, [
+            $res = $client->asForm()->timeout(20)->retry(3, 750)->post('/oauth/token', [
                 'code' => $code,
                 'grant_type' => 'authorization_code',
                 'client_id' => $raw->client_id,
@@ -87,14 +105,18 @@ class RemoteAuthService
     public static function getVerifyCredentials($domain, $code)
     {
         $raw = RemoteAuthInstance::whereDomain($domain)->first();
-        if (! $raw || ! $raw->active || $raw->banned) {
+        if (! $raw || ! $raw->active || $raw->banned || ! FederationPolicy::allows($domain)) {
             return false;
         }
 
-        $url = 'https://'.$domain.'/api/v1/accounts/verify_credentials';
+        $client = self::client($domain);
+
+        if (! $client) {
+            return false;
+        }
 
         try {
-            $res = Http::withToken($code)->timeout(20)->retry(3, 750)->get($url);
+            $res = $client->withToken($code)->timeout(20)->retry(3, 750)->get('/api/v1/accounts/verify_credentials');
             if (! $res->ok()) {
                 return false;
             }
@@ -108,16 +130,22 @@ class RemoteAuthService
     public static function getFollowing($domain, $code, $id)
     {
         $raw = RemoteAuthInstance::whereDomain($domain)->first();
-        if (! $raw || ! $raw->active || $raw->banned) {
+        if (! $raw || ! $raw->active || $raw->banned || ! FederationPolicy::allows($domain)) {
             return false;
         }
 
-        $url = 'https://'.$domain.'/api/v1/accounts/'.$id.'/following?limit=80';
+        $path = '/api/v1/accounts/'.$id.'/following?limit=80';
         $key = self::CACHE_KEY.'get-following:code:'.substr($code, 0, 16).substr($code, -5).':domain:'.$domain.':id:'.$id;
 
-        return Cache::remember($key, 3600, function () use ($url, $code) {
+        return Cache::remember($key, 3600, function () use ($domain, $path, $code) {
+            $client = self::client($domain);
+
+            if (! $client) {
+                return false;
+            }
+
             try {
-                $res = Http::withToken($code)->timeout(20)->retry(3, 750)->get($url);
+                $res = $client->withToken($code)->timeout(20)->retry(3, 750)->get($path);
                 if (! $res->ok()) {
                     return false;
                 }
@@ -127,6 +155,14 @@ class RemoteAuthService
 
             return $res->json();
         });
+    }
+
+    private static function client($domain): ?PendingRequest
+    {
+        $url = Helpers::validateUrl('https://'.$domain);
+        $options = $url ? Helpers::pinnedOptions($url, self::MAX_BYTES) : null;
+
+        return $options ? Http::baseUrl($url)->withOptions($options) : null;
     }
 
     public static function isDomainCompatible($domain = false)

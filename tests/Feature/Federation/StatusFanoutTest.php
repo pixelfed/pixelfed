@@ -2,6 +2,7 @@
 
 use App\Jobs\Federation\DeliverActivityChunk;
 use App\Jobs\Federation\DeliverStatusDeleteActivity;
+use App\Jobs\ProfilePipeline\RefreshPostCount;
 use App\Jobs\StatusPipeline\StatusDelete;
 use App\Models\Follower;
 use App\Models\Mention;
@@ -199,9 +200,11 @@ it('deletes the status locally before queueing the federated delete', function (
         'local_profile' => false,
     ]);
 
+    Status::factory()->count(2)->create(['profile_id' => $profile->id, 'type' => 'photo']);
     $status = Status::factory()->create(['profile_id' => $profile->id, 'type' => 'photo']);
 
     (new StatusDelete($status))->handle();
+    (new RefreshPostCount($profile->id))->handle();
 
     expect(Status::find($status->id))->toBeNull();
     expect((int) $profile->fresh()->status_count)->toBe(2);

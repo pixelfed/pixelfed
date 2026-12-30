@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Http\Controllers\AppRegisterController;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Attachment;
@@ -29,7 +30,7 @@ class InAppRegisterEmailVerify extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: config('pixelfed.domain.app').__('auth.verifyYourEmailAddress'),
+            subject: __('emails.code.subject'),
         );
     }
 
@@ -40,6 +41,9 @@ class InAppRegisterEmailVerify extends Mailable
     {
         return new Content(
             markdown: 'emails.iar.email_verify',
+            with: [
+                'hours' => (int) ceil(AppRegisterController::VERIFY_CODE_TTL_SECONDS / 3600),
+            ],
         );
     }
 

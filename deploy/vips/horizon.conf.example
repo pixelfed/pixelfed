@@ -1,0 +1,2 @@
+[Service]
+Environment="VIPS_BLOCK_UNTRUSTED=1"

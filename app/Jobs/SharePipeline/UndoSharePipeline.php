@@ -5,8 +5,9 @@ namespace App\Jobs\SharePipeline;
 use App\Jobs\HomeFeedPipeline\FeedRemovePipeline;
 use App\Models\Notification;
 use App\Models\Status;
-use App\Services\ActivityPubDeliveryService;
+use App\Services\ActivityPubFanoutService;
 use App\Services\FractalService;
+use App\Services\LocalOnlyService;
 use App\Services\ReblogService;
 use App\Services\StatusService;
 use App\Transformer\ActivityPub\Verb\UndoAnnounce;
@@ -81,6 +82,12 @@ class UndoSharePipeline implements ShouldQueue
         $status = $this->status;
         $profile = $status->profile;
 
+        if ($status->local_only || LocalOnlyService::is($status->reblog_of_id)) {
+            $status->delete();
+
+            return 1;
+        }
+
         $activity = FractalService::item($status, new UndoAnnounce);
 
         $audience = $status->profile->getAudienceInbox();
@@ -89,7 +96,7 @@ class UndoSharePipeline implements ShouldQueue
             return 1;
         }
 
-        ActivityPubDeliveryService::pool($profile, $audience, $activity);
+        ActivityPubFanoutService::dispatch($profile, $activity, $audience);
 
         $status->delete();
 

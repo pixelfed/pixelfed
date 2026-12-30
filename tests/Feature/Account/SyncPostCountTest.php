@@ -49,7 +49,7 @@ it('does not count top-level text statuses', function () {
     expect($count)->toBe(AccountStatService::recalculateStatusCount($profile->id));
 });
 
-it('still counts archived media statuses (no scope filter)', function () {
+it('leaves archived media statuses out', function () {
     $profile = freshProfile();
     Status::factory()->create(['profile_id' => $profile->id, 'type' => 'photo', 'scope' => 'public']);
     // Archived media: scope=archived / visibility=draft.
@@ -64,11 +64,11 @@ it('still counts archived media statuses (no scope filter)', function () {
     AccountService::syncPostCount($profile->id);
 
     $count = (int) $profile->fresh()->status_count;
-    expect($count)->toBe(2);
+    expect($count)->toBe(1);
     expect($count)->toBe(AccountStatService::recalculateStatusCount($profile->id));
 });
 
-it('counts media replies (type-only gate, includes in_reply_to_id)', function () {
+it('leaves media replies out', function () {
     $profile = freshProfile();
     $parent = Status::factory()->create(['profile_id' => $profile->id, 'type' => 'photo']);
     // A photo reply: media type with in_reply_to_id set.
@@ -83,7 +83,7 @@ it('counts media replies (type-only gate, includes in_reply_to_id)', function ()
     AccountService::syncPostCount($profile->id);
 
     $count = (int) $profile->fresh()->status_count;
-    expect($count)->toBe(2);
+    expect($count)->toBe(1);
     expect($count)->toBe(AccountStatService::recalculateStatusCount($profile->id));
 });
 
@@ -104,8 +104,8 @@ it('matches recalculateStatusCount across a mixed corpus', function () {
 
     $count = (int) $profile->fresh()->status_count;
     expect($count)->toBe(AccountStatService::recalculateStatusCount($profile->id));
-    // 2 photo + 1 video + 1 archived photo = 4 countable; text excluded.
-    expect($count)->toBe(4);
+    // 2 photo + 1 video = 3 countable; archived and text excluded.
+    expect($count)->toBe(3);
 });
 
 it('invalidates the AccountService::get cache after recompute', function () {

@@ -1,0 +1,11 @@
+{
+  "@context": [
+    "https://join-lemmy.org/context.json",
+    "https://www.w3.org/ns/activitystreams"
+  ],
+  "actor": "https://lemmy.example/u/ana",
+  "object": "{{post}}",
+  "type": "Like",
+  "id": "https://lemmy.example/activities/like/1c7e0b5a-9d3f-4a2e-b6c4-7f8e9a0b1c2d",
+  "audience": "{{group}}"
+}

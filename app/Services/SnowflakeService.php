@@ -24,6 +24,13 @@ class SnowflakeService
         | 0;
     }
 
+    public static function at(Carbon $ts): int
+    {
+        $ms = max(1, (int) floor((float) $ts->getPreciseTimestamp(3)) - 1549756800000);
+
+        return ($ms << 22) | random_int(0, 4194303);
+    }
+
     public static function next(): int
     {
         /*

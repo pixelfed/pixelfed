@@ -250,6 +250,14 @@ class FeaturedCollectionService
         $auth->revoked_at = now();
         $auth->save();
 
+        StarterKitNotificationService::forgetFeature($auth);
+
+        if (StarterKitService::stampRevoked($auth)) {
+            return;
+        }
+
+        RemoteStarterKitService::stampRevoked($auth);
+
         if ($notify) {
             RevokeFeatureAuthorizationPipeline::dispatch($auth->id)->onQueue('high');
         }

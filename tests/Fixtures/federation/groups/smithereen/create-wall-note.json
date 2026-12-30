@@ -1,0 +1,45 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    {
+      "sm": "http://smithereen.software/ns#",
+      "sensitive": "as:sensitive"
+    }
+  ],
+  "type": "Create",
+  "id": "https://smithereen.example/posts/110/activityCreate",
+  "actor": "https://smithereen.example/users/1",
+  "to": [],
+  "cc": [
+    "https://www.w3.org/ns/activitystreams#Public",
+    "{{group}}"
+  ],
+  "object": {
+    "type": "Note",
+    "id": "https://smithereen.example/posts/110",
+    "url": "https://smithereen.example/posts/110",
+    "to": [],
+    "cc": [
+      "https://www.w3.org/ns/activitystreams#Public",
+      "{{group}}"
+    ],
+    "target": {
+      "type": "Collection",
+      "id": "{{wall}}",
+      "attributedTo": "{{group}}"
+    },
+    "replies": {
+      "id": "https://smithereen.example/posts/110/replies",
+      "type": "Collection",
+      "first": {
+        "type": "CollectionPage",
+        "next": "https://smithereen.example/posts/110/replies?page=1",
+        "partOf": "https://smithereen.example/posts/110/replies"
+      }
+    },
+    "attributedTo": "https://smithereen.example/users/1",
+    "published": "2026-12-01T12:00:00Z",
+    "sensitive": false,
+    "content": "<p>Darkroom open on Saturday, bring your own paper.</p>"
+  }
+}

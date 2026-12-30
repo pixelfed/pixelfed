@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -237,7 +236,7 @@ class CustomFilter extends Model
 
         $this->shouldInvalidateCache = false;
 
-        Cache::forget("filters:v3:{$this->profile_id}");
+        Cache::forget("filters:v4:{$this->profile_id}");
     }
 
     public static function getMaxContentScanLimit(): int
@@ -310,13 +309,13 @@ class CustomFilter extends Model
      */
     public static function getCachedFiltersForAccount($profileId)
     {
-        $activeFilters = Cache::remember("filters:v3:{$profileId}", 3600, function () use ($profileId) {
+        $activeFilters = Cache::remember("filters:v4:{$profileId}", 3600, function () use ($profileId) {
             $filtersHash = [];
 
-            $keywordFilters = CustomFilterKeyword::with(['customFilter' => function ($query) use ($profileId) {
-                /** @var Builder<CustomFilter> $query */
-                $query->unexpired()->where('profile_id', $profileId);
-            }])->get();
+            $keywordFilters = CustomFilterKeyword::query()
+                ->whereIn('custom_filter_id', CustomFilter::query()->unexpired()->where('profile_id', $profileId)->select('id'))
+                ->with('customFilter')
+                ->get();
 
             $keywordFilters->groupBy('custom_filter_id')->each(function ($keywords, $filterId) use (&$filtersHash) {
                 $filter = $keywords->first()->customFilter;
@@ -328,15 +327,7 @@ class CustomFilter extends Model
                 $maxPatternsPerFilter = self::getMaxKeywordsPerFilter();
                 $keywordsToProcess = $keywords->take($maxPatternsPerFilter);
 
-                $regexPatterns = $keywordsToProcess->map(function ($keyword) {
-                    $pattern = preg_quote($keyword->keyword, '/');
-
-                    if ($keyword->whole_word) {
-                        return '\b'.$pattern.'\b';
-                    }
-
-                    return $pattern;
-                })->toArray();
+                $regexPatterns = $keywordsToProcess->map(fn (CustomFilterKeyword $keyword): string => $keyword->toPattern())->toArray();
 
                 if (empty($regexPatterns)) {
                     return;
@@ -349,7 +340,7 @@ class CustomFilter extends Model
                 }
 
                 $filtersHash[$filterId] = [
-                    'keywords' => '/'.$combinedPattern.'/i',
+                    'keywords' => '/'.$combinedPattern.'/iu',
                     'filter' => $filter,
                 ];
             });
@@ -393,18 +384,29 @@ class CustomFilter extends Model
      *
      * @param  array  $cachedFilters  The cached filters
      * @param  mixed  $status  The status to check
+     * @param  int|string|null  $viewerProfileId  The viewer's own posts are never filtered
      * @return array The filter matches
      */
-    public static function applyCachedFilters($cachedFilters, $status): array
+    public static function applyCachedFilters($cachedFilters, $status, $viewerProfileId = null): array
     {
         $results = [];
+
+        if (! $cachedFilters) {
+            return $results;
+        }
+
+        if ($viewerProfileId !== null && (string) data_get($status, 'account.id') === (string) $viewerProfileId) {
+            return $results;
+        }
+
+        $text = null;
 
         foreach ($cachedFilters as [$filter, $rules]) {
             $keywordMatches = [];
             $statusMatches = null;
 
             if (isset($rules['keywords'])) {
-                $text = strip_tags($status['content']);
+                $text ??= self::filterableText($status);
 
                 $maxContentLength = self::getMaxContentScanLimit();
                 if (mb_strlen($text) > $maxContentLength) {
@@ -444,5 +446,36 @@ class CustomFilter extends Model
         }
 
         return $results;
+    }
+
+    /**
+     * Everything a keyword can match on: the caption and content warning of
+     * the post (of the shared post for a share), media descriptions and poll
+     * options, as plain text with entities decoded.
+     *
+     * @param  mixed  $status
+     */
+    public static function filterableText($status): string
+    {
+        $reblog = data_get($status, 'reblog');
+        $source = is_array($reblog) && $reblog !== [] ? $reblog : $status;
+
+        $parts = [
+            (string) data_get($source, 'spoiler_text', ''),
+            (string) data_get($source, 'content', ''),
+        ];
+
+        foreach ((array) data_get($source, 'media_attachments', []) as $media) {
+            $parts[] = (string) data_get($media, 'description', '');
+        }
+
+        foreach ((array) data_get($source, 'poll.options', []) as $option) {
+            $parts[] = (string) data_get($option, 'title', '');
+        }
+
+        $text = preg_replace('/<[^>]*>/', ' ', implode("\n", $parts)) ?? '';
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
     }
 }

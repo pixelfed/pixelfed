@@ -8,6 +8,7 @@ use App\Models\ImportPost;
 use App\Models\Status;
 use App\Services\ImportService;
 use App\Services\ProfileStatusService;
+use App\Services\ReplyApprovalService;
 
 class StatusObserver
 {
@@ -25,7 +26,7 @@ class StatusObserver
      */
     public function created(Status $status)
     {
-        //
+        ReplyApprovalService::opened($status);
     }
 
     /**

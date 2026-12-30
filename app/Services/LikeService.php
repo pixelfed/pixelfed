@@ -90,7 +90,7 @@ class LikeService
             if (! $profile) {
                 return $empty;
             }
-            $profileUrl = "/i/web/profile/{$profile['id']}";
+            $profileUrl = "/@{$profile['acct']}";
             $res = [
                 'id' => (string) $profile['id'],
                 'username' => $profile['username'],

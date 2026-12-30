@@ -10,8 +10,11 @@ use App\Models\Media;
 use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\AccountService;
+use App\Services\Federation\FederationPolicy;
 use App\Services\InstanceService;
 use App\Services\LikeService;
+use App\Services\Media\CameraDetails;
+use App\Services\Media\FocalPoint;
 use App\Services\MediaBlocklistService;
 use App\Services\MediaPathService;
 use App\Services\ReblogService;
@@ -146,6 +149,7 @@ class ApiV2Controller extends Controller
 
         $res['registrations']['enabled'] = (bool) config_cache('pixelfed.open_registration');
         $res['registrations']['approval_required'] = (bool) config_cache('instance.curated_registration.enabled');
+        $res['registrations']['min_age'] = (int) config('pixelfed.min_registration_age', 16);
 
         return response()->json($res, 200, [
             'Access-Control-Allow-Origin' => '*',
@@ -161,7 +165,7 @@ class ApiV2Controller extends Controller
         abort_unless($request->user()->tokenCan('read'), 403);
 
         $this->validate($request, [
-            'q' => 'required|string|min:1|max:100',
+            'q' => 'required|string|min:1|max:'.SearchApiV2Service::queryMax($request->input('q')),
             'account_id' => 'nullable|string',
             'max_id' => 'nullable|string',
             'min_id' => 'nullable|string',
@@ -173,7 +177,7 @@ class ApiV2Controller extends Controller
             'following' => 'nullable',
         ]);
 
-        if ($request->user()->has_roles && ! UserRoleService::can('can-view-discover', $request->user()->id)) {
+        if (UserRoleService::denies($request->user(), 'can-view-discover')) {
             return [
                 'accounts' => [],
                 'hashtags' => [],
@@ -221,11 +225,12 @@ class ApiV2Controller extends Controller
             'filter_name' => 'nullable|string|max:24',
             'filter_class' => 'nullable|alpha_dash|max:24',
             'description' => 'nullable|string|max:'.config_cache('pixelfed.max_altext_length'),
+            'focus' => ['nullable', 'string', 'max:64', 'regex:'.FocalPoint::PATTERN],
             'replace_id' => 'sometimes',
         ]);
 
         $user = $request->user();
-        abort_if($user->has_roles && ! UserRoleService::can('can-post', $user->id), 403, 'Invalid permissions for this action');
+        abort_if(UserRoleService::denies($user, 'can-post'), 403, 'Invalid permissions for this action');
 
         if ($user->last_active_at == null) {
             return [];
@@ -317,6 +322,8 @@ class ApiV2Controller extends Controller
         if ($license) {
             $media->license = $license;
         }
+        CameraDetails::capture($media, $photo->getRealPath());
+        FocalPoint::apply($media, FocalPoint::parse($request->input('focus')));
         $media->save();
 
         switch ($media->mime) {
@@ -326,6 +333,7 @@ class ApiV2Controller extends Controller
             case 'image/webp':
             case 'image/heic':
             case 'image/avif':
+            case 'image/gif':
                 ProcessImage::dispatch($media);
                 break;
 
@@ -371,7 +379,7 @@ class ApiV2Controller extends Controller
         // Domain check for federated content
         if ($status && isset($status['account'], $status['account']['acct']) && strpos($status['account']['acct'], '@') != -1) {
             $domain = parse_url($status['account']['url'], PHP_URL_HOST);
-            abort_if(in_array($domain, InstanceService::getBannedDomains()), 404);
+            abort_if(! FederationPolicy::allows($domain), 404);
         }
 
         // Get request parameters

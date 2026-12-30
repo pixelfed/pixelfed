@@ -4,6 +4,7 @@ namespace App\Jobs\InstancePipeline;
 
 use App\Models\Instance;
 use App\Models\Profile;
+use App\Services\Federation\CapabilityService;
 use App\Services\NodeinfoService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -61,7 +62,8 @@ class FetchNodeinfoPipeline implements ShouldBeUniqueUntilProcessing, ShouldQueu
             return;
         }
 
-        $ni = NodeinfoService::get($instance->domain);
+        $links = NodeinfoService::links($instance->domain);
+        $ni = $links === null ? false : NodeinfoService::document($links);
         $instance->last_crawled_at = now();
         if ($ni) {
             if (isset($ni['software']) && is_array($ni['software']) && isset($ni['software']['name'])) {
@@ -72,6 +74,8 @@ class FetchNodeinfoPipeline implements ShouldBeUniqueUntilProcessing, ShouldQueu
                 $instance->last_crawled_at = now();
                 $instance->nodeinfo_timeout = 0;
                 $instance->save();
+
+                CapabilityService::refresh($instance, NodeinfoService::applicationHref($links));
             }
         } else {
             $instance->user_count = Profile::whereDomain($instance->domain)->count();

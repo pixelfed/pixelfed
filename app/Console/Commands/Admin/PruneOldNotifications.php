@@ -25,15 +25,11 @@ class PruneOldNotifications extends Command
         $total = 0;
 
         do {
-            $deleted = DB::delete(
-                '
-                DELETE FROM `notifications`
-                WHERE `created_at` < ?
-                ORDER BY `created_at`
-                LIMIT ?
-                ',
-                [$cutoff, $batch]
-            );
+            $deleted = DB::table('notifications')
+                ->where('created_at', '<', $cutoff)
+                ->orderBy('created_at')
+                ->limit($batch)
+                ->delete();
 
             $total += $deleted;
 

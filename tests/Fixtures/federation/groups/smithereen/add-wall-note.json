@@ -1,0 +1,46 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    {
+      "sm": "http://smithereen.software/ns#"
+    }
+  ],
+  "type": "Add",
+  "id": "https://smithereen.example/groups/4/wall#add120",
+  "actor": "https://smithereen.example/groups/4",
+  "to": [
+    "https://www.w3.org/ns/activitystreams#Public"
+  ],
+  "cc": [
+    "https://smithereen.example/groups/4/followers"
+  ],
+  "target": "https://smithereen.example/groups/4/wall",
+  "object": {
+    "type": "Note",
+    "id": "https://smithereen.example/posts/120",
+    "url": "https://smithereen.example/posts/120",
+    "to": [],
+    "cc": [
+      "https://www.w3.org/ns/activitystreams#Public",
+      "https://smithereen.example/groups/4"
+    ],
+    "target": {
+      "type": "Collection",
+      "id": "https://smithereen.example/groups/4/wall",
+      "attributedTo": "https://smithereen.example/groups/4"
+    },
+    "replies": {
+      "id": "https://smithereen.example/posts/120/replies",
+      "type": "Collection",
+      "first": {
+        "type": "CollectionPage",
+        "next": "https://smithereen.example/posts/120/replies?page=1",
+        "partOf": "https://smithereen.example/posts/120/replies"
+      }
+    },
+    "attributedTo": "https://smithereen.example/users/1",
+    "published": "2026-12-01T13:00:00Z",
+    "sensitive": false,
+    "content": "<p>New enlarger arrived. Come try it.</p>"
+  }
+}

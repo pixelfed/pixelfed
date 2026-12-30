@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $media_path
  * @property string|null $remote_url
  * @property string|null $cdn_url
- * @property int|null $is_remote
+ * @property bool|null $is_remote
  * @property int|null $size
  * @property int $change_count
  * @property Carbon|null $last_fetched_at

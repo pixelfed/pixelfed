@@ -1,22 +1,20 @@
-@extends('layouts.blank')
+@extends('layouts.auth')
+
+@php
+    $siteName = config('app.name', 'Pixelfed');
+@endphp
+
+@section('title', __('Leaving :app', ['app' => $siteName]))
 
 @section('content')
-<div style="width:100%;height:100vh;" class="d-flex justify-content-center align-items-center">
-	<div class="text-center">
-		<img src="/img/pixelfed-icon-grey.svg">
-		<p class="mt-3 py-4">Redirecting to <span class="font-weight-bold">{{$url}}</span></p>
-		<div class="spinner-border text-lighter" role="status">
-			<span class="sr-only">Loading...</span>
-		</div>
-	</div>
-</div>
-@endsection
+    <x-auth.heading :title="__('You are leaving :app', ['app' => $siteName])">
+        {{ __('This link goes to :host. Continue only if you trust it.', ['host' => $host]) }}
+    </x-auth.heading>
 
-@push('scripts')
-<script type="text/javascript">
-	 window.history.replaceState({}, document.title, '/i/redirect');
-		setTimeout(function() {
-		window.location.href = {{ Js::from($url) }};
-	 }, 1500);
-</script>
-@endpush
+    <p class="mb-7 rounded-2xl bg-tile px-4 py-3 text-small break-all text-ink-soft">{{ $url }}</p>
+
+    <div class="flex flex-col gap-3">
+        <x-auth.button :href="$url" rel="noreferrer noopener nofollow">{{ __('Continue to :host', ['host' => $host]) }}</x-auth.button>
+        <x-auth.button href="/" variant="quiet">{{ __('Back to :app', ['app' => $siteName]) }}</x-auth.button>
+    </div>
+@endsection

@@ -8,43 +8,52 @@ use App\Models\Status;
 use App\Services\AccountService;
 use App\Services\CollectionService;
 use App\Services\FollowerService;
+use App\Services\PostCollectionService;
 use App\Services\StatusService;
-use Illuminate\Contracts\View\View;
+use App\Services\WebUiMeta;
+use App\Services\WebUiUrls;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class CollectionController extends Controller
 {
-    public function create(Request $request): View
+    public function create(Request $request): RedirectResponse
     {
-        abort_if(! $request->user(), 403);
-        $profile = $request->user()->profile;
+        $url = WebUiUrls::profile(AccountService::get($request->user()->profile_id, true) ?: null);
 
-        $collection = Collection::firstOrCreate([
-            'profile_id' => $profile->id,
-            'published_at' => null,
-        ]);
-        $collection->visibility = 'draft';
-        $collection->save();
+        abort_unless($url, 404);
 
-        return view('collection.create', ['collection' => $collection]);
+        return redirect($url.'?tab=collections&create=1');
     }
 
-    public function show(Request $request, $id): View
+    public function show(Request $request, $id): Response
     {
-        $user = $request->user();
-        $collection = CollectionService::getCollection($id);
-        abort_if(! $collection, 404);
-        if ($collection['published_at'] == null || $collection['visibility'] != 'public') {
-            abort_if(! $user, 404);
-            if ($user->profile_id != $collection['pid']) {
-                if (! $user->is_admin) {
-                    abort_if($collection['visibility'] != 'private', 404);
-                    abort_if(! FollowerService::follows($user->profile_id, $collection['pid']), 404);
-                }
+        $collection = is_numeric($id) ? Collection::query()->find($id) : null;
+
+        if ($request->wantsJson() && PostCollectionService::enabled()) {
+            $document = $collection && PostCollectionService::federates($collection)
+                ? PostCollectionService::document($collection, PostCollectionService::pageNumber($request->query('page')))
+                : null;
+
+            if (! $document) {
+                abort(404);
             }
+
+            return PostCollectionService::response($document, $request);
         }
 
-        return view('collection.show', ['collection' => $collection]);
+        $public = $collection && CollectionService::canView($collection, null) ? CollectionService::toApi($collection) : null;
+
+        if ($request->user()) {
+            return response()->view('webui', $public ? ['meta' => WebUiMeta::collection($public)] : [])->header('Vary', 'Accept');
+        }
+
+        if (! $public) {
+            return response()->view('webui', ['meta' => WebUiMeta::notFound()], 404)->header('Vary', 'Accept');
+        }
+
+        return response()->view('webui', ['meta' => WebUiMeta::collection($public)])->header('Vary', 'Accept');
     }
 
     public function store(Request $request, $id)
@@ -263,6 +272,7 @@ class CollectionController extends Controller
         }
 
         return Collection::whereProfileId($profile['id'])
+            ->whereNull('uri')
             ->whereIn('visibility', $visibility)
             ->when(! $owner, function ($q, $owner) {
                 return $q->whereNotNull('published_at');

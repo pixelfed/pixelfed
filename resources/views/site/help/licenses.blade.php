@@ -1,17 +1,14 @@
-@extends('site.help.partial.template', ['breadcrumb'=>'Licenses'])
+@extends('layouts.docs')
 
-@section('section')
-  <div class="title">
-    <h3 class="font-weight-bold">Licenses</h3>
-  </div>
-  <hr>
+@section('title', __('Licenses'))
+@section('eyebrow', __('helpcenter.helpcenter'))
+@section('lead', 'Tell people how they may use the photos and videos you share.')
+@section('description', 'How Creative Commons licenses work on '.config('pixelfed.domain.app').'.')
 
-  <p class="lead">
-  	A Creative Commons license is one of several public copyright licenses that enable the free distribution of an otherwise copyrighted "work".
-  </p>
-  <p class="lead">
-  	A CC license is used when an author wants to give other people the right to share, use, and build upon a work that the author has created.
-  </p>
-
-  <p>For more information, please visit <a href="https://creativecommons.org/licenses/" rel="nofollow">creativecommons.org</a></p>
+@section('content')
+<div class="prose-doc">
+    <p>A Creative Commons license is a public copyright license. It lets you give others permission to share, use or build on your work while you keep the copyright.</p>
+    <p>Pick a default license for new posts in <a href="/settings/media">Media settings</a>. You can also apply it to the posts you already shared.</p>
+    <p>Learn about each license at <a href="https://creativecommons.org/licenses/" rel="nofollow noopener">creativecommons.org</a>.</p>
+</div>
 @endsection
