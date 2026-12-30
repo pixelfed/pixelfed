@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Profile;
 use App\Services\Federation\FederationPolicy;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\HttpSignature;
@@ -140,7 +141,7 @@ class ActivityPubFetchService
         return self::$lastNotModified;
     }
 
-    public static function fetchRequest($url, $returnJsonFormat = false, array $extraHeaders = [])
+    public static function fetchRequest($url, $returnJsonFormat = false, array $extraHeaders = [], ?Profile $signer = null, bool $direct = false, ?int &$freshFor = null)
     {
         self::$lastFailureTransient = null;
         self::$lastEtag = null;
@@ -175,8 +176,16 @@ class ActivityPubFetchService
 
             for ($attempt = 0; $attempt < 2; $attempt++) {
                 try {
-                    $res = self::send($currentUrl, $host, $port, $ips, [...self::signedHeaders($currentUrl, $format), ...$extraHeaders]);
+                    $res = self::send($currentUrl, $host, $port, $ips, [...self::signedHeaders($currentUrl, $format, $signer), ...$extraHeaders]);
                 } catch (RequestException $e) {
+                    if ($direct && $e->response->status() === 410 && self::hasValidContentType($e->response)) {
+                        $tombstone = json_decode($e->response->body(), true, 64);
+
+                        if (($tombstone['type'] ?? null) === 'Tombstone' && ($tombstone['id'] ?? null) === $url) {
+                            return $returnJsonFormat ? $tombstone : $e->response->body();
+                        }
+                    }
+
                     $fallback = $attempt === 0 ? SignatureNegotiator::fallback($format, $e->response->status()) : null;
 
                     if ($fallback !== null) {
@@ -204,7 +213,7 @@ class ActivityPubFetchService
             }
 
             if (in_array($res->status(), [301, 302, 303, 307, 308], true)) {
-                if ($redirects >= self::MAX_REDIRECTS) {
+                if ($direct || $signer || $redirects >= self::MAX_REDIRECTS) {
                     return self::failed(false);
                 }
 
@@ -256,6 +265,16 @@ class ActivityPubFetchService
 
             if (! self::speaksForItsServer($body, (string) $url, $currentUrl)) {
                 return self::failed(false);
+            }
+
+            if ($freshFor !== null) {
+                $control = $res->header('Cache-Control') ?? '';
+
+                if (preg_match('/(?:^|,)\s*max-age\s*=\s*"?([0-9]+)/i', $control, $matches)) {
+                    $freshFor = min($freshFor, (int) $matches[1]);
+                }
+
+                $freshFor = max(0, $freshFor - max(0, (int) $res->header('Age')));
             }
 
             if (! $returnJsonFormat) {
@@ -335,11 +354,22 @@ class ActivityPubFetchService
             ->get($url);
     }
 
-    private static function signedHeaders(string $url, ?SignatureFormat $format = null): array
+    private static function signedHeaders(string $url, ?SignatureFormat $format = null, ?Profile $signer = null): array
     {
         $baseHeaders = [
             'Accept' => 'application/activity+json',
         ];
+
+        if ($signer) {
+            $format ??= SignatureNegotiator::preferred($url);
+            $key = ActorKeyService::signingKey($signer, $format);
+
+            if (! $key) {
+                throw new \RuntimeException('Signing key unavailable');
+            }
+
+            return HttpSignature::signWith($key, $format, 'get', $url, false, $baseHeaders) + $baseHeaders;
+        }
 
         $headers = HttpSignature::instanceActorSign(
             $url,

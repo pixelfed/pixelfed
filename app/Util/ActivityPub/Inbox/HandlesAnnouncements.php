@@ -4,6 +4,8 @@ namespace App\Util\ActivityPub\Inbox;
 
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\Federation\GatedInteractionService;
+use App\Services\GatedConversationService;
 use App\Services\NotificationService;
 use App\Services\ReblogService;
 use App\Services\RemoteVideos\RemoteVideoService;
@@ -40,6 +42,12 @@ trait HandlesAnnouncements
             return;
         }
 
+        $gated = GatedConversationService::isGated($parent);
+
+        if ($gated && ! GatedInteractionService::acceptsShare($parent, $actor, $this->signingProfile(), $this->payload)) {
+            return;
+        }
+
         if (! $this->isShareableBy($parent, $actor)) {
             return;
         }
@@ -64,6 +72,10 @@ trait HandlesAnnouncements
         ], [
             'caption' => '',
             'rendered' => '',
+            ...($gated ? ['entities' => json_encode([
+                'id' => $this->payload['id'],
+                'announceAuthorization' => $this->payload['announceAuthorization'],
+            ], JSON_THROW_ON_ERROR)] : []),
         ]);
 
         if (! $status->wasRecentlyCreated) {

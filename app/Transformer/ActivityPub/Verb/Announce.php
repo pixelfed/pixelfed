@@ -3,6 +3,9 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Status;
+use App\Services\Federation\GatedFederationService;
+use App\Services\Federation\GatedInteractionService;
+use App\Services\GatedConversationService;
 use League\Fractal;
 
 class Announce extends Fractal\TransformerAbstract
@@ -11,8 +14,15 @@ class Announce extends Fractal\TransformerAbstract
     {
         $parent = $status->parent();
 
+        $gated = $parent && GatedConversationService::isGated($parent);
+
+        if ($gated && (! GatedInteractionService::selfInteraction($parent, (int) $status->profile_id) || $parent->scope !== 'public')) {
+            throw new \LogicException('Cannot share this gated object.');
+        }
+
         return [
-            '@context' => 'https://www.w3.org/ns/activitystreams',
+            '@context' => $gated ? GatedFederationService::STAMP_CONTEXT : GatedFederationService::AS_CONTEXT,
+            ...($gated ? ['announceAuthorization' => GatedInteractionService::announceUrl($status)] : []),
             'id' => $status->permalink(),
             'type' => 'Announce',
             'actor' => $status->profile->permalink(),

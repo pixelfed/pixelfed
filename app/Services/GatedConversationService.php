@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Federation\Handlers\GatedConversationHandler;
+use App\Federation\Validators\ReplyRequestValidator;
 use App\Jobs\CommentPipeline\CommentPipeline;
-use App\Jobs\Federation\RelayGatedComment;
 use App\Jobs\StatusPipeline\RemoteStatusDelete;
 use App\Jobs\StatusPipeline\StatusDelete;
 use App\Jobs\StatusPipeline\StatusEntityLexer;
+use App\Jobs\StatusPipeline\StatusRemoteUpdatePipeline;
 use App\Jobs\StatusPipeline\StatusTagsPipeline;
 use App\Models\Follower;
 use App\Models\GatedBlock;
@@ -18,8 +20,13 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Services\Federation\CapabilityService;
 use App\Services\Federation\GatedFederationService;
+use App\Services\Federation\GatedProofService;
+use App\Services\Federation\GatedRemoteService;
+use App\Services\Status\ReplyCleanupService;
+use App\Services\Status\StatusEntityReconciler;
+use App\Services\Status\UpdateStatusService;
 use App\Util\ActivityPub\Helpers;
-use Illuminate\Support\Facades\Bus;
+use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -32,9 +39,9 @@ class GatedConversationService
 
     public const OBJECT_TYPE = 'GatedNote';
 
-    public const CACHE_KEY = 'pf:gated:conversation:v1:';
+    public const CACHE_KEY = 'pf:gated:conversation:v2:';
 
-    public const COMMENT_KEY = 'pf:gated:comment:v2:';
+    public const COMMENT_KEY = 'pf:gated:comment:v3:';
 
     public const REACH_KEY = 'pf:gated:reach:v1:';
 
@@ -86,7 +93,18 @@ class GatedConversationService
             Cache::put(self::CACHE_KEY.$id, $value, $conversation ? self::CACHE_TTL : self::MISS_TTL);
         }
 
+        if (is_array($value) && $value['container_url'] !== null) {
+            $value['comments_count'] = self::freshCount($value['id']);
+        }
+
         return is_array($value) ? $value : null;
+    }
+
+    private static function freshCount(int $id): int
+    {
+        return GatedComment::query()->where('conversation_id', $id)
+            ->where('state', GatedComment::STATE_ADMITTED)
+            ->where('verified_at', '>=', now()->subHour())->count();
     }
 
     public static function isProtected(int|string|null $statusId): bool
@@ -149,10 +167,22 @@ class GatedConversationService
             'circle_id' => $conversation->circle_id,
             'container_url' => $conversation->container_url,
             'policy' => $conversation->policyName(),
+            'has_policy' => isset($conversation->audience['interactionPolicy']),
             'hide_new_accounts' => (bool) $conversation->hide_new_accounts,
             'locked' => $conversation->isLocked(),
-            'comments_count' => (int) $conversation->comments_count,
+            'comments_count' => $conversation->isLocal() && $conversation->comments_count > 0
+                ? self::visibleCount($conversation) : (int) $conversation->comments_count,
         ];
+    }
+
+    private static function visibleCount(GatedConversation $conversation): int
+    {
+        if (! $conversation->isLocal()) {
+            return self::freshCount($conversation->id);
+        }
+
+        return $conversation->comments()->where('state', GatedComment::STATE_ADMITTED)
+            ->whereNotNull('verified_at')->count();
     }
 
     public static function summary(int|string|null $statusId): ?array
@@ -168,7 +198,7 @@ class GatedConversationService
             'enabled' => true,
             'policy' => $conversation->policyName(),
             'locked' => $conversation->isLocked(),
-            'comments_count' => (int) $conversation->comments_count,
+            'comments_count' => self::visibleCount($conversation),
         ];
     }
 
@@ -193,10 +223,24 @@ class GatedConversationService
                 'owner_id' => (int) $conversation->profile_id,
                 'profile_id' => (int) $comment->profile_id,
                 'state' => $comment->stateName(),
+                'signed' => $comment->hasSignedRevision(),
+                'expires' => $conversation->isLocal() ? null : ($comment->verified_at?->getTimestamp() ?? 0) + 3600,
                 'decided_at' => $comment->decided_at?->toIso8601String(),
             ] : false;
 
             Cache::put(self::COMMENT_KEY.$id, $value, is_array($value) ? self::CACHE_TTL : self::MISS_TTL);
+        }
+
+        if (is_array($value) && in_array($value['state'], ['admitted', 'pending'], true)) {
+            if ($value['state'] === 'admitted' && $value['expires'] !== null && $value['expires'] < now()->getTimestamp()) {
+                GatedRemoteService::touch($value['root_id']);
+
+                return null;
+            }
+
+            if (! $value['signed']) {
+                return null;
+            }
         }
 
         return is_array($value) ? $value : null;
@@ -306,6 +350,16 @@ class GatedConversationService
             return ['decision' => self::NO, 'message' => 'You can\'t comment on this post.'];
         }
 
+        if (! self::rootVisibleTo($root, (int) $profile->id)) {
+            return ['decision' => self::NO, 'message' => 'You cannot see this post.'];
+        }
+
+        if ($conversation['container_url'] !== null && ! empty($conversation['has_policy'])) {
+            $decision = GatedRemoteService::decision($conversation, $profile);
+
+            return ['decision' => $decision, 'message' => $decision === self::NO ? 'You cannot comment on this post.' : null];
+        }
+
         $automatic = match ($conversation['policy']) {
             'followers' => FollowerService::follows($profile->id, $ownerId),
             'following' => FollowerService::follows($ownerId, $profile->id),
@@ -351,7 +405,7 @@ class GatedConversationService
             ->where('conversation_id', $conversation['id'])
             ->where('profile_id', $profile->id)
             ->where('state', GatedComment::STATE_PENDING)
-            ->count();
+            ->whereNotNull('verified_at')->count();
 
         return $pending < self::PENDING_PER_COMMENTER
             && ! RateLimiter::tooManyAttempts(self::requestLimitKey($profile->id), self::REQUESTS_PER_HOUR);
@@ -359,167 +413,310 @@ class GatedConversationService
 
     public static function record(array $conversation, Status $parent, Status $comment, string $decision, array $attributes = []): GatedComment
     {
-        $remoteRoot = $conversation['container_url'] !== null;
-        $local = (bool) ($comment->local ?? $comment->uri === null);
-        $admitted = $decision === self::YES && ! ($remoteRoot && $local);
+        return DB::transaction(function () use ($conversation, $parent, $comment, $decision, $attributes) {
+            $model = GatedConversation::query()->lockForUpdate()->findOrFail($conversation['id']);
+            $root = $model->status;
+            $summary = self::present($model);
 
-        $gated = GatedComment::create([
-            'conversation_id' => $conversation['id'],
-            'status_id' => $comment->id,
-            'object_url' => $comment->url(),
-            'profile_id' => $comment->profile_id,
-            'parent_url' => (int) $parent->id === $conversation['status_id'] ? null : ($parent->object_url ?: $parent->url()),
-            'state' => $admitted ? GatedComment::STATE_ADMITTED : GatedComment::STATE_PENDING,
-            'decided_at' => $admitted ? now() : null,
-            ...$attributes,
-        ]);
+            if ($comment->local) {
+                abort_unless($root && ($parent->id === $root->id || $model->comments()
+                    ->where('status_id', $parent->id)->where('state', GatedComment::STATE_ADMITTED)
+                    ->whereNotNull('verified_at')->when(! $model->isLocal(), fn ($q) => $q->where('verified_at', '>=', now()->subHour()))->exists()), 409);
+                $decision = self::decide($summary, $comment->profile, $root)['decision'];
+                abort_if($decision === self::NO || ($decision === self::ASK && ! self::allowsRequest($summary, $comment->profile)), 403);
+            }
 
-        if ($admitted) {
-            self::countAdmitted($conversation);
-            CommentPipeline::dispatch($parent, $comment);
+            $gated = GatedComment::create([
+                'conversation_id' => $model->id,
+                'status_id' => $comment->id,
+                'object_url' => $comment->object_url ?: $comment->url(),
+                'profile_id' => $comment->profile_id,
+                'parent_url' => $parent->id === $root->id ? null : ($parent->object_url ?: $parent->url()),
+                'state' => GatedComment::STATE_PENDING,
+                'comment_revision' => 1,
+                'conversation_sequence' => 0,
+                ...$attributes,
+            ]);
+
+            if ($comment->local) {
+                StatusEntityReconciler::reconcile($comment);
+                GatedFederationService::commentObject($comment, $root, $gated, $model);
+            }
+
+            if (! $gated->hasSignedRevision()) {
+                throw new \LogicException('Missing verified gated comment.');
+            }
+
+            if ($decision === self::YES && ($model->isLocal() || ! $comment->local)) {
+                self::admit($model, $gated, $comment);
+            } else {
+                self::requestDecision($model, $gated);
+            }
 
             return $gated;
-        }
-
-        RateLimiter::increment(self::requestLimitKey($comment->profile_id), 3600);
-
-        if ($remoteRoot) {
-            return $gated;
-        }
-
-        NotificationService::firstOrCreateNotification(
-            $conversation['profile_id'],
-            (int) $comment->profile_id,
-            self::REQUEST_ACTION,
-            $conversation['status_id'],
-            Status::class
-        );
-
-        return $gated;
+        });
     }
 
-    public static function approve(GatedComment $gated, Profile $by): bool
+    private static function requestDecision(GatedConversation $model, GatedComment $gated): void
     {
-        $comment = Status::query()->whereScope(self::SCOPE)->find($gated->status_id);
-        $conversation = GatedConversation::query()->find($gated->conversation_id);
+        RateLimiter::increment(self::requestLimitKey($gated->profile_id), 3600);
 
-        if (! $gated->isPending() || ! $comment || ! $conversation) {
-            return false;
+        if ($model->isLocal()) {
+            NotificationService::firstOrCreateNotification(
+                $model->profile_id, $gated->profile_id, self::REQUEST_ACTION, $model->status_id, Status::class
+            );
+        }
+    }
+
+    private static function advance(GatedConversation $model, GatedComment $gated): void
+    {
+        if (! $model->isLocal()) {
+            return;
         }
 
+        $model->conversation_sequence = (int) $model->conversation_sequence + 1;
+        $model->save();
+        $gated->conversation_sequence = $model->conversation_sequence;
+        $gated->event_at = now();
+    }
+
+    private static function admit(GatedConversation $model, GatedComment $gated, Status $comment, ?Profile $by = null): void
+    {
+        self::advance($model, $gated);
         $gated->update([
             'state' => GatedComment::STATE_ADMITTED,
             'decided_at' => now(),
-            'decided_by' => $by->id,
+            'decided_by' => $by?->id,
+            'authorization_url' => $model->isLocal() ? GatedFederationService::stampUrl($gated, $model->profile) : $gated->authorization_url,
         ]);
 
-        $summary = self::present($conversation);
+        $summary = self::present($model);
         self::clearRequest($summary, (int) $gated->profile_id);
         self::countAdmitted($summary);
-
         $parent = Status::query()->find($comment->in_reply_to_id);
 
         if ($parent) {
             Status::whereKey($parent->id)->update(['reply_count' => DB::raw('COALESCE(reply_count, 0) + 1')]);
             StatusService::del($parent->id);
-
-            if ((int) $parent->id !== $summary['status_id'] && $parent->local && ! in_array((int) $parent->profile_id, [(int) $by->id, (int) $comment->profile_id], true)) {
-                NotificationService::createNotification((int) $parent->profile_id, (int) $comment->profile_id, 'comment', (int) $comment->id, Status::class);
-            }
+            CommentPipeline::dispatch($parent, $comment)->afterCommit();
         }
 
-        if ($comment->local && (int) $comment->profile_id !== (int) $by->id) {
+        if ($by && $comment->local && (int) $comment->profile_id !== (int) $by->id) {
             NotificationService::firstOrCreateNotification(
-                (int) $comment->profile_id,
-                (int) $by->id,
-                self::APPROVED_ACTION,
-                $summary['status_id'],
-                Status::class
+                (int) $comment->profile_id, (int) $by->id, self::APPROVED_ACTION, $summary['status_id'], Status::class
             );
         }
 
-        if ($comment->local) {
-            Bus::chain([new StatusEntityLexer($comment), new RelayGatedComment((int) $gated->id)])->dispatch();
-
-            return true;
+        if (! $comment->local) {
+            StatusTagsPipeline::dispatch($gated->payload, $comment)->afterCommit();
+        } elseif ($by || $gated->comment_revision > 1) {
+            StatusEntityLexer::dispatch($comment)->afterCommit();
         }
 
-        StatusTagsPipeline::dispatch($gated->payload ?? [], $comment);
-        GatedFederationService::accept($gated);
-        GatedFederationService::relayAdd($gated, $comment);
+        if ($model->isLocal() && ! $comment->local_only && (! $comment->local || $by || $gated->comment_revision > 1)) {
+            GatedFederationService::accept($gated);
+            DB::afterCommit(fn () => GatedFederationService::relayAdd($gated, $comment));
+        }
+    }
 
-        return true;
+    private static function locked(GatedComment $gated, Closure $action): bool
+    {
+        return DB::transaction(function () use ($gated, $action) {
+            $model = GatedConversation::query()->lockForUpdate()->find($gated->conversation_id);
+            $current = GatedComment::query()->lockForUpdate()->find($gated->id);
+            if (! $model || ! $current || $current->conversation_id !== $model->id
+                || $current->comment_revision !== $gated->comment_revision || $current->state !== $gated->state) {
+                return false;
+            }
+
+            $result = $action($model, $current);
+            if ($result) {
+                $gated->setRawAttributes($current->getAttributes(), true);
+                DB::afterCommit(function () use ($model, $gated) {
+                    self::forget($model->status_id);
+                    self::forgetComment($gated->status_id);
+                });
+            }
+
+            return $result;
+        });
+    }
+
+    public static function approve(GatedComment $gated, Profile $by): bool
+    {
+        return self::locked($gated, function ($model, $current) use ($by) {
+            $comment = $current->status;
+            $actor = $current->profile;
+            $root = $model->status;
+
+            if (! $current->isPending() || ! $comment || ! $root || ! $actor || $actor->status !== null
+                || (int) $comment->profile_id !== $current->profile_id || ! self::isRootScope($root->scope)
+                || (int) $root->profile_id !== $model->profile_id || $root->profile?->status !== null
+                || $model->profile_id !== (int) $by->id || ! self::isComment($comment) || ! $current->hasSignedRevision()) {
+                return false;
+            }
+
+            if ($model->isLocal() && (($model->profile_id !== $current->profile_id && ($model->isLocked() || $root->comments_disabled))
+                || self::blocked(self::present($model), $actor) || ! self::rootVisibleTo($root, $current->profile_id)
+                || ! GatedConversationHandler::matches($current->payload, $root)
+                || ! GatedProofService::verify($current->payload, $actor))) {
+                return false;
+            }
+
+            self::admit($model, $current, $comment, $by);
+
+            return true;
+        });
+    }
+
+    public static function edit(Status $comment, array $attributes): ?array
+    {
+        $gated = GatedComment::query()->where('status_id', $comment->id)->firstOrFail();
+        abort_unless($comment->local && $gated->profile_id === (int) $comment->profile_id, 403);
+        abort_unless(self::revise($gated, $attributes), 409, 'This comment can no longer be edited.');
+
+        return self::viewableComment($comment->id, (int) $comment->profile_id);
+    }
+
+    public static function revise(GatedComment $gated, array $data, ?string $request = null): bool
+    {
+        return self::locked($gated, function ($model, $current) use ($data, $request) {
+            $comment = $current->status;
+            $actor = $current->profile;
+            $root = $model->status;
+            $previous = $current->payload;
+
+            if (! $comment || ! $actor || ! $root || ! $current->hasSignedRevision()
+                || (! $current->isAdmitted() && ! $current->isPending())
+                || (bool) $comment->local !== ($request === null)) {
+                return false;
+            }
+
+            $summary = self::present($model);
+            $decision = self::decide($summary, $actor, $root)['decision'];
+            if ($request !== null && (! $model->isLocal() || $request === $current->request_url
+                || $data['commentRevision'] <= $current->comment_revision || ! ReplyRequestValidator::sameSubmission($previous, $data))) {
+                return false;
+            }
+            if ($comment->local && ($decision === self::NO || (! $model->isLocal() && ! $current->request_url)
+                || ($decision === self::ASK && ! self::allowsEdit($current)))) {
+                return false;
+            }
+
+            if ($current->isAdmitted()) {
+                if ($decision !== self::YES || ! $model->isLocal()) {
+                    ReplyCleanupService::preserveGatedReplies($comment, $model);
+                }
+                self::retract($model, $current, $comment);
+            }
+
+            $current->update([
+                'state' => GatedComment::STATE_PENDING,
+                'comment_revision' => $request === null ? $current->comment_revision + 1 : $data['commentRevision'],
+                'payload' => $request === null ? null : $data,
+                'request_url' => $request ?? $current->request_url,
+                'authorization_url' => null,
+                'delivery_inboxes' => null,
+                'verified_at' => $request === null ? null : now(),
+                'decided_at' => null,
+                'decided_by' => null,
+            ]);
+
+            if ($decision === self::NO || ($decision === self::ASK && ! self::allowsEdit($current))) {
+                return self::close($model, $current, $model->profile, GatedComment::STATE_DECLINED);
+            }
+
+            if ($comment->local) {
+                UpdateStatusService::call($comment, $data);
+                $comment->refresh();
+                $signed = GatedFederationService::commentObject($comment, $root, $current, $model);
+                abort_unless(ReplyRequestValidator::sameSubmission($previous, $signed), 409);
+            } else {
+                (new StatusRemoteUpdatePipeline($data + ['content' => '', 'attachment' => []]))->handle();
+                $comment->refresh();
+            }
+
+            if (! $model->isLocal()) {
+                DB::afterCommit(fn () => GatedRemoteService::sendUpdate($current, $comment));
+            } elseif ($decision === self::YES) {
+                self::admit($model, $current, $comment);
+            } else {
+                self::requestDecision($model, $current);
+            }
+
+            return true;
+        });
+    }
+
+    private static function allowsEdit(GatedComment $gated): bool
+    {
+        return ! RateLimiter::tooManyAttempts(self::requestLimitKey($gated->profile_id), self::REQUESTS_PER_HOUR)
+            && GatedComment::query()->where('conversation_id', $gated->conversation_id)
+                ->where('profile_id', $gated->profile_id)->where('state', GatedComment::STATE_PENDING)
+                ->whereNotNull('verified_at')->count() <= self::PENDING_PER_COMMENTER;
     }
 
     public static function decline(GatedComment $gated, Profile $by): bool
     {
-        if (! $gated->isPending()) {
-            return false;
-        }
-
-        $gated->update([
-            'state' => GatedComment::STATE_DECLINED,
-            'decided_at' => now(),
-            'decided_by' => $by->id,
-            'payload' => null,
-        ]);
-
-        $conversation = self::conversationById((int) $gated->conversation_id);
-
-        if ($conversation) {
-            self::clearRequest($conversation, (int) $gated->profile_id);
-        }
-
-        $commenter = Profile::query()->find($gated->profile_id);
-
-        if ($commenter && $commenter->domain !== null) {
-            $owner = $conversation ? Profile::query()->find($conversation['profile_id']) : null;
-
-            if ($owner && $gated->request_url && ! self::blocked($conversation, $commenter)) {
-                GatedFederationService::reject($gated->request_url, $owner, $commenter);
-            }
-
-            self::dropRemoteCopy($gated);
-        }
-
-        return true;
+        return self::locked($gated, fn ($model, $current) => $current->isPending()
+            && $model->profile_id === (int) $by->id && self::close($model, $current, $by, GatedComment::STATE_DECLINED));
     }
 
     public static function remove(GatedComment $gated, Profile $by): bool
     {
-        if ($gated->isPending()) {
-            return self::decline($gated, $by);
-        }
+        return self::locked($gated, fn ($model, $current) => $model->profile_id === (int) $by->id
+            && self::close($model, $current, $by, $current->isPending() ? GatedComment::STATE_DECLINED : GatedComment::STATE_REMOVED));
+    }
 
-        if (! $gated->isAdmitted()) {
-            return false;
-        }
-
-        $gated->update([
-            'state' => GatedComment::STATE_REMOVED,
-            'decided_at' => now(),
-            'decided_by' => $by->id,
-            'payload' => null,
-        ]);
-
-        $conversation = self::conversationById((int) $gated->conversation_id);
-
-        if ($conversation) {
-            self::uncountAdmitted($conversation);
-        }
-
-        $comment = Status::query()->find($gated->status_id);
-
-        if ($comment && $comment->in_reply_to_id) {
+    private static function retract(GatedConversation $model, GatedComment $gated, ?Status $comment): void
+    {
+        self::advance($model, $gated);
+        self::uncountAdmitted(self::present($model));
+        if ($comment?->in_reply_to_id) {
             Status::whereKey($comment->in_reply_to_id)->where('reply_count', '>', 0)->decrement('reply_count');
             StatusService::del($comment->in_reply_to_id);
         }
 
-        if ($comment) {
-            self::dropNotifications((int) $comment->id);
+        if ($gated->status_id) {
+            self::dropNotifications($gated->status_id);
         }
 
-        GatedFederationService::relayRemove($gated, $comment);
+        if ($model->isLocal() && ! $comment?->local_only) {
+            GatedFederationService::relayRemove($gated, $comment);
+        }
+    }
+
+    private static function close(GatedConversation $model, GatedComment $gated, Profile $by, int $state): bool
+    {
+        if (! $gated->isPending() && ! $gated->isAdmitted()) {
+            return false;
+        }
+
+        $comment = $gated->status;
+        if ($comment) {
+            ReplyCleanupService::preserveGatedReplies($comment, $model);
+        }
+        if ($gated->isAdmitted()) {
+            self::retract($model, $gated, $comment);
+        }
+
+        $gated->update([
+            'state' => $state,
+            'decided_at' => now(),
+            'decided_by' => $by->id,
+            'authorization_url' => null,
+            'verified_at' => null,
+            'delivery_inboxes' => null,
+            'payload' => null,
+        ]);
+
+        $conversation = self::present($model);
+        self::clearRequest($conversation, $gated->profile_id);
+        $commenter = $gated->profile;
+        if ($state === GatedComment::STATE_DECLINED && $model->isLocal() && $commenter?->domain
+            && $gated->request_url && ! self::blocked($conversation, $commenter)) {
+            GatedFederationService::reject($gated->request_url, $by, $commenter);
+        }
 
         if ($comment && ! $comment->local) {
             self::dropRemoteCopy($gated, $comment);
@@ -528,39 +725,37 @@ class GatedConversationService
         return true;
     }
 
+    public static function cancel(GatedComment $gated, Profile $by): bool
+    {
+        return self::locked($gated, fn ($model, $current) => $current->profile_id === (int) $by->id
+            && self::close($model, $current, $by, GatedComment::STATE_WITHDRAWN));
+    }
+
     public static function withdrawn(Status $status): bool
     {
         $gated = GatedComment::query()->where('status_id', $status->id)->first();
+        if ($gated) {
+            self::locked($gated, function ($model, $current) use ($status) {
+                ReplyCleanupService::preserveGatedReplies($status, $model);
+                if ($current->isAdmitted()) {
+                    self::retract($model, $current, $status);
+                }
 
-        if (! $gated) {
-            return false;
+                if ($current->isPending() || $current->isAdmitted()) {
+                    $current->update(['state' => GatedComment::STATE_WITHDRAWN, 'payload' => null,
+                        'delivery_inboxes' => null, 'authorization_url' => null, 'verified_at' => null]);
+                    self::clearRequest(self::present($model), $current->profile_id);
+                }
+
+                if (self::authorGone($current->profile_id)) {
+                    $current->delete();
+                }
+
+                return true;
+            });
         }
 
-        $wasAdmitted = $gated->isAdmitted();
-        $wasPending = $gated->isPending();
-
-        $gated->update([
-            'state' => $wasAdmitted || $wasPending ? GatedComment::STATE_WITHDRAWN : $gated->state,
-            'payload' => null,
-        ]);
-
-        $conversation = self::conversationById((int) $gated->conversation_id);
-
-        if ($conversation && $wasAdmitted) {
-            self::uncountAdmitted($conversation);
-            GatedFederationService::relayRemove($gated, $status);
-        }
-
-        if ($conversation && $wasPending) {
-            self::clearRequest($conversation, (int) $gated->profile_id);
-        }
-
-        if (self::authorGone((int) $gated->profile_id)) {
-            $gated->delete();
-            self::forgetComment($status->id);
-        }
-
-        return $wasAdmitted;
+        return false;
     }
 
     public static function purgeProfile(int $profileId): void
@@ -596,6 +791,8 @@ class GatedConversationService
 
         GatedComment::query()->where('conversation_id', $conversation->id)->get()->each->delete();
         GatedBlock::query()->where('conversation_id', $conversation->id)->delete();
+        DB::table('gated_comment_events')->where('conversation_id', $conversation->id)->delete();
+        DB::table('gated_submissions')->where('conversation_id', $conversation->id)->delete();
         $conversation->delete();
 
         foreach (array_chunk($ids, 200) as $chunk) {
@@ -657,7 +854,7 @@ class GatedConversationService
         return GatedComment::query()
             ->where('conversation_id', $conversationId)
             ->where('state', GatedComment::STATE_PENDING)
-            ->count();
+            ->whereNotNull('verified_at')->count();
     }
 
     public static function viewableComment(int|string $statusId, ?int $viewerId, bool $mastodon = false): ?array
@@ -673,6 +870,14 @@ class GatedConversationService
 
         if ($info['state'] !== 'admitted' && ! $mine && ! ($owner && $info['state'] === 'pending')) {
             return null;
+        }
+
+        if ($viewerId !== null && ! $owner) {
+            $viewer = Profile::query()->find($viewerId);
+            $conversation = self::get($info['root_id']);
+            if (! $viewer || ! $conversation || self::blocked($conversation, $viewer)) {
+                return null;
+            }
         }
 
         $root = self::viewableRoot($info['root_id'], $viewerId);
@@ -780,14 +985,7 @@ class GatedConversationService
         $gated->forceFill(['status_id' => null])->saveQuietly();
         self::forgetComment($comment->id);
 
-        RemoteStatusDelete::dispatch($comment)->onQueue('delete');
-    }
-
-    private static function conversationById(int $id): ?array
-    {
-        $conversation = GatedConversation::query()->find($id);
-
-        return $conversation ? self::present($conversation) : null;
+        RemoteStatusDelete::dispatch($comment)->onQueue('delete')->afterCommit();
     }
 
     private static function countAdmitted(array $conversation): void
@@ -817,7 +1015,7 @@ class GatedConversationService
             ->where('conversation_id', $conversation['id'])
             ->where('profile_id', $profileId)
             ->where('state', GatedComment::STATE_PENDING)
-            ->exists();
+            ->whereNotNull('verified_at')->exists();
 
         if ($stillPending) {
             return;

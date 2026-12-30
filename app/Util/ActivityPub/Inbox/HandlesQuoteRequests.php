@@ -4,6 +4,7 @@ namespace App\Util\ActivityPub\Inbox;
 
 use App\Models\Profile;
 use App\Models\Status;
+use App\Services\GatedConversationService;
 use App\Services\QuotePostService;
 use App\Services\QuoteService;
 use App\Util\ActivityPub\Helpers;
@@ -41,6 +42,10 @@ trait HandlesQuoteRequests
         $status = $this->quoteRequestTarget();
 
         if (! $status) {
+            return;
+        }
+
+        if (GatedConversationService::isGated($status)) {
             return;
         }
 

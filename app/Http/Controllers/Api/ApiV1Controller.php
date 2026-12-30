@@ -62,6 +62,8 @@ use App\Services\DirectMessageService;
 use App\Services\DiscoverFeedService;
 use App\Services\DiscoverService;
 use App\Services\Federation\FederationPolicy;
+use App\Services\Federation\GatedInteractionService;
+use App\Services\Federation\GatedLikeService;
 use App\Services\Federation\GatedRemoteService;
 use App\Services\Federation\ProfileBackfillService;
 use App\Services\Federation\ReplyBackfillService;
@@ -1912,7 +1914,8 @@ class ApiV1Controller extends Controller
 
         AccountService::setLastActive($user->id);
 
-        if (intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)) {
+        if (intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)
+            && ! GatedConversationService::isAdmittedComment($id)) {
             if ($status['visibility'] == 'private') {
                 abort_if(! FollowerService::follows($user->profile_id, $spid), 403);
             } else {
@@ -1937,6 +1940,10 @@ class ApiV1Controller extends Controller
 
             if (! $statusModel) {
                 abort(404, 'Status not found');
+            }
+
+            if (GatedConversationService::isGated($statusModel)) {
+                abort_unless($user->profile && GatedLikeService::allowed($statusModel, $user->profile), 403);
             }
 
             $like = Like::firstOrCreate(
@@ -2025,7 +2032,8 @@ class ApiV1Controller extends Controller
 
         AccountService::setLastActive($user->id);
 
-        if (intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)) {
+        if (intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)
+            && ! GatedConversationService::isAdmittedComment($id)) {
             if ($status['visibility'] == 'private') {
                 abort_if(! FollowerService::follows($user->profile_id, $spid), 403);
             } else {
@@ -4033,7 +4041,7 @@ class ApiV1Controller extends Controller
                 ->select(['id', 'profile_id', 'scope', 'local'])
                 ->where('in_reply_to_id', $id)
                 ->whereNull('deleted_at')
-                ->whereIn('scope', $protectedThread ? ['public', 'unlisted', 'private', GatedConversationService::SCOPE] : ['public', 'unlisted', 'private'])
+                ->whereIn('scope', $protectedThread ? [GatedConversationService::SCOPE] : ['public', 'unlisted', 'private'])
                 ->orderBy('id')
                 ->limit(100)
                 ->get()
@@ -4242,7 +4250,11 @@ class ApiV1Controller extends Controller
             404,
         );
 
-        if (! $author) {
+        if (GatedConversationService::isGated($status)) {
+            $conversation = GatedConversationService::conversationFor($status);
+            abort_unless($conversation && ($author || (int) $pid === $conversation['profile_id'])
+                && GatedLikeService::allowed($status, $user->profile), 403);
+        } elseif (! $author) {
             if ($status->scope == 'private') {
                 abort_if(! FollowerService::follows($pid, $status->profile_id), 403);
             } else {
@@ -4365,6 +4377,10 @@ class ApiV1Controller extends Controller
         }
 
         try {
+            if (is_numeric($request->input('in_reply_to_id')) && GatedConversationService::isGated(Status::find($request->input('in_reply_to_id')))) {
+                return DB::transaction(fn () => $this->storeStatus($request, $pe, $idempotencyKey));
+            }
+
             return $this->storeStatus($request, $pe, $idempotencyKey);
         } finally {
             if ($idempotencyKey && Cache::get($idempotencyKey) === 'pending') {
@@ -4521,6 +4537,8 @@ class ApiV1Controller extends Controller
             $parent = Status::findOrFail($in_reply_to_id);
             $localOnly = $localOnly || LocalOnlyService::inherited($parent);
             $gated = GatedConversationService::conversationFor($parent);
+            abort_if(! $gated && GatedConversationService::isComment($parent), 404);
+            abort_if($gated && $localOnly && ! LocalOnlyService::inherited($parent), 422, 'A protected comment must have the same audience as the post.');
 
             if ($gated) {
                 $gatedDecision = $this->gatedReplyDecision($gated, $parent, $profile);
@@ -4564,7 +4582,7 @@ class ApiV1Controller extends Controller
             StatusService::del($parent->id);
             Cache::forget('status:replies:all:'.$parent->id);
 
-            if (! $parent->local || $parent->in_reply_to_id) {
+            if (! $gated && (! $parent->local || $parent->in_reply_to_id)) {
                 ReplyBackfillService::queue($parent, (int) $user->profile_id);
             }
         }
@@ -4683,10 +4701,10 @@ class ApiV1Controller extends Controller
         Cache::forget($limitKey);
 
         if ($gated) {
-            GatedConversationService::record($gated, $parent, $status, $gatedDecision);
+            GatedConversationService::record($gated, $parent, $status->refresh(), $gatedDecision);
         }
 
-        NewStatusPipeline::dispatch($status);
+        NewStatusPipeline::dispatch($status)->afterCommit();
         if ($status->in_reply_to_id && ! $gated) {
             CommentPipeline::dispatch($parent, $status);
         }
@@ -4791,7 +4809,9 @@ class ApiV1Controller extends Controller
         abort_if(UserRoleService::denies($user, 'can-share'), 403, 'Invalid permissions for this action');
         AccountService::setLastActive($user->id);
         $status = Status::whereScope('public')->findOrFail($id);
-        abort_if(GatedConversationService::isProtected($status->id), 422, 'Posts with protected comments can\'t be shared yet.');
+        if (GatedConversationService::isGated($status)) {
+            abort_unless(GatedInteractionService::selfInteraction($status, (int) $user->profile_id), 422, 'Only the author can share this protected post.');
+        }
         $account = AccountService::get($status->profile_id);
         abort_if(isset($account['moved'], $account['moved']['id']), 422, 'Cannot share a post from an account that has migrated');
         if ($status && ($status->uri || $status->url || $status->object_url)) {

@@ -39,6 +39,7 @@ class GatedConversation extends Model
     {
         return [
             'status_id' => 'integer',
+            'conversation_sequence' => 'integer',
             'profile_id' => 'integer',
             'circle_id' => 'integer',
             'reply_policy' => 'integer',
@@ -47,6 +48,7 @@ class GatedConversation extends Model
             'comments_count' => 'integer',
             'synced_at' => 'datetime',
             'audience' => 'array',
+            'delivery_inboxes' => 'array',
         ];
     }
 

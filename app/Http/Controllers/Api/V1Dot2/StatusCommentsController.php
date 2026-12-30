@@ -101,7 +101,7 @@ class StatusCommentsController extends Controller
 
         $status = Status::query()->find($parent['id']);
 
-        if (! $status) {
+        if (! $status || GatedConversationService::isGated($status)) {
             return null;
         }
 
@@ -121,7 +121,7 @@ class StatusCommentsController extends Controller
         $scopes = $pid ? ['public', 'unlisted', 'private'] : ['public', 'unlisted'];
 
         if (GatedConversationService::isProtected($parent['id']) || GatedConversationService::comment($parent['id']) !== null) {
-            $scopes[] = GatedConversationService::SCOPE;
+            $scopes = [GatedConversationService::SCOPE];
             GatedRemoteService::touch($parent['id']);
         }
 

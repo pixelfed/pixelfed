@@ -5,6 +5,7 @@ namespace App\Jobs\Federation;
 use App\Exceptions\InvalidDeliveryDestinationException;
 use App\Models\Profile;
 use App\Services\ActivityPubDeliveryService;
+use App\Services\Federation\GatedFederationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -51,7 +52,11 @@ class DeliverGatedActivity implements ShouldQueue
             return;
         }
 
-        $inbox = $to->sharedInbox ?: $to->inbox_url;
+        if (! GatedFederationService::currentDelivery($this->activity, $from, $to)) {
+            return;
+        }
+
+        $inbox = $to->inbox_url ?: $to->sharedInbox;
 
         if (! $inbox || ! app()->environment('production')) {
             return;

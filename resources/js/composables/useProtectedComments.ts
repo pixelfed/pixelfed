@@ -85,7 +85,12 @@ export function useDecideCommentRequest(rootId: MaybeRefOrGetter<string>) {
 
   return useMutation({
     mutationFn: ({ request, approve }: { request: CommentRequest; approve: boolean }) =>
-      approve ? approveCommentRequest(request.id) : declineCommentRequest(request.id),
+      approve
+        ? approveCommentRequest(request.id, request.comment_revision)
+        : declineCommentRequest(request.id, request.comment_revision),
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: keys.commentRequests(toValue(rootId)) })
+    },
     onSuccess: (decision) => {
       refreshThread(queryClient, toValue(rootId))
       toast.show({

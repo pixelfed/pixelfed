@@ -5,7 +5,10 @@ namespace App\Jobs\SharePipeline;
 use App\Jobs\HomeFeedPipeline\FeedInsertPipeline;
 use App\Models\Status;
 use App\Services\ActivityPubFanoutService;
+use App\Services\Federation\GatedFederationService;
+use App\Services\Federation\GatedInteractionService;
 use App\Services\FractalService;
+use App\Services\GatedConversationService;
 use App\Services\LocalOnlyService;
 use App\Services\NotificationService;
 use App\Services\ReblogService;
@@ -60,7 +63,8 @@ class SharePipeline implements ShouldQueue
 
         $parent = Status::find($status->reblog_of_id);
 
-        if (! $parent) {
+        if (! $parent || (GatedConversationService::isGated($parent)
+            && ($parent->scope !== 'public' || ! GatedInteractionService::selfInteraction($parent, (int) $status->profile_id)))) {
             return;
         }
 
@@ -130,7 +134,10 @@ class SharePipeline implements ShouldQueue
             return null;
         }
 
-        $audience = $profile->getAudienceInbox();
+        $root = $status->parent();
+        $audience = $root && GatedConversationService::isGated($root)
+            ? GatedFederationService::rootInboxes($root)
+            : $profile->getAudienceInbox();
 
         if (empty($audience)) {
             return null;

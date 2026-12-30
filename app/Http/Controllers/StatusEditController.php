@@ -9,6 +9,7 @@ use App\Models\Status;
 use App\Models\StatusEdit;
 use App\Services\CircleService;
 use App\Services\FollowerService;
+use App\Services\GatedConversationService;
 use App\Services\Media\AltTextPolicy;
 use App\Services\MemberRoleService;
 use App\Services\QuoteService;
@@ -34,6 +35,10 @@ class StatusEditController extends Controller
         abort_if(StatusEdit::whereStatusId($status->id)->count() >= 10, 400, 'You cannot edit your post more than 10 times.');
         abort_if(UserRoleService::denies($request->user(), 'can-post-links') && MemberRoleService::hasLinks($validated['status'] ?? null), 422, MemberRoleService::LINKS_MESSAGE);
         abort_if(AltTextPolicy::missingForMedia($request->user(), (array) ($validated['media_ids'] ?? Media::whereStatusId($status->id)->pluck('id')->all())), 422, AltTextPolicy::MESSAGE);
+        if (GatedConversationService::isComment($status)) {
+            return GatedConversationService::edit($status, $validated);
+        }
+
         $res = UpdateStatusService::call($status, $validated);
 
         $status = Status::findOrFail($id);
