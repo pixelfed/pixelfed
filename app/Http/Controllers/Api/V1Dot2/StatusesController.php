@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1Dot2;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\StatusEditController;
+use App\Http\Requests\Status\UpdateStatusRequest;
 use App\Models\Status;
 use App\Models\User;
 use App\Services\AccountService;
@@ -14,6 +16,13 @@ use Illuminate\Support\Facades\Cache;
 class StatusesController extends Controller
 {
     private const MAX_DEPTH = 25;
+
+    public function update(UpdateStatusRequest $request, string $id): mixed
+    {
+        abort_if($request->user()->token() && ! $request->user()->tokenCan('write'), 403, 'Missing required scope: write');
+
+        return app(StatusEditController::class)->store($request, $id);
+    }
 
     public function destroy(Request $request, string $id): JsonResponse
     {

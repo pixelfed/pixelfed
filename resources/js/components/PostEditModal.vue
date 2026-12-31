@@ -6,6 +6,7 @@ import CameraFields from '@/components/camera/CameraFields.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
+import LicenseRow from '@/components/license/LicenseRow.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import PlacePicker from '@/components/PlacePicker.vue'
 import PostEditMedia from '@/components/PostEditMedia.vue'
@@ -30,7 +31,20 @@ const emit = defineEmits<{
 }>()
 
 const editor = usePostEditor(props.status)
-const { state, loadError, caption, sensitive, spoiler, place, media, selected, selectedIndex, dirty, hasMedia } = editor
+const {
+  state,
+  loadError,
+  caption,
+  sensitive,
+  spoiler,
+  place,
+  license,
+  media,
+  selected,
+  selectedIndex,
+  dirty,
+  hasMedia,
+} = editor
 const { load, save } = editor
 const { camera, cameraShown, cameraReady, loadCamera } = editor
 const { settings: mediaSettings } = useCameraView()
@@ -259,6 +273,11 @@ function submit() {
 
           <div class="border-t border-line">
             <PlacePicker v-model="place" />
+            <LicenseRow
+              v-if="media.length && mediaSettings?.licenses.length"
+              v-model="license"
+              :licenses="mediaSettings.licenses"
+            />
           </div>
 
           <div class="flex flex-col border-t border-line">

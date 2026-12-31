@@ -9,6 +9,7 @@ import CirclePicker from '@/components/CirclePicker.vue'
 import ComposeRecentTags from '@/components/ComposeRecentTags.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import FormField from '@/components/FormField.vue'
+import LicenseRow from '@/components/license/LicenseRow.vue'
 import PlaceResults from '@/components/PlaceResults.vue'
 import QuoteCard from '@/components/QuoteCard.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
@@ -29,7 +30,6 @@ import type { Quote } from '@/types/pixelfed'
 import { inputClass, textareaClass } from '@/utils/form'
 import { formatCount } from '@/utils/format'
 import { audienceHint } from '@/utils/circles'
-import { licenseHint } from '@/utils/licenses'
 import { placeLabel as formatPlace } from '@/utils/places'
 import { SPOILER_LIMIT } from '@/utils/statuses'
 
@@ -93,13 +93,12 @@ const localHint = computed(() =>
 )
 
 const licenses = computed(() => mediaSettings.value?.licenses ?? [])
-const license = computed({
+const license = computed<number | null>({
   get: () => draft.license ?? mediaSettings.value?.default_license ?? 1,
-  set: (value: number) => {
+  set: (value) => {
     draft.license = value
   },
 })
-const licenseLabel = computed(() => licenses.value.find((option) => option.id === license.value)?.title ?? '')
 
 const placeLabel = computed(() => (draft.place ? formatPlace(draft.place) : 'Add location'))
 const ownCollections = computed(() => collections.data.value ?? [])
@@ -455,26 +454,7 @@ const reachText = computed(() => {
         wrong.
       </p>
 
-      <label
-        v-if="items.length && licenses.length"
-        class="flex min-h-14 w-full items-center gap-3 py-2 text-left text-[15px]"
-        data-compose-license
-      >
-        <AppIcon name="document-text-outline" :size="22" class="shrink-0" />
-        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span>License</span>
-          <span class="text-caption leading-[1.45] text-mute">{{ licenseHint(license) }}</span>
-        </span>
-        <span class="relative flex h-touch shrink-0 items-center gap-1.5 text-mute has-[select:focus-visible]:text-ink">
-          <span>{{ licenseLabel }}</span>
-          <AppIcon name="chevron-down" :size="16" />
-          <select v-model="license" aria-label="License" class="absolute inset-0 cursor-pointer opacity-0">
-            <option v-for="option in licenses" :key="option.id" :value="option.id">
-              {{ option.title.startsWith('CC ') ? `${option.title} (${option.name})` : option.title }}
-            </option>
-          </select>
-        </span>
-      </label>
+      <LicenseRow v-if="items.length && licenses.length" v-model="license" :licenses="licenses" />
 
       <label v-if="draft.visibility !== 'private' && !circleMode" :class="row">
         <AppIcon name="quote" :size="22" />
