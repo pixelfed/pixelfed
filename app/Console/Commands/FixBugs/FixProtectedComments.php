@@ -30,14 +30,15 @@ class FixProtectedComments extends Command
             return self::SUCCESS;
         }
 
-        $waiting->toBase()->update(['request_url' => null]);
+        $waiting->eachById(fn (GatedComment $gated) => GatedRemoteService::forgetRequest($gated));
+        $this->refreshPosts();
 
         [$signed, $failed] = $this->sign($here);
         $this->info("Signed {$signed} comments on posts here.");
 
         $failed += $this->sign($elsewhere)[1];
         $sent = GatedRemoteService::resendUnsent();
-        $this->info("Sent {$sent} comments to other servers. They show up again once those servers confirm them.");
+        $this->info("Sent {$sent} comments to other servers. They show up again once those servers confirm them, which can take over an hour.");
 
         if ($failed) {
             $this->error("Could not sign {$failed} comments.");
@@ -46,6 +47,15 @@ class FixProtectedComments extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function refreshPosts(): void
+    {
+        GatedConversation::query()
+            ->whereNotNull('container_url')
+            ->whereNull('audience->published')
+            ->whereIn('id', $this->comments(false)->select('conversation_id'))
+            ->eachById(fn (GatedConversation $conversation) => rescue(fn () => GatedRemoteService::sync($conversation)));
     }
 
     private function sign(Builder $query): array

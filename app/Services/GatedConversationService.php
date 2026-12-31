@@ -27,6 +27,7 @@ use App\Services\Status\StatusEntityReconciler;
 use App\Services\Status\UpdateStatusService;
 use App\Util\ActivityPub\Helpers;
 use Closure;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -600,7 +601,7 @@ class GatedConversationService
             $summary = self::present($model);
             $decision = self::decide($summary, $actor, $root)['decision'];
             if ($request !== null && (! $model->isLocal() || $request === $current->request_url
-                || $data['commentRevision'] <= $current->comment_revision || ! ReplyRequestValidator::sameSubmission($previous, $data))) {
+                || $data['commentRevision'] <= $current->comment_revision || ! ReplyRequestValidator::sameSubmission($signed ? $previous : [...$previous, ...Arr::only($data, ['to', 'cc'])], $data))) {
                 return false;
             }
 
@@ -720,6 +721,24 @@ class GatedConversationService
             if ($admitted && $model->isLocal()) {
                 self::keepAdmitted($model, $current);
             }
+
+            return true;
+        });
+    }
+
+    public static function signAgain(GatedComment $gated): bool
+    {
+        return self::locked($gated, function ($model, $current) {
+            $comment = $current->status;
+            $root = $model->status;
+
+            if (! $comment?->local || ! $root || ! $current->isPending() || ! $current->profile || $current->profile->status !== null) {
+                return false;
+            }
+
+            GatedRemoteService::forgetRequest($current);
+            $current->update(['payload' => null, 'verified_at' => null, 'authorization_url' => null]);
+            GatedFederationService::commentObject($comment, $root, $current, $model);
 
             return true;
         });
