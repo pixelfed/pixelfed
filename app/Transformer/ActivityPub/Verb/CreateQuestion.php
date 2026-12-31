@@ -4,14 +4,9 @@ namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Status;
 use App\Services\QuoteService;
-use League\Fractal;
 
-class CreateQuestion extends Fractal\TransformerAbstract
+class CreateQuestion
 {
-    protected $defaultIncludes = [
-        'object',
-    ];
-
     public function transform(Status $status): array
     {
         return [
@@ -54,11 +49,7 @@ class CreateQuestion extends Fractal\TransformerAbstract
             'published' => $status->created_at->toAtomString(),
             'to' => $status->scopeToAudience('to'),
             'cc' => $status->scopeToAudience('cc'),
+            'object' => (new Question)->transform($status),
         ];
-    }
-
-    public function includeObject(Status $status)
-    {
-        return $this->item($status, new Question);
     }
 }

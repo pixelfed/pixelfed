@@ -6,9 +6,8 @@ use App\Models\Status;
 use App\Services\Federation\GatedFederationService;
 use App\Services\Federation\GatedInteractionService;
 use App\Services\GatedConversationService;
-use League\Fractal;
 
-class Announce extends Fractal\TransformerAbstract
+class Announce
 {
     public function transform(Status $status): array
     {

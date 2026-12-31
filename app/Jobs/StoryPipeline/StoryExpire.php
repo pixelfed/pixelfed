@@ -5,7 +5,6 @@ namespace App\Jobs\StoryPipeline;
 use App\Models\Story;
 use App\Services\ActivityPubFanoutService;
 use App\Services\FollowerService;
-use App\Services\FractalService;
 use App\Services\StoryIndexService;
 use App\Services\StoryService;
 use App\Transformer\ActivityPub\Verb\DeleteStory;
@@ -115,7 +114,7 @@ class StoryExpire implements ShouldQueue
             return;
         }
 
-        $activity = FractalService::item($story, new DeleteStory);
+        $activity = (new DeleteStory)->transform($story);
 
         ActivityPubFanoutService::dispatch($profile, $activity, $audience);
     }

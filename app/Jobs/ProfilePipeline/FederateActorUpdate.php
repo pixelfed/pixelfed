@@ -12,8 +12,6 @@ use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use League\Fractal\Manager;
-use League\Fractal\Resource\Item;
 
 class FederateActorUpdate implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
@@ -59,7 +57,7 @@ class FederateActorUpdate implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     public static function activity(Profile $profile): array
     {
-        $actor = (new Manager)->createData(new Item($profile, new ProfileTransformer))->toArray()['data'];
+        $actor = (new ProfileTransformer)->transform($profile);
         $context = $actor['@context'];
         unset($actor['@context']);
 

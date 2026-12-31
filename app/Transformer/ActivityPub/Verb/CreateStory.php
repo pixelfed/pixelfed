@@ -3,9 +3,8 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Story;
-use League\Fractal;
 
-class CreateStory extends Fractal\TransformerAbstract
+class CreateStory
 {
     public function transform(Story $story): array
     {

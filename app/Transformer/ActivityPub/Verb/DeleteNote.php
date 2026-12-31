@@ -3,9 +3,8 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Status;
-use League\Fractal;
 
-class DeleteNote extends Fractal\TransformerAbstract
+class DeleteNote
 {
     public function transform(Status $status): array
     {

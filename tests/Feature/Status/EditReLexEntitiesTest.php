@@ -12,9 +12,6 @@ use App\Services\Status\UpdateStatusService;
 use App\Transformer\ActivityPub\Verb\UpdateNote;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Queue;
-use League\Fractal\Manager;
-use League\Fractal\Resource\Item;
-use League\Fractal\Serializer\ArraySerializer;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -42,10 +39,7 @@ function editRelexMakeStatus(int $profileId, string $caption): Status
 
 function editRelexTransform(Status $status): array
 {
-    $fractal = new Manager;
-    $fractal->setSerializer(new ArraySerializer);
-
-    return $fractal->createData(new Item($status, new UpdateNote))->toArray();
+    return (new UpdateNote)->transform($status);
 }
 
 function editRelexTagNames(array $payload): array

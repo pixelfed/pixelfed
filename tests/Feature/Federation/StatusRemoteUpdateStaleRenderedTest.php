@@ -7,8 +7,6 @@ use App\Services\SanitizeService;
 use App\Transformer\Api\StatusStatelessTransformer;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Redis;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -50,12 +48,7 @@ function staleRenderedRemoteStatus(): Status
 
 function transformStaleStateless(Status $status): array
 {
-    $fractal = new Fractal\Manager;
-    $fractal->setSerializer(new ArraySerializer);
-
-    return $fractal->createData(
-        new Fractal\Resource\Item($status, new StatusStatelessTransformer)
-    )->toArray();
+    return (new StatusStatelessTransformer)->transform($status);
 }
 
 it('updates rendered on a remote edit so the transformer serves the edited html', function () {

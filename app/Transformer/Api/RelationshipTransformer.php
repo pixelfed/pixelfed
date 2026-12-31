@@ -6,9 +6,8 @@ use App\Models\FollowRequest;
 use App\Models\Profile;
 use App\Models\UserDomainBlock;
 use Illuminate\Support\Facades\Auth;
-use League\Fractal;
 
-class RelationshipTransformer extends Fractal\TransformerAbstract
+class RelationshipTransformer
 {
     public function transform(Profile $profile): array
     {

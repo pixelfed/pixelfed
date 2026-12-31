@@ -66,13 +66,9 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Passport\RefreshToken;
 use Laravel\Passport\Token;
 use Laravel\Passport\TransientToken;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 class ApiV1Dot1Controller extends Controller
 {
-    protected $fractal;
-
     const REPORT_TYPES = [
         'spam',
         'sensitive',
@@ -84,12 +80,6 @@ class ApiV1Dot1Controller extends Controller
         'scam',
         'terrorism',
     ];
-
-    public function __construct()
-    {
-        $this->fractal = new Fractal\Manager;
-        $this->fractal->setSerializer(new ArraySerializer);
-    }
 
     public function json($res, $code = 200, $headers = []): JsonResponse
     {

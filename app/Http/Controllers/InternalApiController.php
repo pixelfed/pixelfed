@@ -21,18 +21,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 class InternalApiController extends Controller
 {
-    protected $fractal;
-
     public function __construct()
     {
         $this->middleware('auth');
-        $this->fractal = new Fractal\Manager;
-        $this->fractal->setSerializer(new ArraySerializer);
     }
 
     // deprecated v2 compose api
@@ -83,8 +77,7 @@ class InternalApiController extends Controller
 
                 return false;
             })->take($limit);
-        $resource = new Fractal\Resource\Collection($children, new StatusTransformer);
-        $res = $this->fractal->createData($resource)->toArray();
+        $res = array_map((new StatusTransformer)->transform(...), $children->values()->all());
 
         return response()->json($res);
     }

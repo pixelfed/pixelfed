@@ -13,8 +13,6 @@ use App\Transformer\Api\AccountTransformer;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 class SearchApiV2Service
 {
@@ -478,12 +476,8 @@ class SearchApiV2Service
             ];
         }
 
-        $fractal = new Fractal\Manager;
-        $fractal->setSerializer(new ArraySerializer);
-        $resource = new Fractal\Resource\Item($profile, new AccountTransformer);
-
         return [
-            'accounts' => [$fractal->createData($resource)->toArray()],
+            'accounts' => [(new AccountTransformer)->transform($profile)],
             'hashtags' => [],
             'statuses' => [],
         ];
@@ -504,12 +498,8 @@ class SearchApiV2Service
             ];
         }
 
-        $fractal = new Fractal\Manager;
-        $fractal->setSerializer(new ArraySerializer);
-        $resource = new Fractal\Resource\Item($profile, new AccountTransformer);
-
         return [
-            'accounts' => [$fractal->createData($resource)->toArray()],
+            'accounts' => [(new AccountTransformer)->transform($profile)],
             'hashtags' => [],
             'statuses' => [],
         ];

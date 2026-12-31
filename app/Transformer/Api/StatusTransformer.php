@@ -16,9 +16,8 @@ use App\Services\StatusHashtagService;
 use App\Services\StatusMentionService;
 use App\Services\StatusService;
 use App\Util\Lexer\Autolink;
-use League\Fractal;
 
-class StatusTransformer extends Fractal\TransformerAbstract
+class StatusTransformer
 {
     public function transform(Status $status): array
     {

@@ -5,9 +5,6 @@ use App\Models\Status;
 use App\Models\User;
 use App\Transformer\Api\NotificationTransformer;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use League\Fractal\Manager;
-use League\Fractal\Resource\Item;
-use League\Fractal\Serializer\ArraySerializer;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -30,10 +27,7 @@ uses(LazilyRefreshDatabase::class);
 
 function transformNotification(Notification $n): array
 {
-    $fractal = new Manager;
-    $fractal->setSerializer(new ArraySerializer);
-
-    return $fractal->createData(new Item($n, new NotificationTransformer))->toArray();
+    return (new NotificationTransformer)->transform($n);
 }
 
 /**

@@ -3,9 +3,8 @@
 namespace App\Transformer\Api;
 
 use App\Models\Hashtag;
-use League\Fractal;
 
-class HashtagTransformer extends Fractal\TransformerAbstract
+class HashtagTransformer
 {
     public function transform(Hashtag $hashtag): array
     {

@@ -6,9 +6,8 @@ use App\Models\CustomEmoji;
 use App\Models\Profile;
 use App\Services\ProfileFieldService;
 use Illuminate\Support\Facades\Cache;
-use League\Fractal;
 
-class AccountTransformer extends Fractal\TransformerAbstract
+class AccountTransformer
 {
     public function transform(Profile $profile): array
     {

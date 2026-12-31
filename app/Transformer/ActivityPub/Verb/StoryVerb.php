@@ -7,9 +7,8 @@ use App\Services\StoryOverlayService;
 use App\Services\StoryPollService;
 use App\Services\StoryService;
 use Illuminate\Support\Facades\Storage;
-use League\Fractal;
 
-class StoryVerb extends Fractal\TransformerAbstract
+class StoryVerb
 {
     public function transform(Story $story): array
     {

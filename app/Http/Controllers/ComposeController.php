@@ -35,18 +35,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 class ComposeController extends Controller
 {
-    protected $fractal;
-
     public function __construct()
     {
         $this->middleware('auth');
-        $this->fractal = new Fractal\Manager;
-        $this->fractal->setSerializer(new ArraySerializer);
     }
 
     public function mediaUpload(Request $request): JsonResponse
@@ -153,8 +147,7 @@ class ComposeController extends Controller
         UserStorageService::increaseStorageUsed($user->id, $fileSize);
 
         Cache::forget($limitKey);
-        $resource = new Fractal\Resource\Item($media, new MediaTransformer);
-        $res = $this->fractal->createData($resource)->toArray();
+        $res = (new MediaTransformer)->transform($media);
         $res['preview_url'] = $preview_url;
         $res['url'] = $url;
 

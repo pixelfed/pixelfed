@@ -23,20 +23,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
-use League\Fractal;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
-use League\Fractal\Serializer\ArraySerializer;
 
 class PublicApiController extends Controller
 {
-    protected $fractal;
-
-    public function __construct()
-    {
-        $this->fractal = new Fractal\Manager;
-        $this->fractal->setSerializer(new ArraySerializer);
-    }
-
     public function json($res, $code = 200, $headers = []): JsonResponse
     {
         return response()->json($res, $code, $headers, JSON_UNESCAPED_SLASHES);
@@ -116,9 +105,8 @@ class PublicApiController extends Controller
             abort_if(! in_array($cached['visibility'], ['public', 'unlisted']), 403);
             $res = ['status' => $cached];
         } else {
-            $item = new Fractal\Resource\Item($status, new StatusStatelessTransformer);
             $res = [
-                'status' => $this->fractal->createData($item)->toArray(),
+                'status' => (new StatusStatelessTransformer)->transform($status),
             ];
         }
 
@@ -189,9 +177,26 @@ class PublicApiController extends Controller
 
         $replies = $query->orderBy('id', 'desc')->paginate($limit);
 
-        $resource = new Fractal\Resource\Collection($replies, new StatusStatelessTransformer, 'data');
-        $resource->setPaginator(new IlluminatePaginatorAdapter($replies));
-        $res = $this->fractal->createData($resource)->toArray();
+        $page = (int) $replies->currentPage();
+        $lastPage = (int) $replies->lastPage();
+        $links = array_filter([
+            'previous' => $page > 1 ? $replies->url($page - 1) : null,
+            'next' => $page < $lastPage ? $replies->url($page + 1) : null,
+        ]);
+
+        $res = [
+            'data' => array_map((new StatusStatelessTransformer)->transform(...), $replies->items()),
+            'meta' => [
+                'pagination' => [
+                    'total' => (int) $replies->total(),
+                    'count' => (int) $replies->count(),
+                    'per_page' => (int) $replies->perPage(),
+                    'current_page' => $page,
+                    'total_pages' => $lastPage,
+                    'links' => $links ?: (object) [],
+                ],
+            ],
+        ];
 
         return response()->json($res, 200, [], JSON_PRETTY_PRINT);
     }

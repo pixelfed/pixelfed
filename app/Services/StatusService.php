@@ -11,8 +11,6 @@ use App\Services\Media\RemoteVideoPoster;
 use App\Services\RemoteVideos\RemoteVideoService;
 use App\Transformer\Api\StatusStatelessTransformer;
 use Illuminate\Support\Facades\Cache;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 class StatusService
 {
@@ -124,15 +122,7 @@ class StatusService
             return null;
         }
 
-        $fractal = new Fractal\Manager;
-        $fractal->setSerializer(new ArraySerializer);
-
-        $resource = new Fractal\Resource\Item(
-            $status,
-            new StatusStatelessTransformer
-        );
-
-        $res = $fractal->createData($resource)->toArray();
+        $res = (new StatusStatelessTransformer)->transform($status);
 
         $res['_pid'] = isset($res['account'], $res['account']['id'])
             ? $res['account']['id']
@@ -452,7 +442,7 @@ class StatusService
             return null;
         }
 
-        return FractalService::item($status, new StatusStatelessTransformer);
+        return (new StatusStatelessTransformer)->transform($status);
     }
 
     public static function del($id, $purge = false)

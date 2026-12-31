@@ -3,9 +3,8 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Like as LikeModel;
-use League\Fractal;
 
-class UndoLike extends Fractal\TransformerAbstract
+class UndoLike
 {
     public function transform(LikeModel $like): array
     {

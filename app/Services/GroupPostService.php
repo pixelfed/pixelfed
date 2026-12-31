@@ -27,7 +27,7 @@ class GroupPostService
                 return null;
             }
 
-            $res = FractalService::item($gp, new GroupPostTransformer);
+            $res = (new GroupPostTransformer)->transform($gp);
 
             $res['pf_type'] = $gp['type'];
             $res['url'] = $gp->url();

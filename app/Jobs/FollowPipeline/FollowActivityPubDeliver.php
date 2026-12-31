@@ -3,7 +3,6 @@
 namespace App\Jobs\FollowPipeline;
 
 use App\Models\FollowRequest;
-use App\Services\FractalService;
 use App\Transformer\ActivityPub\Verb\Follow;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Bus\Queueable;
@@ -50,7 +49,7 @@ class FollowActivityPubDeliver implements ShouldQueue
             return;
         }
 
-        $activity = FractalService::item($follow, new Follow);
+        $activity = (new Follow)->transform($follow);
         $url = $target->sharedInbox ?? $target->inbox_url;
 
         Helpers::sendSignedObject($actor, $url, $activity);

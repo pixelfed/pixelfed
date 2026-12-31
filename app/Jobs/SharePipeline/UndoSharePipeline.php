@@ -7,7 +7,6 @@ use App\Models\Notification;
 use App\Models\Status;
 use App\Services\ActivityPubFanoutService;
 use App\Services\Federation\GatedFederationService;
-use App\Services\FractalService;
 use App\Services\GatedConversationService;
 use App\Services\LocalOnlyService;
 use App\Services\ReblogService;
@@ -103,7 +102,7 @@ class UndoSharePipeline implements ShouldQueue
             return 1;
         }
 
-        $activity = FractalService::item($status, new UndoAnnounce);
+        $activity = (new UndoAnnounce)->transform($status);
         ActivityPubFanoutService::dispatch($profile, $activity, $audience);
 
         $status->delete();

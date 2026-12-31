@@ -36,7 +36,6 @@
         "matomo/device-detector": "^6.5",
         "pbmedia/laravel-ffmpeg": "^9.2",
         "phpseclib/phpseclib": "^4.0",
-        "pixelfed/fractal": "^0.18.0",
         "pixelfed/laravel-snowflake": "^2.0",
         "pragmarx/google2fa": "^9.1",
         "predis/predis": "^3.8",

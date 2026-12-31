@@ -3,7 +3,6 @@
 namespace App\Jobs\FollowPipeline;
 
 use App\Models\FollowRequest;
-use App\Services\FractalService;
 use App\Transformer\ActivityPub\Verb\RejectFollow;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Bus\Queueable;
@@ -74,7 +73,7 @@ class FollowRejectPipeline implements ShouldQueue
         }
 
         try {
-            $activity = FractalService::item($follow, new RejectFollow);
+            $activity = (new RejectFollow)->transform($follow);
             $url = $actor->sharedInbox ?? $actor->inbox_url;
 
             Helpers::sendSignedObject($target, $url, $activity);

@@ -7,7 +7,6 @@ use App\Models\Story;
 use App\Services\ActivityPubFanoutService;
 use App\Services\Federation\FederationPolicy;
 use App\Services\FollowerService;
-use App\Services\FractalService;
 use App\Services\StoryService;
 use App\Transformer\ActivityPub\Verb\CreateStory;
 use Illuminate\Bus\Queueable;
@@ -67,7 +66,7 @@ class StoryFanout implements ShouldQueue
             return;
         }
 
-        $activity = FractalService::item($story, new CreateStory);
+        $activity = (new CreateStory)->transform($story);
 
         ActivityPubFanoutService::dispatch($profile, $activity, $audience);
     }

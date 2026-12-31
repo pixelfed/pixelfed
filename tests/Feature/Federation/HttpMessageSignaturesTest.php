@@ -28,9 +28,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
-use League\Fractal\Manager;
-use League\Fractal\Resource\Item;
-use League\Fractal\Serializer\ArraySerializer;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -419,7 +416,7 @@ describe('actor keys', function () {
     it('publishes local keys as assertionMethod Multikeys', function () {
         $profile = hmsfLocalProfile();
         $key = ActorKeyService::generate($profile, SignatureAlgorithm::Ed25519);
-        $actor = (new Manager)->setSerializer(new ArraySerializer)->createData(new Item($profile, new ProfileTransformer))->toArray();
+        $actor = (new ProfileTransformer)->transform($profile);
 
         expect($key->key_id)->toBe($profile->permalink('#ed25519-key'))
             ->and($actor['assertionMethod'])->toHaveCount(1)
@@ -446,7 +443,7 @@ describe('actor keys', function () {
         $key = ActorKeyService::generate($profile, SignatureAlgorithm::MlDsa65);
         KeyGenerator::generateUsing(null);
         $ed25519 = ActorKeyService::generate($profile, SignatureAlgorithm::Ed25519);
-        $actor = (new Manager)->setSerializer(new ArraySerializer)->createData(new Item($profile, new ProfileTransformer))->toArray();
+        $actor = (new ProfileTransformer)->transform($profile);
         $published = collect($actor['assertionMethod'])->keyBy('id');
 
         expect($key->public_key_multibase)->toStartWith('ukS')

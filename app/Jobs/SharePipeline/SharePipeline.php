@@ -7,7 +7,6 @@ use App\Models\Status;
 use App\Services\ActivityPubFanoutService;
 use App\Services\Federation\GatedFederationService;
 use App\Services\Federation\GatedInteractionService;
-use App\Services\FractalService;
 use App\Services\GatedConversationService;
 use App\Services\LocalOnlyService;
 use App\Services\NotificationService;
@@ -143,7 +142,7 @@ class SharePipeline implements ShouldQueue
             return null;
         }
 
-        $activity = FractalService::item($status, new Announce);
+        $activity = (new Announce)->transform($status);
 
         ActivityPubFanoutService::dispatch($profile, $activity, $audience, false, (int) $status->id);
 

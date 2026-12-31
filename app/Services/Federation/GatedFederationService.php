@@ -13,7 +13,6 @@ use App\Models\Status;
 use App\Models\UserDomainBlock;
 use App\Services\ActivityPubFanoutService;
 use App\Services\CircleService;
-use App\Services\FractalService;
 use App\Services\GatedConversationService;
 use App\Services\Status\StatusAudienceService;
 use App\Services\UserFilterService;
@@ -678,7 +677,7 @@ class GatedFederationService
 
     private static function note(Status $status): array
     {
-        $data = FractalService::item($status, new Note);
+        $data = (new Note)->transform($status);
 
         return array_filter(array_diff_key($data, array_flip(self::STRIPPED)), fn ($value) => $value !== null);
     }

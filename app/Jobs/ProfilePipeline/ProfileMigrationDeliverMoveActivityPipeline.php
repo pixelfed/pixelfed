@@ -3,7 +3,6 @@
 namespace App\Jobs\ProfilePipeline;
 
 use App\Services\ActivityPubFanoutService;
-use App\Services\FractalService;
 use App\Transformer\ActivityPub\Verb\Move;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
@@ -85,7 +84,7 @@ class ProfileMigrationDeliverMoveActivityPipeline implements ShouldBeUniqueUntil
 
         $audience = $profile->getAudienceInbox();
 
-        $activity = FractalService::item($migration, new Move);
+        $activity = (new Move)->transform($migration);
 
         ActivityPubFanoutService::dispatch($profile, $activity, $audience);
     }

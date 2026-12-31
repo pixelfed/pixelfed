@@ -17,9 +17,8 @@ use App\Services\ReplyApprovalService;
 use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
 use Illuminate\Support\Str;
-use League\Fractal;
 
-class Note extends Fractal\TransformerAbstract
+class Note
 {
     public function transform(Status $status): array
     {

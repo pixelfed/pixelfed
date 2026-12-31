@@ -8,9 +8,8 @@ use App\Services\MediaService;
 use App\Services\ProfileService;
 use App\Services\StatusHashtagService;
 use App\Util\Lexer\Autolink;
-use League\Fractal;
 
-class StatusTransformer extends Fractal\TransformerAbstract
+class StatusTransformer
 {
     public function transform(Status $status): array
     {

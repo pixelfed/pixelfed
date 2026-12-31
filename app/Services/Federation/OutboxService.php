@@ -5,7 +5,6 @@ namespace App\Services\Federation;
 use App\Models\GatedConversation;
 use App\Models\Profile;
 use App\Models\Status;
-use App\Services\FractalService;
 use App\Transformer\ActivityPub\Verb\CreateNote;
 use App\Transformer\ActivityPub\Verb\CreateQuestion;
 use Illuminate\Support\Facades\Cache;
@@ -105,7 +104,7 @@ class OutboxService
             $status->setRelation('profile', $profile);
 
             try {
-                $items[] = FractalService::item($status, $status->type === 'poll' ? new CreateQuestion : new CreateNote);
+                $items[] = ($status->type === 'poll' ? new CreateQuestion : new CreateNote)->transform($status);
             } catch (Throwable $e) {
                 Log::info('OutboxService: post left out', ['status_id' => $status->id, 'error' => $e->getMessage()]);
             }

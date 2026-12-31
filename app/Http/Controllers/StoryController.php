@@ -18,9 +18,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
-use League\Fractal\Manager;
-use League\Fractal\Resource\Item;
-use League\Fractal\Serializer\ArraySerializer;
 
 class StoryController extends StoryComposeController
 {
@@ -290,10 +287,7 @@ class StoryController extends StoryComposeController
         abort_if(hash_equals($story->bearcap_token, $token) === false, 404);
         abort_if($story->created_at->lt(now()->subMinutes(20)), 404);
 
-        $fractal = new Manager;
-        $fractal->setSerializer(new ArraySerializer);
-        $resource = new Item($story, new StoryVerb);
-        $res = $fractal->createData($resource)->toArray();
+        $res = (new StoryVerb)->transform($story);
 
         return response()->json($res, 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     }
