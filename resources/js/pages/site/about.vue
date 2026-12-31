@@ -16,6 +16,7 @@ import { getErrorMessage } from '@/lib/http'
 import { LANDING_GRADIENT } from '@/lib/landingLayouts'
 import { formatCount } from '@/utils/format'
 import type { IconName } from '@/utils/ionicons'
+import { videoRule } from '@/utils/media'
 
 interface Feature {
   key: string
@@ -136,7 +137,7 @@ const features = computed<Feature[]>(() => {
       key: 'albums',
       icon: 'images-outline',
       title: 'Albums',
-      text: `Up to ${limits.value.albumLimit} ${video ? 'photos or videos' : 'photos'} in one post`,
+      text: `Up to ${limits.value.albumLimit} photos in one post${video ? `, and ${videoRule(limits.value.videoLimit)}` : ''}`,
     },
   ]
 

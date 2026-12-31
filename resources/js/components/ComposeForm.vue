@@ -127,7 +127,7 @@ const status = computed(() => {
 })
 
 function onFiles(files: File[]) {
-  addFiles(files, limits.value.albumLimit, limits.value.mimeTypes, limits.value.maxUploadBytes)
+  addFiles(files, limits.value.albumLimit, limits.value.mimeTypes, limits.value.maxUploadBytes, limits.value.videoLimit)
 }
 
 const applied = shallowRef<SharedPayload | null>(null)
@@ -229,7 +229,7 @@ const secondary =
     </header>
 
     <div v-if="isEmpty && !quoting" class="flex flex-col gap-3 p-5">
-      <ComposeDropzone :limit="limits.albumLimit" :accept="accept" @files="onFiles" />
+      <ComposeDropzone :limit="limits.albumLimit" :video-limit="limits.videoLimit" :accept="accept" @files="onFiles" />
       <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
     </div>
 
@@ -270,7 +270,7 @@ const secondary =
   </div>
 
   <div v-else-if="isEmpty && !quoting" ref="root" class="mx-auto flex w-full max-w-[600px] flex-col gap-3">
-    <ComposeDropzone :limit="limits.albumLimit" :accept="accept" @files="onFiles" />
+    <ComposeDropzone :limit="limits.albumLimit" :video-limit="limits.videoLimit" :accept="accept" @files="onFiles" />
     <p v-if="notice" class="text-small text-mute" role="status">{{ notice }}</p>
   </div>
 

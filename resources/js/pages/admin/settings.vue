@@ -181,7 +181,10 @@ const problems = computed(() => {
     list.push('Largest photo must be from 0.1 to 1,000 MB.')
   }
   if (!inRange(f.media.max_album_length, 1, 20)) {
-    list.push('Photos per post must be from 1 to 20.')
+    list.push('Files per post must be from 1 to 20.')
+  }
+  if (!inRange(f.media.max_album_videos, 1, 20)) {
+    list.push('Videos per post must be from 1 to 20.')
   }
   if (!inRange(f.media.max_caption_length, 5, 10000)) {
     list.push('Caption length must be from 5 to 10,000.')
@@ -821,7 +824,7 @@ onBeforeUnmount(() => {
           class="flex scroll-mt-[160px] flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]"
         >
           <h2 id="st-media" class="text-title">Posts and media</h2>
-          <div class="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+          <div class="grid grid-cols-2 gap-3.5 sm:grid-cols-5">
             <label class="flex flex-col gap-1.5 text-small font-semibold">
               Largest photo, MB
               <input
@@ -834,14 +837,27 @@ onBeforeUnmount(() => {
               />
             </label>
             <label class="flex flex-col gap-1.5 text-small font-semibold">
-              Photos per post
+              Files per post
               <input
                 v-model.number="form.media.max_album_length"
                 type="number"
                 min="1"
                 max="20"
+                aria-describedby="st-media-files"
                 :class="numberClass"
                 :aria-invalid="!inRange(form.media.max_album_length, 1, 20)"
+              />
+            </label>
+            <label class="flex flex-col gap-1.5 text-small font-semibold">
+              Videos per post
+              <input
+                v-model.number="form.media.max_album_videos"
+                type="number"
+                min="1"
+                max="20"
+                aria-describedby="st-media-files"
+                :class="numberClass"
+                :aria-invalid="!inRange(form.media.max_album_videos, 1, 20)"
               />
             </label>
             <label class="flex flex-col gap-1.5 text-small font-semibold">
@@ -867,6 +883,9 @@ onBeforeUnmount(() => {
               />
             </label>
           </div>
+          <p id="st-media-files" class="m-0 text-small text-mute">
+            Photos and videos both count as files. More videos need more storage.
+          </p>
           <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
             <legend class="mb-2 text-small font-semibold text-mute">Allowed formats</legend>
             <div class="flex flex-wrap gap-1.5">

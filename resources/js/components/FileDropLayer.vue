@@ -67,7 +67,7 @@ function postChoices(files: File[]): DropChoice[] {
   const used = items.value.length
   const none = postable === 0
   const add = () => {
-    addFiles(files, limit, limits.value.mimeTypes, limits.value.maxUploadBytes)
+    addFiles(files, limit, limits.value.mimeTypes, limits.value.maxUploadBytes, limits.value.videoLimit)
     composer.open()
   }
 
