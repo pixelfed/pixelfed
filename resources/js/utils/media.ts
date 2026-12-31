@@ -1,4 +1,5 @@
 import type { MediaAttachment } from '@/types/pixelfed'
+import type { IconName } from '@/utils/ionicons'
 
 const MIN_ASPECT = 4 / 5
 const MAX_ASPECT = 1.91
@@ -66,6 +67,23 @@ export function isVideo(media?: MediaAttachment | null): boolean {
 
 export function isGif(media?: MediaAttachment | null): boolean {
   return media?.type === 'gifv' && !!media.url
+}
+
+export function isMixed(media?: MediaAttachment[] | null): boolean {
+  const items = media ?? []
+  const videos = items.filter((item) => isVideo(item) && !isGif(item)).length
+  return videos > 0 && videos < items.length
+}
+
+export function videoRule(limit: number): string {
+  return limit === 1 ? 'one can be a video' : `up to ${limit} can be videos`
+}
+
+export function postIcon(media: MediaAttachment[] | null | undefined, video: boolean): IconName {
+  if (isMixed(media)) {
+    return 'albums-play'
+  }
+  return video ? 'play' : 'albums-outline'
 }
 
 const MISSING_POSTER = /\/no-preview\.png(?:[?#].*)?$/

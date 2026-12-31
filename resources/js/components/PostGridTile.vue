@@ -9,6 +9,7 @@ import VideoStill from '@/components/VideoStill.vue'
 import VisibilityBadge from '@/components/VisibilityBadge.vue'
 import type { Status } from '@/types/pixelfed'
 import type { Tile } from '@/utils/gridTiles'
+import { postIcon } from '@/utils/media'
 import { visibilityMeta } from '@/utils/visibility'
 
 withDefaults(
@@ -79,7 +80,11 @@ const hovered = ref(false)
     >
       <AppIcon v-if="tile.quote" name="quote" :size="18" />
       <span v-if="tile.quote" class="sr-only">Quote</span>
-      <AppIcon v-if="tile.album || tile.video" :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
+      <AppIcon
+        v-if="tile.album || tile.video"
+        :name="postIcon((tile.item.reblog ?? tile.item).media_attachments, tile.video)"
+        :size="20"
+      />
     </span>
     <span
       v-if="tile.kind === 'media' && tile.badge && !tile.hidden"

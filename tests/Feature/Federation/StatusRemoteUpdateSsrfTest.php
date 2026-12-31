@@ -105,8 +105,8 @@ it('persists media for a valid https attachment via the hardened HEAD path', fun
     // publicly resolvable without a real network lookup, keeping the test
     // deterministic.
     Cache::put(
-        'helpers:url:public-ips:'.hash('xxh128', 'pixelfed.org'),
-        ['203.0.113.20'],
+        'helpers:url:public-ips:v2:'.hash('xxh128', 'pixelfed.org'),
+        ['state' => 'ok', 'ips' => ['203.0.113.20']],
         3600
     );
 

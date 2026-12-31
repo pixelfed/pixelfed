@@ -413,6 +413,10 @@ class GatedConversationService
 
     public static function record(array $conversation, Status $parent, Status $comment, string $decision, array $attributes = []): GatedComment
     {
+        if ($comment->local === null) {
+            $comment->refresh();
+        }
+
         return DB::transaction(function () use ($conversation, $parent, $comment, $decision, $attributes) {
             $model = GatedConversation::query()->lockForUpdate()->findOrFail($conversation['id']);
             $root = $model->status;
@@ -585,8 +589,9 @@ class GatedConversationService
             $actor = $current->profile;
             $root = $model->status;
             $previous = $current->payload;
+            $signed = $current->hasSignedRevision();
 
-            if (! $comment || ! $actor || ! $root || ! $current->hasSignedRevision()
+            if (! $comment || ! $actor || ! $root || (! $signed && ($request === null || ! $previous))
                 || (! $current->isAdmitted() && ! $current->isPending())
                 || (bool) $comment->local !== ($request === null)) {
                 return false;
@@ -598,6 +603,20 @@ class GatedConversationService
                 || $data['commentRevision'] <= $current->comment_revision || ! ReplyRequestValidator::sameSubmission($previous, $data))) {
                 return false;
             }
+
+            if (! $signed && $current->isAdmitted() && self::sameContent($previous, $data)
+                && ! self::blocked($summary, $actor) && self::rootVisibleTo($root, $current->profile_id)) {
+                self::keepAdmitted($model, $current, [
+                    'comment_revision' => $data['commentRevision'],
+                    'payload' => $data,
+                    'request_url' => $request,
+                    'verified_at' => now(),
+                ]);
+                GatedFederationService::accept($current);
+
+                return true;
+            }
+
             if ($comment->local && ($decision === self::NO || (! $model->isLocal() && ! $current->request_url)
                 || ($decision === self::ASK && ! self::allowsEdit($current)))) {
                 return false;
@@ -631,7 +650,7 @@ class GatedConversationService
                 $comment->refresh();
                 $signed = GatedFederationService::commentObject($comment, $root, $current, $model);
                 abort_unless(ReplyRequestValidator::sameSubmission($previous, $signed), 409);
-            } else {
+            } elseif ($signed || ! self::sameContent($previous, $data)) {
                 (new StatusRemoteUpdatePipeline($data + ['content' => '', 'attachment' => []]))->handle();
                 $comment->refresh();
             }
@@ -642,6 +661,64 @@ class GatedConversationService
                 self::admit($model, $current, $comment);
             } else {
                 self::requestDecision($model, $current);
+            }
+
+            return true;
+        });
+    }
+
+    public static function sameContent(array $before, array $after): bool
+    {
+        foreach (['content', 'summary', 'attachment'] as $key) {
+            if (($before[$key] ?? null) != ($after[$key] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function keepAdmitted(GatedConversation $model, GatedComment $gated, array $changes = []): void
+    {
+        self::advance($model, $gated);
+        $gated->fill($changes);
+        $gated->update([
+            'state' => GatedComment::STATE_ADMITTED,
+            'authorization_url' => GatedFederationService::stampUrl($gated, $model->profile),
+        ]);
+    }
+
+    public static function signUnsigned(GatedComment $gated): bool
+    {
+        return self::locked($gated, function ($model, $current) {
+            $comment = $current->status;
+            $root = $model->status;
+
+            if (! $comment?->local || ! $root || $current->hasSignedRevision() || ! $current->profile || $current->profile->status !== null) {
+                return false;
+            }
+
+            $admitted = $current->isAdmitted();
+
+            if ($admitted && ! $model->isLocal()) {
+                self::uncountAdmitted(self::present($model));
+                Status::whereKey($comment->in_reply_to_id)->where('reply_count', '>', 0)->decrement('reply_count');
+            }
+
+            $current->update([
+                'state' => GatedComment::STATE_PENDING,
+                'comment_revision' => $model->isLocal() || $current->request_url ? 2 : 1,
+                'conversation_sequence' => 0,
+                'payload' => null,
+                'verified_at' => null,
+                'authorization_url' => null,
+                ...($model->isLocal() ? [] : ['request_url' => null, 'decided_at' => null, 'decided_by' => null]),
+            ]);
+
+            GatedFederationService::commentObject($comment, $root, $current, $model);
+
+            if ($admitted && $model->isLocal()) {
+                self::keepAdmitted($model, $current);
             }
 
             return true;

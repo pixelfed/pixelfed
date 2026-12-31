@@ -1,11 +1,9 @@
 <?php
 
-use App\Http\Controllers\AdminController;
 use App\Models\AccountInterstitial;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Support\Facades\Redis;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -21,10 +19,6 @@ uses(LazilyRefreshDatabase::class);
 | from unlisted back to public.
 |
 */
-
-beforeEach(function () {
-    Redis::spy();
-});
 
 function autospamInterstitial(User $user, Status $status, bool $handled, bool $isSpam): AccountInterstitial
 {
@@ -65,7 +59,8 @@ it('does not re-open a previously handled confirmed-spam interstitial', function
     ]);
     $openAppeal = autospamInterstitial($user, $pending, handled: false, isSpam: true);
 
-    (new AdminController)->reportsHandleSpamAction($openAppeal, 'mark-all-not-spam');
+    actingAsAdminApi();
+    $this->postJson("/api/v1.2/admin/autospam/{$openAppeal->id}/action", ['action' => 'not_spam_account'])->assertOk();
 
     // The previously-handled confirmed-spam record and its status are untouched.
     $handledAppeal->refresh();
@@ -87,7 +82,8 @@ it('still approves the open appeals', function () {
     ]);
     $openAppeal = autospamInterstitial($user, $pending, handled: false, isSpam: true);
 
-    (new AdminController)->reportsHandleSpamAction($openAppeal, 'mark-all-not-spam');
+    actingAsAdminApi();
+    $this->postJson("/api/v1.2/admin/autospam/{$openAppeal->id}/action", ['action' => 'not_spam_account'])->assertOk();
 
     // The open appeal is resolved as not-spam and its post published.
     $openAppeal->refresh();

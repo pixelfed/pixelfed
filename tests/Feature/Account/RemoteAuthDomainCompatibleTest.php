@@ -61,8 +61,8 @@ it('redirect soft-fails gracefully on a non-json beagle body', function () {
     // Let Helpers::validateUrl treat the domain as publicly resolvable without
     // a real DNS lookup so the flow reaches isDomainCompatible.
     Cache::put(
-        'helpers:url:public-ips:'.hash('xxh128', 'mastodon.social'),
-        ['203.0.113.40'],
+        'helpers:url:public-ips:v2:'.hash('xxh128', 'mastodon.social'),
+        ['state' => 'ok', 'ips' => ['203.0.113.40']],
         3600
     );
 

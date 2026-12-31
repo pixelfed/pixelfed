@@ -38,8 +38,12 @@ class HandleSpammerPipeline implements ShouldQueue
             ->chunk(50, function ($statuses) {
                 foreach ($statuses as $status) {
                     $status->is_nsfw = true;
-                    $status->scope = $status->scope === 'public' ? 'unlisted' : $status->scope;
-                    $status->visibility = $status->scope;
+
+                    if ($status->scope === 'public') {
+                        $status->scope = 'unlisted';
+                        $status->visibility = 'unlisted';
+                    }
+
                     $status->save();
                     StatusService::del($status->id, true);
                 }

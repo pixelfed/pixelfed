@@ -1,10 +1,11 @@
 <?php
 
-use App\Models\FollowRequest;
 use App\Models\Follower;
+use App\Models\FollowRequest;
 use App\Models\Notification;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Services\RelationshipService;
 use App\Transformer\Api\NotificationTransformer;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use League\Fractal\Manager;
@@ -72,6 +73,7 @@ it('reports requested when the recipient requested to follow the actor', functio
 
     Follower::create(['profile_id' => $actor->profile_id, 'following_id' => $recipient->profile_id]);
     FollowRequest::create(['follower_id' => $recipient->profile_id, 'following_id' => $actor->profile_id]);
+    RelationshipService::refresh($recipient->profile_id, $actor->profile_id);
 
     $res = transformFollowNotification(makeFollowNotification($recipient, $actor));
 

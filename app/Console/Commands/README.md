@@ -77,6 +77,7 @@ full argument and option list.
 | `fix:orphaned-replies`              | Find remote replies stored without a parent and relink them (`--fix`), optionally deleting unrecoverable ones (`--prune`). Read-only by default. |
 | `media:fix-nonlocal-driver`         | Repair filesystem records when `FILESYSTEM_DRIVER` is not set to local.                                                                |
 | `app:fix-missing-user-profile`      | Interactively create a missing profile for an affected user.                                                                           |
+| `fix:protected-comments`            | Sign protected and Circle comments made before comments were signed, so they show up again (`--dry-run` only counts them). Run again later to ask servers that had not updated yet. |
 | `fix:usernames`                     | Fix invalid usernames.                                                                                                                 |
 | `app:hashtag-related-generate`      | Generate related-hashtag data for a given tag.                                                                                         |
 | `media:fix`                         | Null out media `filter_class` values no longer present in `Filter::classes()`. Still relevant: image filters remain an active feature. |

@@ -8,7 +8,7 @@ import { cropSrc, focusPosition, hasFocus } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { timeAgo } from '@/utils/format'
-import { isVideo, markLoaded } from '@/utils/media'
+import { isVideo, markLoaded, postIcon } from '@/utils/media'
 import { contentWarning, plainText } from '@/utils/statuses'
 
 const props = defineProps<{
@@ -78,7 +78,7 @@ const tiles = computed(() =>
           v-if="tile.album || tile.video"
           class="absolute top-2.5 right-2.5 flex items-center text-white drop-shadow"
         >
-          <AppIcon :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
+          <AppIcon :name="postIcon(tile.status.media_attachments, tile.video)" :size="20" />
         </span>
       </PostLink>
       <div

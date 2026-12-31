@@ -41,18 +41,13 @@ function twoFactorUser(array $backupCodes = ['BACKUPCODEONE12345678901']): User
     return $user;
 }
 
-function sudoSession(): array
-{
-    return ['auth.password_confirmed_at' => time()];
-}
-
 it('rejects removal when no code is supplied', function () {
     $user = twoFactorUser();
 
-    $this->actingAs($user)
-        ->withSession(sudoSession())
-        ->postJson('/settings/security/2fa/edit', ['action' => 'remove'])
-        ->assertStatus(422);
+    actingAsApi($user);
+
+    $this->deleteJson('/api/v1.2/settings/security/two-factor')
+        ->assertJsonValidationErrors('code');
 
     $fresh = $user->fresh();
     expect((bool) $fresh->{'2fa_enabled'})->toBeTrue();
@@ -62,10 +57,10 @@ it('rejects removal when no code is supplied', function () {
 it('rejects removal with an invalid code', function () {
     $user = twoFactorUser();
 
-    $this->actingAs($user)
-        ->withSession(sudoSession())
-        ->postJson('/settings/security/2fa/edit', ['action' => 'remove', 'code' => '000000'])
-        ->assertStatus(403);
+    actingAsApi($user);
+
+    $this->deleteJson('/api/v1.2/settings/security/two-factor', ['code' => '000000'])
+        ->assertJsonValidationErrors('code');
 
     $fresh = $user->fresh();
     expect((bool) $fresh->{'2fa_enabled'})->toBeTrue();
@@ -76,11 +71,11 @@ it('removes 2FA with a valid TOTP code and writes an audit log', function () {
     $user = twoFactorUser();
     $code = (new Google2FA)->getCurrentOtp($user->{'2fa_secret'});
 
-    $this->actingAs($user)
-        ->withSession(sudoSession())
-        ->postJson('/settings/security/2fa/edit', ['action' => 'remove', 'code' => $code])
+    actingAsApi($user);
+
+    $this->deleteJson('/api/v1.2/settings/security/two-factor', ['code' => $code])
         ->assertOk()
-        ->assertJson(['msg' => 'Successfully removed 2fa device']);
+        ->assertJsonPath('two_factor.enabled', false);
 
     $fresh = $user->fresh();
     expect((bool) $fresh->{'2fa_enabled'})->toBeFalse();
@@ -95,25 +90,13 @@ it('removes 2FA with a valid backup code', function () {
     $backup = 'BACKUPCODEONE12345678901';
     $user = twoFactorUser([$backup, 'SECONDBACKUPCODE12345678']);
 
-    $this->actingAs($user)
-        ->withSession(sudoSession())
-        ->postJson('/settings/security/2fa/edit', ['action' => 'remove', 'code' => $backup])
+    actingAsApi($user);
+
+    $this->deleteJson('/api/v1.2/settings/security/two-factor', ['code' => $backup])
         ->assertOk()
-        ->assertJson(['msg' => 'Successfully removed 2fa device']);
+        ->assertJsonPath('two_factor.enabled', false);
 
     $fresh = $user->fresh();
     expect((bool) $fresh->{'2fa_enabled'})->toBeFalse();
     expect($fresh->{'2fa_secret'})->toBeNull();
-});
-
-it('rejects a non-remove action', function () {
-    $user = twoFactorUser();
-    $code = (new Google2FA)->getCurrentOtp($user->{'2fa_secret'});
-
-    $this->actingAs($user)
-        ->withSession(sudoSession())
-        ->postJson('/settings/security/2fa/edit', ['action' => 'disable', 'code' => $code])
-        ->assertStatus(403);
-
-    expect((bool) $user->fresh()->{'2fa_enabled'})->toBeTrue();
 });

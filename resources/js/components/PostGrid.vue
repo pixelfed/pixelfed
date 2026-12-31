@@ -15,7 +15,7 @@ import type { ProfileSpacing, Status } from '@/types/pixelfed'
 import type { FilterContext } from '@/types/settings'
 import { blurhashUrl } from '@/utils/blurhash'
 import type { Tile } from '@/utils/gridTiles'
-import { feedAspect, isGif, isVideo, markLoaded, masonryAspect, needsFrame } from '@/utils/media'
+import { feedAspect, isGif, isVideo, markLoaded, masonryAspect, needsFrame, postIcon } from '@/utils/media'
 import { videoAspect, videoBadge } from '@/utils/remoteVideo'
 import { contentWarning, plainText } from '@/utils/statuses'
 import { visibilityMeta } from '@/utils/visibility'
@@ -274,7 +274,11 @@ const stacks = computed(() => {
       >
         <AppIcon v-if="tile.quote" name="quote" :size="18" />
         <span v-if="tile.quote" class="sr-only">Quote</span>
-        <AppIcon v-if="tile.album || tile.video" :name="tile.video ? 'play' : 'albums-outline'" :size="20" />
+        <AppIcon
+          v-if="tile.album || tile.video"
+          :name="postIcon((tile.item.reblog ?? tile.item).media_attachments, tile.video)"
+          :size="20"
+        />
       </span>
       <span
         v-if="tile.kind === 'media' && tile.badge && !tile.hidden"

@@ -38,11 +38,9 @@ it('clears the accepted follower following-count cache on accept', function () {
         'is_local' => true,
     ]);
 
-    $this->actingAs($locked)
-        ->post('/account/follow-requests', [
-            'action' => 'accept',
-            'id' => $fr->id,
-        ])
+    actingAsApi($locked);
+
+    $this->postJson('/api/v1/follow_requests/'.$follower->profile_id.'/authorize')
         ->assertOk();
 
     // The follower now follows one account; the cached count must reflect it.

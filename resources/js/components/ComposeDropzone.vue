@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import { videoRule } from '@/utils/media'
 
 const props = defineProps<{
   limit: number
+  videoLimit: number
   accept: string[]
 }>()
 
@@ -47,7 +49,9 @@ function onPick(event: Event) {
     </span>
     <div class="flex flex-col gap-1.5">
       <p class="font-display text-title">{{ allowsVideo ? 'Drag photos and videos here' : 'Drag photos here' }}</p>
-      <p class="text-[15px] text-mute">Up to {{ limit }} in one post.</p>
+      <p class="text-[15px] text-mute">
+        Up to {{ limit }} in one post{{ allowsVideo && limit > 1 ? `, and ${videoRule(videoLimit)}` : '' }}.
+      </p>
     </div>
     <input
       ref="input"

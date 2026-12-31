@@ -26,3 +26,11 @@ function actingAsAdminApi(?User $user = null): User
 
     return $user;
 }
+
+function actingAsApi(User $user, array $scopes = ['read', 'write', 'follow', 'security:read', 'security:write']): User
+{
+    $user->refresh();
+    Passport::actingAs($user, $scopes);
+
+    return $user;
+}

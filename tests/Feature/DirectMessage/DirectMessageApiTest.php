@@ -107,7 +107,7 @@ describe('starting a conversation', function () {
 
         Passport::actingAs($alice, ['read', 'write']);
 
-        $this->postJson('/api/v1.1/direct/conversations', ['recipient_ids' => [$bob->profile_id]])->assertStatus(400);
+        $this->postJson('/api/v1.1/direct/conversations', ['recipient_ids' => [$bob->profile_id]])->assertForbidden();
     });
 
     it('requires the write scope', function () {

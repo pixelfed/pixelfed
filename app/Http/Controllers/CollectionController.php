@@ -186,15 +186,7 @@ class CollectionController extends Controller
             return response()->json([], 404);
         }
 
-        if ($collection['published_at'] == null || $collection['visibility'] != 'public') {
-            abort_unless($user, 404);
-            if ($user->profile_id != $collection['pid']) {
-                if (! $user->is_admin) {
-                    abort_if($collection['visibility'] != 'private', 404);
-                    abort_if(! FollowerService::follows($user->profile_id, $collection['pid']), 404);
-                }
-            }
-        }
+        abort_unless(CollectionService::canView(Collection::findOrFail($id), $user), 404);
 
         return $collection;
     }
@@ -208,15 +200,8 @@ class CollectionController extends Controller
             return response()->json([], 404);
         }
 
-        if ($collection['published_at'] == null || $collection['visibility'] != 'public') {
-            abort_unless($user, 404);
-            if ($user->profile_id != $collection['pid']) {
-                if (! $user->is_admin) {
-                    abort_if($collection['visibility'] != 'private', 404);
-                    abort_if(! FollowerService::follows($user->profile_id, $collection['pid']), 404);
-                }
-            }
-        }
+        abort_unless(CollectionService::canView(Collection::findOrFail($id), $user), 404);
+
         $page = $request->input('page') ?? 1;
         $start = $page == 1 ? 0 : ($page * 10 - 10);
         $end = $start + 10;

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\DiscoverPipeline\RankDiscover;
 use App\Models\DiscoverCategory;
 use App\Models\DiscoverRemoval;
 use App\Models\Status;
@@ -19,6 +20,8 @@ class DiscoverRankingService
     public const int CACHE_TTL = 7200;
 
     public const int CANDIDATES = 5000;
+
+    public const int CATEGORY_PAGE = 1000;
 
     public const int POOL_SIZE = 1000;
 
@@ -45,17 +48,22 @@ class DiscoverRankingService
      */
     public static function lists(): array
     {
-        $lists = Cache::get(self::CACHE_KEY);
+        $lists = self::cached();
 
-        if (is_array($lists) && isset($lists['built_at'])) {
+        if ($lists !== null) {
             return $lists;
         }
 
-        return Cache::lock(self::CACHE_KEY.':lock', 120)->block(30, function () {
-            $lists = Cache::get(self::CACHE_KEY);
+        RankDiscover::dispatch()->onQueue('low');
 
-            return is_array($lists) && isset($lists['built_at']) ? $lists : self::rebuild();
-        });
+        return self::cached() ?? [
+            'built_at' => 0,
+            'for_you' => [],
+            'trending' => [],
+            'categories' => [],
+            'authors' => [],
+            'tags' => [],
+        ];
     }
 
     /**
@@ -308,17 +316,7 @@ class DiscoverRankingService
                 continue;
             }
 
-            $query = self::baseQuery($days, $now)
-                ->whereExists(fn ($sub) => $sub->selectRaw('1')
-                    ->from('status_hashtags')
-                    ->whereColumn('status_hashtags.status_id', 'statuses.id')
-                    ->whereIn('status_hashtags.hashtag_id', $tags));
-
-            if ($category->photos_only) {
-                $query->whereIn('statuses.type', self::PHOTO_TYPES);
-            }
-
-            $rows = self::withEngagement($query->orderByDesc('statuses.id')->limit(self::CANDIDATES)->get());
+            $rows = self::withEngagement(self::tagged($tags, (bool) $category->photos_only, $days, $now));
             $ranked = self::rank($rows, $now, true, self::LIST_SIZE);
             self::remember($authors, $rows, $ranked);
 
@@ -328,5 +326,41 @@ class DiscoverRankingService
         }
 
         return $out;
+    }
+
+    /**
+     * @param  list<int>  $tags
+     * @return Collection<int, object>
+     */
+    protected static function tagged(array $tags, bool $photosOnly, int $days, Carbon $now): Collection
+    {
+        $since = SnowflakeService::byDate($now->copy()->subDays($days));
+        $rows = collect();
+        $cursor = null;
+
+        do {
+            $ids = DB::table('status_hashtags')
+                ->whereIn('hashtag_id', $tags)
+                ->where('status_id', '>', $since)
+                ->when($cursor !== null, fn ($q) => $q->where('status_id', '<', $cursor))
+                ->orderByDesc('status_id')
+                ->limit(self::CATEGORY_PAGE)
+                ->pluck('status_id');
+
+            if ($ids->isEmpty()) {
+                break;
+            }
+
+            $cursor = $ids->last();
+            $query = self::baseQuery($days, $now)->whereIn('statuses.id', $ids->unique()->values()->all());
+
+            if ($photosOnly) {
+                $query->whereIn('statuses.type', self::PHOTO_TYPES);
+            }
+
+            $rows = $rows->concat($query->get());
+        } while ($ids->count() === self::CATEGORY_PAGE && $rows->count() < self::CANDIDATES);
+
+        return $rows->sortByDesc(fn (object $row) => (int) $row->id)->take(self::CANDIDATES)->values();
     }
 }

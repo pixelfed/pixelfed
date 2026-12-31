@@ -27,7 +27,7 @@ $maxSize = (int) config_cache('pixelfed.max_photo_size');
     </details>
     <details>
         <summary>How many photos or videos can I add to one post?</summary>
-        <p>Up to <strong>{{ (int) config_cache('pixelfed.max_album_length') }}</strong>. Select several files at once, or add them one at a time.</p>
+        <p>Up to <strong>{{ (int) config_cache('pixelfed.max_album_length') }}</strong>.@if (str_contains((string) config_cache('pixelfed.media_types'), 'video/')) You can mix photos with {{ \App\Services\Media\AlbumVideos::limit() === 1 ? 'one video' : 'up to '.\App\Services\Media\AlbumVideos::limit().' videos' }}.@endif Select several files at once, or add them one at a time.</p>
     </details>
     <details>
         <summary>How do I edit a photo before sharing it?</summary>

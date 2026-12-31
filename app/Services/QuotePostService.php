@@ -1008,6 +1008,10 @@ class QuotePostService
         $authorId = (int) ($quoted['account']['id'] ?? 0);
         $visibility = (string) ($quoted['visibility'] ?? 'public');
 
+        if (! StatusService::canView($quoted, (int) $viewerId)) {
+            return self::STATE_UNAUTHORIZED;
+        }
+
         if (! in_array($visibility, ['public', 'unlisted'], true) && (! $viewerId || ! StatusService::isVisibleTo($authorId, $visibility, $viewerId))) {
             return self::STATE_UNAUTHORIZED;
         }

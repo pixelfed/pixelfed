@@ -437,10 +437,10 @@ class Installer extends Command
         }
 
         $max_album_length = '';
-        while (! is_numeric($max_album_length) || $max_album_length < 1 || $max_album_length > 10) {
-            $max_album_length = $this->ask('Max photos per album (1-10, default: 4)', '4');
-            if (! is_numeric($max_album_length) || $max_album_length < 1 || $max_album_length > 10) {
-                $this->error('Please enter a number between 1 and 10');
+        while (! is_numeric($max_album_length) || $max_album_length < 1 || $max_album_length > 20) {
+            $max_album_length = $this->ask('Max photos and videos per post (1-20, default: 6)', '6');
+            if (! is_numeric($max_album_length) || $max_album_length < 1 || $max_album_length > 20) {
+                $this->error('Please enter a number between 1 and 20');
             }
         }
 

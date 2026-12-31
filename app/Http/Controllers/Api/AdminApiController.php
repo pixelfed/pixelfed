@@ -20,6 +20,7 @@ use App\Models\Status;
 use App\Models\User;
 use App\Services\Account\AccountStatService;
 use App\Services\AccountService;
+use App\Services\Admin\ModerationService;
 use App\Services\AdminStatsService;
 use App\Services\ConfigCacheService;
 use App\Services\DeliveryHostService;
@@ -193,8 +194,7 @@ class AdminApiController extends Controller
         if ($action == 'approve') {
             $status = $appeal->status;
             $status->is_nsfw = $meta->is_nsfw;
-            $status->scope = 'public';
-            $status->visibility = 'public';
+            ModerationService::restorePublic($status);
             $status->save();
 
             $appeal->is_spam = false;
@@ -234,8 +234,7 @@ class AdminApiController extends Controller
                         // not the trigger appeal's, so mixed NSFW/SFW posts keep
                         // their own content-warning state.
                         $status->is_nsfw = json_decode($report->meta)->is_nsfw;
-                        $status->scope = 'public';
-                        $status->visibility = 'public';
+                        ModerationService::restorePublic($status);
                         $status->save();
                         StatusService::del($status->id, true);
                     }

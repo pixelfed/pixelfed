@@ -30,7 +30,7 @@ beforeEach(function () {
 it('refuses to renew a PAT when the feature is disabled', function () {
     $user = User::factory()->create();
     $user->refresh();
-    $this->actingAs($user, 'web');
+    $this->actingAs($user, 'web')->withSession(['auth.password_confirmed_at' => time()]);
 
     // Create a real PAT while the feature is enabled.
     config(['instance.oauth.pat_enabled' => true]);
@@ -59,7 +59,7 @@ it('refuses to renew a PAT when the feature is disabled', function () {
 it('allows renew when the feature is enabled', function () {
     $user = User::factory()->create();
     $user->refresh();
-    $this->actingAs($user, 'web');
+    $this->actingAs($user, 'web')->withSession(['auth.password_confirmed_at' => time()]);
 
     config(['instance.oauth.pat_enabled' => true]);
     $create = $this->postJson('/oauth/personal-access-tokens', [

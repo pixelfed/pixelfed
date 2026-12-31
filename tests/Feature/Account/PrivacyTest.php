@@ -89,7 +89,7 @@ describe('blocked users', function () {
 
         $this->getJson("/api/v1/accounts/{$blocker->profile_id}/statuses")
             ->assertOk()
-            ->assertJson([]);
+            ->assertExactJson([]);
     });
 });
 
@@ -98,11 +98,11 @@ describe('privacy settings', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->post('/settings/privacy', [
-                'is_private' => 'on',
-            ])
-            ->assertRedirect();
+        actingAsApi($user);
+
+        $this->putJson('/api/v1.2/settings/privacy', ['is_private' => true])
+            ->assertOk()
+            ->assertJsonPath('is_private', true);
 
         $user->profile->refresh();
         expect((bool) $user->profile->is_private)->toBeTrue();
@@ -113,9 +113,11 @@ describe('privacy settings', function () {
         $user->refresh();
         $user->profile->update(['is_private' => true]);
 
-        $this->actingAs($user)
-            ->post('/settings/privacy', [])
-            ->assertRedirect();
+        actingAsApi($user);
+
+        $this->putJson('/api/v1.2/settings/privacy', ['is_private' => false])
+            ->assertOk()
+            ->assertJsonPath('is_private', false);
 
         $user->profile->refresh();
         expect((bool) $user->profile->is_private)->toBeFalse();

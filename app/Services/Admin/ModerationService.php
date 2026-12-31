@@ -15,9 +15,11 @@ use App\Models\Profile;
 use App\Models\RemoteReport;
 use App\Models\Report;
 use App\Models\Status;
+use App\Models\StatusArchived;
 use App\Models\Story;
 use App\Models\User;
 use App\Services\AccountService;
+use App\Services\CircleService;
 use App\Services\ModLogService;
 use App\Services\NetworkTimelineService;
 use App\Services\NotificationService;
@@ -369,13 +371,20 @@ class ModerationService
                     ]);
                 }
 
-                foreach (Status::whereProfileId($profile->id)->cursor() as $status) {
-                    $status->scope = 'private';
-                    $status->visibility = 'private';
+                foreach (Status::whereProfileId($profile->id)->whereIn('scope', ['public', 'unlisted', CircleService::PUBLIC_SCOPE])->cursor() as $status) {
+                    if ($status->scope === CircleService::PUBLIC_SCOPE) {
+                        $status->scope = CircleService::SCOPE;
+                    } else {
+                        $status->scope = 'private';
+                        $status->visibility = 'private';
+                    }
+
                     $status->save();
                     StatusService::del($status->id);
                     PublicTimelineService::rem($status->id);
                 }
+
+                StatusArchived::whereProfileId($profile->id)->update(['original_scope' => 'private']);
 
                 ModLogService::boot()
                     ->objectUid($profile->id)
@@ -893,8 +902,7 @@ class ModerationService
         if ($action == 'mark-not-spam') {
             $status = $appeal->status;
             $status->is_nsfw = $meta->is_nsfw;
-            $status->scope = 'public';
-            $status->visibility = 'public';
+            self::restorePublic($status);
             $status->save();
 
             $appeal->is_spam = false;
@@ -911,7 +919,7 @@ class ModerationService
 
             StatusService::del($status->id);
             StatusService::get($status->id);
-            if ($status->in_reply_to_id == null && $status->reblog_of_id == null) {
+            if ($status->scope === 'public' && $status->in_reply_to_id == null && $status->reblog_of_id == null) {
                 PublicTimelineService::add($status->id);
             }
         }
@@ -940,8 +948,7 @@ class ModerationService
                     $status = Status::find($report->item_id);
                     if ($status) {
                         $status->is_nsfw = json_decode($report->meta)->is_nsfw;
-                        $status->scope = 'public';
-                        $status->visibility = 'public';
+                        self::restorePublic($status);
                         $status->save();
                         StatusService::del($status->id);
                     }
@@ -1017,8 +1024,7 @@ class ModerationService
 
             case 'post.unlist':
                 $status = $appeal->status;
-                $status->scope = 'public';
-                $status->visibility = 'public';
+                self::restorePublic($status);
                 $status->save();
                 break;
         }
@@ -1029,6 +1035,20 @@ class ModerationService
             StatusService::del($status->id, true);
         }
         Cache::forget('admin-dash:reports:ai-count');
+    }
+
+    public static function restorePublic(Status $status): void
+    {
+        if ($status->scope === 'archived') {
+            StatusArchived::whereStatusId($status->id)->whereOriginalScope('unlisted')->update(['original_scope' => 'public']);
+
+            return;
+        }
+
+        if ($status->scope === 'unlisted') {
+            $status->scope = 'public';
+            $status->visibility = 'public';
+        }
     }
 
     public static function deleteLocalAccount(User $actor, User $user, Profile $profile): void

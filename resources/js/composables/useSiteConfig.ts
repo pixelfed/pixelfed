@@ -6,7 +6,8 @@ import { keys } from '@/api/keys'
 const DEFAULTS = {
   captionLength: 500,
   altTextLength: 1000,
-  albumLimit: 4,
+  albumLimit: 6,
+  videoLimit: 1,
   bioLength: 125,
   nameLength: 30,
   mimeTypes: ['image/jpeg', 'image/png'],
@@ -29,6 +30,7 @@ export function useSiteConfig() {
       captionLength: config?.uploader?.max_caption_length || DEFAULTS.captionLength,
       altTextLength: config?.uploader?.max_altext_length || DEFAULTS.altTextLength,
       albumLimit: config?.uploader?.album_limit || DEFAULTS.albumLimit,
+      videoLimit: config?.uploader?.album_videos || DEFAULTS.videoLimit,
       bioLength: config?.account?.max_bio_length || DEFAULTS.bioLength,
       nameLength: config?.account?.max_name_length || DEFAULTS.nameLength,
       mimeTypes: mimeTypes.length > 0 ? mimeTypes : DEFAULTS.mimeTypes,

@@ -372,7 +372,7 @@ class ApiV2Controller extends Controller
         $status = StatusService::getMastodon($id, false, $pid);
         $pe = $request->has(self::PF_API_ENTITY_KEY);
 
-        if (! $status || ! isset($status['account'])) {
+        if (! $status || ! isset($status['account']) || ! StatusService::canView($status, (int) $pid)) {
             return response('', 404);
         }
 
@@ -438,7 +438,7 @@ class ApiV2Controller extends Controller
                     StatusService::get($parent->id, false, false, $pid) :
                     StatusService::getMastodon($parent->id, false, $pid);
 
-                if ($parentStatus && isset($parentStatus['account'])) {
+                if ($parentStatus && isset($parentStatus['account']) && StatusService::canView($parentStatus, (int) $pid)) {
                     // Add interaction status
                     $parentStatus['favourited'] = LikeService::liked($pid, $parentStatus['id']);
                     $parentStatus['reblogged'] = ReblogService::get($pid, $parentStatus['id']);
@@ -609,7 +609,7 @@ class ApiV2Controller extends Controller
 
         // Validate status exists and user can view it
         $status = StatusService::getMastodon($id, false, $pid);
-        if (! $status || ! isset($status['account'])) {
+        if (! $status || ! isset($status['account']) || ! StatusService::canView($status, (int) $pid)) {
             return response('', 404);
         }
 
@@ -639,7 +639,7 @@ class ApiV2Controller extends Controller
 
         // Validate status exists and user can view it
         $status = StatusService::getMastodon($id, false, $pid);
-        if (! $status || ! isset($status['account'])) {
+        if (! $status || ! isset($status['account']) || ! StatusService::canView($status, (int) $pid)) {
             return response('', 404);
         }
 

@@ -47,11 +47,12 @@ class InternalApiController extends Controller
         $posts = $forYou->take(50)->map(function ($post) {
             return StatusService::get($post);
         })
-            ->filter(function ($post) use ($filters) {
+            ->filter(function ($post) use ($filters, $pid) {
                 return $post &&
                     isset($post['account']) &&
                     isset($post['account']['id']) &&
-                    ! in_array($post['account']['id'], $filters);
+                    ! in_array($post['account']['id'], $filters) &&
+                    ! StatusService::behindPrivateAccount($post, (int) $pid);
             })
             ->take(12)
             ->values();
@@ -190,8 +191,11 @@ class InternalApiController extends Controller
                 return ['msg' => 200];
 
             case 'unlist':
-                $status->scope = $status->visibility = 'unlisted';
-                $status->save();
+                if ($status->scope === 'public') {
+                    $status->scope = $status->visibility = 'unlisted';
+                    $status->save();
+                }
+
                 PublicTimelineService::del($status->id);
                 ModLogService::boot()
                     ->user($request->user())
@@ -245,8 +249,8 @@ class InternalApiController extends Controller
             ->orderByDesc('created_at')
             ->simplePaginate(10)
             ->map(function ($bookmark) use ($pid) {
-                $status = StatusService::get($bookmark->status_id, false);
-                if (! $status) {
+                $status = StatusService::get($bookmark->status_id, false, false, $pid);
+                if (! $status || ! StatusService::canView($status, (int) $pid)) {
                     return false;
                 }
                 $status['bookmarked_at'] = str_replace('+00:00', 'Z', $bookmark->created_at->format(DATE_RFC3339_EXTENDED));

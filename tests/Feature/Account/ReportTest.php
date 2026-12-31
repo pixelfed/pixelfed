@@ -24,13 +24,14 @@ describe('report submission', function () {
             'type' => 'photo',
         ]);
 
-        $this->actingAs($user)
-            ->postJson('/i/report', [
-                'report' => 'spam',
-                'type' => 'post',
-                'id' => $status->id,
-                'msg' => 'This is spam content',
-            ])
+        actingAsApi($user);
+
+        $this->postJson('/api/v1.1/report', [
+            'report_type' => 'spam',
+            'object_type' => 'post',
+            'object_id' => $status->id,
+            'message' => 'This is spam content',
+        ])
             ->assertOk();
 
         expect(Report::where('profile_id', $user->profile_id)->exists())->toBeTrue();
@@ -40,12 +41,13 @@ describe('report submission', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/report', [
-                'report' => 'invalid_type',
-                'type' => 'post',
-                'id' => 1,
-            ])
+        actingAsApi($user);
+
+        $this->postJson('/api/v1.1/report', [
+            'report_type' => 'invalid_type',
+            'object_type' => 'post',
+            'object_id' => 1,
+        ])
             ->assertStatus(400);
     });
 
@@ -53,16 +55,17 @@ describe('report submission', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/report', [])
-            ->assertUnprocessable();
+        actingAsApi($user);
+
+        $this->postJson('/api/v1.1/report', [])
+            ->assertStatus(400);
     });
 
     it('requires authentication', function () {
-        $this->postJson('/i/report', [
-            'report' => 'spam',
-            'type' => 'post',
-            'id' => 1,
+        $this->postJson('/api/v1.1/report', [
+            'report_type' => 'spam',
+            'object_type' => 'post',
+            'object_id' => 1,
         ])->assertUnauthorized();
     });
 });

@@ -56,14 +56,15 @@ const tr = useStatusTranslation(() => post.value)
       :min-aspect="compact ? 1 : undefined"
       :filter-label="filterBlur"
     />
-    <PostMedia
-      v-else-if="!textOnly"
-      :status="post"
-      :rounded="corner('dock')"
-      :min-aspect="compact ? 1 : undefined"
-      :filter-label="filterBlur"
-      @index="photo = $event"
-    />
+    <div v-else-if="!textOnly">
+      <PostMedia
+        :status="post"
+        :rounded="corner('dock')"
+        :min-aspect="compact ? 1 : undefined"
+        :filter-label="filterBlur"
+        @index="photo = $event"
+      />
+    </div>
 
     <div class="flex flex-wrap items-center justify-between gap-x-4">
       <div class="flex min-h-touch min-w-0 items-center gap-2.5">

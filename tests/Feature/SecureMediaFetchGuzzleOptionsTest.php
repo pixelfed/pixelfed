@@ -74,7 +74,7 @@ it('never combines stream mode with a non-empty curl option', function () {
 
 it('issues the ranged probe GET without stream mode', function () {
     Cache::flush();
-    Cache::put('helpers:url:public-ips:'.hash('xxh128', 'pixelfed.org'), ['203.0.113.50'], 3600);
+    Cache::put('helpers:url:public-ips:v2:'.hash('xxh128', 'pixelfed.org'), ['state' => 'ok', 'ips' => ['203.0.113.50']], 3600);
 
     Http::fake(function ($request) {
         if ($request->method() === 'HEAD') {

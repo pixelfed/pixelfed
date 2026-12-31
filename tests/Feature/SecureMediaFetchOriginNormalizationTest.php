@@ -24,7 +24,7 @@ uses(LazilyRefreshDatabase::class);
 
 function seedPublicIpForOrigin(string $host): void
 {
-    Cache::put('helpers:url:public-ips:'.hash('xxh128', $host), ['203.0.113.50'], 3600);
+    Cache::put('helpers:url:public-ips:v2:'.hash('xxh128', $host), ['state' => 'ok', 'ips' => ['203.0.113.50']], 3600);
 }
 
 beforeEach(function () {

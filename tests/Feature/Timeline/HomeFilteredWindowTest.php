@@ -75,7 +75,7 @@ it('still returns a next link when the whole page is filtered out', function () 
         'action' => 1,
     ]);
     $filter->keywords()->create(['keyword' => 'hideme', 'whole_word' => false]);
-    Cache::forget('filters:v3:'.$pid);
+    Cache::forget('filters:v4:'.$pid);
 
     Passport::actingAs($viewer, ['read']);
 

@@ -21,7 +21,7 @@ uses(LazilyRefreshDatabase::class);
 
 function seedPublicIp(string $host): void
 {
-    Cache::put('helpers:url:public-ips:'.hash('xxh128', $host), ['203.0.113.50'], 3600);
+    Cache::put('helpers:url:public-ips:v2:'.hash('xxh128', $host), ['state' => 'ok', 'ips' => ['203.0.113.50']], 3600);
 }
 
 beforeEach(function () {
@@ -29,7 +29,7 @@ beforeEach(function () {
 });
 
 it('forwards caller headers to the origin host', function () {
-    seedPublicIp('origin.example');
+    seedPublicIp('pixelfed.org');
 
     Http::fake([
         'https://pixelfed.org/story' => Http::response('{"ok":true}', 200, [
@@ -50,8 +50,8 @@ it('forwards caller headers to the origin host', function () {
 });
 
 it('strips the Authorization header on a cross-origin redirect', function () {
-    seedPublicIp('origin.example');
-    seedPublicIp('other.example');
+    seedPublicIp('pixelfed.org');
+    seedPublicIp('joinloops.org');
 
     Http::fake([
         'https://pixelfed.org/story' => Http::response('', 302, [
@@ -79,7 +79,7 @@ it('strips the Authorization header on a cross-origin redirect', function () {
 });
 
 it('refuses to follow a redirect to a private address', function () {
-    seedPublicIp('origin.example');
+    seedPublicIp('pixelfed.org');
 
     Http::fake([
         'https://pixelfed.org/story' => Http::response('', 302, [

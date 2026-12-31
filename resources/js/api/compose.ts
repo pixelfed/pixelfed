@@ -57,6 +57,10 @@ export function createStatus(input: StatusInput): Promise<Status> {
   return postJson<Status>('/api/v1.2/statuses?_pe=1', input)
 }
 
+export function createMixedStatus(input: StatusInput): Promise<Status> {
+  return postJson<Status>('/api/v1.2/statuses/mixed?_pe=1', input)
+}
+
 /** Hashtags from one of your recent posts, for the composer to offer again. */
 export interface RecentHashtagSet {
   id: string

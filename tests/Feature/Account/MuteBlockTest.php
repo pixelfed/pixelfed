@@ -20,11 +20,9 @@ describe('mute', function () {
         $target = User::factory()->create();
         $target->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/mute', [
-                'type' => 'user',
-                'item' => $target->profile_id,
-            ])
+        actingAsApi($user);
+
+        $this->postJson("/api/v1/accounts/{$target->profile_id}/mute")
             ->assertOk();
 
         expect(UserFilter::where('user_id', $user->profile_id)
@@ -38,21 +36,13 @@ describe('mute', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/mute', [
-                'type' => 'user',
-                'item' => $user->profile_id,
-            ])
-            ->assertForbidden();
-    });
+        actingAsApi($user);
 
-    it('validates required fields for mute', function () {
-        $user = User::factory()->create();
-        $user->refresh();
+        $response = $this->postJson("/api/v1/accounts/{$user->profile_id}/mute");
 
-        $this->actingAs($user)
-            ->postJson('/i/mute', [])
-            ->assertUnprocessable();
+        expect($response->status())->toBeGreaterThanOrEqual(400);
+
+        expect(UserFilter::where('user_id', $user->profile_id)->exists())->toBeFalse();
     });
 
     it('unmutes a previously muted user', function () {
@@ -68,11 +58,9 @@ describe('mute', function () {
             'filter_type' => 'mute',
         ]);
 
-        $this->actingAs($user)
-            ->postJson('/i/unmute', [
-                'type' => 'user',
-                'item' => $target->profile_id,
-            ])
+        actingAsApi($user);
+
+        $this->postJson("/api/v1/accounts/{$target->profile_id}/unmute")
             ->assertOk();
 
         expect(UserFilter::where('user_id', $user->profile_id)
@@ -90,11 +78,9 @@ describe('block', function () {
         $target = User::factory()->create();
         $target->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/block', [
-                'type' => 'user',
-                'item' => $target->profile_id,
-            ])
+        actingAsApi($user);
+
+        $this->postJson("/api/v1/accounts/{$target->profile_id}/block")
             ->assertOk();
 
         expect(UserFilter::where('user_id', $user->profile_id)
@@ -108,12 +94,12 @@ describe('block', function () {
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/block', [
-                'type' => 'user',
-                'item' => $user->profile_id,
-            ])
-            ->assertForbidden();
+        actingAsApi($user);
+
+        $this->postJson("/api/v1/accounts/{$user->profile_id}/block")
+            ->assertStatus(400);
+
+        expect(UserFilter::where('user_id', $user->profile_id)->exists())->toBeFalse();
     });
 
     it('prevents blocking an admin', function () {
@@ -122,23 +108,10 @@ describe('block', function () {
         $admin = User::factory()->admin()->create();
         $admin->refresh();
 
-        $this->actingAs($user)
-            ->postJson('/i/block', [
-                'type' => 'user',
-                'item' => $admin->profile_id,
-            ])
-            ->assertForbidden();
+        actingAsApi($user);
+
+        $this->postJson("/api/v1/accounts/{$admin->profile_id}/block")
+            ->assertStatus(400);
     });
 
-    it('rejects invalid type parameter', function () {
-        $user = User::factory()->create();
-        $user->refresh();
-
-        $this->actingAs($user)
-            ->postJson('/i/block', [
-                'type' => 'invalid',
-                'item' => 1,
-            ])
-            ->assertUnprocessable();
-    });
 });

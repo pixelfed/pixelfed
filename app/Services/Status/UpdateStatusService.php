@@ -53,7 +53,9 @@ class UpdateStatusService
             return;
         }
 
-        foreach ($oids->diff($nids)->values()->toArray() as $mid) {
+        $removed = $oids->diff($nids);
+
+        foreach ($removed as $mid) {
             $media = Media::find($mid);
             if (! $media) {
                 continue;
@@ -71,7 +73,32 @@ class UpdateStatusService
             $media->order = $idx;
             $media->save();
         });
+
+        if ($removed->isNotEmpty()) {
+            self::updateAlbumType($status);
+        }
+
         MediaService::del($status->id);
+    }
+
+    private static function updateAlbumType(Status $status): void
+    {
+        if (! str_ends_with((string) $status->type, ':album')) {
+            return;
+        }
+
+        $media = Media::whereStatusId($status->id)->get();
+        $videos = $media->filter(fn (Media $item) => str_starts_with((string) $item->statusMime(), 'video/'))->count();
+        $photos = $media->count() - $videos;
+
+        $status->type = match (true) {
+            $photos > 0 && $videos > 0 => 'photo:video:album',
+            $photos > 1 => 'photo:album',
+            $photos === 1 => 'photo',
+            $videos > 1 => 'video:album',
+            $videos === 1 => 'video',
+            default => $status->type,
+        };
     }
 
     public static function handleImmediateAttributes(Status $status, $attributes)

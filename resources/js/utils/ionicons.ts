@@ -316,6 +316,8 @@ export const ionicons = {
     '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32" d="M464 208L352 96 240 208M352 113.13V416M48 304l112 112 112-112M160 398V96"/>',
   'locate-outline':
     '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M256 96V56M256 456v-40"/><path d="M256 112a144 144 0 10144 144 144 144 0 00-144-144z" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M416 256h40M56 256h40"/>',
+  'albums-play':
+    '<rect width="384" height="256" x="64" y="176" rx="28.87" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="32"/><path d="M144 80h224M112 128h288" stroke="currentColor" stroke-linecap="round" stroke-miterlimit="10" stroke-width="32"/><path d="M222 246v116l98-58z" stroke="currentColor" stroke-linejoin="round" stroke-width="20"/>',
   quote:
     '<path d="M104 128h124v120c0 76-38 130-112 158l-20-36c42-18 66-46 72-82H104z"/><path d="M284 128h124v120c0 76-38 130-112 158l-20-36c42-18 66-46 72-82h-64z"/>',
   'paw-outline':

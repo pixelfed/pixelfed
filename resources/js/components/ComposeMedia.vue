@@ -8,6 +8,7 @@ import VideoEditor from '@/components/VideoEditor.vue'
 import { useAltRequired } from '@/composables/useAltRequired'
 import { useCompose, type ComposeItem } from '@/composables/useCompose'
 import { useReorder } from '@/composables/useReorder'
+import { useSiteConfig } from '@/composables/useSiteConfig'
 import { fromPoint, pointPosition, toPoint, type FocusPoint } from '@/lib/focus'
 import type { PhotoEdits } from '@/lib/photoEdits'
 import { defaultEdits, formatBytes, formatClock, resolutionLabel, type VideoEdits } from '@/lib/videoTools'
@@ -39,6 +40,10 @@ const {
   selectedIndex,
   selectedKey,
   sharing,
+  draft,
+  swap,
+  takeSwap,
+  dropSwap,
   moveItem,
   removeItem,
   retry,
@@ -49,6 +54,9 @@ const {
   uploadRules,
 } = useCompose()
 
+const MASTODON_LIMIT = 4
+
+const { config } = useSiteConfig()
 const altRequired = useAltRequired()
 const reorder = useReorder(moveItem, () => items.value.length)
 
@@ -56,6 +64,18 @@ function move(key: string, offset: number) {
   const index = items.value.findIndex((item) => item.key === key)
   moveItem(index, index + offset)
 }
+
+const videoCount = computed(() => items.value.filter((item) => item.kind === 'video').length)
+const federates = computed(
+  () =>
+    config.value?.activitypub?.enabled !== false &&
+    draft.visibility !== 'circle' &&
+    !draft.localOnly &&
+    !draft.quote?.local_only,
+)
+const unseen = computed(() =>
+  federates.value ? items.value.findIndex((item, index) => item.kind === 'video' && index >= MASTODON_LIMIT) : -1,
+)
 
 function needsAlt(item: ComposeItem): boolean {
   return altRequired.value && item.kind === 'image' && item.state !== 'error' && !item.alt.trim()
@@ -587,7 +607,10 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         </button>
       </template>
 
-      <span class="ml-1 text-caption text-mute">{{ items.length }} of {{ limit }}</span>
+      <span class="ml-1 text-caption text-mute">
+        {{ items.length }} of {{ limit
+        }}{{ videoCount && items.length > 1 ? `, ${videoCount} ${videoCount === 1 ? 'video' : 'videos'}` : '' }}
+      </span>
       <FocusPreviews v-if="focusItem" :src="focusItem.previewUrl" :point="focusPoint" size="sm" class="ml-auto" />
     </div>
 
@@ -595,6 +618,49 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
       <span class="pointer-coarse:hidden">Drag the thumbnails or use the arrows to change the order.</span>
       <span class="hidden pointer-coarse:inline">Press and hold a thumbnail to drag it, or use the arrows.</span>
     </p>
+
+    <div
+      v-if="swap"
+      class="flex flex-wrap items-center justify-end gap-2 rounded-2xl bg-tile py-3 pr-3 pl-4"
+      role="status"
+      data-video-swap
+    >
+      <span class="flex min-w-0 flex-[1_1_200px] flex-col">
+        <span class="font-semibold">A post can have one video</span>
+        <span class="text-small wrap-anywhere text-mute">Swap yours for {{ swap.file.name }}?</span>
+      </span>
+      <button type="button" class="h-10 rounded-full px-4 text-small font-semibold hover:bg-line" @click="dropSwap">
+        Keep mine
+      </button>
+      <button
+        type="button"
+        class="h-10 rounded-full bg-ink px-[18px] text-small font-semibold text-bg disabled:opacity-40"
+        :disabled="sharing"
+        @click="takeSwap"
+      >
+        Swap
+      </button>
+    </div>
+
+    <div
+      v-else-if="unseen >= 0"
+      class="flex flex-wrap items-center justify-end gap-2 rounded-2xl bg-tile py-3 pr-3 pl-4"
+      role="status"
+      data-mastodon-hint
+    >
+      <span class="flex min-w-0 flex-[1_1_220px] flex-col">
+        <span class="font-semibold">Mastodon only shows the first {{ MASTODON_LIMIT }}</span>
+        <span class="text-small text-mute">Your video is number {{ unseen + 1 }}, so people there won’t see it.</span>
+      </span>
+      <button
+        type="button"
+        class="h-10 rounded-full bg-ink px-[18px] text-small font-semibold text-bg disabled:opacity-40"
+        :disabled="sharing"
+        @click="moveItem(unseen, MASTODON_LIMIT - 1)"
+      >
+        Move it to number {{ MASTODON_LIMIT }}
+      </button>
+    </div>
 
     <VideoEditor v-if="editorProps" v-bind="editorProps" @close="editing = null" @apply="applyEdits" />
     <PhotoEditor

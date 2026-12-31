@@ -5,72 +5,45 @@ use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 
 uses(LazilyRefreshDatabase::class);
 
-/*
-|--------------------------------------------------------------------------
-| Settings home storage-limit computation
-|--------------------------------------------------------------------------
-|
-| /settings/home computed percentUsed by dividing by max_account_size * 1024
-| unconditionally. When that config resolved to 0 or '' (a valid .env state,
-| especially with account limits disabled) the page threw
-| DivisionByZeroError/TypeError and 500'd — even though the view only shows the
-| storage bar when enforce_account_limit is on.
-|
-*/
-
-it('loads settings home when the account-size limit is zero', function () {
+it('loads account settings when the account-size limit is not a usable number', function (mixed $limit) {
     config([
         'pixelfed.enforce_account_limit' => true,
-        'pixelfed.max_account_size' => 0,
+        'pixelfed.max_account_size' => $limit,
     ]);
 
-    $user = User::factory()->create();
-    $user->refresh();
+    actingAsApi(User::factory()->create());
 
-    $this->actingAs($user)
-        ->get('/settings/home')
-        ->assertOk();
-});
+    $this->getJson('/api/v1.2/settings/account')
+        ->assertOk()
+        ->assertJsonPath('storage.percent', 0);
+})->with([
+    'zero' => [0],
+    'empty string' => [''],
+]);
 
-it('loads settings home when the account-size limit is an empty string', function () {
-    config([
-        'pixelfed.enforce_account_limit' => true,
-        'pixelfed.max_account_size' => '',
-    ]);
-
-    $user = User::factory()->create();
-    $user->refresh();
-
-    $this->actingAs($user)
-        ->get('/settings/home')
-        ->assertOk();
-});
-
-it('loads settings home when account limits are disabled', function () {
+it('leaves storage out when account limits are disabled', function () {
     config([
         'pixelfed.enforce_account_limit' => false,
         'pixelfed.max_account_size' => 0,
     ]);
 
-    $user = User::factory()->create();
-    $user->refresh();
+    actingAsApi(User::factory()->create());
 
-    $this->actingAs($user)
-        ->get('/settings/home')
-        ->assertOk();
+    $this->getJson('/api/v1.2/settings/account')
+        ->assertOk()
+        ->assertJsonPath('storage', null);
 });
 
-it('shows the storage bar with a valid account-size limit', function () {
+it('shows storage with a valid account-size limit', function () {
     config([
         'pixelfed.enforce_account_limit' => true,
         'pixelfed.max_account_size' => 1000000,
     ]);
 
-    $user = User::factory()->create();
-    $user->refresh();
+    actingAsApi(User::factory()->create());
 
-    $this->actingAs($user)
-        ->get('/settings/home')
+    $this->getJson('/api/v1.2/settings/account')
         ->assertOk()
-        ->assertSee('% used');
+        ->assertJsonPath('storage.limit', 1024000000)
+        ->assertJsonPath('storage.percent', 0);
 });

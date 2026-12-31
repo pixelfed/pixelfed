@@ -132,7 +132,7 @@ const embeddable = computed(
     post.value.visibility === 'public' &&
     !post.value.sensitive &&
     !post.value.local_only &&
-    ['photo', 'photo:album', 'video'].includes(post.value.pf_type ?? ''),
+    ['photo', 'photo:album', 'photo:video:album', 'video'].includes(post.value.pf_type ?? ''),
 )
 const embedTarget = computed<EmbedTarget>(() => ({
   kind: 'post',

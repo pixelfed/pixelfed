@@ -21,13 +21,13 @@ uses(LazilyRefreshDatabase::class);
 */
 
 describe('controllers using $request->user() (web)', function () {
-    it('AccountController: follow requests page loads', function () {
+    it('AccountController: follow requests page goes to notifications', function () {
         $user = User::factory()->create();
         $user->refresh();
 
         $this->actingAs($user)
             ->get('/account/follow-requests')
-            ->assertOk();
+            ->assertRedirect('/notifications?requests=1');
     });
 
     it('InternalApiController: compose settings loads', function () {
@@ -62,8 +62,8 @@ describe('controllers using $request->user() (web)', function () {
         $user->refresh();
 
         $this->actingAs($user)
-            ->get('/i/web/profile/me')
-            ->assertOk();
+            ->get('/i/me')
+            ->assertRedirect('/'.$user->username);
     });
 
     it('StatusController: status show page works for public status', function () {
@@ -90,22 +90,13 @@ describe('controllers using $request->user() (web)', function () {
             ->assertOk();
     });
 
-    it('CommentController: requires auth for commenting', function () {
-        $user = User::factory()->create();
-        $user->refresh();
-
-        $this->actingAs($user)
-            ->getJson('/account/direct')
-            ->assertOk();
-    });
-
-    it('TimelineController: public timeline loads', function () {
+    it('TimelineController: public timeline opens the local feed', function () {
         $user = User::factory()->create();
         $user->refresh();
 
         $this->actingAs($user)
             ->get('/timeline/public')
-            ->assertOk();
+            ->assertRedirect('/?feed=local');
     });
 });
 
@@ -210,7 +201,7 @@ describe('middleware using $request->user()', function () {
         $user->refresh();
 
         $this->actingAs($user)
-            ->get('/settings/security')
+            ->get('/settings/developers')
             ->assertRedirect(route('password.confirm'));
     });
 
@@ -219,7 +210,7 @@ describe('middleware using $request->user()', function () {
         $user->refresh();
 
         $this->actingAs($user)
-            ->get('/settings/home')
+            ->get('/settings')
             ->assertOk();
     });
 });

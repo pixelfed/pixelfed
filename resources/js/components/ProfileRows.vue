@@ -10,7 +10,7 @@ import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
 import { formatCount, formatDate } from '@/utils/format'
-import { feedAspect, isGif, isVideo } from '@/utils/media'
+import { feedAspect, isGif, isVideo, postIcon } from '@/utils/media'
 import { posterMedia, videoAspect } from '@/utils/remoteVideo'
 import { contentWarning, plainText } from '@/utils/statuses'
 
@@ -112,7 +112,7 @@ const rows = computed(() =>
           </span>
         </template>
         <span v-if="row.album || row.video" class="absolute top-3 right-3 text-white drop-shadow">
-          <AppIcon :name="row.video ? 'play' : 'albums-outline'" :size="20" />
+          <AppIcon :name="postIcon((row.item.reblog ?? row.item).media_attachments, row.video)" :size="20" />
         </span>
       </PostLink>
       <PostLink

@@ -11,10 +11,8 @@ uses(LazilyRefreshDatabase::class);
 | Curated registration age gate must be enforced server-side
 |--------------------------------------------------------------------------
 |
-| Step 1's age verification was client-side only, and a Blade $errors->any()
-| short-circuit let a user who first failed step 2 skip the date-of-birth
-| prompt entirely. proceed() now requires the age_verified flag on step 1,
-| so the gate holds even if the client script is bypassed.
+| Step 1 needs a date of birth old enough for the server, checked on the server
+| so it holds even if the client script is bypassed.
 |
 */
 
@@ -27,27 +25,29 @@ beforeEach(function () {
     config(['instance.curated_registration.state.only_enabled_on_closed_reg' => false]);
 });
 
-it('rejects step 1 without age verification', function () {
-    $this->post('/auth/sign_up', ['step' => 1])
-        ->assertSessionHasErrors('age_verified');
-});
+it('rejects step 1 without a usable date of birth', function (?string $dob) {
+    $this->post('/auth/sign_up', array_filter(['step' => 1, 'dob' => $dob]))
+        ->assertRedirect('/auth/sign_up')
+        ->assertSessionHasErrors('dob');
+})->with([
+    'missing' => [null],
+    'not a date' => ['yesterday'],
+    'too old' => ['1850-01-01'],
+    'too young' => [fn () => now()->subYears(10)->toDateString()],
+]);
 
-it('rejects step 1 when age_verified is not accepted', function () {
-    $this->post('/auth/sign_up', ['step' => 1, 'age_verified' => '0'])
-        ->assertSessionHasErrors('age_verified');
-});
-
-it('advances past step 1 when age is verified', function () {
-    $this->post('/auth/sign_up', ['step' => 1, 'age_verified' => '1'])
+it('advances past step 1 with an allowed date of birth', function () {
+    $this->post('/auth/sign_up', ['step' => 1, 'dob' => now()->subYears(30)->toDateString()])
         ->assertOk()
-        ->assertSessionHasNoErrors();
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('cur-step', 1);
 });
 
-it('does not expose an errors-based bypass of the age gate', function () {
-    // Simulate the old exploit: a prior request flashed validation errors,
-    // then step 1 is submitted with no age verification. It must still fail.
-    $this->from('/auth/sign_up')
-        ->withSession(['errors' => new MessageBag(['password' => ['bad']])])
+it('does not let an earlier error skip the age gate', function () {
+    $this->withSession(['errors' => new MessageBag(['password' => ['bad']])])
         ->post('/auth/sign_up', ['step' => 1])
-        ->assertSessionHasErrors('age_verified');
+        ->assertSessionHasErrors('dob');
+
+    $this->post('/auth/sign_up', ['step' => 2])
+        ->assertRedirect('/auth/sign_up');
 });

@@ -49,6 +49,8 @@ abstract class TestCase extends BaseTestCase
 
         Sleep::fake();
 
+        config(['snowflake.datacenter_id' => 1, 'snowflake.worker_id' => 1]);
+
         KeyPair::generateUsing(static fn (): array => self::pooledKeyPair());
     }
 

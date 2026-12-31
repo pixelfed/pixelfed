@@ -660,6 +660,7 @@ export interface SiteConfig {
     max_caption_length: number
     max_altext_length: number
     album_limit: number
+    album_videos?: number
     media_types: string
     mime_types: string[]
   }

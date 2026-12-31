@@ -1794,7 +1794,7 @@ class ApiV1Controller extends Controller
             $limit = 40;
         }
 
-        $res = Like::whereProfileId($user->profile_id)
+        $likes = Like::whereProfileId($user->profile_id)
             ->when($maxId, function ($q, $maxId) {
                 return $q->where('id', '<', $maxId);
             })
@@ -1803,27 +1803,25 @@ class ApiV1Controller extends Controller
             })
             ->orderByDesc('id')
             ->limit($limit)
-            ->get()
-            ->map(function ($like) {
-                $status = StatusService::getMastodon($like['status_id'], false);
+            ->get();
+
+        $res = $likes
+            ->map(function ($like) use ($user) {
+                $status = StatusService::getMastodon($like['status_id'], false, $user->profile_id);
                 $status['favourited'] = true;
                 $status['like_id'] = $like->id;
                 $status['liked_at'] = str_replace('+00:00', 'Z', $like->created_at->format(DATE_RFC3339_EXTENDED));
 
                 return $status;
             })
-            ->filter(function ($status) {
-                return $status && isset($status['id'], $status['like_id']);
+            ->filter(function ($status) use ($user) {
+                return isset($status['id'], $status['like_id']) && StatusService::canView($status, (int) $user->profile_id);
             })
             ->values();
 
-        if ($res->count()) {
-            $ids = $res->map(function ($status) {
-                return $status['like_id'];
-            })->filter();
-
-            $max = $ids->min();
-            $min = $ids->max();
+        if ($likes->count()) {
+            $max = $likes->min('id');
+            $min = $likes->max('id');
 
             $baseUrl = config('app.url').'/api/v1/favourites?limit='.$limit.'&';
             if ($maxId) {
@@ -1916,6 +1914,8 @@ class ApiV1Controller extends Controller
 
         if (intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)
             && ! GatedConversationService::isAdmittedComment($id)) {
+            abort_if(StatusService::behindPrivateAccount($status, (int) $user->profile_id), 404);
+
             if ($status['visibility'] == 'private') {
                 abort_if(! FollowerService::follows($user->profile_id, $spid), 403);
             } else {
@@ -2060,6 +2060,8 @@ class ApiV1Controller extends Controller
         });
 
         StatusService::del($status['id']);
+        abort_if(StatusService::hiddenFrom($status['id'], (int) $user->profile_id), 404);
+
         $freshStatus = $napi ? StatusService::get($id, false) : StatusService::getMastodon($id, false);
 
         if ($freshStatus) {
@@ -3256,8 +3258,8 @@ class ApiV1Controller extends Controller
 
                     return true;
                 })
-                ->filter(function ($status) use ($federates, &$drops) {
-                    if ($federates($status)) {
+                ->filter(function ($status) use ($federates, $pid, &$drops) {
+                    if ($federates($status) && ! StatusService::behindPrivateAccount($status, (int) $pid)) {
                         return true;
                     }
 
@@ -4026,6 +4028,7 @@ class ApiV1Controller extends Controller
                 $ancestor &&
                 isset($ancestor['account']['id']) &&
                 ! in_array($ancestor['account']['id'], $filters) &&
+                StatusService::canView($ancestor, (int) $pid) &&
                 $federates($ancestor)
             ) {
                 $ancestors[] = $ancestor;
@@ -4145,6 +4148,8 @@ class ApiV1Controller extends Controller
         );
 
         if (! $author) {
+            abort_if(StatusService::hiddenFrom($status->id, (int) $pid), 404);
+
             if ($status->scope == 'private') {
                 abort_if(! FollowerService::follows($pid, $status->profile_id), 403);
             } else {
@@ -4255,6 +4260,8 @@ class ApiV1Controller extends Controller
             abort_unless($conversation && ($author || (int) $pid === $conversation['profile_id'])
                 && GatedLikeService::allowed($status, $user->profile), 403);
         } elseif (! $author) {
+            abort_if(StatusService::hiddenFrom($status->id, (int) $pid), 404);
+
             if ($status->scope == 'private') {
                 abort_if(! FollowerService::follows($pid, $status->profile_id), 403);
             } else {
@@ -4552,6 +4559,7 @@ class ApiV1Controller extends Controller
                     ),
                     404
                 );
+                abort_if(StatusService::behindPrivateAccount(StatusService::get($parent->id, false) ?? [], (int) $profile->id), 404);
                 abort_if($parent->scope === 'archived', 422, 'Unarchive this post to comment on it.');
                 if ($parent->comments_disabled) {
                     return $this->json('Comments have been disabled on this post', 422);
@@ -4820,6 +4828,8 @@ class ApiV1Controller extends Controller
             abort_if(! FederationPolicy::allows($domain), 404);
         }
         if (intval($status->profile_id) !== intval($user->profile_id)) {
+            abort_if(StatusService::behindPrivateAccount(StatusService::get($status->id) ?? [], (int) $user->profile_id), 404);
+
             if ($status->scope == 'private') {
                 abort_if(! FollowerService::follows($user->profile_id, $status->profile_id), 403);
             } else {
@@ -4892,6 +4902,8 @@ class ApiV1Controller extends Controller
             ->first();
 
         if (! $reblog) {
+            abort_if(StatusService::hiddenFrom($status->id, (int) $user->profile_id), 404);
+
             $res = StatusService::getMastodon($status->id);
             $res['reblogged'] = false;
 
@@ -4900,6 +4912,8 @@ class ApiV1Controller extends Controller
 
         UndoSharePipeline::dispatch($reblog)->onQueue('low');
         ReblogService::del($user->profile_id, $status->id);
+
+        abort_if(StatusService::hiddenFrom($status->id, (int) $user->profile_id), 404);
 
         $res = StatusService::getMastodon($status->id);
         $res['reblogged'] = false;
@@ -5189,7 +5203,7 @@ class ApiV1Controller extends Controller
                 ? StatusService::get($statusId, false, false, $pid)
                 : StatusService::getMastodon($statusId, false, $pid);
 
-            if (! $status || (! $quotes && QuotePostService::hiddenFromV1($status))) {
+            if (! $status || ! StatusService::canView($status, (int) $pid) || (! $quotes && QuotePostService::hiddenFromV1($status))) {
                 continue;
             }
 
@@ -5229,6 +5243,7 @@ class ApiV1Controller extends Controller
         $account = AccountService::get($status->profile_id);
         abort_if(isset($account['moved'], $account['moved']['id']), 422, 'Cannot bookmark a post from an account that has migrated');
         abort_if(UserRoleService::denies($user, 'can-bookmark'), 403, 'Invalid permissions for this action');
+        abort_if(StatusService::hiddenFrom($status->id, (int) $pid), 404);
 
         if (Bookmark::whereStatusId($status->id)->whereProfileId($pid)->exists()) {
             BookmarkService::add($pid, $status->id);
@@ -5295,6 +5310,8 @@ class ApiV1Controller extends Controller
             );
         }
 
+        abort_if(StatusService::hiddenFrom($status->id, (int) $pid), 404);
+
         $res = StatusService::getMastodon($status->id, false, $pid);
         abort_if(! $res, 404, 'Record does not exist.');
         $res['bookmarked'] = false;
@@ -5321,11 +5338,12 @@ class ApiV1Controller extends Controller
         $posts = $forYou->take(50)->map(function ($post) {
             return StatusService::getMastodon($post);
         })
-            ->filter(function ($post) use ($filters) {
+            ->filter(function ($post) use ($filters, $pid) {
                 return $post &&
                     isset($post['account']) &&
                     isset($post['account']['id']) &&
-                    ! in_array($post['account']['id'], $filters);
+                    ! in_array($post['account']['id'], $filters) &&
+                    ! StatusService::behindPrivateAccount($post, (int) $pid);
             })
             ->take(12)
             ->values();
@@ -5356,7 +5374,7 @@ class ApiV1Controller extends Controller
             $pid
         );
 
-        abort_if(! $status, 404);
+        abort_if(! $status || ! StatusService::canView($status, (int) $pid), 404);
         abort_if(isset($status['account'], $status['account']['moved'], $status['account']['moved']['id']), 404, 'Account moved');
 
         $sortBy = $request->input('sort', 'all');

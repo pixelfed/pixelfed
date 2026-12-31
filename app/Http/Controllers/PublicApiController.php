@@ -232,11 +232,17 @@ class PublicApiController extends Controller
 
     protected function scopeCheck(Profile $profile, Status $status): void
     {
-        if ($profile->is_private == true && ! request()->user()) {
+        $viewer = request()->user();
+
+        if ($profile->is_private && ! $viewer) {
             abort(404);
         }
 
-        if ($status->local_only && ! request()->user()) {
+        if (! $viewer?->is_admin) {
+            abort_if(StatusService::behindPrivateAccount(StatusService::get($status->id, false) ?? [], (int) $viewer?->profile_id), 404);
+        }
+
+        if ($status->local_only && ! $viewer) {
             abort(404);
         }
 
@@ -317,8 +323,9 @@ class PublicApiController extends Controller
 
                 return $status;
             })
-            ->filter(function ($s) use ($filtered) {
-                return $s && isset($s['account']) && in_array($s['account']['id'], $filtered) === false;
+            ->filter(function ($s) use ($filtered, $user) {
+                return $s && isset($s['account']) && in_array($s['account']['id'], $filtered) === false &&
+                    ! StatusService::behindPrivateAccount($s, (int) $user->profile_id);
             })
             ->values()
             ->toArray();
@@ -524,8 +531,9 @@ class PublicApiController extends Controller
 
                 return $status;
             })
-            ->filter(function ($s) use ($filtered) {
-                return $s && isset($s['account']) && in_array($s['account']['id'], $filtered) === false;
+            ->filter(function ($s) use ($filtered, $user) {
+                return $s && isset($s['account']) && in_array($s['account']['id'], $filtered) === false &&
+                    ! StatusService::behindPrivateAccount($s, (int) $user->profile_id);
             })
             ->values()
             ->toArray();
@@ -591,7 +599,7 @@ class PublicApiController extends Controller
         }
 
         $limit = $request->limit ?? 9;
-        $scope = ['photo', 'photo:album', 'video', 'video:album'];
+        $scope = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'];
         $onlyMedia = $request->input('only_media', true);
         $pinned = $request->filled('pinned') && $request->boolean('pinned') == true;
         $hasCursor = $request->filled('cursor');

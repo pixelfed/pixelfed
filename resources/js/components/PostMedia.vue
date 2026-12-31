@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import AlbumVideo from '@/components/AlbumVideo.vue'
 import AltTextPanel from '@/components/AltTextPanel.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import CameraDetailsCard from '@/components/camera/CameraDetailsCard.vue'
@@ -22,6 +23,8 @@ import { cameraLine, cameraSubtitle, cameraTitle, hasCamera } from '@/utils/came
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
 import { creditLine, openLicenseOf } from '@/utils/licenses'
 import { frameAspect, isGif, isVideo, posterUrl, videoSrc } from '@/utils/media'
+
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(
   defineProps<{
@@ -165,6 +168,10 @@ function cameraPressed(item: MediaAttachment): boolean {
   return cameraStyle.value === 'overlay' ? hud.value : cameraOpen.value === item.id
 }
 
+function isClip(item?: MediaAttachment): boolean {
+  return isVideo(item) && !isGif(item)
+}
+
 function viewLabel(position: number): string {
   return count.value > 1 ? `View photo ${position + 1} of ${count.value} full size` : 'View photo full size'
 }
@@ -215,6 +222,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 <template>
   <div
     v-if="count > 0"
+    v-bind="$attrs"
     class="@container relative w-full overflow-hidden"
     :class="[rounded, fill ? 'h-full' : '', settled ? '' : 'bg-tile']"
     :style="frameStyle"
@@ -293,6 +301,14 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             </button>
           </template>
         </GifPlayer>
+        <AlbumVideo
+          v-else-if="isVideo(item) && count > 1"
+          :media="item"
+          :hero="heroKey(item, position)"
+          :active="position === index"
+          :held="!!viewer.status.value"
+          @open="viewer.open(status, position)"
+        />
         <video
           v-else-if="isVideo(item)"
           :src="videoSrc(item)"
@@ -456,7 +472,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
       <button
         v-if="index > 0 && !popoverOpen"
         type="button"
-        aria-label="Previous photo"
+        aria-label="Previous"
         class="absolute top-1/2 left-2 flex size-touch -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white"
         @click="go(index - 1)"
       >
@@ -465,13 +481,14 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
       <button
         v-if="index < count - 1 && !popoverOpen"
         type="button"
-        aria-label="Next photo"
+        aria-label="Next"
         class="absolute top-1/2 right-2 flex size-touch -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white"
         @click="go(index + 1)"
       >
         <AppIcon name="chevron-forward" :size="20" />
       </button>
       <div
+        v-if="fill && !isClip(media[index])"
         aria-hidden="true"
         class="pointer-events-none absolute bottom-2.5 left-1/2 flex -translate-x-1/2 gap-[5px] rounded-full bg-black/25 px-1.5 py-1"
       >
@@ -483,5 +500,22 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         />
       </div>
     </template>
+  </div>
+
+  <div
+    v-if="count > 1 && !fill && !hidden"
+    aria-hidden="true"
+    class="mt-2.5 flex h-2.5 items-center justify-center gap-[5px]"
+    data-media-dots
+  >
+    <span
+      v-for="(item, position) in media"
+      :key="item.id"
+      class="flex shrink-0 items-center justify-center"
+      :class="position === index ? 'text-accent' : 'text-edge'"
+    >
+      <AppIcon v-if="isClip(item)" name="play" :size="10" />
+      <span v-else class="size-1.5 rounded-full bg-current" />
+    </span>
   </div>
 </template>

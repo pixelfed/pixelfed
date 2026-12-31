@@ -30,5 +30,7 @@
         <ini name="memory_limit" value="2048M"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="SNOWFLAKE_DATACENTER_ID" value="1"/>
+        <env name="SNOWFLAKE_WORKER_ID" value="1"/>
     </php>
 </phpunit>

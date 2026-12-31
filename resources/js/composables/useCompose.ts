@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, shallowRef } from 'vue'
 import {
+  createMixedStatus,
   createStatus,
   type CircleAudience,
   type ComposeAudience,
@@ -55,6 +56,11 @@ export interface ComposePhoto {
   optimized: { file: File; from: number; to: number; width: number; height: number } | null
 }
 
+interface VideoSwap {
+  from: string
+  file: File
+}
+
 export interface ComposeItem {
   key: string
   file: File
@@ -79,6 +85,7 @@ const sharing = ref(false)
 const items = ref<ComposeItem[]>([])
 const selectedKey = ref<string | null>(null)
 const notice = ref('')
+const swap = shallowRef<VideoSwap | null>(null)
 const draft = reactive({
   caption: '',
   visibility: 'public' as ComposeAudience,
@@ -316,16 +323,77 @@ async function processVideo(key: string) {
   }
 }
 
-function addFiles(files: File[], limit: number, mimeTypes: string[], maxUploadBytes?: number) {
+function createItem(file: File): ComposeItem {
+  const isVideo = file.type.startsWith('video/')
+  const oversized = !isVideo && needsFit(file, maxBytes)
+  const previewUrl = URL.createObjectURL(file)
+  return {
+    key: `item-${++counter}`,
+    file,
+    original: file,
+    previewUrl,
+    kind: isVideo ? 'video' : 'image',
+    alt: '',
+    progress: 0,
+    state: isVideo ? 'checking' : oversized ? 'optimizing' : 'local',
+    failedAt: null,
+    mediaId: null,
+    error: '',
+    video: isVideo ? { info: null, edits: null, optimized: null, problem: null, maxDuration: 0, estimate: 0 } : null,
+    photo: isVideo
+      ? null
+      : { originalUrl: previewUrl, edits: null, exif: undefined, focus: null, sentFocus: null, optimized: null },
+  }
+}
+
+function insertItem(file: File, index = items.value.length): string {
+  const item = createItem(file)
+  items.value.splice(index, 0, item)
+  if (item.kind === 'video') {
+    void processVideo(item.key)
+  } else if (item.state === 'optimizing') {
+    void fitOversized(item.key)
+  }
+  return item.key
+}
+
+function addFiles(
+  files: File[],
+  limit: number,
+  mimeTypes: string[],
+  maxUploadBytes: number | undefined,
+  videoLimit: number,
+) {
   notice.value = ''
+  swap.value = null
   allowedTypes = mimeTypes
   if (maxUploadBytes) {
     maxBytes = maxUploadBytes
   }
   const room = Math.max(0, limit - items.value.length)
-  const accepted = files.filter((file) => mimeTypes.includes(file.type) || convertible(file.type))
+  const allowed = files.filter((file) => mimeTypes.includes(file.type) || convertible(file.type))
+  const videos = items.value.filter((item) => item.kind === 'video')
+  const extra: File[] = []
+  let videoRoom = Math.max(0, videoLimit - videos.length)
+  const accepted = allowed.filter((file) => {
+    if (!file.type.startsWith('video/') || videoRoom-- > 0) {
+      return true
+    }
+    extra.push(file)
+    return false
+  })
 
-  if (accepted.length < files.length) {
+  if (extra.length > 0) {
+    if (videoLimit === 1 && videos.length === 1) {
+      swap.value = { from: videos[0].key, file: extra[0] }
+    } else {
+      notice.value =
+        videoLimit === 1
+          ? 'A post can have one video, so only the first one was added.'
+          : `A post can have up to ${videoLimit} videos.`
+    }
+  }
+  if (allowed.length < files.length) {
     notice.value = 'Some files were skipped because their type is not supported here.'
   }
   if (accepted.length > room) {
@@ -336,34 +404,24 @@ function addFiles(files: File[], limit: number, mimeTypes: string[], maxUploadBy
   }
 
   for (const file of accepted.slice(0, room)) {
-    const key = `item-${++counter}`
-    const isVideo = file.type.startsWith('video/')
-    const oversized = !isVideo && needsFit(file, maxBytes)
-    const previewUrl = URL.createObjectURL(file)
-    items.value.push({
-      key,
-      file,
-      original: file,
-      previewUrl,
-      kind: isVideo ? 'video' : 'image',
-      alt: '',
-      progress: 0,
-      state: isVideo ? 'checking' : oversized ? 'optimizing' : 'local',
-      failedAt: null,
-      mediaId: null,
-      error: '',
-      video: isVideo ? { info: null, edits: null, optimized: null, problem: null, maxDuration: 0, estimate: 0 } : null,
-      photo: isVideo
-        ? null
-        : { originalUrl: previewUrl, edits: null, exif: undefined, focus: null, sentFocus: null, optimized: null },
-    })
+    const key = insertItem(file)
     selectedKey.value ??= key
-    if (isVideo) {
-      void processVideo(key)
-    } else if (oversized) {
-      void fitOversized(key)
-    }
   }
+}
+
+function takeSwap() {
+  const pending = swap.value
+  swap.value = null
+  const index = items.value.findIndex((item) => item.key === pending?.from)
+  if (!pending || index < 0) {
+    return
+  }
+  removeItem(pending.from)
+  selectedKey.value = insertItem(pending.file, index)
+}
+
+function dropSwap() {
+  swap.value = null
 }
 
 async function fitOversized(key: string) {
@@ -543,6 +601,9 @@ function removeItem(key: string) {
     return
   }
   stopJob(key)
+  if (swap.value?.from === key) {
+    swap.value = null
+  }
   revoke(items.value[index])
   camera.drop(key)
   items.value.splice(index, 1)
@@ -566,6 +627,7 @@ function reset() {
   items.value = []
   selectedKey.value = null
   notice.value = ''
+  swap.value = null
   draft.caption = ''
   draft.visibility = 'public'
   draft.sensitive = false
@@ -689,6 +751,7 @@ export function useCompose() {
       (id) => keyOf.get(id) ?? id,
     )
 
+    const create = ready.length > 1 && photos.length < ready.length ? createMixedStatus : createStatus
     const language = draft.language ?? (await languageFor(draft.caption, posting.value))
 
     const base = {
@@ -702,7 +765,7 @@ export function useCompose() {
     }
 
     if (draft.visibility === 'circle' && draft.circle) {
-      return createStatus({
+      return create({
         ...base,
         visibility: 'circle',
         circle_id: draft.circle.id,
@@ -712,7 +775,7 @@ export function useCompose() {
 
     const circlePolicy = draft.commentPolicy === 'circle'
 
-    return createStatus({
+    return create({
       ...base,
       visibility: draft.visibility,
       ...(draft.collectionIds.length > 0 ? { collection_ids: [...draft.collectionIds] } : {}),
@@ -737,12 +800,15 @@ export function useCompose() {
     selectedKey,
     draft,
     notice,
+    swap,
     isEmpty,
     isUploading,
     isOptimizing,
     hasFailed,
     maxCollections: MAX_COLLECTIONS,
     addFiles,
+    takeSwap,
+    dropSwap,
     moveItem,
     removeItem,
     retry,

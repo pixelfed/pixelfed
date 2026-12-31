@@ -4,9 +4,13 @@ use App\Jobs\MediaPipeline\MediaStoragePipeline;
 use App\Jobs\VideoPipeline\VideoThumbnail;
 use App\Models\Media;
 use App\Models\User;
+use App\Util\Media\Blurhash;
+use App\Util\Media\ImageDriverManager;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Encoders\PngEncoder;
 use ProtoneMedia\LaravelFFMpeg\Support\FFMpeg;
 use ProtoneMedia\LaravelFFMpeg\Testing\FakeMedia;
 
@@ -108,4 +112,27 @@ it('does not strand the video when thumbnail extraction fails', function () {
     FFMpeg::assertNothingSaved();
     expect($media->fresh()->thumbnail_path)->toBeNull();
     Bus::assertDispatched(MediaStoragePipeline::class);
+});
+
+it('saves the colors of the video thumbnail', function () {
+    Bus::fake();
+    $storage = sys_get_temp_dir().'/pf-palette-'.uniqid();
+    app()->useStoragePath($storage);
+
+    $media = strandedVideoMedia();
+    $media->update(['thumbnail_path' => 'public/m/_v2/1/aa/bb/clip_thumb.jpeg']);
+    fakeThumbnailMedia($media, 0.4, failSave: true);
+
+    $file = $storage.'/app/'.$media->thumbnail_path;
+    File::ensureDirectoryExists(dirname($file));
+    File::put($file, ImageDriverManager::createImageManager()->createImage(64, 48)->fill('3366cc')->encode(new PngEncoder)->toString());
+
+    try {
+        (new VideoThumbnail($media))->handle();
+
+        expect($media->fresh()->palette)->toBe('3366cc')
+            ->and($media->fresh()->blurhash)->not->toBe(Blurhash::DEFAULT_HASH);
+    } finally {
+        File::deleteDirectory($storage);
+    }
 });

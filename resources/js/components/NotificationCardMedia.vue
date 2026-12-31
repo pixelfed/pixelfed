@@ -7,7 +7,7 @@ import VideoStill from '@/components/VideoStill.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Status } from '@/types/pixelfed'
 import type { IconName } from '@/utils/ionicons'
-import { isGif, isVideo, needsFrame } from '@/utils/media'
+import { isGif, isMixed, isVideo, needsFrame } from '@/utils/media'
 
 const props = defineProps<{
   status: Status
@@ -25,6 +25,9 @@ const still = computed(() => (needsFrame(media.value) ? (media.value?.url ?? '')
 const chip = computed<{ icon: IconName | null; label: string } | null>(() => {
   if (isGif(media.value)) {
     return { icon: null, label: 'GIF' }
+  }
+  if (isMixed(props.status.media_attachments)) {
+    return { icon: 'albums-play', label: `1/${count.value}` }
   }
   if (isVideo(media.value) || (!media.value && props.status.video)) {
     return { icon: 'play', label: 'Video' }

@@ -82,6 +82,7 @@ class ConfigCacheService
 
                     'pixelfed.max_photo_size',
                     'pixelfed.max_album_length',
+                    'pixelfed.max_album_videos',
                     'pixelfed.image_quality',
                     'pixelfed.media_types',
 

@@ -9,7 +9,7 @@ import VideoStill from '@/components/VideoStill.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { DiscoverHideKind, Status } from '@/types/pixelfed'
 import { formatCount } from '@/utils/format'
-import { isGif, isVideo, needsFrame } from '@/utils/media'
+import { isGif, isVideo, needsFrame, postIcon } from '@/utils/media'
 
 const props = withDefaults(
   defineProps<{
@@ -153,7 +153,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         />
         <GifLoop v-if="gif" :src="gif" :hovered="hovered" :chip="!album" chip-class="top-2.5 left-2.5" />
         <span v-if="album || video" class="absolute top-2.5 left-2.5 text-white drop-shadow">
-          <AppIcon :name="video ? 'play' : 'albums-outline'" :size="20" />
+          <AppIcon :name="postIcon(status.media_attachments, video)" :size="20" />
         </span>
         <span
           v-if="!compact"

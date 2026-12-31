@@ -5,27 +5,16 @@ use App\Models\Status;
 use App\Models\User;
 use App\Services\FollowerService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Support\Facades\View;
 
 uses(LazilyRefreshDatabase::class);
-
-beforeEach(function () {
-    // Resolve views from the tree this test lives in, so the permalink page
-    // under assertion is the one shipping alongside it.
-    View::prependLocation(dirname(__DIR__, 3).'/resources/views');
-});
 
 /*
 |--------------------------------------------------------------------------
 | Private child replies must not leak on the reply permalink page
 |--------------------------------------------------------------------------
 |
-| /p/{username}/{id} renders the thread context for a reply, including a
-| preview of the first child reply. That preview must honour the same
-| scope/follower visibility rule applied to the grandparent and parent
-| blocks: a private-scope child's identity, permalink and text may only be
-| shown to the child's author and their followers, never to guests or
-| non-followers.
+| A private reply may only be shown to its author and their followers, never to
+| guests or non-followers.
 |
 */
 
@@ -72,46 +61,46 @@ function buildThreadWithChild(string $childScope, string $marker, bool $privateA
     return compact('rOwner', 'r', 'cOwner', 'child');
 }
 
+function childReplyIds($test, Status $reply, ?User $viewer = null): array
+{
+    if ($viewer) {
+        actingAsApi($viewer);
+    }
+
+    return $test->getJson("/api/v1.2/statuses/{$reply->id}/comments")
+        ->assertOk()
+        ->collect('data')
+        ->pluck('id')
+        ->map(fn ($id) => (int) $id)
+        ->all();
+}
+
 it('hides a private child reply from a guest', function () {
     $marker = 'secretguest'.uniqid();
-    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner, 'child' => $child] = buildThreadWithChild('private', $marker, true);
+    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner] = buildThreadWithChild('private', $marker, true);
 
-    $response = $this->get("/p/{$rOwner->profile->username}/{$r->id}");
+    expect(childReplyIds($this, $r))->toBe([]);
 
-    $response->assertOk();
-    $response->assertDontSee($cOwner->profile->username);
-    $response->assertDontSee("/p/{$cOwner->profile->username}/{$child->id}");
-    $response->assertDontSee($marker);
+    $this->get("/p/{$rOwner->profile->username}/{$r->id}")
+        ->assertOk()
+        ->assertDontSee($cOwner->profile->username)
+        ->assertDontSee($marker);
 });
 
 it('hides a private child reply from a non-follower', function () {
-    $marker = 'secretnonfollow'.uniqid();
-    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner, 'child' => $child] = buildThreadWithChild('private', $marker, true);
+    ['r' => $r] = buildThreadWithChild('private', 'secret', true);
 
-    $viewer = makeUser();
-
-    $response = $this->actingAs($viewer)->get("/p/{$rOwner->profile->username}/{$r->id}?fs=1");
-
-    $response->assertOk();
-    $response->assertDontSee($cOwner->profile->username);
-    $response->assertDontSee("/p/{$cOwner->profile->username}/{$child->id}");
-    $response->assertDontSee($marker);
+    expect(childReplyIds($this, $r, makeUser()))->toBe([]);
 });
 
 it('shows a private child reply to its author', function () {
-    $marker = 'secretauthor'.uniqid();
-    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner] = buildThreadWithChild('private', $marker, true);
+    ['r' => $r, 'cOwner' => $cOwner, 'child' => $child] = buildThreadWithChild('private', 'secret', true);
 
-    $response = $this->actingAs($cOwner)->get("/p/{$rOwner->profile->username}/{$r->id}?fs=1");
-
-    $response->assertOk();
-    $response->assertSee($cOwner->profile->username);
-    $response->assertSee($marker, false);
+    expect(childReplyIds($this, $r, $cOwner))->toBe([(int) $child->id]);
 });
 
 it('shows a private child reply to a follower', function () {
-    $marker = 'secretfollower'.uniqid();
-    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner] = buildThreadWithChild('private', $marker, true);
+    ['r' => $r, 'cOwner' => $cOwner, 'child' => $child] = buildThreadWithChild('private', 'secret', true);
 
     $viewer = makeUser();
     Follower::create([
@@ -121,20 +110,11 @@ it('shows a private child reply to a follower', function () {
     ]);
     FollowerService::add($viewer->profile_id, $cOwner->profile_id);
 
-    $response = $this->actingAs($viewer)->get("/p/{$rOwner->profile->username}/{$r->id}?fs=1");
-
-    $response->assertOk();
-    $response->assertSee($cOwner->profile->username);
-    $response->assertSee($marker, false);
+    expect(childReplyIds($this, $r, $viewer))->toBe([(int) $child->id]);
 });
 
 it('shows a public child reply to a guest', function () {
-    $marker = 'publicchild'.uniqid();
-    ['rOwner' => $rOwner, 'r' => $r, 'cOwner' => $cOwner] = buildThreadWithChild('public', $marker, false);
+    ['r' => $r, 'child' => $child] = buildThreadWithChild('public', 'hello', false);
 
-    $response = $this->get("/p/{$rOwner->profile->username}/{$r->id}");
-
-    $response->assertOk();
-    $response->assertSee($cOwner->profile->username);
-    $response->assertSee($marker, false);
+    expect(childReplyIds($this, $r))->toBe([(int) $child->id]);
 });

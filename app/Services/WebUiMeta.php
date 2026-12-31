@@ -195,11 +195,12 @@ class WebUiMeta
         $caption = CustomEmoji::strip(self::text($status['content_text'] ?? null), $status['emojis'] ?? []);
         $sensitive = (bool) ($status['sensitive'] ?? false);
         $type = (string) ($status['pf_type'] ?? '');
+        $mixed = $type === 'photo:video:album';
         $image = null;
         $card = 'summary';
 
         if (is_array($first) && ! $sensitive) {
-            if (in_array($type, ['photo', 'photo:album'], true)) {
+            if (in_array($type, ['photo', 'photo:album'], true) || ($mixed && ($first['type'] ?? null) === 'image')) {
                 $image = $first['url'] ?? null;
                 $card = 'summary_large_image';
             } else {
@@ -210,7 +211,7 @@ class WebUiMeta
         $count = count($media);
         $description = $caption !== ''
             ? Str::limit($caption, 200, '…')
-            : ($count > 0 ? 'Attached: '.$count.' '.Str::plural((string) (($first['type'] ?? null) ?: 'item'), $count) : null);
+            : ($count > 0 ? 'Attached: '.$count.' '.Str::plural($mixed ? 'item' : (string) (($first['type'] ?? null) ?: 'item'), $count) : null);
 
         $settings = AccountService::getAccountSettings($account['id']);
         $indexable = (bool) ($settings['crawlable'] ?? true) && ($status['visibility'] ?? null) === 'public' && ! SensitiveProfileService::has($account['id']);

@@ -5,7 +5,6 @@ use App\Models\User;
 use App\Services\RegistrationBlockExchangeService;
 use App\Services\RegistrationBlockService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 
 uses(LazilyRefreshDatabase::class);
@@ -159,76 +158,45 @@ it('accepts a csv without a header row', function () {
     expect($rows[1]['note'])->toBe('spam');
 });
 
-it('lets admins download an export and import a file from the admin page', function () {
+it('lets admins download an export and import it again', function () {
     rbxSeed();
-    $admin = rbxAdmin();
+    actingAsAdminApi(rbxAdmin());
 
-    $res = $this->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get('/i/admin/registration-blocks/export?format=json&types[]=ip&types[]=email');
+    $res = $this->get('/api/v1.2/admin/signups/export?format=json')->assertOk();
 
-    $res->assertOk();
     expect($res->headers->get('content-disposition'))->toContain('attachment');
+
     $body = $res->getContent();
-    expect(json_decode($body, true)['count'])->toBe(2);
+    $count = json_decode($body, true)['count'];
+    expect($count)->toBeGreaterThan(0);
 
     RegistrationBlock::query()->delete();
 
-    $this->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->post('/i/admin/registration-blocks/import', [
-            'file' => UploadedFile::fake()->createWithContent('blocks.json', $body),
-            'types' => ['ip', 'email', 'email_domain', 'username'],
-            'expires' => 'file',
-        ])
-        ->assertRedirect()
-        ->assertSessionHas('import_result', fn ($r) => $r['added'] === 2 && $r['dry_run'] === false);
+    $import = ['contents' => $body, 'types' => RegistrationBlockService::TYPES, 'expires' => 'file'];
 
-    expect(RegistrationBlock::count())->toBe(2);
+    $this->postJson('/api/v1.2/admin/signups/import', [...$import, 'dry_run' => true])
+        ->assertOk()
+        ->assertJson(['added' => $count, 'dry_run' => true]);
+    expect(RegistrationBlock::count())->toBe(0);
+
+    $this->postJson('/api/v1.2/admin/signups/import', $import)
+        ->assertOk()
+        ->assertJson(['added' => $count, 'dry_run' => false]);
+    expect(RegistrationBlock::count())->toBe($count);
 });
 
 it('does not let non admins export or import', function () {
-    $user = User::factory()->create(['is_admin' => false]);
-    $user->refresh();
+    actingAsAdminApi(User::factory()->create(['is_admin' => false]));
 
-    $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get('/i/admin/registration-blocks/export')
-        ->assertRedirect(config('app.url'));
-
-    $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->post('/i/admin/registration-blocks/import', ['contents' => '[]', 'types' => ['ip'], 'expires' => 'file'])
-        ->assertRedirect(config('app.url'));
+    $this->getJson('/api/v1.2/admin/signups/export')->assertForbidden();
+    $this->postJson('/api/v1.2/admin/signups/import', ['contents' => '[]', 'types' => ['ip'], 'expires' => 'file'])->assertForbidden();
 });
 
-it('shows the signup ip with a block link on the admin user page', function () {
-    $admin = rbxAdmin();
+it('shows the signup ip on the admin user page', function () {
+    actingAsAdminApi(rbxAdmin());
     $target = User::factory()->create(['app_register_ip' => '203.0.113.50']);
-    $target->refresh();
 
-    $this->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get('/i/admin/users/show/'.$target->id)
+    $this->getJson("/api/v1.2/admin/users/{$target->id}")
         ->assertOk()
-        ->assertSee('203.0.113.50')
-        ->assertSee('pattern=203.0.113.50', false);
-
-    RegistrationBlockService::store('ip', 'exact', '203.0.113.0/24');
-
-    $this->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get('/i/admin/users/show/'.$target->id)
-        ->assertOk()
-        ->assertSee('blocked')
-        ->assertDontSee('pattern=203.0.113.50', false);
-});
-
-it('prefills the add form from the block link', function () {
-    $this->actingAs(rbxAdmin())
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get('/i/admin/registration-blocks?type=ip&pattern=203.0.113.50&note=Signup+IP+of+%40spammer')
-        ->assertOk()
-        ->assertSee('203.0.113.50</textarea>', false)
-        ->assertSee('value="Signup IP of @spammer"', false);
+        ->assertJsonPath('signup.ip', '203.0.113.50');
 });

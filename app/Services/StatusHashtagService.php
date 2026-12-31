@@ -45,6 +45,10 @@ class StatusHashtagService
                     return false;
                 }
 
+                if (! $pid && LocalOnlyService::status($status)) {
+                    return false;
+                }
+
                 return ! empty($status['media_attachments']);
             })
             ->values();

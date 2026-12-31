@@ -9,7 +9,7 @@ import { cropSrc, cropStyle } from '@/lib/focus'
 import type { Quote, Status } from '@/types/pixelfed'
 import { timeAgo } from '@/utils/format'
 import type { IconName } from '@/utils/ionicons'
-import { isGif, isVideo } from '@/utils/media'
+import { isGif, isMixed, isVideo } from '@/utils/media'
 import { plainText } from '@/utils/statuses'
 
 const props = withDefaults(
@@ -68,6 +68,9 @@ const chip = computed<{ icon: IconName | null; label: string } | null>(() => {
   }
   if (isGif(item)) {
     return { icon: null, label: 'GIF' }
+  }
+  if (isMixed(post.value?.media_attachments)) {
+    return { icon: 'albums-play', label: `1/${count.value}` }
   }
   if (isVideo(item)) {
     return { icon: 'play', label: 'Video' }

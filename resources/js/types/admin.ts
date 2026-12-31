@@ -1765,6 +1765,7 @@ export interface SettingsRegistration {
 export interface SettingsMedia {
   max_photo_size: number
   max_album_length: number
+  max_album_videos: number
   max_caption_length: number
   max_altext_length: number
   media_types: string[]

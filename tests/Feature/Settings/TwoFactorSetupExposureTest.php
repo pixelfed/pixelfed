@@ -12,87 +12,62 @@ uses(LazilyRefreshDatabase::class);
 | 2FA setup must not expose backup codes before verification
 |--------------------------------------------------------------------------
 |
-| The setup GET page generated, persisted, and rendered backup codes into the
-| HTML before the user proved possession of the authenticator, and regenerated
-| them on every refresh (invalidating copied codes). Backup codes are now
-| created and returned only after the TOTP code verifies, and are not present
-| in the setup page source.
+| Backup codes are created and returned only after the TOTP code verifies.
 |
 */
 
 beforeEach(function () {
     $this->withoutMiddleware(ThrottleRequests::class);
     config(['instance.enable_cc' => false]);
+    $this->user = actingAsApi(User::factory()->create(['2fa_enabled' => false]));
 });
 
-function sudo(): array
-{
-    return ['auth.password_confirmed_at' => time()];
-}
+it('requires the password to start the setup', function () {
+    $this->postJson('/api/v1.2/settings/security/two-factor/setup')
+        ->assertJsonValidationErrors('password');
 
-it('does not render or persist backup codes on the setup GET page', function () {
-    $user = User::factory()->create(['2fa_enabled' => false]);
-    $user->refresh();
+    expect($this->user->fresh()->{'2fa_secret'})->toBeNull();
+});
 
-    $response = $this->actingAs($user)
-        ->withSession(sudo())
-        ->get('/settings/security/2fa/setup')
-        ->assertOk();
+it('does not return or persist backup codes when the setup starts', function () {
+    $this->postJson('/api/v1.2/settings/security/two-factor/setup', ['password' => 'password'])
+        ->assertOk()
+        ->assertJsonStructure(['secret', 'otpauth_url', 'qr_code'])
+        ->assertJsonMissingPath('backup_codes');
 
-    // A secret is provisioned (needed to add the authenticator)...
-    $user->refresh();
-    expect($user->{'2fa_secret'})->not->toBeNull();
+    $user = $this->user->fresh();
 
-    // ...but backup codes are NOT generated/persisted on GET...
-    expect($user->{'2fa_backup_codes'})->toBeNull();
-
-    // ...and the backup-codes container renders empty (no codes injected
-    // server-side). Since none are generated on GET, none can leak.
-    expect($response->getContent())->toContain('<code id="backup-codes"></code>');
+    expect($user->{'2fa_secret'})->not->toBeNull()
+        ->and($user->{'2fa_backup_codes'})->toBeNull()
+        ->and((bool) $user->{'2fa_enabled'})->toBeFalse();
 });
 
 it('generates backup codes only after a valid code is verified', function () {
-    $user = User::factory()->create(['2fa_enabled' => false]);
-    $user->refresh();
-
-    // Establish a secret (as the GET page would).
     $secret = (new Google2FA)->generateSecretKey(32);
-    $user->{'2fa_secret'} = $secret;
-    $user->save();
+    $this->user->{'2fa_secret'} = $secret;
+    $this->user->save();
 
-    $code = (new Google2FA)->getCurrentOtp($secret);
-
-    $json = $this->actingAs($user)
-        ->withSession(sudo())
-        ->postJson('/settings/security/2fa/setup', ['code' => $code])
+    $codes = $this->postJson('/api/v1.2/settings/security/two-factor/confirm', ['code' => (new Google2FA)->getCurrentOtp($secret)])
         ->assertOk()
-        ->assertJson(['msg' => 'success'])
-        ->json();
+        ->assertJsonPath('two_factor.enabled', true)
+        ->json('backup_codes');
 
-    // Codes returned once in the response...
-    expect($json['backup_codes'] ?? null)->toBeArray();
-    expect(count($json['backup_codes']))->toBeGreaterThan(0);
+    $user = $this->user->fresh();
 
-    // ...and now persisted + 2FA enabled.
-    $user->refresh();
-    expect((bool) $user->{'2fa_enabled'})->toBeTrue();
-    expect($user->{'2fa_backup_codes'})->not->toBeNull();
-    expect(json_decode($user->{'2fa_backup_codes'}, true))->toBe($json['backup_codes']);
+    expect($codes)->toBeArray()->not->toBeEmpty()
+        ->and((bool) $user->{'2fa_enabled'})->toBeTrue()
+        ->and(json_decode($user->{'2fa_backup_codes'}, true))->toBe($codes);
 });
 
 it('does not generate backup codes on an invalid verification', function () {
-    $user = User::factory()->create(['2fa_enabled' => false]);
-    $user->refresh();
+    $this->user->{'2fa_secret'} = (new Google2FA)->generateSecretKey(32);
+    $this->user->save();
 
-    $user->{'2fa_secret'} = (new Google2FA)->generateSecretKey(32);
-    $user->save();
+    $this->postJson('/api/v1.2/settings/security/two-factor/confirm', ['code' => '000000'])
+        ->assertJsonValidationErrors('code');
 
-    $this->actingAs($user)
-        ->withSession(sudo())
-        ->postJson('/settings/security/2fa/setup', ['code' => '000000'])
-        ->assertStatus(403);
+    $user = $this->user->fresh();
 
-    $user->refresh();
-    expect((bool) $user->{'2fa_enabled'})->toBeFalse();
-    expect($user->{'2fa_backup_codes'})->toBeNull();
+    expect((bool) $user->{'2fa_enabled'})->toBeFalse()
+        ->and($user->{'2fa_backup_codes'})->toBeNull();
 });

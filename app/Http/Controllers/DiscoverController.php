@@ -155,6 +155,7 @@ class DiscoverController extends Controller
                 ->whereIn('type', [
                     'photo',
                     'photo:album',
+                    'photo:video:album',
                     'video',
                 ])
                 ->whereIsNsfw(false)
@@ -164,16 +165,18 @@ class DiscoverController extends Controller
                 ->pluck('id');
         });
 
-        $filtered = $request->user() !== null ? UserFilterService::excluded((int) $request->user()->profile_id) : [];
+        $pid = (int) $request->user()?->profile_id;
+        $filtered = $pid ? UserFilterService::excluded($pid) : [];
 
         $res = $ids->map(function ($s) {
             return StatusService::get($s);
-        })->filter(function ($s) use ($filtered) {
+        })->filter(function ($s) use ($filtered, $pid) {
             return
                 $s &&
                 isset($s['account'], $s['account']['id']) &&
                 ! in_array($s['account']['id'], $filtered) &&
-                ! SensitiveProfileService::has($s['account']['id']);
+                ! SensitiveProfileService::has($s['account']['id']) &&
+                ! StatusService::behindPrivateAccount($s, $pid);
         })->values();
 
         return response()->json($res);
@@ -227,14 +230,14 @@ class DiscoverController extends Controller
                     ->orderByDesc('status_id')
                     ->limit(20)
                     ->pluck('status_id')
-                    ->map(function ($id) {
-                        $status = StatusService::get($id, false);
+                    ->map(function ($id) use ($pid) {
+                        $status = StatusService::get($id, false, false, $pid);
                         $status['favourited'] = true;
 
                         return $status;
                     })
-                    ->filter(function ($post) {
-                        return $post && isset($post['account']);
+                    ->filter(function ($post) use ($pid) {
+                        return isset($post['account']) && StatusService::canView($post, (int) $pid);
                     })
                     ->values();
                 break;

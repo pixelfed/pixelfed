@@ -6,17 +6,12 @@ use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 uses(LazilyRefreshDatabase::class);
 
 it('sanitizes the bio when an admin edits a user', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
-    $admin->refresh();
+    actingAsAdminApi();
     $user = User::factory()->create();
     $user->refresh();
 
-    $this->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->post('/i/admin/users/edit/'.$user->id, [
-            'bio' => '<img src=x onerror=alert(1)>Hello <b>world</b>',
-        ])
-        ->assertRedirect('/i/admin/users/show/'.$user->id);
+    $this->putJson("/api/v1.2/admin/users/{$user->id}", ['name' => 'Someone', 'website' => null, 'bio' => '<img src=x onerror=alert(1)>Hello <b>world</b>'])
+        ->assertOk();
 
     $bio = (string) $user->profile->fresh()->bio;
 
@@ -27,19 +22,14 @@ it('sanitizes the bio when an admin edits a user', function () {
 });
 
 it('clears the bio when an admin submits it empty', function () {
-    $admin = User::factory()->create(['is_admin' => true]);
-    $admin->refresh();
+    actingAsAdminApi();
     $user = User::factory()->create();
     $user->refresh();
     $user->profile->bio = 'Old bio';
     $user->profile->save();
 
-    $this->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->post('/i/admin/users/edit/'.$user->id, [
-            'bio' => '',
-        ])
-        ->assertRedirect('/i/admin/users/show/'.$user->id);
+    $this->putJson("/api/v1.2/admin/users/{$user->id}", ['name' => 'Someone', 'website' => null, 'bio' => ''])
+        ->assertOk();
 
     expect($user->profile->fresh()->bio)->toBeNull();
 });

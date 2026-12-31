@@ -21,7 +21,7 @@ it('resolves named routes to URLs', function (string $name, string $contains) {
     'login' => ['login', '/login'],
     'register' => ['register', '/register'],
     'home timeline' => ['timeline.personal', '/'],
-    'settings' => ['settings', '/settings/home'],
+    'settings' => ['settings', '/settings'],
     'discover' => ['discover', '/discover'],
     'password.confirm' => ['password.confirm', '/i/auth/sudo'],
     'password.request' => ['password.request', '/password/reset'],

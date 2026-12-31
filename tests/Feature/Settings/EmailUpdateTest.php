@@ -10,17 +10,9 @@ use Illuminate\Support\Str;
 
 uses(LazilyRefreshDatabase::class);
 
-/**
- * Confirm a password for the dangerzone middleware guarding settings routes.
- */
-function confirmedSession(): array
-{
-    return ['auth.password_confirmed_at' => time()];
-}
-
 /*
 |--------------------------------------------------------------------------
-| POST /settings/email
+| PUT /api/v1.2/settings/email
 |--------------------------------------------------------------------------
 |
 | The email form is pre-filled with the user's current address, so submitting
@@ -34,12 +26,12 @@ it('accepts an unchanged email submission as a no-op', function () {
     $user = User::factory()->create();
     $user->refresh();
 
-    $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->withoutMiddleware(ThrottleRequests::class)
-        ->post('/settings/email', ['email' => $user->email])
-        ->assertRedirect('/settings/email')
-        ->assertSessionHasNoErrors();
+    actingAsApi($user);
+
+    $this->withoutMiddleware(ThrottleRequests::class)
+        ->putJson('/api/v1.2/settings/email', ['email' => $user->email, 'password' => 'password'])
+        ->assertOk()
+        ->assertJsonPath('email', $user->email);
 });
 
 it('persists a genuinely new email', function () {
@@ -48,11 +40,11 @@ it('persists a genuinely new email', function () {
 
     $newEmail = 'brand.new.'.uniqid().'@example.com';
 
-    $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->withoutMiddleware(ThrottleRequests::class)
-        ->post('/settings/email', ['email' => $newEmail])
-        ->assertSessionHasNoErrors();
+    actingAsApi($user);
+
+    $this->withoutMiddleware(ThrottleRequests::class)
+        ->putJson('/api/v1.2/settings/email', ['email' => $newEmail, 'password' => 'password'])
+        ->assertOk();
 
     expect($user->fresh()->email)->toBe($newEmail);
 });
@@ -62,11 +54,11 @@ it('rejects an email already used by another account', function () {
     $user = User::factory()->create();
     $user->refresh();
 
-    $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->withoutMiddleware(ThrottleRequests::class)
-        ->post('/settings/email', ['email' => 'taken@example.com'])
-        ->assertSessionHasErrors('email');
+    actingAsApi($user);
+
+    $this->withoutMiddleware(ThrottleRequests::class)
+        ->putJson('/api/v1.2/settings/email', ['email' => 'taken@example.com', 'password' => 'password'])
+        ->assertJsonValidationErrors('email');
 
     expect($user->fresh()->email)->not->toBe('taken@example.com');
 });
@@ -92,11 +84,11 @@ it('dispatches a verification email when a non-admin changes email and verificat
 
     $newEmail = 'changed.'.uniqid().'@example.com';
 
-    $this->actingAs($user)
-        ->withSession(confirmedSession())
-        ->withoutMiddleware(ThrottleRequests::class)
-        ->post('/settings/email', ['email' => $newEmail])
-        ->assertSessionHasNoErrors();
+    actingAsApi($user);
+
+    $this->withoutMiddleware(ThrottleRequests::class)
+        ->putJson('/api/v1.2/settings/email', ['email' => $newEmail, 'password' => 'password'])
+        ->assertOk();
 
     $fresh = $user->fresh();
 
@@ -119,11 +111,11 @@ it('auto-verifies an admin email change without dispatching verification mail', 
 
     $newEmail = 'admin.changed.'.uniqid().'@example.com';
 
-    $this->actingAs($user)
-        ->withSession(confirmedSession())
-        ->withoutMiddleware(ThrottleRequests::class)
-        ->post('/settings/email', ['email' => $newEmail])
-        ->assertSessionHasNoErrors();
+    actingAsApi($user);
+
+    $this->withoutMiddleware(ThrottleRequests::class)
+        ->putJson('/api/v1.2/settings/email', ['email' => $newEmail, 'password' => 'password'])
+        ->assertOk();
 
     expect($user->fresh()->email_verified_at)->not->toBeNull();
 
@@ -139,11 +131,11 @@ it('does not touch verification state when enforcement is disabled', function ()
 
     $newEmail = 'noenforce.'.uniqid().'@example.com';
 
-    $this->actingAs($user)
-        ->withSession(confirmedSession())
-        ->withoutMiddleware(ThrottleRequests::class)
-        ->post('/settings/email', ['email' => $newEmail])
-        ->assertSessionHasNoErrors();
+    actingAsApi($user);
+
+    $this->withoutMiddleware(ThrottleRequests::class)
+        ->putJson('/api/v1.2/settings/email', ['email' => $newEmail, 'password' => 'password'])
+        ->assertOk();
 
     expect($user->fresh()->email_verified_at)->not->toBeNull();
 
@@ -156,12 +148,11 @@ it('resends a verification email for an authenticated unverified user', function
     $user = User::factory()->unverified()->create();
     $user->refresh();
 
-    $this->actingAs($user)
-        ->withSession(confirmedSession())
-        ->withoutMiddleware(ThrottleRequests::class)
-        ->post(route('settings.email.resend'))
-        ->assertRedirect('/settings/email')
-        ->assertSessionHas('status');
+    actingAsApi($user);
+
+    $this->withoutMiddleware(ThrottleRequests::class)
+        ->postJson('/api/v1.2/settings/email/resend')
+        ->assertOk();
 
     expect(
         EmailVerification::where('user_id', $user->id)->where('email', $user->email)->exists()
@@ -176,11 +167,11 @@ it('does not resend verification for an already-verified user', function () {
     $user = User::factory()->create();
     $user->refresh();
 
-    $this->actingAs($user)
-        ->withSession(confirmedSession())
-        ->withoutMiddleware(ThrottleRequests::class)
-        ->post(route('settings.email.resend'))
-        ->assertRedirect('/settings/email');
+    actingAsApi($user);
+
+    $this->withoutMiddleware(ThrottleRequests::class)
+        ->postJson('/api/v1.2/settings/email/resend')
+        ->assertUnprocessable();
 
     Mail::assertNothingSent();
 });
@@ -200,12 +191,11 @@ it('rejects a resend inside the service cooldown window with an error', function
     $seed->random_token = Str::random(64);
     $seed->save();
 
-    $this->actingAs($user)
-        ->withSession(confirmedSession())
-        ->withoutMiddleware(ThrottleRequests::class)
-        ->post(route('settings.email.resend'))
-        ->assertRedirect('/settings/email')
-        ->assertSessionHasErrors('email');
+    actingAsApi($user);
+
+    $this->withoutMiddleware(ThrottleRequests::class)
+        ->postJson('/api/v1.2/settings/email/resend')
+        ->assertStatus(429);
 
     Mail::assertNothingSent();
 });
