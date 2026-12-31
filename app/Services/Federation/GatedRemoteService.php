@@ -849,7 +849,7 @@ class GatedRemoteService
         }
 
         if ($existing?->isAdmitted()) {
-            if (! $same) {
+            if (! $same && ! self::onlySigned($existing, $object)) {
                 $status = $existing->status;
 
                 if (! $status || $status->local || $status->object_url !== $id || $status->profile_id !== $author->id) {
@@ -890,6 +890,24 @@ class GatedRemoteService
         ]);
 
         return true;
+    }
+
+    private static function onlySigned(GatedComment $existing, array $object): bool
+    {
+        $status = $existing->status;
+
+        if (! $status || $existing->hasSignedRevision()) {
+            return false;
+        }
+
+        if ($existing->payload) {
+            return GatedConversationService::sameContent($existing->payload, $object);
+        }
+
+        $content = app(SanitizeService::class)->html((string) ($object['content'] ?? ''));
+
+        return strip_tags($content) === $status->caption
+            && count((array) ($object['attachment'] ?? [])) === $status->media()->count();
     }
 
     private static function resolveComment(array $object, string $fetchedFrom): ?Status
@@ -1039,7 +1057,7 @@ class GatedRemoteService
                 }
 
                 $missing = $locked->comments()->where('state', GatedComment::STATE_ADMITTED)
-                    ->where('conversation_sequence', '<=', $sequence)->whereNotIn('object_url', array_keys($items))->get();
+                    ->whereBetween('conversation_sequence', [1, $sequence])->whereNotIn('object_url', array_keys($items))->get();
 
                 foreach ($missing as $gated) {
                     self::withdraw($gated, $owner, $sequence);
