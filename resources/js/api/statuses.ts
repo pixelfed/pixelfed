@@ -113,6 +113,10 @@ export function postReply(id: string, input: ReplyInput): Promise<Status> {
   return postJson<Status>('/api/v1/statuses?_pe=1', { ...input, in_reply_to_id: id })
 }
 
+export function updatePost(id: string, input: StatusUpdateInput & { license?: number }): Promise<Status> {
+  return putJson<Status>(`/api/v1.2/statuses/${id}`, input)
+}
+
 export function updateStatus(id: string, input: StatusUpdateInput): Promise<Status> {
   return putJson<Status>(`/api/v1/statuses/${id}`, input)
 }

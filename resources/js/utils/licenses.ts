@@ -66,6 +66,11 @@ export function openLicenseOf(item: MediaAttachment | undefined): LicenseInfo | 
   return item && !isKlipy(item) ? openLicense(item) : null
 }
 
+export function licenseIdOf(items: MediaAttachment[]): number | null {
+  const ids = new Set(items.map((item) => openLicense(item)?.id ?? RESERVED))
+  return ids.size > 1 ? null : ([...ids][0] ?? RESERVED)
+}
+
 export function licenseOf(status: LicensedPost, item: MediaAttachment | undefined): LicenseInfo | null {
   if (!item || isKlipy(item)) {
     return null

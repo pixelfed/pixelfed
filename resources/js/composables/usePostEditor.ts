@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type InfiniteData, type QueryCli
 import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { keys } from '@/api/keys'
 import { updateMedia } from '@/api/media'
-import { fetchStatus, fetchStatusHistory, updateStatus } from '@/api/statuses'
+import { fetchStatus, fetchStatusHistory, updatePost, updateStatus } from '@/api/statuses'
 import { createCameraEditor } from '@/composables/useCameraEditor'
 import { updateOwnPost } from '@/composables/useOwnPosts'
 import { patchStatus } from '@/composables/useStatusActions'
@@ -10,6 +10,7 @@ import { focusParam, mediaFocus, sameFocus } from '@/lib/focus'
 import { getErrorMessage } from '@/lib/http'
 import type { Paginated } from '@/lib/pagination'
 import type { MediaFocus, Place, Status } from '@/types/pixelfed'
+import { licenseIdOf } from '@/utils/licenses'
 import { isVideo } from '@/utils/media'
 import { decodeEntities } from '@/utils/statuses'
 
@@ -111,6 +112,8 @@ export function usePostEditor(source: Status) {
   const sensitive = ref(false)
   const spoiler = ref('')
   const place = ref<Place | null>(null)
+  const license = ref<number | null>(null)
+  const originalLicense = ref<number | null>(null)
   const media = ref<EditableMedia[]>([])
   const removed = ref<RemovedMedia[]>([])
   const selectedId = ref<string | null>(null)
@@ -126,6 +129,7 @@ export function usePostEditor(source: Status) {
       sensitive: sensitive.value,
       spoiler: sensitive.value ? spoiler.value.trim() : '',
       place: place.value ? String(place.value.id) : null,
+      license: license.value,
       media: media.value.map((item) => [item.id, item.description.trim(), focusParam(item.focus)]),
     }),
   )
@@ -146,6 +150,8 @@ export function usePostEditor(source: Status) {
     sensitive.value = !!status.sensitive
     spoiler.value = decodeEntities(status.spoiler_text)
     place.value = status.place?.id ? status.place : null
+    license.value = licenseIdOf(status.media_attachments ?? [])
+    originalLicense.value = license.value
     media.value = toEditable(status)
     removed.value = []
     selectedId.value = media.value[0]?.id ?? null
@@ -230,11 +236,12 @@ export function usePostEditor(source: Status) {
         await camera.save(photoIds.value, cameraShown.value !== cameraBaseline.value ? !cameraShown.value : null)
       }
 
-      return updateStatus(source.id, {
+      return updatePost(source.id, {
         status: caption.value.trim(),
         spoiler_text: sensitive.value ? spoiler.value.trim() : '',
         sensitive: sensitive.value,
         ...(media.value.length > 0 ? { media_ids: media.value.map((item) => item.id) } : {}),
+        ...(license.value !== null && license.value !== originalLicense.value ? { license: license.value } : {}),
         location: place.value
           ? { id: place.value.id, name: place.value.name, country: place.value.country ?? null }
           : null,
@@ -252,6 +259,7 @@ export function usePostEditor(source: Status) {
     sensitive,
     spoiler,
     place,
+    license,
     media,
     removed,
     selected,

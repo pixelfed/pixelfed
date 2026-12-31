@@ -16,6 +16,8 @@ use App\Services\PlaceService;
 use App\Services\PostLanguageService;
 use App\Services\PublicTimelineService;
 use App\Services\StatusService;
+use App\Util\Media\License;
+use Illuminate\Support\Facades\Cache;
 use Purify;
 
 class UpdateStatusService
@@ -24,7 +26,9 @@ class UpdateStatusService
     {
         self::createPreviousEdit($status);
         self::updateMediaAttachements($status, $attributes);
+        self::updateLicense($status, $attributes);
         self::handleImmediateAttributes($status, $attributes);
+        Cache::forget('pf:status:ap:v1:sid:'.$status->id);
         if (array_key_exists('status', $attributes)) {
             StatusEntityReconciler::reconcile($status);
         }
@@ -78,6 +82,18 @@ class UpdateStatusService
             self::updateAlbumType($status);
         }
 
+        MediaService::del($status->id);
+    }
+
+    private static function updateLicense(Status $status, $attributes): void
+    {
+        if (! isset($attributes['license'])) {
+            return;
+        }
+
+        $license = (int) $attributes['license'];
+
+        $status->media()->whereNull('provider')->update(['license' => $license === License::RESERVED ? null : $license]);
         MediaService::del($status->id);
     }
 
