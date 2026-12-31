@@ -149,7 +149,9 @@ return [
     | The max number of photos allowed per post.
     |
     */
-    'max_album_length' => env('MAX_ALBUM_LENGTH', 4),
+    'max_album_length' => env('MAX_ALBUM_LENGTH', 6),
+
+    'max_album_videos' => (int) env('MAX_ALBUM_VIDEOS', 1),
 
     /*
     |--------------------------------------------------------------------------

@@ -591,7 +591,7 @@ class PublicApiController extends Controller
         }
 
         $limit = $request->limit ?? 9;
-        $scope = ['photo', 'photo:album', 'video', 'video:album'];
+        $scope = ['photo', 'photo:album', 'video', 'video:album', 'photo:video:album'];
         $onlyMedia = $request->input('only_media', true);
         $pinned = $request->filled('pinned') && $request->boolean('pinned') == true;
         $hasCursor = $request->filled('cursor');

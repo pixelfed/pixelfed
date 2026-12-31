@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
 
 class EmbedService
 {
-    public const array POST_TYPES = ['photo', 'photo:album', 'video'];
+    public const array POST_TYPES = ['photo', 'photo:album', 'photo:video:album', 'video'];
 
     public const array GRID_SIZES = [6, 9, 12];
 

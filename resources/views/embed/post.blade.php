@@ -2,7 +2,7 @@
     $name = trim((string) ($account['display_name'] ?? '')) ?: $account['username'];
     $domain = config('pixelfed.domain.app');
     $video = $status['pf_type'] === 'video';
-    $album = $status['pf_type'] === 'photo:album' && count($media) > 1;
+    $album = in_array($status['pf_type'], ['photo:album', 'photo:video:album'], true) && count($media) > 1;
     $first = $media[0];
     $alt = fn ($item) => is_string($item['description'] ?? null) && $item['description'] !== '' ? $item['description'] : 'Photo by @'.$account['username'];
     $text = trim((string) ($status['content_text'] ?? ''));
@@ -22,7 +22,14 @@
         <div class="media" style="aspect-ratio: {{ $ratio }}" data-slides>
             <div class="slides">
                 @foreach ($media as $item)
-                    <a class="slide" href="{{ $status['url'] }}"><img src="{{ $item['url'] ?? $item['preview_url'] }}" alt="{{ $alt($item) }}" loading="lazy"></a>
+                    @if ($item['type'] === 'video')
+                        <a class="slide" style="position: relative" href="{{ $status['url'] }}" aria-label="Watch the video on {{ config_cache('app.name') }}">
+                            <img src="{{ $item['preview_url'] ?? '' }}" alt="{{ $alt($item) }}" loading="lazy">
+                            <span class="play" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 512 512" fill="currentColor" style="margin-left: 4px"><path d="M133 440a35.37 35.37 0 01-17.5-4.67c-12-6.8-19.46-20-19.46-34.33V111c0-14.37 7.46-27.53 19.46-34.33a35.13 35.13 0 0135.77.45l247.85 148.36a36 36 0 010 61l-247.89 148.4A35.5 35.5 0 01133 440z"/></svg></span>
+                        </a>
+                    @else
+                        <a class="slide" href="{{ $status['url'] }}"><img src="{{ $item['url'] ?? $item['preview_url'] }}" alt="{{ $alt($item) }}" loading="lazy"></a>
+                    @endif
                 @endforeach
             </div>
             <span class="badge count" style="top: 12px; right: 12px">1 / {{ count($media) }}</span>

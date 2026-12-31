@@ -78,6 +78,7 @@ use App\Http\Controllers\Api\V1Dot2\Groups\GroupsController as GroupsV1Dot2Contr
 use App\Http\Controllers\Api\V1Dot2\KlipyController;
 use App\Http\Controllers\Api\V1Dot2\LinkedAccountsController;
 use App\Http\Controllers\Api\V1Dot2\MediaCameraController;
+use App\Http\Controllers\Api\V1Dot2\MixedStatusesController;
 use App\Http\Controllers\Api\V1Dot2\NewsroomController as NewsroomPublicController;
 use App\Http\Controllers\Api\V1Dot2\PlaceController as PlaceApiController;
 use App\Http\Controllers\Api\V1Dot2\PortfolioController as PortfolioApiController;
@@ -663,6 +664,7 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::get('notifications', [ApiV1Controller::class, 'accountNotifications']);
             Route::get('statuses/{id}', [ApiV1Controller::class, 'statusById'])->whereNumber('id');
             Route::post('statuses', [StatusQuotesController::class, 'store']);
+            Route::post('statuses/mixed', [MixedStatusesController::class, 'store']);
         });
 
         Route::prefix('admin')->middleware(array_merge($middleware, ['staff']))->group(function () {

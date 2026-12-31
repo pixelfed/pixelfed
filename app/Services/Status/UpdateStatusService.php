@@ -2,6 +2,7 @@
 
 namespace App\Services\Status;
 
+use App\Http\Controllers\StatusController;
 use App\Models\Media;
 use App\Models\ModLog;
 use App\Models\Profile;
@@ -71,6 +72,12 @@ class UpdateStatusService
             $media->order = $idx;
             $media->save();
         });
+
+        if (str_ends_with((string) $status->type, ':album')) {
+            $type = StatusController::mimeTypeCheck($status->media()->get()->map(fn (Media $media) => $media->statusMime())->all());
+            $status->type = $type === 'text' ? $status->type : $type;
+        }
+
         MediaService::del($status->id);
     }
 

@@ -14,7 +14,7 @@ class PlaceService
 
     const POSTS_COUNT_KEY = 'pf:places:v0:posts-count:';
 
-    const POST_TYPES = ['photo', 'photo:album', 'video'];
+    const POST_TYPES = ['photo', 'photo:album', 'photo:video:album', 'video'];
 
     const SEARCH_LIMIT = 30;
 

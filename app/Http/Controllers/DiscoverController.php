@@ -155,6 +155,7 @@ class DiscoverController extends Controller
                 ->whereIn('type', [
                     'photo',
                     'photo:album',
+                    'photo:video:album',
                     'video',
                 ])
                 ->whereIsNsfw(false)

@@ -6,6 +6,7 @@ use App\Services\CircleService;
 use App\Services\EmbedService;
 use App\Services\GatedConversationService;
 use App\Services\Klipy\KlipyService;
+use App\Services\Media\AlbumVideos;
 use App\Services\NewsroomService;
 use App\Services\RemoteStarterKitService;
 use App\Services\StarterKitService;
@@ -44,6 +45,7 @@ class Config
                     'max_caption_length' => (int) config_cache('pixelfed.max_caption_length'),
                     'max_altext_length' => (int) config_cache('pixelfed.max_altext_length'),
                     'album_limit' => (int) config_cache('pixelfed.max_album_length'),
+                    'album_videos' => AlbumVideos::limit(),
                     'image_quality' => (int) config_cache('pixelfed.image_quality'),
 
                     'max_collection_length' => (int) config_cache('pixelfed.max_collection_length'),

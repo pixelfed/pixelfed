@@ -51,7 +51,7 @@ class ProfileStatusService
         Redis::del(self::CACHE_KEY.$pid);
         $ids = DB::table('statuses')
             ->select('id', 'profile_id', 'type', 'scope')
-            ->whereIn('type', ['photo', 'photo:album', 'video'])
+            ->whereIn('type', ['photo', 'photo:album', 'photo:video:album', 'video'])
             ->whereIn('scope', ['public', 'unlisted'])
             ->whereProfileId($pid)
             ->orderByDesc('id')

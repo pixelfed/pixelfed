@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Circle;
 use App\Services\ContentCredentials\ContentCredentialService;
+use App\Services\Media\AlbumVideos;
 use App\Services\YearReview\YearReviewService;
 use Illuminate\Support\Str;
 
@@ -36,6 +37,9 @@ class AppService
                     'api_version' => '1.2',
                     'media' => true,
                     'remote_authorizations' => true,
+                ],
+                'mixed_media' => [
+                    'api_version' => '1.2',
                 ],
                 'protected_comments' => [
                     'enabled' => GatedConversationService::enabled(),
@@ -77,6 +81,7 @@ class AppService
                 'media' => [
                     'image_size_limit' => (int) (config_cache('pixelfed.max_photo_size') * 1024),
                     'max_album_limit' => (int) config_cache('pixelfed.max_album_length'),
+                    'max_album_videos' => AlbumVideos::limit(),
                     'max_alt_text_length' => (int) config_cache('pixelfed.max_altext_length'),
                     'supported_mime_types' => explode(',', config_cache('pixelfed.media_types')),
                     'video_size_limit' => (int) (config_cache('pixelfed.max_photo_size') * 1024),

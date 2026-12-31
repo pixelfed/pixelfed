@@ -563,6 +563,7 @@ class DiagnosticsService
             ['Pixelfed', 'ENFORCE_EMAIL_VERIFICATION', $flag(config_cache('pixelfed.enforce_email_verification'))],
             ['Pixelfed', 'MAX_PHOTO_SIZE', $text(config_cache('pixelfed.max_photo_size'))],
             ['Pixelfed', 'MAX_ALBUM_LENGTH', $text(config_cache('pixelfed.max_album_length'))],
+            ['Pixelfed', 'MAX_ALBUM_VIDEOS', $text(config_cache('pixelfed.max_album_videos'))],
             ['Pixelfed', 'MEDIA_TYPES', $text(config_cache('pixelfed.media_types'))],
             ['Pixelfed', 'IMAGE_QUALITY', $text(config_cache('pixelfed.image_quality'))],
             ['Pixelfed', 'PF_OPTIMIZE_IMAGES', $flag(config_cache('pixelfed.optimize_image'))],

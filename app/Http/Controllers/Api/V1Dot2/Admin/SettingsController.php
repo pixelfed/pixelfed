@@ -13,6 +13,7 @@ use App\Services\FilesystemService;
 use App\Services\Internal\BeagleService;
 use App\Services\LandingContentService;
 use App\Services\LandingLayoutService;
+use App\Services\Media\AlbumVideos;
 use App\Services\Media\AltTextService;
 use App\Services\Media\CameraDetails;
 use App\Services\PublicContentService;
@@ -105,6 +106,7 @@ class SettingsController extends AdminApiController
             'media' => 'sometimes|array',
             'media.max_photo_size' => 'sometimes|integer|min:100|max:1000000',
             'media.max_album_length' => 'sometimes|integer|min:1|max:20',
+            'media.max_album_videos' => 'sometimes|integer|min:1|max:'.AlbumVideos::MAX,
             'media.max_caption_length' => 'sometimes|integer|min:5|max:10000',
             'media.max_altext_length' => 'sometimes|integer|min:5|max:40000',
             'media.media_types' => 'sometimes|array|min:1',
@@ -444,6 +446,7 @@ class SettingsController extends AdminApiController
         $puts = $this->map($media, [
             'max_photo_size' => ['pixelfed.max_photo_size', 'int'],
             'max_album_length' => ['pixelfed.max_album_length', 'int'],
+            'max_album_videos' => ['pixelfed.max_album_videos', 'int'],
             'max_caption_length' => ['pixelfed.max_caption_length', 'int'],
             'max_altext_length' => ['pixelfed.max_altext_length', 'int'],
             'image_quality' => ['pixelfed.image_quality', 'int'],
@@ -672,6 +675,7 @@ class SettingsController extends AdminApiController
             'media' => [
                 'max_photo_size' => (int) config_cache('pixelfed.max_photo_size'),
                 'max_album_length' => (int) config_cache('pixelfed.max_album_length'),
+                'max_album_videos' => AlbumVideos::limit(),
                 'max_caption_length' => (int) config_cache('pixelfed.max_caption_length'),
                 'max_altext_length' => (int) config_cache('pixelfed.max_altext_length'),
                 'media_types' => array_values(array_intersect(self::MEDIA_TYPES, $types)),
