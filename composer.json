@@ -50,7 +50,6 @@
         "symfony/mailgun-mailer": "^8.2"
     },
     "require-dev": {
-        "baer-software/larabeacon": "^3.6",
         "barryvdh/laravel-ide-helper": "^3.8",
         "fakerphp/faker": "^1.24",
         "larastan/larastan": "^3.16",
