@@ -952,6 +952,10 @@ class ApiV1Dot1Controller extends Controller
             }
         }
 
+        if (in_array($action, ['mark-public', 'mark-unlisted', 'mark-private'], true) && ! in_array($status->scope, ['public', 'unlisted', 'private'], true)) {
+            return response()->json(['error' => 'Cannot change who can see this post'], 400);
+        }
+
         if ($action == 'mark-spammer') {
             $status->profile->update([
                 'unlisted' => true,

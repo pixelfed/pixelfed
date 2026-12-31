@@ -190,8 +190,11 @@ class InternalApiController extends Controller
                 return ['msg' => 200];
 
             case 'unlist':
-                $status->scope = $status->visibility = 'unlisted';
-                $status->save();
+                if ($status->scope === 'public') {
+                    $status->scope = $status->visibility = 'unlisted';
+                    $status->save();
+                }
+
                 PublicTimelineService::del($status->id);
                 ModLogService::boot()
                     ->user($request->user())
