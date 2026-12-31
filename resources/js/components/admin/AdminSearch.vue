@@ -7,7 +7,7 @@ import EmojiText from '@/components/EmojiText.vue'
 import { useAdminSearch, useAdminSession } from '@/composables/useAdmin'
 import { useModalStack } from '@/composables/useModalStack'
 import type { CustomEmoji } from '@/types/pixelfed'
-import { resolveNav, softwareLabel } from '@/utils/admin'
+import { resolveNav, SETTINGS_SECTIONS, softwareLabel } from '@/utils/admin'
 import type { IconName } from '@/utils/ionicons'
 
 interface Result {
@@ -62,7 +62,8 @@ const pages = computed<Result[]>(() => {
     return []
   }
   const needle = term.value.trim().toLowerCase()
-  return resolveNav(session.value)
+  const nav = resolveNav(session.value)
+  const found: Result[] = nav
     .flatMap((section) => section.items.map((item) => ({ item, section: section.label })))
     .filter(({ item, section }) => !needle || `${item.label} ${section}`.toLowerCase().includes(needle))
     .map(({ item, section }) => ({
@@ -74,6 +75,19 @@ const pages = computed<Result[]>(() => {
       to: item.route ? { name: item.route } : undefined,
       href: item.href ?? undefined,
     }))
+  if (needle && nav.some((section) => section.items.some((item) => item.key === 'settings'))) {
+    found.push(
+      ...SETTINGS_SECTIONS.filter(({ label }) => `${label} settings`.toLowerCase().includes(needle)).map((item) => ({
+        id: `settings-${item.key}`,
+        group: 'Pages',
+        label: item.label,
+        sub: 'Settings',
+        icon: 'settings-outline' as const,
+        to: { name: 'adminSettings', params: { section: item.key } },
+      })),
+    )
+  }
+  return found
 })
 
 const remote = computed<Result[]>(() => {

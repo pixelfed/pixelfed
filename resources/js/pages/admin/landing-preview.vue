@@ -11,7 +11,7 @@ const draft = ref(readLandingDraft())
 const preview = useLandingPreview(draft)
 
 const label = computed(() => layoutDef(preview.data.value?.layout ?? draft.value?.layout ?? 'gallery').label)
-const settingsHref = computed(() => router.resolve({ name: 'adminSettings', query: { section: 'landing' } }).href)
+const settingsHref = computed(() => router.resolve({ name: 'adminSettings', params: { section: 'landing' } }).href)
 
 function onStorage(event: StorageEvent) {
   if (event.key === LANDING_DRAFT_KEY) {

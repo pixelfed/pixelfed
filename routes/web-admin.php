@@ -45,6 +45,7 @@ Route::domain(config('pixelfed.domain.admin'))->prefix('i/admin')->middleware(['
     Route::get('delivery', [AdminWebController::class, 'index'])->middleware('staff:delivery')->name('admin.delivery');
     Route::get('directory', [AdminWebController::class, 'index'])->middleware('staff:directory')->name('admin.directory');
     Route::get('settings', [AdminWebController::class, 'index'])->middleware('staff:settings')->name('admin.settings');
+    Route::get('settings/{section}', [AdminWebController::class, 'index'])->middleware('staff:settings')->whereIn('section', ['general', 'landing', 'appearance', 'registration', 'media', 'federation', 'moderation', 'email', 'storage', 'advanced'])->name('admin.settings.section');
     Route::get('settings/landing-preview', [AdminWebController::class, 'index'])->middleware('staff:settings')->name('admin.settings.landing-preview');
     Route::get('pages', [AdminWebController::class, 'index'])->middleware('staff:pages')->name('admin.pages');
     Route::get('newsroom', [AdminWebController::class, 'index'])->middleware('staff:newsroom')->name('admin.newsroom');

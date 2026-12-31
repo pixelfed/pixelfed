@@ -21,3 +21,6 @@ export const textButton =
 
 export const primaryBlockButton =
   'inline-flex h-[52px] w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-bg disabled:opacity-40'
+
+export const numberClass =
+  'h-12 w-full rounded-xl border border-edge bg-surface px-3.5 text-[15px] tabular-nums outline-none focus-visible:border-ink aria-[invalid=true]:border-like'

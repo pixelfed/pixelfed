@@ -547,7 +547,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               </span>
               <RouterLink
                 v-if="can('settings')"
-                :to="{ name: 'adminSettings', query: { section: 'appearance' } }"
+                :to="{ name: 'adminSettings', params: { section: 'appearance' } }"
                 class="inline-flex h-10 items-center rounded-full bg-tile px-4 text-small font-semibold"
               >
                 Open settings
