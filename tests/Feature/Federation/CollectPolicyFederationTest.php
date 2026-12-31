@@ -16,6 +16,7 @@ use App\Services\RemoteActorRefresher;
 use App\Util\ActivityPub\Helpers;
 use App\Util\ActivityPub\Validator\UpdatePersonValidator;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Laravel\Passport\Passport;
@@ -165,9 +166,11 @@ describe('actor document', function () {
 
         $this->get('/users/'.$user->profile->username, $headers)->assertOk();
 
-        $this->actingAs($user->fresh())
-            ->post('/settings/privacy', ['can_collect' => 'nobody'])
-            ->assertRedirect();
+        actingAsApi($user);
+        $this->putJson('/api/v1.2/settings/privacy', ['can_collect' => 'nobody'])->assertOk();
+
+        Auth::forgetGuards();
+        Auth::shouldUse('web');
 
         $actor = json_decode($this->get('/users/'.$user->profile->username, $headers)->getContent(), true);
 
@@ -364,7 +367,8 @@ describe('telling other servers', function () {
     it('sends Update(Person) when the setting changes on the privacy page', function () {
         $user = cpfUser();
 
-        $this->actingAs($user->fresh())->post('/settings/privacy', ['can_collect' => 'followers']);
+        actingAsApi($user);
+        $this->putJson('/api/v1.2/settings/privacy', ['can_collect' => 'followers'])->assertOk();
 
         Queue::assertPushed(FederateActorUpdate::class, fn ($job) => $job->profileId === $user->profile_id);
     });

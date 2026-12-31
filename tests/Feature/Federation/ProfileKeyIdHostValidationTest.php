@@ -30,8 +30,8 @@ uses(LazilyRefreshDatabase::class);
  */
 function seedResolvableHost(string $host): void
 {
-    $key = 'helpers:url:public-ips:'.hash('xxh128', $host);
-    Cache::put($key, ['203.0.113.10'], 3600);
+    $key = 'helpers:url:public-ips:v2:'.hash('xxh128', $host);
+    Cache::put($key, ['state' => 'ok', 'ips' => ['203.0.113.10']], 3600);
 }
 
 function keyIdActorDoc(array $overrides = []): array

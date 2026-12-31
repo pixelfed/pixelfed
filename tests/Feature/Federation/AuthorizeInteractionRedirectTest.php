@@ -20,7 +20,7 @@ beforeEach(function () {
     config(['federation.activitypub.enabled' => true]);
     // validateUrl resolves the host to a public IP; pre-seed so it passes
     // without a real DNS lookup.
-    Cache::put('helpers:url:public-ips:'.hash('xxh128', 'remote.example'), ['203.0.113.70'], 3600);
+    Cache::put('helpers:url:public-ips:v2:'.hash('xxh128', 'remote.example'), ['state' => 'ok', 'ips' => ['203.0.113.70']], 3600);
 });
 
 it('redirects a guest to /login and stores the intended interaction url', function () {

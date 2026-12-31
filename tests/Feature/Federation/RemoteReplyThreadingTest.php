@@ -76,7 +76,7 @@ function replySeedHosts(array $hosts = ['remote.example', 'other.example']): voi
     $hosts[] = config('pixelfed.domain.app');
 
     foreach ($hosts as $host) {
-        Cache::put('helpers:url:public-ips:'.hash('xxh128', $host), ['203.0.113.40'], 3600);
+        Cache::put('helpers:url:public-ips:v2:'.hash('xxh128', $host), ['state' => 'ok', 'ips' => ['203.0.113.40']], 3600);
     }
 
     Cache::put('instances:banned:domains', [], 1209600);
