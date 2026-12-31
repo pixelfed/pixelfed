@@ -413,6 +413,10 @@ class GatedConversationService
 
     public static function record(array $conversation, Status $parent, Status $comment, string $decision, array $attributes = []): GatedComment
     {
+        if ($comment->local === null) {
+            $comment->refresh();
+        }
+
         return DB::transaction(function () use ($conversation, $parent, $comment, $decision, $attributes) {
             $model = GatedConversation::query()->lockForUpdate()->findOrFail($conversation['id']);
             $root = $model->status;
